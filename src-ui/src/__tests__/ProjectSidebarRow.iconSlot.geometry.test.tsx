@@ -219,13 +219,17 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
           collapsed={false}
           isMobile={false}
           navigate={vi.fn()}
+          onOpenDockChats={vi.fn()}
+          chatsNeedYou={0}
+          dockChats="list in the dock"
           activePath="/"
         />,
       );
       expect(
         container.querySelector('button[aria-label="Activity"]'),
       ).toBeNull();
-      expect(container.querySelectorAll('.sidebar__nav-btn')).toHaveLength(0);
+      // Chats and Automations only.
+      expect(container.querySelectorAll('.sidebar__nav-btn')).toHaveLength(2);
     });
 
     test('the collapsed rail reserves no expanded slot and gives every project an identity', async () => {

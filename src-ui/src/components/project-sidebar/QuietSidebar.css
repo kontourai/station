@@ -11,26 +11,12 @@
   background: var(--k-caution);
 }
 
-/* The rail keeps every row as an icon, one under another, and the dot sits on
-   the Customize icon's corner. */
-.sidebar--collapsed .sidebar__quiet-settings {
-  flex-direction: column;
-}
-
-.sidebar--collapsed .sidebar__quiet-dot {
-  position: absolute;
-  top: var(--k-space-1);
-  right: var(--k-space-2);
-  margin-left: 0;
-}
-
-/* On the rail the Apps header becomes a rule, so Discover's `+` does not sit
-   straight under New Project's `+` with nothing between them. */
+/* On the rail the Apps header becomes a rule between Projects and apps. */
 .sidebar--collapsed:has(.sidebar__footer--quiet)
   .sidebar__section-label--boards {
   display: block;
   height: 1px;
-  margin: var(--k-space-2);
+  margin: var(--k-space-2) 0;
   background: var(--k-line);
 }
 

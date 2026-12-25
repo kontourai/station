@@ -6,6 +6,7 @@ import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { Button } from '../Button';
+import { PlusGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
@@ -16,6 +17,7 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import { usePendingUndoKeys } from '../undo/undoable-actions';
+import { SIDEBAR_ICONS } from './nav-items';
 import './ProjectSidebarBoards.css';
 
 // Empty sidebars need Discover and the list read, but no row menus or mutations.
@@ -214,18 +216,8 @@ export function ProjectSidebarApps({
         }}
       >
         <span aria-hidden="true" className="sidebar__board-glyph">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          {/* Without its name a second plus would read as New Project. */}
+          {collapsed ? SIDEBAR_ICONS.plugins : <PlusGlyph />}
         </span>
         <span className="sidebar__project-name">Discover</span>
       </button>

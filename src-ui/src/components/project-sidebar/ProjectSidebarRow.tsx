@@ -24,7 +24,6 @@ import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonList } from '../state';
-import { ChatSidebarSlot } from './chat-sidebar-slots';
 import type { ProjectSidebarView } from './ProjectSidebarViewRows';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import { SidebarPopover } from './SidebarPopover';
@@ -63,7 +62,6 @@ export function ProjectSidebarRow({
   accent,
   attentionCount = 0,
   waitingOnYou = 0,
-  showProjectChats = false,
   reorder,
 }: {
   project: ProjectMetadata;
@@ -76,7 +74,6 @@ export function ProjectSidebarRow({
   attentionCount?: number;
   /** Tasks in the project's Waiting on you group. */
   waitingOnYou?: number;
-  showProjectChats?: boolean;
   /** archive#3315: drag/keyboard reorder wiring from `useProjectListReorder`. */
   reorder?: ProjectRowReorderProps;
 }) {
@@ -107,8 +104,8 @@ export function ProjectSidebarRow({
     setExpanded(undefined);
     setMenuRequest(0);
   }, [collapsed, pathname]);
-  const showProjectContents = expanded ?? (isActive || showProjectChats);
-  const showProjectViews = !collapsed && (expanded ?? isActive);
+  const viewsExpanded = expanded ?? isActive;
+  const showProjectViews = !collapsed && viewsExpanded;
   const showChips = collapsed ? menuOpen : showProjectViews;
   const member = 'kind' in project && project.kind === 'member-project';
   const {
@@ -244,19 +241,16 @@ export function ProjectSidebarRow({
   );
   const badge = rowCount > 0 && (
     <>
-      <span className="sidebar__project-attention-count" aria-hidden="true">
-        <Count quiet value={rowCount} />
-      </span>
+      {collapsed ? (
+        <span className="nav-row__dot" aria-hidden="true" />
+      ) : (
+        <span className="sidebar__project-attention-count" aria-hidden="true">
+          <Count quiet value={rowCount} />
+        </span>
+      )}
       <span className="sidebar__project-live-label">{attentionLabel}</span>
     </>
   );
-  const disclosureAction = showProjectChats
-    ? showProjectContents
-      ? 'Collapse'
-      : 'Expand'
-    : showProjectContents
-      ? 'Hide'
-      : 'Show';
   const showReorderHandle =
     !collapsed && !phone && !member && reorder && reorder.count > 1;
   const icon = (
@@ -331,16 +325,14 @@ export function ProjectSidebarRow({
           <button
             type="button"
             className="sidebar__project-disclosure"
-            aria-label={`${disclosureAction} ${project.name} ${showProjectChats ? 'contents' : 'views'}`}
-            aria-expanded={showProjectContents}
-            onClick={() => setExpanded(!showProjectContents)}
+            aria-label={`${viewsExpanded ? 'Hide' : 'Show'} ${project.name} views`}
+            aria-expanded={viewsExpanded}
+            onClick={() => setExpanded(!viewsExpanded)}
           >
-            {showProjectChats ? (
-              <ArrowDownGlyph className="disclosure-toggle__caret" />
-            ) : !showProjectContents ? (
-              <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
-            ) : (
+            {viewsExpanded ? (
               <ArrowDownGlyph className="sidebar__project-disclosure-icon" />
+            ) : (
+              <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
             )}
           </button>
         )}
@@ -403,7 +395,6 @@ export function ProjectSidebarRow({
             </svg>
           </button>
         )}
-        {showProjectChats && <ChatSidebarSlot name={`start:${project.slug}`} />}
       </div>
 
       {showProjectViews && (
@@ -413,12 +404,6 @@ export function ProjectSidebarRow({
           isPending={isPending && !member}
           isError={isError && !member}
           retry={() => void refetch()}
-        />
-      )}
-      {showProjectChats && (
-        <ChatSidebarSlot
-          name={`project:${project.slug}`}
-          hidden={!showProjectContents}
         />
       )}
       {showProjectViews && conversations}

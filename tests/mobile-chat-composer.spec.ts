@@ -4097,10 +4097,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   await expect(inbox).toBeHidden();
 
   const palette = page.getByRole('dialog', { name: 'Open chat' });
-  const sidebarSearch = page.locator('.sidebar').getByRole('button', {
-    name: /^Search chats(?:\s|$)/,
-  });
-  await sidebarSearch.click();
+  await page.keyboard.press('ControlOrMeta+o');
   await expect(
     palette.getByRole('combobox', { name: 'Search chats' }),
   ).toBeFocused();

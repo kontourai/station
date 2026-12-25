@@ -28,16 +28,6 @@ const DESTINATION_ICONS: Readonly<Record<DestinationIconId, ReactNode>> = {
       <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
     </>,
   ),
-  // Apps: the grid of squares the Customize page's Overview row draws
-  // (`customize-glyphs.tsx`), so Apps no longer shares Customize's mark.
-  plugins: sidebarIcon(
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </>,
-  ),
   notifications: sidebarIcon(
     <>
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />

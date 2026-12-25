@@ -476,6 +476,8 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     scope,
     query,
     setQuery,
+    /** The rows below are what a search found. */
+    searching: filterQuery.trim() !== '',
     groups,
     hasVisibleItems,
     hiddenAttention,

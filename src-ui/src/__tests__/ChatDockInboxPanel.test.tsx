@@ -235,6 +235,25 @@ describe('ChatDockInboxPanel', () => {
     ]);
   });
 
+  it('a search opens every section, so nothing it finds stays hidden, and closes them again after', async () => {
+    const old = item('lighthouse', 'Completed', NOW - 24 * 60 * 60_000);
+    renderPanel({ items: [...items, old], openChatSessionIds: [] });
+    const found = () =>
+      screen.queryByRole('button', { name: /^lighthouse title/ });
+    // Earlier starts folded.
+    expect(found()).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Search chats' });
+    fireEvent.change(search, { target: { value: 'lighthouse' } });
+    await waitFor(() => expect(found()).toBeTruthy());
+    fireEvent.change(search, { target: { value: '' } });
+    await waitFor(() => expect(found()).toBeNull());
+    expect(
+      screen
+        .getByRole('button', { name: /^Earlier/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+  });
+
   describe('focus survives a server-driven lane move', () => {
     // A move out of Running is held (useHeldLifecycles) so a blip never
     // jumps the row; the lane move — and the focus hand-off — land once the

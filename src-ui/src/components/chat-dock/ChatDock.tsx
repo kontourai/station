@@ -1,6 +1,9 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
-import { requestCenterChatPage } from '../../app-shell/chat-placement';
+import {
+  requestCenterChatPage,
+  subscribeChatListRequests,
+} from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import {
@@ -1650,6 +1653,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     mobileInboxShown,
     closeMobileInbox,
   ]);
+  // A phone's sidebar asks for what this bar's Chats control does.
+  useEffect(
+    () =>
+      subscribeChatListRequests(() => {
+        if (!mobileInboxShown) toggleMobileInbox();
+      }),
+    [mobileInboxShown, toggleMobileInbox],
+  );
   useEffect(
     () =>
       fullscreenOnScreen && !readerCovered
@@ -6852,7 +6863,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           pending={null}
           componentProps={{
             ...desktopInboxPanelProps,
-            status: workspaceStatus,
             sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
             paletteOpen,
@@ -6869,9 +6879,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               paletteProjectSlug && projectName
                 ? { slug: paletteProjectSlug, name: projectName }
                 : undefined,
-            onShowPalette: openChatPalette,
             onClosePalette: closeChatPalette,
-            onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
               return focusPaletteChatComposer(item);
@@ -7596,6 +7604,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             shareAcrossMounts
                             componentProps={{
                               ...desktopInboxPanelProps,
+                              status: workspaceStatus,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
