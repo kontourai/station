@@ -568,7 +568,7 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
-  padding: 0.55rem 0.75rem 0.18rem;
+  padding: 0.55rem var(--split-pane-edge) 0.18rem;
 }
 
 .split-pane__group-header {
@@ -576,7 +576,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  margin: 0.25rem 0.75rem 0.15rem;
+  margin: 0.25rem var(--split-pane-edge) 0.15rem;
 }
 
 .split-pane__group-toggle {

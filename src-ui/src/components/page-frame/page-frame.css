@@ -69,7 +69,7 @@
 /* Below this the actions go under the title instead of past the edge. */
 .page__header-text {
   flex: 1;
-  min-width: min(16rem, 100%);
+  min-width: min(12rem, 100%);
 }
 
 .page__label {

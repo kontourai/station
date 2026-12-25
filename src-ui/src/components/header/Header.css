@@ -13,7 +13,7 @@
    `.app-toolbar__icon-btn` to the touch floor). */
 .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
   display: inline-flex;
-  flex: 0 99 auto;
+  flex: 0 99999 auto;
   align-items: center;
   gap: var(--k-space-2);
   /* The pill gives way before the trail does, down to its glyph and keycap. */
