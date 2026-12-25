@@ -52,6 +52,8 @@ export interface RuntimeAttentionRouteDependencies {
    * passkey confirmation, whatever its own scope holds, so it is a decider.
    */
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
+  /** Read under the automations' own rules. Absent on a hosted Station. */
+  stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
 }
 
 /**
@@ -76,6 +78,9 @@ export function runtimeAttentionRouteOptions(
   };
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
+    ...(deps.stoppedAutomations
+      ? { viewerStoppedAutomations: deps.stoppedAutomations }
+      : {}),
     // The operator reads every Project; anybody else the ones their membership
     // names. A caller that is neither, such as another Station, reads none.
     viewerReadableProjectSlugs: async (c) =>

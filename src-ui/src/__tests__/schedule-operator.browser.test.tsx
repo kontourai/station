@@ -97,7 +97,7 @@ const data: Plugin = {
         export const usePreviewSchedule=()=>({data:undefined,isLoading:false});
       `,
       NavigationContext:
-        'export const useNavigation=()=>({navigate(){}}); export const navigationStore={};',
+        'export const useNavigation=()=>({navigate(){}}); export const useNavigationOptional=useNavigation; export const isPlainLeftClick=()=>true; export const navigationStore={};',
     };
     builder.onResolve(
       { filter: /\/(useScheduler|NavigationContext)$/ },

@@ -70,6 +70,8 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
       return { Glyph: PullRequestGlyph, tone: 'caution' };
     case 'gate-route-back':
       return { Glyph: ReturnGlyph, tone: 'caution' };
+    // Both are "Needs a decision": the work waits until a person decides.
+    case 'automation-stopped':
     case 'gate-exception':
       return { Glyph: NeedsYouGlyph, tone: 'decision' };
     case 'session-failed':
