@@ -1,6 +1,7 @@
 import { constants, type Dirent } from 'node:fs';
 import { type FileHandle, lstat, open, readdir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { decodedZstdChunks } from '../sessions/transcript-file-io.js';
 
 /**
  * #3163: the file handling an engine child's transcript reader shares
@@ -92,17 +93,28 @@ export async function openTranscriptFile(
   return undefined;
 }
 
+/** The file's bytes; each chunk is valid only until the next is read. */
+async function* plainChunks(handle: FileHandle): AsyncGenerator<Buffer> {
+  const buffer = Buffer.alloc(READ_CHUNK_BYTES);
+  for (;;) {
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+    if (bytesRead === 0) return;
+    yield buffer.subarray(0, bytesRead);
+  }
+}
+
 /**
  * The file's records, one per line. Bytes are split on newline as they are
  * read; a line past `TRANSCRIPT_LINE_MAX_BYTES` stops being buffered at the
  * cap, its remaining bytes are skipped, and it is yielded as `tooLarge`.
  * A line that is not a JSON object is skipped. Memory holds at most one
- * line's capped bytes.
+ * line's capped bytes. A `compressed` (zstd) file is decoded as it is read,
+ * and throws when it is damaged.
  */
 export async function* transcriptJsonlRecords(
   handle: FileHandle,
+  compressed = false,
 ): AsyncGenerator<TranscriptJsonlRecord> {
-  const buffer = Buffer.alloc(READ_CHUNK_BYTES);
   let parts: Buffer[] = [];
   let length = 0;
   let overflow = false;
@@ -137,17 +149,17 @@ export async function* transcriptJsonlRecords(
     parts.push(Buffer.from(chunk));
     length += chunk.length;
   };
-  for (;;) {
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
-    if (bytesRead === 0) break;
+  for await (const chunk of compressed
+    ? decodedZstdChunks(handle)
+    : plainChunks(handle)) {
     let start = 0;
     for (;;) {
-      const newline = buffer.indexOf(0x0a, start);
-      if (newline === -1 || newline >= bytesRead) {
-        take(buffer.subarray(start, bytesRead));
+      const newline = chunk.indexOf(0x0a, start);
+      if (newline === -1) {
+        take(chunk.subarray(start));
         break;
       }
-      take(buffer.subarray(start, newline));
+      take(chunk.subarray(start, newline));
       const record = finish();
       if (record) yield record;
       start = newline + 1;

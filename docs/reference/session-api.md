@@ -2593,7 +2593,8 @@ connection's config home, or the global one); the adapter records that config
 home with the reference, so a profile session's transcript is read from its
 own profile. Codex writes each child thread to its own rollout file under the
 `CODEX_HOME` the session's app-server ran with,
-`sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`; the reference names the
+`sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`, and later compresses an
+idle one to `.jsonl.zst`, which reads the same; the reference names the
 thread id and that home, the server looks only in the day directories the
 id's own time names (then the most recent 31), and refuses a file whose first
 `session_meta` record names another thread. Symbolic links below either home

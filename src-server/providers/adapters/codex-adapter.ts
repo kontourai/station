@@ -143,11 +143,13 @@ import {
   decodeChatAttachments,
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
+import { isCodexRolloutName } from '../sessions/codex-rollout-file.js';
+import { MAX_ROLLOUT_HEADER_BYTES } from '../sessions/codex-rollout-session-source.js';
 import {
   isSessionSourceAffinity,
   snapshotSessionSourceAffinity,
 } from '../sessions/session-source-affinity.js';
-import { readLeadingLine } from '../sessions/transcript-file-io.js';
+import { readStoredLeadingLine } from '../sessions/transcript-file-io.js';
 import { acpStationControlAuthIsBounded } from './acp-launch-tool-servers.js';
 import { toPassthroughToolDef } from './agent-tool-server-mapping.js';
 import {
@@ -642,7 +644,6 @@ const CODEX_ADOPTION_READ_MAX_CANDIDATES = 32;
 const CODEX_ADOPTION_RECONCILIATION_TIMEOUT_MS = 30_000;
 const CODEX_ADOPTION_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CODEX_ADOPTION_MAX_FORK_TURNS = 10_000;
-const CODEX_ADOPTION_ROLLOUT_HEADER_BYTES = 128 * 1024;
 /**
  * #2486 review: a child's own `turn/interrupt` only settles on a response or
  * the process exiting (`CodexAdapterTransport.sendRequest`) — unbounded, a
@@ -752,12 +753,16 @@ function timestampMillis(value: unknown): number | undefined {
   return undefined;
 }
 
-function readCodexAdoptionRolloutHeader(
+async function readCodexAdoptionRolloutHeader(
   sourceHome: string,
   candidatePath: string,
-): { id: string; forkedFromId: string; threadSource: string } | null {
+): Promise<{
+  id: string;
+  forkedFromId: string;
+  threadSource: string;
+} | null> {
   try {
-    if (!isAbsolute(candidatePath) || !candidatePath.endsWith('.jsonl')) {
+    if (!isAbsolute(candidatePath) || !isCodexRolloutName(candidatePath)) {
       return null;
     }
     const sessionsPath = join(sourceHome, 'sessions');
@@ -779,9 +784,9 @@ function readCodexAdoptionRolloutHeader(
     ) {
       return null;
     }
-    const first = readLeadingLine(
+    const first = await readStoredLeadingLine(
       canonicalCandidate,
-      CODEX_ADOPTION_ROLLOUT_HEADER_BYTES,
+      MAX_ROLLOUT_HEADER_BYTES,
     );
     if (!first) return null;
     const envelope = record(JSON.parse(first));
@@ -2213,7 +2218,10 @@ export class CodexAdapter implements ProviderAdapterShape {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
       boundedRemainingTime(deadline);
-      const thread = readCodexAdoptionRolloutHeader(sourceHome, candidate.path);
+      const thread = await readCodexAdoptionRolloutHeader(
+        sourceHome,
+        candidate.path,
+      );
       if (
         thread?.id === candidate.id &&
         thread.threadSource === marker &&
