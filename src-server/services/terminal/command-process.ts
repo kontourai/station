@@ -20,6 +20,7 @@ import {
 } from '../infra/process-utils.js';
 import {
   type CommandChild,
+  GUARD_LIMITS,
   GuardSpawnError,
   resolveWindowsCommandGuard,
   spawnGuardedCommand,
@@ -53,7 +54,8 @@ const GROUP_WATCH_MS = 20;
 /**
  * After the command exits, how long its pipes may stay open before its exit
  * is reported anyway. A background child that inherited them (`server &`)
- * would otherwise hold the exit back for as long as it lives.
+ * would otherwise hold the exit back for as long as it lives. Output that has
+ * ended and been delivered waits for nothing.
  */
 const PIPE_DRAIN_MS = 1_000;
 
@@ -108,6 +110,10 @@ class CommandProcess implements IPtyProcess {
   private paused = false;
   private outputIncomplete = false;
   private pending: string[] = [];
+  /** Outputs of the command that have not ended yet. */
+  private openOutputs = 0;
+  /** After the exit of a command in a Job: settle its output if it is complete. */
+  private settleIfComplete: (() => void) | undefined;
 
   constructor(
     private readonly child: CommandChild,
@@ -129,11 +135,18 @@ class CommandProcess implements IPtyProcess {
     const deliver = (data: string) => this.deliver(data);
     child.stdout?.on('data', deliver);
     child.stderr?.on('data', deliver);
-    for (const output of [child.stdout, child.stderr])
-      output?.on('error', () => {
+    for (const output of [child.stdout, child.stderr]) {
+      if (!output) continue;
+      this.openOutputs += 1;
+      output.once('end', () => {
+        this.openOutputs -= 1;
+        this.settleIfComplete?.();
+      });
+      output.on('error', () => {
         this.outputIncomplete = true;
         if (child.completeOutput) void this.terminate().catch(() => undefined);
       });
+    }
     // A write to a command that has stopped reading its input is lost, as
     // input to a PTY that just exited is.
     child.stdin?.on('error', () => {});
@@ -181,11 +194,15 @@ class CommandProcess implements IPtyProcess {
       if (child.completeOutput) fenceOutput();
       if (child.completeOutput && signal && !this.terminating)
         this.outputIncomplete = true;
+      const failure = child.failure?.();
+      if (failure) this.deliver(`\r\n${failure}\r\n`);
       report(code, signal);
     });
     child.once('exit', (code, signal) => {
       if (this.exit) return;
-      drain = setTimeout(() => {
+      const settle = () => {
+        clearTimeout(drain);
+        this.settleIfComplete = undefined;
         if (child.completeOutput) {
           fenceOutput();
           if (this.paused || this.pending.length) this.outputIncomplete = true;
@@ -202,7 +219,14 @@ class CommandProcess implements IPtyProcess {
           child.stderr?.destroy();
           report(code, signal);
         }
-      }, PIPE_DRAIN_MS).unref();
+      };
+      drain = setTimeout(settle, PIPE_DRAIN_MS).unref();
+      // Without a Job, Node's own `close` says that the output is complete.
+      if (!child.completeOutput) return;
+      this.settleIfComplete = () => {
+        if (!this.openOutputs && !this.paused && !this.pending.length) settle();
+      };
+      this.settleIfComplete();
     });
   }
 
@@ -433,6 +457,7 @@ class CommandProcess implements IPtyProcess {
       const data = this.pending.shift()!;
       for (const listener of [...this.dataListeners]) listener(data);
     }
+    this.settleIfComplete?.();
   }
 
   private signalGroup(signal: NodeJS.Signals): void {
@@ -493,6 +518,8 @@ export async function spawnCommandProcess(
      * starts it directly. Absent: the one this process resolves.
      */
     windowsGuard?: string | null;
+    /** Test seam: how long the guard may take for each step. */
+    windowsGuardLimits?: typeof GUARD_LIMITS;
   },
   spawn: (
     command: string,
@@ -523,6 +550,7 @@ export async function spawnCommandProcess(
           verbatim: isWindowsCommandProcessor(input.command),
         },
         spawn,
+        input.windowsGuardLimits,
       );
       return new CommandProcess(
         child,

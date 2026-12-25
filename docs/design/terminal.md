@@ -304,8 +304,14 @@ directly. The guard retains custody after a natural leader exit until the
 parent's bounded output accounting finishes. It releases the Job only when
 output is uncapped and complete and no termination was requested; background
 children then keep running, as on POSIX. Incomplete output ends the Job even
-after a natural leader exit. If the server process dies, the guard ends the
-Job. The guard is the archive's staged, digest-checked
+after a natural leader exit. The guard keeps no copy of the command's pipes, so
+their end shows that the output is complete, and the exit is reported at once.
+Only when a child still holds the output, or the journal is catching up, does
+the exit wait, for one second at most. A guard that stands still is ended
+after 60 seconds at the start of a command, 10 seconds after its end or 30
+seconds after Stop, and its Job with it. The start then fails; a command whose
+end wasn't reported counts as failed and says so in its output. If the server
+process dies, the guard ends the Job. The guard is the archive's staged, digest-checked
 `station-windows-owned-guard.exe`, or one compiled with the .NET Framework
 compiler from the source tree the server runs from. Without either (an
 install that has neither), the command runs outside a Job as before: it is

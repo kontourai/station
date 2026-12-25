@@ -518,6 +518,90 @@ setInterval(() => {}, 1000);
     await expect(proc.terminate()).rejects.toThrow(/could not be confirmed/);
   }, 60_000);
 
+  it('reports the end as soon as the output is complete, however late it comes', async () => {
+    // Everything at the very end: the exit follows the last byte.
+    const script =
+      "process.stdout.write('x'.repeat(3_000_000) + 'THE-END', () => process.exit(3))";
+    const waited: number[] = [];
+    for (let n = 0; n < 5; n++) {
+      const { proc, exited, read } = await run(script);
+      let last = 0;
+      proc.onData(() => {
+        last = performance.now();
+      });
+      expect(await exited).toMatchObject({ exitCode: 3, signal: null });
+      waited.push(performance.now() - last);
+      expect(read()).toHaveLength(3_000_007);
+      expect(read().endsWith('THE-END')).toBe(true);
+    }
+    // Not the second that a child holding the output is given.
+    expect(waited.sort((a, b) => a - b)[2]).toBeLessThan(900);
+  }, 60_000);
+
+  describe('a guard that stands still', () => {
+    const limits = {
+      startMs: 1_500,
+      releaseMs: 1_500,
+      abortMs: 1_500,
+      killMs: 5_000,
+    };
+    /** A command whose guard is `script`, and the pid of that guard. */
+    function behind(script: string) {
+      const pids: number[] = [];
+      const command = spawnCommandProcess(
+        {
+          command: process.execPath,
+          args: ['-e', 'setInterval(() => {}, 1000)'],
+          cwd: process.cwd(),
+          env: process.env,
+          windowsGuard: guard?.path,
+          windowsGuardLimits: limits,
+        },
+        (_guard, _args, options) => {
+          const child = nodeSpawn(process.execPath, ['-e', script], options);
+          pids.push(child.pid!);
+          started.push(child.pid!);
+          return child;
+        },
+      );
+      return { command, pids };
+    }
+
+    it('fails the start with a reason and is ended', async () => {
+      const { command, pids } = behind('setInterval(() => {}, 1000)');
+      await expect(command).rejects.toThrow(
+        /Windows did not start the command within 2 seconds/,
+      );
+      await expect.poll(() => alive(pids[0]!), { timeout: 5_000 }).toBe(false);
+    }, 60_000);
+
+    it('fails the command after its output, says why and is ended', async () => {
+      const { command, pids } = behind(`
+const { closeSync, writeSync } = require('node:fs');
+process.stdout.write('BOUND ' + process.pid + ' 2026-01-01T00:00:00.0000000Z\\n');
+process.stdin.once('data', () => {
+  writeSync(3, 'result\\n');
+  closeSync(3);
+  closeSync(4);
+  process.stdout.write('EXIT 0\\n');
+});
+setInterval(() => {}, 1000);
+`);
+      const proc = await command;
+      let text = '';
+      proc.onData((data) => {
+        text += data;
+      });
+      const exit = await new Promise((done) => proc.onExit(done));
+      // Incomplete: nobody may read this as a command that ended well.
+      expect(exit).toMatchObject({ exitCode: -1, outputIncomplete: true });
+      expect(text).toBe(
+        'result\n\r\nStation ended this command: Windows did not report how it ended.\r\n',
+      );
+      await expect.poll(() => alive(pids[0]!), { timeout: 5_000 }).toBe(false);
+    }, 60_000);
+  });
+
   it('keeps ending descendants until the process table shows none, and only proven ones', async () => {
     let round = 0;
     const killed: number[][] = [];
