@@ -1418,8 +1418,32 @@ login name or the command line. It names its resource detectors itself, so
 [resource field test](../../src-server/__tests__/telemetry-resource-fields.test.ts)
 reads the complete list from what the real SDK sends to a loopback collector.
 Collectors and dashboards that group by `host.name` or a `process.*` field no
-longer receive it from Station. This section covers the resource; spans and
-metrics carry their own attributes.
+longer receive it from Station.
+
+### What a request record says
+
+A trace is made of request records. Each says which kind of request it was, how
+it ended and how long it took, and nothing else about it. Station builds this
+list itself before a record leaves, so every collector gets the same:
+
+| Record | What it carries |
+| --- | --- |
+| A request to Station | Method, status and the route pattern, such as `GET /api/projects/:slug/files`. An address Station does not have carries the method only. |
+| A request Station sends | Method, status, and the host and port it went to. For an AWS call, the service and operation names. |
+| A chat turn | The Agent's name, the names of the tools it called, and token counts. |
+| An error | Its kind, such as `TypeError`, not its text. |
+
+The path as it was called, its query, the caller's address, the name Station was
+called by and the browser's name are not sent. Agent and tool names are names you
+or a plugin chose, so choose them knowing they are sent. The
+[request record test](../../src-server/__tests__/telemetry-span-privacy.test.ts)
+sends requests with made-up private values and reads what arrives;
+[the list itself](../../src-server/telemetry-request-records.ts) names what is
+kept.
+
+Measurements are separate. They carry the labels their call sites give them, and
+some of those are names: Agent, tool, tool server, skill, plugin, model, and the
+short name of a Project when it is changed or deleted.
 
 ## Local Event History and Retention
 
@@ -1751,7 +1775,7 @@ That call neither forces it to be a root span nor makes it the active context.
 exist and an active span is available; the code does not establish that every
 such event belongs to the new chat span. Other engines have their own paths.
 The stream owner settles its span once after finalization. A thrown stream or
-finalization error is recorded as ERROR, with the exception on the source
+finalization error is recorded as ERROR, with the kind of error on the source
 span. A terminal stream reason of `error` is also ERROR. A normally drained
 invocation is OK. Confirmed client cancellation and
 requests that never enter the agent remain unset. The Collector's trace
@@ -1762,7 +1786,6 @@ The conditional event write looks like this:
 ```ts
 trace.getActiveSpan()?.addEvent('tool-call', {
   ...(chunk.toolName ? { 'tool.name': chunk.toolName } : {}),
-  'tool.call_id': chunk.toolCallId,
 });
 ```
 
