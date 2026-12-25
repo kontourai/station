@@ -1,4 +1,4 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { type RefObject, useLayoutEffect, useSyncExternalStore } from 'react';
 
 /**
  * The top bar's trail and the page's heading know each other through this:
@@ -19,6 +19,8 @@ const subscribe = (listener: () => void) => {
 
 /** The name in a heading, without its mark, its state or its buttons. */
 function nameIn(heading: HTMLElement): string | null {
+  // Renaming puts a field there; the page keeps its name until that is saved.
+  if (heading.querySelector('input, textarea')) return pageName;
   const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
   for (let text = walker.nextNode(); text; text = walker.nextNode())
     if (
@@ -29,23 +31,36 @@ function nameIn(heading: HTMLElement): string | null {
   return null;
 }
 
-/** Publishes what the heading says after every render of the page's frame. */
+function publish(next: string | null) {
+  if (next === pageName) return;
+  pageName = next;
+  changed();
+}
+
+/**
+ * Publishes what the heading says: before the page paints, and again when a
+ * part of the heading changes by itself, such as a renamed agent.
+ */
 export function usePublishPageName(
-  heading: React.RefObject<HTMLElement | null>,
+  heading: RefObject<HTMLElement | null>,
 ): void {
   useLayoutEffect(() => {
-    const next = heading.current && nameIn(heading.current);
-    if (next === pageName) return;
-    pageName = next;
-    changed();
+    publish(heading.current && nameIn(heading.current));
   });
-  useLayoutEffect(
-    () => () => {
-      pageName = null;
-      changed();
-    },
-    [],
-  );
+  useLayoutEffect(() => {
+    const element = heading.current;
+    if (!element) return;
+    const observer = new MutationObserver(() => publish(nameIn(element)));
+    observer.observe(element, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    return () => {
+      observer.disconnect();
+      publish(null);
+    };
+  }, [heading]);
 }
 
 /** What the page on screen calls itself, once its heading is there. */

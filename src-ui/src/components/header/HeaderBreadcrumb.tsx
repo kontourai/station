@@ -115,7 +115,8 @@ export default function HeaderBreadcrumb({
           )}
         </>
       )}
-      {under && pageName && pageName !== item?.label && (
+      {/* While a page loads, its heading still has the list's name. */}
+      {under && pageName && pageName !== (item?.label ?? section) && (
         <CurrentCrumb name={pageName} />
       )}
     </>

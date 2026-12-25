@@ -5,7 +5,15 @@
  * and the line above it.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useMemo, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { NavigationView } from '../../../types';
 import { PageFrame, usePageHeader } from '../../page-frame';
@@ -82,4 +90,56 @@ test('a phone, and a page without a trail, keep the line above the heading', () 
   device.phone = false;
   show({ type: 'home' });
   expect(screen.getByText('The line above')).toBeTruthy();
+});
+
+/** An agent's page: its name arrives late, and can be edited in the heading. */
+let setName: (name: string | null) => void;
+let setEditing: (editing: boolean) => void;
+function NamedPage() {
+  const [name, update] = useState<string | null>(null);
+  const [editing, edit] = useState(false);
+  setName = update;
+  setEditing = edit;
+  const title = useMemo(
+    () => (editing ? <input defaultValue="half ty" /> : name),
+    [editing, name],
+  );
+  usePageHeader(useMemo(() => (title ? { title } : null), [title]));
+  return null;
+}
+const load = (view: NavigationView, fallback: string) => (
+  <>
+    <Bar view={view} />
+    <PageFrame spec={{ title: fallback }} routeIdentity={JSON.stringify(view)}>
+      <NamedPage key={JSON.stringify(view)} />
+    </PageFrame>
+  </>
+);
+
+test('a page that is still loading shows neither the last page’s name nor its own twice', () => {
+  const { rerender } = render(
+    load({ type: 'agent-edit', slug: 'a' }, 'Agents'),
+  );
+  act(() => setName('Release notes'));
+  expect(trail()).toBe('Customize›Agents›Release notes');
+
+  rerender(load({ type: 'agent-edit', slug: 'b' }, 'Agents'));
+  expect(trail()).toBe('Customize›Agents');
+  act(() => setName('Reviewer'));
+  expect(trail()).toBe('Customize›Agents›Reviewer');
+
+  rerender(load({ type: 'automation', name: 'digest' }, 'Automations'));
+  expect(trail()).toBe('Automations');
+});
+
+test('renaming keeps the old name while it is typed and shows the new one at once', async () => {
+  render(load({ type: 'agent-edit', slug: 'a' }, 'Agents'));
+  act(() => setName('Release notes'));
+  act(() => setEditing(true));
+  expect(trail()).toBe('Customize›Agents›Release notes');
+  act(() => {
+    setName('Weekly notes');
+    setEditing(false);
+  });
+  await waitFor(() => expect(trail()).toBe('Customize›Agents›Weekly notes'));
 });
