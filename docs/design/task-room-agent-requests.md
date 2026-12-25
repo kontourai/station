@@ -291,6 +291,14 @@ best-effort reconciliation is scheduled after the response. Session exit also
 uses the immutable room binding to find independently requested work. Recovery
 reconciles lifecycle history and agent presence; it never retries provider execution.
 
+Station is ready before the chats of all Tasks caught up, because that work grows
+with the number of Tasks. They follow one at a time, Tasks in progress first, and
+Station rests between them as long as each one took, at most a second. Opening the
+chat of a Task brings that Task up to date at once. A chat that cannot catch up is
+logged with its Task and holds up neither the start nor the other chats. Every
+publication has an id of its own: after a start that ended halfway, the next one
+looks at all Tasks again and adds only what is missing.
+
 Local persistence tests at `9f8b407fa` exercised the real journal, SQLite binding
 and room history; the old lifecycle implementation failed the independent-agent
 case and the restored implementation passed. Scope-check repairs at `5a3d5b4e5`
