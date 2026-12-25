@@ -1250,24 +1250,6 @@ describe('ProjectSidebar New Project affordance (station#1300)', () => {
 });
 
 describe('a project wears the same colour everywhere', () => {
-  /** The dock's inbox, fed the way `ChatDock` feeds it. */
-  function DockInbox({ items }: { items: HomeWorkItem[] }) {
-    return (
-      <ChatDockInboxPanel
-        items={items}
-        activeChatSessionId={null}
-        openChatSessionIds={[]}
-        onFocusChat={vi.fn()}
-        onOpenConversation={vi.fn()}
-        onOpenSession={vi.fn()}
-        onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
-        gitLocationByThreadId={useGitLocationByThreadId()}
-        projectAccentBySlug={useProjectAccents()}
-      />
-    );
-  }
-
   function Home({ items }: { items: HomeWorkItem[] }) {
     const lanes = useHomeWorkLanes(items);
     return (
