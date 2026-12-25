@@ -131,6 +131,33 @@ function workRecord(
   );
 }
 
+/** A refusal that says the agent was never reached. Anything else is unsure. */
+function refusedBeforeStart(
+  value: unknown,
+): Extract<TaskRoomWorkOutcome, { kind: 'refused' }> | undefined {
+  if (!object(value) || value.kind !== 'refused') return undefined;
+  const { reason, task } = value;
+  if (
+    reason === 'capacity' ||
+    reason === 'input' ||
+    reason === 'own-copy' ||
+    reason === 'not-started'
+  )
+    return { kind: 'refused', reason };
+  if (reason !== 'folder-busy') return undefined;
+  return {
+    kind: 'refused',
+    reason,
+    ...(object(task) &&
+    typeof task.id === 'string' &&
+    task.id.length > 0 &&
+    typeof task.title === 'string' &&
+    task.title.length > 0
+      ? { task: { id: task.id, title: task.title } }
+      : {}),
+  };
+}
+
 async function data(response: Response): Promise<unknown> {
   const body: unknown = await response.json();
   if (!response.ok || !object(body) || body.success !== true)
@@ -269,6 +296,11 @@ export async function submitTaskRoomAgentRequest(
     throw new TaskRoomWorkNotSentError(
       'The Task brief changed or is unavailable. Refresh the brief before sending. Nothing was sent.',
     );
+  const notStarted =
+    response.status === 409 && object(acknowledgement)
+      ? refusedBeforeStart(acknowledgement.data)
+      : undefined;
+  if (notStarted) return notStarted;
   if (
     !response.ok ||
     !object(acknowledgement) ||

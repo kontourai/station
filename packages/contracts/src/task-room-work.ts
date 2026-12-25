@@ -82,7 +82,20 @@ export type TaskRoomWorkOutcome =
   | {
       kind: 'refused';
       reason: 'access' | 'conflict' | 'capacity' | 'input' | 'context';
-    };
+    }
+  /** The request surely never reached the agent, so it can be sent again. */
+  | TaskRoomWorkNotStarted;
+
+export type TaskRoomWorkNotStarted =
+  | {
+      kind: 'refused';
+      /** Another agent works in the Project's folder. */
+      reason: 'folder-busy';
+      /** The Task that agent works for, when the requester may see it. */
+      task?: { id: string; title: string };
+    }
+  /** `own-copy`: the Project gives each agent its own copy of the folder. */
+  | { kind: 'refused'; reason: 'own-copy' | 'not-started' };
 
 // Shared Task agents negotiate these independently of personal Task work.
 export const TASK_ROOM_SHARED_WORK_VERSION =

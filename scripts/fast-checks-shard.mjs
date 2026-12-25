@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
+  describeFastChecksFiles,
   digestText,
   FAST_CHECKS_PLAN_BUDGET_MS,
   FAST_CHECKS_PLAN_FILE,
@@ -29,6 +30,7 @@ import {
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_BUDGET_MS,
   FAST_CHECKS_SHARD_COUNT,
+  fastChecksCoverage,
   fastChecksPlanShardCount,
   isPassingFastChecksStatus,
   parseFastChecksShard,
@@ -463,6 +465,8 @@ async function runCommand(
     ...base,
     status: outcome.status,
     passed: isPassingFastChecksStatus(outcome.status),
+    // `files` above is the plan; this is what has a result.
+    ...fastChecksCoverage(slice.groups, outcome.executions),
     counts: {
       executed: outcome.counts.executed,
       passed: outcome.counts.passed,
@@ -479,7 +483,7 @@ async function runCommand(
   if (env.GITHUB_ACTIONS === 'true')
     for (const line of failureAnnotations(receipt)) report(`${line}\n`);
   report(
-    `[fast-checks] shard ${shardValue}: ${receipt.status}; ${slice.files.length} file(s), ${receipt.counts.executed} test(s) executed, ${receipt.counts.failed} failed\n`,
+    `[fast-checks] shard ${shardValue}: ${receipt.status}; ${describeFastChecksFiles(receipt)}, ${receipt.counts.executed} test(s) executed, ${receipt.counts.failed} failed\n`,
   );
   if (!receipt.passed) {
     const block = failureBlock(receipt);

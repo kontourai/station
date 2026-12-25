@@ -42,6 +42,7 @@ import {
   codexAppHomeEnv,
   museAppHomeEnv,
 } from '../../providers/app-home/app-home-profiles.js';
+import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
 import {
   MUSE_UNATTENDED_LAUNCHER_ENV,
   withoutAmbientMuseApiKey,
@@ -84,7 +85,8 @@ export interface EnrolmentDeps {
     args: string[],
     options: { env: NodeJS.ProcessEnv; timeout: number; windowsHide: boolean },
   ) => Promise<{ stdout: string; stderr: string }>;
-  env: NodeJS.ProcessEnv;
+  /** What the engine is asked in: the environment it is found and signed in with. */
+  env?: NodeJS.ProcessEnv;
 }
 
 export function defaultEnrolmentDeps(): EnrolmentDeps {
@@ -94,7 +96,6 @@ export function defaultEnrolmentDeps(): EnrolmentDeps {
         stdout: string;
         stderr: string;
       }>,
-    env: process.env,
   };
 }
 
@@ -386,7 +387,11 @@ export async function verifyEnrolment(
       command as string,
       args as string[],
       {
-        env: enrolmentChildEnv(engine, deps.env, homeEnv),
+        env: enrolmentChildEnv(
+          engine,
+          deps.env ?? (await augmentedSpawnEnv()),
+          homeEnv,
+        ),
         timeout: STATUS_TIMEOUT_MS,
         windowsHide: true,
       },

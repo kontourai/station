@@ -904,7 +904,7 @@ describe('EnvironmentSecurityService', () => {
     const initial = await new EnvironmentSecurityService({
       homeDir,
     }).initialize();
-    const lockPath = writeLock(homeDir, { pid: process.pid });
+    const lockPath = writeLock(homeDir, { pid: process.ppid });
     const originalLock = readFileSync(lockPath, 'utf8');
 
     await expect(
@@ -927,6 +927,24 @@ describe('EnvironmentSecurityService', () => {
         ),
       ),
     ).toEqual(initial);
+  });
+
+  test('recovers a lock left by a former process that had this one’s pid', async () => {
+    const homeDir = makeHome();
+    const EnvironmentSecurityService = await loadEnvironmentSecurityService();
+    const initial = await new EnvironmentSecurityService({
+      homeDir,
+    }).initialize();
+    const lockPath = writeLock(homeDir, { pid: process.pid });
+
+    const recovered = await new EnvironmentSecurityService({
+      homeDir,
+      staleLockAgeMs: 1,
+      hostIdentity: 'test-host',
+    }).initialize();
+
+    expect(recovered).toEqual(initial);
+    expect(() => statSync(lockPath)).toThrow();
   });
 
   test('rejects a symlink lock instead of following or stealing it', async () => {

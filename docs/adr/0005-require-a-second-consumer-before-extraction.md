@@ -74,7 +74,7 @@ importing Station. The maintainer set that probe as the qualification rule for
 this one case: if it passes, the kernel qualifies for Tier 2. A passing probe
 stands in place of the second-consumer requirement, for this case only. A
 probe written by Station is not itself a consumer, and it does not change the
-general rule above. The additional Tier 2 criteria in [CONTEXT.md](../../CONTEXT.md#codebase-design-and-verification)
+general rule above. The additional Tier 2 criteria in [the module map](../architecture/module-map.md#codebase-design-and-verification)
 still apply: a public contract, verification the new product owns, and a
 measurable reduction in Station-owned code.
 

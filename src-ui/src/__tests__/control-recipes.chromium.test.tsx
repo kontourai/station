@@ -485,11 +485,12 @@ describe.skipIf(!chromiumAvailable)(
               <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
               ${surface === 'Home' ? '' : '</div>'}
             </div></div>
-          </div>
+          <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest">
           <div class="start-composer__location">
             <button type="button" class="choice-trigger start-composer__station">Runs on this Station</button>
             ${select}
             <span class="start-composer__folder">Runs in kontourai/station</span>
+          </div></div></div>
           </div>
         </form></main></body></html>`);
           const workspace = page.getByRole('combobox', { name: 'Workspace' });

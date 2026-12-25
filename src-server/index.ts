@@ -15,6 +15,10 @@ import type { LifecycleShutdownReason } from '@kontourai/station-shared/lifecycl
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import {
+  assertStationHomeUpdateSettled,
+  StationHomeUpdateUnfinishedError,
+} from '@kontourai/station-shared/station-home-update-hold';
+import {
   CORE_STARTUP_REFUSED_EXIT_CODE,
   HANDOFF_DEFAULTS,
 } from '@kontourai/station-supervisor/protocol';
@@ -208,6 +212,24 @@ async function main() {
     port = adoptedApiPort;
   }
   const projectHomeDir = resolveHomeDir();
+
+  // A failed update whose earlier data was not put back: the service's
+  // launcher will put it back over whatever is here, so only the server that
+  // launcher is trialling may open the home. Before anything reads, restores
+  // or migrates it.
+  try {
+    assertStationHomeUpdateSettled(projectHomeDir, {
+      supervised: supervisorLink !== null,
+    });
+  } catch (error) {
+    if (!(error instanceof StationHomeUpdateUnfinishedError)) throw error;
+    processLifecycle.observeShutdown('startup_failure');
+    processLifecycle.observeExit(CORE_STARTUP_REFUSED_EXIT_CODE);
+    // One line that starts with the code: the desktop app matches it to stop
+    // retrying, and the CLI's failed-start report prints it.
+    console.error(error.message);
+    process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
+  }
 
   // #3851: a rolled-back update handoff restores the home it left BEFORE the
   // schema gate reads it (the target may have migrated it); a marker this

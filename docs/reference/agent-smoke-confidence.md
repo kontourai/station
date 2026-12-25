@@ -41,6 +41,9 @@ When the catalog is temporarily empty, a previously selected model can be checke
 against the engine instead of being refused solely by a stale catalog. A non-empty
 catalog that excludes that model still refuses it. A failed check is presented as
 **Check failed**, and only a proven successful turn restores runtime auth health.
+After a sign-in that followed a refusal, screens stop saying that it has expired,
+but Station keeps the refusal until a message has been answered; another refusal
+shows at once.
 
 ## Explicit dogfood command
 

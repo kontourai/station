@@ -95,6 +95,7 @@ import {
 import {
   type AgentConnectionView,
   type ConnectionConfig,
+  connectionMayTryAgain,
   describeConnectionBlockers,
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
@@ -1285,9 +1286,7 @@ async function decideParallelWriterPlacement(
         policy,
         reason,
       });
-    throw Object.assign(new Error(reason), {
-      code: PARALLEL_WRITER_REFUSED_CODE,
-    });
+    throw projectFolderBusy(reason, activeWriters);
   }
   return {
     decision: reserved ?? {
@@ -1299,6 +1298,14 @@ async function decideParallelWriterPlacement(
     },
     activeWriters,
   };
+}
+
+/** `activeWriters` are for the server: which Sessions keep the folder. */
+function projectFolderBusy(reason: string, activeWriters: string[]): Error {
+  return Object.assign(new Error(reason), {
+    code: PARALLEL_WRITER_REFUSED_CODE,
+    activeWriters,
+  });
 }
 
 /** What each writer already in a busy folder records about a new one. */
@@ -3321,7 +3328,8 @@ async function readConnection(
     throw new Error(`Engine connection '${id}' is disabled`);
   }
   if (
-    connection.status === 'missing_prerequisites' ||
+    (connection.status === 'missing_prerequisites' &&
+      !connectionMayTryAgain(connection)) ||
     connection.status === 'error' ||
     !connection.capabilities.includes('agent-runtime')
   ) {
@@ -7158,6 +7166,13 @@ export async function delegateTask(
         parallelWriterDecision = placement.decision;
         activeWriters = placement.activeWriters;
         if (parallelWriterDecision?.policy === 'isolate') {
+          // A Task-room start cannot take its own worktree, so the folder
+          // it needs is busy rather than misconfigured.
+          if (input.taskRoomInvocationAdmission)
+            throw projectFolderBusy(
+              "Another agent is working in this Project's folder. Nothing was sent.",
+              activeWriters,
+            );
           if (attachments)
             throw Object.assign(
               new Error(
@@ -7590,8 +7605,11 @@ export async function delegateTask(
         if (started.status === 'indeterminate') {
           if (input.stagedFiles)
             throw new DelegationFileRefusal('delegation_files_outcome_unknown');
-          throw new Error(
-            `${started.message} Session ${started.session?.threadId ?? sessionId} may already be running; do not retry automatically.`,
+          throw Object.assign(
+            new Error(
+              `${started.message} Session ${started.session?.threadId ?? sessionId} may already be running; do not retry automatically.`,
+            ),
+            { outcome: 'indeterminate' as const },
           );
         }
         retainFiles = false;

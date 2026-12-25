@@ -173,6 +173,8 @@ export type ChatContentPart = {
   approvalId?: string;
   /** #2316: see `MessagePart.approvalThreadId` in `packages/shared/src/conversation-message.ts`. */
   approvalThreadId?: string;
+  /** Station's own sentence about a refused sign-in, not the agent's work. */
+  failureText?: boolean;
   /** #2316: see `MessagePart.approvalEventId`. */
   approvalEventId?: string;
   /** See `MessagePart.approvalContentEvent`. */

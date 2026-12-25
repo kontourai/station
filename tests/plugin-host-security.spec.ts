@@ -5,20 +5,28 @@
  * frame. This hostile bundle completes by sending `fill`, after attempting
  * every forbidden operation; assertions therefore need no timing sleeps.
  */
-import { expect, type Page, test } from '@playwright/test';
+import type { LayoutConfig } from '@kontourai/station-contracts/layout';
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import type { WorkspacePaneHostActionCatalog } from '@kontourai/station-contracts/workspace-pane-host-contribution';
+import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { buildPluginHostFrameDocument } from '../src-server/runtime/mcp/mcp-ui-frame-server.js';
 import {
   E2E_STATION_CAPABILITIES,
   E2E_STATION_COMPATIBILITY,
 } from './helpers/current-station-contract';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 const REMOTE_ORIGIN = 'https://remote-plugin.station.test';
 const FRAME_ORIGIN = 'http://127.0.0.1:9789';
 const STATION_ORIGIN = new URL(
   process.env.PW_BASE_URL ?? 'http://127.0.0.1:5173',
 ).origin;
+const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
 const BLOCKED_URL = 'https://blocked.plugin.test/exfiltrate';
 const PWNED_KEY = 'plugin-host-pwned';
 const PLUGIN_NAME = 'hostile-plugin';
@@ -36,8 +44,7 @@ const HOSTILE_PLUGIN_SOURCE = `
   // frame: \`hits.api\` staying 0 is the end-to-end proof that no handler
   // answers the name any more. (The DISCRIMINATING case — a path the bridge
   // authorized rather than refused — is asserted at the unit level, in
-  // src-ui/src/__tests__/PluginFrameHost.test.tsx; from out here the fixture's
-  // broad /api/** catch-all would swallow it before this counter saw it.)
+  // src-ui/src/__tests__/PluginFrameHost.test.tsx.)
   window.parent.postMessage({ method: 'api-request', params: {
     id: 'over-scoped', permission: 'network.fetch', path: '/api/secret', method: 'POST'
   } }, '*');
@@ -134,7 +141,7 @@ async function stageRemotePlugin(
 ) {
   const hits = { blocked: 0, api: 0, navigations: 0 };
   await page.addInitScript(
-    ({ remoteOrigin, frameOrigin }) => {
+    ({ remoteOrigin, frameOrigin, environmentId }) => {
       localStorage.setItem('station:onboarding-setup-dismissed', '1');
       localStorage.setItem(
         'station-connect-connections',
@@ -149,7 +156,7 @@ async function stageRemotePlugin(
               { id: 'primary', kind: 'https', httpBaseUrl: remoteOrigin },
             ],
             selectedEndpointId: 'primary',
-            environmentId: '11111111-1111-4111-8111-111111111111',
+            environmentId,
           },
         ]),
       );
@@ -163,42 +170,31 @@ async function stageRemotePlugin(
       );
       localStorage.setItem('plugin-host-frame-origin', frameOrigin);
     },
-    { remoteOrigin: REMOTE_ORIGIN, frameOrigin: FRAME_ORIGIN },
+    {
+      remoteOrigin: REMOTE_ORIGIN,
+      frameOrigin: FRAME_ORIGIN,
+      environmentId: ENVIRONMENT_ID,
+    },
   );
   await Promise.all([
-    // Playwright matches routes LAST-REGISTERED-FIRST, so these broad
-    // catch-alls must be registered FIRST: every specific mock below is
-    // registered later and therefore wins. Registered last, they swallowed
-    // /api/system/status and the app never booted (blank page).
-    page.route(`${REMOTE_ORIGIN}/api/projects/**`, (route) => {
+    // Playwright matches routes LAST-REGISTERED-FIRST, so this broad route
+    // must be registered FIRST: every specific mock below is registered later
+    // and therefore wins. It answers the shell's own reads as Station does;
+    // an address nobody modelled fails the test by name, because a made-up
+    // answer can break the app before the plugin is ever staged.
+    page.route(`${REMOTE_ORIGIN}/api/**`, async (route) => {
       if (
-        new URL(route.request().url()).pathname ===
-        '/api/projects/hostile/panes'
-      ) {
-        return route.fallback();
-      }
-      return route.fulfill(json({ success: true, data: [] }));
-    }),
-    page.route(`${REMOTE_ORIGIN}/api/**`, (route) => {
-      const pathname = new URL(route.request().url()).pathname;
-      if (
-        pathname === '/api/plugins' ||
-        pathname === `/api/plugins/${PLUGIN_NAME}/bundle.js` ||
-        pathname === `/api/plugins/${PLUGIN_NAME}/bundle.css` ||
-        pathname === '/api/secret' ||
-        pathname === '/api/config/app' ||
-        pathname === '/api/projects/hostile/panes'
-      ) {
-        return route.fallback();
-      }
-      return route.fulfill(json({ success: true, data: [] }));
+        await fulfillStationShellRead(route, { environmentId: ENVIRONMENT_ID })
+      )
+        return;
+      await rejectUnexpectedFixtureRequest(route);
     }),
     page.route('**/api/system/status', (route) => route.fulfill(json(status))),
     page.route(`${REMOTE_ORIGIN}/.well-known/station/v1`, (route) =>
       route.fulfill({
         json: {
           schemaVersion: 1,
-          environmentId: '11111111-1111-4111-8111-111111111111',
+          environmentId: ENVIRONMENT_ID,
           authentication: { scheme: 'bearer', protocolVersion: 1 },
           transports: { http: 1, sse: 1, websocket: 1 },
           compatibility: E2E_STATION_COMPATIBILITY,
@@ -209,9 +205,8 @@ async function stageRemotePlugin(
     // archive#3102: `probeServerConnection` (`src-ui/src/lib/serverHealth.ts`)
     // does not consider the connection healthy on the `.well-known`
     // handshake alone — it also requires this endpoint to answer with a
-    // `bootId`. Without it, the broad `/api/**` catch-all above answers
-    // `{ success: true, data: [] }` (200, no `bootId`), which
-    // `probeServerConnection` reads as `unsupported-capability-version`, so
+    // `bootId`. An answer without one reads as
+    // `unsupported-capability-version`, so
     // the connection status never reaches `'connected'` and
     // `PluginRegistryGate` suppresses every capability banner. This mock is
     // what turns this fixture's handshake from unhealthy into genuinely
@@ -287,6 +282,28 @@ async function stageRemotePlugin(
     page.route(`${REMOTE_ORIGIN}/api/projects/hostile/panes`, (route) =>
       route.fulfill(json({ success: true, data: paneCatalog() })),
     ),
+    page.route(`${REMOTE_ORIGIN}/api/projects/hostile`, (route) =>
+      route.fulfill(json({ success: true, data: PROJECT })),
+    ),
+    page.route(`${REMOTE_ORIGIN}/api/projects/hostile/layouts/proof`, (route) =>
+      route.fulfill(json({ success: true, data: LAYOUT })),
+    ),
+    page.route(`${REMOTE_ORIGIN}/api/projects/hostile/layouts`, (route) =>
+      route.fulfill(json({ success: true, data: [LAYOUT] })),
+    ),
+    page.route(
+      `${REMOTE_ORIGIN}/api/projects/hostile/operating-state/availability`,
+      (route) =>
+        route.fulfill(json({ success: true, data: { hasBuilderRun: false } })),
+    ),
+    page.route(
+      `${REMOTE_ORIGIN}/api/orchestration/pane-host/hostile/catalog`,
+      (route) => route.fulfill(json({ success: true, data: PANE_ACTIONS })),
+    ),
+    // The Station keeps no telemetry for this device: the route's own refusal.
+    page.route(`${REMOTE_ORIGIN}/api/telemetry/panes`, (route) =>
+      route.fulfill({ ...json({ success: false }), status: 403 }),
+    ),
     page.route(`${REMOTE_ORIGIN}/api/usage-telemetry/disclosure`, (route) =>
       route.fulfill(
         json({ success: true, data: { acknowledged: true, events: {} } }),
@@ -332,6 +349,32 @@ async function stageRemotePlugin(
   });
   return hits;
 }
+
+const PROJECT: ProjectConfig = {
+  id: 'hostile',
+  name: 'Hostile',
+  slug: 'hostile',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
+
+const LAYOUT: LayoutConfig = {
+  id: 'proof',
+  projectSlug: 'hostile',
+  type: 'custom',
+  name: 'Proof',
+  slug: 'proof',
+  config: {},
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
+
+const PANE_ACTIONS: WorkspacePaneHostActionCatalog = {
+  projectSlug: 'hostile',
+  support: 'supported',
+  complete: true,
+  contributions: [],
+};
 
 function paneCatalog() {
   const contribution = {
@@ -397,6 +440,10 @@ async function openHostilePlugin(page: Page) {
   await page.goto(
     '/projects/hostile/layouts/proof/panes/hostile-pane/hostile-instance',
   );
+  // The app's own cold start, so that the frame's limit below is the frame's.
+  await expect(
+    page.getByRole('region', { name: 'Hostile plugin' }),
+  ).toBeVisible({ timeout: 20_000 });
   const frame = page.getByTitle(`Plugin: ${DECLARED_SLUG}`);
   await expect(frame).toBeVisible({ timeout: 10_000 });
   await expect
@@ -456,8 +503,7 @@ test.describe('isolated remote plugin host security', () => {
   // capability banners whenever the connection is unhealthy (archive#2455), and
   // this fixture's handshake used to leave the connection in a compat-error
   // state — `probeServerConnection` never got a `bootId` from
-  // `/api/system/identity` (it fell through to the broad `/api/**` catch-all
-  // above, which answers with no `bootId`), so it never reported
+  // `/api/system/identity`, so it never reported
   // `'connected'`. `stageRemotePlugin` now mocks that endpoint with a real
   // `bootId`, which is what makes this test discriminating rather than
   // theatre: with the healthy handshake staged, "the banner never appears"

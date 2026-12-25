@@ -159,6 +159,53 @@ function decodeStore(text: string): StoreData {
   return value as StoreData;
 }
 
+const factoryRunsPath = (home: string) =>
+  join(home, 'open-factory', 'runs.json');
+const factoryRunStore = (home: string) =>
+  new JsonFileStore<StoreData>(factoryRunsPath(home), EMPTY, {
+    durableAtomicWrite: true,
+    onCorruption: 'throw',
+  });
+
+export function hasProjectFactoryRuns(
+  home: string,
+  projectId: string,
+): boolean {
+  const store = factoryRunStore(home);
+  return (
+    store.holds(JSON.stringify(projectId)) &&
+    store.read(decodeStore).runs.some((run) => run.projectId === projectId)
+  );
+}
+
+/**
+ * The Project is gone, and with it the only way to its runs: what they were
+ * asked, what each stage answered, and who approved it. Their Tasks stay.
+ */
+export async function forgetProjectFactoryRuns(
+  home: string,
+  projectId: string,
+): Promise<void> {
+  const store = factoryRunStore(home);
+  if (!store.holds(JSON.stringify(projectId))) return;
+  const release = await acquireFileMutationLockAsync(
+    `${factoryRunsPath(home)}.mutation`,
+  );
+  try {
+    const { grants, runs, policies, ...rest } = store.read(decodeStore);
+    const other = (record: { projectId: string }) =>
+      record.projectId !== projectId;
+    store.writeForGood({
+      ...rest,
+      grants: grants.filter(other),
+      runs: runs.filter(other),
+      ...(policies ? { policies: policies.filter(other) } : {}),
+    });
+  } finally {
+    await release();
+  }
+}
+
 function desiredTaskStatus(state: OpenFactoryRunState): TaskStatus {
   switch (state.status) {
     case 'completed':
@@ -190,12 +237,8 @@ export class OpenFactoryRunService {
       newId?: () => string;
     },
   ) {
-    const path = join(deps.homeDir, 'open-factory', 'runs.json');
-    this.store = new JsonFileStore<StoreData>(path, EMPTY, {
-      durableAtomicWrite: true,
-      onCorruption: 'throw',
-    });
-    this.lockPath = `${path}.mutation`;
+    this.store = factoryRunStore(deps.homeDir);
+    this.lockPath = `${factoryRunsPath(deps.homeDir)}.mutation`;
     this.now = deps.now ?? (() => new Date());
   }
 

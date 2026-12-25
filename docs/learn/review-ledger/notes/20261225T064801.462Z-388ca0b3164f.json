@@ -1,0 +1,7 @@
+{
+  "revision": "07ebe109c96d19d69ae2681876c0fff60d1c87e9",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"cli-runtime-state.ts: the three refused option names moved into one exported list that the refusal and the help test share. The page describes the module as the place where API bases and tokens are resolved and cites no option list.","inputs":["docs/architecture/abstraction-review.md","packages/cli/src/commands/cli-runtime-state.ts"]}
+  ]
+}

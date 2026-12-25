@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-25T11:20:54Z | nightly-npm | 0.13.0-nightly.20261225.51775184807 | `c1acc8c` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51775184807) |
 | 2026-12-25T00:22:49Z | nightly-desktop | 0.2.0-nightly.20261224.2 | `6b1e2de` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51684638884) |
 | 2026-12-25T00:22:49Z | nightly-android | 0.2.0-nightly.20261224.2 | `6b1e2de` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51684638884) |
 | 2026-12-24T23:27:32Z | nightly-npm | 0.13.0-nightly.20261224.51684638884 | `6b1e2de` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51684638884) |
@@ -712,6 +713,46 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-25T11:20:54Z · nightly-npm · 0.13.0-nightly.20261225.51775184807
+
+- Ship SHA: `c1acc8cf7969611899cb15feb0e91078cb046567`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261225.51775184807 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `6b1e2de` ([full sha](https://github.com/kontourai/station/commit/6b1e2de72b4390d07dd4e423e3960857cfda899a)):
+
+**Features**
+
+- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
+- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
+- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
+
+**Fixes**
+
+- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
+- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
+- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
+- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
+- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
+- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
+- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
+- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
+
+**CI / workflow**
+
+- [#7047](https://github.com/kontourai/station/pull/7047) ci: run the small helper jobs on ubuntu-24.04
+
+**Docs**
+
+- [#7050](https://github.com/kontourai/station/pull/7050) docs(strategy): say what Station is for and who directs which agent
+
+**Other**
+
+- [#7052](https://github.com/kontourai/station/pull/7052) test: make main's full test run green again, and say when tests did not run
 
 ## 2026-12-25T00:22:49Z · nightly-desktop · 0.2.0-nightly.20261224.2
 

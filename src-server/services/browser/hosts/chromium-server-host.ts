@@ -1294,6 +1294,9 @@ export class ChromiumServerHost implements BrowserHost {
         throw new BrowserHostPolicyError('openTarget', 'profile-mismatch');
       return current;
     }
+    // A shutdown that ran during the wait above found nothing to stop.
+    if (this.exitReason !== undefined)
+      throw new BrowserHostExitedError(this.exitReason, this.exitFailure);
     this.starting = this.start(profileDir);
     try {
       this.running = await this.starting;

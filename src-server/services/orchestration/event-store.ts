@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
-import { getCallSites } from 'node:util';
+import { getCallSites, isDeepStrictEqual } from 'node:util';
 import {
   awaitTurnResolution,
   createPreparedTurnClaim,
@@ -557,12 +557,14 @@ import {
   MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
 } from './thread-tool-result-adapter.js';
 import {
-  ACP_TRANSCRIPT_REPLY_SQL,
+  capSearchText,
   cjkSearchTerms,
   messageOwnerScopeKey,
   messageTenantScopeKey,
+  olderRepliesPending,
   querySessionOwner,
   queryTranscriptMessages,
+  wholeReply,
 } from './transcript-search-queries.js';
 import {
   isPersonAuthoredTurn,
@@ -1255,23 +1257,6 @@ const CLAUDE_NOTICE_START_PAIR_SQL = `
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.metadata.trigger') END) = 'provider'
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.inputKind') END) IS NOT 'steer'
   AND (CASE WHEN json_valid(marker.payload) THEN json_extract(marker.payload, '$.namespace') END) = '${CLAUDE_TRANSCRIPT_NAMESPACE}'`;
-
-/**
- * Indexed text per message. Both FTS projections store and tokenize what
- * they are given inside the append savepoint, so a 16 MiB reply would cost
- * several times that; search covers the first 256 KiB of a message.
- */
-const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
-
-function capSearchText(text: string): string {
-  if (Buffer.byteLength(text, 'utf8') <= MESSAGE_SEARCH_MAX_INDEXED_BYTES)
-    return text;
-  // A cut inside a multi-byte character decodes to U+FFFD; drop it.
-  return Buffer.from(text, 'utf8')
-    .subarray(0, MESSAGE_SEARCH_MAX_INDEXED_BYTES)
-    .toString('utf8')
-    .replace(/\uFFFD+$/u, '');
-}
 
 /** SQLite function: whether an unresolved completion stands in the transcript. */
 const UNRESOLVED_COMPLETION_STANDS_SQL_FUNCTION =
@@ -2676,6 +2661,9 @@ const NATIVE_INVOCATION_STARTUP_ATTEMPTS = 8;
  * startup by replaying its complete event ledger at once.
  */
 export const MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE = 500;
+/** Events walked in one step; only the turns that end in it are read. */
+const WHOLE_REPLY_BACKFILL_WINDOW = 1_000;
+
 /**
  * One year adds 0.000000365 to FTS5's ascending score: enough to settle an
  * equal textual match by recency, but too small to displace material BM25
@@ -3569,6 +3557,14 @@ export class EventStore extends SessionListingReader {
       this.conversationContextBoundaries =
         this.composeConversationContextBoundaries();
       this.conversationContextBoundaries.reconcileAtBoot();
+      // Answers up to here were indexed by an older version. Later ones are whole.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO orchestration_message_search_reply_backfill
+             (id, last_global_sequence, target_global_sequence, updated_at)
+           SELECT 1, 0, coalesce(max(global_sequence), 0), ? FROM orchestration_events`,
+        )
+        .run(new Date().toISOString());
       if (this.backfillNextMessageSearchProjection()) {
         this.scheduleMessageSearchBackfill();
       }
@@ -4465,6 +4461,17 @@ export class EventStore extends SessionListingReader {
       )
       .get(childSessionId) as { parentId: string } | undefined;
     return row?.parentId;
+  }
+
+  /** Whether any turn of this Session was ever recorded, or failed as one. */
+  hasRecordedTurn(threadId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          "SELECT 1 FROM orchestration_events WHERE thread_id=? AND (method IN ('turn.started','turn.completed','turn.aborted') OR (method='runtime.error' AND turn_id IS NOT NULL)) LIMIT 1",
+        )
+        .get(threadId),
+    );
   }
 
   /** Immutable original event for replaying a server-projected input receipt. */
@@ -14464,6 +14471,52 @@ export class EventStore extends SessionListingReader {
       .get(sessionId, turnId);
   }
 
+  /** Whether the turn this thread's latest error ended had used a tool. */
+  latestErrorCutOffWork(threadId: string): boolean {
+    return (
+      this.cachedStatement(
+        `SELECT 1 FROM orchestration_events
+          WHERE thread_id = ? AND method = 'tool.started'
+            AND turn_id = (
+              SELECT turn_id FROM orchestration_events
+               WHERE thread_id = ? AND method = 'runtime.error'
+                 AND turn_id IS NOT NULL
+               ORDER BY rowid DESC LIMIT 1)
+          LIMIT 1`,
+      ).get(threadId, threadId) !== undefined
+    );
+  }
+
+  /** Whether two Sessions run the same Agent on the same engine and folder. */
+  sameSessionBinding(threadId: string, otherThreadId: string): boolean {
+    const binding = this.cachedStatement(
+      `SELECT provider,
+              json_extract(payload, '$.cwd') AS cwd,
+              json_extract(payload, '$.metadata.targetId') AS agent,
+              json_extract(payload, '$.metadata.executionAgentId') AS executionAgent,
+              json_extract(payload, '$.metadata.connectionId') AS connection
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+          AND json_extract(payload, '$.metadata.targetKind') = 'agent'
+        ORDER BY rowid DESC LIMIT 1`,
+    );
+    const one = binding.get(threadId);
+    return (
+      one !== undefined && isDeepStrictEqual(one, binding.get(otherThreadId))
+    );
+  }
+
+  /** The account key the engine session of this thread was started with. */
+  readSessionAccountKey(threadId: string): string | undefined {
+    const row = this.cachedStatement(
+      `SELECT json_extract(payload, '$.metadata.usageAccountKey') AS key
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+        ORDER BY rowid DESC LIMIT 1`,
+    ).get(threadId) as { key?: unknown } | undefined;
+    return typeof row?.key === 'string' ? row.key : undefined;
+  }
+
   readSessionByThread(threadId: string): ProviderSession | undefined {
     const row = this.cachedStatement(
       `SELECT thread_id, provider, status, model, cwd, resume_cursor, control_mode,
@@ -18440,7 +18493,10 @@ export class EventStore extends SessionListingReader {
         .prepare(
           `DELETE FROM orchestration_message_search_projection
           WHERE event_id IN (
-             SELECT id FROM orchestration_events WHERE thread_id = ?
+             SELECT id FROM orchestration_events WHERE thread_id = ?1
+             UNION ALL
+             SELECT id || '#earlier' FROM orchestration_events
+              WHERE thread_id = ?1 AND method = 'turn.completed'
            )`,
         )
         .run(threadId);
@@ -18448,7 +18504,10 @@ export class EventStore extends SessionListingReader {
         .prepare(
           `DELETE FROM orchestration_message_search_projection_v3
            WHERE event_id IN (
-             SELECT id FROM orchestration_events WHERE thread_id = ?
+             SELECT id FROM orchestration_events WHERE thread_id = ?1
+             UNION ALL
+             SELECT id || '#earlier' FROM orchestration_events
+              WHERE thread_id = ?1 AND method = 'turn.completed'
            )`,
         )
         .run(threadId);
@@ -19102,15 +19161,13 @@ export class EventStore extends SessionListingReader {
     for (const projection of MESSAGE_SEARCH_PROJECTIONS) {
       if (this.backfillMessageSearchProjection(projection)) return true;
     }
-    return this.backfillMessageSearchProjection(undefined);
+    return this.backfillWholeReplies();
   }
 
   private backfillMessageSearchProjection(
-    projection: MessageSearchProjection | undefined,
+    projection: MessageSearchProjection,
   ): boolean {
-    // An existing cursor can already be past completions without outputText.
-    const backfillTable =
-      projection?.backfillTable ?? 'orchestration_message_search_acp_backfill';
+    const { backfillTable } = projection;
     const cursor = this.db
       .prepare(
         `SELECT last_global_sequence FROM ${backfillTable}
@@ -19143,13 +19200,7 @@ export class EventStore extends SessionListingReader {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const event of events) {
-        if (
-          !projection &&
-          (event.provider !== 'acp' || event.method !== 'turn.completed')
-        )
-          continue;
         const payload = parseMessageSearchEvent(event.payload);
-        if (!projection && payload?.outputText !== undefined) continue;
         if (!payload) continue;
         this.projectMessageSearchEvent(
           {
@@ -19180,6 +19231,73 @@ export class EventStore extends SessionListingReader {
       this.db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  /**
+   * Answers indexed by their closing text only: adds what the agent wrote
+   * before it. That is a second entry, because this index can find an entry to
+   * replace only by reading all of them.
+   */
+  private backfillWholeReplies(): boolean {
+    const cursor = this.db
+      .prepare(
+        `SELECT last_global_sequence AS last, target_global_sequence AS target
+           FROM orchestration_message_search_reply_backfill WHERE id = 1`,
+      )
+      .get() as { last: number; target: number };
+    if (cursor.last >= cursor.target) return false;
+    const until = Math.min(
+      cursor.last + WHOLE_REPLY_BACKFILL_WINDOW,
+      cursor.target,
+    );
+    const turns = this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, payload, created_at
+           FROM orchestration_events
+          WHERE global_sequence > ? AND global_sequence <= ?
+            AND +method = 'turn.completed' AND turn_id IS NOT NULL
+          ORDER BY global_sequence ASC`,
+      )
+      .all(cursor.last, until) as Array<{
+      id: string;
+      provider: CanonicalRuntimeEvent['provider'];
+      thread_id: string;
+      turn_id: string;
+      payload: string;
+      created_at: string;
+    }>;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const turn of turns) {
+        const payload = parseMessageSearchEvent(turn.payload);
+        if (!payload) continue;
+        const event = {
+          ...payload,
+          eventId: turn.id,
+          provider: turn.provider,
+          threadId: turn.thread_id,
+          turnId: turn.turn_id,
+          method: 'turn.completed',
+          createdAt: turn.created_at,
+        } as Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>;
+        this.projectOlderReply(event);
+      }
+      this.db
+        .prepare(
+          `UPDATE orchestration_message_search_reply_backfill
+              SET last_global_sequence = ?, updated_at = ? WHERE id = 1`,
+        )
+        .run(until, new Date().toISOString());
+      this.db.exec('COMMIT');
+      return until < cursor.target;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  olderRepliesPending(): boolean {
+    return olderRepliesPending(this.db);
   }
 
   /** Yield between fixed windows; shutdown cancels the next background step. */
@@ -19219,70 +19337,112 @@ export class EventStore extends SessionListingReader {
     });
   }
 
-  /** Write the two message kinds search is allowed to expose. */
   private projectMessageSearchEvent(
     event: CanonicalRuntimeEvent,
     projection?: MessageSearchProjection,
   ): void {
-    // The live append passes the raw event (full text); the backfill reads
-    // the stored form, whose long text is a reference to its content row.
-    const text = (value: unknown): string | undefined => {
-      if (typeof value === 'string') return value;
-      if (isRuntimeEventContentRef(value) && value.kind === 'string')
-        return this.readEventContentBody(event.threadId, value.ref)?.body;
-      return undefined;
-    };
+    const text = (value: unknown) => this.eventText(event.threadId, value);
     const prompt =
       event.method === 'turn.started' ? text(event.prompt) : undefined;
-    let reply =
+    const closing =
       event.method === 'turn.completed' ? text(event.outputText) : undefined;
-    if (
-      event.method === 'turn.completed' &&
-      event.turnId &&
-      event.outputText === undefined
-    ) {
-      const row = this.db
-        .prepare(
-          `SELECT ${ACP_TRANSCRIPT_REPLY_SQL} AS reply FROM orchestration_events e WHERE e.id = ?`,
-        )
-        .get(event.eventId) as { reply: string | null } | undefined;
-      reply = row?.reply ?? undefined;
-    }
+    const reply =
+      event.method === 'turn.completed' && event.turnId
+        ? wholeReply(
+            this.db,
+            { threadId: event.threadId, turnId: event.turnId },
+            closing,
+          ).text || closing
+        : closing;
     const entry =
       prompt !== undefined
         ? { role: 'user' as const, content: capSearchText(prompt) }
         : reply !== undefined
-          ? { role: 'assistant' as const, content: capSearchText(reply) }
+          ? {
+              role: 'assistant' as const,
+              content: capSearchText(reply),
+            }
           : undefined;
     if (!entry?.content.trim()) return;
-    const scope = this.cachedStatement(
-      `SELECT owner_user_id, tenant_id FROM orchestration_conversation_history
-         WHERE thread_id = ?`,
-    ).get(event.threadId) as
-      | { owner_user_id: string | null; tenant_id: string | null }
-      | undefined;
-    // An unbound conversation is quarantined and never becomes searchable.
-    if (!scope?.owner_user_id) return;
-    const searchableScope = {
-      ownerUserId: scope.owner_user_id,
-      tenantId: scope.tenant_id,
-    };
+    const searchableScope = this.searchableScope(event.threadId);
+    if (!searchableScope) return;
     const projections = projection ? [projection] : MESSAGE_SEARCH_PROJECTIONS;
     for (const target of projections) {
       this.projectMessageSearchEntry(event, entry, searchableScope, target);
     }
   }
 
+  /**
+   * The live append passes the raw event (full text); the backfill reads the
+   * stored form, whose long text is a reference to its content row.
+   */
+  private eventText(threadId: string, value: unknown): string | undefined {
+    if (typeof value === 'string') return value;
+    if (isRuntimeEventContentRef(value) && value.kind === 'string')
+      return this.readEventContentBody(threadId, value.ref)?.body;
+    return undefined;
+  }
+
+  /** An unbound conversation is quarantined and never becomes searchable. */
+  private searchableScope(
+    threadId: string,
+  ): { ownerUserId: string; tenantId: string | null } | undefined {
+    const scope = this.cachedStatement(
+      `SELECT owner_user_id, tenant_id FROM orchestration_conversation_history
+         WHERE thread_id = ?`,
+    ).get(threadId) as
+      | { owner_user_id: string | null; tenant_id: string | null }
+      | undefined;
+    return scope?.owner_user_id
+      ? { ownerUserId: scope.owner_user_id, tenantId: scope.tenant_id }
+      : undefined;
+  }
+
+  /** What `backfillWholeReplies` adds for one answer. */
+  private projectOlderReply(
+    event: Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>,
+  ): void {
+    const scope = event.turnId && this.searchableScope(event.threadId);
+    if (!scope) return;
+    const closing = this.eventText(event.threadId, event.outputText);
+    const { text } = wholeReply(
+      this.db,
+      { threadId: event.threadId, turnId: event.turnId as string },
+      closing,
+    );
+    const at = closing?.trim() ? text.lastIndexOf(closing.trim()) : -1;
+    const earlier =
+      at < 0
+        ? text
+        : text.slice(0, at) + text.slice(at + closing!.trim().length);
+    for (const target of MESSAGE_SEARCH_PROJECTIONS) {
+      const indexed = this.cachedStatement(
+        `SELECT 1 FROM ${target.projectionTable} WHERE event_id = ?`,
+      ).get(event.eventId);
+      const content = (indexed ? earlier : text).trim();
+      if (content)
+        this.projectMessageSearchEntry(
+          event,
+          { role: 'assistant', content },
+          scope,
+          target,
+          indexed ? `${event.eventId}#earlier` : event.eventId,
+        );
+    }
+  }
+
+  /** Write the two message kinds search is allowed to expose. */
   private projectMessageSearchEntry(
     event: CanonicalRuntimeEvent,
     entry: { role: 'user' | 'assistant'; content: string },
     scope: { ownerUserId: string; tenantId: string | null },
     projection: MessageSearchProjection,
+    ledgerId = event.eventId,
   ): void {
     const projected = this.cachedStatement(
       `INSERT OR IGNORE INTO ${projection.projectionTable}
           (event_id) VALUES (?)`,
-    ).run(event.eventId) as { changes: number };
+    ).run(ledgerId) as { changes: number };
     if (projected.changes === 0) return;
     if (projection.cjkAware) {
       this.db

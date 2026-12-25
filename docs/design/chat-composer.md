@@ -187,7 +187,9 @@ recency. Its candidates come from the conversation inventory (the server's one
 personal page of up to 100 chats), which also says whether each chat may be
 referenced (`referenceEligibility`). The server's message search
 (`/api/conversations/search`) adds chats found by what was said in them, below
-the title matches; a hit shows only when the inventory lists that chat, and a
+the title matches. It covers the first 256 KiB of each message; an answer is
+everything the agent wrote in that turn, whatever the engine reports as its
+closing text (`wholeReply`). A hit shows only when the inventory lists that chat, and a
 peer Station's hit is never offered
 ([candidates](../../src-ui/src/components/chat/chatMentionCandidates.ts)).
 Nothing is read until `@` opens the menu. A chat with no Project folder gets the
@@ -290,8 +292,8 @@ Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
-control beside Start inside the message box, and a Station/location line below
-it. Attach, voice and More lead that control's row, which is one row at every
+control beside Start inside the message box, and a Station/location line as the
+box's last. Attach, voice and More lead that control's row, which is one row at every
 width from 320px: the tools, then Agent & model, then Start at the trailing
 edge with its whole label. Agent & model takes the room the others leave and
 gives it up in order instead of wrapping. The model shows its short name
@@ -312,10 +314,12 @@ control measures the room it is left (a container query on its own slot, not
 the viewport), so a narrow dock behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
-title, so wherever the control does not show the whole name the location line
-says **Uses** and the model's name, with the whole label as its title. With
-no workspace choice after it, the folder's help button (No project's **i**)
-moves to a new line together with that name, never onto a line of its own.
+title; opening the control shows the whole label. On a touch screen the row's
+gaps shrink to give the name their room, and every icon keeps its 44px target.
+With no workspace choice, the location line is the Station and the folder's
+help button (No project's **i**), always on one line. A box with nothing to say
+there, as on a project, has no such line; a notice then lies over its bottom
+edge.
 Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
@@ -481,7 +485,13 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
-  the dock to its toolbar, since there is no chat behind it; a draft someone
+  the dock to its toolbar, since there is no chat behind it, also when the dock
+  is open only because this device remembers it. Going to another page is not a
+  dismissal: the dock's own draft stays, with its text and files, unless that
+  page opens a chat or brings its own. With something in it, it also stays with the
+  Project it was written for; an empty one follows the page, and a Project chosen
+  in it moves it there. The dock also stays while a layout route
+  is still loading (`App`'s `showAmbientChatDock`). A draft someone
   asked for (New chat, a Project or plugin request) puts the dock back as it
   was with its text kept: folded again if the draft unfolded it, else open on
   the chat behind it or the dock's own draft. A chat that was picked but
@@ -517,8 +527,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
   a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
-  same Project: the dock's Project when the draft closed (a Project
-  picked inside the draft does not move it), or none; a draft a sender opened hands
+  same Project: the one it was for when it closed (a Project
+  picked inside the draft moves it), or none; a draft a sender opened hands
   its text back to that sender instead. The text lives as long as the dock
   does: switching Station or signing out remounts the dock and drops it, and
   it is never sent by itself. Idle auto-hide
@@ -533,6 +543,16 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
+- **Start on Home or a Project during an outage**: nothing starts. The text
+  stays in the field, and the box's last line says so in place of where the
+  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
+  Your message is kept.** without a network. **Try again** asks for the Station
+  once more and starts the message if it answers; a second failure says how
+  often it was tried. A Station that returns by itself only changes the line to
+  **Connected again. You can press Start.** Typing puts it away. Nothing else
+  on the page moves
+  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+  sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits
@@ -893,8 +913,8 @@ Preview off stops non-host operations and streams while keeping local content an
 drafts readable. See [Station connections](station-connection.md) for the full contract.
 
 Home and New Chat share the heading with its inline Project picker, optional
-No project action, compact Agent/Model row, and Station/location line below the
-message (the first-run Home puts the Project picker in the message box's bar and
+No project action, compact Agent/Model row, and Station/location line at the
+bottom of the message box (the first-run Home puts the Project picker in the message box's bar and
 drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
 captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before
@@ -1359,7 +1379,12 @@ caller. A failed turn's error card also offers **Troubleshoot this**, outside a
 replay, to a caller who may start a chat: it opens a new Station Assistant
 conversation seeded with the error and this conversation's ids
 ([troubleshoot with an agent](troubleshoot-in-app.md)), and sends nothing to
-this one. After a reload, or on another device, the newest turn's error card
+this one. An engine's expired sign-in offers **Sign in** instead, in the chat
+for Claude Code and Codex, or says who can where this device may not. Once
+Station knows that it works again, the same card offers Send again, or
+**Continue** when the turn had already done something: a fixed prompt that asks
+the agent to check its work first, under one send key per refused turn. The
+transcript shows that prompt as "Continued after signing in". After a reload, or on another device, the newest turn's error card
 is rebuilt from its stored failure with the same actions; an older failure the
 person has moved past shows its message without Send again. Send again resends
 only the failed turn's own message: a turn the engine opened has no message of
@@ -1780,14 +1805,15 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caret, and Commands); **Work in this
    project** (Open terminal, which places the Project's Terminal in the bottom dock
    region with a shell open, adopting a running one, even where the pane would
-   otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
-   chat shows; Delegate…); and **This conversation** (Continue with another agent…,
+   otherwise show its kind picker (`requestProjectShell`); Open in Chats, which opens this chat on the Chats page filtered to
+   its Project (built-in Coding's address now redirects there), not offered with the Chat workspace preview on, where the chat and
+   its panels already sit side by side; a plugin layout that owns Chat keeps its own Open in entry; Delegate…); and **This conversation** (Continue with another agent…,
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
    Terminal pane binds to the dock's Project). In a Project chat, the header also
-   offers a direct **Open in Coding** button (and keeps **Open in Coding** / desktop
-   **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
+   offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
+   **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
    **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing

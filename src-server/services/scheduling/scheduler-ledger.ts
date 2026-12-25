@@ -15,6 +15,8 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
+  statSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve, sep } from 'node:path';
@@ -35,6 +37,7 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
+  SCHEDULER_TOOL_NOT_ALLOWED_CODE,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
   type SchedulerJob,
@@ -110,7 +113,33 @@ export interface StoredSchedulerJob {
    * before it no longer count toward fatigue.
    */
   failureCountResetAt?: string;
+  /** When what it does, who does it or where was last changed. */
+  workChangedAt?: string;
   createdAt: string;
+}
+
+/**
+ * The runs that stopped at a tool nobody could allow, newest first until one
+ * that ended otherwise or began before the work was changed.
+ */
+function stoppedAtTool(
+  job: StoredSchedulerJob,
+  finished: readonly SchedulerLogEntry[],
+): SchedulerJob['stoppedAtTool'] {
+  if (job.target || job.projectId) return undefined;
+  let newest: SchedulerLogEntry | undefined;
+  let at = '';
+  for (const run of [...finished].reverse()) {
+    if (run.skipped) continue;
+    if (
+      run.failureCode !== SCHEDULER_TOOL_NOT_ALLOWED_CODE ||
+      (job.workChangedAt && run.startedAt <= job.workChangedAt)
+    )
+      break;
+    newest ??= run;
+    at = run.startedAt;
+  }
+  return newest && { at, reason: newest.error ?? '', runId: newest.id };
 }
 
 /** Longest failure reason a pause stores. */
@@ -219,6 +248,8 @@ export type FatigueAnnouncement = Readonly<{
   jobId: string;
   jobName: string;
   failures: number;
+  /** The code every counted run recorded, when it was the same. */
+  reasonCode?: SchedulerLogEntry['failureCode'];
 }>;
 
 /** The dedicated target as chosen, without the server-recorded conversation. */
@@ -723,6 +754,14 @@ export interface SchedulerLedger {
     expectedJobId?: string,
   ): SchedulerUpdateOutcome;
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
+  /**
+   * Removes what a removed job left: its history, what its runs gave back, and
+   * where else its name is kept. `false` while the job still exists or a run of
+   * it is going: try again later.
+   */
+  forget(jobId: string): boolean;
+  /** Jobs of this Project that were removed and still have a history. */
+  removedJobs(projectId: string): string[];
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
   readProposalReceipt(
     proposalId: string,
@@ -999,6 +1038,7 @@ export function createSchedulerLedger(
 class SqliteSchedulerLedger implements SchedulerLedger {
   private readonly directory: string;
   private readonly logsDirectory: string;
+  private readonly busyTimeoutMs: number;
   private readonly db: InstanceType<typeof DatabaseSync>;
   private readonly owner: ProcessOwner;
   private readonly identity: Required<SchedulerLedgerOptions>['processIdentity'];
@@ -1053,6 +1093,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       throw new Error('Scheduler ledger database must not be a symbolic link');
     }
     const busyTimeoutMs = options.busyTimeoutMs ?? SQLITE_BUSY_TIMEOUT_MS;
+    this.busyTimeoutMs = Math.max(0, Math.floor(busyTimeoutMs));
     // Two jobs, deliberately split.
     //
     // RECORDING is the connection's job: corruption can surface from any
@@ -1116,12 +1157,18 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         onUnavailable: 'throw',
       });
       this.db.exec('PRAGMA foreign_keys = ON');
+      // A removed job's instructions are gone from the file, not only from
+      // its tables: SQLite otherwise keeps the text in the space it freed.
+      this.db.exec('PRAGMA secure_delete = ON');
       this.db.exec(SCHEDULER_LEDGER_SCHEMA);
       this.ensureSchedulerLedgerColumns();
       this.transaction(() => this.ensureExternalMonitorColumns());
       this.migrateRequestKeys();
       this.importLegacyJsonOnce();
       this.recordPreOwnerJobsOnce();
+      this.removeImportedFiles();
+      this.eraseEarlierLeftovers();
+      this.db.exec(DELETED_TEXT_WATCH);
     } catch (error) {
       LIVE_OWNER_IDS.delete(this.owner.id);
       try {
@@ -1631,6 +1678,13 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           .prepare('DELETE FROM scheduler_jobs WHERE name = ?')
           .run(name) as { changes?: number };
         if (changed.changes === 1) {
+          // Its history stays, and goes with its Project.
+          if (job.projectId)
+            this.db
+              .prepare(
+                'INSERT OR REPLACE INTO scheduler_removed_jobs(job_id, project_id) VALUES (?, ?)',
+              )
+              .run(current.job_id, job.projectId);
           this.db
             .prepare('DELETE FROM scheduler_dedicated_intents WHERE job_id = ?')
             .run(current.job_id);
@@ -1646,6 +1700,51 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     } catch (error) {
       return unavailableFrom(error);
     }
+  }
+
+  removedJobs(projectId: string): string[] {
+    const rows = this.db
+      .prepare('SELECT job_id FROM scheduler_removed_jobs WHERE project_id = ?')
+      .all(projectId) as { job_id: string }[];
+    return rows.map((row) => row.job_id);
+  }
+
+  forget(jobId: string): boolean {
+    const found = this.transaction(() => {
+      if (
+        this.claimRow(jobId) ||
+        this.db
+          .prepare('SELECT 1 FROM scheduler_jobs WHERE job_id = ?')
+          .get(jobId)
+      )
+        return undefined;
+      const runs = this.db
+        .prepare('SELECT id FROM scheduler_logs WHERE job_id = ?')
+        .all(jobId) as { id: string }[];
+      for (const { id } of runs)
+        this.db
+          .prepare('DELETE FROM scheduler_run_conversations WHERE run_id = ?')
+          .run(id.replace(/-\d+$/, ''));
+      for (const table of [
+        'scheduler_logs',
+        'scheduler_fatigue_announcements',
+        'scheduler_removed_jobs',
+      ])
+        this.db.prepare(`DELETE FROM ${table} WHERE job_id = ?`).run(jobId);
+      // Only the name goes. The row outlives the job, so that a late approval
+      // can't create a deleted job again.
+      this.db
+        .prepare(
+          'UPDATE scheduler_proposal_creates SET job_name = ? WHERE job_id = ?',
+        )
+        .run(`${FORGOTTEN_JOB_NAME}-${jobId}`, jobId);
+      return runs;
+    });
+    if (!found) return false;
+    for (const { id } of found)
+      if (/^[0-9a-f-]{36}-\d+$/i.test(id))
+        rmSync(join(this.logsDirectory, `${id}.log`), { force: true });
+    return true;
   }
 
   list(): SchedulerReadOutcome<StoredSchedulerJob[]> {
@@ -1748,6 +1847,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         const {
           createdBy,
           failureCountResetAt,
+          workChangedAt: _workChangedAt,
           notifyStart: _notifyStart,
           ...rest
         } = job;
@@ -1755,6 +1855,11 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         const pausedItself = job.enabled
           ? undefined
           : this.pausedItselfUnsafe(jobId, failureCountResetAt);
+        const finished = this.finalizedLogsUnsafe(job.name);
+        const stopped =
+          job.enabled || pausedItself
+            ? stoppedAtTool(job, finished)
+            : undefined;
         return {
           ...rest,
           // Only who created it is public; the replayed actor stays private.
@@ -1768,9 +1873,10 @@ class SqliteSchedulerLedger implements SchedulerLedger {
                   : JOB_OWNER_NEEDED_REASON,
               }),
           consecutiveFailures: countConsecutiveFailures(
-            this.finalizedLogsUnsafe(job.name),
+            finished,
             failureCountResetAt,
           ),
+          ...(stopped ? { stoppedAtTool: stopped } : {}),
           ...(lastSuccessAt ? { lastSuccessAt } : {}),
           recentOutcomes: this.recentOutcomesUnsafe(jobId, job.name),
           ...(pausedItself ? { pausedItself } : {}),
@@ -2274,7 +2380,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       (
         this.db
           .prepare(
-            `SELECT id, job_id, job_name, failures
+            `SELECT id, job_id, job_name, failures, reason_code
                FROM scheduler_fatigue_announcements
               WHERE delivered_at IS NULL ORDER BY created_at ASC`,
           )
@@ -2283,8 +2389,12 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           job_id: string;
           job_name: string;
           failures: number;
+          reason_code: string | null;
         }>
       ).map((row) => ({
+        ...(row.reason_code
+          ? { reasonCode: row.reason_code as SchedulerLogEntry['failureCode'] }
+          : {}),
         id: row.id,
         jobId: row.job_id,
         jobName: row.job_name,
@@ -4651,6 +4761,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     try {
       const value = work();
       this.db.exec('COMMIT');
+      this.emptyWriteAheadAfterDelete();
       afterCommit?.();
       return value;
     } catch (error) {
@@ -4660,6 +4771,95 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         // The original storage failure remains actionable.
       }
       throw error;
+    }
+  }
+
+  /**
+   * The write-ahead file still holds what was just overwritten in the
+   * database. Never a reason to fail or to wait: while another process reads,
+   * the next transaction tries again.
+   */
+  private emptyWriteAheadAfterDelete(): void {
+    try {
+      if (!this.db.prepare('SELECT 1 FROM deleted_text LIMIT 1').get()) return;
+      if (this.withoutWaiting(() => this.emptyWriteAhead()))
+        this.db.exec('DELETE FROM deleted_text');
+    } catch {
+      // The rows are gone and overwritten; only the copy in the log waits.
+    }
+  }
+
+  /** `false` while another process reads: it answers so without an error. */
+  private emptyWriteAhead(): boolean {
+    const { busy } = this.db
+      .prepare('PRAGMA wal_checkpoint(TRUNCATE)')
+      .get() as { busy: number };
+    return busy === 0;
+  }
+
+  private withoutWaiting<T>(work: () => T): T {
+    this.db.exec('PRAGMA busy_timeout = 0');
+    try {
+      return work();
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`);
+    }
+  }
+
+  /**
+   * Before this Station claims anything. A process that stopped between
+   * deleting text and emptying the write-ahead file left it there, so that is
+   * done at every opening. The rebuild clears what was removed before
+   * `secure_delete`, once. Neither waits for another process or fails because
+   * of one: the next opening tries again.
+   */
+  private eraseEarlierLeftovers(): void {
+    const key = 'earlier-leftovers-erased';
+    try {
+      this.withoutWaiting(() => {
+        const rebuilt = this.db
+          .prepare('SELECT 1 FROM scheduler_ledger_meta WHERE key = ?')
+          .get(key);
+        if (!rebuilt) this.db.exec('VACUUM');
+        if (this.emptyWriteAhead() && !rebuilt)
+          this.db
+            .prepare(
+              'INSERT OR IGNORE INTO scheduler_ledger_meta(key, value) VALUES (?, ?)',
+            )
+            .run(key, new Date().toISOString());
+      });
+    } catch {
+      // Tried again at the next opening.
+    }
+  }
+
+  /**
+   * The files from before this database hold the instructions of every job as
+   * they were then, and an earlier Station would bring deleted jobs back from
+   * them. Everything in them was imported when the import was recorded.
+   */
+  private removeImportedFiles(): void {
+    const jobs = join(this.directory, 'jobs.json');
+    if (!existsSync(jobs)) return;
+    try {
+      const { value } = this.db
+        .prepare(
+          "SELECT value FROM scheduler_ledger_meta WHERE key = 'legacy-json-imported'",
+        )
+        .get() as { value: string };
+      // Written after the import, by an earlier Station somebody went back to.
+      // What is new in it exists nowhere else.
+      if (statSync(jobs).mtimeMs > Date.parse(value)) return;
+      const imported = JSON.parse(readFileSync(jobs, 'utf8')) as {
+        name?: unknown;
+      }[];
+      for (const { name } of imported)
+        if (typeof name === 'string' && isCanonicalLegacyJobName(name))
+          rmSync(join(this.logsDirectory, `${name}.json`), { force: true });
+      rmSync(`${jobs}.previous`, { force: true });
+      rmSync(jobs, { force: true });
+    } catch {
+      // Never a reason not to open: the next opening tries again.
     }
   }
 
@@ -5105,9 +5305,13 @@ function freezeJob(job: StoredSchedulerJob): StoredSchedulerJob {
   return Object.freeze(structuredClone(job));
 }
 
-function assertCanonicalLegacyJobName(name: string): void {
+function isCanonicalLegacyJobName(name: string): boolean {
   const candidate = resolve(join('/scheduler-legacy-name', `${name}.json`));
-  if (!candidate.startsWith(`${resolve('/scheduler-legacy-name')}${sep}`)) {
+  return candidate.startsWith(`${resolve('/scheduler-legacy-name')}${sep}`);
+}
+
+function assertCanonicalLegacyJobName(name: string): void {
+  if (!isCanonicalLegacyJobName(name)) {
     throw new Error('Legacy scheduler job identity is not path-safe');
   }
 }
@@ -5194,6 +5398,36 @@ function requestKeysTableSql(name: string): string {
   );`;
 }
 
+/**
+ * With the job's id, stands in for the name of a forgotten job. Never a name
+ * somebody gives a job of their own.
+ */
+const FORGOTTEN_JOB_NAME = 'deleted-automation';
+
+/**
+ * Notes, for this connection only, that text was deleted: a removed job, or
+ * the copy a run kept of a job that was removed meanwhile.
+ */
+const DELETED_TEXT_WATCH = `
+  CREATE TEMP TABLE IF NOT EXISTS deleted_text (noted INTEGER);
+  CREATE TEMP TRIGGER IF NOT EXISTS deleted_job_text
+    AFTER DELETE ON main.scheduler_jobs
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS deleted_log_text
+    AFTER DELETE ON main.scheduler_logs
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS deleted_reason_text
+    AFTER DELETE ON main.scheduler_fatigue_announcements
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS forgotten_name_text
+    AFTER UPDATE OF job_name ON main.scheduler_proposal_creates
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS deleted_claim_text
+    AFTER DELETE ON main.scheduler_claims
+    WHEN NOT EXISTS (SELECT 1 FROM main.scheduler_jobs WHERE job_id = OLD.job_id)
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+`;
+
 const SCHEDULER_LEDGER_SCHEMA = `
   -- One row per fatigue disable: written in the disable's own transaction,
   -- stamped once its single notification is durable.
@@ -5248,6 +5482,11 @@ const SCHEDULER_LEDGER_SCHEMA = `
     job_id TEXT PRIMARY KEY,
     target_identity TEXT NOT NULL,
     conversation_id TEXT NOT NULL
+  );
+  -- The Project of a job that was removed, while its history is kept.
+  CREATE TABLE IF NOT EXISTS scheduler_removed_jobs (
+    job_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL
   );
   -- A client request key bound to what it started: a create to its job and
   -- the digest of what was asked, a manual run to its run. Kept with the job

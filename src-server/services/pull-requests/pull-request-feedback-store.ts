@@ -33,6 +33,7 @@ import {
   pullRequestFeedbackActive,
 } from '@kontourai/station-contracts/pull-request-feedback';
 import type { PullRequestWatchRefusalKind } from '@kontourai/station-contracts/pull-request-watch';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 
 /** Deliveries kept per pull request; the oldest settled go past it. */
 const MAX_DELIVERIES_PER_PULL_REQUEST = 200;
@@ -545,6 +546,8 @@ export class PullRequestFeedbackStore {
     try {
       db.exec('PRAGMA journal_mode = WAL');
       db.exec('PRAGMA busy_timeout = 5000');
+      // Edited and deleted text is overwritten, so that deleting is final.
+      overwriteDeletedText(db);
       for (const statement of SCHEMA) db.exec(statement);
       const columns = db
         .prepare('PRAGMA table_info(observations)')
@@ -855,6 +858,48 @@ export class PullRequestFeedbackStore {
           claim.condition?.state !== 'closed' &&
           canRead(claim.conversationId),
       ).length;
+  }
+
+  hasReviews(projectSlug: string): boolean {
+    return (
+      this.db
+        .prepare('SELECT 1 FROM head_reviews WHERE project_slug = ? LIMIT 1')
+        .get(projectSlug) !== undefined
+    );
+  }
+
+  /**
+   * The Project is gone: its defaults, and the reviews with their findings.
+   * What its defaults turned on is turned off. Its Tasks and chats stay, and
+   * so do the pull requests they are linked to and what their chats were sent.
+   *
+   * Reviews name the Project by its slug, which a new Project can have by now:
+   * only those from before the deletion go. `false`: call `emptyWriteAhead`.
+   */
+  forgetProject(project: { id: string; slug: string; at: string }): boolean {
+    for (const { pr_key } of this.db
+      .prepare(
+        `SELECT DISTINCT claims.pr_key FROM claims JOIN derived_links ON derived_links.pr_key = claims.pr_key
+           AND derived_links.conversation_id = claims.conversation_id
+         WHERE claims.origin = 'project-default' AND derived_links.project_id = ?`,
+      )
+      .all(project.id))
+      this.releaseClaim(String(pr_key), project.at);
+    return eraseRows(this.db, () => {
+      this.db
+        .prepare('DELETE FROM project_defaults WHERE project_id = ?')
+        .run(project.id);
+      this.db
+        .prepare(
+          'DELETE FROM head_reviews WHERE project_slug = ? AND started_at <= ?',
+        )
+        .run(project.slug, project.at);
+      this.db
+        .prepare(
+          'DELETE FROM head_review_requests WHERE project_slug = ? AND submitted_at <= ?',
+        )
+        .run(project.slug, project.at);
+    });
   }
 
   // Derived links -------------------------------------------------------------

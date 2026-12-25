@@ -147,7 +147,11 @@ export class ProjectLifecycleService {
         ? current
         : { state: nextState, changedAt: new Date().toISOString() };
     const stored = await this.deps.writeLifecycle(slug, lifecycle);
-    this.heldBySlug().set(stored.slug, lifecycle.state);
+    try {
+      this.heldBySlug().set(stored.slug, lifecycle.state);
+    } catch {
+      // Another Project is damaged. The hold is stored, and read with the rest.
+    }
     return stored;
   }
 
@@ -166,7 +170,7 @@ export class ProjectLifecycleService {
     if (action === 'resume' && current?.state === 'archived')
       return { lifecycle: current, interrupted: 0, stillRunning: 0, failed: 0 };
     await this.deps.writeLifecycle(slug, undefined);
-    this.heldBySlug().delete(slug);
+    this.held?.delete(slug);
     return { interrupted: 0, stillRunning: 0, failed: 0 };
   }
 

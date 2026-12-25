@@ -1,5 +1,6 @@
 import type { SessionFailedAttentionItem } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import { sessionFailureClassification } from '@kontourai/station-contracts/provider-failure';
 import { clockTime } from './relativeTime';
 
@@ -29,7 +30,12 @@ export function sessionFailureFacts(
     );
   }
   if (item.earlierFailureCount && item.earlierFailureCount > 0) {
-    facts.push(`Failed ${item.earlierFailureCount + 1} times in this chat`);
+    facts.push(
+      item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE
+        ? // One row for every chat and automation run it stopped.
+          `Refused ${item.earlierFailureCount + 1} times`
+        : `Failed ${item.earlierFailureCount + 1} times in this chat`,
+    );
   }
   return facts;
 }

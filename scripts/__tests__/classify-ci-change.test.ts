@@ -1294,7 +1294,7 @@ function iosJobExecutionClosure() {
       entries.add(
         relative(repoRoot, join(cwd, match[1])).split('\\').join('/'),
       );
-    if (/\bvite build\b/.test(command)) entries.add('vite.config.ts');
+    if (/\bvite(?:\.js)? build\b/.test(command)) entries.add('vite.config.ts');
     if (/\bnpx tauri\b/.test(command)) {
       entries.add('src-desktop/tauri.conf.json');
       const tauri = JSON.parse(

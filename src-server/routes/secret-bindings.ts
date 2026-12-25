@@ -11,10 +11,12 @@ import {
   SECRET_BINDING_NOT_FOUND_MESSAGE,
   SECRET_BINDING_PERSON_CREATE_MESSAGE,
   SECRET_BINDING_PERSON_GRANT_MESSAGE,
+  SECRET_BINDING_REFUSALS,
   SecretBindingConflictError,
   SecretBindingNotFoundError,
   SecretBindingPersonCreateError,
   SecretBindingPersonGrantError,
+  SecretBindingRefusedError,
 } from '../services/secrets/secret-binding-administration.js';
 import { refuseUngrantedCommandChoice } from './working-directory-authority.js';
 
@@ -96,14 +98,15 @@ export function createSecretBindingRoutes(
     respond(
       c,
       async () => {
-        const input = await body(c);
+        const input = await body(c, CREATE_FIELDS);
         const viewer = viewerOf(c);
         // `owner: 'self'` is the only person-owned form; the owner is the
         // caller, never a principal named in the body.
-        if (input.owner !== undefined && input.owner !== 'self')
-          throw new Error('owner must be self when present.');
-        if (input.projectSlug !== undefined && input.owner !== 'self')
-          throw new Error('projectSlug requires owner self.');
+        if (
+          (input.owner !== undefined && input.owner !== 'self') ||
+          (input.projectSlug !== undefined && input.owner !== 'self')
+        )
+          throw new RequestShapeError('owner', CREATE_FIELDS);
         if (input.owner === 'self' && !viewer)
           throw new Error('The caller could not be identified.');
         return service.create({
@@ -149,7 +152,7 @@ export function createSecretBindingRoutes(
     }
     return respond(c, async () =>
       service.replace({
-        ...(await body(c)),
+        ...(await body(c, REPLACE_FIELDS)),
         id: c.req.param('id'),
         viewer: viewerOf(c),
       } as Parameters<SecretBindingAdministration['replace']>[0]),
@@ -158,7 +161,7 @@ export function createSecretBindingRoutes(
   app.post('/:id/revoke', async (c) =>
     respond(c, async () =>
       service.revoke({
-        ...(await body(c)),
+        ...(await body(c, REVOKE_FIELDS)),
         id: c.req.param('id'),
         viewer: viewerOf(c),
       } as Parameters<SecretBindingAdministration['revoke']>[0]),
@@ -197,12 +200,14 @@ export function createSecretBindingRoutes(
     const refused = await refuseIfLaunching(c, integrationId);
     if (refused) return refused;
     return respond(c, async () => {
-      const input = await body(c);
+      const input = await body(c, MIGRATE_FIELDS);
       if (
         typeof input.executionReview !== 'string' ||
         !/^[a-f0-9]{64}$/.test(input.executionReview)
       )
-        throw new Error('Review the saved tool server.');
+        throw new RequestShapeError('executionReview', MIGRATE_FIELDS);
+      if (!migrationBindings(input.bindings))
+        throw new RequestShapeError('bindings', MIGRATE_FIELDS);
       return migration.migrateStoredEnv({
         executionReview: input.executionReview,
         integrationId,
@@ -246,14 +251,9 @@ async function respondBindingMutation(
     });
   }
   if (input.kind === 'instance-telemetry-destination') {
-    const allowed = ['kind', 'transport', 'destination', 'expectedRevision'];
-    if (Object.keys(input).some((key) => !allowed.includes(key)))
-      return c.json(
-        { success: false, error: 'Invalid telemetry destination grant.' },
-        400,
-      );
-    return respond(c, () =>
-      service[operation === 'bind' ? 'grant' : 'ungrant']({
+    return respond(c, async () => {
+      assertOnlyFields(input, TELEMETRY_FIELDS);
+      return service[operation === 'bind' ? 'grant' : 'ungrant']({
         id,
         expectedRevision: input.expectedRevision as number,
         grant: {
@@ -262,18 +262,12 @@ async function respondBindingMutation(
           destination: input.destination as string,
         },
         ...(viewer ? { viewer } : {}),
-      }),
-    );
+      });
+    });
   }
   if (input.kind === 'mcp-integration-oauth-client') {
     // Spent at a remote token endpoint, never in a command's environment, so
     // the command-choice gate does not apply.
-    const allowed = ['kind', 'integrationId', 'expectedRevision'];
-    if (Object.keys(input).some((key) => !allowed.includes(key)))
-      return c.json(
-        { success: false, error: 'Invalid OAuth client secret binding.' },
-        400,
-      );
     if (!consumers)
       return c.json(
         {
@@ -284,8 +278,9 @@ async function respondBindingMutation(
       );
     return respond(
       c,
-      () =>
-        consumers[
+      async () => {
+        assertOnlyFields(input, OAUTH_CLIENT_FIELDS);
+        return consumers[
           operation === 'bind'
             ? 'bindOAuthClientSecret'
             : 'unbindOAuthClientSecret'
@@ -294,7 +289,8 @@ async function respondBindingMutation(
           integrationId: input.integrationId as string,
           expectedRevision: input.expectedRevision as number,
           ...(viewer ? { viewer } : {}),
-        }),
+        });
+      },
       200,
       true,
     );
@@ -314,14 +310,15 @@ async function respondBindingMutation(
     providerId: input.providerId as string,
     headerName: input.headerName as string,
   };
-  return respond(c, () =>
-    service[operation === 'bind' ? 'grant' : 'ungrant']({
+  return respond(c, async () => {
+    assertOnlyFields(input, PROVIDER_HEADER_FIELDS);
+    return service[operation === 'bind' ? 'grant' : 'ungrant']({
       id,
       grant,
       expectedRevision: input.expectedRevision as number,
       ...(viewer ? { viewer } : {}),
-    }),
-  );
+    });
+  });
 }
 
 /**
@@ -352,7 +349,7 @@ async function respondConsumer(
   operation: 'bind' | 'unbind',
   id: string,
   viewer: SecretBindingViewer | undefined,
-  parsedInput?: Record<string, unknown>,
+  input: Record<string, unknown>,
 ) {
   if (!consumers)
     return c.json(
@@ -362,7 +359,9 @@ async function respondConsumer(
   return respond(
     c,
     async () => {
-      const input = parsedInput ?? (await body(c));
+      if (input.kind !== undefined && input.kind !== 'mcp-integration-env')
+        throw new RequestShapeError('kind', ENVIRONMENT_FIELDS);
+      assertOnlyFields(input, ENVIRONMENT_FIELDS);
       return consumers[operation]({
         id,
         integrationId: input.integrationId as string,
@@ -376,13 +375,92 @@ async function respondConsumer(
   );
 }
 
-async function body(c: {
-  req: { json: () => Promise<unknown> };
-}): Promise<Record<string, unknown>> {
+/** Accepted, but every request that uses them is refused for now (#3279). */
+const PERSON_OWNER_FIELDS = ['owner', 'projectSlug'];
+const CREATE_FIELDS = ['id', 'name', 'authRef', ...PERSON_OWNER_FIELDS];
+const REPLACE_FIELDS = ['name', 'authRef', 'expectedRevision'];
+const REVOKE_FIELDS = ['expectedRevision'];
+const MIGRATE_FIELDS = ['executionReview', 'bindings'];
+const ENVIRONMENT_FIELDS = [
+  'kind',
+  'integrationId',
+  'envName',
+  'expectedRevision',
+];
+const OAUTH_CLIENT_FIELDS = ['kind', 'integrationId', 'expectedRevision'];
+const PROVIDER_HEADER_FIELDS = [
+  'kind',
+  'connectionId',
+  'providerId',
+  'headerName',
+  'expectedRevision',
+];
+const TELEMETRY_FIELDS = [
+  'kind',
+  'transport',
+  'destination',
+  'expectedRevision',
+];
+
+/** Names only fields this route knows, never one from the request. */
+class RequestShapeError extends Error {
+  constructor(
+    readonly problem: 'not-an-object' | 'unknown-field' | (string & {}),
+    readonly fields: readonly string[],
+  ) {
+    super('Invalid secret binding request.');
+  }
+
+  describe(): string {
+    const usable = this.fields.filter(
+      (field) => !PERSON_OWNER_FIELDS.includes(field),
+    );
+    const known = `The fields are: ${usable.join(', ')}.`;
+    if (this.problem === 'not-an-object')
+      return this.fields.length
+        ? `Send one JSON object. ${known}`
+        : 'Send one JSON object.';
+    if (this.problem === 'unknown-field')
+      return `There is a field here that Station doesn't know, so nothing was changed. ${known} If it held a secret, treat the secret as exposed and replace it.`;
+    return `${this.problem} is missing or has the wrong form. ${known}`;
+  }
+}
+
+/**
+ * A field nobody reads must not pass silently: someone who sends the secret
+ * itself would believe that Station had stored it.
+ */
+function assertOnlyFields(
+  input: Record<string, unknown>,
+  fields: readonly string[],
+): void {
+  if (Object.keys(input).some((key) => !fields.includes(key)))
+    throw new RequestShapeError('unknown-field', fields);
+}
+
+async function body(
+  c: { req: { json: () => Promise<unknown> } },
+  fields?: readonly string[],
+): Promise<Record<string, unknown>> {
   const value = await c.req.json().catch(() => null);
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('A JSON object is required.');
-  return value as Record<string, unknown>;
+    throw new RequestShapeError('not-an-object', fields ?? []);
+  const input = value as Record<string, unknown>;
+  if (fields) assertOnlyFields(input, fields);
+  return input;
+}
+
+function migrationBindings(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const chosen = Object.values(value);
+  return (
+    chosen.length > 0 &&
+    chosen.every(
+      (binding) =>
+        typeof binding?.bindingId === 'string' &&
+        Number.isSafeInteger(binding.expectedRevision),
+    )
+  );
 }
 async function respond(
   c: any,
@@ -427,5 +505,13 @@ function secretBindingRouteFailure(error: unknown): {
     return { status: 400, error: SECRET_BINDING_PERSON_GRANT_MESSAGE };
   if (error instanceof SecretBindingPersonCreateError)
     return { status: 400, error: SECRET_BINDING_PERSON_CREATE_MESSAGE };
-  return { status: 400, error: 'Invalid secret binding request.' };
+  if (error instanceof SecretBindingRefusedError)
+    return { status: 400, error: SECRET_BINDING_REFUSALS[error.reason] };
+  if (error instanceof RequestShapeError)
+    return { status: 400, error: error.describe() };
+  return {
+    status: 400,
+    error:
+      "Station couldn't do this with the secret binding. Station's log says when it was refused.",
+  };
 }
