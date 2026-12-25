@@ -2621,7 +2621,9 @@ had the Task. `by.kind` is `person`, `agent`, `automation`, `station` or
 `unknown`. A person is a `name`, with `you` for the reader and `owner` for the
 Station's operator; `former` has left and cleared their name. An agent's `for`
 is the person its Session acts for, which does not say who asked. A person's
-sign-in is never part of an answer. `unconfirmed` means that Station stopped
+sign-in is never part of an answer. The history says which sign-in or tool call
+a change came from, not who was at the keyboard; an agent's `unverified` means
+that its Session is only what the call said. `unconfirmed` means that Station stopped
 while saving. `kind` is `restored` or `gap` when a backup of the Task or of this
 history came back.
 

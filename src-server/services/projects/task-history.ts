@@ -66,6 +66,7 @@ export function readTaskHistory(input: {
           ...(row.agent ? { id: row.agent } : {}),
           ...(known.agent ? { name: known.agent } : {}),
           ...(forPerson ? { for: forPerson } : {}),
+          ...(row.credential ? { unverified: true as const } : {}),
         };
       }
       case 'automation': {

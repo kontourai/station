@@ -16,6 +16,10 @@ export function createRequestChangeAuthor(deps: {
   principalOf(request: Request): PrincipalRef;
   /** The Session whose tool call this is. */
   resolveCaller(request: Request): StationControlCaller | null | undefined;
+  /** The paired device a request came from, and who asked for its pairing. */
+  deviceOf(
+    request: Request,
+  ): { readonly id: string; readonly askedForBy?: string } | undefined;
   startedMetadata(sessionId: string): Record<string, unknown> | undefined;
   recordedOwner(sessionId: string): string | undefined;
 }): (request: Request, principal?: PrincipalRef) => ChangeAuthor {
@@ -34,14 +38,24 @@ export function createRequestChangeAuthor(deps: {
         ...(caller.assurance === 'bound' && caller.principal
           ? { actingFor: { id: caller.principal.id } }
           : {}),
+        ...(caller.assurance === 'bound' ? {} : { unverified: true as const }),
       };
     }
     if (agentAttributableRequest(request))
       return { kind: 'not_recorded', reason: 'unidentified_agent' };
+    const device = deps.deviceOf(request);
     const { id, display } = principal ?? deps.principalOf(request);
     return {
       kind: 'person',
-      person: { id, ...(CHOSEN_NAME.test(id) ? { name: display } : {}) },
+      person: {
+        id,
+        ...(CHOSEN_NAME.test(id) ? { name: display } : {}),
+        // A device tied to somebody already resolves to them.
+        ...(device && device.id !== id ? { device: device.id } : {}),
+        ...(device?.id === id && device.askedForBy
+          ? { askedForBy: device.askedForBy }
+          : {}),
+      },
     };
   };
 }

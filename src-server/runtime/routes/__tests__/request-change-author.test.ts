@@ -30,6 +30,7 @@ const request = (principal: RuntimeAuthenticatedRequestPrincipal) => {
 const authorOf = (options: {
   signedIn?: { id: string; display: string };
   caller?: Partial<StationControlCaller>;
+  device?: { id: string; askedForBy?: string };
 }) =>
   createRequestChangeAuthor({
     principalOf: () => ({
@@ -40,6 +41,7 @@ const authorOf = (options: {
       }),
     }),
     resolveCaller: () => options.caller as StationControlCaller | undefined,
+    deviceOf: () => options.device,
     startedMetadata: () => ({ agentSlug: 'scout' }),
     recordedOwner: () => 'human:deployment:maya',
   });
@@ -80,7 +82,31 @@ describe('who a request changes a Task as', () => {
     });
   });
 
-  test('a credential that may have been copied names no person it acts for', () => {
+  test('a device without a person says who asked for it, and one with a person is theirs', () => {
+    const device = 'human:device:phone';
+    const asked = 'human:tailscale-serve:maya@example.test';
+    expect(
+      authorOf({
+        signedIn: { id: device, display: 'Phone' },
+        device: { id: device, askedForBy: asked },
+      })(request(OPERATOR)),
+    ).toEqual({ kind: 'person', person: { id: device, askedForBy: asked } });
+    expect(
+      authorOf({ device: { id: device, askedForBy: asked } })(
+        request(OPERATOR),
+      ),
+    ).toEqual({
+      kind: 'person',
+      person: { id: 'human:local:operator', device },
+    });
+  });
+
+  test('a credential that may have been copied names no person it acts for, and says so', () => {
+    expect(
+      authorOf({
+        caller: { sessionId: 'session-1', assurance: 'bearer-exposed' },
+      })(request(INTERNAL)),
+    ).toMatchObject({ kind: 'agent', unverified: true });
     expect(
       authorOf({
         caller: {

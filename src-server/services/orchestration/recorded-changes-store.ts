@@ -58,7 +58,8 @@ export interface FinishedChange extends ChangeDraft {
 /** Which change each Task stood at when its file was last saved. */
 export interface TaskChangeMark {
   readonly task: ChangedTask;
-  readonly projectId: string;
+  /** Unknown for a Task that is gone. */
+  readonly projectId?: string;
   readonly changeId?: string;
 }
 
@@ -87,6 +88,7 @@ export interface RecordedChange {
   readonly agent?: string;
   readonly sessionId?: string;
   readonly turnId?: string;
+  readonly credential?: 'unverified';
   readonly owner?: string;
   readonly actingFor?: string;
   readonly automation?: string;
@@ -102,7 +104,14 @@ export interface HistoryRow extends RecordedChange {
 }
 
 export interface RecordedChangesStore {
-  begin(stationId: string, drafts: readonly ChangeDraft[]): readonly string[];
+  /**
+   * Only for Tasks: their file can be asked later what it got. Another store
+   * saves its change and a finished entry together, and calls `add`.
+   */
+  begin(
+    stationId: string,
+    drafts: readonly (ChangeDraft & { readonly task: ChangedTask })[],
+  ): readonly string[];
   finish(ids: readonly string[]): void;
   abandon(ids: readonly string[]): void;
   add(stationId: string, change: FinishedChange): 'recorded' | 'already_there';
@@ -124,7 +133,7 @@ export interface RecordedChangesStore {
   ): { rows: HistoryRow[]; total: number; begins: boolean };
   /** The number of a signed-in id that appeared here before. */
   person(principalId: string): string | undefined;
-  /** Whether the list of people still says whose number this is. */
+  /** False once their names were taken away, or the number itself. */
   knows(person: string): boolean;
   texts(id: string): ChangeText[];
   /**
@@ -134,6 +143,15 @@ export interface RecordedChangesStore {
    */
   removeTexts(id: string, task: ChangedTask, author: ChangeAuthor): boolean;
   names(id: string): Readonly<Record<string, string>>;
+  /**
+   * Takes away, for good, what identifies a person or describes a Task. A
+   * person's names go; with `number` also what says whose number it is, so
+   * nobody can be told from it any more. A Task's texts and names go, except
+   * who deleted it. The entries stay.
+   */
+  forget(
+    what: { person: string; number?: boolean } | { task: ChangedTask },
+  ): void;
 }
 
 type Row = Record<string, string | number | null>;
@@ -174,21 +192,41 @@ export function createSqliteRecordedChangesStore(
   };
 
   /** Random, so that nobody can work out an id from it. */
-  const numberOf = (principalId: string, belongsTo?: string): string => {
+  const numberOf = (principalId: string): string => {
     const known = db
       .prepare('SELECT number FROM recorded_people WHERE principal_id = ?')
       .get(principalId) as { number: string } | undefined;
     if (known) return known.number;
     const number = randomUUID();
     db.prepare(
-      'INSERT INTO recorded_people (number, principal_id, belongs_to, first_seen) VALUES (?, ?, ?, ?)',
-    ).run(
-      number,
-      principalId,
-      belongsTo && belongsTo !== principalId ? numberOf(belongsTo) : null,
-      instant(),
-    );
+      'INSERT INTO recorded_people (number, principal_id, first_seen) VALUES (?, ?, ?)',
+    ).run(number, principalId, instant());
     return number;
+  };
+  /** Also learns whose a device is, whenever that becomes known. */
+  const numberOfPerson = (who: ChangePerson): string => {
+    const number = numberOf(who.id);
+    if (who.askedForBy && who.askedForBy !== who.id)
+      db.prepare(
+        'UPDATE recorded_people SET belongs_to = ? WHERE number = ? AND belongs_to IS NULL',
+      ).run(numberOf(who.askedForBy), number);
+    if (who.device && who.device !== who.id)
+      // Tied to them now, which says more than who once asked for it.
+      db.prepare(
+        'UPDATE recorded_people SET belongs_to = ? WHERE principal_id = ?',
+      ).run(number, who.device);
+    return number;
+  };
+  /** For what is taken away: the bytes leave the files, too. */
+  const forGood = <T>(write: () => T): T => {
+    // SQLite otherwise leaves them in the file until something else needs the
+    // space.
+    db.exec('PRAGMA secure_delete = ON');
+    const result = inOneSave(write);
+    // The write-ahead file holds them until it is emptied. Another reader can
+    // hold that up; then the next checkpoint does it.
+    db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
+    return result;
   };
 
   /** Without an `id` no names are saved: the change has its own already. */
@@ -197,7 +235,7 @@ export function createSqliteRecordedChangesStore(
     const person = (role: string, who: ChangePerson | undefined) => {
       if (!who) return null;
       names.push([role, who.name]);
-      return numberOf(who.id, who.belongsTo);
+      return numberOfPerson(who);
     };
     let row: Row = {};
     if (author.kind === 'person')
@@ -208,6 +246,7 @@ export function createSqliteRecordedChangesStore(
         agent: author.agent ?? null,
         session_id: author.sessionId,
         turn_id: author.turnId ?? null,
+        credential: author.unverified ? 'unverified' : null,
         owner: person('owner', author.owner),
         acting_for: person('acting_for', author.actingFor),
       };
@@ -251,11 +290,13 @@ export function createSqliteRecordedChangesStore(
   /** The ending repeats where it belongs, so a chain is read in one go. */
   const end = (id: string, event: 'done' | 'not_done') => {
     db.prepare(
-      `INSERT OR IGNORE INTO recorded_changes
+      `INSERT INTO recorded_changes
          (change_id, event, chain, station_id, project_id, task_id, task_created_at, at, recorded_at)
        SELECT change_id, ?, chain, station_id, project_id, task_id, task_created_at, ?, ?
-         FROM recorded_changes WHERE change_id = ? AND event = 'begun'`,
-    ).run(event, instant(), instant(), id);
+         FROM recorded_changes AS b WHERE change_id = ? AND event = 'begun'
+          AND NOT EXISTS (SELECT 1 FROM recorded_changes AS e
+            WHERE e.change_id = b.change_id AND e.event = ?)`,
+    ).run(event, instant(), instant(), id, event);
   };
 
   // Every change up to here has an ending. A new process looks at all of them.
@@ -347,17 +388,18 @@ export function createSqliteRecordedChangesStore(
     }
     for (const [chain, mark] of marks)
       if (mark.changeId && !seen.has(chain))
-        note(recorded(mark.changeId) ? 'restored' : 'gap', mark, mark.changeId);
+        note(
+          recorded(mark.changeId) ? 'restored' : 'gap',
+          { projectId: mark.projectId ?? '', task: mark.task },
+          mark.changeId,
+        );
   };
 
   return {
     begin(stationId, drafts) {
       const ids = drafts.map(() => randomUUID());
       const lastOf = new Map(
-        drafts.map((draft, index) => [
-          draft.task ? taskChain(draft.task) : '',
-          ids[index]!,
-        ]),
+        drafts.map((draft, index) => [taskChain(draft.task), ids[index]!]),
       );
       inOneSave(() => {
         const at = instant();
@@ -371,7 +413,7 @@ export function createSqliteRecordedChangesStore(
             recorded_at: at,
             what: JSON.stringify(draft.texts.map(({ field }) => field)),
             // The number the Task carries once this is saved.
-            state_of: draft.task ? lastOf.get(taskChain(draft.task))! : id,
+            state_of: lastOf.get(taskChain(draft.task))!,
             status_before: draft.status?.before ?? null,
             status_after: draft.status?.after ?? null,
             held_by_agent: draft.heldByAgent ?? null,
@@ -411,7 +453,7 @@ export function createSqliteRecordedChangesStore(
           what: JSON.stringify(change.texts.map(({ field }) => field)),
           about_invitation: change.aboutInvitation ?? null,
           about_person: change.aboutPerson
-            ? numberOf(change.aboutPerson.id, change.aboutPerson.belongsTo)
+            ? numberOfPerson(change.aboutPerson)
             : null,
           ...describe(change.id, change.author),
         });
@@ -495,7 +537,9 @@ export function createSqliteRecordedChangesStore(
       )?.number,
     knows: (person) =>
       db
-        .prepare('SELECT 1 FROM recorded_people WHERE number = ?')
+        .prepare(
+          'SELECT 1 FROM recorded_people WHERE number = ? AND forgotten_at IS NULL',
+        )
         .get(person) !== undefined,
     states: (task) =>
       (
@@ -506,10 +550,7 @@ export function createSqliteRecordedChangesStore(
           .all(taskChain(task)) as Row[]
       ).map(parse),
     removeTexts(id, task, author) {
-      // SQLite otherwise leaves the bytes in the file until something else
-      // needs the space.
-      db.exec('PRAGMA secure_delete = ON');
-      const removed = inOneSave(() => {
+      return forGood(() => {
         const inTask = `change_id IN (SELECT change_id FROM recorded_changes WHERE chain = ?)`;
         const chosen = db
           .prepare(
@@ -545,22 +586,59 @@ export function createSqliteRecordedChangesStore(
           const at = instant();
           const { author_kind, ...who } = describe(null, author);
           db.prepare(
-            `INSERT OR IGNORE INTO recorded_changes
+            `INSERT INTO recorded_changes
                (change_id, event, chain, station_id, project_id, task_id, task_created_at, at, recorded_at, author_kind, ${Object.keys(who).join(', ')})
              SELECT change_id, 'text_removed', chain, station_id, project_id, task_id, task_created_at, ?, ?, ?, ${Object.keys(
                who,
              )
                .map(() => '?')
                .join(', ')}
-               FROM recorded_changes WHERE change_id = ? AND author_kind IS NOT NULL ORDER BY seq LIMIT 1`,
+               FROM recorded_changes AS b WHERE change_id = ? AND author_kind IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM recorded_changes AS e
+                  WHERE e.change_id = b.change_id AND e.event = 'text_removed')
+               ORDER BY seq LIMIT 1`,
           ).run(at, at, author_kind, ...Object.values(who), change);
         }
         return true;
       });
-      // The write-ahead file holds them too, until it is emptied. Another
-      // reader can hold that up; then the next checkpoint does it.
-      if (removed) db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
-      return removed;
+    },
+    forget(what) {
+      forGood(() => {
+        if ('task' in what) {
+          const chain = taskChain(what.task);
+          db.prepare(
+            'DELETE FROM recorded_change_texts WHERE change_id IN (SELECT change_id FROM recorded_changes WHERE chain = ?)',
+          ).run(chain);
+          db.prepare(
+            `DELETE FROM recorded_change_names WHERE change_id IN (
+               SELECT change_id FROM recorded_changes WHERE chain = ? AND author_kind IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM json_each(what) WHERE value = 'deleted'))`,
+          ).run(chain);
+          return;
+        }
+        const known = db
+          .prepare('SELECT number FROM recorded_people WHERE principal_id = ?')
+          .get(what.person) as { number: string } | undefined;
+        if (!known) return;
+        for (const [role, column] of [
+          ['person', 'person'],
+          ['owner', 'owner'],
+          ['acting_for', 'acting_for'],
+          ['about', 'about_person'],
+        ])
+          db.prepare(
+            `DELETE FROM recorded_change_names WHERE role = ? AND change_id IN (
+               SELECT change_id FROM recorded_changes WHERE ${column} = ?)`,
+          ).run(role, known.number);
+        if (what.number)
+          db.prepare('DELETE FROM recorded_people WHERE number = ?').run(
+            known.number,
+          );
+        else
+          db.prepare(
+            'UPDATE recorded_people SET forgotten_at = ? WHERE number = ?',
+          ).run(instant(), known.number);
+      });
     },
     names: (id) =>
       Object.fromEntries(
@@ -603,6 +681,7 @@ const OPTIONAL = {
   agent: 'agent',
   session_id: 'sessionId',
   turn_id: 'turnId',
+  credential: 'credential',
   owner: 'owner',
   acting_for: 'actingFor',
   automation: 'automation',

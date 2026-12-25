@@ -171,6 +171,7 @@ const historyActor = z.discriminatedUnion('kind', [
     id: text.optional(),
     name: z.string().max(512).optional(),
     for: historyPerson.optional(),
+    unverified: z.literal(true).optional(),
   }),
   z.object({
     kind: z.literal('automation'),

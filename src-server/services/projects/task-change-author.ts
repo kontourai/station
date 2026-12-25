@@ -4,8 +4,10 @@ import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 export type ChangePerson = Pick<PrincipalRef, 'id'> & {
   /** What they were called then. Left out when they chose no name. */
   readonly name?: string;
-  /** For a device: the person it belongs to, when Station knows them now. */
-  readonly belongsTo?: string;
+  /** For a device without a person of its own: who asked for its pairing. */
+  readonly askedForBy?: string;
+  /** The device they used. Station has tied it to them. */
+  readonly device?: string;
 };
 
 /** Who made a change. The server fills it in; a caller cannot claim it. */
@@ -17,6 +19,8 @@ export type ChangeAuthor =
       readonly name?: string;
       readonly sessionId: string;
       readonly turnId?: string;
+      /** Its credential could have been copied, so the Session is not certain. */
+      readonly unverified?: true;
       readonly owner?: ChangePerson;
       /**
        * The person this Session acts for. It answers for the Session, not for

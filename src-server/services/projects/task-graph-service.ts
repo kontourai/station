@@ -2512,11 +2512,15 @@ export class TaskGraphService {
     // The file on disk still carries the numbers of the last save.
     store.settle(station, this.changeMarks(data));
     const ids = store.begin(station, drafts);
+    // By both, because the id of a deleted Task can be used again.
     const last = new Map(
-      (data.lastChanges ?? []).map((entry) => [entry.taskId, entry]),
+      (data.lastChanges ?? []).map((entry) => [
+        `${entry.taskCreatedAt}:${entry.taskId}`,
+        entry,
+      ]),
     );
     for (const [index, { task }] of drafts.entries())
-      last.set(task.id, {
+      last.set(`${task.createdAt}:${task.id}`, {
         taskId: task.id,
         taskCreatedAt: task.createdAt,
         changeId: ids[index]!,
@@ -2581,11 +2585,23 @@ export class TaskGraphService {
         entry.changeId,
       ]),
     );
-    return data.tasks.map((task) => ({
-      task: { id: task.id, createdAt: task.createdAt },
-      projectId: this.recordedProjectId(task.projectId),
-      changeId: numbers.get(`${task.createdAt}:${task.id}`),
-    }));
+    const here = new Set(
+      data.tasks.map((task) => `${task.createdAt}:${task.id}`),
+    );
+    return [
+      ...data.tasks.map((task) => ({
+        task: { id: task.id, createdAt: task.createdAt },
+        projectId: this.recordedProjectId(task.projectId),
+        changeId: numbers.get(`${task.createdAt}:${task.id}`),
+      })),
+      // A deleted Task is gone from the file, its deletion is not.
+      ...(data.lastChanges ?? [])
+        .filter((entry) => !here.has(`${entry.taskCreatedAt}:${entry.taskId}`))
+        .map((entry) => ({
+          task: { id: entry.taskId, createdAt: entry.taskCreatedAt },
+          changeId: entry.changeId,
+        })),
+    ];
   }
 
   /** At the start: ends what a stop left open, and notices a restored backup. */

@@ -20,8 +20,10 @@ export const RECORDED_CHANGES_MIGRATION = `
 CREATE TABLE IF NOT EXISTS recorded_people (
   number TEXT PRIMARY KEY,
   principal_id TEXT NOT NULL UNIQUE,
-  -- For a device whose person Station knew when it first appeared.
+  -- For a device: its person, once Station knows them. This table may change.
   belongs_to TEXT,
+  -- Their names were taken away. The number stays theirs.
+  forgotten_at TEXT,
   first_seen TEXT NOT NULL
 ) STRICT;
 
@@ -47,6 +49,9 @@ CREATE TABLE IF NOT EXISTS recorded_changes (
   agent TEXT,
   session_id TEXT,
   turn_id TEXT,
+  -- The tool call's credential could have been copied: the Session is what it
+  -- names, not what Station confirmed.
+  credential TEXT CHECK (credential IS NULL OR credential = 'unverified'),
   owner TEXT,
   acting_for TEXT,
   automation TEXT,
@@ -64,6 +69,14 @@ CREATE INDEX IF NOT EXISTS idx_recorded_changes_chain
   ON recorded_changes(chain, seq);
 CREATE INDEX IF NOT EXISTS idx_recorded_changes_status
   ON recorded_changes(chain, seq) WHERE status_after IS NOT NULL;
+-- INSERT OR REPLACE would take the old row out without the DELETE trigger.
+CREATE TRIGGER IF NOT EXISTS recorded_changes_no_replace
+BEFORE INSERT ON recorded_changes
+WHEN EXISTS (SELECT 1 FROM recorded_changes
+  WHERE (change_id = NEW.change_id AND event = NEW.event) OR seq = NEW.seq)
+BEGIN
+  SELECT RAISE(ABORT, 'recorded changes are only ever added');
+END;
 CREATE TRIGGER IF NOT EXISTS recorded_changes_no_update
 BEFORE UPDATE ON recorded_changes
 BEGIN

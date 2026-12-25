@@ -4162,6 +4162,27 @@ export function configureRuntimeRoutes(
       context.orchestrationService.firstStartedMetadataOfThread(sessionId),
     recordedOwner: (sessionId) =>
       context.orchestrationService.sessionRecordedOwnerId(sessionId),
+    deviceOf: (request) => {
+      const signedIn = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (signedIn?.kind !== 'credential' || !signedIn.deviceId)
+        return undefined;
+      const id = signedIn.deviceId;
+      const asked = context.environmentSecurityService.identifyDevice(
+        signedIn.credential,
+      )?.requester;
+      return {
+        id: humanPrincipal('device', id, id).id,
+        ...(asked
+          ? {
+              askedForBy: humanPrincipal(
+                asked.provider,
+                asked.login,
+                asked.login,
+              ).id,
+            }
+          : {}),
+      };
+    },
   });
   if (context.pluginGatewaySource)
     context.app.route('', createPluginToolGatewayRoutes());

@@ -1514,6 +1514,8 @@ export type TaskHistoryActor =
       name?: string;
       /** The person its Session acts for. Not "asked by". */
       for?: TaskHistoryPerson;
+      /** The Session is what the tool call said. Station could not confirm it. */
+      unverified?: true;
     }
   | { kind: 'automation'; name?: string; setUpBy?: TaskHistoryPerson }
   | { kind: 'station'; reason?: string }

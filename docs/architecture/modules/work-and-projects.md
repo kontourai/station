@@ -515,7 +515,9 @@ then has the Task, so how long a Task was where does not depend on any text.
 Entries are only ever added. They hold a random number for a person;
 `recorded_people` says whose it is and stays on this Station. Names and old and
 new texts stand in tables of their own, so they can be removed without changing
-an entry. Clearing a chat removes none of them. A history is read in pages.
+an entry (`removeTexts` for one change, `forget` for a person or a Task). A tool
+call whose credential could have been copied names its Session as `unverified`
+and nobody it acts for. Clearing a chat removes none of them. A history is read in pages.
 `add` takes a finished change from another store under its own number,
 once. `GET /api/tasks/:taskId/history`
 ([`task-history.ts`](../../../src-server/routes/orchestration/task-history.ts))

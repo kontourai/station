@@ -412,6 +412,55 @@ describe('a backup that came back', () => {
     ]);
   });
 
+  type Data = { tasks: { id: string }[] };
+  /** No function deletes a Task yet. This is the save it will make. */
+  const deleteTask = (graph: TaskGraphService, id: string) => {
+    const inner = graph as unknown as {
+      author: { run(author: ChangeAuthor, change: () => unknown): unknown };
+      mutateStore(
+        change: (data: Data) => { data: Data; result: null },
+      ): Promise<null>;
+    };
+    return inner.author.run(MAYA, () =>
+      inner.mutateStore((data) => ({
+        data: { ...data, tasks: data.tasks.filter((task) => task.id !== id) },
+        result: null,
+      })),
+    ) as Promise<null>;
+  };
+
+  test.each([
+    ['', false],
+    [', also when Station stops before it says so', true],
+  ])('a deleted Task is no backup%s', async (_name, stops) => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    if (stops)
+      (store as { finish(ids: readonly string[]): void }).finish = () => {
+        throw new Error('stopped');
+      };
+    await deleteTask(graph, task.id);
+    for (const next of [open(), open()]) {
+      await next.graph.settleRecordedChanges();
+      expect(chainOf(next.store, task).map(({ event }) => event)).toEqual([
+        'begun',
+        'done',
+        'begun',
+        'done',
+      ]);
+    }
+    expect(chainOf(store, task)[2]!.what).toEqual(['deleted']);
+
+    // Then nothing says any more what it was. Who deleted it stays.
+    store.forget({ task });
+    const [made, , deleted] = chainOf(store, task);
+    expect(store.texts(made!.id)).toEqual([]);
+    expect(store.names(made!.id)).toEqual({});
+    expect(store.names(deleted!.id)).toEqual({ person: 'Maya' });
+  });
+
   test('Tasks from before the record stay as they are: nothing is invented', async () => {
     const plain = new TaskGraphService(home, {
       resolveProjectWorkspace: () => home,
@@ -577,6 +626,69 @@ describe('a finished change from another store', () => {
   });
 });
 
+describe('the list of people', () => {
+  const people = () =>
+    db
+      .prepare('SELECT principal_id, number, belongs_to FROM recorded_people')
+      .all() as {
+      principal_id: string;
+      number: string;
+      belongs_to: string | null;
+    }[];
+  const one = (id: string) =>
+    people().find(({ principal_id }) => principal_id === id);
+  const PHONE = 'human:device:phone';
+  const LOGIN = 'human:tailscale-serve:maya@example.test';
+  const as = (person: Extract<ChangeAuthor, { kind: 'person' }>['person']) => ({
+    kind: 'person' as const,
+    person,
+  });
+
+  test('learns whose a device is, also later, and the entries stay', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(as({ id: PHONE }))
+      .createTask({ projectId: 'harbor', title: 'A' });
+    expect(one(PHONE)?.belongs_to).toBeNull();
+    const before = chainOf(store, task);
+
+    await graph
+      .by(as({ id: PHONE, askedForBy: LOGIN }))
+      .updateTaskTitle(task.id, 'B', task.createdAt);
+    expect(one(PHONE)?.belongs_to).toBe(one(LOGIN)?.number);
+
+    // Tied to somebody: that counts more than who once asked for it.
+    const MAYAS = 'human:deployment:maya';
+    await graph
+      .by(as({ id: MAYAS, device: PHONE }))
+      .updateTaskTitle(task.id, 'C', task.createdAt);
+    expect(one(PHONE)?.belongs_to).toBe(one(MAYAS)?.number);
+    expect(chainOf(store, task).slice(0, before.length)).toEqual(before);
+  });
+
+  test('forgets a name, or the person altogether; the entries stay', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'A' });
+    const before = chainOf(store, task);
+    const number = before[0]!.person!;
+    expect(store.names(before[0]!.id)).toEqual({ person: 'Maya' });
+
+    store.forget({ person: LOGIN });
+    expect(store.names(before[0]!.id)).toEqual({});
+    expect(store.knows(number)).toBe(false);
+    expect(store.person(LOGIN)).toBe(number);
+
+    store.forget({ person: LOGIN, number: true });
+    expect(one(LOGIN)).toBeUndefined();
+    expect(chainOf(store, task)).toEqual(before);
+    // The same sign-in would be somebody new.
+    await graph.by(MAYA).updateTaskTitle(task.id, 'B', task.createdAt);
+    expect(one(LOGIN)?.number).not.toBe(number);
+  });
+});
+
 test('an entry can neither be changed nor removed', async () => {
   const { graph } = open();
   await graph.by(MAYA).createTask({ projectId: 'harbor', title: 'Berth plan' });
@@ -586,6 +698,18 @@ test('an entry can neither be changed nor removed', async () => {
   expect(() => db.exec('DELETE FROM recorded_changes')).toThrow(
     'only ever added',
   );
+  // Replacing one is changing it by another name.
+  expect(() =>
+    db.exec(
+      `INSERT OR REPLACE INTO recorded_changes
+         SELECT seq, change_id, event, chain, station_id, project_id, task_id,
+           task_created_at, at, recorded_at, what, state_of, status_before,
+           status_after, held_by_agent, author_kind, 'somebody else', agent,
+           session_id, turn_id, credential, owner, acting_for, automation,
+           reason, about_person, about_invitation, approval
+         FROM recorded_changes WHERE event = 'begun'`,
+    ),
+  ).toThrow('only ever added');
   // What stands beside it can go, when somebody leaves or a Task is deleted.
   db.exec('DELETE FROM recorded_change_names');
   db.exec('DELETE FROM recorded_change_texts');

@@ -231,6 +231,9 @@ export function historyLine(
     entry.by.kind === 'agent' && entry.by.for
       ? `for ${entry.by.for.you ? 'you' : personName(entry.by.for)}`
       : undefined,
+    entry.by.kind === 'agent' && entry.by.unverified
+      ? 'Station could not confirm which chat this came from'
+      : undefined,
     entry.by.kind === 'automation' && entry.by.setUpBy
       ? entry.by.setUpBy.you
         ? 'Your automation'
