@@ -1,6 +1,8 @@
-import type {
-  ProjectAttachResult,
-  ProjectIdentityView,
+import {
+  PROJECT_SETUP_OBSTACLES,
+  PROJECT_SETUP_UNFINISHED_CODE,
+  type ProjectAttachResult,
+  type ProjectIdentityView,
 } from '@kontourai/station-contracts/project-identity';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
@@ -12,7 +14,10 @@ import {
 import { ProjectIdentityValidationError } from '../../domain/project-identity-record.js';
 import { InvalidPathSegmentError } from '../../knowledge-index/path-safety.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
-import type { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
+import {
+  type ProjectIdentityService,
+  ProjectSetupUnfinishedError,
+} from '../../services/projects/project-identity-service.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import { createLogger } from '../../utils/logger.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
@@ -121,6 +126,23 @@ export function createProjectIdentityRoutes(
           },
           404,
         );
+      if (error instanceof ProjectSetupUnfinishedError) {
+        // The reason can name a folder of this computer: it stays in the log.
+        const { obstacle, message } = error;
+        logger.warn('A Project identity could not be prepared', {
+          obstacle,
+          reason: message,
+        });
+        return c.json(
+          {
+            success: false,
+            error: PROJECT_SETUP_OBSTACLES[obstacle],
+            code: PROJECT_SETUP_UNFINISHED_CODE,
+            details: { obstacle },
+          },
+          409,
+        );
+      }
       logger.error('Portable Project identity operation failed', { error });
       return c.json(
         {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { BUILTIN_KNOWLEDGE_NAMESPACES } from '@kontourai/station-contracts/knowledge';
 import {
   DEFAULT_PROJECT_COORDINATOR_EFFORT,
@@ -382,7 +382,15 @@ export class ProjectService {
   constructor(
     private storageAdapter: IStorageAdapter,
     private manifests?: Pick<ProjectManifestStore, 'ensureProjectManifest'> &
-      Partial<Pick<ProjectManifestStore, 'readRecord' | 'manifestPath'>>,
+      Partial<
+        Pick<
+          ProjectManifestStore,
+          | 'readRecord'
+          | 'manifestPath'
+          | 'deriveIdentity'
+          | 'completeProjectManifest'
+        >
+      >,
     private stationDefaultWorkspaceIsolation?: () => Promise<
       WorkspaceIsolationMode | undefined
     >,
@@ -502,6 +510,40 @@ export class ProjectService {
       projectUpdatesWithoutLockedFields(config),
       reservedId,
     );
+    await this.publishNewProject(project);
+    projectOps.add(1, {
+      operation: 'create',
+      project: project.slug || project.id,
+    });
+    // Readers never see a field a lock hides, the create response included,
+    // and every response names the same repository a later read would.
+    return this.withRepositoryDisplay(withoutLockedProjectOverrides(project));
+  }
+
+  /**
+   * Publishes a new Project together with its identity, so that a stop leaves
+   * both or neither. Where the identity can't be worked out beforehand, or
+   * other files lie in the Project's place, the Project comes first.
+   */
+  private async publishNewProject(project: ProjectConfig): Promise<void> {
+    const publish = this.storageAdapter.createProjectWithIdentity?.bind(
+      this.storageAdapter,
+    );
+    const place = this.manifests?.manifestPath?.(project.slug);
+    if (
+      this.manifests?.deriveIdentity &&
+      publish &&
+      !(place && existsSync(dirname(place)))
+    ) {
+      const derived = await this.manifests
+        .deriveIdentity(project)
+        .catch(() => undefined);
+      if (derived?.ok) {
+        await publish(project, derived.identity);
+        projectManifestBackfills.add(1, { outcome: 'created' });
+        return;
+      }
+    }
     await this.storageAdapter.createProject(project);
     // The manifest is derived from the project record that was just written,
     // so it is created AFTER the project exists on disk. `ensureProjectManifest`
@@ -521,7 +563,13 @@ export class ProjectService {
     // `unbound`.
     if (this.manifests) {
       try {
-        await this.manifests.ensureProjectManifest(project);
+        const made = await this.manifests.ensureProjectManifest(project);
+        // Not an error to the caller either, but it left no trace at all.
+        if (made.outcome === 'unavailable')
+          logger.warn(
+            'Project was created without an identity; it is prepared once a page needs it',
+            { project: project.slug, reason: made.reason },
+          );
       } catch (error) {
         projectManifestBackfills.add(1, { outcome: 'failed' });
         logger.warn(
@@ -530,13 +578,25 @@ export class ProjectService {
         );
       }
     }
-    projectOps.add(1, {
-      operation: 'create',
-      project: project.slug || project.id,
-    });
-    // Readers never see a field a lock hides, the create response included,
-    // and every response names the same repository a later read would.
-    return this.withRepositoryDisplay(withoutLockedProjectOverrides(project));
+  }
+
+  /**
+   * Gives a Project the identity it was cut off from. Answers why not, for
+   * whoever has to finish it by hand.
+   */
+  async completeProject(
+    slug: string,
+  ): Promise<
+    | { state: 'complete' | 'completed' }
+    | { state: 'incomplete'; reason: string }
+  > {
+    const result = await this.manifests?.completeProjectManifest?.(
+      this.storageAdapter.getProject(slug),
+    );
+    if (!result || result.outcome === 'existing') return { state: 'complete' };
+    return result.outcome === 'unavailable'
+      ? { state: 'incomplete', reason: result.reason }
+      : { state: 'completed' };
   }
 
   async createAttachedProject(

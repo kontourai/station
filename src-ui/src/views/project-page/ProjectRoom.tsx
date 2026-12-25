@@ -107,6 +107,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
@@ -124,6 +125,7 @@ import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
+import { UnfinishedProjectSetup } from './UnfinishedProjectSetup';
 import { useFillPageHeight } from './useFillPageHeight';
 
 /** No answer about the room: the server failed or could not be reached. */
@@ -135,6 +137,8 @@ const isRoomOutage = (error: unknown) =>
 export interface ProjectRoomProps {
   slug: string;
   projectId: string;
+  /** The Project's folder, for a reader who may know it. */
+  folder?: string;
   /** `draftRecoveryKey` is the shell's non-secret reload partition. */
   requestScope: ApiRequestScope & { draftRecoveryKey?: string };
   variant?: 'preview' | 'full';
@@ -555,6 +559,7 @@ function apply<T>(update: Update<T>, current: T): T {
 function ProjectRoomSession({
   slug,
   projectId,
+  folder,
   requestScope,
   variant = 'full',
   onOpenRoom,
@@ -1343,19 +1348,28 @@ function ProjectRoomSession({
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
-        <ErrorState
-          variant="compact"
-          title="Room unavailable. Check your connection and Project access."
-          action={
-            <Button
-              onClick={
-                view ? () => void room.discovery.refetch() : room.recover
-              }
-            >
-              Retry
-            </Button>
-          }
-        />
+        {isUnfinishedProject(room.discovery.error) ? (
+          <UnfinishedProjectSetup
+            scope={requestScope}
+            slug={slug}
+            folder={folder}
+            onFinished={room.recover}
+          />
+        ) : (
+          <ErrorState
+            variant="compact"
+            title="Room unavailable. Check your connection and Project access."
+            action={
+              <Button
+                onClick={
+                  view ? () => void room.discovery.refetch() : room.recover
+                }
+              >
+                Retry
+              </Button>
+            }
+          />
+        )}
         {followControl}
       </section>
     );

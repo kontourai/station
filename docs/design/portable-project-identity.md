@@ -797,7 +797,8 @@ layer carries the value.
 returns a closed `ProjectPortableIdentity` snapshot and an explicit local
 association without writing. `POST /api/projects/:slug/identity/prepare` derives
 a missing identity under the current Project revision; it never reassigns an
-existing identity. `POST /api/projects/attach` creates a new local Project with
+existing identity, and it refuses with `project_setup_unfinished` where it would
+have to guess ([answers](../reference/api.md#durable-project-creation)). `POST /api/projects/attach` creates a new local Project with
 the supplied portable identity and an optional verified local working directory.
 The local slug is explicit. An unchanged existing attachment is returned on
 retry; a different identity or configuration at that slug is a conflict.
@@ -807,7 +808,9 @@ visible Project catalog and publishes their directory under the existing Project
 mutation lock. A failure before publication exposes neither record; a known
 post-publication failure does not turn the applied creation into a new create.
 Adapters without this atomic creation capability refuse attachment before
-creating an ordinary Project. An occupied directory is preserved.
+creating an ordinary Project. An occupied directory is preserved. An ordinary
+new Project is published the same way whenever its identity can be derived
+beforehand.
 
 The snapshot has a closed field set and uses the existing manifest/resource
 validator. Its optional `executionRoot` carries only a named resource and a
@@ -1540,6 +1543,8 @@ The path is additive at every step:
 4. **Backfill is lazy, not a migration script.** A project without a manifest
    gets one written the first time something asks for its resources. No
    startup migration, no bulk rewrite of `project.json`, nothing to roll back.
+   Startup completes only a Project that was requested on this Station and is
+   missing its manifest because its creation was cut off.
 
 **What breaks if nothing migrates: nothing.** That is the design intent and
 also the risk. archive#1302 is the cautionary precedent — a scoping design that landed

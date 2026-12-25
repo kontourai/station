@@ -188,6 +188,11 @@ Device-bound operator passkey session, and passes HTTP admission for
 or `on`. Everyone else gets `undisclosed`, the same for a shared, unshared or
 missing Project.
 
+Turning sharing on also writes a missing Project identity. Where that would have
+to be guessed, it answers `409 project_setup_unfinished` with what is in the way
+in `details.obstacle` and shares nothing
+([obstacles](../reference/api.md#durable-project-creation)).
+
 For a personal Station Task room, the
 [member admission](../../src-server/runtime/routes/task-member-admission.ts)
 composes the current account-bound Device and Project membership with the exact

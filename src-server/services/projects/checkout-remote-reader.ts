@@ -40,9 +40,15 @@
  *    persists as `local-only` forever and the resolver reports as `drifted`
  *    ("advertises no remotes") — a confident assertion that a repository's
  *    identity changed, about a repository that never changed.
+ * 4. **That confirmation needs no git, so it holds for any failure**: git that
+ *    isn't installed, Apple's stand-in for it, a crash. A computer without git
+ *    can still use a plain folder. The folder itself has to be there: a disk
+ *    that was unplugged has no `.git` either. Never after a timeout: git may
+ *    have hung because the drive does, and this look would then block the
+ *    whole process.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { errorMessage } from '../../utils/error-message.js';
 import { execGit } from '../../utils/git-exec.js';
@@ -57,7 +63,7 @@ export interface CheckoutRemote {
 export type CheckoutRemotesResult =
   | { ok: true; remotes: CheckoutRemote[] }
   /** Verification could not be performed at all — never confused with "no remotes". */
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; cause?: 'git_missing' };
 
 export interface CheckoutRemoteReadOptions {
   /**
@@ -152,6 +158,31 @@ export function findGitEntryOnPath(startPath: string): string | undefined {
   }
 }
 
+/** Whether a folder is there and no repository holds it; `false` in doubt. */
+function isOutsideRepository(folder: string): boolean {
+  try {
+    if (!statSync(folder).isDirectory()) return false;
+    for (let current = resolve(folder); ; current = dirname(current)) {
+      // Only "no such entry" counts; a refused look throws.
+      if (statSync(join(current, '.git'), { throwIfNoEntry: false }))
+        return false;
+      if (dirname(current) === current) return true;
+    }
+  } catch {
+    return false;
+  }
+}
+
+/** No git, or the program Apple puts in its place until its tools are there. */
+function isGitMissing(error: unknown): boolean {
+  const { code, stderr } = error as { code?: unknown; stderr?: unknown };
+  return (
+    code === 'ENOENT' ||
+    (process.platform === 'darwin' &&
+      /^(xcrun: error|xcode-select: )/m.test(String(stderr ?? '')))
+  );
+}
+
 /**
  * Reads the remotes configured in `absolutePath`, deduplicated by remote name
  * (git prints one `(fetch)` and one `(push)` line per remote; the first line
@@ -177,30 +208,32 @@ export const readCheckoutRemotes: CheckoutRemoteReader = async (
     // "git refused". Naming the timeout explicitly is the difference between
     // an operator seeing "that checkout is on a wedged mount" and seeing a
     // generic "command failed".
-    if ((error as { killed?: unknown }).killed === true) {
+    const timedOut = (error as { killed?: unknown }).killed === true;
+    if (!options?.gitArgs && !timedOut && isOutsideRepository(absolutePath))
+      // A real, truthful answer: the directory exists and there is no `.git`
+      // anywhere above it, so it is not a repository and has no remotes.
+      return { ok: true, remotes: [] };
+    if (timedOut) {
       return {
         ok: false,
         reason: `git remote read in ${absolutePath} exceeded ${timeoutMs}ms and was terminated: ${message}`,
       };
     }
     if (code === GIT_REFUSED_EXIT_CODE) {
-      const gitEntry = findGitEntryOnPath(absolutePath);
-      if (gitEntry === undefined) {
-        // A real, truthful answer: the directory exists, there is no `.git`
-        // anywhere above it, so it is not a repository and advertises no
-        // remotes.
-        return { ok: true, remotes: [] };
-      }
       // Decision 3: git found a repository and refused. Reporting that as
       // "no remotes" would turn a failure into a successful observation.
+      const gitEntry = findGitEntryOnPath(absolutePath);
       return {
         ok: false,
-        reason: `git refused to read remotes in ${absolutePath} even though ${gitEntry} exists: ${message}`,
+        reason: `git refused to read remotes in ${absolutePath}${gitEntry ? ` even though ${gitEntry} exists` : ''}: ${message}`,
       };
     }
     return {
       ok: false,
       reason: `could not read git remotes in ${absolutePath}: ${message}`,
+      ...(existsSync(absolutePath) && isGitMissing(error)
+        ? { cause: 'git_missing' as const }
+        : {}),
     };
   }
 

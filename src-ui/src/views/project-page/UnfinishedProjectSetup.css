@@ -1,0 +1,9 @@
+/* The button sits at the end of a row that is as wide as the page. The notice
+   hangs from the row, under the button, so it has room and moves nothing. */
+.unfinished-setup {
+  position: relative;
+}
+.unfinished-setup > .unfinished-setup__notice {
+  inset-inline: auto var(--k-space-3);
+  inline-size: min(34rem, 100% - 2 * var(--k-space-3));
+}

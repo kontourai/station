@@ -16,7 +16,10 @@ import {
 } from '@kontourai/station-contracts/project-room-coordinator';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
-import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
+import {
+  ProjectIdentityNotPreparedError,
+  ProjectNotFoundError,
+} from '../../domain/project-file-transactions.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   isProjectAccessUnanswered,
@@ -158,6 +161,9 @@ export function createProjectRoomRoutes(
         return c.json({ error: { code: 'project_room_conflict' } }, 409);
       if (error instanceof CoordinatorRefusal)
         return c.json({ error: { code: 'project_room_not_found' } }, 404);
+      // The Project exists, but its setup was never finished: a person can.
+      if (error instanceof ProjectIdentityNotPreparedError)
+        return c.json({ error: { code: error.code } }, 409);
       // No such Project on this Station: not an outage (#4855).
       if (error instanceof ProjectNotFoundError)
         return c.json(

@@ -961,6 +961,30 @@ and then the request. It never removes a folder that was there before or that ha
 something in it. The request then reads as absent (404): nothing was made, and
 the same UUID can be sent again.
 
+A Project appears with its portable identity (`manifest.json`) in one step. A
+requested Project without one, left by an earlier Station that was stopped
+between its two files, gets it at the next start.
+`POST /api/projects/:slug/identity/prepare` does the same on request; the app
+sends it once by itself when someone opens the channels of a Project without one.
+
+An identity is written once and for good, so Station doesn't guess it. At a
+start it logs why and leaves the Project as it is. `prepare`, and turning on
+sharing, answer 409 with code `project_setup_unfinished`, write nothing, and
+name what is in the way in `details.obstacle`:
+
+| `obstacle` | What it means | What a person can do |
+| --- | --- | --- |
+| `folder_missing` | The Project's folder is not there | Put it back, or choose another folder in the Project's settings |
+| `source_repository_missing` | A source is anchored to a repository other than the one in the Project's folder | Choose the folder with that repository |
+| `origin_unclear` | The repository has several remotes and none is called `origin` | Rename the one to use to `origin` |
+| `git_missing` | The folder holds a repository, and Git isn't installed on the computer Station runs on | Install Git |
+| `repository_unreadable` | Git gave no answer for the repository in the folder | Make Git work there |
+
+A folder without a repository needs no Git. When Git takes too long, the answer
+is `repository_unreadable` for any folder, and the next try settles it.
+
+The answer names no path of this computer; the log has the details.
+
 An `uncertain` request without the mark, saved by an older Station, may name a
 Project that was deleted since, so Station never makes it by itself. It never
 resurrects a deleted Project. Receipts are corruption-checked;
@@ -2141,7 +2165,9 @@ is that channel's room UUID. Messages, the shared note and Agent requests
 belong to one channel. A host that predates channels answers 404 for these paths.
 A Project that is not on this Station answers 404 `project_room_project_not_found`
 on every room and channel path, so clients show "no such Project", not an
-outage; a room the Project never opened answers 404 `project_room_not_found`,
+outage; a Project without a portable identity answers 409
+`project_identity_not_prepared`, because its setup was never finished; a room the
+Project never opened answers 404 `project_room_not_found`,
 and storage that cannot be read answers 503 `project_room_unavailable`.
 
 | Method and path | Input | Result |

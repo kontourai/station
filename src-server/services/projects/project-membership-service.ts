@@ -70,7 +70,7 @@ export class ProjectMembershipService {
     private readonly stationId: string,
     private readonly storage: IStorageAdapter,
     private readonly manifests: Pick<ProjectManifestStore, 'readRecord'> &
-      Partial<Pick<ProjectManifestStore, 'ensureProjectManifest'>>,
+      Partial<Pick<ProjectManifestStore, 'completeProjectManifest'>>,
     private readonly members: ProjectMembershipStore,
   ) {}
 
@@ -716,9 +716,12 @@ export class ProjectMembershipService {
         if (!manifest && prepare) {
           await prepare(project.id);
           const prepared =
-            await this.manifests.ensureProjectManifest?.(project);
+            await this.manifests.completeProjectManifest?.(project);
           if (!prepared || prepared.outcome === 'unavailable')
-            throw new ProjectMembershipRefusal('unavailable');
+            throw new ProjectMembershipRefusal(
+              'unavailable',
+              prepared?.obstacle,
+            );
           manifest = this.manifests.readRecord(slug);
         }
         if (!manifest) throw new ProjectMembershipRefusal('conflict');

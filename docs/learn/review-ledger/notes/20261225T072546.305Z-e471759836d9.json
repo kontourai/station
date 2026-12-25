@@ -1,0 +1,7 @@
+{
+  "revision": "4659e34feb7b63283af8feaa58c19b638d4f97c7",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked: folders in the settings look as before; only the pressable short path in the unfinished-setup notice got an underline and a taller press area.","inputs":["docs/user/settings.md","src-ui/src/components/StationPath.css"]}
+  ]
+}

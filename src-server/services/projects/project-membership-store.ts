@@ -4,6 +4,7 @@ import {
   isPrincipalRef,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-identity';
 import {
   GRANTABLE_PROJECT_ROLES,
   PROJECT_MEMBER_ROLES,
@@ -32,6 +33,8 @@ export class ProjectMembershipRefusal extends Error {
       /** The invitation was good until its Project was deleted. */
       | 'project_gone'
       | 'unavailable',
+    /** Sharing needs the Project's identity, and this is in its way. */
+    readonly obstacle?: ProjectSetupObstacle,
   ) {
     super(`Project access ${code}.`);
   }
