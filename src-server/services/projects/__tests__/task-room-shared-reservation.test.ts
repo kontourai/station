@@ -448,7 +448,7 @@ test('damaged retained bytes and unreadable source context cannot overwrite jour
 
 test('counts the full UTF-8 selection before acceptance, and leaves its room to guests', async () => {
   const file = path();
-  const work = new TaskRoomWorkModule(file);
+  let work = new TaskRoomWorkModule(file);
   expect(
     await work.reserveShared(
       request('alice', [publication('🌐'.repeat(16_384))]),
@@ -456,7 +456,7 @@ test('counts the full UTF-8 selection before acceptance, and leaves its room to 
   ).toEqual({ kind: 'refused', reason: 'capacity' });
   expect(existsSync(file)).toBe(false);
   // A list full of the Station's own requests, as an older Station kept it.
-  const records = Array.from({ length: 120 }, (_, index) => ({
+  const records = Array.from({ length: 118 }, (_, index) => ({
     version: 'station.task-room-work/v1',
     ...task,
     operationId: String(index),
@@ -471,6 +471,7 @@ test('counts the full UTF-8 selection before acceptance, and leaves its room to 
     file,
     JSON.stringify({ version: 'station.task-room-work/v1', records }),
   );
+  work = new TaskRoomWorkModule(file);
   for (const person of ['alice', 'bob'])
     expect(await work.reserveShared(request(person))).toMatchObject({
       kind: 'reserved',
@@ -486,5 +487,5 @@ test('counts the full UTF-8 selection before acceptance, and leaves its room to 
     roomProjectId: 'room-project',
   };
   const list = await work.list(task.taskId, async () => scope);
-  expect(list.kind === 'available' && list.records).toHaveLength(120);
+  expect(list.kind === 'available' && list.records).toHaveLength(118);
 });

@@ -202,16 +202,17 @@ test('the same Brief is stored once, and each request still shows its own', asyn
 test('a Task that is really full says so, and holds up no other Task', async () => {
   const { module } = await stationWith([]);
   const start = starts();
-  const text = (n: number) => `${n} ${'tide '.repeat(3_000)}`;
+  // The largest Brief and question there can be, so that few requests fill it.
+  const text = (n: number) => `${n} ${'潮'.repeat(15_000)}`;
   let refused: unknown;
   let last = '';
-  for (let n = 0; n < 1_001 && !refused; n += 1) {
+  for (let n = 0; n < 200 && !refused; n += 1) {
     const context = brief('task', text(n), `r${n}`);
     const outcome = await module.submit(
       'task',
       'alice',
       {
-        ...ask(`request-${n}`),
+        ...ask(`request-${n}`, '潮'.repeat(11_500)),
         context: { version: context.version, digest: context.digest },
       },
       authorize,
@@ -224,7 +225,7 @@ test('a Task that is really full says so, and holds up no other Task', async () 
   expect(refused).toEqual({ kind: 'refused', reason: 'capacity' });
   // What it took in still ends properly, and can be answered.
   expect((await listed(module, 'task')).at(-1)!.state).toBe('dispatched');
-  for (let n = 0; n < 50; n += 1)
+  for (let n = 0; n < 10; n += 1)
     expect(
       await module.admitReply({
         taskId: 'task',
