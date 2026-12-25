@@ -1,0 +1,37 @@
+{
+  "revision": "86b4f64751810a90d39aaf55bb3086ccc4784464",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The keyboard focus frame of a page's body stands in a rule of its own now, with the same colour as the sections. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}
