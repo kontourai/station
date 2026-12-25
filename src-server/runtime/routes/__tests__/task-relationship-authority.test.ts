@@ -522,6 +522,45 @@ test('Task list groups authorized independent room requests and linked chats wit
   expect(revoked).not.toHaveProperty('hasDispatchedRoomRequest');
 });
 
+test('a list of many Tasks checks the sign-in and the Projects once per step, not once per question', async () => {
+  let checks = 0;
+  const h = await fixture(() => {
+    checks += 1;
+    return true;
+  });
+  const count = 12;
+  for (let n = 0; n < count; n += 1) {
+    const task = await h.graph.createTask({
+      projectId: h.project.id,
+      title: `Mooring ${n}`,
+    });
+    h.seed(`chat-${n}`);
+    const linked = await h.app.request(`/api/tasks/${task.id}/work-chats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        operationId: `link-${n}`,
+        task: { taskId: task.id, taskCreatedAt: task.createdAt },
+        conversationId: `chat-${n}`,
+        expectedRevision: 0,
+      }),
+    });
+    expect(linked.status).toBe(200);
+  }
+  const projects = vi.spyOn(h.storage, 'listProjects');
+  checks = 0;
+  const response = await h.app.request('/api/tasks');
+  const { data } = (await response.json()) as {
+    data: { workChatConversationIds: string[] }[];
+  };
+  expect(
+    data.filter((task) => task.workChatConversationIds.length),
+  ).toHaveLength(count);
+  // Each Task pauses for its chat, so each has a reading before and after it.
+  expect(checks).toBeLessThanOrEqual(3 * count + 5);
+  expect(projects.mock.calls.length).toBeLessThanOrEqual(4 * count + 5);
+});
+
 test('task list omits chats whose Task admission disappeared and propagates unexpected failures', async () => {
   let readable = true;
   const h = await fixture(

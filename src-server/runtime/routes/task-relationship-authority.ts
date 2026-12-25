@@ -6,6 +6,24 @@ import type { OrchestrationService } from '../../services/orchestration/orchestr
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import type { TaskRelationshipAuthority } from '../../services/projects/task-relationship-state.js';
 
+/**
+ * One reading for a stretch of work without a pause. Nothing else runs in it,
+ * so asking again would only cost time: a list of many Tasks asked hundreds of
+ * times. After every pause it is read anew.
+ */
+function untilThePause<T>(read: () => T): () => T {
+  let held: { value: T } | undefined;
+  return () => {
+    if (!held) {
+      held = { value: read() };
+      queueMicrotask(() => {
+        held = undefined;
+      });
+    }
+    return held.value;
+  };
+}
+
 /** Compose request-local preparation with owner reads repeated under the graph lock. */
 export function createTaskRelationshipAuthority(deps: {
   graph: TaskGraphService;
@@ -26,17 +44,27 @@ export function createTaskRelationshipAuthority(deps: {
   mayRead(request: Request, taskId: string): boolean;
   mayEdit(request: Request, taskId: string): boolean;
 }): TaskRelationshipRouteAdapters {
+  const projects = untilThePause(deps.projects);
+  const signedIn = new WeakMap<Request, () => boolean>();
+  const stillSignedIn = (request: Request) => {
+    let read = signedIn.get(request);
+    if (!read) {
+      read = untilThePause(() => deps.current(request));
+      signedIn.set(request, read);
+    }
+    return read();
+  };
   const canonical = (identity: string) => {
-    const matches = deps
-      .projects()
-      .filter((p) => p.id === identity || p.slug === identity);
+    const matches = projects().filter(
+      (p) => p.id === identity || p.slug === identity,
+    );
     return matches.length === 1 ? matches[0] : undefined;
   };
   const requests = new WeakMap<Request, () => boolean>();
   return {
     isCurrent: (request) => requests.get(request)?.() === true,
     async authorityForRequest(request, conversationId, target) {
-      if (!deps.current(request)) return undefined;
+      if (!stillSignedIn(request)) return undefined;
       const path = new URL(request.url).pathname.match(
         /^\/api\/tasks\/([^/]+)\//,
       );
@@ -46,7 +74,7 @@ export function createTaskRelationshipAuthority(deps: {
       const project = task && canonical(task.projectId);
       if (!task || !project) return undefined;
       const current = () => {
-        if (request.signal.aborted || !deps.current(request)) return false;
+        if (request.signal.aborted || !stillSignedIn(request)) return false;
         const live = deps.graph.readTask(taskId);
         const owner = live && canonical(live.projectId);
         return (
