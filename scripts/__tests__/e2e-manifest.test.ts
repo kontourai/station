@@ -411,11 +411,17 @@ describe('e2e manifest', () => {
     });
 
     it('runs it when the change is unknown', () => {
-      expect(getPrSmokeSpecs(null)).toEqual([...standing, inbox, signIn]);
+      expect(getPrSmokeSpecs(null)).toEqual([
+        ...standing,
+        inbox,
+        signIn,
+        firstStart,
+      ]);
       expect(prSmokeSpecsForRun({ base: 'f'.repeat(40) })).toEqual([
         ...standing,
         inbox,
         signIn,
+        firstStart,
       ]);
     });
 
