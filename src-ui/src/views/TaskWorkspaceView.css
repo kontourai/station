@@ -864,7 +864,14 @@
     width: 100%;
   }
   .page__actions .task-room-avatars {
-    margin-inline: 0 auto;
+    margin-inline: 0;
+  }
+  /* The title says more than the mark every Task has. */
+  .page__header .task-room-title .customize-detail-title__tile {
+    display: none;
+  }
+  .page__header .task-room-title {
+    text-wrap: balance;
   }
   .task-room-tabs.page__tabs {
     gap: 0;
@@ -2133,8 +2140,12 @@
   min-height: 44px;
 }
 
+/* As wide as its words. The rest stands at the other end, so nothing there
+   moves when the words change. */
 .task-room-header-controls[data-phone] .task-room-status {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-end: auto;
 }
 
 .task-room-header-controls[data-phone] .task-room-status-pill,
@@ -2194,12 +2205,6 @@
   justify-content: flex-start;
   padding-inline: var(--k-space-2);
 }
-.task-room-header-controls[data-phone]
-  .task-room-status-pill
-  > [aria-hidden]:last-child {
-  margin-inline-start: auto;
-}
-
 .task-room-header-controls[data-phone] .task-room-status-now {
   display: grid;
   flex: 1;
