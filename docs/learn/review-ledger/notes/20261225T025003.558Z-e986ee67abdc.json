@@ -1,0 +1,7 @@
+{
+  "revision": "f965c1e9a1c98a3f839a02dc4ad0afe743b2a33c",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Compared the local-access commands on this page with the changed code: they still require a loopback address and this Station's own identity. Only the wording of the refusal without an identity changed, and the page does not quote it. The new passages on --home, --base and --instance and on secret bindings match the commands.","inputs":["docs/reference/cli.md","packages/cli/src/commands/environment.ts"]}
+  ]
+}
