@@ -3,7 +3,7 @@
  * exit when its IPC channel closes (see protocol.ts); one that does not would
  * keep holding the instance's ports. The supervisor records each generation's
  * pid with a start-time fingerprint, and the next supervisor (holding the
- * instance lock, so no other supervisor for the instance is alive) terminates
+ * home's lock, so no other supervisor for the instance is alive) terminates
  * any recorded generation that is still the same process, with its process
  * group. A pid whose fingerprint differs has been reused and is never
  * touched; one that cannot be fingerprinted is left alone and kept on record.
@@ -109,20 +109,6 @@ function parseWindowsFingerprint(result: RunResult): Fingerprint {
     status: 'unknown',
     reason: `powershell ${String(result.code)}: ${line || 'no sentinel'}`,
   };
-}
-
-/** The process's command line, for an operator deciding whether to break a lock. */
-export async function processCommandLine(pid: number): Promise<string> {
-  const result =
-    process.platform === 'win32'
-      ? await run('powershell.exe', [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          `${WINDOWS_MODULES}; (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
-        ])
-      : await run('ps', ['-o', 'command=', '-p', String(pid)]);
-  return result.code === null && result.stdout ? result.stdout : 'unknown';
 }
 
 /**

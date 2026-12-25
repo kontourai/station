@@ -790,8 +790,8 @@ export function isValidInstanceId(instance: string): boolean {
 }
 
 /**
- * The supervisor's private run directory for `home`: the instance lock
- * epochs, control socket, token, and generation registry. It is a sibling of
+ * The supervisor's private run directory for `home`: the
+ * control socket, token, and generation registry. It is a sibling of
  * the home, `<parent>/.<home name>.station-supervisor`, never inside it: a home
  * schema migration copies the home aside and replaces it, which would move a
  * live lock and socket out from under a running supervisor (a copy skips the

@@ -80,7 +80,7 @@ export interface ControlServerOptions {
     /** Runs between moving the socket file aside and checking its inode. */
     afterMoveAside?: (aside: string) => void;
   };
-  /** True while this process holds the instance lock's top epoch; gates replacing a stale socket file. */
+  /** True while this process holds the home's lock; gates replacing a stale socket file. */
   mayReplaceStaleSocket?: () => boolean;
   /** The uid directories must belong to. Tests replace it to exercise the foreign-owner refusal. */
   currentUid?: () => number | undefined;
@@ -125,7 +125,7 @@ function writeToken(tokenPath: string, token: string): void {
  * What is at a socket path: a listener (connect succeeded), nothing (refused
  * or no such file), or something we cannot judge (any other error).
  */
-export function probeSocket(
+function probeSocket(
   path: string,
 ): Promise<'listening' | 'nothing' | 'unknown'> {
   return new Promise((resolve) => {
@@ -203,7 +203,7 @@ export class ControlServer {
 
   /**
    * Binds the endpoint. An existing socket file is replaced only when the
-   * caller holds the instance lock's top epoch and connecting to the file is
+   * caller holds the home's lock and connecting to the file is
    * refused or finds nothing; a live listener or any other outcome refuses.
    */
   private async bind(): Promise<void> {
@@ -237,7 +237,7 @@ export class ControlServer {
       }
       if (!(this.options.mayReplaceStaleSocket?.() ?? false)) {
         throw new Error(
-          `refusing to replace ${endpoint.path} without holding the instance lock`,
+          `refusing to replace ${endpoint.path} without holding the home's lock`,
         );
       }
       unlinkSync(endpoint.path);
@@ -344,7 +344,7 @@ export class ControlServer {
   /**
    * Removes leftovers of this server's own private names (`.s` bind names and
    * `.d` moved-aside names, six hex digits) from the control directory. Call
-   * only while holding the instance lock. Only socket files older than a
+   * only while holding the home's lock. Only socket files older than a
    * minute are touched: the directory may be shared by other instances, whose
    * in-flight bind names exist for milliseconds.
    */
@@ -399,7 +399,7 @@ export class ControlServer {
 
   /**
    * Writes the token file. Separate from listen() so a supervisor writes it
-   * only after confirming it still holds the instance lock.
+   * only after confirming it still holds the home's lock.
    */
   publishToken(): void {
     writeToken(this.options.endpoint.tokenPath, this.token);

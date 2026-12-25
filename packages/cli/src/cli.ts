@@ -114,7 +114,8 @@ export interface ParsedLifecycleArgs {
   buildFlag: boolean;
   clearAllowedOrigins: boolean;
   force: boolean;
-  allowSharedHome: boolean;
+  /** Nobody named a port, and the home isn't the usual one. */
+  chooseFreePorts: boolean;
   watch: boolean;
   homeSource: LifecycleHomeSource;
   host?: string;
@@ -186,6 +187,13 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
   let consentPort = process.env.STATION_CONSENT_PORT
     ? Number(process.env.STATION_CONSENT_PORT)
     : undefined;
+  const portNamed =
+    args.some((arg) => /^--(ui-|consent-)?port=/.test(arg)) ||
+    Boolean(
+      process.env.STATION_SERVER_PORT ||
+        process.env.STATION_UI_PORT ||
+        process.env.STATION_CONSENT_PORT,
+    );
   let logFile: string | undefined;
   let buildFlag = false;
   let baseDir: string | undefined;
@@ -277,7 +285,7 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
     allowedOrigins,
     clearAllowedOrigins: args.includes('--clear-allowed-origins'),
     force: args.includes('--force'),
-    allowSharedHome: args.includes('--allow-shared-home'),
+    chooseFreePorts: !portNamed && homeTarget.source !== 'default',
     watch: args.includes('--watch'),
     allowDefaultHomeClean: args.includes('--allow-default-home-clean'),
     confirm: args.includes('--confirm'),
@@ -443,8 +451,7 @@ function isDefaultCommandFlag(token: string): boolean {
     token.startsWith('--ui-port=') ||
     token.startsWith('--consent-port=') ||
     token === '--clean' ||
-    token === '--force' ||
-    token === '--allow-shared-home'
+    token === '--force'
   );
 }
 
@@ -475,7 +482,6 @@ function parseDefaultArgs(argv: string[]): LazyStartOptions {
     // Recognized as a token since the refuse graduation; without this read
     // the flag was consumed and silently DROPPED on the default path, so the
     // refusal's remediation text pointed at a flag that did not work here.
-    allowSharedHome: argv.includes('--allow-shared-home'),
   };
   if (dir) options.dir = dir;
   const portArg = argv.find((token) => token.startsWith('--port='));
@@ -546,7 +552,6 @@ async function mintBootstrapTokenForOpener(
 export function lifecycleArgvFrom(options: LazyStartOptions): string[] {
   const argv: string[] = [];
   if (options.tempHome) argv.push('--temp-home');
-  if (options.allowSharedHome) argv.push('--allow-shared-home');
   if (options.serverPort) argv.push(`--port=${options.serverPort}`);
   if (options.uiPort) argv.push(`--ui-port=${options.uiPort}`);
   if (options.consentPort) argv.push(`--consent-port=${options.consentPort}`);
@@ -567,7 +572,6 @@ async function runInlineStart(options: LazyStartOptions): Promise<void> {
     serverPort: lifecycleArgs.serverPort,
     uiPort: lifecycleArgs.uiPort,
     consentPort: lifecycleArgs.consentPort,
-    allowSharedHome: lifecycleArgs.allowSharedHome,
     build: lifecycleArgs.buildFlag,
     baseDir: lifecycleArgs.baseDir,
     homeSource: lifecycleArgs.homeSource,
@@ -1114,7 +1118,7 @@ function buildProgram(
       build: lifecycleArgs.buildFlag,
       watch: lifecycleArgs.watch,
       force: lifecycleArgs.force,
-      allowSharedHome: lifecycleArgs.allowSharedHome,
+      chooseFreePorts: lifecycleArgs.chooseFreePorts,
       intent: lifecycleArgs.stopIntent,
       rotateLogOnRestart: lifecycleArgs.rotateLogOnRestart,
       baseDir: lifecycleArgs.baseDir,

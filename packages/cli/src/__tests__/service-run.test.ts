@@ -224,6 +224,84 @@ describe('service supervisor', () => {
     vi.restoreAllMocks();
   });
 
+  test('waits for the Station that uses the folder, says so once, writes nothing meanwhile, then goes on by itself', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const order: string[] = [];
+    let locked = true;
+    let looks = 0;
+    await superviseService(lifecycle, {
+      exit: vi.fn(),
+      collect: vi
+        .fn()
+        .mockResolvedValue(instanceStatus(okChild(11), okChild(12))) as never,
+      desktopCompanion: { check: vi.fn() },
+      processIsAlive: () => true,
+      onSignal: vi.fn(),
+      publishServiceLiveness: () => order.push('publish'),
+      claimServiceHost: () => {
+        order.push('claim');
+        return { won: true, published: false };
+      },
+      serviceHostIsOwned: () => true,
+      homeIsLocked: () => {
+        looks += 1;
+        if (looks < 6) expect(order).toEqual([]);
+        locked = looks < 6;
+        return locked;
+      },
+      setTimer: (callback) => {
+        queueMicrotask(callback);
+        return 1 as never;
+      },
+      start: async () => {
+        order.push('start');
+      },
+      stop: vi.fn(),
+    }).catch(() => {});
+    expect(order.slice(0, 2)).toEqual(['claim', 'start']);
+    expect(
+      log.mock.calls.filter(([line]) => /already running/.test(String(line))),
+    ).toHaveLength(1);
+  });
+
+  test('somebody else who was quicker is waited for, and is no failed start', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = vi.fn();
+    // Free, then taken by the other one, then free again.
+    const locked = [false, true, true, false];
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('did not start'))
+      .mockResolvedValue(undefined);
+    const supervision = superviseService(lifecycle, {
+      exit,
+      collect: vi
+        .fn()
+        .mockResolvedValue(instanceStatus(okChild(11), okChild(12))) as never,
+      desktopCompanion: { check: vi.fn() },
+      processIsAlive: () => true,
+      onSignal: vi.fn(),
+      publishServiceLiveness: vi.fn(),
+      claimServiceHost: () => ({ won: true, published: false }),
+      serviceHostIsOwned: () => true,
+      homeIsLocked: () => locked.shift() ?? false,
+      setTimer: (callback, ms) => {
+        if (ms <= 1_000) queueMicrotask(callback);
+        return 1 as never;
+      },
+      start,
+      stop: vi.fn(),
+    });
+    await supervision;
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(exit).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalledWith(
+      expect.stringContaining('start failed'),
+      expect.anything(),
+    );
+  });
+
   test.each([
     { failures: 0, pause: 5_000 },
     { failures: 2, pause: 5_000 },

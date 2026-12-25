@@ -89,7 +89,6 @@ import {
   packagedInstallerCommand,
 } from '@kontourai/station-shared/prebuilt-archive';
 import {
-  birthProvesReuse,
   lookupProcessBirthFingerprint,
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
@@ -137,6 +136,7 @@ import {
   WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
   windowsSystemUtilityPath,
 } from '@kontourai/station-shared/windows-path-trust';
+import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
 import {
   supervisorRunDir,
   WORKLOAD_HOST_BUNDLE_NAME,
@@ -203,6 +203,7 @@ import {
 } from './profile-credentials.js';
 import { readProfileStore } from './profile-store.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
+import { describeHomeInUse, freeStationPorts } from './second-station.js';
 import type { CommandRunner } from './service.js';
 import {
   renderServiceStatusCommand,
@@ -1729,7 +1730,8 @@ export interface StartOptions extends InstanceSelector {
   // default is to REFUSE a genuinely-new start on a shared home: the stores
   // are not multi-writer safe (station#2252, by decision), so same-home is
   // silent data loss, and #2955's warning proved warnings get scrolled past.
-  allowSharedHome?: boolean;
+  /** Nobody named a port, and the home isn't the usual one: take free ones. */
+  chooseFreePorts?: boolean;
   intent?: StopIntent;
   rotateLogOnRestart?: boolean;
   homeSource?: LifecycleHomeSource;
@@ -3127,112 +3129,6 @@ function assertNoPortConflicts(
 }
 
 /**
- * Refuse, before anything binds, a port band another live instance published
- * to this home's registry (station#3253). `assertNoPortConflicts` only sees
- * the records of THIS checkout; an instance started from another checkout on
- * the same home is visible only here. A start that lost such a port race used
- * to leave its own record claiming the sibling's ports.
- *
- * A registry that cannot be read is not evidence of a collision, so it is
- * skipped here; `collectSharedHomeInstances` already reports it.
- */
-function assertNoRegistryPortConflicts(
-  instanceId: string,
-  projectHome: string,
-  serverPort: number,
-  uiPort: number,
-  consentPort: number,
-): void {
-  const requested = new Set(
-    getInstanceServicePorts({ serverPort, uiPort, consentPort }),
-  );
-  const conflicts: string[] = [];
-  try {
-    if (!existsSync(resolveInstanceRegistryPath(projectHome))) return;
-    for (const [id, instance] of Object.entries(
-      readInstanceRegistry(projectHome).instances,
-    )) {
-      if (id === instanceId) continue;
-      if (typeof instance.pid !== 'number' || !isProcessAlive(instance.pid))
-        continue;
-      if (birthProvesReuse(instance.birth, instance.pid)) continue;
-      const band = [
-        instance.port,
-        instance.port + 2,
-        instance.consentPort ?? instance.port + 3,
-        ...(instance.uiPort === undefined ? [] : [instance.uiPort]),
-      ];
-      const shared = band.filter((port) => requested.has(port));
-      if (shared.length === 0) continue;
-      conflicts.push(
-        `  - ${describeSharedHomeInstance({ id, port: instance.port, type: instance.type, checkout: instance.checkout })} reserves ports ${[...new Set(band)].join(', ')} (overlap: ${[...new Set(shared)].join(', ')})`,
-      );
-    }
-  } catch {
-    return;
-  }
-  if (conflicts.length === 0) return;
-  throw new Error(
-    [
-      'start is blocked because the requested ports overlap another registered Station instance.',
-      `Requested: ${formatReservedPorts({ serverPort, uiPort, consentPort })}`,
-      ...conflicts,
-    ].join('\n'),
-  );
-}
-
-/** One display line for a colliding instance. */
-function describeSharedHomeInstance(entry: {
-  id: string;
-  port?: number;
-  type?: string;
-  checkout?: string;
-}): string {
-  const where = entry.checkout ? ` from ${entry.checkout}` : '';
-  const port = entry.port ? ` on port ${entry.port}` : '';
-  const kind = entry.type && entry.type !== entry.id ? ` (${entry.type})` : '';
-  return `${entry.id}${kind}${port}${where}`;
-}
-
-export function findSharedHomeInstances(
-  records: InstanceStateRecord[],
-  instanceId: string,
-  projectHome: string,
-): InstanceStateRecord[] {
-  const selector = normalizeSelector({ baseDir: projectHome });
-  return records.filter(
-    (record) =>
-      record.instanceId !== instanceId && matchesSelector(record, selector),
-  );
-}
-
-/**
- * Instances sharing one home, as far as each registry can see (station#2904).
- *
- * `assertNoPortConflicts` compares PORTS only, so two instances on different
- * ports quietly share one `~/.station`. They both construct
- * `FileMemoryAdapter` and write the same conversation transcripts, and #2252
- * serialized those mutations only WITHIN a process — an update lost between
- * two servers is lost with no error.
- *
- * TWO registries, and the distinction matters — `docs/design/instance-registry.md`
- * has a section explaining it so a reader who finds one does not assume it is
- * the other, and the first version of this code conflated them anyway:
- *
- * - `<STATION_HOME>/instances.json` answers "what runs under THIS HOME, across
- *   checkouts". The Desktop app publishes its sidecar here and nowhere else.
- * - `.station/instances/*.json` is CWD-anchored: "what did THIS CHECKOUT
- *   start". `station start` writes it and is not yet a producer for the
- *   home-scoped registry, so it is the only record of a sibling CLI instance
- *   from this same checkout.
- *
- * KNOWN BLIND SPOT: an installed service. `service.ts` upserts into the
- * home registry without a `pid`, and the liveness filter requires one, so a
- * live service on this home is not reported. Detecting it would mean trusting
- * a `status` field with nothing to verify it against, which is the kind of
- * unverified label this warning exists to avoid. Recorded on #2904.
- */
-/**
  * `station start` as a home-registry producer (station#2904, slice 2).
  *
  * Until now the CLI only wrote the CWD-anchored `.station/instances/*` state,
@@ -3346,190 +3242,6 @@ export function unregisterStopFromHomeRegistry(
     // gracefully anyway: its pid dies with the process, and every reader
     // filters on liveness.
   }
-}
-
-export function collectSharedHomeInstances(
-  instanceId: string,
-  projectHome: string,
-  checkoutRecords: InstanceStateRecord[],
-): string[] {
-  const portsSeen = new Set<number>();
-  const others: string[] = [];
-
-  // Home-scoped first: spans checkouts, and where the Desktop sidecar
-  // publishes. Read via `readInstanceRegistry` rather than `findRunning`
-  // because that helper returns `Object.values(...)` and DISCARDS the registry
-  // key — which is the only identity a home-scoped entry has. Without it the
-  // Desktop app renders as its own type ("sidecar (sidecar)"), naming an
-  // instance the user cannot find or stop.
-  //
-  // Self-exclusion is LOAD-BEARING since slice 2: `station start` now
-  // publishes its own entry BEFORE the success-path warning runs, so without
-  // the id check every start on a shared home warns about ITSELF. (An earlier
-  // revision removed this check reasoning "start is not a producer here" —
-  // true when written, silently falsified by the producer slice, and caught
-  // live: instance B's warning listed r2904b.)
-  //
-  // Best-effort by construction: `readInstanceRegistry` THROWS on a corrupt or
-  // loosely-permissioned registry, and this is a warning — it must not be the
-  // thing that stops a start that would otherwise succeed.
-  try {
-    // `readInstanceRegistry` also throws when the HOME directory itself has
-    // loose permissions — before it even checks whether a registry file
-    // exists. A home with no registry has nothing to report and must not end
-    // every start with a scary note, so absence is checked first.
-    const registryExists = existsSync(resolveInstanceRegistryPath(projectHome));
-    for (const [id, instance] of Object.entries(
-      registryExists ? readInstanceRegistry(projectHome).instances : {},
-    )) {
-      if (id === instanceId) continue;
-      if (typeof instance.pid !== 'number' || !isProcessAlive(instance.pid))
-        continue;
-      // Birth-fingerprint pid-reuse rejection, mirroring findRunning; the
-      // shared predicate is fail-open on probe failure.
-      if (birthProvesReuse(instance.birth, instance.pid)) continue;
-      if (instance.port) portsSeen.add(instance.port);
-      others.push(
-        describeSharedHomeInstance({
-          id,
-          port: instance.port,
-          type: instance.type,
-          checkout: instance.checkout,
-        }),
-      );
-    }
-  } catch (error) {
-    // Silence here would be indistinguishable from "nothing else is running",
-    // on a feature whose whole thesis is that silence must mean something.
-    process.stderr.write(
-      `\nWarning: could not read the instance registry for ${projectHome}; the shared-home check was skipped (${(error as Error).message}).\n`,
-    );
-  }
-
-  // Checkout-scoped: a sibling CLI instance from THIS checkout, which `start`
-  // records here and not (yet) in the home registry. Deduped on PORT, because
-  // two LIVE processes cannot share one port — so same-port records must
-  // describe the same instance. Residual: a stale record whose pid or port
-  // was reused can alias a real second instance out of the list; accepted,
-  // since both liveness heuristics here predate this change.
-  for (const record of findSharedHomeInstances(
-    checkoutRecords,
-    instanceId,
-    projectHome,
-  )) {
-    if (portsSeen.has(record.serverPort)) continue;
-    others.push(
-      describeSharedHomeInstance({
-        id: record.instanceId,
-        port: record.serverPort,
-        type: 'cli',
-        checkout: record.cwd,
-      }),
-    );
-  }
-
-  return others;
-}
-
-/**
- * Refuse a genuinely-new start on a home another live instance owns
- * (station#2904 slice 2b — the warn→refuse graduation the product review
- * called for: "the ossification risk is not that the supervisor never
- * happens; it is that the warn never graduates to refuse").
- *
- * Scope, deliberately narrow: only a NEW start (no running match for this
- * instance in this checkout) refuses. A restart or promotion of an instance
- * that already coexists on the home is not a new writer — refusing it would
- * break workflows that predate the rule. The stores are not multi-writer
- * safe by decision (#2252), so a second writer is silent data loss, never a
- * supported configuration; `--allow-shared-home` exists for whoever needs
- * to override that judgment and owns the consequence.
- *
- * Best-effort like every registry read on this path: a corrupt registry
- * must not turn the refusal into a crash — the collector already degrades,
- * and an empty collision set proceeds.
- */
-export function assertNoSharedHome(
-  instanceId: string,
-  projectHome: string,
-  checkoutRecords: InstanceStateRecord[],
-  allowSharedHome: boolean,
-): void {
-  const others = collectSharedHomeInstances(
-    instanceId,
-    projectHome,
-    checkoutRecords,
-  );
-  if (others.length === 0) return;
-  if (allowSharedHome) return; // the exit-path warning still fires
-
-  throw new Error(
-    [
-      `start is blocked: another Station instance is already running on this home (${projectHome}).`,
-      ...others.map((line) => `  - ${line}`),
-      '',
-      'Both instances would write the same conversation transcripts, and',
-      'nothing coordinates writes BETWEEN processes — a concurrent update is',
-      'lost with no error (station#2252, station#2904).',
-      '',
-      'Give this instance its own home:',
-      '  station start --instance=<name> --base=<path> --port=<port> --ui-port=<ui-port>',
-      '',
-      'Or proceed anyway, owning the risk:  --allow-shared-home',
-    ].join('\n'),
-  );
-}
-
-/**
- * Emit the shared-home warning, sampled fresh at the call site.
- *
- * Called at BOTH start exits — the `Already running` early return and the
- * success report. An earlier revision sampled once before the build and
- * printed after it, which silently dropped the warning on the early-return
- * path: the most common, idempotent `station start`, and exactly the case
- * where two servers are already writing the same transcripts. Sampling at
- * each call site also keeps the present tense honest across a long build.
- */
-function warnOnSharedHome(instanceId: string, projectHome: string): void {
-  // NOTHING in here may throw past this frame. The success-path call site sits
-  // inside start()'s try, whose catch STOPS the instance and reports a failed
-  // start — so an exception here (listRunningInstances validates dir modes,
-  // reclaims stale records under a lock, and races concurrent stops) would
-  // tear down a healthy, fully-started instance over a warning. Caught by the
-  // final pre-merge review after the previous round introduced exactly that.
-  let others: string[];
-  try {
-    others = collectSharedHomeInstances(
-      instanceId,
-      projectHome,
-      listRunningInstances({ projectHome }),
-    );
-  } catch (error) {
-    process.stderr.write(
-      `\nWarning: the shared-home check was skipped (${(error as Error).message}).\n`,
-    );
-    return;
-  }
-  if (others.length === 0) return;
-
-  process.stderr.write(
-    [
-      '',
-      `Warning: another Station instance is already running on this home (${projectHome}).`,
-      ...others.map((line) => `  - ${line}`),
-      '',
-      'Both instances write the same conversation transcripts, and nothing',
-      'coordinates writes BETWEEN processes — a concurrent update can be lost',
-      'with no error (station#2252, station#2904).',
-      '',
-      'Give the second instance its own home:',
-      '  station start --instance=<name> --base=<path> --port=<port> --ui-port=<ui-port>',
-      '',
-      '(--temp-home also works, but its home is discarded on every start, and',
-      'service commands reject it.)',
-      '',
-    ].join('\n'),
-  );
 }
 
 export function resolveBuildPaths(instanceId: string): BuildPaths {
@@ -5058,7 +4770,11 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     homeSource,
     instanceId,
     statePath,
-  } = resolveStartTarget(opts);
+  } = resolveStartTarget(
+    opts.chooseFreePorts
+      ? { ...opts, ...(await freeStationPorts(opts)) }
+      : opts,
+  );
   const hasExplicitLogFile = opts.logFile !== undefined;
   if (hasExplicitLogFile && !isAbsolute(opts.logFile!)) {
     throw new Error('Explicit log path must be absolute');
@@ -5104,6 +4820,11 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     stopRecord(runningMatch, false, 'recovery');
     runningMatch = null;
   }
+  // One data folder, one running Station. The supervisor
+  // takes the lock and has the last word.
+  if (!runningMatch && homeIsLocked(projectHome))
+    throw new Error(describeHomeInUse(projectHome, homeSource === 'default'));
+
   // The home schema gate runs below, before the log directory and the
   // instance record are written (#1570 review; supersedes the earlier
   // pre-mkdir call from #1567).
@@ -5120,28 +4841,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     uiPort,
     consentPort,
   );
-  assertNoRegistryPortConflicts(
-    instanceId,
-    projectHome,
-    serverPort,
-    uiPort,
-    consentPort,
-  );
-  // Refuse a NEW start on a shared home (see assertNoSharedHome). Placed
-  // before the build so a refused start costs seconds, not minutes; sampled
-  // fresh at the exits regardless, so the warning covers anything that
-  // changes during a long build. `runningMatch` scopes it to genuinely-new
-  // starts — restarts and promotions of an already-coexisting instance are
-  // not new writers.
-  if (!runningMatch) {
-    assertNoSharedHome(
-      instanceId,
-      projectHome,
-      listRunningInstances({ projectHome }),
-      opts.allowSharedHome ?? false,
-    );
-  }
-
   if (needsBuild) {
     await buildApplication(opts);
     if (runningMatch) {
@@ -5169,7 +4868,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           runningMatch.host,
         );
       }
-      warnOnSharedHome(instanceId, projectHome);
       return;
     }
     console.log('Restarting instance (reusing existing build)...');
@@ -5856,10 +5554,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     console.log(
       `\n  Stop with: ${renderStopCommand(instanceId, projectHome, homeSource)}`,
     );
-    // Last thing the user sees: emitted after the start report so a
-    // multi-minute build cannot bury it, and sampled here so the present
-    // tense is true when it prints.
-    warnOnSharedHome(instanceId, projectHome);
   } catch (error) {
     const message = [
       error instanceof Error ? error.message : String(error),

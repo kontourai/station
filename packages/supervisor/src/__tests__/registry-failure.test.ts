@@ -4,10 +4,11 @@
  * active generation drained, and the supervisor exits nonzero.
  */
 
-import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
+import { homeIsLocked } from '../home-lock.ts';
 import { supervisorRunDir } from '../protocol.ts';
 import { startSupervisor, trackHome, writeCoreVariant } from './harness.ts';
 
@@ -121,15 +122,8 @@ describe('supervisor resilience (real processes)', () => {
       expect(exit, supervisor.output()).toEqual({ code: 0, signal: null });
       expect(supervisor.output()).toContain('received SIGHUP');
       expect(() => process.kill(core, 0)).toThrow();
-      // The lock is released: its top epoch stays on disk, marked released.
-      const locks = readdirSync(supervisorRunDir(home)).filter((name) =>
-        /\.lock\.\d+$/.test(name),
-      );
-      expect(locks).toEqual(['instance-test.lock.1']);
-      const content = JSON.parse(
-        readFileSync(join(supervisorRunDir(home), locks[0] as string), 'utf8'),
-      );
-      expect(content.releasedAt).toBeTypeOf('number');
+      // The lock went with it.
+      expect(homeIsLocked(home)).toBe(false);
     },
     60_000,
   );

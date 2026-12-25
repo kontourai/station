@@ -50,7 +50,7 @@ import {
   readActiveLocalStation,
 } from '@kontourai/station-shared/active-local-station';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
-import { homeIsHeld } from '@kontourai/station-supervisor/instance-lock';
+import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
 import {
   lastFailedStart,
   START_FAILED_ADVICE,
@@ -2773,8 +2773,8 @@ async function readOwnRecord(
 const START_WAIT_MS = 90_000;
 
 /**
- * Waits while a Station is on its way up on this home, judged by the living
- * process that holds its start lock: a start that died costs no wait.
+ * Waits while a Station is on its way up on this home. The lock says so, which
+ * ends with its process: a start that died costs no wait.
  */
 async function waitForStart(
   home: string,
@@ -2783,7 +2783,7 @@ async function waitForStart(
 ): Promise<'ready' | 'long' | 'none'> {
   const deadline = Date.now() + START_WAIT_MS;
   for (let said = false; ; said = true) {
-    if (!(await homeIsHeld(home))) return recorded() ? 'ready' : 'none';
+    if (!homeIsLocked(home)) return recorded() ? 'ready' : 'none';
     if (recorded()) return 'ready';
     if (Date.now() >= deadline) return 'long';
     // On stderr: what this command prints may be read by a script.

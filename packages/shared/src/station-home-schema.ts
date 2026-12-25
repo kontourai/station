@@ -524,6 +524,8 @@ function isBootstrapScaffolding(homeDir: string): boolean {
       }
       return false;
     }
+    // A start holds the home's lock before it sets the home up.
+    if (entry === 'station.lock') continue;
     if (entry === LIFECYCLE_STATE_DIRECTORY) {
       if (isEmptyLifecycleStateScaffolding(join(homeDir, entry))) continue;
       return false;

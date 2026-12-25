@@ -1,6 +1,7 @@
 import './runtime/bootstrap/server-compile-cache.js';
 import { assertSupportedNodeVersion } from '@kontourai/station-shared/node-runtime';
 import { sweepStationTempRoot } from '@kontourai/station-shared/temp-dir';
+import { homeAtBoot } from './runtime/bootstrap/home-at-boot.js';
 import './telemetry.js';
 
 /**
@@ -251,6 +252,9 @@ async function main() {
     console.error(error.message);
     process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
   }
+
+  // A restore or an update may have replaced the home as a whole just now.
+  homeAtBoot?.();
 
   // Root logger + durable NDJSON sink, wired as early as possible — before
   // the runtime (and every module-scope logger it transitively imports)

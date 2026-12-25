@@ -946,7 +946,7 @@ describe('runCli', () => {
       uiPort: 5274,
     });
     expect(lifecycle.start).toHaveBeenCalledWith({
-      allowSharedHome: false,
+      chooseFreePorts: false,
       allowedOrigins: undefined,
       baseDir: STATION_HOME,
       build: false,
@@ -1031,25 +1031,22 @@ describe('runCli', () => {
     expect(lifecycle.start).not.toHaveBeenCalled();
   });
 
-  test('--allow-shared-home reaches start as true, not just as a default', async () => {
-    // Value power: with only the default-false pins, replacing the flag's
-    // wiring with a literal `false` passes every test — the override could
-    // silently break while looking covered. This drives the flag through
-    // runCli and asserts the TRUE value arrives at the contract boundary.
-    const { lifecycle, runCli } = await loadCliWithLifecycleMocks();
-
-    await runCli([
-      'start',
-      '--allow-shared-home',
-      `--base=${STATION_HOME}`,
-      '--instance=smoke-a',
-      '--port=3242',
-      '--ui-port=5274',
-    ]);
-
-    expect(lifecycle.start).toHaveBeenCalledWith(
-      expect.objectContaining({ allowSharedHome: true }),
-    );
+  test('another folder without a named port starts on free ones; a named port or the usual folder keeps its own', async () => {
+    const { parseLifecycleArgs } = await import('../cli.js');
+    for (const [args, choose] of [
+      [['--home=/tmp/second'], true],
+      [['--home=/tmp/second', '--port=3242'], false],
+      [['--home=/tmp/second', '--ui-port=5274'], false],
+    ] as const)
+      expect(parseLifecycleArgs([...args]).chooseFreePorts).toBe(choose);
+    vi.stubEnv('STATION_SERVER_PORT', '3242');
+    try {
+      expect(parseLifecycleArgs(['--home=/tmp/second']).chooseFreePorts).toBe(
+        false,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('validates the port reservation before a destructive clean or start', async () => {
@@ -1355,26 +1352,6 @@ describe('lifecycleArgvFrom — the positional [dir] is a project selector, not 
     const parsed = parseLifecycleArgs(argv);
     expect(parsed.homeSource).toBe('default');
     expect(parsed.baseDir).not.toBe('/workspaces/my-project/');
-  });
-
-  test('--allow-shared-home survives the lazy hop end to end', async () => {
-    // The default (lazy) path once ACCEPTED this token and silently dropped
-    // it — the refusal's own remediation text pointed at a flag that did not
-    // work on exactly the bare-`station` path where the prompt-then-refuse
-    // UX bites. A future edit to parseDefaultArgs or lifecycleArgvFrom
-    // reverts that bug with every suite green unless this pins the full hop.
-    const { lifecycleArgvFrom, parseLifecycleArgs } = await import('../cli.js');
-
-    const argv = lifecycleArgvFrom({ allowSharedHome: true, inline: true });
-    expect(argv).toContain('--allow-shared-home');
-
-    const parsed = parseLifecycleArgs(argv);
-    expect(parsed.allowSharedHome).toBe(true);
-
-    // And the default is genuinely absent, not merely falsy-by-luck.
-    expect(lifecycleArgvFrom({ inline: true })).not.toContain(
-      '--allow-shared-home',
-    );
   });
 
   test('a temp-home start still routes to --temp-home and never the dir as base', async () => {

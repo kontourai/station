@@ -9,7 +9,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./instance-lock": "./src/instance-lock.ts",
+    "./home-lock": "./src/home-lock.ts",
     "./protocol": "./src/protocol.ts",
     "./start-record": "./src/start-record.ts"
   },

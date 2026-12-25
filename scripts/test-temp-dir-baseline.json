@@ -42,7 +42,6 @@
     "packages/cli/src/__tests__/service-systemd.test.ts": 16,
     "packages/cli/src/__tests__/service.integration.test.ts": 1,
     "packages/cli/src/__tests__/setup-command.test.ts": 1,
-    "packages/cli/src/__tests__/shared-home-detection.test.ts": 4,
     "packages/cli/src/__tests__/start-registry-producer.test.ts": 4,
     "packages/cli/src/__tests__/station-instance-reconciler.test.ts": 2,
     "packages/cli/src/__tests__/surface-http.test.ts": 1,

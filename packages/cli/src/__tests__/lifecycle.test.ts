@@ -89,6 +89,7 @@ import {
   renderWindowsServiceCommand,
   windowsRegistration,
 } from '../commands/service-windows.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 import { plutilJson } from './helpers/launchd-plist-fixture.js';
 import {
   reapAllLongRunningFixtureChildren,
@@ -3625,75 +3626,43 @@ describe('lifecycle instance state', () => {
     PROCESS_INTEGRATION_TEST_TIMEOUT_MS,
   );
 
-  it(
-    'refuses a start whose band overlaps a registered sibling, naming it (#3253)',
-    async () => {
-      ensureDir(TEST_CWD);
-      ensureBuildOutputs('registry-b');
-      ensureOwnerControlledStationHome(TEST_ALT_HOME);
-      ensureStationHomeSchemaSync(TEST_ALT_HOME);
+  it('refuses a folder that a Station uses, before it writes or spawns, with two commands that work', async () => {
+    ensureDir(TEST_CWD);
+    ensureBuildOutputs('second');
+    ensureOwnerControlledStationHome(TEST_ALT_HOME);
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const holder = await holdStationHome(TEST_ALT_HOME);
+    const spawnChild = vi.fn();
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: { execSync: vi.fn(() => ''), spawn: spawnChild },
+    });
+    const before = readdirSync(TEST_ALT_HOME).sort();
+    try {
       const base = await reserveFreePortBase();
-      const siblingPid = await spawnLongRunning();
-      upsertInstance(
-        'registered-a',
-        {
-          port: base - 1,
-          uiPort: base + 20,
-          type: 'worktree',
-          status: 'running',
-          pid: siblingPid,
-          checkout: '/elsewhere/checkout',
-        },
-        TEST_ALT_HOME,
+      const refused = await lifecycle
+        .start({
+          baseDir: TEST_ALT_HOME,
+          homeSource: '--home',
+          instanceName: 'second',
+          serverPort: base,
+          uiPort: base + 10,
+        })
+        .catch((error: Error) => error);
+      const lines = String((refused as Error).message).split('\n');
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toMatch(
+        /^Station is already running with this data \(.+\)\.$/,
       );
-      const spawnChild = vi.fn(() => {
-        throw new Error('band check passed');
-      });
-      const { lifecycle } = await loadLifecycleModule({
-        childProcessMock: { execSync: vi.fn(() => ''), spawn: spawnChild },
-      });
-      try {
-        // registered-a reserves base-1 .. base+2 plus its UI port base+20.
-        await expect(
-          lifecycle.start({
-            allowSharedHome: true,
-            baseDir: TEST_ALT_HOME,
-            instanceName: 'registry-b',
-            serverPort: base,
-            uiPort: base + 10,
-          }),
-        ).rejects.toThrow(
-          /overlap another registered Station instance[\s\S]*registered-a/,
-        );
-        // Its UI port can collide too, even when the server bands are apart.
-        await expect(
-          lifecycle.start({
-            allowSharedHome: true,
-            baseDir: TEST_ALT_HOME,
-            instanceName: 'registry-b',
-            serverPort: base + 30,
-            uiPort: base + 20,
-          }),
-        ).rejects.toThrow(/registered-a/);
-        expect(spawnChild).not.toHaveBeenCalled();
-        // False-positive control: a disjoint band passes the check and reaches
-        // the spawn.
-        await expect(
-          lifecycle.start({
-            allowSharedHome: true,
-            baseDir: TEST_ALT_HOME,
-            instanceName: 'registry-b',
-            serverPort: base + 4,
-            uiPort: base + 10,
-          }),
-        ).rejects.toThrow('band check passed');
-        expect(spawnChild).toHaveBeenCalledTimes(1);
-      } finally {
-        process.kill(siblingPid, 'SIGKILL');
-      }
-    },
-    PROCESS_INTEGRATION_TEST_TIMEOUT_MS,
-  );
+      expect(lines[1]).toMatch(/^Open it: .* station open/);
+      expect(lines[2]).toMatch(
+        /^Start another one: {2}(STATION_HOME=~\/station-\d+ station start|station start --home=".+")$/,
+      );
+      expect(spawnChild).not.toHaveBeenCalled();
+      expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);
+    } finally {
+      holder.kill('SIGKILL');
+    }
+  });
 
   it('keeps startup when aggregate status hangs but authenticated identity becomes ready', async () => {
     ensureDir(TEST_CWD);

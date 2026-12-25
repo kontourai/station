@@ -1,5 +1,6 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { createHmac } from 'node:crypto';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -32,6 +33,7 @@ import {
   setProfileCredentialStore,
 } from '../commands/profile-credentials.js';
 import { upsertProfile } from '../commands/profile-store.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 
 /**
  * Pre-existing at HEAD (c4229f43f), unrelated to station#4515: the loopback
@@ -174,32 +176,13 @@ describe('environment CLI commands', () => {
     afterEach(() => {
       for (const child of children.splice(0)) child.kill('SIGKILL');
     });
-    /** A home whose start lock names `pid`, as its supervisor writes it. */
-    const heldBy = (pid: number) => {
-      const root = makeTempDir('station-starting-');
-      const home = join(root, 'home');
-      const run = join(root, '.home.station-supervisor');
+    /** A home whose lock a process holds, as the supervisor of a start does. */
+    const starting = async () => {
+      const home = join(makeTempDir('station-starting-'), 'home');
       mkdirSync(join(home, 'security'), { recursive: true });
-      mkdirSync(run, { mode: 0o700 });
-      writeFileSync(
-        join(run, 'instance-container.lock.1'),
-        JSON.stringify({
-          pid,
-          nonce: 'ab'.repeat(16),
-          startFingerprint: '',
-          createdAt: Date.now(),
-          control: '/nowhere/c.sock',
-        }),
-      );
-      return home;
-    };
-    const living = () => {
-      const child = spawn(process.execPath, [
-        '-e',
-        'setInterval(() => {}, 1000)',
-      ]);
+      const child = await holdStationHome(home);
       children.push(child);
-      return child.pid!;
+      return { home, child };
     };
     /** A service that can read once Station has written its identity. */
     const readsOnce = (home: string) => {
@@ -221,7 +204,7 @@ describe('environment CLI commands', () => {
       });
 
     test('waits for one that is late, says so once, and then answers', async () => {
-      const home = heldBy(living());
+      const { home } = await starting();
       const service = readsOnce(home);
       setTimeout(
         () => writeFileSync(join(home, 'security', 'environment.json'), '{}'),
@@ -234,9 +217,9 @@ describe('environment CLI commands', () => {
     });
 
     test('a start that died costs no wait', async () => {
-      const child = spawn(process.execPath, ['-e', '']);
-      await new Promise((resolve) => child.once('exit', resolve));
-      const home = heldBy(child.pid!);
+      const { home, child } = await starting();
+      child.kill('SIGKILL');
+      await once(child, 'exit');
       const before = Date.now();
       await expect(show(home, readsOnce(home))).rejects.toThrow(
         'gets one when it first starts',
@@ -246,7 +229,7 @@ describe('environment CLI commands', () => {
     });
 
     test('gives up after 90 seconds with the reason, not with "start it"', async () => {
-      const home = heldBy(living());
+      const { home } = await starting();
       const now = vi.spyOn(Date, 'now');
       const start = Date.now();
       let reads = 0;

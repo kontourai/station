@@ -2154,12 +2154,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/supervisor/src/__tests__/stale-generation.test.ts',
   // Spawns a sleeper process to prove a mismatched fingerprint is never killed.
   'packages/supervisor/src/__tests__/generation-registry.test.ts',
-  // Two and three supervisor processes contending for one instance lock.
-  'packages/supervisor/src/__tests__/instance-lock.test.ts',
-  // In-process lock epochs; fingerprinting runs `ps` as a child process.
-  'packages/supervisor/src/__tests__/instance-lock-module.test.ts',
-  // --break-lock as a child process against live, dead, and unverifiable holders.
-  'packages/supervisor/src/__tests__/break-lock.test.ts',
+  // Owners of one home as processes: living, paused, killed with a child left.
+  'packages/supervisor/src/__tests__/home-lock.test.ts',
   // runSupervisor in-process, forking a fixture core generation.
   'packages/supervisor/src/__tests__/supervisor-embedding.test.ts',
   // A supervisor whose run directory turns read-only, and one loaded with a fatal-error injector.

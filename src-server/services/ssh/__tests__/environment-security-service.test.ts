@@ -82,6 +82,7 @@ interface EnvironmentSecurityServiceConstructor {
     staleLockAgeMs?: number;
     isProcessAlive?: (pid: number) => boolean;
     hostIdentity?: string;
+    soleStation?: boolean;
   }): EnvironmentSecurityServiceInstance;
 }
 
@@ -945,6 +946,61 @@ describe('EnvironmentSecurityService', () => {
 
     expect(recovered).toEqual(initial);
     expect(() => statSync(lockPath)).toThrow();
+  });
+
+  test.each([
+    ['another container', { host: 'former-container' }],
+    ['a process number that is used again', { pid: process.ppid }],
+    ['nobody it names', undefined],
+  ])(
+    'the running Station clears a leftover lock of %s; a command on the same home does not',
+    async (_, owner) => {
+      const homeDir = makeHome();
+      const EnvironmentSecurityService = await loadEnvironmentSecurityService();
+      const initial = await new EnvironmentSecurityService({
+        homeDir,
+      }).initialize();
+      const lockPath = writeLock(homeDir, owner);
+      if (!owner) writeFileSync(lockPath, '', { mode: 0o600 });
+      const options = {
+        homeDir,
+        hostIdentity: 'test-host',
+        staleLockAgeMs: 30,
+      };
+      await expect(
+        new EnvironmentSecurityService({
+          ...options,
+          lockTimeoutMs: 60,
+        }).initialize(),
+      ).rejects.toThrow(/lock/i);
+      expect(existsSync(lockPath)).toBe(true);
+
+      expect(
+        await new EnvironmentSecurityService({
+          ...options,
+          soleStation: true,
+        }).initialize(),
+      ).toEqual(initial);
+      expect(existsSync(lockPath)).toBe(false);
+    },
+  );
+
+  test('the running Station waits for a command that holds the lock now', async () => {
+    const homeDir = makeHome();
+    const EnvironmentSecurityService = await loadEnvironmentSecurityService();
+    await new EnvironmentSecurityService({ homeDir }).initialize();
+    const lockPath = writeLock(homeDir, { host: 'a-command' });
+    let kept = true;
+    setTimeout(() => {
+      kept = existsSync(lockPath);
+      rmSync(lockPath, { force: true });
+    }, 150);
+    await new EnvironmentSecurityService({
+      homeDir,
+      soleStation: true,
+      staleLockAgeMs: 1_000,
+    }).initialize();
+    expect(kept).toBe(true);
   });
 
   test('rejects a symlink lock instead of following or stealing it', async () => {

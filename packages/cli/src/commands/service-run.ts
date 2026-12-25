@@ -4,6 +4,10 @@ import { setTimeout as setNodeTimeout } from 'node:timers';
 import type { ClaimHostOwnerResult } from '@kontourai/station-shared/instance-registry';
 import { resolveOwnProcessIdentity } from '@kontourai/station-shared/process-identity';
 import {
+  homeInUse,
+  homeIsLocked,
+} from '@kontourai/station-supervisor/home-lock';
+import {
   lastFailedStart,
   pauseBeforeStart,
 } from '@kontourai/station-supervisor/start-record';
@@ -61,6 +65,8 @@ export interface SupervisorDependencies {
    * defaults to the real host-owner claim on this service's registry entry.
    */
   claimServiceHost?: () => ClaimHostOwnerResult;
+  /** Whether a Station runs on this home. Test seam. */
+  homeIsLocked?: () => boolean;
   /** Successful reads verify the ready supervisor; unreadable reads throw. */
   serviceHostIsOwned?: () => boolean;
   /**
@@ -102,6 +108,7 @@ function defaultOwnBirth(): string | null {
 }
 
 const CHECK_INTERVAL_MS = 5_000;
+const HOME_LOCK_POLL_MS = 1_000;
 
 /**
  * Steady-state identity probes answer in single-digit milliseconds on an idle
@@ -287,6 +294,8 @@ export async function superviseService(
   const ownsHost =
     dependencies.serviceHostIsOwned ??
     (() => serviceHostIsOwned(livenessTarget));
+  const homeLocked =
+    dependencies.homeIsLocked ?? (() => homeIsLocked(lifecycle.baseDir));
   const handOffServiceLiveness =
     dependencies.handOffServiceLiveness ??
     ((launcherPid: number) =>
@@ -441,10 +450,27 @@ export async function superviseService(
     return false;
   };
 
+  // Another container's Station, an older one that is just ending, Desktop:
+  // whoever it is, this one goes on as soon as the lock is free.
+  const awaitHomeLock = async (): Promise<void> => {
+    let said = false;
+    while (!shuttingDown && homeLocked()) {
+      if (!said)
+        console.log(
+          `${homeInUse(lifecycle.baseDir)} Waiting until it ends, then this one starts.`,
+        );
+      said = true;
+      launcherLink?.tick();
+      await waitForOwnershipPoll(HOME_LOCK_POLL_MS);
+    }
+  };
+
   let expected: CollectedInstanceStatus;
   const claimAndStart = async (): Promise<boolean> => {
     while (!shuttingDown) {
       try {
+        // First: the claim below writes to the home.
+        await awaitHomeLock();
         if (!(await awaitHostClaim()) || shuttingDown) return false;
       } catch (error) {
         console.error(
@@ -469,9 +495,6 @@ export async function superviseService(
             generation = spawned;
           },
           allowedOrigins: lifecycle.allowedOrigins,
-          // The host-owner claim above already fences this home. The CLI's
-          // advisory shared-home warning is separate from that atomic decision.
-          allowSharedHome: true,
           baseDir: lifecycle.baseDir,
           build: buildIfStale,
           force: true,
@@ -489,6 +512,11 @@ export async function superviseService(
         if (shuttingDown) {
           await shutdownPromise;
           return false;
+        }
+        // Somebody else was quicker. That is no failure: wait for them.
+        if (homeLocked()) {
+          startPromise = undefined;
+          continue;
         }
         consecutiveSupervisorFailures += 1;
         // The service manager or the container starts this again at once, so

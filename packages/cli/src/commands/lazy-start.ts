@@ -25,11 +25,6 @@ import { openBrowser as defaultOpenBrowser } from './open-browser.js';
 import { promptSelect, type SelectOption } from './prompt.js';
 
 export interface LazyStartOptions {
-  /** Pass-through for `--allow-shared-home` (station#2904 2b): the lazy
-   * "Start one?" flow routes into the same refusing start, so the override
-   * must survive this hop or the refusal's own remediation is a lie on the
-   * bare-`station` path. */
-  allowSharedHome?: boolean;
   dir?: string;
   inline?: boolean;
   service?: boolean;

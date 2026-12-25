@@ -2231,6 +2231,7 @@ export class StationRuntime {
       this.eventLogPath = `${projectHomeDir}/monitoring`;
       this.environmentSecurityService = new EnvironmentSecurityService({
         homeDir: projectHomeDir,
+        soleStation: true,
         // #4519: without `remote` in `limits.clients`, only this machine's
         // home-possession credentials are issued or accepted.
         localClientsOnly: !managedPolicyAllowsRemoteClients(
