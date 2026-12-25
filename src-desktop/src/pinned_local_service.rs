@@ -116,6 +116,10 @@ pub(crate) struct RefusalSubject {
     /// The services this home's registry names: the running ones, or when
     /// none runs, the installed ones.
     pub(crate) services: Vec<String>,
+    /// All of them were started with `station start`, so that is also the
+    /// command that stops and starts them.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) by_hand: bool,
 }
 
 pub(crate) fn refusal_subject(
@@ -133,6 +137,7 @@ pub(crate) fn refusal_subject(
         live
     };
     RefusalSubject {
+        by_hand: !named.is_empty() && named.iter().all(|entry| entry.instance_type != "service"),
         folder: home.display().to_string(),
         address: (reason == NotOffered::Host(PinnedHostFailure::IdentityMismatch))
             .then(|| pinned_host::resolve(home, None).ok())
@@ -886,6 +891,14 @@ mod tests {
         );
         // With none running, the installed one is the one to start.
         assert_eq!(services(&[named("nightly", false)]), ["nightly"]);
+
+        let by_hand = |entries: &[RegistryInstanceEntry]| {
+            refusal_subject(NotOffered::UnverifiedService, home.path(), entries).by_hand
+        };
+        let started = entry("inline", Some(true), Some(false));
+        assert!(by_hand(std::slice::from_ref(&started)));
+        assert!(!by_hand(&[started, named("nightly", true)]));
+        assert!(!by_hand(&[]));
 
         assert_eq!(
             refusal_subject(NotOffered::NoService, home.path(), &[]).folder,
