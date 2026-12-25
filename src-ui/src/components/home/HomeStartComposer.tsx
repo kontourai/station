@@ -60,6 +60,7 @@ import {
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
+import { latePart } from '../latePart';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -76,12 +77,12 @@ import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 import { useKeptStart } from './useKeptStart';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
-const StartPickerMenus = React.lazy(() =>
+const StartPickerMenus = latePart(() =>
   import('../chat-start/StartPickerMenus').then((module) => ({
     default: module.StartPickerMenus,
   })),
 );
-const HomeChatSetupHelper = React.lazy(() => import('./HomeChatSetupHelper'));
+const HomeChatSetupHelper = latePart(() => import('./HomeChatSetupHelper'));
 
 /**
  * Personal Home draft returns stay with their originating verified authority,

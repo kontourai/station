@@ -45,37 +45,62 @@ export const failedLazyBoundaries = new Set<{
   readonly props: { load: LazyBoundaryLoad; retry: () => void };
 }>();
 
-/** Station's own stylesheets that did not download. */
-export const failedStylesheets = new Set<HTMLLinkElement>();
-// A failed resource reports to its element only, so this listens on the way
-// down. The build asks for a stylesheet once: without this, a retried surface
-// loads its code and draws unstyled.
-globalThis.document?.addEventListener(
-  'error',
-  ({ target }) => {
-    if (
-      target instanceof HTMLLinkElement &&
-      target.rel === 'stylesheet' &&
-      target.getAttribute('href')?.startsWith('/assets/')
-    )
-      failedStylesheets.add(target);
-  },
-  true,
-);
+/**
+ * A file that is gone for good, which an update of the Station explains. The
+ * build's import helper marks it (`scripts/vite-station-parts.mjs`); only a
+ * reload brings the new version's files.
+ */
+export function isGone(error: unknown): boolean {
+  return (error as { gone?: boolean } | null)?.gone === true;
+}
 
-/** Loaders whose import has failed; only these can be missing a stylesheet. */
-const failedLoads = new WeakSet<AnyLoad>();
+/** How long to wait before each try for what is missing; the last repeats. */
+export const RECOVERY_WAITS_MS = [5_000, 15_000, 30_000, 60_000] as const;
+let tries = 0;
+let nextTry: ReturnType<typeof setTimeout> | undefined;
 
 /**
- * Runs a surface's loader. One that failed before first gets back any
- * stylesheet that failed. One that did not just loads: code that is already
- * here must appear during an outage, whatever else is missing.
+ * One clock for everything that is missing, so an outage never makes each part
+ * ask on its own. It rests while the window is hidden and stops when nothing
+ * is missing. A Station that returns starts a pass at once as well
+ * (`useQueryCacheReconnectSync`); this is for what nobody announces: one lost
+ * file, or an outage too short to be noticed.
  */
-export function loadSurface(load: LazyBoundaryLoad): ReturnType<AnyLoad> {
-  if (!failedStylesheets.size || !failedLoads.has(load)) return load();
-  return import('./recoverLazyBoundaries')
-    .then(({ restoreStylesheets }) => restoreStylesheets())
-    .then(() => load());
+function planRecovery() {
+  if (!failedLazyBoundaries.size) tries = 0;
+  if (nextTry || !failedLazyBoundaries.size) return;
+  nextTry = setTimeout(
+    recoverNow,
+    RECOVERY_WAITS_MS[Math.min(tries, RECOVERY_WAITS_MS.length - 1)],
+  );
+  tries += 1;
+}
+
+function recoverNow() {
+  clearTimeout(nextTry);
+  nextTry = undefined;
+  if (!failedLazyBoundaries.size || document.visibilityState === 'hidden')
+    return;
+  void import('./recoverLazyBoundaries')
+    .then(({ recoverLazyBoundaries }) => recoverLazyBoundaries())
+    .catch(() => {})
+    .finally(planRecovery);
+}
+
+globalThis.window?.addEventListener('online', () => {
+  tries = 0;
+  recoverNow();
+});
+globalThis.document?.addEventListener('visibilitychange', recoverNow);
+
+/** Remembers a part whose code did not arrive, and asks for it again. */
+export function addFailedPart(
+  part: { props: { load: LazyBoundaryLoad; retry: () => void } },
+  error: unknown,
+) {
+  if (isGone(error)) return;
+  failedLazyBoundaries.add(part);
+  planRecovery();
 }
 
 interface FailedImport {
@@ -97,7 +122,7 @@ export function failedImport(error: unknown): FailedImport | undefined {
  */
 function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
   return lazy(() =>
-    loadSurface(load).then(
+    load().then(
       (module) => {
         // A production build minifies `load.name`; it names the loader only
         // in development.
@@ -108,7 +133,6 @@ function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
       },
       (error: unknown) => {
         onReject?.();
-        failedLoads.add(load);
         if (error instanceof Error) importErrors.set(error, { load });
         throw error;
       },
@@ -127,8 +151,7 @@ export function renewableLazy(
     page.current = lazy(
       () =>
         ready?.() ??
-        loadSurface(load).catch((error: unknown) => {
-          failedLoads.add(load);
+        load().catch((error: unknown) => {
           if (error instanceof Error) importErrors.set(error, { load, renew });
           throw error;
         }),
@@ -143,7 +166,7 @@ function createSharedLazy(load: AnyLoad): AnyLazy {
   return component;
 }
 
-function lazyFor(load: AnyLoad): AnyLazy {
+export function lazyFor(load: AnyLoad): AnyLazy {
   let component = sharedLazy.get(load);
   if (!component) {
     component = createSharedLazy(load);
@@ -157,7 +180,7 @@ function lazyFor(load: AnyLoad): AnyLazy {
  * dropped: the next retry or mount, in this boundary or any other, imports
  * again instead of replaying the cached failure.
  */
-function forgetLazy(load: AnyLoad, component: AnyLazy) {
+export function forgetLazy(load: AnyLoad, component: AnyLazy) {
   if (sharedLazy.get(load) === component) sharedLazy.delete(load);
 }
 
@@ -284,7 +307,7 @@ export function LazyBoundaryError({
   );
 }
 
-class LazyImportErrorBoundary extends Component<
+export class LazyImportErrorBoundary extends Component<
   {
     children: ReactNode;
     load: LazyBoundaryLoad;
@@ -302,7 +325,7 @@ class LazyImportErrorBoundary extends Component<
 
   componentDidCatch(error: Error) {
     this.props.onError();
-    if (importErrors.has(error)) failedLazyBoundaries.add(this);
+    if (importErrors.has(error)) addFailedPart(this, error);
   }
 
   componentWillUnmount() {

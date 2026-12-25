@@ -1,11 +1,13 @@
 import { dismissInitialStartup } from './lib/startup-presentation';
+import { restoreStartupStyles } from './lib/startup-styles';
 import { observeInitialStartupVisibility } from './platform/native/startupPresentation';
 
 observeInitialStartupVisibility();
 
 // `rendered` settles after the first render, which can wait for a color-theme
 // stylesheet; a render that throws then fails here like a module that did.
-void import('./main')
+const styles = restoreStartupStyles();
+void (styles ? styles.then(() => import('./main')) : import('./main'))
   .then((main) => main.rendered)
   .catch(() => {
     dismissInitialStartup();

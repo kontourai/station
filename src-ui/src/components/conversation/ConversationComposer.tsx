@@ -54,7 +54,7 @@ export function ConversationComposer(
         <div className="chat-input">
           <ErrorState
             title="Couldn't load the composer"
-            description="Your draft is retained. Retry to continue writing."
+            description="Your text and files are kept. Retry to go on writing."
             action={<Button onClick={retry}>Retry composer</Button>}
           />
           {pendingControls}

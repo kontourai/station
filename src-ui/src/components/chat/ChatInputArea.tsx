@@ -131,67 +131,68 @@ import {
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
+import { latePart } from '../latePart';
 import { SkeletonBlock, SkeletonList } from '../state';
 
-const AgentModelPicker = React.lazy(() =>
+const AgentModelPicker = latePart(() =>
   import('../agent-model/AgentModelPicker').then((module) => ({
     default: module.AgentModelPicker,
   })),
 );
 
-const PortableDraftsMenu = React.lazy(() =>
+const PortableDraftsMenu = latePart(() =>
   import('./PortableDraftsMenu').then((module) => ({
     default: module.PortableDraftsMenu,
   })),
 );
 
-const AcpSessionModeFields = React.lazy(() =>
+const AcpSessionModeFields = latePart(() =>
   import('../badges/AcpSessionModeSheet').then((module) => ({
     default: module.AcpSessionModeFields,
   })),
 );
 
-const MentionAutocomplete = React.lazy(() =>
+const MentionAutocomplete = latePart(() =>
   import('./MentionAutocomplete').then((module) => ({
     default: module.MentionAutocomplete,
   })),
 );
-const PullRequestReferenceMenu = React.lazy(() =>
+const PullRequestReferenceMenu = latePart(() =>
   import('./PullRequestReferenceMenu').then((module) => ({
     default: module.PullRequestReferenceMenu,
   })),
 );
-const PullRequestLinkOffer = React.lazy(() =>
+const PullRequestLinkOffer = latePart(() =>
   import('./PullRequestLinkOffer').then((module) => ({
     default: module.PullRequestLinkOffer,
   })),
 );
-const ComposerAttachmentStrip = React.lazy(() =>
+const ComposerAttachmentStrip = latePart(() =>
   import('./ComposerAttachmentStrip').then((module) => ({
     default: module.ComposerAttachmentStrip,
   })),
 );
-const FileAttachmentInput = React.lazy(() =>
+const FileAttachmentInput = latePart(() =>
   import('./FileAttachmentInput').then((module) => ({
     default: module.FileAttachmentInput,
   })),
 );
-const SlashCommandSelector = React.lazy(() =>
+const SlashCommandSelector = latePart(() =>
   import('./SlashCommandSelector').then((module) => ({
     default: module.SlashCommandSelector,
   })),
 );
-const ModelSelectorAutocomplete = React.lazy(() =>
+const ModelSelectorAutocomplete = latePart(() =>
   import('../ModelSelector').then((module) => ({
     default: module.ModelSelectorAutocomplete,
   })),
 );
-const CitationEditor = React.lazy(() =>
+const CitationEditor = latePart(() =>
   import('./CitationEditor').then((module) => ({
     default: module.CitationEditor,
   })),
 );
-const ComposerMentionChips = React.lazy(() =>
+const ComposerMentionChips = latePart(() =>
   import('./ComposerMentionChips').then((module) => ({
     default: module.ComposerMentionChips,
   })),
