@@ -209,7 +209,7 @@ function DeliveryForAuthority({
                       ? 'Exporter stopped.'
                       : otel.identity !== 'ready'
                         ? 'Waiting for installation identity.'
-                        : 'Exporter initialized; downstream delivery unverified.'}
+                        : 'On; arrival not confirmed.'}
           </span>
         }
         control={
