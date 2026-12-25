@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ensureStationHomeSchemaSync } from '../../packages/shared/src/station-home-schema.js';
+import { HOME_LOCK_FILE } from '../../packages/supervisor/src/home-lock.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { localLabEnvironment } from '../lib/local-collaboration-process.mjs';
 import { waitFor } from './fixtures/service-launcher-harness.js';
@@ -259,6 +261,12 @@ describe("Station's own server, while an update is unfinished", () => {
     );
     expect(child.exitCode, output()).toBe(78);
     expect(output()).toMatch(/^STATION_HOME_UPDATE_UNFINISHED: /m);
-    expect(readdirSync(home, { recursive: true }).sort()).toEqual(before);
+    // The empty lock file only says who may look at the folder.
+    expect(
+      readdirSync(home, { recursive: true })
+        .filter((file) => file !== HOME_LOCK_FILE)
+        .sort(),
+    ).toEqual(before);
+    expect(statSync(join(home, HOME_LOCK_FILE)).size).toBe(0);
   }, 180_000);
 });

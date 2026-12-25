@@ -249,8 +249,9 @@ describe('service supervisor', () => {
         locked = looks < 6;
         return locked;
       },
+      // Only the looks at the folder: the watch that follows never ends.
       setTimer: (callback) => {
-        queueMicrotask(callback);
+        if (locked) queueMicrotask(callback);
         return 1 as never;
       },
       start: async () => {
