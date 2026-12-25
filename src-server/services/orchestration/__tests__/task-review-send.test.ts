@@ -16,6 +16,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
+import { derivedConversationTitle } from '../conversation-title.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -143,6 +144,7 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
   const task = {
     id: write.taskId,
     projectId: write.projectId,
+    title: 'Refresh the plan picker',
     createdAt: write.taskCreatedAt,
     status: 'in_progress',
     sessionId: LEAD,
@@ -325,7 +327,7 @@ describe('Task review send over the durable inbox', () => {
       '> Also cover CRLF.',
       'task_thread_reply',
       'task_thread_resolve',
-      'Commit your changes before claiming a commit.',
+      'Commit only the files you changed, before claiming a commit.',
     ])
       expect(text).toContain(value);
     expect(w.committedAtSubmit).toEqual([['comment', 'reply', 'sent']]);
@@ -350,6 +352,10 @@ describe('Task review send over the durable inbox', () => {
     await w.inbox.idle();
     const text = sends[0]!.input;
     expect(text).toContain('Answer in this chat.');
+    // The chat this opens is named after the Task, not after the instruction.
+    expect(derivedConversationTitle(text)).toBe(
+      'Refresh the plan picker · review comments',
+    );
     expect(text).toMatch(/^Comment #1$/m);
     expect(text).toMatch(/^Comment #2$/m);
     expect(text).toContain('> Please fix the quoted section.');

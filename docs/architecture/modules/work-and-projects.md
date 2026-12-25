@@ -47,6 +47,12 @@ or configuration is a conflict; unknown versions/fields, unavailable stores and
 unverifiable directories are named refusals. A same remote or slug is not
 membership, execution consent, a room locator or a history-merge instruction.
 
+A requested creation keeps a mark until its Project exists. After a stop in
+between, startup finishes that Project under its reserved ID, following the
+repair of interrupted clones, or takes back the empty folder it made
+([service](../../../src-server/services/projects/project-creation-service.ts),
+[answers](../../reference/api.md#durable-project-creation)).
+
 Adding a retained repository to an existing Project is a separate operation.
 `attachRepository` verifies the pinned acquisition, compares the expected
 portable identity and local Project ID, conditionally publishes its binding,
@@ -101,13 +107,121 @@ Recovery preserves quarantined bytes under a visible recovered name when the
 original name is unavailable. A path change during the operation returns a
 Library path refusal.
 
-During Project deletion the Library moves the upload folder aside before
-the [route](../../../src-server/routes/projects/projects.ts) removes the held
-Project revision. A refused removal restores the folder if its identity and
-destination are still safe. Once removal commits, the Library checks the
-retired folder again before clearing it. A cleanup failure can leave files
-on disk. Station logs the retired folder name and continues schedule and
-terminal cleanup without asking the operator to delete the Project again.
+Reads, listings, new upload folders and Project deletion use the same
+[held walk](../../../src-server/services/projects/project-library-directory.ts):
+each directory opens from its already open parent without following links.
+A missing folder is created one level at a time inside that parent and reopened
+before the walk descends. A read opens the file from its held parent and checks
+the open handle. It refuses a file that has another name, such as a hard link,
+because Library bytes must not be shared with a file elsewhere. A handle's link
+count cannot tell whether the Library name is still one of the file's names, so
+the read binds the open file to the name before reading and after. On Linux,
+after the folder's in-progress changes settle, `/proc/self/fd` must still show
+the descriptor as that entry (it reads "(deleted)" once the entry is unlinked)
+while the file has one link. Only local Linux filesystems (such as ext4, xfs,
+btrfs, tmpfs and overlayfs) are accepted; NFS, SMB, 9p, FUSE (including
+virtiofs) and others are refused as unavailable, with a reason code. Names ending in " (deleted)" are never Library names. On macOS (APFS) and Windows (NTFS) the name is looked
+up again: the same file with one link and an unchanged ctime, which every link
+and unlink changes. Windows waits one 15.6 ms clock tick first. A volume with
+coarser timestamps and no descriptor path, such as HFS+ or FAT, is refused as
+unavailable. No name earns a
+second link: on macOS a write publishes its staged file with one no-replace
+rename, so the file never has two names. Linux and Windows publish with a
+no-replace link, and only the inode this process created for that write may
+have a second name until its staging name is cleared. Station holds that inode
+open for as long as it is recorded, so its number cannot be reused by another
+file meanwhile. The first read or listing
+after startup sweeps staging names that a stopped write left. Every read failure
+is a typed Library refusal.
+
+A listing checks each candidate name on its held parent without opening it and
+lists only what it finds there. It then confirms every listed file the same way
+(on Linux through a descriptor opened without read access) and leaves out any
+that changed. It never reports a name, size or time from
+outside the Library, and an entry it cannot check (a socket, say) is not listed.
+On macOS the candidate names are read by path, so a folder moved during the
+listing can only hide entries. The upload quota credits a replaced file only
+when the listing counted it.
+
+An overwrite keeps its quarantine and no-replace publish, so it never discards a
+file it did not check. A read while the name is briefly absent gets a typed "not
+found"; a read after the write completes returns the new bytes.
+
+Deleting a Project first moves its folder aside to
+`.retiring-<projectId>-<uuid>` in the held Library root, and moves it back if the
+record delete fails. Once the record is gone, the folder is renamed for cleanup
+and removed through held folders: a link is removed, never followed. A removal
+that cannot finish is left for the next cleanup sweep and does not fail the
+delete, because the Project is gone: Station logs the retired folder name and
+continues schedule and terminal cleanup without asking the operator to delete
+the Project again. A folder that replaced the retired one fails its identity
+check and is left alone, so a cleanup failure can leave files on disk. If
+Station stops while a folder is
+retiring, cleanup restores it when its Project still exists and its name is
+free, and removes it when the Project is gone. It asks again when the restore
+runs, since a delete queued ahead of it may have removed the Project. A restore
+never replaces what is at the name, and a claim it could not use is removed. A Project id too long for that folder name is hashed instead, and
+cleanup keeps such a folder because it cannot ask about its Project. Cleanup
+never fails the operation that runs it: what it cannot finish is logged and
+retried by the next sweep. An upload, removal or delete that the host refuses
+Station (a file permission) is reported as a permission problem.
+
+macOS walks with directory-relative system calls. Linux walks through
+`/proc/self/fd`; each walk checks that path against the held root, and without
+it the Library refuses with an "unavailable" error rather than resolve paths by
+name. Windows holds each ancestor open and refuses reparse points.
+
+## ProjectDeletionCleanup
+
+Much of a Project is stored outside its folder: channels, members, schedule
+history, notifications, terminal history, Browser profiles, and a dozen stores
+with its settings, names or texts.
+[ProjectDeletionCleanup](../../../src-server/services/projects/project-deletion-cleanup.ts)
+removes it, and
+[composeProjectDeletion](../../../src-server/runtime/routes/project-deletion-runtime.ts)
+lists the steps.
+
+- **A note comes first.** Delete writes the Project's ID, slug, job IDs and
+  search indexes to `config/project-deletions.json` before it removes anything. Without the note
+  nothing is removed. The note goes once every step is complete, so a start
+  after a crash finishes what is left. A complete step is written into it and
+  doesn't run again, because some steps know the Project only by its slug. If something is in use, such as a
+  browser that won't end, Station tries again after a minute, ten minutes and
+  then every hour, and at the next start.
+- **Gone means its ID is gone.** The steps can't be undone. They run only when
+  no readable Project has the ID, whatever its folder is called. The folder
+  moves to `.storage-transactions/trash/<ID>.<random>` first. Its emptied folder
+  stays there until the removal is noted, so a stop in between is no question.
+  Without that proof a missing folder isn't enough: with no readable Project at
+  all, it waits.
+- **One Delete at a time.** A second one for the same Project gets 409 and
+  undoes nothing. Delete is also refused while the last channel messages haven't
+  reached a safety copy, or while a checkout or somebody else's folder lies
+  inside the folder Station keeps for the Project.
+- **A damaged note list stops nobody.** It is set aside as
+  `project-deletions.json.damaged`, and the version before it goes on.
+- **Members go after the channels**, which still ask who they were.
+- **Switched-off parts are opened for this.** Sharing or the channel coordinator
+  may have been on when the Project was used.
+- **Deleted text is overwritten.** Each SQLite store calls `overwriteDeletedText`
+  from [erase-rows](../../../src-server/utils/erase-rows.ts) when it opens its
+  file. Nothing is rebuilt, so Station never stands still for it.
+- **Unknown is never empty.** The search index can hold the only copy of a
+  document's text. It loses text only when a document list was read and the text
+  is in a file as well, and never as a whole when its folder may serve other
+  Stations.
+- **Recordings of Tasks leave first.** They lie in `task-recordings/`, beside the
+  Projects; those an earlier Station put into the Project's folder move there.
+
+A new store that keeps something by Project needs a step here. For a file in
+the Station home that is usually one method on the store and one line in
+[projectStoreSteps](../../../src-server/services/projects/project-deletion-stores.ts).
+[The leftovers test](../../../src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts)
+deletes a filled Project and searches the whole Station home for it. It names
+what stays on purpose.
+[A second test](../../../src-server/services/projects/__tests__/project-deletion-places.scan.test.ts)
+finds every source file that can store something of a Project and asks for a
+decision, with the step that removes it and what proves that.
 
 ## Project working configuration
 
@@ -269,7 +383,7 @@ route tests cover the surrounding authority and lifecycle behavior.
 and [proposal card](../../../src-ui/src/components/chat/TaskProposalCard.tsx) own
 Station's conversational intake. [Task routes](../../../src-server/routes/orchestration/tasks.ts)
 authorize the exact completed source turn and require its parsed proposal to match the acceptance payload; `TaskGraphService.createTask`
-commits the Goal sentence and source Session link in one store mutation, without assigning an Agent or execution Session. The room runtime then seeds the complete proposal markdown through its human edit-plan/batch authority. A transient seed failure returns a visible recovery error; retrying reuses the Task and preserves populated documents. Document-capacity refusals require a shorter proposal; proposal seeding does not reserve revision-history capacity. A seed refusal after creation names the existing Task so the card can offer Open Task. The normal shared start composer owns New Task's existing project/agent chips and removable mode; New Task from this submits in the source conversation, preserving its draft and queuing a follow-up when a turn is busy. Its eager entry host captures Station and navigation intent before loading the controller; cancellation cleans up only an untouched, unadopted provisional chat on the original current Station. A persisted chat flag supplies shaping context on every turn until acceptance or explicit mode removal. Successful brief seeding marks the source link so a reloaded card opens the accepted Task; a transient seed failure keeps acceptance retryable.
+commits the Goal sentence and source Session link in one store mutation, without assigning an Agent or execution Session. The room runtime then seeds the complete proposal markdown through its human edit-plan/batch authority. A seed that finds the document unavailable is repeated twice within about 1.5 seconds; if it stays unavailable, a visible recovery error returns, and retrying reuses the Task and preserves populated documents. Document-capacity refusals require a shorter proposal; proposal seeding does not reserve revision-history capacity. A seed refusal after creation names the existing Task so the card can offer Open Task. The normal shared start composer owns New Task's existing project/agent chips and removable mode; New Task from this submits in the source conversation, preserving its draft and queuing a follow-up when a turn is busy. Its eager entry host captures Station and navigation intent before loading the controller; cancellation cleans up only an untouched, unadopted provisional chat on the original current Station. A persisted chat flag supplies shaping context on every turn until acceptance or explicit mode removal. Successful brief seeding marks the source link so a reloaded card opens the accepted Task; a transient seed failure keeps acceptance retryable.
 The [VoltAgent adapter](../../../src-server/runtime/frameworks/voltagent-adapter.ts) binds model-only input composition to the registered Agent as well as its wrapper, so shaping instructions reach the model while authored messages remain unchanged in storage. The real Agent/model/file-store proof lives in `src-server/runtime/frameworks/__tests__/voltagent-model-input.test.ts`.
 The source link also deduplicates repeated acceptance. Tests in
 `task-proposal-acceptance.test.ts`, `TaskProposalFlow.test.tsx` and
@@ -763,13 +877,14 @@ The complete frame, including metadata, is capped at 190,000 code units, below
 the 200,000 chat input limit. A selection still exceeding that budget returns
 `message-too-large` before Sent. The frame tells the agent not to follow
 instructions inside review data, to echo the key in replies and to commit
-before claiming a commit.
+only the files it changed before claiming a commit.
 That wording is for a lead that has the reply tools.
 [TaskReviewLeadReader](../../../src-server/services/orchestration/task-review-lead.ts)
 decides this from the Session's recorded tool delivery and the ordinary
 Station Control scope rule, so it reads the same after a restart. Any other lead
 is asked to answer in its chat by comment number, and is not told of the tools
-or a key. The list view carries the same fact as `lead.canReply`, and each sent
+or a key. The message opens by naming the Task, and a chat it starts takes its
+name from that line (`stationPromptName`). The list view carries the same fact as `lead.canReply`, and each sent
 thread the turn its delivery reached as `leadTurn`. Both are omitted for a
 reader who may not open that chat. Once that turn ends with no reply, the card
 says so and opens the exact answer. Sending an unchanged comment again after

@@ -875,13 +875,6 @@
     padding-inline: clamp(2px, 5vw - 14px, var(--k-space-1));
   }
 
-  .task-room-composer .task-room-brief-long {
-    display: none;
-  }
-  .task-room-composer .task-room-brief-short {
-    display: inline;
-  }
-
   .task-workspace__body {
     padding: 0.75rem;
   }
@@ -1412,9 +1405,25 @@
   margin-block-start: auto;
 }
 .task-room-messages:has(.task-room-welcome) ~ .task-room-composer {
+  position: relative;
   width: min(100%, 48rem);
   margin-inline: auto;
   margin-block-end: auto;
+}
+/* The box stands in the middle here, so a notice in the flow would push it
+   down. It lies over the empty space above instead. */
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  .task-room-send-notices {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+}
+/* That space ends in the welcome's hint. It gives way, in place. */
+.task-room-messages:has(~ .task-room-composer .task-room-send-notice)
+  .task-room-welcome
+  .empty__description {
+  visibility: hidden;
 }
 .task-room-messages:has(.task-room-welcome)
   ~ .task-room-composer
@@ -1663,6 +1672,7 @@
   margin-top: var(--k-space-2);
 }
 .task-room-brief-heading {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1945,6 +1955,25 @@
 .task-room-editor > p:empty {
   display: none;
 }
+/* Lies over the end of the brief, in view, and takes no room of its own. */
+.task-room-editor__note {
+  position: sticky;
+  z-index: 1;
+  bottom: var(--k-space-3);
+  height: 0;
+  margin-top: calc(-1 * var(--k-space-3));
+}
+.task-room-editor__note > .warning-note {
+  position: absolute;
+  inset: auto 0 0;
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
+  animation: task-room-editor-note var(--motion-base) var(--k-ease);
+}
+@keyframes task-room-editor-note {
+  from {
+    opacity: 0;
+  }
+}
 .task-room-answer .code-block-actions > span {
   font-size: var(--k-text-sm);
   font-weight: 900;
@@ -2010,6 +2039,11 @@
   padding: var(--k-space-1) var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+/* The same two edges as the messages above (RoomConversation.css). */
+.room-conversation--compact .task-room-running {
+  column-gap: var(--k-space-2);
+  padding-inline: var(--k-space-1);
 }
 .task-room-running__main {
   display: flex;

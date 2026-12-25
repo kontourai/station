@@ -109,7 +109,7 @@ while (!store.readSessionByThread(threadId)) {
   await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
-if (phase === 'prepared' || phase === 'begun') {
+if (phase === 'reserved' || phase === 'prepared' || phase === 'begun') {
   const exec = DatabaseSync.prototype.exec;
   DatabaseSync.prototype.exec = function (sql: string) {
     exec.call(this, sql);
@@ -118,7 +118,7 @@ if (phase === 'prepared' || phase === 'begun') {
       `SELECT boundary_id, state FROM orchestration_turn_boundaries
        WHERE thread_id = ? AND boundary_id LIKE 'turn-boundary:%'`,
     ).get(threadId);
-    if (row?.state !== (phase === 'prepared' ? 'prepared' : 'invoking')) return;
+    if (row?.state !== (phase === 'begun' ? 'invoking' : phase)) return;
     // Stop the actual owner immediately after its durable preparation commit.
     // SIGKILL from the parent bypasses every service finally/release path.
     report(phase, { boundaryId: row.boundary_id });

@@ -25,7 +25,7 @@ specs cover these journeys:
 | `connect-remote-auth-recovery` | Phone-sized connection access and authentication recovery before protected bootstrap |
 | `csp-shell` | Production-built shell startup, CSP, and connection-recovery navigation |
 | `ui-crud-smoke` | Project and connected-Agent CRUD through the isolated server |
-| `orchestration-chat-flow` | Canonical events drive transcript, tool activity, and approval UI after a saved Coding link opens Chats or the Project dock. A declared Project view restores Basis by canonical Project ID. |
+| `orchestration-chat-flow` | Canonical events drive transcript, tool activity, and approval UI after a saved Coding link opens Chats or the Project dock. An earlier turn's late end leaves the streaming answer whole, live and after reload. A declared Project view restores Basis by canonical Project ID. |
 | `cross-runtime-chat-switching` | Deterministic provider continuity and mobile layout containment, including the required 320/390/412-pixel Inbox observations |
 | `pr-smoke-live-chat-send` | A real orchestration HTTP dispatch and rendered reply from a local Ollama-compatible fixture server |
 | `chat-inventory-drilldown-mobile` | At 390x844, a real chat started from Home opens the phone dock on its own; the header keeps Chat list (back), Chat actions, New chat and Restore chat size in one row of 44px targets at 320 and 390 pixels; Chat inventory opens from the Chat actions sheet and the chat's authored input is drilled into, read back through the exact input read, and measured for overflow, chip width, and 44px targets; the reader carries one "Chat inventory" title, at 390 and 1440, with its header clear of its content (#4176) |
@@ -37,6 +37,13 @@ approval and alert parts they share, the composer inside a reply, and the types
 that say which answers a request offers. The list is `whenChanged` in the
 manifest, which refuses a path that no longer exists. If the lane cannot tell
 what changed, it runs the spec. The `extended` suite always does.
+
+`engine-sign-in-expired` is listed the same way, for the files that recognise,
+show and mend an engine's expired sign-in. It starts a Station of its own with a
+stand-in Claude Code program, so it reaches no provider, account or keychain.
+
+A spec that needs a signed-in account (`requiresAccount`) cannot be in either
+list. The manifest check refuses it, so a changed file never starts real turns.
 
 The live-chat send journey tests Station's request and rendering path; the fixture returns
 fixed text and does not run a model or contact a provider. A phone-sized browser

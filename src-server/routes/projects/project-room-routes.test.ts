@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_LIMITS,
@@ -25,6 +26,15 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
+import { FileStorageUnavailableError } from '../../domain/project-file-transactions.js';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../../services/orchestration/attachment-blob-store.js';
+import {
+  PROJECT_ACCESS_RECHECK,
+  ProjectAccessUnansweredError,
+} from '../../services/projects/project-access-recheck.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import {
   type ProjectMembershipAuthority,
@@ -132,6 +142,10 @@ async function harness(
     throw new ProjectMembershipRefusal('forbidden');
   };
   let beforeCommit: (() => void) | undefined;
+  let storageDown = false;
+  let holdAccess:
+    | { asked(): void; released: Promise<void>; closed(): boolean }
+    | undefined;
   const port: ProjectRoomAccessPort = {
     async withAction(request, slug, action, expected, operation) {
       const { auth, live } = resolve(request);
@@ -182,6 +196,15 @@ async function harness(
         email: `${principal.id}@example.invalid`,
       })),
     async current(request, scope, actorId, action) {
+      if (storageDown)
+        throw new FileStorageUnavailableError('Storage is unavailable');
+      const held = holdAccess;
+      if (held) {
+        held.asked();
+        await held.released;
+        // As in the runtime: no request is current once the rooms closed.
+        if (held.closed()) return false;
+      }
       const { auth, live } = resolve(request);
       return membership.currentActionAdmission(
         scope,
@@ -246,6 +269,27 @@ async function harness(
     scope: enabled.scope,
     armCommit: (fn: () => void) => {
       beforeCommit = fn;
+    },
+    /** Holds the next access checks until `release`. */
+    holdAccess: () => {
+      let asked = () => {};
+      let release = () => {};
+      let closed = false;
+      const waiting = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      service.onClose(() => {
+        closed = true;
+      });
+      holdAccess = { asked, released, closed: () => closed };
+      return { waiting, release };
+    },
+    /** While down, whether anybody still has access cannot be read. */
+    accessUnreadable: (down: boolean) => {
+      storageDown = down;
     },
     revokeMember: () => {
       const current = members.require(enabled.scope, member, 'view');
@@ -1486,6 +1530,34 @@ test('message files: a standing message keeps its file past the age the byte sto
   const read = await h.request('bob', `/attachments/${file!.id}`);
   expect(read.status).toBe(200);
   expect(Buffer.from(await read.arrayBuffer())).toEqual(PNG);
+});
+
+test('message files: on an almost full computer a channel takes no new file, and keeps those it has', async () => {
+  const h = await harness();
+  const f = await aliceFiles(h);
+  const [file] = (await f.upload(png('kept.png'))) as { id: string }[];
+  await f.send([file]);
+  const refusal = vi
+    .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+    .mockReturnValue(new AttachmentRefusedError('attachment_disk_low', 'full'));
+  try {
+    const refused = await h.request('alice', '/attachments', 'POST', {
+      ...guard(f.a),
+      attachments: [pngVariant('new.png', 'new')],
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: { code: PROJECT_ROOM_DISK_LOW_CODE },
+    });
+    expect((await h.request('bob', `/attachments/${file!.id}`)).status).toBe(
+      200,
+    );
+  } finally {
+    refusal.mockRestore();
+  }
+  expect(Array.isArray(await f.upload(pngVariant('new.png', 'new')))).toBe(
+    true,
+  );
 });
 
 test('message files: a standing message keeps its file past a byte cap the store would once have enforced (#4852)', async () => {
@@ -3957,4 +4029,198 @@ test('live (#4798): a member revoked mid-stream gets revoked and nothing after i
   // The per-frame re-check answers with `revoked`, and nothing else gets out.
   expect(seen.slice(before)).toEqual(['revoked']);
   await stream.cancel().catch(() => {});
+});
+
+/** Makes a stream give up asking quickly; the schedule has its own tests. */
+function giveUpSoon() {
+  const schedule = PROJECT_ACCESS_RECHECK as unknown as {
+    delaysMs: number[];
+  };
+  const { delaysMs } = schedule;
+  schedule.delaysMs = [20, 20];
+  cleanup.push(() => {
+    schedule.delaysMs = delaysMs;
+  });
+}
+
+test('live: while access cannot be checked nothing is sent, and the stream goes on once it can', async () => {
+  const h = await harness();
+  const a = await h.discover('alice');
+  const b = await h.discover('bob');
+  const bobClient = randomUUID();
+  const stream = liveReader(await live(h, 'bob', [b.roomId], bobClient));
+  await stream.until('subscribed');
+  await h.request('bob', '/presence', 'POST', {
+    ...guard(b),
+    clientId: bobClient,
+    state: 'join',
+  });
+  // Bob's own arrival is the last baseline frame.
+  let present = (await stream.until('presence')).participants;
+  while (!present.length)
+    present = (await stream.until('presence')).participants;
+  h.accessUnreadable(true);
+  h.runtime.store.append(
+    h.scope,
+    { id: owner.id, displayName: 'Alice', kind: 'person' },
+    { intentId: randomUUID(), text: 'sent during the outage' },
+    () => {},
+  );
+  const seen: ProjectRoomLiveFrame[] = [];
+  const reading = (async () => {
+    for (;;) {
+      const frame = await stream.next();
+      seen.push(frame);
+      if (frame.kind === 'append' || frame.kind === 'revoked') return;
+    }
+  })();
+  // real-time: a negative assertion, inside the first pauses of the schedule.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(seen.filter((frame) => frame.kind !== 'typing')).toEqual([]);
+  // Presence outlasts the pause.
+  expect(h.service.presence(a.roomId)).toHaveLength(1);
+  h.accessUnreadable(false);
+  await reading;
+  expect(seen.map((frame) => frame.kind)).not.toContain('revoked');
+  expect(seen.at(-1)).toMatchObject({
+    kind: 'append',
+    message: { text: 'sent during the outage' },
+  });
+  await stream.cancel();
+});
+
+test.each(['/rooms/live', '/events'] as const)(
+  '%s: with no answer the stream closes without saying access was removed, and delivers nothing',
+  async (kind) => {
+    giveUpSoon();
+    const h = await harness();
+    const b = await h.discover('bob');
+    const response =
+      kind === '/events'
+        ? await h.request('bob', '/events')
+        : await live(h, 'bob', [b.roomId]);
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    await reader.read();
+    h.accessUnreadable(true);
+    h.runtime.store.append(
+      h.scope,
+      { id: owner.id, displayName: 'Alice', kind: 'person' },
+      { intentId: randomUUID(), text: 'nobody may see this yet' },
+      () => {},
+    );
+    let rest = '';
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      rest += new TextDecoder().decode(next.value);
+    }
+    expect(rest).not.toContain('revoked');
+    expect(rest).not.toContain('nobody may see this yet');
+    expect(h.service.presence(b.roomId)).toEqual([]);
+    // Asking again while it still cannot be checked is an outage, not a no.
+    const again =
+      kind === '/events'
+        ? await h.request('bob', '/events')
+        : await live(h, 'bob', [b.roomId]);
+    expect(again.status).toBe(503);
+    // Once it can, a person who did lose access is told so.
+    h.accessUnreadable(false);
+    h.revokeMember();
+    const refused =
+      kind === '/events'
+        ? await h.request('bob', '/events')
+        : await live(h, 'bob', [b.roomId]);
+    expect(refused.status).toBe(403);
+  },
+);
+
+test.each(['/rooms/live', '/events'] as const)(
+  '%s: a Station that stops does not say access was removed',
+  async (kind) => {
+    const h = await harness();
+    const b = await h.discover('bob');
+    const response =
+      kind === '/events'
+        ? await h.request('bob', '/events')
+        : await live(h, 'bob', [b.roomId]);
+    const reader = response.body!.getReader();
+    await reader.read();
+    h.service.close();
+    let rest = '';
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      rest += new TextDecoder().decode(next.value);
+    }
+    expect(rest).not.toContain('revoked');
+  },
+);
+
+test.each(['/rooms/live', '/events'] as const)(
+  '%s: a check still running when the Station stops does not say access was removed',
+  async (kind) => {
+    const h = await harness();
+    const b = await h.discover('bob');
+    const response =
+      kind === '/events'
+        ? await h.request('bob', '/events')
+        : await live(h, 'bob', [b.roomId]);
+    const reader = response.body!.getReader();
+    await reader.read();
+    const held = h.holdAccess();
+    const rest = (async () => {
+      let text = '';
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) return text;
+        text += new TextDecoder().decode(next.value);
+      }
+    })();
+    await held.waiting;
+    h.service.close();
+    held.release();
+    expect(await rest).not.toContain('revoked');
+  },
+);
+
+test('an access check that ends after the Station stopped is no answer', async () => {
+  const h = await harness();
+  const { admission } = await h.service.discover(
+    new Request('http://station.test', {
+      headers: { authorization: 'Bearer bob-session' },
+    }),
+    'example',
+  );
+  const held = h.holdAccess();
+  const asked = h.service.current(
+    new Request('http://station.test', {
+      headers: { authorization: 'Bearer bob-session' },
+    }),
+    admission,
+  );
+  await held.waiting;
+  h.service.close();
+  held.release();
+  await expect(asked).rejects.toBeInstanceOf(ProjectAccessUnansweredError);
+});
+
+test('a read or a message is refused as unavailable while access cannot be checked', async () => {
+  const h = await harness();
+  const b = await h.discover('bob');
+  h.accessUnreadable(true);
+  for (const response of [
+    await h.request('bob'),
+    await h.request('bob', '/messages?after=0&limit=10'),
+    await h.request('bob', '/messages', 'POST', {
+      ...guard(b),
+      intentId: randomUUID(),
+      text: 'hello',
+    }),
+  ]) {
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: { code: 'project_room_unavailable' },
+    });
+  }
 });

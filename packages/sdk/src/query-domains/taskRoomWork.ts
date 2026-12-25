@@ -98,16 +98,21 @@ export function useSubmitTaskRoomAgentRequestMutation(
   incarnation: string,
   projectSlug: string,
   scope: TaskRoomWorkRequestScope | undefined,
+  /** Read at each call: ends that one sending, wherever it is. */
+  signalOf?: (input: TaskRoomWorkInput) => AbortSignal | undefined,
 ) {
   const cache = useQueryClient();
   return useMutation({
     retry: false,
+    // Offline it fails at once, instead of going out whenever that ends.
+    networkMode: 'always',
     mutationFn: async (input: TaskRoomWorkInput) => {
       const captured = current(scope);
+      const signal = signalOf?.(input);
       const readiness = await discoverDelegationOptions(
         captured.apiBase,
         { projectSlug },
-        { requestScope: captured, readOnly: true },
+        { requestScope: captured, signal, readOnly: true },
       ).catch((cause: unknown) => {
         throw new TaskRoomWorkNotSentError(
           'Agent readiness could not be checked. Nothing was sent.',
@@ -129,7 +134,7 @@ export function useSubmitTaskRoomAgentRequestMutation(
         projectSlug,
         incarnation,
         input,
-        { requestScope: captured },
+        { requestScope: captured, signal },
       );
       current(captured);
       return result;

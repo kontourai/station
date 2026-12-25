@@ -371,7 +371,7 @@ describe('LazyBoundary inside the sidebar', () => {
     );
     await screen.findByRole('alert');
     expect(document.querySelector('.lazy-boundary__error')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
     consoleError.mockRestore();
   });
 });

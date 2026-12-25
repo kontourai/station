@@ -164,3 +164,17 @@ export function ModelChangeMarker({
     />
   );
 }
+
+/** The engine answered on another model than the one it was asked for. */
+export function AnsweredByMarker({
+  change,
+}: {
+  change: TranscriptModelChange;
+}) {
+  return (
+    <TranscriptChangeMarker
+      kind="model"
+      pill={`Asked for ${modelIdentityLabel(change.from)}, ${modelIdentityLabel(change.to)} answered`}
+    />
+  );
+}

@@ -662,6 +662,7 @@ interface KnowledgeDocumentMeta {
   source: 'upload' | 'directory-scan' | 'sync';
   chunkCount: number;
   contentHash?: string;
+  textLost?: true;
   sourceHash?: string;
   createdAt: string;
   updatedAt?: string;
@@ -1388,6 +1389,8 @@ interface MCPConnection {
   close: () => Promise<void>;
   disconnect: () => Promise<void>;
   isUsable?: () => boolean;
+  /** The server's current catalog; undefined while other work is under way. */
+  readTools?: (timeoutMs: number) => Promise<MCPToolInfo[] | undefined>;
 }
 
 interface MCPManagerOptions {

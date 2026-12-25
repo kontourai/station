@@ -1,4 +1,5 @@
 import { isStationCheckBackTurn } from '@kontourai/station-contracts/agent-schedule';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ACP_AGENT_PROJECTION_UNAPPLIED_CODE,
@@ -40,7 +41,9 @@ import {
 } from '../../contexts/active-chats-store';
 import { toastStore } from '../../contexts/ToastContext';
 import {
+  engineNamedInRefusal,
   formatChatErrorDisplay,
+  signedInAgainTranslation,
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import { withDeliveryCheck } from '../../utils/messageDeliveryState';
@@ -98,6 +101,80 @@ function reconcileDurableTurn(
         error: `Could not reconcile the durable offline turn: ${describeStationFailure(error).body}`,
       });
     });
+}
+
+/**
+ * Whether a terminal ends a turn other than the one this chat is streaming.
+ * One that names no turn ends whichever is open.
+ */
+export function endsAnotherTurn(
+  chat: Pick<ChatUIState, 'openTurnId'> | undefined,
+  event: { turnId?: string },
+): boolean {
+  return Boolean(
+    chat?.openTurnId && event.turnId && chat.openTurnId !== event.turnId,
+  );
+}
+
+/**
+ * A late provider abort revokes a previously committed same-turn answer.
+ * Keeping it would leave Add to Task on an answer the lifecycle rejects.
+ */
+function withoutRevokedAnswer(
+  messages: ChatUIState['messages'],
+  event: { threadId: string; turnId?: string },
+): NonNullable<ChatUIState['messages']> {
+  return (messages ?? []).map((message) => {
+    if (
+      !event.turnId ||
+      message.turnId !== event.turnId ||
+      // Row-scoped Session identity protects a predecessor answer that
+      // happens to reuse the provider's turn id. Untagged legacy rows remain
+      // safe only inside this one Session store.
+      (message.sessionId !== undefined && message.sessionId !== event.threadId)
+    )
+      return message;
+    const {
+      answerEligible: _eligible,
+      provenance: _provenance,
+      ...rest
+    } = message;
+    return rest;
+  });
+}
+
+/**
+ * Settles a predecessor Session's terminal that reuses the open turn's id;
+ * the server's activity record says which Session the open turn runs in. The
+ * chat keys approvals, durable sends and failure cards by turn id alone, so
+ * here that id means the open turn, and only the predecessor's own answer
+ * may change. Returns false for any other terminal.
+ */
+export function settleReusedTurnId(
+  event: Extract<
+    OrchestrationEvent,
+    { method: 'turn.completed' | 'turn.aborted' | 'runtime.error' }
+  >,
+  station?: StationStateScope,
+): boolean {
+  const chatStore = activeChatsStore.forStation(station);
+  const chat = chatStore.getChatForExecutionSession(event.threadId);
+  const openTurn = chat?.conversationActivity?.openTurn;
+  if (
+    !chat?.openTurnId ||
+    !openTurn ||
+    chat.openTurnId !== event.turnId ||
+    openTurn.turnId !== event.turnId ||
+    openTurn.threadId === event.threadId
+  )
+    return false;
+  chatStore.updateChat(event.threadId, {
+    orchestrationHistoryRevision: (chat.orchestrationHistoryRevision ?? 0) + 1,
+    ...(event.method === 'turn.aborted' && !event.recoveryTerminal
+      ? { messages: withoutRevokedAnswer(chat.messages, event) }
+      : {}),
+  });
+  return true;
 }
 
 /** Epoch ms of a `turn.started.createdAt`, or undefined when unparseable. */
@@ -331,6 +408,7 @@ export function handleTurnStartedEvent(
     // failure card remains in the transcript until the durable projection
     // reconciles it, but the current chat status must not inherit the error.
     error: undefined,
+    droppedModel: undefined,
     orchestrationTurnOpen: true,
     // archive#1410: the identity of the turn whose text is about to be
     // buffered, so a terminal event for a DIFFERENT turn cannot attach its
@@ -438,16 +516,14 @@ export function handleTurnCompletedEvent(
   station?: StationStateScope,
 ) {
   const chatStore = activeChatsStore.forStation(station);
-  // archive#1410: attach the sidecar only when this terminal event
+  // archive#1410: commit the streaming shell only when this terminal event
   // closes the turn whose text is actually buffered.
   //
   // Adapters emit a terminal for an EARLIER turn after the next one has
-  // started streaming. `finalizeAssistantTurn` commits whatever is in the
-  // streaming shell, so an unconditional stamp would publish turn B's text
-  // under turn A's envelope — wrong engine, model, tools and usage, stated
-  // with full confidence — and a later reload (where the server-side
-  // projection applies the same guard) would silently disagree with what the
-  // user was shown live.
+  // started streaming. Committing then would cut turn B's answer in two, and
+  // stamping it would publish B's text under turn A's envelope. A's own
+  // settlement below still happens, and a reload agrees: the projection
+  // applies the same guard.
   //
   // No known open id means the turn's `turn.started` fell outside this
   // connection's window; the terminal is then the only identity available
@@ -456,24 +532,23 @@ export function handleTurnCompletedEvent(
   const currentChat = chatStore.getChatForExecutionSession(event.threadId);
   const openTurnId = currentChat?.openTurnId;
   const historyRevision = currentChat?.orchestrationHistoryRevision ?? 0;
-  const closesOpenTurn = !openTurnId || openTurnId === event.turnId;
+  const closesOpenTurn = !endsAnotherTurn(currentChat, event);
 
   // A reply stored out of line is not known here; the streamed text stands.
   const outputText =
     typeof event.outputText === 'string' ? event.outputText : undefined;
-  finalizeAssistantTurn(
-    event.threadId,
-    outputText,
-    closesOpenTurn
-      ? {
-          turnId: event.turnId,
-          createdAt: event.createdAt,
-          provenance,
-          answerEligible: event.finishReason !== 'cancelled',
-        }
-      : undefined,
-    station,
-  );
+  if (closesOpenTurn)
+    finalizeAssistantTurn(
+      event.threadId,
+      outputText,
+      {
+        turnId: event.turnId ?? openTurnId,
+        createdAt: event.createdAt,
+        provenance,
+        answerEligible: event.finishReason !== 'cancelled',
+      },
+      station,
+    );
   chatStore.updateChat(event.threadId, {
     orchestrationHistoryRevision: historyRevision + 1,
     // #3071: a cancelled completion (an engine confirming a stop) settles
@@ -513,7 +588,8 @@ export function handleTurnCompletedEvent(
             )?.content,
     });
   }
-  if (!isReplayThread(event.threadId)) {
+  // The queue waits for the open turn's own end.
+  if (closesOpenTurn && !isReplayThread(event.threadId)) {
     drainQueuedMessageOnTurnCompleted(
       apiBase,
       chatKey,
@@ -540,15 +616,19 @@ export function handleTurnAbortedEvent(
   // other turn — often one the engine opened on its own — is open and
   // streaming. That abort must not tear down the open turn's stream or mark
   // the chat idle; it only ends the waiting send.
-  const openTurnId = chat?.openTurnId;
+  //
   // #3071: whichever branch below, the aborted turn's own requests are
   // settled by the shared rule — the same fold a snapshot's `openRequestIds`
   // already reflects — and a request naming no turn, or another turn, stays.
   const settledApprovals = settlePendingApprovalsOnTurnEnd(chat, event);
-  if (openTurnId && openTurnId !== event.turnId) {
+  if (endsAnotherTurn(chat, event)) {
     chatStore.updateChat(chatKey, {
       orchestrationHistoryRevision: historyRevision + 1,
       ...settledApprovals,
+      // Replay drops a recovery abort for a turn that had completed.
+      ...(event.recoveryTerminal
+        ? {}
+        : { messages: withoutRevokedAnswer(chat?.messages, event) }),
       ...(chat?.sendAwaitingTurnStart
         ? { sendAwaitingTurnStart: undefined, pendingClientTurnId: undefined }
         : {}),
@@ -558,32 +638,7 @@ export function handleTurnAbortedEvent(
   const reason = abortReasonForDisplay(event.reason);
   chatStore.updateChat(chatKey, {
     ...settledApprovals,
-    // A late provider abort revokes a previously committed same-turn answer.
-    // Keeping it would leave Add to Task on an answer the lifecycle rejects.
-    ...(chat
-      ? {
-          messages: (chat.messages ?? []).map((message) => {
-            if (
-              !(
-                message.turnId === event.turnId &&
-                // Row-scoped Session identity protects a predecessor answer
-                // that happens to reuse the provider's turn id. Untagged
-                // legacy rows remain safe only inside this one Session store.
-                (message.sessionId === event.threadId ||
-                  message.sessionId === undefined)
-              )
-            ) {
-              return message;
-            }
-            const {
-              answerEligible: _eligible,
-              provenance: _provenance,
-              ...rest
-            } = message;
-            return rest;
-          }),
-        }
-      : {}),
+    ...(chat ? { messages: withoutRevokedAnswer(chat.messages, event) } : {}),
     status: 'idle',
     // station#2235: a recovery-synthesized abort is not an engine failure
     // to report — the interrupted-turn banner (the session.state-changed
@@ -655,6 +710,31 @@ export function handleRuntimeErrorEvent(
     );
   }
   const chat = chatStore.getChatForExecutionSession(event.threadId);
+  const notifyFailure = (reason: string) => {
+    notifyTurnTerminal({
+      station,
+      threadId: event.threadId,
+      turnId:
+        typeof terminalTurnId === 'string' ? terminalTurnId : chat?.openTurnId,
+      provider: event.provider,
+      kind: 'error',
+      providerTurn: isProviderTriggeredTurn(event),
+      reason,
+      ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? { failureCode: event.code }
+        : {}),
+    });
+  };
+  if (endsAnotherTurn(chat, event)) {
+    // The transcript says which turn failed, below the open answer. A card
+    // here would read as the open turn's own failure.
+    chatStore.updateChat(event.threadId, {
+      orchestrationHistoryRevision:
+        (chat?.orchestrationHistoryRevision ?? 0) + 1,
+    });
+    notifyFailure(event.message);
+    return;
+  }
   // Surface the error inline (mirroring the durable projection, which renders
   // runtime errors as a text part so a failed turn does not
   // render blank and the message survives turn finalization.
@@ -682,14 +762,24 @@ export function handleRuntimeErrorEvent(
     event.code === ENGINE_TURN_FAILED_CODE
       ? translateChatError({ message: event.message, code: event.code })
       : undefined;
+  // This text stays in the chat's past. The card and the notice at the box
+  // say what to do now, and stop saying it once the engine is signed in.
+  const recorded = translation?.signIn
+    ? signedInAgainTranslation(
+        engineNamedInRefusal(event.message) ??
+          engineDisplayLabel(event.provider) ??
+          undefined,
+        true,
+      )
+    : translation;
   // The hint follows the server's last open-read answer on what this caller
   // may do here, the same rule the error card and reloaded bubble apply. It
   // is baked into the bubble's text at error time; an answer that changes
   // later shows once the chat is reloaded and the part is re-rendered from
   // the projection (MessageContent).
-  const errorPartPrefix = translation
+  const errorPartPrefix = recorded
     ? formatChatErrorDisplay(
-        translation,
+        recorded,
         chat?.conversationOpenState?.callerAccess,
       )
     : event.message;
@@ -710,7 +800,12 @@ export function handleRuntimeErrorEvent(
         ]
       : [
           ...(streamingMessage.contentParts || []),
-          { type: 'text' as const, content: errorPartPrefix },
+          {
+            type: 'text' as const,
+            content: errorPartPrefix,
+            // Not something the agent did: the message can still go out as it is.
+            ...(translation?.signIn ? { failureText: true } : {}),
+          },
         ];
   // archive#1827: the code rides along in the marker (`[CHAT_ERROR:code]`)
   // so `ChatDockBody`'s marker rendering can classify it the same way
@@ -823,19 +918,7 @@ export function handleRuntimeErrorEvent(
     messages,
     orchestrationHistoryRevision: (chat?.orchestrationHistoryRevision ?? 0) + 1,
   });
-  notifyTurnTerminal({
-    station,
-    threadId: event.threadId,
-    turnId:
-      typeof terminalTurnId === 'string' ? terminalTurnId : chat?.openTurnId,
-    provider: event.provider,
-    kind: 'error',
-    providerTurn: isProviderTriggeredTurn(event),
-    reason: errorPartPrefix,
-    ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
-      ? { failureCode: event.code }
-      : {}),
-  });
+  notifyFailure(errorPartPrefix);
 }
 
 /**

@@ -99,7 +99,7 @@ selection. A missing owner can be surfaced as an orphan finding instead of
 deleting the Agent; if the Project inventory could not be read, the catalog
 omits that finding rather than treating an unknown inventory as empty.
 
-Projects present themselves as layouts — arrangements of panels for a particular way of working. Layouts can come from Station or from plugins, so a project page can be a chat surface, a review workbench, a readiness console, or a domain-specific vertical.
+A Project opens on its Overview. Files is built in too, and named views such as Tasks sit beside them. A view comes from Station or from an installed app; its stored record is called a layout. Order and hide views under **Project settings → Views**.
 
 Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's **Chat** tab and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
 
@@ -117,8 +117,7 @@ Repositories appear as provider and owner/repository links. Used for new chats n
 
 Project resource resolution and a Task's captured workspace are different
 records. The Task topic below describes the latter. See the
-[system overview](../architecture.md) and [work board](../user/work-board.md)
-for their ownership and navigation boundaries.
+[system overview](../architecture.md) for their owners.
 
 ## Agents and engines
 
@@ -177,7 +176,7 @@ their own loops and may expose their own model catalogs. Their usable choices
 come from the engine's capabilities and inventory, not the provider
 list.
 
-A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
+A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; open **Customize → Providers** or **Customize → Engines** to see what was checked before assuming a detected service is ready for a chat.
 
 Startup adopts Claude Code, Codex and Muse with their default Agents when it
 finds both the command and a local sign-in. With the `copilot-sdk-engine`
@@ -271,7 +270,7 @@ inspection paths; changed or missing bindings preserve the recorded identity
 without treating an old path as current authority. Dispatch has its own
 readiness, ownership, admission, and durable reservation checks; an uncertain
 remote start is not automatically safe to retry. See the
-[work board](../user/work-board.md) and [Session API](session-api.md).
+[Session API](session-api.md).
 
 A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. With Task answer handoff enabled, a person answering an open question can include that answer in new Task sessions. While that preview is on, switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question adds the Waiting on you flag until a person answers it. The Task stays in the group for its stored status. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
 
@@ -384,15 +383,15 @@ Third-party MCP servers are configured as integrations and can be attached to an
 
 ### Tool selection and approval
 
-Open an Agent's **Tools → Add tools** list. Each source shows where it came
+Open an Agent's **Tools** tab and choose **Add tool server**. Each source shows where it came
 from. Choose **Add**, or open a source to select individual actions. Click an
 action name for its description; approvals sit beside selected actions.
 **About this source** holds provenance and **Share with Projects**, which
 controls source availability across all Projects on this Station. External sources
 also offer **Check for new tools** and **Edit connection**; built-in sources do not. Station-classified reads
 default to Always allow; changes and unknown actions default to Ask me on
-Station and Claude. **Tool settings** holds harness options. **Browser access** is separate;
-**Workflow files** holds workflow editing. Browser delivery currently connects
+Station and Claude. An engine's own tool servers have their own section, as do
+**Station's instructions** and **Browser tools**. Browser delivery currently connects
 Claude Code to Station's Project browser; other engines show its unavailability. Changes apply to new chats.
 Claude and Codex can keep their configured harness MCP integrations while adding
 Station's selections. Claude also offers native on-demand tool loading. Generic
@@ -422,7 +421,7 @@ Flow process verdicts, Veritas readiness, and Surface trust-bundle semantics
 belong to their respective owners. Station consumes their published contracts
 alongside its own Session, Task, approval, and execution records. Keep those
 authorities distinct and report missing or stale evidence. See the
-[evidence context](../contexts/evidence-governance/CONTEXT.md).
+[evidence guide](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates).
 
 ## Fleet inference across Stations
 
@@ -433,8 +432,8 @@ Contributing capacity is opt-in and off by default. A Station that opts in publi
 Fleet-enabled routing produces receipts describing considered candidates,
 exclusions, and observed outcomes; serving has a separate receipt owner.
 Snapshot loss or a receipt-write failure can leave a completed turn without a
-routing receipt, with a diagnostic naming the gap. The Monitoring surface
-renders retained routing and serving receipts. Their absence is not evidence
+routing receipt, with a diagnostic naming the gap. **Developer → Monitoring**
+shows retained routing and serving receipts. Their absence is not evidence
 that nothing ran. See the [Fleet API](api.md#fleet-inference) for authorization,
 request bounds, and serving limitations.
 
@@ -446,9 +445,9 @@ Station's core owns durable product and authorization behavior as well as runtim
 
 A plugin is manifest-driven and can declare layouts, Agents, MCP integrations, providers, knowledge namespaces, engine connections, branding, and settings. Declaring a contribution is not authority to activate it: validation, permissions, grants, and host admission apply. Plugin authors build on core capabilities through the public SDK and extension contracts. The default in-process host connects configuration, models, conversation lists and chat state to their core owners; host bindings do not grant extra authority. See the SDK reference for exact bindings, remaining gaps and isolated-frame limits.
 
-The registry is the unified place to browse and install agents, skills, integrations, and plugins (a plugin only with a person’s approval of its preview), with an install lifecycle that includes updates and removal. Installs can route through approval, because installing something is a platform mutation like any other.
+The registry is the catalogue behind the sources a Station uses, not a page of its own. People find apps in **Apps → Discover** and manage them in **Apps → Library**, browse skills in **Customize → Skills → Browse**, and add tool servers in **Customize → Tools**. There is no agent catalogue. Installing a plugin always needs a person who has approved its preview. Other additions can need approval too, because they change the Station.
 
-In Plugins, a partial update check lists the updates it found and offers a
+In **Apps → Library**, a partial update check lists the updates it found and offers a
 retry. An unavailable check gives no confirmation that updates are absent.
 Install previews and recovery reviews show the registry claim and pin for
 each dependency when Station has verified them. The installed view shows the
@@ -622,7 +621,7 @@ disabled. Do not run a plain npm install inside a managed Station workspace.
 Follow the [build instructions](../guides/plugins.md) for the exact package
 layout and commands rather than treating a dependency list as a complete build.
 
-VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the absolute path of the plugin folder. It checks local folders only: it refuses git URLs and network paths (UNC or /net/…), so copy a plugin to a local folder first. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors, an io.kontourai.station extension Station would disable (which silently drops every pane), unsafe prompt files, pane ids already taken by another plugin, and a missing entrypoint. It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
+VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the full text of the plugin.json you wrote as `manifest`. Station reads nothing from disk for an agent: reading a folder on the Station's computer needs its operator or a device allowed to run commands. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors and an io.kontourai.station extension Station would disable (which silently drops every pane). Prompt files, the entrypoint and conflicts with installed apps are checked when the operator previews the install (`folder-not-checked` and `conflicts-not-checked` say so). It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
 
 INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
 

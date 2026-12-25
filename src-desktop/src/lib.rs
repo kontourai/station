@@ -101,6 +101,10 @@ mod ssh_launcher;
 mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
+#[cfg(not(mobile))]
+mod unsettled_update;
+#[cfg(not(mobile))]
+mod update_recovery;
 #[cfg(target_os = "windows")]
 mod windows_frame;
 mod windows_path_trust;
@@ -2218,6 +2222,52 @@ fn station_profile_store_genesis_lock_target(
 fn station_profile_store_genesis_admissible(root: &std::path::Path) -> Result<bool, String> {
     station_profile_store_genesis_admissible_with_schema(root, false)
 }
+/// Whether the homes below `instances/` hold identities and nothing else: no
+/// Station ever ran there. (`holdsOnlyIdentities` in the CLI's
+/// packages/cli/src/commands/profile-store.ts says how that comes about.)
+fn holds_only_identities(directory: &std::path::Path) -> Result<bool, String> {
+    let inspect = |error| format!("inspect Station instances: {error}");
+    let in_security = directory.file_name().is_some_and(|name| name == "security");
+    // An empty home is what a removed Station leaves, so it still counts.
+    let mut only_identities = false;
+    for entry in std::fs::read_dir(directory).map_err(inspect)? {
+        let entry = entry.map_err(inspect)?;
+        let kind = std::fs::symlink_metadata(entry.path())
+            .map_err(inspect)?
+            .file_type();
+        only_identities = if kind.is_dir() {
+            holds_only_identities(&entry.path())?
+        } else {
+            kind.is_file()
+                && in_security
+                && entry.file_name().to_str().is_some_and(is_identity_file)
+        };
+        if !only_identities {
+            break;
+        }
+    }
+    Ok(only_identities)
+}
+
+/// What setting up a Station's identity writes into `<home>/security/`.
+fn is_identity_file(name: &str) -> bool {
+    let evidence_id = name
+        .strip_prefix("revision-evidence-")
+        .and_then(|rest| rest.strip_suffix(".key"));
+    match evidence_id {
+        Some(id) => {
+            id.len() == 36
+                && id
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'-'))
+        }
+        None => matches!(
+            name,
+            "environment.json" | "station-groups.json" | "station-groups-activated.json"
+        ),
+    }
+}
+
 fn station_profile_store_genesis_admissible_with_schema(
     root: &std::path::Path,
     fresh_schema: bool,
@@ -2229,6 +2279,12 @@ fn station_profile_store_genesis_admissible_with_schema(
                 let name = entry.file_name();
                 let metadata = std::fs::symlink_metadata(entry.path())
                     .map_err(|error| format!("inspect Station install root: {error}"))?;
+                if name == "instances"
+                    && metadata.file_type().is_dir()
+                    && holds_only_identities(&entry.path())?
+                {
+                    continue;
+                }
                 if metadata.file_type().is_file()
                     && [".DS_Store", "Thumbs.db", "desktop.ini"]
                         .iter()
@@ -10417,6 +10473,8 @@ struct PrepareRuntimeBridgeResponse {
 enum RegistryBridgeFailure {
     Untrusted,
     HomeSchema,
+    /// A failed update's earlier data was not put back; a person chooses.
+    HomeUpdate,
     SupervisorIdentity,
     Protocol,
     Invocation,
@@ -10496,6 +10554,7 @@ fn registry_bridge_error(response: &RegistryBridgeReadResponse) -> RegistryBridg
     match response.error.as_ref().map(|error| error.code.as_str()) {
         Some("REGISTRY_UNTRUSTED") => RegistryBridgeFailure::Untrusted,
         Some("HOME_SCHEMA_INCOMPATIBLE") => RegistryBridgeFailure::HomeSchema,
+        Some("HOME_UPDATE_UNFINISHED") => RegistryBridgeFailure::HomeUpdate,
         Some("SUPERVISOR_IDENTITY_UNAVAILABLE") => RegistryBridgeFailure::SupervisorIdentity,
         _ => RegistryBridgeFailure::Protocol,
     }
@@ -10607,14 +10666,15 @@ fn wait_for_registry_bridge_child(
     child: &mut Child,
     _operation: &str,
     timeout: Duration,
+    heard: &Mutex<std::time::Instant>,
 ) -> Result<ExitStatus, RegistryBridgeFailure> {
-    let started = std::time::Instant::now();
     loop {
         let poll = child.try_wait();
         if let Some(status) = registry_bridge_poll_result(child, poll)? {
             return Ok(status);
         }
-        if started.elapsed() >= timeout {
+        let quiet = heard.lock().unwrap_or_else(|e| e.into_inner()).elapsed();
+        if quiet >= timeout {
             terminate_registry_bridge_child(child);
             return Err(RegistryBridgeFailure::Timeout);
         }
@@ -10640,9 +10700,26 @@ fn execute_registry_bridge_command(
     operation: &str,
     input: serde_json::Value,
 ) -> Result<Vec<u8>, RegistryBridgeFailure> {
+    // A home can be of any size, so copying one is limited by the time without
+    // a sign of progress, which arrives on stderr (station-home-progress.ts).
+    let reports_progress = update_recovery::reports_progress(operation);
+    if reports_progress {
+        command.stderr(Stdio::piped());
+    }
     let mut child = command
         .spawn()
         .map_err(|_| RegistryBridgeFailure::Invocation)?;
+    let heard = Arc::new(Mutex::new(std::time::Instant::now()));
+    if let Some(mut stderr) = child.stderr.take().filter(|_| reports_progress) {
+        let heard = Arc::clone(&heard);
+        // Ends with the child, whose end closes the pipe.
+        thread::spawn(move || {
+            let mut chunk = [0_u8; 1024];
+            while std::io::Read::read(&mut stderr, &mut chunk).is_ok_and(|read| read > 0) {
+                *heard.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
+            }
+        });
+    }
     let stdout = match child.stdout.take() {
         Some(stdout) => stdout,
         None => {
@@ -10668,10 +10745,12 @@ fn execute_registry_bridge_command(
             "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
         ) {
         Duration::from_secs(35)
+    } else if reports_progress {
+        update_recovery::QUIET_LIMIT
     } else {
         Duration::from_secs(10)
     };
-    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout) {
+    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout, &heard) {
         Ok(status) => status,
         Err(error) => {
             // The waiter reaps on every error path. Keep this explicit before
@@ -14047,6 +14126,7 @@ fn runtime_bridge_failure_detail(error: &RegistryBridgeFailure) -> &'static str 
         RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT,
         RegistryBridgeFailure::Untrusted => "Station refused an unsafe legacy service record before starting a backend.",
         RegistryBridgeFailure::HomeSchema => "The selected Station home has an incompatible schema.",
+        RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED,
         RegistryBridgeFailure::SupervisorIdentity => "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station.",
         RegistryBridgeFailure::Protocol => "Station’s local helper returned an invalid response. Review the desktop logs before changing data.",
     }
@@ -16693,6 +16773,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                                         "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
                                     },
                                     RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
+                                    RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED.to_string(),
                                     RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
                                     RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
                                     _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
@@ -16702,6 +16783,10 @@ If a stable instance is running, this launch will focus its window and exit.",
                     );
                     let station_home = match prepared_home {
                         Ok(home) => home,
+                        Err(error) if error.contains(update_recovery::UNSETTLED) => {
+                            update_recovery::offer(app, resource_dir, station_home);
+                            return Ok(());
+                        }
                         Err(error) => {
                             if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
                                 offer_legacy_profile_store_recovery(app, station_root.clone());
@@ -16723,6 +16808,10 @@ If a stable instance is running, this launch will focus its window and exit.",
                         &station_home,
                     ) {
                         Ok(kind) => kind,
+                        Err(RegistryBridgeFailure::HomeUpdate) => {
+                            update_recovery::offer(app, resource_dir, station_home);
+                            return Ok(());
+                        }
                         Err(error) => {
                             let detail = runtime_bridge_failure_detail(&error);
                             let (title, message) = desktop_home_preparation_failure_copy(detail);
@@ -18996,6 +19085,7 @@ mod tests {
                 &mut preparation,
                 "prepareRuntime",
                 Duration::from_millis(1),
+                &Mutex::new(std::time::Instant::now())
             ),
             Err(RegistryBridgeFailure::Timeout)
         ));
@@ -19006,7 +19096,12 @@ mod tests {
             .expect("ordinary bridge child starts");
         assert!(
             matches!(
-                wait_for_registry_bridge_child(&mut ordinary, "read", Duration::from_millis(1)),
+                wait_for_registry_bridge_child(
+                    &mut ordinary,
+                    "read",
+                    Duration::from_millis(1),
+                    &Mutex::new(std::time::Instant::now())
+                ),
                 Err(RegistryBridgeFailure::Timeout)
             ),
             "ordinary bridge operations retain their bounded kill watchdog"
@@ -25299,6 +25394,36 @@ mod tests {
             !station_profile_store_genesis_admissible(&root).unwrap(),
             "a prior channel runtime must never be mistaken for a virgin root"
         );
+        std::fs::remove_dir_all(&root).unwrap();
+
+        let security = root.join("instances/dev/one/security");
+        std::fs::create_dir_all(&security).unwrap();
+        for name in [
+            "environment.json",
+            "revision-evidence-1ee373a0-2f83-44c7-9db9-cf303f836287.key",
+            "station-groups.json",
+            "station-groups-activated.json",
+        ] {
+            std::fs::write(security.join(name), "{}").unwrap();
+        }
+        assert!(
+            station_profile_store_genesis_admissible(&root).unwrap(),
+            "an identity that `station environment show` wrote is not history"
+        );
+        for other in [
+            "security/devices.json",
+            "environment.json",
+            "monitoring/a.db",
+        ] {
+            let path = root.join("instances/dev/one").join(other);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "{}").unwrap();
+            assert!(
+                !station_profile_store_genesis_admissible(&root).unwrap(),
+                "a home with {other} was used"
+            );
+            std::fs::remove_file(&path).unwrap();
+        }
         std::fs::remove_dir_all(&root).unwrap();
 
         std::fs::create_dir_all(root.join("backups/cutover-proof")).unwrap();

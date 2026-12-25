@@ -37,3 +37,25 @@ button.choice-menu > .choice-menu__label + .choice-menu__value {
 .choice-menu > span:last-child {
   flex: none;
 }
+/* A picker beside a form's inputs takes their shape and type (the kit's
+   `.control`). index.css and control-surfaces.css give both the same larger
+   text on a phone. */
+button.choice-trigger.choice-trigger--field {
+  inline-size: 100%;
+  min-block-size: max(
+    var(--form-touch-target-min, 0px),
+    var(--touch-target-min, 0px),
+    calc(var(--k-space-6) + var(--k-space-2))
+  );
+  border-color: var(--k-line-strong);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel-raised);
+}
+button.choice-trigger--field
+  > :is(.choice-menu__value, .agent-picker__trigger-name) {
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-regular);
+}
+.content-stack button.choice-trigger.choice-trigger--field {
+  min-block-size: calc(var(--k-space-6) + var(--k-space-3));
+}

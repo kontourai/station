@@ -429,8 +429,12 @@ workflow is still active. GitHub has cancelled macOS jobs it could not place
 on busy weekdays. A failed or cancelled build blocks native cohort
 publication. The npm Nightly CLI can still publish after source admission and
 its security decision.
-Portable publication requires source admission and the native staging plan's
-reservation outputs. Recover a runner cancellation as a staging failure.
+Portable publication requires source admission and the version the native
+staging plan reserved, read from that run's plan artifact. It does not wait on
+a successful macOS or iOS build, so the server still publishes when GitHub had
+no Mac. A native build GitHub never gave a runner is
+[retried once](nightly.md#retry-after-github-never-started-a-job); after that,
+recover it as a staging failure.
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the
@@ -578,9 +582,11 @@ can continue only when the app's report links it to the preceding automatic
 iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
 While another merge group is classifying iOS changes, the job checks again
 after 30, 60 and 90 seconds. Both eligibility checks share the three-minute
-wait budget. A skipped iOS build leaves room for the retry. An active iOS build, unresolved
-classification, or existing app queue entry skips the retry for this removal.
-Read the report before requeuing manually. Convert the PR to draft to opt out.
+wait budget. A skipped iOS build leaves room for the retry. An active iOS build,
+unresolved classification, or existing app queue entry keeps the retry waiting
+for up to [two hours](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow);
+later departures from the queue check it again. Read the report before requeuing
+manually. Convert the PR to draft to opt out.
 
 A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly

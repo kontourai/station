@@ -251,14 +251,7 @@
 }
 
 .notifications-page__date-input {
-  padding: 0 var(--k-space-2);
-  color-scheme: dark;
-}
-
-/* The native picker glyph follows color-scheme; an unconditional `dark`
-   painted a light glyph on the light theme's light field. */
-[data-theme="light"] .notifications-page__date-input {
-  color-scheme: light;
+  padding-inline-start: var(--k-space-2);
 }
 
 .notifications-page__date-input[aria-invalid="true"] {

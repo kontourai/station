@@ -1,0 +1,7 @@
+{
+  "revision": "a531ae21e9f3e085faf6e4ac73e528e608637f4e",
+
+  "notes": [
+    {"path":"scripts/README.md","note":"The tests row still says where a child-process test is classified; one test was added to that list.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

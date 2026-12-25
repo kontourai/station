@@ -133,13 +133,48 @@ provider outcomes retain their own status; a failed overall run can already have
 published a subset. See the [cohort and recovery contract](native-releases.md#native-nightly-cohort)
 before retrying or changing a marker.
 
-The protected verifier runs on a hosted macOS runner. When GitHub never gives
-it one, it cancels the job after about 15 minutes ("The job was not acquired by
+The desktop publisher, the TestFlight upload and the protected verifier run on
+hosted Linux runners, because a hosted Mac is not always available and none of
+them needs one. The Mac and iOS builds still do. When GitHub never gives the
+verifier a runner, it cancels the job after about 15 minutes ("The job was not acquired by
 Runner of type hosted even after multiple attempts"), with the cohort already
 public. The same run then starts one second verifier attempt and records the
 ledger and marker from it if it verifies. A run whose verifier never ran in
 either attempt has a [manual finalize path](native-releases.md#when-the-verifier-gets-no-runner)
 that is only safe within a day of staging.
+
+### Retry after GitHub never started a job
+
+GitHub sometimes gives up on a hosted Mac before the job starts. When that
+happens to a native build and nothing else went wrong, the Nightly is retried
+once by itself. The last job of the run, **Decide on a retry**, writes one line
+in the run's summary saying why it retries or not
+([the rule](../../scripts/nightly-retry.mjs)); Main: Health then asks GitHub to
+rerun the lost jobs of that same run. GitHub also repeats every job that depends
+on them:
+
+- The security scan runs again, so publishers get a decision for the new
+  attempt. The check itself is unchanged.
+- iOS is rebuilt when only the macOS build was lost. That build uploads nothing.
+- The server is not built again when the first attempt published it. The run
+  first confirms that the published version has this source, a valid signature
+  and the archives its manifest names, and stops with an error otherwise.
+
+There is no retry after a job really failed, after a person cancelled the run,
+or for a second attempt. A run whose source gate did not pass started no build,
+so it makes no decision either. A lost server or publishing job alone is not retried
+either; dispatch Nightly or wait for the next one.
+
+To pause these retries together with the
+[merge queue's iOS retries](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow), set the
+repository variable `STATION_RETRY_PAUSED` to any value, and delete it to
+resume. To see how retries end, list the runs with a second attempt and open
+their summaries:
+
+```sh
+gh run list --repo kontourai/station --workflow nightly.yml --limit 200 \
+  --json attempt,conclusion,createdAt,url --jq '.[] | select(.attempt > 1)'
+```
 
 ### Blocked by a security decision
 
@@ -156,7 +191,8 @@ for the exact source. By default a bad decision only adds a warning. When
    Nightly stops retrying a source after three failed runs; from then on, add
    `rebuild_index` to the dispatch.
 4. For an unfinished or expired scan, dispatch Nightly again. **Re-run failed
-   jobs** keeps the old decision, which the new attempt refuses.
+   jobs** scans again only when it repeats a native build. Otherwise it keeps the
+   old decision, which the new attempt refuses.
 
 Recovering an npm receipt for a CLI version that was already published does not
 need a new decision.
@@ -180,6 +216,16 @@ publish versioned `vX.Y.Z-nightly.YYYYMMDDNN` releases and replace the rolling
 `portable-nightly` manifest (as read on 2026-10-12, the newest was
 `v0.1.11-nightly.247504`). Without the gate, or on a direct dispatch, the run
 stops after the dry run and uploads only short-lived run artifacts.
+
+The caller reads the reserved version code from the plan artifact of the same
+run (`nightly-cohort-plan-<run id>`), in its `native-reservation` job, and
+checks that the plan names this source and run. It does not use the native
+stage's outputs, because those can arrive empty when GitHub could not start one
+of that stage's jobs, even though planning succeeded. So a macOS or iOS build
+that failed, or that GitHub never gave a Mac, does not hold the server back.
+Cancelling the run still does. The publish job checks the run's
+[dependency security decision](dependency-security.md#nightly-publication)
+as before.
 
 This is the platform-array schema v2 manifest. On macOS and Linux, `install.sh`
 selects the host's archive, verifies its signed size and digest, and installs
@@ -377,7 +423,7 @@ releases on GitHub** reaches older entries. Rolling release pointers are not
 presented as a particular historical version. Missing notes, network errors,
 and retry actions remain separate from the update controls.
 
-After an installed app version increases, **Updated to Station …** opens once
+After an installed app version increases, **Station updated to …** opens once
 on that device. The first observed installation records a baseline without a
 popup; downgrades and repeated launches do not show one. **Show changelog after
 updates** is enabled by default and can be changed in that dialog, Updates, or

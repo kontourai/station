@@ -1,0 +1,7 @@
+{
+  "revision": "7f756d7f0ab1b4e204f1b39044d1a27f2c7be69e",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Project creation section against finishInterrupted: which requests the next start finishes, takes back or leaves alone is unchanged. The change only keeps an unreadable requests folder from stopping Station's start.","inputs":["docs/reference/api.md","src-server/services/projects/project-creation-service.ts"]}
+  ]
+}

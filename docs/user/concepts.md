@@ -10,9 +10,10 @@ Your computer runs Station and your AI apps. Choose an AI and send a message.
 A phone connects to that computer to use the same conversations and files.
 
 Add a **Project** when you want to work in a folder or share context. Save a
-custom **Agent** when you want reusable instructions and tools. Choose **Run a
-task…** when you want tracked work you can return to. These choices can wait
-until you need them; starting a chat does not require creating each one.
+custom **Agent** when you want reusable instructions and tools. Open a Project
+and choose **New Task** when you want tracked work you can return to. These
+choices can wait until you need them; starting a chat does not require creating
+each one.
 
 With **Private memory** enabled, choose **Private memory** from **More start
 options** or an existing chat’s **More** menu to decide
@@ -87,90 +88,33 @@ Keep p95 API latency under 200 ms through the next release.
 
 ### Troubleshoot Projects and Tasks
 
-Some messages include details from the Station. Start with the action shown
-next to the message. When a button name starts with **Retry**, use the one
-in the panel that reported the error.
+When something can't load, use the button beside the message. A room that is
+already open keeps its messages and your draft while you try again. This table
+lists only the messages whose next step isn't on the screen.
 
-#### Open a Project or Task
-
-| Message | Next step |
+| Message | What to do |
 | --- | --- |
-| **Could not load Projects** | In the board's Projects section, select **Retry Projects**. |
-| **Station connection unavailable** | Open the Station menu at the top right and connect to a Station with access to the Project. |
-| **Couldn't load project** | Select **Retry** on the Project page. |
-| **Project is taking longer than expected** | Select **Retry** to reload the Project. |
-| **Couldn't load Tasks**, **Couldn't read agent runs**, **Couldn't refresh pull requests** | Select **Retry Tasks** in the Project overview. |
-| **Unable to verify Task project** | Select **Retry** to check the Project again. |
-| **Couldn't load task** | Select **Retry** in the Task workspace. |
-| **Task not found** | Open the Task from its Project's Tasks list to confirm it is still available to you. |
-| **Project deleted** | Use the Task's existing chats and details to recover context for new work. |
-| **Task workspace is unavailable** | Open the Project and check its working folder before starting new work. |
-
-
-#### Project tools, files and rooms
-
-| Message | Next step |
-| --- | --- |
-| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
-| **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
-| **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
-| **Couldn't load knowledge libraries** | Select **Retry libraries** in the same section. |
-| **Couldn't load document categories** | Select **Retry categories**. |
-| **Couldn't load indexing status** | Select **Retry indexing status**. |
-| **Couldn't load this document** | Choose **Retry** in the open document. |
-| **Couldn't save project rules** | Your draft stays in the editor. Correct the problem and choose **Save Rules** again. |
-| **The rules document changed.** | Copy your draft before choosing **Discard draft**. Compare it with the current rules before editing again. |
-| **Couldn't save storage settings** | Check the folder and choose **Save storage** again. |
-| **Couldn't migrate knowledge** | Check the target library before retrying under **Migrate existing knowledge**. |
-| **Couldn't upload** | Check the named files and upload only the ones that failed. |
-| **The document list changed.** | Choose **Cancel** and check the current selection before removing documents. |
-| **Couldn't index the working directory** | Read the reason shown, correct it, then choose **Index Files** again. |
-| **Unable to check Task sharing** | Select **Retry** in Task sharing. |
-| **Tool access unavailable** | Select **Retry tool access**. |
-| **Project tools unavailable** | Select **Retry Project tools**. |
-| **Agent request storage unavailable.** | Reopen the Room in a fresh tab with browser storage allowed. Check the Room for any earlier Agent request before sending again. |
-| **Agent start could not be confirmed. Check its answer before retrying.** | Check for the Agent’s answer in the Room before using the saved request’s retry. |
-
-#### Task work and results
-
-| Message | Next step |
-| --- | --- |
-| **Couldn't load Tasks**, **Couldn't read agent runs**, **Couldn't refresh pull requests** | Select **Retry** in the Project's Tasks list or board. |
-| **Subtasks unavailable.**, **Work chats unavailable.**, **Couldn't load kept answers**, **Couldn’t read the Task memory**, **Couldn't load the pull request watch** | Select **Retry** in the Task panel that reported the error. |
-| **Task room document is unavailable.** | Reopen the Task on its owning Station to check Room access. |
-| **Chat selection unavailable.** | Select **Retry selection** to reload the recent chat choices. |
-| **Chat link unavailable. Select a chat and try again.** | Select a chat again before retrying the link. |
-| **Couldn't load Task outputs:** | Select **Retry outputs**. |
-| **Couldn't load some activity** | Select **Retry** in **Activity**. |
-| **Couldn't load some results.** | Select **Retry** in **Ready to review**. |
-| **Couldn’t refresh Timeline.** | Select **Retry Timeline**. |
-| **Some Screens are unavailable.** | Select **Retry unavailable Screens**. |
-| **Couldn’t refresh Review.** | Select **Retry Review**. |
-| **Code review unavailable** | Select **Reload review data** to check the review. If the panel says access changed, reopen the Task first. |
-| **Request recovery could not be saved** | Allow browser storage, then select **Check status** to read the review state before requesting a review again. |
-| **Request outcome unknown** | Station checks delivery automatically in the background; if it stays unknown, select **Check request** to check whether Station received that review request. |
-| **Couldn't load this Screen.** | Select **Retry Screen** in the Screen detail. |
-| **Couldn't load this item.** | Select **Retry item**. |
-| **Couldn't load clips.** or **Couldn't load this clip.** | Select **Retry clips** for the list or **Retry clip** for the open clip. |
-| **This Screen is unavailable. Capture it again.** | Make another capture from the Project's Browser or Device session. |
-| **This item is unavailable. Refresh and try again.** | Refresh the Review panel before retrying the action. |
-
-#### Sharing and changes to work
-
-| Message | Next step |
-| --- | --- |
-| **Shared work is unavailable** | Select **Retry** in **Shared work**. If your access changed, ask the Project owner what is still shared with you. |
-| **Publication is unavailable for this account.** | Choose **Refresh publication status** to check the shared Task with the current account. |
-| **Shared document is unavailable.** | Check **Refresh publication status** first. If the Task is still published, reopen it to check the document. There is no separate retry on this document message. |
-| **Could not change watching** | Read the error, check the current watching mode, then choose the intended action again if it is still needed. |
-| **Write-back history unavailable** | Check the Task connection, then select **Retry** under **Written to the issue**. This reloads the history. |
-| **Could not create store** | Read the error and inspect the Project's store list before choosing **Create store** again. |
-| **Couldn't save project rules** | Check the error and your draft, then choose **Save Rules** if the change is still needed. |
-| **Couldn’t keep “TITLE” as an output:** or **Couldn’t delete “TITLE”:** | Reopen the Task's outputs and check whether the file is present before attempting the change again. The message includes the actual title. |
-| **Output content is unavailable:** | Check the error and reopen the output. Keep the existing output while checking access and content availability. |
-| **Feedback could not be confirmed. Retry the same statement.** | Use **Retry same statement** to resend the same review text. |
-| **Couldn't load capture sessions.** or **Couldn't load some capture sessions.** | Select **Refresh sessions** in the capture dialog. |
-| **Still couldn’t link it. Your task is safe; try again later and it won’t create a second task.** | Use **Link it now** later on that Task. |
+| **Station connection unavailable** | Open the Station menu and connect to a Station that has the Project. |
+| **Task not found** | Look for the Task in its Project's **Tasks**. If it isn't there, it was removed or you no longer have access. |
+| **Project deleted** | Take what you need from the Task's chats and details into a new Task in another Project. |
+| **Task workspace is unavailable** | Check the Project's folder in Project settings before you start new work. |
+| **The rules document changed.** | Copy your draft before you discard it, compare it with the current rules, then edit again. |
+| **Couldn't save storage settings** | Check that the folder exists and that Station may write to it, then save again. |
+| **Couldn't migrate knowledge** | Look in the target library for what arrived before you try again. |
+| **Couldn't upload** | Upload only the files the message names. The others arrived. |
+| **The document list changed.** | Cancel, and check your selection before you remove documents. |
+| **Agent request storage unavailable.** | Allow browser storage for Station and open the room in a new tab. Check the room for an earlier request before you send again. |
+| **Agent start could not be confirmed. Check its answer before retrying.** | Look for the agent's answer in the room before you send the request again. |
+| **Task room document is unavailable.** | Open the Task on the Station it belongs to and check your access to the room. |
+| **Code review unavailable** | If the panel says that access changed, open the Task again before you reload the review. |
+| **Request recovery could not be saved** | Allow browser storage, then check the status before you ask for another review. |
+| **Request outcome unknown** | Wait. Station keeps checking whether the review request arrived. |
+| **This Screen is unavailable. Capture it again.** | Capture it again from the Project's Browser or Device. |
+| **Shared work is unavailable** | If your access changed, ask the Project's owner what is still shared with you. |
+| **Publication is unavailable for this account.** | Check which account you are signed in with, then refresh the publication status. |
+| **Shared document is unavailable.** | Refresh the publication status. If the Task is still shared, open it again. |
+| **Couldn’t keep “TITLE” as an output** or **Couldn’t delete “TITLE”** | Open the Task's outputs again and see whether the file is there before you repeat the change. |
+| **Still couldn’t link it. Your task is safe; try again later and it won’t create a second task.** | Choose **Link it now** on that Task later. |
 
 For more on recovery and access boundaries, see
 [sharing setup](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md),
@@ -280,7 +224,7 @@ inline and offers **Download** for the rest.
 - To remove an upload, open its **More actions** menu and choose **Remove…**.
   Confirm to delete the Library copy. The original file stays in your folder.
   If removal fails, check the file list before trying again.
-- The operator’s chats in the Project can read the Library on every engine. Agents
+- Chats of whoever runs the Station can read the Library on every engine. Agents
   list it with `list_project_library` and read a file with
   `read_project_library_file`. A chat started before its Project was recorded
   is refused. Start a new chat in the Project. Files are provided as data.
@@ -288,6 +232,13 @@ inline and offers **Download** for the rest.
   link to its Task, and as **Orphaned** once that Task is deleted. It is still
   listed and readable.
 - The Library is on personal Stations. A hosted Station does not offer it.
+- The Library checks every file it reads or lists against the folder it is in,
+  so it needs the Station home on a local filesystem: APFS on macOS, NTFS on
+  Windows, and on Linux ext4, XFS, Btrfs, tmpfs, F2FS, ZFS or overlayfs (and a
+  few other local filesystems). On a network or user-space filesystem (NFS,
+  SMB, 9p, virtiofs and other FUSE filesystems), or a macOS volume formatted HFS+
+  or FAT, the Library says it can't verify files and stays unavailable. In a
+  container, keep the Station home on a mounted local volume.
 
 A Project schedule runs each run as a Task in the Project, so a file that run
 keeps appears in the Library with a link to its Task.
@@ -367,7 +318,7 @@ Display-only notes appear immediately without sending anything to an engine.
 With **Resume ended Tasks** on in Settings → Advanced → Feature previews, a
 `done` Task on a GitHub item from the Project board shows when it ended, when
 it can no longer be resumed (14 days later) and how many GitHub follow-ups were
-recorded since. If you are the Station operator, in person, choose **Resume**,
+recorded since. If you run the Station and are signed in as yourself, choose **Resume**,
 read the follow-ups, say why, and confirm. The Task moves back to **Ready** and
 nothing starts: dispatch it, or choose **Resume and dispatch**, to start a new
 lead with the retained follow-ups in its brief. The earlier lead is not woken.

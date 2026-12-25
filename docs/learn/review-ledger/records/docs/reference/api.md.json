@@ -392,8 +392,6 @@
 
     "src-ui/src/components/monitoring/insightsDashboardUtils.ts",
 
-    "src-ui/src/components/scheduler/JobDetail.tsx",
-
     "src-ui/src/contexts/ApiBaseContext.tsx",
 
     "src-ui/src/contexts/ModelCapabilitiesContext.tsx",
@@ -882,7 +880,9 @@
 
     "src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts",
 
-    "src-server/routes/orchestration/__tests__/tasks.routes.test.ts"
+    "src-server/routes/orchestration/__tests__/tasks.routes.test.ts",
+
+    "src-ui/src/components/scheduler/RunOutputDialog.tsx"
   ],
 
   "checks": [

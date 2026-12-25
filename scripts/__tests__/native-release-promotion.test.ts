@@ -303,6 +303,7 @@ process.stdout.write(String(response.status));
       'native-stage',
       'advisory',
       'security-exception',
+      'advisory-rerun',
     ]);
     expect(caller?.if).toContain("needs['test-gate'].result == 'success'");
     expect(caller?.if).toContain("needs['native-stage'].result == 'success'");
@@ -322,8 +323,10 @@ process.stdout.write(String(response.status));
       reservation_tag: '$' + '{{ needs.native-stage.outputs.reservation_tag }}',
       security_decision:
         '$' +
-        '{{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}',
-      security_policy: '$' + '{{ needs.advisory.outputs.policy_sha }}',
+        "{{ github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision }}",
+      security_policy:
+        '$' +
+        "{{ github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha }}",
     });
     expect((caller as any)?.secrets).toBe('inherit');
     for (const input of ['source_sha', 'build']) {
@@ -1109,7 +1112,9 @@ process.stdout.write(String(response.status));
     );
     expect(preflight.run).toContain('app-preflight');
     expect(uploadPreflight.run).toContain('app-preflight');
-    expect(uploadPreflight.run).toContain('Print :CFBundleVersion');
+    expect(uploadPreflight.run).toContain(
+      'node scripts/bundle-plist.mjs check "$info" "$bundle_id"',
+    );
     expect(receipt.run).toContain('build-receipt');
     expect(receipt.run).toContain('inputs.source_sha');
     expect(receipt.run).toContain(

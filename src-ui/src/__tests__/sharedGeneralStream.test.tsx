@@ -155,7 +155,7 @@ const resumed = {
 const acknowledged = () =>
   new Response(null, { headers: { 'X-Station-General-Stream': '1' } });
 
-test('the shared stream announces a re-open after a failure, not its first open', () => {
+test('the shared stream announces every re-open, not its first open', () => {
   const base = 'https://resume-shared.test';
   const seen = vi.fn();
   const subscription = subscribeSharedOrchestrationStream(base, {
@@ -177,9 +177,10 @@ test('the shared stream announces a re-open after a failure, not its first open'
   stream.options.onOpen(acknowledged());
   expect(seen.mock.calls).toEqual([[resumed]]);
 
-  // One notice per failure: an open that follows no failure adds none.
+  // A reopen with no failure reported is what the SDK's `restart()` does
+  // (a long sleep, an authority change): it may have missed events too.
   stream.options.onOpen(acknowledged());
-  expect(seen).toHaveBeenCalledTimes(1);
+  expect(seen).toHaveBeenCalledTimes(2);
   release();
   subscription.close();
 });
@@ -205,12 +206,12 @@ test('in legacy mode the /events connection announces its own re-open', () => {
   stream.options.onOpen(new Response(null));
   expect(seen).not.toHaveBeenCalled();
 
-  legacy.options.onError(new Error('socket closed'));
+  legacy.options.onError?.(new Error('socket closed'));
   legacy.options.onOpen(new Response(null));
   expect(seen.mock.calls).toEqual([[resumed]]);
 
   // A connection that has been released announces nothing.
-  legacy.options.onError(new Error('socket closed'));
+  legacy.options.onError?.(new Error('socket closed'));
   release();
   legacy.options.onOpen(new Response(null));
   expect(seen).toHaveBeenCalledTimes(1);

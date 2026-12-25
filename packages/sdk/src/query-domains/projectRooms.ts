@@ -1019,7 +1019,15 @@ export function useProjectRoom(
           return;
         case 'unavailable':
           // The room is gone or no longer readable: discovery says which.
-          await reconcile();
+          try {
+            await client.invalidateQueries(
+              { queryKey: root },
+              { throwOnError: true },
+            );
+          } catch {
+            return;
+          }
+          if (active) hub.resume();
           return;
         case 'disconnected':
           connected.current = false;
@@ -1045,7 +1053,9 @@ export function useProjectRoom(
       { ...guards, clientId: hub.clientId, state: 'join' },
       channelId,
     ).catch((error) => {
-      if (isProjectRoomAccessError(error)) revoke();
+      // A browser that may only read cannot say it is here. That is not lost
+      // access: reading the room again tells, and stops it on a no.
+      if (isProjectRoomAccessError(error)) void reconcile();
     });
     return () => {
       const wasActive = active;
@@ -1121,15 +1131,19 @@ export function useProjectRoom(
       },
       channelId,
     );
+    let refused = false;
     const presence = () => {
-      if (!active) return;
+      if (!active || refused) return;
       void setProjectRoomPresence(
         scope,
         slug,
         { ...guards, clientId, state: 'join' },
         channelId,
       ).catch((error) => {
-        if (isProjectRoomAccessError(error)) revoke();
+        // As above: only the room's own answer says whether access is lost.
+        if (!isProjectRoomAccessError(error) || refused) return;
+        refused = true;
+        void client.invalidateQueries({ queryKey: root });
       });
     };
     presence();

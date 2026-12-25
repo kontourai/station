@@ -39,6 +39,7 @@ import type { VoiceSessionService } from '../../voice/voice-session.js';
 import type { AgentHooksDeps } from '../agents/agent-hooks.js';
 import type { StagedPreToolPolicyEvaluator } from '../agents/pre-tool-policy.js';
 import type { RuntimeEventLog } from '../conversation/runtime-event-log.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import type { IAgentFramework } from '../types.js';
 import type { InitializeRuntimeDeps } from './runtime-initialize.js';
 
@@ -109,6 +110,7 @@ interface RuntimeInitializationContext {
   };
   storageAdapter: FileStorageAdapter;
   repositoryAcquisitions?: InitializeRuntimeDeps['repositoryAcquisitions'];
+  finishProjectCreations?: InitializeRuntimeDeps['finishProjectCreations'];
   skillService: SkillService;
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -148,7 +150,8 @@ interface RuntimeInitializationContext {
   agentSpecs: Map<string, AgentSpec>;
   mcpConfigs: Map<string, unknown>;
   mcpCustody: import('@kontourai/station-shared/mcp').MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  beginToolServers?: InitializeRuntimeDeps['beginToolServers'];
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: RuntimeIntegrationMetadata;
   toolNameMapping: ToolNameMapping;
   mcpToolProvenanceGeneration: MCPToolProvenanceGeneration;
@@ -189,6 +192,7 @@ interface RuntimeInitializationContext {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
   checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
@@ -227,6 +231,7 @@ export function createRuntimeInitializationDeps(
     configLoader: context.configLoader,
     storageAdapter: context.storageAdapter,
     repositoryAcquisitions: context.repositoryAcquisitions,
+    finishProjectCreations: context.finishProjectCreations,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
     pluginGatewaySource: context.pluginGatewaySource,
@@ -262,6 +267,7 @@ export function createRuntimeInitializationDeps(
     agentSpecs: context.agentSpecs,
     mcpConfigs: context.mcpConfigs,
     mcpCustody: context.mcpCustody,
+    beginToolServers: context.beginToolServers,
     mcpConnectionStatus: context.mcpConnectionStatus,
     integrationMetadata: context.integrationMetadata,
     toolNameMapping: context.toolNameMapping,
@@ -288,6 +294,7 @@ export function createRuntimeInitializationDeps(
     registryTrustPolicyAuthority: context.registryTrustPolicyAuthority,
     onAgentConfigurationReady: context.onAgentConfigurationReady,
     guardDefaultAgentTools: context.guardDefaultAgentTools,
+    agentLeftOut: context.agentLeftOut,
     replaceTemplateVariables: context.replaceTemplateVariables,
     checkBedrockCredentials: context.checkBedrockCredentials,
     createDefaultSkillRegistryProvider:

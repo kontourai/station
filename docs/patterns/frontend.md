@@ -62,11 +62,20 @@ For an ordinary component read, prefer the public hook:
 
 ```tsx
 import { useAgentQuery } from '@kontourai/station-sdk';
+import { ErrorState } from '@kontourai/station-sdk/error-state';
 
 export function AgentName({ agentSlug }: { agentSlug: string }) {
   const query = useAgentQuery(agentSlug);
   if (query.isPending) return <p>Loading agent…</p>;
-  if (query.isError) return <p role="alert">The agent could not be loaded.</p>;
+  if (query.isError)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn't load the agent."
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
   return <p>{query.data?.name}</p>;
 }
 ```
@@ -228,7 +237,31 @@ with its feature. A new rule should have real consumers and one style owner.
   paragraphs, lists, and field groups semantic instead of spacing each child
   with feature-specific margins. This recipe is opt-in; it does not reset
   unrelated pages or long-form prose.
-- `ActionRow` owns action order, wrapping and gaps. Give the main action
+- **Review the whole screen.** At 320px, 390px and desktop, compare the
+  resting, expanded and saved states with a shipped sibling in both themes.
+  At 125% text, verify that words stay intact and actions wrap as a group.
+  Follow the eye from the task to its result. Remove a duplicate frame, label
+  or secondary control before making a target smaller. Put occasional choices
+  behind a disclosure. Keep equal gutters and more space between groups than
+  within them. Check keyboard focus, touch, empty states and recovery separately.
+- **A message that appears must look like one.** Anything that comes, changes
+  or goes because of an action or an event (failed, saved, refused, offline,
+  a limit, a check) belongs to the control or panel it is about. It moves
+  nothing: use space already reserved, a strip attached to the control, the
+  panel's own header or footer, or a toast. Give it the notice color and icon,
+  a short fade that respects reduced motion, one announcement and the next step
+  beside it. Show a visible reaction when the same action fails again. Never
+  put it between blocks as body text. Compare positions before and after: a
+  screen that shifts when a message arrives is not done. Permanent help, hints
+  and empty states are not messages.
+- **Show what changes.** Use previews for spacing, proportions and appearance.
+  For a short list, show the value and an icon on a choice trigger. Use a
+  labelled switch for an immediate setting. Reserve the shared `Checkbox`
+  for choosing several items. Reorder with a grip, a tap alternative and
+  keyboard controls. Give the shared owner the behavior and verify its callers.
+- `ActionRow` owns action order, wrapping and gaps. Align editor and dialog
+  actions to the trailing edge, with the primary last. Keep guided steps
+  in reading order and row-specific actions beside the item they affect. Give the main action
   the filled `Button` treatment. Keep navigation beside the title or in the
   dialog header. Use secondary or ghost variants for other actions, choosing
   an outline when a text-only choice could be mistaken for a label. Group
@@ -239,10 +272,14 @@ with its feature. A new rule should have real consumers and one style owner.
   the control shrink. Hosts add placement spacing; borders, focus, typography
   and control height stay with the shared control contract. The global input
   recipe honors the shell's 44px mobile target floor.
-- `Field` and `Select` from `@kontourai/ui/react` own labels, hints, control
-  geometry, and the select chevron. The select retains native keyboard and
-  mobile behavior. Do not add a bare select with separate border, padding,
-  and caret rules when this published control fits.
+- Use `Field` for form labels and hints. The kit's `Select` still opens a
+  native picker. For new shell controls use a shared choice menu or a visual
+  segmented control. Use `SearchableChoice` for long lists. Check focus
+  return, keyboard navigation and the selected value after reopening.
+- Use `TimeField` for a time and `DateField` for a date, or a date and time.
+  With a mouse `TimeField` takes a typed time and offers half hours; with touch
+  it opens the system's own picker. `raw-picker` in
+  `npm run lint:component-style` fails a time or date input anywhere else.
 
 These patterns remove duplicated presentation without making status or
 authority decisions globally. For example, a header can show a verified
@@ -313,7 +350,7 @@ in the shared `@media` blocks only. `WriteOutcome` renders the chip as one
 element and puts an `id` you pass on it, never on a wrapper, so `lead` makes it
 the footer's own child in every host. While the chip says **Saving…**,
 **Checking…** or **Deleting…**, the primary button keeps its resting label,
-disabled and `aria-busy`: a pending write is said once, by the chip. A tool call's outcome is derived once in
+unavailable and `aria-busy`: a pending write is said once, by the chip. A tool call's outcome is derived once in
 `toolCallOutcomes` (`components/chat/tool-call-labels`): one word and one tone
 each. A call a person or Station refused reads **User denied** or **Blocked by
 Station**, after a reload as well, and never also **No result recorded**, the one

@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
-import { getCallSites } from 'node:util';
+import { getCallSites, isDeepStrictEqual } from 'node:util';
 import {
   awaitTurnResolution,
   createPreparedTurnClaim,
@@ -46,7 +46,6 @@ import {
   CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH,
   CHAT_ATTACHMENT_MAX_NAME_LENGTH,
   CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
-  CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES,
   CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
   type PersistedChatAttachment,
   parseChatAttachmentDataUrl,
@@ -81,6 +80,8 @@ import {
   type SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -295,6 +296,7 @@ import {
 import { publishApprovalDecisions } from './approval-choices.js';
 import {
   AttachmentBlobStore,
+  AttachmentRefusedError,
   attachmentBlobRefFor,
   isAttachmentBlobRef,
 } from './attachment-blob-store.js';
@@ -547,6 +549,7 @@ import {
 import {
   createSqliteThreadInboxStore,
   type ThreadInboxStore,
+  threadInboxFiles,
 } from './thread-inbox.js';
 import {
   MAX_TOOL_RESULT_DESCRIPTOR_ID_BYTES,
@@ -554,12 +557,14 @@ import {
   MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
 } from './thread-tool-result-adapter.js';
 import {
-  ACP_TRANSCRIPT_REPLY_SQL,
+  capSearchText,
   cjkSearchTerms,
   messageOwnerScopeKey,
   messageTenantScopeKey,
+  olderRepliesPending,
   querySessionOwner,
   queryTranscriptMessages,
+  wholeReply,
 } from './transcript-search-queries.js';
 import {
   isPersonAuthoredTurn,
@@ -1257,23 +1262,6 @@ const CLAUDE_NOTICE_START_PAIR_SQL = `
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.metadata.trigger') END) = 'provider'
   AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.inputKind') END) IS NOT 'steer'
   AND (CASE WHEN json_valid(marker.payload) THEN json_extract(marker.payload, '$.namespace') END) = '${CLAUDE_TRANSCRIPT_NAMESPACE}'`;
-
-/**
- * Indexed text per message. Both FTS projections store and tokenize what
- * they are given inside the append savepoint, so a 16 MiB reply would cost
- * several times that; search covers the first 256 KiB of a message.
- */
-const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
-
-function capSearchText(text: string): string {
-  if (Buffer.byteLength(text, 'utf8') <= MESSAGE_SEARCH_MAX_INDEXED_BYTES)
-    return text;
-  // A cut inside a multi-byte character decodes to U+FFFD; drop it.
-  return Buffer.from(text, 'utf8')
-    .subarray(0, MESSAGE_SEARCH_MAX_INDEXED_BYTES)
-    .toString('utf8')
-    .replace(/\uFFFD+$/u, '');
-}
 
 /** SQLite function: whether an unresolved completion stands in the transcript. */
 const UNRESOLVED_COMPLETION_STANDS_SQL_FUNCTION =
@@ -2681,6 +2669,9 @@ const NATIVE_INVOCATION_STARTUP_ATTEMPTS = 8;
  * startup by replaying its complete event ledger at once.
  */
 export const MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE = 500;
+/** Events walked in one step; only the turns that end in it are read. */
+const WHOLE_REPLY_BACKFILL_WINDOW = 1_000;
+
 /**
  * One year adds 0.000000365 to FTS5's ascending score: enough to settle an
  * equal textual match by recency, but too small to displace material BM25
@@ -2932,6 +2923,9 @@ interface NativeForkNoticeCapture {
   eventDigests: ReadonlyMap<string, string>;
   notices: NativeForkNotice[];
 }
+
+/** How many bytes a base64 text of this length holds. */
+const decodedBytes = (encoded: number) => Math.ceil((encoded * 3) / 4);
 
 export class EventStore extends SessionListingReader {
   private nativeForkNoticeCapture?: NativeForkNoticeCapture;
@@ -3571,6 +3565,14 @@ export class EventStore extends SessionListingReader {
       this.conversationContextBoundaries =
         this.composeConversationContextBoundaries();
       this.conversationContextBoundaries.reconcileAtBoot();
+      // Answers up to here were indexed by an older version. Later ones are whole.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO orchestration_message_search_reply_backfill
+             (id, last_global_sequence, target_global_sequence, updated_at)
+           SELECT 1, 0, coalesce(max(global_sequence), 0), ? FROM orchestration_events`,
+        )
+        .run(new Date().toISOString());
       if (this.backfillNextMessageSearchProjection()) {
         this.scheduleMessageSearchBackfill();
       }
@@ -4469,6 +4471,17 @@ export class EventStore extends SessionListingReader {
     return row?.parentId;
   }
 
+  /** Whether any turn of this Session was ever recorded, or failed as one. */
+  hasRecordedTurn(threadId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          "SELECT 1 FROM orchestration_events WHERE thread_id=? AND (method IN ('turn.started','turn.completed','turn.aborted') OR (method='runtime.error' AND turn_id IS NOT NULL)) LIMIT 1",
+        )
+        .get(threadId),
+    );
+  }
+
   /** Immutable original event for replaying a server-projected input receipt. */
   readPersistedTurnStartMetadata(
     threadId: string,
@@ -4807,29 +4820,32 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * Whether `encodedBytes` more would still fit the per-chat and per-Station
-   * attachment budget user uploads draw on. Read-only: projection decides with
-   * it, and the append writes the charge.
+   * Why `encodedBytes` more of a tool's images are not kept: this chat's
+   * budget, which user uploads draw on too, the disk, or a limit somebody set.
+   * Read-only: projection decides with it, and the append writes the charge.
    */
-  private toolImageCapacityAllows(
+  private toolImageRefusal(
     threadId: string,
     encodedBytes: number,
-  ): boolean {
+  ): string | undefined {
     const row = this.db
       .prepare(
-        `SELECT
-           COALESCE((SELECT encoded_bytes FROM orchestration_attachment_quota
-                      WHERE thread_id = ?), 0) AS thread_bytes,
-           (SELECT COALESCE(SUM(encoded_bytes), 0)
-              FROM orchestration_attachment_quota) AS store_bytes`,
+        'SELECT encoded_bytes FROM orchestration_attachment_quota WHERE thread_id = ?',
       )
-      .get(threadId) as { thread_bytes: number; store_bytes: number };
-    return (
-      Number(row.thread_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES &&
-      Number(row.store_bytes) + encodedBytes <=
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-    );
+      .get(threadId) as { encoded_bytes: number } | undefined;
+    if (
+      Number(row?.encoded_bytes ?? 0) + encodedBytes >
+      CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
+    )
+      return "could not be stored: this chat's attachment storage is full";
+    switch (this.attachmentBlobs.refusal(decodedBytes(encodedBytes))?.code) {
+      case ATTACHMENT_DISK_LOW_CODE:
+        return 'could not be stored: the computer Station runs on is almost full';
+      case ATTACHMENT_LIMIT_REACHED_CODE:
+        return "could not be stored: this Station's limit for files is reached";
+      default:
+        return undefined;
+    }
   }
 
   /**
@@ -5007,17 +5023,12 @@ export class EventStore extends SessionListingReader {
       if (!pending.charges.has(ref)) {
         let planned = 0;
         for (const bytes of pending.charges.values()) planned += bytes;
-        if (
-          !this.toolImageCapacityAllows(
-            event.threadId,
-            planned + dataUrl.length,
-          )
-        ) {
-          notKept.push({
-            name: attachment.name,
-            reason:
-              "could not be stored: this chat's attachment storage is full",
-          });
+        const reason = this.toolImageRefusal(
+          event.threadId,
+          planned + dataUrl.length,
+        );
+        if (reason) {
+          notKept.push({ name: attachment.name, reason });
           return descriptor;
         }
         pending.charges.set(ref, dataUrl.length);
@@ -5626,7 +5637,7 @@ export class EventStore extends SessionListingReader {
     // A rollback below — or `appendEventIfAbsent` skipping a duplicate — can
     // therefore leave bytes on disk that no binding references. They are
     // unreachable (the route authorizes through bindings, and there are none)
-    // and bounded by retention, so they are wasted space rather than exposure.
+    // and removed after a week, so they are wasted space rather than exposure.
     let workItemAdmission: SessionWorkItemTerminalAdmission | undefined;
     // An opening failure is intentionally outside the try: no candidate has
     // been taken yet, so there is no process-local claim to settle.
@@ -7869,6 +7880,10 @@ export class EventStore extends SessionListingReader {
     incomingEncodedBytes: number,
   ): void {
     if (incomingEncodedBytes <= 0) return;
+    const refusal = this.attachmentBlobs.refusal(
+      decodedBytes(incomingEncodedBytes),
+    );
+    if (refusal) throw refusal;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const session = this.db
@@ -7878,28 +7893,14 @@ export class EventStore extends SessionListingReader {
            WHERE thread_id = ?`,
         )
         .get(threadId) as { bytes?: number } | undefined;
-      const total = this.db
-        .prepare(
-          `SELECT COALESCE(SUM(encoded_bytes), 0) AS bytes
-           FROM orchestration_attachment_quota`,
-        )
-        .get() as { bytes?: number } | undefined;
       const sessionBytes = Number(session?.bytes ?? 0);
-      const storeBytes = Number(total?.bytes ?? 0);
       if (
         sessionBytes + incomingEncodedBytes >
         CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES
       ) {
-        throw new Error(
+        throw new AttachmentRefusedError(
+          ATTACHMENT_LIMIT_REACHED_CODE,
           'This chat has reached its attachment history limit. Start a new chat to attach more files.',
-        );
-      }
-      if (
-        storeBytes + incomingEncodedBytes >
-        CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES
-      ) {
-        throw new Error(
-          'Station attachment storage is full. Remove old chat history before attaching more files.',
         );
       }
       this.db
@@ -12569,10 +12570,22 @@ export class EventStore extends SessionListingReader {
     );
   }
 
-  historyCurrent(revision: string, signal?: AbortSignal) {
+  /** Whether a ranked page still holds, read on the owning connection. */
+  historyCurrent(
+    ranked: Pick<
+      ReturnType<WorkerProjectionReader['rankHistory']>,
+      'revision' | 'stamp' | 'page'
+    >,
+    signal?: AbortSignal,
+  ) {
     signal?.throwIfAborted();
     if (this.isClosed) throw new Error('Session inventory reader closed');
-    return inventoryRevision(this.db) === revision;
+    return (
+      inventoryRevision(this.db) === ranked.revision ||
+      new WorkerProjectionReader(this.db).historyStamp(
+        ranked.page.records.map((row) => row.threadId),
+      ) === ranked.stamp
+    );
   }
 
   // Only cold activity seeds outlive a page. A local append already seeded
@@ -14464,6 +14477,52 @@ export class EventStore extends SessionListingReader {
         'SELECT 1 FROM orchestration_events WHERE thread_id=? AND turn_id=? LIMIT 1',
       )
       .get(sessionId, turnId);
+  }
+
+  /** Whether the turn this thread's latest error ended had used a tool. */
+  latestErrorCutOffWork(threadId: string): boolean {
+    return (
+      this.cachedStatement(
+        `SELECT 1 FROM orchestration_events
+          WHERE thread_id = ? AND method = 'tool.started'
+            AND turn_id = (
+              SELECT turn_id FROM orchestration_events
+               WHERE thread_id = ? AND method = 'runtime.error'
+                 AND turn_id IS NOT NULL
+               ORDER BY rowid DESC LIMIT 1)
+          LIMIT 1`,
+      ).get(threadId, threadId) !== undefined
+    );
+  }
+
+  /** Whether two Sessions run the same Agent on the same engine and folder. */
+  sameSessionBinding(threadId: string, otherThreadId: string): boolean {
+    const binding = this.cachedStatement(
+      `SELECT provider,
+              json_extract(payload, '$.cwd') AS cwd,
+              json_extract(payload, '$.metadata.targetId') AS agent,
+              json_extract(payload, '$.metadata.executionAgentId') AS executionAgent,
+              json_extract(payload, '$.metadata.connectionId') AS connection
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+          AND json_extract(payload, '$.metadata.targetKind') = 'agent'
+        ORDER BY rowid DESC LIMIT 1`,
+    );
+    const one = binding.get(threadId);
+    return (
+      one !== undefined && isDeepStrictEqual(one, binding.get(otherThreadId))
+    );
+  }
+
+  /** The account key the engine session of this thread was started with. */
+  readSessionAccountKey(threadId: string): string | undefined {
+    const row = this.cachedStatement(
+      `SELECT json_extract(payload, '$.metadata.usageAccountKey') AS key
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+        ORDER BY rowid DESC LIMIT 1`,
+    ).get(threadId) as { key?: unknown } | undefined;
+    return typeof row?.key === 'string' ? row.key : undefined;
   }
 
   readSessionByThread(threadId: string): ProviderSession | undefined {
@@ -18261,17 +18320,22 @@ export class EventStore extends SessionListingReader {
     // Captured before the deletes, resolved after the commit: deleting a file
     // is not transactional, so unlinking before COMMIT would destroy bytes a
     // rollback then restores reachability to. Dying between the two leaves
-    // unreferenced bytes that retention reclaims — the recoverable direction.
-    const boundRefs = (
-      this.db
-        .prepare(
-          'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
-        )
-        .all(threadId) as Array<{ blob_ref: string }>
-    ).map((row) => row.blob_ref);
+    // unreferenced bytes that `removeUnusedAttachments` takes — the
+    // recoverable direction.
     // #3568: opened before the transaction, because opening it migrates the
     // inbox's tables in a transaction of its own.
     const threadInbox = this.threadInboxStore();
+    const files = new Set([
+      ...(
+        this.db
+          .prepare(
+            'SELECT blob_ref FROM orchestration_attachment_refs WHERE thread_id = ?',
+          )
+          .all(threadId) as Array<{ blob_ref: string }>
+      ).map((row) => row.blob_ref),
+      // Those of messages still waiting to be sent have no row there.
+      ...threadInboxFiles(threadInbox.list(threadId)),
+    ]);
     // #3628: opened here for the same reason (its schema is created on open).
     const coordinator = this.coordinatorStore();
     this.db.exec('BEGIN IMMEDIATE');
@@ -18437,7 +18501,10 @@ export class EventStore extends SessionListingReader {
         .prepare(
           `DELETE FROM orchestration_message_search_projection
           WHERE event_id IN (
-             SELECT id FROM orchestration_events WHERE thread_id = ?
+             SELECT id FROM orchestration_events WHERE thread_id = ?1
+             UNION ALL
+             SELECT id || '#earlier' FROM orchestration_events
+              WHERE thread_id = ?1 AND method = 'turn.completed'
            )`,
         )
         .run(threadId);
@@ -18445,7 +18512,10 @@ export class EventStore extends SessionListingReader {
         .prepare(
           `DELETE FROM orchestration_message_search_projection_v3
            WHERE event_id IN (
-             SELECT id FROM orchestration_events WHERE thread_id = ?
+             SELECT id FROM orchestration_events WHERE thread_id = ?1
+             UNION ALL
+             SELECT id || '#earlier' FROM orchestration_events
+              WHERE thread_id = ?1 AND method = 'turn.completed'
            )`,
         )
         .run(threadId);
@@ -18590,17 +18660,48 @@ export class EventStore extends SessionListingReader {
       );
     // Deleting a conversation must delete the pasted screenshot, not merely
     // make it unreachable. Content addressing means the bytes may still belong
-    // to another thread, so only a blob with no bindings left is reclaimed —
-    // and because reads and re-attachments re-date a blob, one shared with any
-    // live thread would otherwise never age out at all.
-    for (const ref of boundRefs) {
-      const stillBound = this.db
-        .prepare(
-          'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
-        )
-        .get(ref);
-      if (!stillBound) this.attachmentBlobs.removeByRef(ref);
+    // to another thread, so only a blob nothing names any more goes.
+    if (!files.size) return;
+    try {
+      const used = this.attachmentsInUse();
+      for (const ref of files)
+        if (!used(ref)) this.attachmentBlobs.removeByRef(ref);
+    } catch (error) {
+      // The conversation is gone already; the daily check takes its files.
+      logger.warn('Files of a deleted conversation are removed later', {
+        threadId,
+        error: errorMessage(error),
+      });
     }
+  }
+
+  /**
+   * Whether a chat still uses a file: by an event, or by a message that waits
+   * to be sent. The second has no event yet, so the table does not know it.
+   */
+  private attachmentsInUse(): (ref: string) => boolean {
+    const bound = this.db.prepare(
+      'SELECT 1 FROM orchestration_attachment_refs WHERE blob_ref = ? LIMIT 1',
+    );
+    const waiting = new Set(
+      threadInboxFiles(this.threadInboxStore().listOpen()),
+    );
+    return (ref) => waiting.has(ref) || !!bound.get(ref);
+  }
+
+  private unusedAttachmentsRemovedOn?: number;
+
+  /**
+   * Once a day: the files no chat uses. A message taken back before it was
+   * sent leaves its files behind, and so does a stop between storing a file
+   * and recording its event, or between deleting a chat and deleting its files.
+   */
+  removeUnusedAttachments(now: number): void {
+    const today = Math.floor(now / 86_400_000);
+    if (this.unusedAttachmentsRemovedOn === today) return;
+    const removed = this.attachmentBlobs.removeUnused(this.attachmentsInUse());
+    this.unusedAttachmentsRemovedOn = today;
+    if (removed) logger.info('Removed files no chat uses', { removed });
   }
 
   /**
@@ -19068,15 +19169,13 @@ export class EventStore extends SessionListingReader {
     for (const projection of MESSAGE_SEARCH_PROJECTIONS) {
       if (this.backfillMessageSearchProjection(projection)) return true;
     }
-    return this.backfillMessageSearchProjection(undefined);
+    return this.backfillWholeReplies();
   }
 
   private backfillMessageSearchProjection(
-    projection: MessageSearchProjection | undefined,
+    projection: MessageSearchProjection,
   ): boolean {
-    // An existing cursor can already be past completions without outputText.
-    const backfillTable =
-      projection?.backfillTable ?? 'orchestration_message_search_acp_backfill';
+    const { backfillTable } = projection;
     const cursor = this.db
       .prepare(
         `SELECT last_global_sequence FROM ${backfillTable}
@@ -19109,13 +19208,7 @@ export class EventStore extends SessionListingReader {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const event of events) {
-        if (
-          !projection &&
-          (event.provider !== 'acp' || event.method !== 'turn.completed')
-        )
-          continue;
         const payload = parseMessageSearchEvent(event.payload);
-        if (!projection && payload?.outputText !== undefined) continue;
         if (!payload) continue;
         this.projectMessageSearchEvent(
           {
@@ -19146,6 +19239,73 @@ export class EventStore extends SessionListingReader {
       this.db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  /**
+   * Answers indexed by their closing text only: adds what the agent wrote
+   * before it. That is a second entry, because this index can find an entry to
+   * replace only by reading all of them.
+   */
+  private backfillWholeReplies(): boolean {
+    const cursor = this.db
+      .prepare(
+        `SELECT last_global_sequence AS last, target_global_sequence AS target
+           FROM orchestration_message_search_reply_backfill WHERE id = 1`,
+      )
+      .get() as { last: number; target: number };
+    if (cursor.last >= cursor.target) return false;
+    const until = Math.min(
+      cursor.last + WHOLE_REPLY_BACKFILL_WINDOW,
+      cursor.target,
+    );
+    const turns = this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, payload, created_at
+           FROM orchestration_events
+          WHERE global_sequence > ? AND global_sequence <= ?
+            AND +method = 'turn.completed' AND turn_id IS NOT NULL
+          ORDER BY global_sequence ASC`,
+      )
+      .all(cursor.last, until) as Array<{
+      id: string;
+      provider: CanonicalRuntimeEvent['provider'];
+      thread_id: string;
+      turn_id: string;
+      payload: string;
+      created_at: string;
+    }>;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const turn of turns) {
+        const payload = parseMessageSearchEvent(turn.payload);
+        if (!payload) continue;
+        const event = {
+          ...payload,
+          eventId: turn.id,
+          provider: turn.provider,
+          threadId: turn.thread_id,
+          turnId: turn.turn_id,
+          method: 'turn.completed',
+          createdAt: turn.created_at,
+        } as Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>;
+        this.projectOlderReply(event);
+      }
+      this.db
+        .prepare(
+          `UPDATE orchestration_message_search_reply_backfill
+              SET last_global_sequence = ?, updated_at = ? WHERE id = 1`,
+        )
+        .run(until, new Date().toISOString());
+      this.db.exec('COMMIT');
+      return until < cursor.target;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  olderRepliesPending(): boolean {
+    return olderRepliesPending(this.db);
   }
 
   /** Yield between fixed windows; shutdown cancels the next background step. */
@@ -19185,70 +19345,112 @@ export class EventStore extends SessionListingReader {
     });
   }
 
-  /** Write the two message kinds search is allowed to expose. */
   private projectMessageSearchEvent(
     event: CanonicalRuntimeEvent,
     projection?: MessageSearchProjection,
   ): void {
-    // The live append passes the raw event (full text); the backfill reads
-    // the stored form, whose long text is a reference to its content row.
-    const text = (value: unknown): string | undefined => {
-      if (typeof value === 'string') return value;
-      if (isRuntimeEventContentRef(value) && value.kind === 'string')
-        return this.readEventContentBody(event.threadId, value.ref)?.body;
-      return undefined;
-    };
+    const text = (value: unknown) => this.eventText(event.threadId, value);
     const prompt =
       event.method === 'turn.started' ? text(event.prompt) : undefined;
-    let reply =
+    const closing =
       event.method === 'turn.completed' ? text(event.outputText) : undefined;
-    if (
-      event.method === 'turn.completed' &&
-      event.turnId &&
-      event.outputText === undefined
-    ) {
-      const row = this.db
-        .prepare(
-          `SELECT ${ACP_TRANSCRIPT_REPLY_SQL} AS reply FROM orchestration_events e WHERE e.id = ?`,
-        )
-        .get(event.eventId) as { reply: string | null } | undefined;
-      reply = row?.reply ?? undefined;
-    }
+    const reply =
+      event.method === 'turn.completed' && event.turnId
+        ? wholeReply(
+            this.db,
+            { threadId: event.threadId, turnId: event.turnId },
+            closing,
+          ).text || closing
+        : closing;
     const entry =
       prompt !== undefined
         ? { role: 'user' as const, content: capSearchText(prompt) }
         : reply !== undefined
-          ? { role: 'assistant' as const, content: capSearchText(reply) }
+          ? {
+              role: 'assistant' as const,
+              content: capSearchText(reply),
+            }
           : undefined;
     if (!entry?.content.trim()) return;
-    const scope = this.cachedStatement(
-      `SELECT owner_user_id, tenant_id FROM orchestration_conversation_history
-         WHERE thread_id = ?`,
-    ).get(event.threadId) as
-      | { owner_user_id: string | null; tenant_id: string | null }
-      | undefined;
-    // An unbound conversation is quarantined and never becomes searchable.
-    if (!scope?.owner_user_id) return;
-    const searchableScope = {
-      ownerUserId: scope.owner_user_id,
-      tenantId: scope.tenant_id,
-    };
+    const searchableScope = this.searchableScope(event.threadId);
+    if (!searchableScope) return;
     const projections = projection ? [projection] : MESSAGE_SEARCH_PROJECTIONS;
     for (const target of projections) {
       this.projectMessageSearchEntry(event, entry, searchableScope, target);
     }
   }
 
+  /**
+   * The live append passes the raw event (full text); the backfill reads the
+   * stored form, whose long text is a reference to its content row.
+   */
+  private eventText(threadId: string, value: unknown): string | undefined {
+    if (typeof value === 'string') return value;
+    if (isRuntimeEventContentRef(value) && value.kind === 'string')
+      return this.readEventContentBody(threadId, value.ref)?.body;
+    return undefined;
+  }
+
+  /** An unbound conversation is quarantined and never becomes searchable. */
+  private searchableScope(
+    threadId: string,
+  ): { ownerUserId: string; tenantId: string | null } | undefined {
+    const scope = this.cachedStatement(
+      `SELECT owner_user_id, tenant_id FROM orchestration_conversation_history
+         WHERE thread_id = ?`,
+    ).get(threadId) as
+      | { owner_user_id: string | null; tenant_id: string | null }
+      | undefined;
+    return scope?.owner_user_id
+      ? { ownerUserId: scope.owner_user_id, tenantId: scope.tenant_id }
+      : undefined;
+  }
+
+  /** What `backfillWholeReplies` adds for one answer. */
+  private projectOlderReply(
+    event: Extract<CanonicalRuntimeEvent, { method: 'turn.completed' }>,
+  ): void {
+    const scope = event.turnId && this.searchableScope(event.threadId);
+    if (!scope) return;
+    const closing = this.eventText(event.threadId, event.outputText);
+    const { text } = wholeReply(
+      this.db,
+      { threadId: event.threadId, turnId: event.turnId as string },
+      closing,
+    );
+    const at = closing?.trim() ? text.lastIndexOf(closing.trim()) : -1;
+    const earlier =
+      at < 0
+        ? text
+        : text.slice(0, at) + text.slice(at + closing!.trim().length);
+    for (const target of MESSAGE_SEARCH_PROJECTIONS) {
+      const indexed = this.cachedStatement(
+        `SELECT 1 FROM ${target.projectionTable} WHERE event_id = ?`,
+      ).get(event.eventId);
+      const content = (indexed ? earlier : text).trim();
+      if (content)
+        this.projectMessageSearchEntry(
+          event,
+          { role: 'assistant', content },
+          scope,
+          target,
+          indexed ? `${event.eventId}#earlier` : event.eventId,
+        );
+    }
+  }
+
+  /** Write the two message kinds search is allowed to expose. */
   private projectMessageSearchEntry(
     event: CanonicalRuntimeEvent,
     entry: { role: 'user' | 'assistant'; content: string },
     scope: { ownerUserId: string; tenantId: string | null },
     projection: MessageSearchProjection,
+    ledgerId = event.eventId,
   ): void {
     const projected = this.cachedStatement(
       `INSERT OR IGNORE INTO ${projection.projectionTable}
           (event_id) VALUES (?)`,
-    ).run(event.eventId) as { changes: number };
+    ).run(ledgerId) as { changes: number };
     if (projected.changes === 0) return;
     if (projection.cjkAware) {
       this.db

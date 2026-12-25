@@ -1,0 +1,11 @@
+{
+  "revision": "8336e9e0b00d15c81ca6f36a602052e3d3e40af4",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Commit chooser entry against CommitChooser.tsx and commit-choices.ts: a file left out keeps its staged state and stays unticked until the page is reloaded.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the paragraph on committing from Changes against CommitChooser.tsx and commit-choices.ts, including that an unticked file stays unticked until a reload.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped copy was regenerated for one sentence in the getting started guide. Topics and tool behaviour are unchanged.","inputs":["docs/reference/station-docs.md"]}
+  ]
+}

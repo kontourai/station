@@ -1034,6 +1034,18 @@ export interface ConnectionConfig {
 }
 
 /**
+ * Whether the only thing against this connection is a sign-in its engine
+ * refused. That is what is known of the last try: the person may have signed
+ * in anywhere since, and only another message can tell. So it is shown, and
+ * nothing that sends a message may stop at it.
+ */
+export function connectionMayTryAgain(
+  connection: Pick<ConnectionConfig, 'config' | 'enabled'>,
+): boolean {
+  return connection.enabled && connection.config.signInRefused === true;
+}
+
+/**
  * Names what blocks a connection that is not ready: each missing or errored
  * required prerequisite with its first fix step and command. Only the
  * prerequisite's name, id and catalog install guide are used. Readiness

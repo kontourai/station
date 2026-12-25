@@ -8,6 +8,7 @@ import {
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
 } from '../../utils/modelCapabilities';
+import { nameOneModel } from '../../utils/modelNames';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 
 export interface ConversationOpenRevalidatorProps {
@@ -21,6 +22,8 @@ export interface ConversationOpenRevalidatorProps {
   modelsStale?: boolean;
   /** A read that would confirm it is under way. */
   modelsChecking?: boolean;
+  /** The list can show that a model is offered, never that it is gone. */
+  modelsPartial?: boolean;
   canModelSelect?: boolean;
   catalogProvider?: string;
   catalogConnectionId?: string;
@@ -59,6 +62,7 @@ export function ConversationOpenRevalidator({
   modelsLoading,
   modelsStale,
   modelsChecking,
+  modelsPartial,
   canModelSelect,
   catalogProvider,
   catalogConnectionId,
@@ -217,7 +221,15 @@ export function ConversationOpenRevalidator({
     if (awaitingCatalog && held) return;
     const models =
       !modelsStale && canModelSelect
-        ? (availableModels ?? []).filter((model) => model.available !== false)
+        ? (availableModels ?? []).filter(
+            (model) =>
+              model.available !== false &&
+              // Station adds the chat's last model to the list. That is not
+              // the engine offering it, unless the Session is running it.
+              (!model.unlisted ||
+                (resolution.status === 'resolved' &&
+                  model.id === resolution.execution?.model)),
+          )
         : [];
     const native =
       resolution.status === 'resolved' &&
@@ -239,11 +251,28 @@ export function ConversationOpenRevalidator({
     );
     const selected = matches.length === 1 ? matches[0] : undefined;
     // Offered by two connections is not unavailable either: which one is
-    // meant is unknown, and the send says so.
+    // meant is unknown, and the send says so. Nor is a model the list has
+    // under its other name ("opus" for "claude-opus-5-6").
+    const chosen = previous?.requestedModel;
+    const offeredByAnotherName =
+      !selected &&
+      Boolean(chosen) &&
+      models.some((model) =>
+        // What a short name stands for today, when the engine says.
+        (model.resolvedModel
+          ? [model.resolvedModel]
+          : [model.id, model.originalId]
+        ).some((name) => name && nameOneModel(chosen as string, name)),
+      );
     const unconfirmedChoice =
       savedChoice &&
       !awaitingCatalog &&
-      Boolean(modelsStale || matches.length > 1);
+      Boolean(
+        modelsStale ||
+          matches.length > 1 ||
+          offeredByAnotherName ||
+          (modelsPartial && !selected),
+      );
     const modelProvider =
       native && selected?.providerId
         ? allowedModelConnections.find(
@@ -312,6 +341,7 @@ export function ConversationOpenRevalidator({
     modelsLoading,
     modelsStale,
     modelsChecking,
+    modelsPartial,
     canModelSelect,
     catalogProvider,
     catalogConnectionId,

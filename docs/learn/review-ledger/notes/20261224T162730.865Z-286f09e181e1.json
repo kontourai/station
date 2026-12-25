@@ -1,0 +1,7 @@
+{
+  "revision": "454dc51e5dfd4ab8e72037e284ca299d0a4b5fea",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"The gate's test expects eight folders and eight named files after the context pages went; the described checks are unchanged.","inputs":["docs/guides/documentation.md","scripts/__tests__/docs-reference-gate.test.ts"]}
+  ]
+}

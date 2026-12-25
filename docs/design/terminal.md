@@ -755,9 +755,9 @@ can never act on a session it was not granted.
 Restart and cwd changes are explicit operations. They end the shell and open
 a new journal segment; earlier segments stay readable.
 
-Deleting a Project ends its running sessions in every binding (#3994); their
-records and history stay until retention expires them, and they are never
-restored. In a dock region, a related terminal pane renders only under the
+Deleting a Project ends its running sessions in every binding (#3994), then
+deletes their records and history. A session that will not end keeps its own
+until a later attempt. In a dock region, a related terminal pane renders only under the
 dock's own Project, so the region already holds a deleted Project's pane
 back; the pane also resolves its Project by id and shows "That Project is
 gone" rather than attaching. The
@@ -918,7 +918,11 @@ documentation. The WebAssembly is built from a pinned Ghostty revision by a
 reproducible Zig script, committed as a vendored asset with Ghostty's MIT
 license, and its revision is checked by a test. The engine loads only that
 vendored file, and only when its bytes match the SHA-256 recorded beside it;
-no SDK option names a different module. The adapter owns:
+no SDK option names a different module. The digest uses WebCrypto where the
+page has it and the adapter's own SHA-256 where it does not: a page served
+over plain HTTP from a network address is not a secure context and has no
+`crypto.subtle`, and before 2026-12-18 every terminal there failed to start
+with "Cannot read properties of undefined (reading 'digest')". The adapter owns:
 
 - A per-terminal handle over the C ABI and a render snapshot of rows and
   styles.

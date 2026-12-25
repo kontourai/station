@@ -171,6 +171,10 @@ export const TURN_INTERRUPTED_CONTINUE_PROMPT =
 export const TURN_ENGINE_ENDED_CONTINUE_PROMPT =
   "Your engine process ended while your last turn was starting, so that turn may not have run, or may have run only in part. Before you continue, check what already happened: run `git status` and `git log` in the working directory, check the state of the Task's pull request and issue if this work has them, and look for background processes you started. Do not repeat a push, a pull request, a comment or any other action outside this working directory until you have confirmed it did not already happen. Then continue from where you stopped.";
 
+/** The Continue prompt after a login that expired in the middle of a turn. */
+export const SIGNED_IN_AGAIN_CONTINUE_PROMPT =
+  'Your sign-in expired in the middle of your last turn, and it works again now. Before you continue, check what that turn already did: run `git status` and `git log` in the working directory, and look for a push, a pull request, a comment or any other action outside it, so that nothing is done twice. Then continue from where you stopped.';
+
 /**
  * The Continue prompt for an interruption notice, chosen by the notice's
  * reason (the text after `[SYSTEM_EVENT] [TURN_INTERRUPTED]`): an exact
@@ -200,6 +204,44 @@ export const FORCED_STOP_REASON =
   'Stopped after the cooperative cancel budget expired.';
 export const STALL_FORCED_STOP_REASON =
   'Stopped after the turn-stall window elapsed with no observed progress, then the cooperative cancel budget expired.';
+
+/** What a stopped turn says when there is nothing more to tell. */
+export const TURN_CANCELED_LABEL = 'Canceled';
+
+/** A stop with no reason worth showing: the person's own Stop. */
+const PLAIN_STOP_REASONS = new Set([
+  'interrupted',
+  'stopped',
+  'cancelled',
+  'canceled',
+]);
+
+/** Short lines for the stop reasons engines and Station write as tokens. */
+const STOP_REASON_LINES: ReadonlyMap<string, string> = new Map([
+  ['engine-restarted', 'The agent restarted'],
+  ['engine-ended-before-start', 'The agent exited before starting'],
+  ['superseded', 'Replaced by a newer message'],
+  [TURN_INTERRUPTED_MESSAGE, 'Station restarted mid-turn'],
+]);
+
+/**
+ * Why a turn stopped, for a person to read, or undefined for the person's own
+ * Stop. Station's record of who stopped it wins (`by`), then, for a forced Stop
+ * from before that record existed, the reason it wrote. Otherwise the engine's
+ * reason: a known token as a short line, anything else as written.
+ */
+export function stoppedTurnReason(
+  recorded: string | undefined,
+  by: 'person' | 'stall' | 'restart' | undefined,
+): string | undefined {
+  const reason = abortReasonForDisplay(recorded?.trim());
+  if (by === 'person' || (!by && reason === FORCED_STOP_REASON)) return;
+  if (by === 'stall' || (!by && reason === STALL_FORCED_STOP_REASON))
+    return 'No progress for too long';
+  if (by === 'restart') return 'Station restarted mid-turn';
+  if (!reason || PLAIN_STOP_REASONS.has(reason)) return;
+  return STOP_REASON_LINES.get(reason) ?? reason;
+}
 
 /**
  * Canonical observed assistant identity for an event-backed turn. The same
@@ -525,7 +567,13 @@ function createRuntimeMessageProjection(
   // sessions, whose request ids are only unique per session).
   const openApprovalParts = new Map<
     string,
-    { part: MessagePart; subagent: boolean; nonblocking?: true }
+    {
+      part: MessagePart;
+      subagent: boolean;
+      nonblocking?: true;
+      /** The turn that asked: the one named, else the one then open. */
+      turnKey: string | undefined;
+    }
   >();
   // #2316: the session whose `tool.started` created each tool part. Call ids
   // are only unique per session, and a lineage window folds several, so an
@@ -585,6 +633,7 @@ function createRuntimeMessageProjection(
     openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
       part: target,
       subagent: isSubagentApprovalRequest(ev.payload),
+      turnKey: turnKey(ev.threadId, ev.turnId ?? turnIdentity),
     });
   };
   const approvalKey = (threadId: string, requestId: string) =>
@@ -874,7 +923,7 @@ function createRuntimeMessageProjection(
 
   /** station#3415: markers that arrived during the open turn. */
   let heldMarkers: Array<{
-    ev: { eventId?: string; createdAt?: string };
+    ev: { eventId?: string; createdAt?: string; method?: string };
     text: { betweenTurns: string; duringTurn: string };
     extra?: Pick<MessagePart, 'modelReroute'>;
   }> = [];
@@ -1091,7 +1140,7 @@ function createRuntimeMessageProjection(
     }
   };
   const holdOrPushMarker = (
-    ev: { eventId?: string; createdAt?: string },
+    ev: { eventId?: string; createdAt?: string; method?: string },
     text: { betweenTurns: string; duringTurn: string },
     extra?: Pick<MessagePart, 'modelReroute'>,
   ) => {
@@ -1106,12 +1155,10 @@ function createRuntimeMessageProjection(
    * session and turn.
    */
   const stopInitiators = new Map<string, 'user' | 'stall'>();
-  if (options.markEndedTurns) {
-    for (const ev of events) {
-      if (ev.method !== 'session.stop-settled' || !ev.initiatedBy) continue;
-      const key = turnKey(ev.threadId, ev.turnId);
-      if (key) stopInitiators.set(key, ev.initiatedBy);
-    }
+  for (const ev of events) {
+    if (ev.method !== 'session.stop-settled' || !ev.initiatedBy) continue;
+    const key = turnKey(ev.threadId, ev.turnId);
+    if (key) stopInitiators.set(key, ev.initiatedBy);
   }
 
   const recordStandingCompletion = (
@@ -1200,6 +1247,19 @@ function createRuntimeMessageProjection(
         waitingClaudeTurn = undefined;
       }
     }
+    // Adapters can report the end of an EARLIER turn, or of a send that never
+    // started, while the next turn streams. The open turn keeps its buffers,
+    // identity and requests. A terminal that names no turn still ends it.
+    const endedKey =
+      ev.method === 'turn.completed' ||
+      ev.method === 'turn.aborted' ||
+      (ev.method === 'runtime.error' && !isDeferredRetriableTurnError(ev))
+        ? turnKey(ev.threadId, ev.turnId)
+        : undefined;
+    const endsAnotherTurn =
+      endedKey !== undefined &&
+      turnIdentity !== undefined &&
+      endedKey !== turnKey(turnSessionId, turnIdentity);
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||
@@ -1209,6 +1269,7 @@ function createRuntimeMessageProjection(
         const owner =
           open.part.approvalThreadId ?? open.part.inputRequestRecord?.threadId;
         if (owner !== ev.threadId) continue;
+        if (endsAnotherTurn && open.turnKey !== endedKey) continue;
         if (!approvalRetiredBy(ev.method, open.subagent)) continue;
         // The pending-requests strip's rule (`pendingRequestRows.ts`): an
         // asynchronous question outlives the end of its turn.
@@ -1216,6 +1277,24 @@ function createRuntimeMessageProjection(
         retireApprovalCard(open.part, ev.createdAt);
         openApprovalParts.delete(key);
       }
+    }
+    if (endsAnotherTurn) {
+      if (ev.method === 'turn.aborted' && !standingUnresolved)
+        revokedAnswerTurns.add(endedKey);
+      if (ev.method === 'runtime.error') {
+        // After the open turn, never inside either answer, and said once.
+        const text = `Another turn failed: ${ev.message}`;
+        const ownRow =
+          messages[assistantMessageIndexByTurn.get(endedKey) ?? -1];
+        if (
+          !ownRow?.parts.some(
+            (part) => part.runtimeError && part.text?.includes(ev.message),
+          ) &&
+          !heldMarkers.some((held) => held.text.duringTurn === text)
+        )
+          holdOrPushMarker(ev, { betweenTurns: text, duringTurn: text });
+      }
+      return;
     }
     switch (ev.method) {
       case 'turn.started': {
@@ -1852,6 +1931,7 @@ function createRuntimeMessageProjection(
             part,
             subagent: isSubagentApprovalRequest(ev.payload),
             ...(ev.blocking === false ? { nonblocking: true as const } : {}),
+            turnKey: turnKey(ev.threadId, ev.turnId ?? turnIdentity),
           });
           return part;
         };
@@ -1988,6 +2068,14 @@ function createRuntimeMessageProjection(
         turnAnswerEligible = false;
         stamp(ev.createdAt);
         flushText();
+        const initiator = stopInitiators.get(
+          turnKey(ev.threadId, ev.turnId) ?? '',
+        );
+        const by = ev.recoveryTerminal
+          ? 'restart'
+          : initiator === 'user'
+            ? 'person'
+            : initiator;
         if (
           ev.reason &&
           !ev.recoveryTerminal &&
@@ -1995,19 +2083,9 @@ function createRuntimeMessageProjection(
         )
           parts.push({
             type: 'text',
-            text: `_${abortReasonForDisplay(ev.reason)}_`,
+            text: `_${stoppedTurnReason(ev.reason, by) ?? TURN_CANCELED_LABEL}_`,
           });
-        const initiator = stopInitiators.get(
-          turnKey(ev.threadId, ev.turnId) ?? '',
-        );
-        emitAssistantTurn(true, 'aborted', {
-          reason: ev.reason,
-          by: ev.recoveryTerminal
-            ? 'restart'
-            : initiator === 'user'
-              ? 'person'
-              : initiator,
-        });
+        emitAssistantTurn(true, 'aborted', { reason: ev.reason, by });
         break;
       }
       case 'turn.completed': {
@@ -2271,7 +2349,11 @@ function createRuntimeMessageProjection(
           }
         }
       }
-      emitAssistantTurn(openTurnSessionExited);
+      // Another turn's failure is news now, not when the open one ends.
+      emitAssistantTurn(
+        openTurnSessionExited ||
+          heldMarkers.some((held) => held.ev.method === 'runtime.error'),
+      );
     }
     return messages.map((projected) => {
       const message =

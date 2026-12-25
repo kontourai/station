@@ -1,0 +1,79 @@
+{
+  "revision": "5a507951775c82eb5dcf88eac16a73cee993214b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added the revision and expectedRevision paragraph to Skill package write refusals, from skills.ts and skill-service.ts.","inputs":["docs/reference/api.md","packages/contracts/src/catalog.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Added what happens when the same skill is saved elsewhere during an edit, from SkillsView.tsx, and tried it on a built Station.","inputs":["docs/user/skills.md","src-server/routes/agents/skills.ts","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds one refusal code constant. The types and fields the pages describe are unchanged.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Adds one refusal code constant. The types and fields the pages describe are unchanged.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds one refusal code constant. The types and fields the pages describe are unchanged.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds one refusal code constant. The types and fields the pages describe are unchanged.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Adds one refusal code constant. The types and fields the pages describe are unchanged.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The local Skill update type accepts an optional expectedRevision. The functions the pages list are unchanged.","inputs":["packages/sdk/src/client/skills.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"docs/user/skills.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The detail read returns a revision and the update accepts expectedRevision. Documented in the API reference. Line numbers in agent-smoke-confidence were already out of date before this change.","inputs":["src-server/routes/agents/skills.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"The Skill update schema accepts an optional expectedRevision. The word rules the pages describe are unchanged.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The Skill update schema accepts an optional expectedRevision. The word rules the pages describe are unchanged.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Skill update schema accepts an optional expectedRevision. The word rules the pages describe are unchanged.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"A local Skill save may name the version it was made from and is refused when a newer one is stored. Documented in the API reference; ownership, discovery and install behavior on the other pages is unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Adds cases for a Skill saved elsewhere. The cases the page cites are unchanged.","inputs":["src-ui/src/__tests__/SkillsView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The editor keeps unsaved text when the Skill is saved elsewhere and offers both versions. Editing, ownership and command behavior on the pages is unchanged.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"The editor keeps unsaved text when the Skill is saved elsewhere and offers both versions. Editing, ownership and command behavior on the pages is unchanged.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only a paragraph on Skill saves was added. The citing pages link to other parts of it.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only a paragraph on Skill saves was added. The citing pages link to other parts of it.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only a paragraph on Skill saves was added. The citing pages link to other parts of it.","inputs":["docs/reference/api.md"]}
+  ]
+}

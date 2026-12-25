@@ -115,7 +115,7 @@ import {
 import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
-import { ModelChangeMarker } from './TranscriptChangeMarker';
+import { AnsweredByMarker, ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
 import { renderTranscriptToolCall } from './TranscriptToolCall';
 import {
@@ -148,6 +148,7 @@ import { useTranscriptLayoutTrace } from './transcriptLayoutTracer';
 import {
   projectTranscriptMessages,
   type TranscriptRow,
+  turnRowPart,
 } from './transcriptProjection';
 import { indexTranscriptRows } from './transcriptRowIndex';
 import {
@@ -3069,7 +3070,8 @@ function ChatMessageListComponent({
     const upstreamId = (msg as ChatMessage & { id?: string }).id;
     if (upstreamId) return `${originSessionId}:id:${upstreamId}`;
     if (msg.traceId) return `${originSessionId}:trace:${msg.traceId}`;
-    if (msg.turnId) return `${originSessionId}:turn:${msg.turnId}:${msg.role}`;
+    if (msg.turnId)
+      return `${originSessionId}:turn:${msg.turnId}:${turnRowPart(msg)}`;
     return `${originSessionId}:message:${msg.timestamp ?? 'untimed'}:${msg.role}:${msg.content}`;
   };
 
@@ -3222,7 +3224,7 @@ function ChatMessageListComponent({
         </div>
       );
     const messageId = (row.message as ChatMessage & { id?: string }).id;
-    const modelChange = changeFacts.get(row.index)?.modelChange;
+    const { modelChange, answeredBy } = changeFacts.get(row.index) ?? {};
     const article = (
       <article
         className="chat-message-anchor"
@@ -3263,11 +3265,15 @@ function ChatMessageListComponent({
         </TranscriptRowContent>
       </article>
     );
-    // The model change is its own item before the answer it explains, read
-    // once and never as part of that answer.
-    return modelChange ? (
+    // What happened to the model is its own item before the answer it
+    // explains, read once and never as part of that answer.
+    return answeredBy || modelChange ? (
       <>
-        <ModelChangeMarker change={modelChange} />
+        {answeredBy ? (
+          <AnsweredByMarker change={answeredBy} />
+        ) : modelChange ? (
+          <ModelChangeMarker change={modelChange} />
+        ) : null}
         {article}
       </>
     ) : (

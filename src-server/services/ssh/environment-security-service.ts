@@ -61,6 +61,7 @@ import {
   readEnvironmentSecurityRecord,
   readExistingEnvironmentSecurityRecord,
 } from '@kontourai/station-shared/environment-security-record';
+import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import {
   isDeviceAccessManagementLeaf,
   isPairingApprovalLeaf,
@@ -82,6 +83,10 @@ import { sleep } from '../../utils/sleep.js';
 import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import { StationGroupsService } from '../access/station-groups-service.js';
 import { DevicePairingService } from './device-pairing-service.js';
+import {
+  identityToRestore,
+  readCurrentRecord,
+} from './environment-record-reads.js';
 
 const SECURITY_DIRECTORY = 'security';
 const RECORD_FILE = 'environment.json';
@@ -180,6 +185,13 @@ function createRecord(
     credential: randomBytes(32).toString('base64url'),
   };
 }
+
+/**
+ * The locks this process holds or asks for now. A lock that names our pid but
+ * is not among them was left by a former process with the same number, which in
+ * a container is every process before this one.
+ */
+const ownLockNonces = new Set<string>();
 
 function defaultIsProcessAlive(pid: number): boolean {
   try {
@@ -347,7 +359,9 @@ export class EnvironmentSecurityService {
     await this.#ensureSecurityDirectory();
     const record = await this.#withExclusiveLock(async () => {
       const recordExists = existsSync(this.#recordPath);
-      const current = recordExists ? this.#readRecord() : createRecord();
+      const current = recordExists
+        ? this.#readRecord()
+        : createRecord(identityToRestore(this.#homeDir));
       if (!recordExists) {
         this.#writeRecordAtomically(current);
       }
@@ -872,7 +886,7 @@ export class EnvironmentSecurityService {
     peerChatEnabled = false,
     sharedProjectRooms = false,
   ): Promise<PublicStationHandshake> {
-    const { environmentId } = await this.initialize();
+    const { environmentId } = await this.#currentRecord();
     return {
       schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
       environmentId,
@@ -900,7 +914,7 @@ export class EnvironmentSecurityService {
   }
 
   async createPublicProof(nonce: string): Promise<PublicStationProofResponse> {
-    const { environmentId, credential } = await this.initialize();
+    const { environmentId, credential } = await this.#currentRecord();
     const signature = createHmac('sha256', Buffer.from(credential, 'base64url'))
       .update(buildStationProofMessage(environmentId, nonce))
       .digest('base64url');
@@ -944,8 +958,20 @@ export class EnvironmentSecurityService {
   }
 
   async #withExclusiveLock<T>(operation: () => Promise<T>): Promise<T> {
-    const deadline = this.#now() + this.#lockTimeoutMs;
     const nonce = randomUUID();
+    ownLockNonces.add(nonce);
+    try {
+      return await this.#withLockNonce(nonce, operation);
+    } finally {
+      ownLockNonces.delete(nonce);
+    }
+  }
+
+  async #withLockNonce<T>(
+    nonce: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const deadline = this.#now() + this.#lockTimeoutMs;
     const lock: EnvironmentSecurityLockRecord = {
       pid: process.pid,
       nonce,
@@ -1138,11 +1164,14 @@ export class EnvironmentSecurityService {
     if (recordAge < this.#staleLockAgeMs || fileAge < this.#staleLockAgeMs) {
       return;
     }
-    // Host mismatch and a live PID are both ambiguous (including PID reuse),
-    // so they are deliberately never stolen.
+    // Host mismatch and another live PID are both ambiguous (including PID
+    // reuse), so they are deliberately never stolen. Our own PID is not: this
+    // process knows its locks.
     if (
       lock.record.host !== this.#hostIdentity ||
-      this.#isProcessAlive(lock.record.pid)
+      (lock.record.pid === process.pid
+        ? ownLockNonces.has(lock.record.nonce)
+        : this.#isProcessAlive(lock.record.pid))
     ) {
       return;
     }
@@ -1199,6 +1228,15 @@ export class EnvironmentSecurityService {
     }
   }
 
+  /** For requests: `initialize()` creates the record once, under the lock. */
+  async #currentRecord(): Promise<EnvironmentSecurityRecord> {
+    if (!this.#devicePairingService) return this.initialize();
+    return readCurrentRecord(() => {
+      this.#assertExistingSecurityDirectory();
+      return this.#readRecord();
+    });
+  }
+
   #readRecord(recordPath = this.#recordPath): EnvironmentSecurityRecord {
     return readEnvironmentSecurityRecord(recordPath);
   }
@@ -1222,7 +1260,7 @@ export class EnvironmentSecurityService {
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;
-      renameSync(temporaryPath, this.#recordPath);
+      renameFileSyncRetrying(temporaryPath, this.#recordPath);
       if (process.platform !== 'win32') {
         const directoryDescriptor = openSync(
           this.#securityDir,

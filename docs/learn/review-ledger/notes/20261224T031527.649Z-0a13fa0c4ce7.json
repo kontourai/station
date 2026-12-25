@@ -1,0 +1,7 @@
+{
+  "revision": "6847a412ba54c9b1bd1aefd5324fadd208e5e917",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Removed rules in control-surfaces.css whose class names no component renders. Searched this page and the code for them: neither names one.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

@@ -730,6 +730,35 @@ describe('resolveExecutionTarget', () => {
     expect(getConnection).not.toHaveBeenCalled();
   });
 
+  test('an engine that refused its sign-in may be tried again', async () => {
+    const refused = (config: Record<string, unknown>) =>
+      resolveExecutionTarget(
+        {
+          environment: { kind: 'current' },
+          agent: agentId('codex'),
+        },
+        dependencies({
+          getAgent: async () => ({
+            slug: 'codex',
+            available: true,
+            execution: {
+              agentConnectionId: engineConnectionId('codex'),
+              modelId: 'codex-model',
+            },
+          }),
+          getConnection: async () => ({
+            ...connection('codex'),
+            status: 'missing_prerequisites',
+            config: { ...connection('codex').config, ...config },
+          }),
+        }),
+      );
+    expect((await refused({ signInRefused: true })).modelId).toBe(
+      'codex-model',
+    );
+    await expect(refused({})).rejects.toThrow('is not ready for execution');
+  });
+
   // #355: each refusal names its failed predicate and a remedy instead of
   // one reasonless "not ready" for every cause.
   test.each<{

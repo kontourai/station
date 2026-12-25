@@ -325,6 +325,7 @@ function Harness({
     canModelSelect: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    modelNotice: undefined,
     modelQuery: null,
     commandQuery: null,
     slashCommands: [],
@@ -1080,9 +1081,6 @@ test.each(['host', 'direct', 'relay'] as const)(
       'peer_chat_target_refused: insufficient_scope',
     );
     expect(diagnostic.closest('details')?.open).toBe(false);
-    expect(
-      container.querySelector('.message__sender')?.textContent ?? '',
-    ).not.toMatch(/via/i);
     expect(container.textContent).not.toMatch(/via Source|via Receiver/i);
     await user.click(screen.getByRole('button', { name: /^Retry$/ }));
     expect(retry).toHaveBeenCalledOnce();

@@ -1,0 +1,7 @@
+{
+  "revision": "a1c28ac660e0da6c112eae210a84dc2334e5da55",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Read what the page says about list rows. The row's stylesheet now gives every chosen chat the same tint and keeps a title's lines beside its selection box; no transition, animation or timing changed.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css"]}
+  ]
+}

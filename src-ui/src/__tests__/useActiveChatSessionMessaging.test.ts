@@ -2626,7 +2626,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
 
   // The server wraps every failed engine start in SESSION_START_INDETERMINATE.
   // The engine's own failure must still be translated (an expired login
-  // stays "needs to be signed in"), but the notice must not offer a blind
+  // stays "sign-in has expired"), but the notice must not offer a blind
   // Retry: the start may have created the session, and Codex then refuses a
   // resend with "thread … already has an active writer".
   it.each([
@@ -2636,7 +2636,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     ],
     [
       'OAuth session expired and could not be refreshed',
-      /^\*\*This engine needs to be signed in\*\*/,
+      /^\*\*This engine’s sign-in has expired\*\*/,
     ],
   ])(
     'an indeterminate start (%s) keeps its cause, restores the draft, and withholds Retry',
@@ -2991,6 +2991,34 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(chat?.attachments).toEqual([]);
     expect(chat?.attachmentStages).toEqual([]);
     expect(chat?.input).toBe('look');
+  });
+
+  it('a full disk is named by its computer, and the text can go without the file', async () => {
+    activeChatsStore.updateChat(sessionId, {
+      attachments: [stagedAttachment],
+      attachmentStages: [stagedSnapshot],
+    });
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      Object.assign(
+        new Error(
+          "The computer Station runs on is almost full, so the file wasn't added. Free up some space and add it again.",
+        ),
+        { code: 'attachment_disk_low', status: 400 },
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'grok-build', undefined, 'look', [
+        stagedAttachment,
+      ]);
+    });
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    const notice = chat?.ephemeralMessages?.at(-1);
+    expect(notice?.content).toContain('**Not enough free space**');
+    expect(notice?.content).toContain('is almost full');
+    expect(notice?.action?.label).toBe('Remove attachments');
+    expect(chat?.input).toBe('look');
+    expect(chat?.attachments).toEqual([stagedAttachment]);
   });
 
   // #3290: Station could not apply its approval mode to OpenCode. Sending
