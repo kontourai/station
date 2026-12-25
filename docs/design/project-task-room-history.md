@@ -153,8 +153,10 @@ receipt/checkpoint/envelope at the clamped sequence. No cursor or checkpoint may
 claim an anchor beyond its own watermark.
 
 SQLite `data_version` is a wake hint for the room SSE adapter only while it has
-subscribers. The adapter re-reads the bounded document projection and
-reauthorizes before delivery; SQLite notifications are never treated as replay
+subscribers. The hint also comes for writes that have nothing to do with the
+Task, so the adapter first compares small marks of the Task and its rooms. Only
+when one of them moved does it re-read the bounded document projection, and it
+reauthorizes before delivery. SQLite notifications are never treated as replay
 truth or as permission to disclose stored content.
 
 The attached-session follower uses yielding EventStore writes for envelopes,
