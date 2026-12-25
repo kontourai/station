@@ -159,12 +159,9 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
     },
   );
 
-  test.each([
-    { width: 390, inline: false },
-    { width: 1440, inline: true },
-  ])(
-    'a part that shows nothing keeps no gap at $width px',
-    async ({ width, inline }) => {
+  test.each([390, 1440])(
+    'an empty button place keeps no gap, and a row that opens shows its arrow beside the text at %ipx',
+    async (width) => {
       const { container, unmount } = render(
         <>
           <div className="page__header">
@@ -196,15 +193,18 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
           const content = box('.page-row__content');
           return {
             header: box('.page__header').height - box('.page__title').height,
-            aside: box('.page-row__aside').width,
+            arrow: box('.page-row__chevron'),
+            content,
+            row,
             above: content.top - row.top,
             below: row.bottom - content.bottom,
           };
         });
         expect(measured.header).toBeCloseTo(0, 0);
-        // A computer shows the arrow; a phone taps the whole row.
-        expect(measured.aside > 0).toBe(inline);
-        if (!inline) expect(measured.below).toBeCloseTo(measured.above, 0);
+        expect(measured.below).toBeCloseTo(measured.above, 0);
+        expect(measured.arrow.width).toBeGreaterThan(0);
+        expect(measured.arrow.left).toBeGreaterThan(measured.content.right - 1);
+        expect(measured.arrow.right).toBeCloseTo(measured.row.right, 0);
       } finally {
         await page.close();
       }

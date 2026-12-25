@@ -490,11 +490,15 @@
     flex-direction: column;
   }
 
-  /* A phone taps the whole row and draws no chevron. An aside with nothing
-     else in it goes too, or its gap would stay under the text. */
-  .page-row__chevron,
-  .page-row__aside:not(:has(> :not(.page-row__chevron))) {
-    display: none;
+  /* A row that opens something shows its arrow beside the text, as on a
+     computer. A row with a control of its own stacks it below. */
+  .page-row--linked:has(> .page-row__aside > .page-row__chevron) {
+    align-items: center;
+    flex-direction: row;
+  }
+  .page-row__aside:has(> .page-row__chevron) {
+    width: auto;
+    margin-inline-start: auto;
   }
 
   .page-section__actions > button:not([role="switch"]),

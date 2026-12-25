@@ -9,18 +9,21 @@ interface SectionCrumbs {
    * list itself.
    */
   item?: { label: string; view?: NavigationView };
-  /** A page under the item that has a name of its own ("Add engine"). */
-  leaf?: string;
+  /**
+   * The page stands under the last crumb and has a name of its own ("Add an
+   * engine", an agent's name): the bar ends with what its heading says.
+   */
+  under?: boolean;
 }
 
 /** The root view a section crumb links "up" to (sub-views climb to their family). */
 function sectionRootView(view: NavigationView): NavigationView {
   const t = view.type;
-  if (t.startsWith('agent')) return { type: 'agents' };
   if (t === 'connections-computers') return view;
   if (t === 'station') return { type: 'station', section: 'overview' };
   if (t === 'automation') return { type: 'schedule' };
-  if (t.startsWith('connections')) return { type: 'customize' };
+  if (t === 'guidance' || t.startsWith('agent') || t.startsWith('connections'))
+    return { type: 'customize' };
   if (t === 'registry')
     return view.tab === 'skills' || view.tab === 'integrations'
       ? { type: 'customize' }
@@ -34,29 +37,36 @@ function sectionRootView(view: NavigationView): NavigationView {
  */
 function customizeItem(
   view: NavigationView,
-): Pick<SectionCrumbs, 'item' | 'leaf'> {
+): Pick<SectionCrumbs, 'item' | 'under'> {
   switch (view.type) {
+    case 'agents':
+      return { item: { label: 'Agents' } };
+    case 'agent-new':
+    case 'agent-edit':
+      return {
+        item: { label: 'Agents', view: { type: 'agents' } },
+        under: true,
+      };
+    case 'guidance':
+      return view.selectedId
+        ? { item: { label: 'Skills', view: { type: 'guidance' } }, under: true }
+        : { item: { label: 'Skills' } };
+    case 'registry':
+      return view.tab === 'skills'
+        ? { item: { label: 'Skills', view: { type: 'guidance' } }, under: true }
+        : view.tab === 'integrations'
+          ? {
+              item: { label: 'Tools', view: { type: 'connections-tools' } },
+              under: true,
+            }
+          : {};
     case 'connections-engines':
       return { item: { label: 'Engines' } };
     case 'connections-engine-edit':
-      return view.id === 'new'
-        ? {
-            item: {
-              label: 'Engines',
-              view: { type: 'connections-engines' },
-            },
-            leaf: 'Add an engine',
-          }
-        : {
-            item: {
-              label: 'Engines',
-              view: { type: 'connections-engines' },
-            },
-          };
     case 'connections-engine-new':
       return {
         item: { label: 'Engines', view: { type: 'connections-engines' } },
-        leaf: 'Add an engine',
+        under: true,
       };
     case 'connections-models':
       return { item: { label: 'Providers' } };
@@ -64,15 +74,22 @@ function customizeItem(
     case 'connections-subscription':
       return {
         item: { label: 'Providers', view: { type: 'connections-models' } },
+        under: true,
       };
     case 'connections-tools':
       return { item: { label: 'Tools' } };
     case 'connections-tool-edit':
       return {
         item: { label: 'Tools', view: { type: 'connections-tools' } },
+        under: true,
       };
     case 'connections-knowledge':
       return { item: { label: 'Knowledge' } };
+    case 'station':
+      return view.section === 'overview' ? {} : { under: true };
+    case 'automation':
+    case 'developer':
+      return { under: true };
     default:
       return {};
   }
