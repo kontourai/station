@@ -546,8 +546,8 @@ connection, so nothing goes out later by itself. One case is left: a request
 that was already handed over and arrives after that, when the person has changed
 the text meanwhile, runs beside the new one. Concurrent views compare their last saved snapshot before a
 write or removal, so a stale composer cannot overwrite newer uncertain intent.
-Explicit Discard removes only the local copy, not work
-that may already be running. Cancel keeps the saved copy.
+Discard says that a request already sent may still run: it
+removes the local copy and ends the sending, not work Station has. Cancel keeps the saved copy.
 
 Recovery partitions include the saved Station connection, API origin, current
 authorization generation, Project, Task ID and Task creation time, plus applicable

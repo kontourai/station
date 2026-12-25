@@ -66,6 +66,8 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
   status: vi.fn(),
   agent: vi.fn(),
+  /** What ends the sending that was handed over last. */
+  sendingSignal: undefined as AbortSignal | undefined,
   message: vi.fn(),
   messagePending: false,
   /** Whether another page opens without a question about unsaved text. */
@@ -145,8 +147,17 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
     mutateAsync: mocks.message,
     isPending: mocks.messagePending,
   }),
-  useSubmitTaskRoomAgentRequestMutation: () => ({
-    mutateAsync: mocks.agent,
+  useSubmitTaskRoomAgentRequestMutation: (
+    _task: unknown,
+    _created: unknown,
+    _project: unknown,
+    _scope: unknown,
+    signalOf: () => AbortSignal | undefined,
+  ) => ({
+    mutateAsync: (input: TaskRoomWorkInput) => {
+      mocks.sendingSignal = signalOf();
+      return mocks.agent(input);
+    },
     isPending: false,
   }),
   useTaskRoomAgentRequestsQuery: () => ({
@@ -1751,7 +1762,7 @@ test('confirmed discard removes reload recovery without claiming an uncertain re
     await screen.findByRole('button', { name: 'Discard saved draft' }),
   );
   expect(screen.getByRole('dialog').textContent).toContain(
-    'An unconfirmed request may still be running',
+    'A request that was already sent may still run',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   next.unmount();
@@ -2700,6 +2711,8 @@ test('coming back during the upload and waiting past the handover, Discard still
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // The page that was left had handed it over; what can still end, ends.
+  expect(mocks.sendingSignal?.aborted).toBe(true);
   const box = screen.getByRole('textbox') as HTMLTextAreaElement;
   expect(box.disabled).toBe(false);
   expect(box.value).toBe('');

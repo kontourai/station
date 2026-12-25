@@ -1746,7 +1746,7 @@ export function TaskRoomComposer({
       <ConfirmModal
         isOpen={showDiscardRecovery}
         title="Discard saved draft?"
-        message="This removes only the saved copy. An unconfirmed request may still be running."
+        message="What wasn’t sent yet is stopped. A request that was already sent may still run."
         confirmLabel="Discard"
         variant="warning"
         onConfirm={discardRecovery}
