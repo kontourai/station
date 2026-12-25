@@ -3,5 +3,5 @@
 .keep-awake-now {
   display: block;
   margin-top: var(--k-space-1);
-  color: var(--text-primary);
+  color: var(--k-text);
 }
