@@ -61,8 +61,15 @@ afterEach(() => {
   }
 });
 
+async function body(response: Response) {
+  return (await response.json()) as {
+    data: { guests: string[] | null };
+    error?: string;
+  };
+}
+
 const preview = async () =>
-  (await (await app.request('/atlas/deletion-preview')).json()).data;
+  (await body(await app.request('/atlas/deletion-preview'))).data;
 
 test('a folder that answers does not stand in the way', async () => {
   expect((await preview()).guests).toEqual([]);
@@ -88,7 +95,7 @@ test.skipIf(process.platform === 'win32')(
 
     const refused = await app.request('/atlas', { method: 'DELETE' });
     expect(refused.status).toBe(409);
-    expect((await refused.json()).error).toContain('can’t tell');
+    expect((await body(refused)).error).toContain('can’t tell');
     expect(existsSync(join(home, 'projects', 'atlas'))).toBe(true);
   },
   40_000,
