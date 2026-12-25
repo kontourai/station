@@ -27,6 +27,18 @@ const passes = (error: unknown) => {
   return typeof status !== 'number' || status >= 500;
 };
 
+/** What Station can name about a folder that gives no identity. */
+const PREPARE_REASONS = new Map([
+  ['project_folder_unreadable', "Git didn't answer for this Project's folder."],
+  [
+    'project_origin_missing',
+    "This Project's folder has several Git remotes and none is named origin. Name one of them origin, then try again.",
+  ],
+]);
+const prepareReason = (error: Error) =>
+  PREPARE_REASONS.get((error as { code?: string }).code ?? '') ??
+  errorText(error);
+
 /**
  * A Project whose folder could not be read while it was created has no
  * identity, and a repository needs one. Station makes it as soon as this form
@@ -126,8 +138,8 @@ export function ProjectRepositoryAttachment({
       {missing && prepare.failure ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t get this Project ready for a repository"
-          description={`${errorText(prepare.failure)}${passes(prepare.failure) ? ' Station keeps trying.' : ''}`}
+          title="Couldn't get this Project ready for a repository"
+          description={`${prepareReason(prepare.failure)}${passes(prepare.failure) ? ' Station keeps trying.' : ''}`}
           action={
             passes(prepare.failure) ? undefined : (
               <Button onClick={() => prepare.again()}>Try again</Button>

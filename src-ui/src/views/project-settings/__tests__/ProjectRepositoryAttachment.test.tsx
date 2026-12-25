@@ -240,7 +240,9 @@ test('a Project without an identity gets one by itself, and Station asks again w
       : new Response('{}'),
   );
   // It says why, and that nobody has to press anything.
-  await screen.findByText(/Station keeps trying\./);
+  await screen.findByText(
+    "Git didn't answer for this Project's folder. Station keeps trying.",
+  );
   expect(screen.queryByRole('button')).toBeNull();
   expect(asked).toEqual(['/api/projects/notes/identity/prepare']);
   await act(() => vi.advanceTimersByTimeAsync(5_000));
@@ -255,8 +257,6 @@ test('a Project without an identity gets one by itself, and Station asks again w
 
 test('a folder only a person can sort out says what to do and is asked again on request', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const why =
-    'This Project’s folder has several Git remotes and none is named origin. Name one of them origin, then try again.';
   let named = false;
   const { asked } = unprepared(() =>
     named
@@ -264,13 +264,15 @@ test('a folder only a person can sort out says what to do and is asked again on 
       : new Response(
           JSON.stringify({
             success: false,
-            error: why,
+            error: 'A sentence of the server, which is not what a page shows.',
             code: 'project_origin_missing',
           }),
           { status: 409, headers: { 'content-type': 'application/json' } },
         ),
   );
-  await screen.findByText(why);
+  await screen.findByText(
+    "This Project's folder has several Git remotes and none is named origin. Name one of them origin, then try again.",
+  );
   await act(() => vi.advanceTimersByTimeAsync(20_000));
   expect(asked).toHaveLength(1);
   named = true;
