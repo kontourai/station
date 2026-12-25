@@ -4,7 +4,7 @@
 /* Load the kit fonts and tokens before the shared component styles. Station
    sets the density-sensitive --k-text-sm value in tokens.css. */
 @import url("@kontourai/ui/fonts.css");
-@import url("@kontourai/ui/tokens");
+@import url("@kontourai/ui/tokens.css");
 @import url("@kontourai/ui/react/styles.css");
 @import url("./styles/control-recipes.css");
 @import url("./styles/layout-recipes.css");
@@ -1501,8 +1501,8 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
    while `resolveHomeSurface` is pending, instead of a blank flash or a
    spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
    Home): the same centered column and gutters, then the compact composer's
-   three rows at their measured heights (title and project, the input box,
-   the location line: 146/126/28px at 1440, 98/126/44px at 390), so the
+   two rows at their measured heights (title and project, then the box with
+   the location line inside it: 146/155px at 1440, 98/171px at 390), so the
    composer and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
@@ -1519,7 +1519,7 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 .home-route-skeleton__start {
   display: grid;
-  grid-template-rows: 146px 126px 28px;
+  grid-template-rows: 146px 155px;
   row-gap: var(--k-space-3);
   align-items: center;
   justify-items: center;
@@ -2420,33 +2420,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   font-weight: 600;
 }
 
-/* every keyboard-shortcut hint in this bar (dock
-   toggle, activity items, New/Open, Maximize) rendered as bare mixed glyphs
-   at the row's normal text size — one more typographic family competing
-   with the icon buttons and the project-path text. One small bordered
-   "keycap" treatment for all of them instead. */
-/* An unregistered shortcut id renders '' — a bordered empty pill on the
-   non-chat dock headers' only subtitle. No content, no box. */
-.chat-dock__subtitle:empty {
-  display: none;
-}
-
-.chat-dock__subtitle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.4em;
-  padding: 1px 5px;
-  border: 1px solid var(--border-secondary);
-  border-radius: var(--radius-sm);
-  background: var(--bg-tertiary);
-  color: var(--text-tertiary);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  font-weight: 500;
-  line-height: 1.5;
-}
-
 .chat-dock__header-actions {
   display: flex;
   align-items: center;
@@ -2454,24 +2427,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   font-size: var(--st-body);
   color: var(--text-tertiary);
   flex-shrink: 0;
-}
-
-.chat-dock__counter {
-  font-size: var(--st-body);
-}
-
-.chat-dock__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--st-body);
-  font-weight: 600;
 }
 
 /* Quiet chrome (#3239): the bar's buttons draw no
@@ -2556,412 +2511,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 .chat-dock__modal-background {
   display: contents;
-}
-
-.active-work-frame {
-  display: flex;
-  flex-direction: column;
-  width: min(320px, 34vw);
-  min-width: 240px;
-  min-height: 0;
-  overflow: auto;
-  border-right: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.active-work-frame__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.active-work-frame__header h2,
-.active-work-frame__attachments h3 {
-  margin: 2px 0 0;
-  font-size: var(--st-body);
-}
-
-/* The header's title has no eyebrow above it to leave room for. */
-.active-work-frame__header h2 {
-  margin: 0;
-}
-
-.active-work-frame__files,
-.active-work-frame__attachments ul {
-  margin: 0;
-  padding: 8px;
-  list-style: none;
-}
-
-.active-work-frame__file {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  text-align: left;
-}
-
-.active-work-frame__file span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.active-work-frame__file:hover,
-.active-work-frame__file:focus-visible {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  outline: 1px solid var(--accent-primary);
-}
-
-.active-work-frame__file:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.active-work-frame__file-status {
-  color: var(--warning-text);
-  font-weight: 700;
-}
-
-.active-work-frame__attachments p {
-  margin: 0;
-  padding: 16px;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.active-work-frame__context {
-  padding: 12px;
-  overflow: auto;
-}
-
-.active-work-frame__facts {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-}
-
-.active-work-frame__facts > div {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.active-work-frame__facts dt {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.active-work-frame__facts dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--k-text-sm);
-}
-
-.active-work-frame__attachments {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-primary);
-}
-
-.active-work-frame__attachments ul,
-.active-work-frame__attachments p {
-  padding: 8px 0;
-}
-
-.active-work-frame__attachments li {
-  padding: 4px 0;
-  overflow-wrap: anywhere;
-  font-size: var(--k-text-sm);
-}
-
-.active-work-frame__project-link {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  background: var(--bg-primary);
-  color: var(--accent-primary);
-  cursor: pointer;
-}
-
-.active-work-frame__overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-}
-
-.active-work-frame__sheet {
-  width: 100%;
-  max-height: min(72dvh, 640px);
-  /* The overlay recipe; a bottom sheet rounds only its top corners. */
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
-  background: var(--st-overlay);
-  box-shadow: var(--st-elev-2);
-}
-
-.active-work-frame__sheet .active-work-frame {
-  width: 100%;
-  min-width: 0;
-  max-height: inherit;
-  border-right: 0;
-}
-
-.command-launcher__preview h3 {
-  margin: 2px 0 0;
-  font-size: var(--st-body);
-}
-
-.command-launcher__body {
-  display: grid;
-  gap: 12px;
-}
-
-.command-launcher__body > label {
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-}
-
-.command-launcher__body > input {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-primary);
-  border-radius: 7px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font: inherit;
-}
-
-.command-launcher__suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.command-launcher__body > input:focus-visible {
-  border-color: var(--accent-primary);
-  outline: 1px solid var(--accent-primary);
-}
-
-.command-launcher__preview {
-  padding: 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-primary);
-}
-
-.command-launcher__preview dl {
-  display: grid;
-  gap: 7px;
-  margin: 10px 0 0;
-}
-
-.command-launcher__preview dl > div {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 8px;
-}
-
-.command-launcher__preview dt {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.command-launcher__preview dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--k-text-sm);
-}
-
-.delegation-launcher__hint {
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.delegation-launcher__body {
-  display: grid;
-  gap: 14px;
-}
-
-.delegation-launcher__parent {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 9px 11px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: var(--st-meta);
-}
-
-.delegation-launcher__parent strong {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.delegation-launcher__body label {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-}
-
-.delegation-launcher__body textarea,
-.delegation-launcher__body select,
-.delegation-launcher__body input {
-  width: 100%;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 9px 10px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font: inherit;
-}
-
-.delegation-launcher__body textarea {
-  min-height: 116px;
-  resize: vertical;
-}
-
-.delegation-launcher__body textarea:focus-visible,
-.delegation-launcher__body select:focus-visible,
-.delegation-launcher__body input:focus-visible,
-.delegation-launcher__body button:focus-visible {
-  border-color: var(--accent-primary);
-  outline: 1px solid var(--accent-primary);
-  outline-offset: 1px;
-}
-
-.delegation-launcher__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.delegation-launcher__routing-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 10px;
-  background: var(--bg-primary);
-}
-
-.delegation-launcher__routing-summary > div {
-  display: grid;
-  min-width: 0;
-}
-
-.delegation-launcher__routing-summary span,
-.delegation-launcher__routing-summary small {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.delegation-launcher__routing-summary strong {
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.delegation-launcher__routing {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg-primary) 72%, transparent);
-}
-
-.delegation-launcher__error {
-  margin: 0;
-  color: var(--color-error, #ef4444);
-  font-size: var(--k-text-sm);
-}
-
-.delegation-launcher__discovery-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-error, #ef4444);
-  border-radius: 8px;
-  color: var(--color-error, #ef4444);
-  font-size: var(--k-text-sm);
-}
-
-.delegation-launcher__discovery-error button {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid currentColor;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.delegation-launcher__unavailable {
-  padding: 9px 11px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.delegation-launcher__unavailable summary {
-  min-height: 24px;
-  cursor: pointer;
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.delegation-launcher__unavailable ul {
-  display: grid;
-  gap: 6px;
-  margin: 8px 0 0;
-  padding-left: 20px;
 }
 
 .tag.git-ref {
@@ -3063,10 +2612,6 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-}
-
-.chat-dock__new-label {
-  font-weight: 500;
 }
 
 .chat-dock__chevron-svg {
@@ -4251,12 +3796,6 @@ button.background-tasks-banner:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.chat-input-container {
-  padding: 20px;
-  border-top: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-}
-
 /* Composer: a session-state rail stacked above one rounded capsule that holds
    the input and its action row (owner direction, 2026-07-27).
 
@@ -4444,21 +3983,6 @@ button.background-tasks-banner:focus-visible {
 .chat-controls-row button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-
-.command-autocomplete {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 60px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  margin-bottom: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  max-height: 200px;
-  overflow-y: auto;
-  z-index: var(--layer-popover);
 }
 
 .command-name {
@@ -4649,28 +4173,6 @@ textarea.start-composer__input {
   font-size: var(--st-prose);
 }
 
-.empty-state__detail {
-  font-size: var(--st-body);
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-
-.empty-state__cta {
-  margin-top: 16px;
-  padding: 10px 20px;
-  border: 1px solid var(--accent-primary);
-  border-radius: 8px;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--st-body);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.empty-state__cta:hover {
-  opacity: 0.9;
-}
-
 /* Workspace dashboard styles are provided by plugins via their CSS bundles */
 
 /* Native menus follow the app theme, including options rendered by the OS. */
@@ -4829,69 +4331,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .empty__description {
   color: var(--text-secondary);
-}
-
-.form-group {
-  margin-bottom: 24px;
-}
-
-.form-group label,
-.form-group .form-group__label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: var(--st-prose);
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.form-group input,
-.form-group textarea,
-.form-group select {
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-hover);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: var(--st-prose);
-}
-
-.form-group input::placeholder,
-.form-group textarea::placeholder {
-  color: var(--text-subtle);
-  opacity: 1;
-}
-
-.form-group input::-webkit-input-placeholder,
-.form-group textarea::-webkit-input-placeholder {
-  color: var(--text-subtle);
-  opacity: 1;
-}
-
-.form-group input::-moz-placeholder,
-.form-group textarea::-moz-placeholder {
-  color: var(--text-subtle);
-  opacity: 1;
-}
-
-.form-group input:focus,
-.form-group textarea:focus,
-.form-group select:focus {
-  outline: none;
-  border-color: var(--accent-primary);
-}
-
-.form-group input:disabled,
-.form-group textarea:disabled,
-.form-group select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.form-group textarea {
-  resize: vertical;
-  min-height: 100px;
 }
 
 .form-help {
@@ -5481,7 +4920,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .home-route-skeleton__start {
-    grid-template-rows: 98px 126px 44px;
+    grid-template-rows: 98px 171px;
   }
 
   /* Where a header stacks, an action's outcome chip takes its own line under
@@ -5534,7 +4973,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
       input[type="url"],
       input[type="tel"],
       input[type="number"],
+      input[type="date"],
+      input[type="datetime-local"],
       input[type="time"],
+      .picker-field__face,
       select:not([multiple]),
       textarea:not([readonly])
     ),
@@ -6017,10 +5459,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-bottom: var(--safe-bottom);
   }
 
-  .active-work-frame__file {
-    min-height: 44px;
-  }
-
   /* Defense-in-depth: the desktop Active Work aside (min-width 240px) must
      never render at phone width — ChatDock gates it in JS via useIsMobile,
      but a misfire would squeeze the composer exactly like the reported
@@ -6041,18 +5479,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-width: 0;
     max-width: 100%;
     overflow-x: clip;
-  }
-
-  .active-work-frame__overlay {
-    padding-bottom: 0;
-  }
-
-  .delegation-launcher__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .command-launcher__preview dl > div {
-    grid-template-columns: 84px minmax(0, 1fr);
   }
 
   .tool-call__line,
@@ -6395,10 +5821,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 /* ═══ Workspace Tabs (core — rendered by TabNavigation/WorkspaceHeader) ═══ */
-.workspace-tabs {
-  border-bottom: 1px solid var(--color-border, var(--border-primary));
-  background: var(--color-bg, var(--bg-primary));
-}
 
 /* archive#883:.workspace-tabs__header/__container/__tab/__icon were forked
    here from packages/sdk/src/components/LayoutHeader.css and diverged. That
@@ -6407,155 +5829,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    the SDK copy carried `transition: all` — banned by tokens.css and by
    scripts/motion-contract-ratchet.mjs, which only scans src-ui/src/ and so
    could not see it. The fork is deleted and the tokenized transition now
-   lives with the component that renders the markup. `.workspace-tabs` above
-   stays: the SDK sheet does not define it. */
+   lives with the component that renders the markup. */
 
 /* ============ User Detail Modal (shared) ============ */
-
-.user-detail-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
-}
-.user-detail-modal {
-  background: var(--st-overlay);
-  border-radius: var(--st-radius-card);
-  min-width: 340px;
-  max-width: 400px;
-  box-shadow: var(--st-elev-2);
-  overflow: hidden;
-  border: 1px solid var(--st-line);
-}
-.user-detail-hero {
-  display: flex;
-  gap: 1rem;
-  padding: 1.25rem;
-  align-items: center;
-  border-bottom: 1px solid var(--border-primary);
-}
-.user-detail-avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--bg-tertiary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-.user-detail-avatar-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-.user-detail-badge-pill {
-  font-size: var(--k-text-sm);
-  padding: 1px 8px;
-  border-radius: 10px;
-  /* Was white text with no fill of its own, so it vanished on the light
-     theme's modal surface. */
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  font-weight: 500;
-  text-transform: lowercase;
-}
-.user-detail-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.user-detail-avatar-initial {
-  color: var(--text-primary);
-  font-size: var(--st-title);
-  font-weight: 600;
-}
-.user-detail-hero-info {
-  flex: 1;
-  min-width: 0;
-}
-.user-detail-name {
-  font-size: var(--st-lead);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.user-detail-alias {
-  font-size: var(--st-body);
-  color: var(--text-secondary);
-}
-.user-detail-subtitle {
-  font-size: var(--st-body);
-  color: var(--text-secondary);
-  margin-top: 0.15rem;
-}
-.user-detail-body {
-  padding: 1rem 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  font-size: var(--st-prose);
-}
-.user-detail-row {
-  display: flex;
-  gap: 0.5rem;
-}
-.user-detail-label {
-  color: var(--text-secondary);
-  min-width: 70px;
-  flex-shrink: 0;
-}
-.user-detail-link {
-  color: var(--accent-primary);
-  text-decoration: none;
-}
-.user-detail-link:hover {
-  text-decoration: underline;
-}
-.user-detail-tags {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  margin-top: 0.25rem;
-}
-.user-detail-tag {
-  font-size: var(--k-text-sm);
-  padding: 0.15rem 0.5rem;
-  border-radius: 2rem;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-}
-.user-detail-footer {
-  padding: 0.75rem 1.25rem;
-  border-top: 1px solid var(--border-primary);
-  font-size: var(--st-prose);
-}
-.user-detail-subtitle--warning {
-  color: var(--warning-text, #f59e0b);
-}
-.user-detail-error-body {
-  padding: 1rem 1.25rem;
-  font-size: var(--st-prose);
-  color: var(--text-secondary);
-}
-.user-detail-error-body p {
-  margin: 0 0 0.75rem;
-}
-.user-detail-retry-btn {
-  padding: 0.4rem 0.75rem;
-  font-size: var(--st-body);
-  border-radius: 0.375rem;
-  border: 1px solid var(--accent-primary);
-  background: transparent;
-  color: var(--accent-primary);
-  cursor: pointer;
-}
 
 /* ── ACP Status Badge ── */
 @keyframes acp-pulse {
@@ -6585,34 +5861,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 .acp-badge__dot--pulse {
   animation: acp-pulse var(--motion-status-pulse) var(--ease-standard) infinite;
-}
-
-/* ── ChatDock Project Filter ────────────────────────────────────── */
-
-.chat-dock__project-filter {
-  display: flex;
-  gap: 4px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--border-primary);
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-
-.chat-dock__filter-pill {
-  background: transparent;
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  padding: 2px 10px;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.chat-dock__filter-pill:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
 }
 
 /* ── Header Breadcrumb ──────────────────────────────────────────── */
@@ -6645,19 +5893,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .app-toolbar__breadcrumb-current {
   color: var(--text-primary);
-}
-
-/* ── ChatDock Session Info Bar ──────────────────────────────────── */
-
-.chat-dock__session-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--border-primary);
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  flex-shrink: 0;
 }
 
 /* ── Dock Modes: Left / Right Split ────────────────────────────── */
@@ -6931,12 +6166,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     font-size: var(--st-body);
   }
 
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__subtitle {
-    display: none;
-  }
-
   /* Side-mode header actions (archive#3309): the ~400px column has no room for
      labeled Open/New buttons in the one-bar chrome — icon-only, compact. */
   .app__main
@@ -6953,20 +6182,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-height: 30px;
     padding: 6px;
     gap: 0;
-  }
-
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__tab-actions
-    :is(.chat-dock__new-label, .chat-dock__subtitle) {
-    display: none;
-  }
-
-  /* Side-mode input area: full-width stacked layout */
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-input-container {
-    padding: 8px 10px;
   }
 
   /* archive#1006: this used to force the pre-archive#972 side-by-side input into a wrapping
@@ -6991,28 +6206,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     > :is([data-region="left"], [data-region="right"])
     .chat-controls-row {
     flex-wrap: nowrap;
-  }
-
-  /* Side-mode session info bar */
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__session-info {
-    padding: 2px 8px;
-    font-size: var(--k-text-sm);
-  }
-
-  /* Side-mode project filter pills */
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__project-filter {
-    padding: 2px 6px;
-  }
-
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__filter-pill {
-    padding: 1px 6px;
-    font-size: var(--k-text-sm);
   }
 
   /* Side-mode messages: compact conversation flow.
@@ -8064,20 +7257,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   text-overflow: clip;
 }
 
-/* The gesture-free dock toggle (archive#1052 follow-up): one glyph, flipped when the
-   dock is collapsed so it reads as "expand". station#3309 gives the flip the
-   same token-timed rotation desktop's collapse chevron has always had — the
-   earlier "no transition" call predates the dock height animating around it,
-   and an instant flip against a moving bar reads as a glitch rather than as
-   the control that caused the move. */
-.chat-dock__mobile-dock-toggle-glyph {
-  display: inline-flex;
-  transition: transform var(--motion-base) var(--ease-standard);
-}
-.chat-dock__mobile-dock-toggle-glyph.is-collapsed {
-  transform: rotate(180deg);
-}
-
 /* archive#3309, carrying out what the rule above already says it wants: "the
    label yields before the task title". `flex: 0 1` shrinks it but never to
    nothing, so on a phone it held ~86px to render "No pr…" while the identity
@@ -8228,14 +7407,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .chat-messages[data-answer-width] .message.assistant {
     max-width: 100%;
-  }
-
-  .chat-dock__subtitle {
-    display: none;
-  }
-
-  .chat-dock__new-label {
-    display: none;
   }
 
   .chat-dock__new {

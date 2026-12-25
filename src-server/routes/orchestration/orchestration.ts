@@ -49,6 +49,7 @@ import type {
 import {
   CLIENT_PROTOCOL_HEADER,
   readClientProtocolHeader,
+  STATION_CONNECTION_REFUSED_CODE,
 } from '@kontourai/station-contracts/environment-security';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
@@ -89,7 +90,9 @@ import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-ta
 import {
   APPROVAL_MODES,
   type ApprovalMode,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
   type DelegationProvenance,
@@ -173,6 +176,7 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   resolveClientOriginForRequest,
 } from '../../security/runtime-request-security.js';
+import { isStationCommand } from '../../security/station-connection-calls.js';
 import {
   stationControlRequestAuthority,
   stationControlRequestCurrent,
@@ -419,6 +423,7 @@ const CHECKPOINT_RESTORE_REASONS = new Set([
   'workspace_changed',
   'workspace_checkpoint_unsupported',
   'workspace_has_active_turn',
+  'workspace_of_active_turn_unknown',
 ]);
 
 function checkpointRestoreReason(error: unknown): string {
@@ -2519,6 +2524,12 @@ export function createOrchestrationRoutes(
     resolveInboundDeviceKind?: (
       c: PrincipalResolutionContext,
     ) => 'device' | 'delegation' | undefined;
+    /**
+     * Writes a refusal of another Station to the security record: the gate
+     * records its own, and these are decided here, from the body. `what` is
+     * fixed text, never something the caller sent.
+     */
+    noteStationRefusal?: (c: Context, what: string) => void;
     receiverEnvironmentId?: () => string;
     /**
      * #485 receiver request-claim slice: resolves the VERIFIED
@@ -3073,6 +3084,48 @@ export function createOrchestrationRoutes(
       events: data.events.map((row) => ({ ...row, event: project(row.event) })),
     };
   };
+  /**
+   * Another Station's work stays here: it never uses this Station's own
+   * connections to reach a third one. Work bound to a folder is refused the
+   * same way further in; here it is every kind, before anything is sent.
+   */
+  const refusePassingOn = (c: Context, staysHere: boolean) => {
+    if (staysHere || deps.resolveInboundDeviceKind?.(c) !== 'delegation')
+      return undefined;
+    deps.noteStationRefusal?.(c, 'for a third Station');
+    return c.json(
+      {
+        success: false,
+        // The code Stations already know; the words fit every such call.
+        code: 'receiver_execution_forwarding_refused',
+        error:
+          "This Station doesn't reach a third Station for another one. Connect to it directly.",
+      },
+      403,
+    );
+  };
+
+  /**
+   * A Task room is the people's and their own Agents'. Another Station's work
+   * is neither, and no Station sends it: only the app does, to its own.
+   */
+  const refuseTaskRoom = (c: Context, taskRoom: unknown) => {
+    if (
+      taskRoom === undefined ||
+      deps.resolveInboundDeviceKind?.(c) !== 'delegation'
+    )
+      return undefined;
+    deps.noteStationRefusal?.(c, 'in a Task room');
+    return c.json(
+      {
+        success: false,
+        code: STATION_CONNECTION_REFUSED_CODE,
+        error: "This Station doesn't let another Station do that.",
+      },
+      403,
+    );
+  };
+
   const delegationConversationIsLocal = async (
     c: PrincipalResolutionContext,
     conversationId: string,
@@ -3728,11 +3781,13 @@ export function createOrchestrationRoutes(
       if (
         deps.resolveInboundDeviceKind?.(c) === 'delegation' &&
         resolvedTarget.environment.kind !== 'current'
-      )
+      ) {
+        deps.noteStationRefusal?.(c, 'for a third Station');
         return c.json(
           { success: false, error: 'Receiver-local conversation required' },
           403,
         );
+      }
       // #5869: a held chat's own Agent sends work only within its chat and
       // the chats it delegates to. A new chat it starts here is one of its
       // delegates (Station derives the delegation from the caller); an
@@ -4447,6 +4502,8 @@ export function createOrchestrationRoutes(
       // the winner is still sending a shared stage under the same key.
       if (
         (errorCode(error) === ATTACHMENT_INPUT_UNSUPPORTED_CODE ||
+          errorCode(error) === ATTACHMENT_DISK_LOW_CODE ||
+          errorCode(error) === ATTACHMENT_LIMIT_REACHED_CODE ||
           errorCode(error) === 'client_turn_input_conflict' ||
           (error instanceof OrchestrationCommandDispatchError &&
             error.receipt.status === 'rejected' &&
@@ -5311,11 +5368,14 @@ export function createOrchestrationRoutes(
           // Unnamed means here, as it does for every other caller.
           ((environment !== undefined && environment.kind !== 'current') ||
             !(await delegationConversationIsLocal(c, conversationId)))
-        )
+        ) {
+          if (namesAnotherStation(environment))
+            deps.noteStationRefusal?.(c, 'for a third Station');
           return c.json(
             { success: false, error: 'Receiver-local conversation required' },
             403,
           );
+        }
         // #2377 slice C3b: an agent continues without an approval posture.
         const postureRefused = refuseCarriedPosture(c, [
           {
@@ -5530,6 +5590,13 @@ export function createOrchestrationRoutes(
         503,
       );
     }
+    const passedOn = refusePassingOn(
+      c,
+      sent.target.environment?.kind === 'current',
+    );
+    if (passedOn) return passedOn;
+    const roomRefused = refuseTaskRoom(c, sent.taskRoomRequest);
+    if (roomRefused) return roomRefused;
     try {
       // A station-control caller's new task with no workspace starts in its
       // own Project (owner decision 2026-10-13): decided before every check
@@ -6794,6 +6861,8 @@ export function createOrchestrationRoutes(
       // here; another Station needs a bound operator, decided before the
       // route connects or forwards anything.
       const body = getBody(c) as z.infer<typeof delegationOptionsSchema>;
+      const passedOn = refusePassingOn(c, body.environmentId === undefined);
+      if (passedOn) return passedOn;
       const remoteRefused =
         refuseRemoteForDefaultSetCaller(c, body.environmentId !== undefined) ??
         refuseRemoteForStationControlCaller(
@@ -7187,6 +7256,16 @@ export function createOrchestrationRoutes(
     '/delegations/:taskId/continue',
     validateFiles(continueDelegatedTaskBodySchema),
     async (c) => {
+      const passedOn = refusePassingOn(
+        c,
+        (getBody(c) as { environmentId?: string }).environmentId === undefined,
+      );
+      if (passedOn) return passedOn;
+      const roomRefused = refuseTaskRoom(
+        c,
+        (getBody(c) as { taskRoomReply?: unknown }).taskRoomReply,
+      );
+      if (roomRefused) return roomRefused;
       if (!deps.continueDelegatedTask) {
         return c.json(
           {
@@ -7479,6 +7558,11 @@ export function createOrchestrationRoutes(
     '/delegations/:taskId/respond',
     validateFiles(respondToDelegatedTaskBodySchema),
     async (c) => {
+      const passedOn = refusePassingOn(
+        c,
+        (getBody(c) as { environmentId?: string }).environmentId === undefined,
+      );
+      if (passedOn) return passedOn;
       if (!deps.respondToDelegatedTaskRequest) {
         return c.json(
           { success: false, error: 'Delegated task responses are unavailable' },
@@ -7572,6 +7656,11 @@ export function createOrchestrationRoutes(
     '/delegations/:taskId/interrupt',
     validateFiles(interruptDelegatedTaskBodySchema),
     async (c) => {
+      const passedOn = refusePassingOn(
+        c,
+        (getBody(c) as { environmentId?: string }).environmentId === undefined,
+      );
+      if (passedOn) return passedOn;
       if (!deps.interruptDelegatedTask) {
         return c.json(
           { success: false, error: 'Delegated task interrupt is unavailable' },
@@ -9537,6 +9626,23 @@ export function createOrchestrationRoutes(
     }),
     async (c) => {
       const wireCommand = getBody(c);
+      // Another Station may send only the commands Stations use. Decided on the
+      // one parsed command, before anything it could start.
+      if (
+        !isStationCommand(wireCommand.type) &&
+        deps.resolveInboundDeviceKind?.(c) === 'delegation'
+      ) {
+        // The type is one of the known ones: the parse above refused others.
+        deps.noteStationRefusal?.(c, `command ${wireCommand.type}`);
+        return c.json(
+          {
+            success: false,
+            code: STATION_CONNECTION_REFUSED_CODE,
+            error: "This Station doesn't let another Station do that.",
+          },
+          403,
+        );
+      }
       // New clients require receipt semantics through a distinct wire type;
       // older servers reject it instead of silently dropping clientInputId.
       const command =

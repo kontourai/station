@@ -892,6 +892,7 @@ const COMPOSITION_EDGES = Object.freeze([
     'src-server/security/**',
     'src-server/runtime/bootstrap/account-bound-device-gate.ts',
     'src-server/runtime/bootstrap/agent-audience-gate.ts',
+    'src-server/runtime/bootstrap/station-connection-gate.ts',
   ].map((pattern) =>
     Object.freeze({
       pattern,
@@ -1007,6 +1008,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-snippets.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
+  // Reads the Gallery's scenes and every helper they import for a cleanup that
+  // uses the page it has already left; any of those helpers can add one.
+  'scripts/__tests__/gallery-cleanup-page-use.test.ts',
   // Checks that the UI's import graph reaches every declared screen entry. A
   // new import form in any UI file can break it (#6734).
   'scripts/__tests__/gallery-screen-coverage.test.ts',
@@ -1038,6 +1042,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/providers/__tests__/provider-honesty.test.ts',
   'src-server/providers/__tests__/turn-started-attachment-projection.test.ts',
   'src-server/routes/__tests__/sse-response-tripwire.test.ts',
+  // Walks src-server for code that signs in to another Station, and holds what
+  // it calls to the list the receiving Station keeps.
+  'src-server/security/__tests__/station-connection-calls.test.ts',
   // Walks src-server/routes/plugins for grant- or content-mutating route
   // registrations that must reach a command-effect withdrawal (#1419), the
   // same tree reserved-plugin-identities.test.ts walks.
@@ -1056,6 +1063,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
+  // Walks src-server for a place that stores something of a Project and that
+  // Delete doesn't know; a new store has no import edge to this suite.
+  'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',

@@ -408,6 +408,13 @@ export interface SchedulerJob {
     more: boolean;
   }>;
   /**
+   * Its latest runs stopped at a tool nobody was there to allow, since `at`,
+   * and so will the next one until its owner decides. Absent once they moved
+   * or changed it, paused it, or a run worked. `reason` and `runId` are the
+   * newest run's. Read-only.
+   */
+  stoppedAtTool?: Readonly<{ at: string; reason: string; runId: string }>;
+  /**
    * Present while Station keeps the job turned off because its last
    * `failures` runs failed (`AUTOMATION_RUN_POLICY.fatigueFailureThreshold`),
    * from `at` until a person turns it back on. Absent on a job a person
@@ -442,6 +449,12 @@ export interface SchedulerJob {
   [key: string]: unknown;
 }
 
+/**
+ * The failure code of a run that stopped at a tool nobody was there to allow.
+ * Its `error` says so in words a person can read.
+ */
+export const SCHEDULER_TOOL_NOT_ALLOWED_CODE = 'tool_not_allowed';
+
 export interface SchedulerLogEntry {
   id: string;
   job: string;
@@ -460,7 +473,9 @@ export interface SchedulerLogEntry {
   manual?: boolean;
   output?: string;
   error?: string;
-  failureCode?: typeof import('./model-provider-ambiguous.js').MODEL_PROVIDER_AMBIGUOUS_CODE;
+  failureCode?:
+    | typeof import('./model-provider-ambiguous.js').MODEL_PROVIDER_AMBIGUOUS_CODE
+    | typeof SCHEDULER_TOOL_NOT_ALLOWED_CODE;
   attempt?: number;
   maxAttempts?: number;
   /** A claimed receipt is visible to RunService before its terminal entry. */

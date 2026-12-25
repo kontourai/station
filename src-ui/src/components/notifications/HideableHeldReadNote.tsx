@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { useOnline } from '../../hooks/useOnline';
 import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
-import { HeldReadNote } from '../state/ReadFailure';
+import { HeldReadNote } from '../state/AttachedNotice';
 import { useWarningVisibility } from './hidden-warnings';
 
 export function HideableHeldReadNote({

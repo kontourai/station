@@ -8,9 +8,10 @@ import {
   useProjectAgentTeams,
   useToolLibraryChange,
 } from '@kontourai/station-sdk/tool-library';
-import { Field, Select } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../components/Button';
+import { SearchableChoice } from '../components/SearchableChoice';
 import { ErrorState } from '../components/state';
 import { describeStationFailure } from '../utils/stationFailure';
 
@@ -111,20 +112,17 @@ export function SavedAgentTeams({
       {notice && <p role="status">{notice}</p>}
       {teams.length > 0 && (
         <Field label="Saved team" htmlFor={`${id}-team`}>
-          <Select
+          <SearchableChoice
             id={`${id}-team`}
+            label="Saved team"
+            noun="teams"
             value={teamId}
-            onChange={(event) =>
-              choose(teams.find((row) => row.id === event.target.value))
-            }
-          >
-            <option value="">Choose agents myself</option>
-            {teams.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </Select>
+            options={[
+              { id: '', label: 'Choose agents myself' },
+              ...teams.map((row) => ({ id: row.id, label: row.name })),
+            ]}
+            onChange={(next) => choose(teams.find((row) => row.id === next))}
+          />
         </Field>
       )}
       {editable && picks.length > 0 && (

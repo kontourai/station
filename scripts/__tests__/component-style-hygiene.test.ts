@@ -84,7 +84,7 @@ describe('component and style policy', () => {
     const file = 'src-ui/src/views/Checkbox.tsx';
     const findings = inspectComponentStyle(
       file,
-      `<>${field}<input type={many ? 'checkBox' : 'text'} /><input type="date" /><Checkbox /><Toggle /></>`,
+      `<>${field}<input type={many ? 'checkBox' : 'text'} /><input type="radio" /><Checkbox /><Toggle /></>`,
     );
     expect(findings).toEqual([
       { kind: 'raw-checkbox', key: 'input' },
@@ -143,6 +143,19 @@ describe('component and style policy', () => {
         'panel.tsx',
         'const example = \'<div role="dialog">\';',
       ),
+    ).toEqual([]);
+  });
+  it('sends a browser-drawn time or date to its shared field', () => {
+    const source =
+      '<><input type="time" /><Input type={late ? "datetime-local" : "date"} /><input type="text" /></>';
+    expect(inspectComponentStyle('src-ui/src/views/Form.tsx', source)).toEqual(
+      ['time', 'datetime-local', 'date'].map((key) => ({
+        kind: 'raw-picker',
+        key,
+      })),
+    );
+    expect(
+      inspectComponentStyle('src-ui/src/components/TimeField.tsx', source),
     ).toEqual([]);
   });
   it('allows the shared dialog form only at the owner path and still checks its controls', () => {

@@ -297,7 +297,8 @@ jobs:
     name: Publish the complete desktop release
     needs: [admit-cohort, create-promotion-fence]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' && needs.create-promotion-fence.result == 'success' }}
-    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
+    # Only moves and compares finished bytes, so it does not wait for a Mac.
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: write, actions: read }
@@ -447,7 +448,7 @@ jobs:
     # other platform's job failed; a cancelled run still finalizes nothing.
     needs: [create-promotion-fence, promote-android, promote-macos]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.create-promotion-fence.result == 'success' && (needs.promote-android.result == 'success' || needs.promote-macos.result == 'success') }}
-    runs-on: macos-15
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: read, id-token: write, attestations: write }
@@ -593,7 +594,7 @@ jobs:
     # second loss is not retried again; the guides' manual path remains.
     needs: [create-promotion-fence, promote-android, promote-macos, protected-finalize, confirm-finalize-runner-loss]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.create-promotion-fence.result == 'success' && (needs.promote-android.result == 'success' || needs.promote-macos.result == 'success') && needs.protected-finalize.result == 'cancelled' && needs.confirm-finalize-runner-loss.result == 'success' && needs.confirm-finalize-runner-loss.outputs.runner_lost == 'true' }}
-    runs-on: macos-15
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: read, id-token: write, attestations: write }

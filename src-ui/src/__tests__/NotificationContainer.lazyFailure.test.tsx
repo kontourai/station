@@ -5,6 +5,7 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -81,12 +82,14 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+import { failedLazyBoundaries } from '../components/LazyBoundary';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
-
+import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import {
   claimApprovalThreads,
   OPEN_APPROVAL_QUEUE_EVENT,
 } from '../components/status/approvalReveal';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 
 afterEach(() => {
   cleanup();
@@ -108,6 +111,12 @@ const css = [
 assertNoImportsSurvive(css);
 
 describe('a failed load of the toast stack', () => {
+  // The first import compiles the whole stack, which on a busy machine takes
+  // longer than a test waits. The tests are about Retry, not that.
+  beforeAll(async () => {
+    await import('../components/notifications/NotificationContainer');
+  }, 120_000);
+
   test('dismissed history leaves the stack unloaded until a notice needs it', async () => {
     notifications[0].dismissed = true;
     const view = render(<LazyNotificationContainer />);
@@ -153,6 +162,55 @@ describe('a failed load of the toast stack', () => {
       cleanup();
       notifications[0] = original;
       release();
+    }
+  });
+
+  test('an approval raised during an outage appears once Station is back, without a press', async () => {
+    const original = notifications[0];
+    notifications[0] = {
+      ...original,
+      type: 'tool-approval',
+      sessionId: 'thread-9',
+      approvalRequestId: 'req-9',
+      actions: [],
+    };
+    act(() => publishStationReachability(false));
+    try {
+      render(<LazyNotificationContainer />);
+      await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+      const approval = { name: '1 pending approval' };
+      expect(screen.queryByRole('button', approval)).toBeNull();
+      chunk.fail = false;
+      await act(async () => {
+        publishStationReachability(true);
+        await recoverLazyBoundaries();
+      });
+      expect(await screen.findByRole('button', approval)).toBeTruthy();
+      expect(screen.queryByText("Couldn't load notifications.")).toBeNull();
+    } finally {
+      act(() => publishStationReachability(true));
+      cleanup();
+      notifications[0] = original;
+    }
+  });
+
+  test('stays quiet through an outage, and Close puts the message away until the queue is asked for', async () => {
+    act(() => publishStationReachability(false));
+    const view = render(<LazyNotificationContainer />);
+    try {
+      await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => publishStationReachability(true));
+      await screen.findByRole('alert');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => {
+        window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
+      });
+      expect(await screen.findByRole('alert')).toBeTruthy();
+    } finally {
+      act(() => publishStationReachability(true));
+      view.unmount();
     }
   });
 
@@ -243,6 +301,8 @@ describe.skipIf(!chromiumAvailable)(
           };
           await activate('More');
           await activate('Retry');
+          await activate('Close');
+          await alert.evaluate((el) => el.remove());
           await page.locator('.chat-dock').evaluate((el) => el.remove());
           await activate('Settings');
         } finally {
@@ -251,7 +311,7 @@ describe.skipIf(!chromiumAvailable)(
       },
     );
 
-    test('leaves an unframed workspace at full height and clears a page header when one opens', async () => {
+    test('stands over a page, framed or not, without moving it', async () => {
       const view = render(<LazyNotificationContainer />);
       await screen.findByRole('alert');
       const row = view.container.innerHTML;
@@ -300,12 +360,15 @@ describe.skipIf(!chromiumAvailable)(
             '<div class="page-frame__header"><h1>Automation</h1><button>Pause</button></div>';
         });
         const header = page.getByRole('heading', { name: 'Automation' });
-        const bottom = await page
-          .getByRole('alert')
-          .evaluate((el) => el.getBoundingClientRect().bottom);
+        const alert = page.getByRole('alert');
+        const top = () =>
+          header.evaluate((el) => el.getBoundingClientRect().top);
+        const withNotice = await top();
         expect(
-          await header.evaluate((el) => el.getBoundingClientRect().top),
-        ).toBeGreaterThanOrEqual(bottom);
+          await alert.evaluate((el) => getComputedStyle(el).position),
+        ).toBe('fixed');
+        await alert.evaluate((el) => el.remove());
+        expect(await top()).toBe(withNotice);
         await page
           .getByRole('button', { name: 'Pause' })
           .click({ timeout: 3000 });

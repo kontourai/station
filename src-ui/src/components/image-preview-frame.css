@@ -1,0 +1,18 @@
+/* The dialog frame of an image preview. It is on screen before the viewer has
+   loaded, whose own styles are in ImageInspector.css. */
+.image-preview-panel--gallery {
+  gap: 0;
+  padding: 0;
+  background: var(--k-bg);
+  border: 0;
+  overflow: hidden;
+}
+.image-preview-overlay--gallery[data-sheet] {
+  padding: 0;
+}
+.image-preview-overlay--gallery[data-sheet] .image-preview-panel--gallery {
+  width: 100% !important;
+  height: 100%;
+  padding-block: var(--safe-top) var(--safe-bottom);
+  border-radius: 0;
+}

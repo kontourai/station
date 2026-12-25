@@ -17,7 +17,7 @@
       "!!src-ui/src/lib/*.generated.json",
       "!!docs/strategy/dogfood/**/evidence",
       "!!docs/learn/review-ledger",
-      "!!.veritas/**",
+      "!!.veritas",
       "!!veritas.claims.json"
     ]
   },
@@ -35,7 +35,10 @@
         "useButtonType": "warn",
         "useKeyWithClickEvents": "warn",
         "noStaticElementInteractions": "warn",
-        "noLabelWithoutControl": "warn",
+        "noLabelWithoutControl": {
+          "level": "warn",
+          "options": { "inputComponents": ["DateField", "TimeField"] }
+        },
         "noSvgWithoutTitle": "warn",
         "useAriaPropsSupportedByRole": "warn",
         "useSemanticElements": "warn",

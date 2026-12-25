@@ -671,9 +671,10 @@ can see that the two are separate rather than having to trust that they are.
 > contribution question, and no custody disclosure. It shows projects and chats,
 > exactly as today.
 
-This is constitution non-negotiable #5 (*Local-first, user owns their data*,
-`docs/strategy/constitution.md`) applied to vocabulary as well as to data, and it
-is the same invariant the portable-project draft states from the project side.
+This follows from the [constitution](../strategy/constitution.md#four-questions-for-every-feature):
+its first question for every feature asks whether somebody who works alone has to
+see, set up or understand anything about teams. It is the same invariant the
+portable-project draft states from the project side.
 The zero-config first-run journey is pinned by a named regression test
 (`tests/first-run-live.spec.ts`, bucketed in `tests/e2e-manifest.mjs`): **if a
 slice in this arc makes first-run ask about members, homes, or copies, the slice

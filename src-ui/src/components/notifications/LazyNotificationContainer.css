@@ -1,4 +1,6 @@
-/* The failure must be readable without the notification chunk. */
+/* The failure must be readable without the notification chunk. It stands where
+   a notice would, over the page: it never moves what is under it, and Close
+   uncovers that. */
 .lazy-boundary__error[data-lazy-surface="notifications"] {
   position: fixed;
   z-index: var(--layer-notification);
@@ -15,25 +17,6 @@
   right: var(--toast-right-offset, 20px);
   width: min(400px, calc(100vw - 40px));
   margin: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-
-/* A persistent error needs its own row above visible page actions, and above a
-   failed header menu, whose Retry it would cover. A maximized dock, or an open
-   dock on a short phone, covers those actions. */
-:root:has(
-    .page-frame__header,
-    .project-frame__bar,
-    .app-toolbar__load-failure
-  ):not(:has(.chat-dock.is-maximized))
-  .lazy-boundary__error[data-lazy-surface="notifications"] {
-  position: var(--notice-chat-position, static);
-  order: -1;
-  flex: none;
-  left: 20px;
-  width: auto;
-  margin-top: var(--safe-top);
 }
 
 :root:has(.app__main[inert])

@@ -25,8 +25,10 @@ function createMockKnowledgeService() {
       createdAt: '2026-01-01',
     },
   ];
+  const listDocuments = vi.fn().mockResolvedValue(docs);
   return {
-    listDocuments: vi.fn().mockResolvedValue(docs),
+    listDocuments,
+    listDocumentsForPeople: listDocuments,
     uploadDocument: vi.fn().mockResolvedValue({
       id: 'd2',
       filename: 'new.md',

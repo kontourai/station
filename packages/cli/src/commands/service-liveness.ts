@@ -202,3 +202,30 @@ export function handOffServiceLivenessToLauncher(
         : null,
   );
 }
+
+/**
+ * Takes the home for a launcher that started again while its update is
+ * unfinished. The hand-off above names the launcher that accepted the update;
+ * once that one has exited nothing alive holds the home, and a desktop app
+ * could open it between two restores. Refused while another host has it.
+ */
+export function reserveHomeForLauncher(
+  home: string,
+  instanceName: string,
+  launcherPid: number,
+): ClaimHostOwnerResult {
+  const birth = lookupProcessBirthFingerprint(launcherPid) ?? undefined;
+  return claimHostOwner(instanceName, {
+    home,
+    type: 'service',
+    ownerPids: [launcherPid],
+    publish: (existing) => ({
+      ...(existing?.type === 'service' ? existing : {}),
+      type: 'service',
+      port: existing?.type === 'service' ? existing.port : 0,
+      status: 'running',
+      pid: launcherPid,
+      birth,
+    }),
+  });
+}

@@ -1180,7 +1180,10 @@ test('the managed installer activates declared Station Agents and withdrawal rem
   const original = resolveInstalledPluginRoot(f.plugins, 'fixture')!;
   writeFileSync(join(original.dataRoot!, 'state'), 'retained');
   await uninstallInstalledPlugin('fixture', f.deps);
-  expect(existsSync(join(f.home, 'agents', 'fixture-echo'))).toBe(false);
+  // The Agent is gone; only whose it was stays, for a chat still being written.
+  expect(readdirSync(join(f.home, 'agents', 'fixture-echo'))).toEqual([
+    '.station-kept-chats.json',
+  ]);
   expect(existsSync(original.packageRoot)).toBe(true);
   expect(readFileSync(join(original.dataRoot!, 'state'), 'utf8')).toBe(
     'retained',

@@ -49,9 +49,10 @@ import {
  * search entry), never what sits to its right. The row is right-anchored
  * (`.app-toolbar__spacer` takes the slack), and the desktop test builds that
  * row so it can see it: the trailing control must hold still across every
- * state. On a phone the chip is a dot and a chevron in every state, with the
- * name and the state in its accessible name and the name revealed by a long
- * press, so the whole cluster holds one width.
+ * state. On a phone the chip is a dot and a chevron, with the name and the
+ * state in its accessible name and the name revealed by a long press. Only a
+ * Station that cannot be reached or stays busy says so in words there; the
+ * words shorten before any button leaves the screen.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -186,8 +187,8 @@ vi.mock('../components/header/OverflowMenu', () => ({
  * Every label-bearing chip state, not just the original three — archive#4512
  * review widened this after `needs-repair` and `awaiting-approval`
  * shipped two labels LONGER than any this guard previously reproduced
- * ("Station changed", "Awaiting approval" ≈102px vs "Can't connect"
- * ≈81px), and a straight revert of the reserved-width bump these two
+ * ("Station changed", "Awaiting approval" ≈102px vs the
+ * ≈81px "Can't connect", now "Offline"), and a straight revert of the reserved-width bump these two
  * required stayed green here: nothing exercised the strings it was sized
  * for.
  */
@@ -315,20 +316,16 @@ describe.skipIf(!chromiumAvailable)(
     }
 
     /**
-     * station#1401, retired arithmetic. This used to pin that the widest
-     * labelled cluster still fits at the first width that keeps the label
-     * (375px), against a 396px row budget derived term by term. There is no
-     * Remedy labels stay hidden on the toolbar at phone widths, and every
-     * state shows the active saved Station name in a fixed-width slot. That
-     * slot must keep the chip and the whole cluster invariant across every
-     * connection state, and the chip must meet the 44px target floor.
+     * station#1401. A state the phone does not say in words must not move the
+     * row: the chip and the whole cluster hold one width across those states,
+     * and the chip meets the 44px target floor. The states it does say are
+     * measured in the whole row below.
      */
-    test('the phone cluster is invariant across every state with a touchable status dot (#1401, #2406)', async () => {
+    test('the phone cluster is invariant across every state it does not say, with a touchable status dot (#1401, #2406)', async () => {
       const viewport = { width: 390, height: 200 };
       const states: ChipState[] = [
         'connected',
         'connecting',
-        'error',
         'needs-credential',
         'needs-repair',
         'awaiting-approval',
@@ -420,6 +417,74 @@ describe.skipIf(!chromiumAvailable)(
         'The phone connection chip changed width as it flipped state or gained a notice.',
       ).toEqual(cases.map(() => chipWidths[0]));
     });
+
+    /**
+     * The whole phone row around the chip, with a "9+" on the Inbox: logo,
+     * wordmark and the page's name are the parts that yield, and the words
+     * shorten last. No button may leave the screen for a word.
+     */
+    test.each([
+      { page: 'Home', crumb: '' },
+      { page: 'a Project page', crumb: '--project' },
+      { page: 'a pane page', crumb: '--pane' },
+    ])(
+      'a phone says that Station cannot be reached and keeps every button, on $page',
+      async ({ crumb }) => {
+        attentionPendingCount = 101;
+        const actions = await renderMarkupForState('error');
+        const crumbMarkup = crumb
+          ? `<div class="app-toolbar__breadcrumb app-toolbar__breadcrumb${crumb}"><a class="app-toolbar__breadcrumb-link">Release</a><span class="app-toolbar__breadcrumb-sep">/</span><span class="app-toolbar__breadcrumb-current">Knowledge</span></div>`
+          : '';
+        const row = `<header class="app-toolbar"><button class="app-toolbar__sidebar-toggle" aria-label="Toggle menu"></button><div class="app-toolbar__lockup"><img class="app-toolbar__logo" alt=""><span class="app-toolbar__brand">Station</span></div>${crumbMarkup}<div class="app-toolbar__spacer"></div>${actions}</header>`;
+        const results = [];
+        for (const width of [390, 375, 360, 320]) {
+          const page = await browser.newPage({
+            viewport: { width, height: 200 },
+          });
+          try {
+            await page.setContent(buildFixtureHtml(row));
+            results.push(
+              await page.evaluate(() => {
+                const word = document.querySelector<HTMLElement>(
+                  '.app-toolbar__conn-state',
+                );
+                const bar = document.querySelector<HTMLElement>('.app-toolbar');
+                if (!word || !bar) throw new Error('header row not found');
+                const buttons = [...bar.querySelectorAll('button')]
+                  .map((button) => button.getBoundingClientRect())
+                  .filter((box) => box.width > 0);
+                const end = Math.max(...buttons.map((box) => box.right));
+                return {
+                  width: window.innerWidth,
+                  word: word.textContent,
+                  wordSeen: word.getBoundingClientRect().width > 20,
+                  wordWhole: word.scrollWidth <= word.clientWidth,
+                  buttons: buttons.length,
+                  narrowest: Math.min(...buttons.map((box) => box.width)),
+                  insideGutter: end <= window.innerWidth - 11.5,
+                  height: Math.round(bar.getBoundingClientRect().height),
+                };
+              }),
+            );
+          } finally {
+            await page.close();
+          }
+        }
+        // Menu, chip, Inbox and the overflow menu.
+        expect(results.map((result) => [result.width, result.buttons])).toEqual(
+          [390, 375, 360, 320].map((width) => [width, 4]),
+        );
+        for (const result of results) {
+          const at = `at ${result.width}px: ${JSON.stringify(result)}`;
+          expect(result.word, at).toBe('Offline');
+          expect(result.wordSeen, at).toBe(true);
+          if (result.width >= 360) expect(result.wordWhole, at).toBe(true);
+          expect(result.narrowest, at).toBeGreaterThanOrEqual(44);
+          expect(result.insideGutter, at).toBe(true);
+          expect(result.height, at).toBe(results[0].height);
+        }
+      },
+    );
 
     test('the trailing control holds its position across every chip state on a desktop-width toolbar', async () => {
       // The chip's width follows its state, and the row is right-anchored: the
@@ -676,8 +741,8 @@ describe.skipIf(!chromiumAvailable)(
     });
 
     test('lays out neither the name nor the state word on a phone, so there is no gap to place', async () => {
-      // Both spans are `display: none` at this breakpoint: the chip is the dot
-      // and the chevron. `measureChip` still finds them in the DOM (hidden,
+      // Both spans are `display: none` at this breakpoint for a state a phone
+      // does not say: the chip is the dot and the chevron. `measureChip` still finds them in the DOM (hidden,
       // not absent) and reads zero text geometry out of the state word.
       const chip = await measureChip('needs-credential', {
         width: 390,
@@ -691,20 +756,17 @@ describe.skipIf(!chromiumAvailable)(
     /**
      * #1132, retired breakpoint. This used to pin that the chip drops its
      * label below the width the row can hold (375px keeps it, 374px drops
-     * it). On a phone the Station name label shows in every state; error
-     * remedy text stays in the accessible name and banner, and the fixed
-     * name holds the same mobile toolbar geometry. A
-     * screen reader reads the same sentence whatever the viewport, because
-     * the name is the button's `aria-label` and never this span's text.
+     * it). A Station that cannot be reached now says so in words at every
+     * phone width, never by colour alone. A screen reader reads the same
+     * sentence whatever the viewport, because the name is the button's
+     * `aria-label` and never this span's text.
      *
      * WHAT THIS FIXTURE CAN SEE: the chip's own box and the button's
-     * accessible name, in a real Chromium page with the real stylesheets. It
-     * cannot see the row's absolute geometry — `HeaderActions` mounts alone
-     * here, so every control is "inside the viewport" whatever the chip does.
-     * The reachability claim itself is browser-measured against the whole app
-     * in `tests/toolbar-reachability.spec.ts`.
+     * accessible name, in a real Chromium page with the real stylesheets.
+     * The row around it is measured above, and in the whole app in
+     * `tests/toolbar-reachability.spec.ts`.
      */
-    test('the error chip lays out no remedy text at phone widths, keeping its accessible name (#1132)', async () => {
+    test('the error chip says its state at phone widths, keeping its accessible name (#1132)', async () => {
       const measure = async (width: number) => {
         const page = await browser.newPage({
           viewport: { width, height: 200 },
@@ -732,21 +794,21 @@ describe.skipIf(!chromiumAvailable)(
         }
       };
 
-      // Both sides of the retired breakpoint: the error label stays gone and
-      // the chip keeps its touch floor.
+      // Both sides of the retired breakpoint: the words show and the chip
+      // keeps its touch floor.
       for (const width of [375, 374, 360]) {
         const measured = await measure(width);
         expect(
           measured.labelBoxes,
-          `the error state lays out remedy text at ${width}px`,
-        ).toBe(0);
+          `the error state is colour alone at ${width}px`,
+        ).toBe(1);
         expect(measured.chipWidth).toBeGreaterThanOrEqual(44);
-        expect(measured.accessibleName).toContain("Can't connect");
+        expect(measured.accessibleName).toContain('Offline');
       }
     });
 
     /**
-     * #1132. The dot-only chip is a BOUND only if every member of the row is
+     * #1132. The phone row is a BOUND only if every member of the row is
      * bounded, and one was not: the notification badge is an in-flow flex child
      * of the same `flex-shrink: 0` cluster, and `chat.css`'s
      * `min-width: 18px; padding: 0 5px` is a floor. Measured in this fixture

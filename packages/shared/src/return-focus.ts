@@ -140,7 +140,10 @@ export function applyReturnFocus(
     // left exactly as it was found.
     const added = node.tabIndex < 0 && !node.hasAttribute('tabindex');
     if (added) node.setAttribute('tabindex', '-1');
-    node.focus();
+    // A substitute is an area, often taller than the screen: focusing it must
+    // not move the page under the person. The trigger itself comes into view.
+    if (node === chain[0]) node.focus();
+    else node.focus({ preventScroll: true });
     if (document.activeElement === node) return;
     if (added) node.removeAttribute('tabindex');
   }
@@ -150,7 +153,7 @@ export function applyReturnFocus(
   if (landmark && !surface?.contains(landmark) && isFocusCandidate(landmark)) {
     const added = landmark.tabIndex < 0 && !landmark.hasAttribute('tabindex');
     if (added) landmark.setAttribute('tabindex', '-1');
-    landmark.focus();
+    landmark.focus({ preventScroll: true });
     if (added && document.activeElement !== landmark)
       landmark.removeAttribute('tabindex');
   }
