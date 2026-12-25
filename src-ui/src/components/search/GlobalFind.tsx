@@ -279,6 +279,8 @@ export function GlobalFind({
       : undefined,
     enabled: !!scope?.isCurrent() && wantChats && !inspector,
     staleTime: 0,
+    // Only what was read since it opened is listed, so each opening reads.
+    refetchOnMount: 'always',
     retry: false,
     cancelWhenInactive: true,
   });

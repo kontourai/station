@@ -538,6 +538,10 @@ export function useConversationInventoryQuery(
     refetchInterval: config?.refetchInterval,
     retry: config?.retry,
     retryDelay: config?.retryDelay,
+    // Only when given: an explicit undefined would hide the client's default.
+    ...(config?.refetchOnMount !== undefined && {
+      refetchOnMount: config.refetchOnMount,
+    }),
   });
   useCancelWhenInactive(queryKey, enabled, config?.cancelWhenInactive);
   const pages = query.data?.pages;
