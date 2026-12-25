@@ -131,6 +131,7 @@ export function useUpdateLocalSkillMutation() {
       global?: boolean;
       command?: SkillCommand;
       variables?: SkillVariable[];
+      expectedRevision?: string;
     }) => {
       const apiBase = await _getApiBase();
       return updateLocalSkill(apiBase, name, updates);

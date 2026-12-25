@@ -246,6 +246,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
 
   // Generates a synthetic frame and encodes a private WebM with real FFmpeg when available.
   'src-server/services/browser/__tests__/browser-human-recording.test.ts',
+  // Starts one idle Node child that holds a browser profile, and waits until
+  // the system no longer lists it, before the profile may go.
+  'src-server/services/browser/__tests__/browser-project-deletion.test.ts',
   // Explicit opt-in ffmpeg fixture; owns its video, children and Project home.
   'src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts',
   'src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts',
@@ -1404,6 +1407,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // the second verifier attempt and the recorded finality. Bounded,
   // single-shot children against fixture files; no network.
   'scripts/__tests__/nightly-finalize-runner-loss.test.ts',
+  'scripts/__tests__/nightly-retry.test.ts',
   // Proves the published-packages
   // JSON parse's success and refusal exit statuses as a real child process,
   // the same "gate as a real child" shape as the entry-point gates above.
@@ -1710,6 +1714,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Task binding mounts the real renderer over a public diff route and real Git fixture.
   'src-ui/src/__tests__/TaskWorkspaceView.test.tsx',
   'src-server/services/projects/__tests__/workspace-diff-service.test.ts',
+  // Commits chosen files in real repositories and reads each commit with plain git.
+  'src-server/services/projects/__tests__/commit-choice.test.ts',
   // Capture primitives exercise real Git repositories, including storage exclusion.
   'src-server/routes/__tests__/browser-agent-capture.test.ts',
   'src-server/routes/__tests__/device-agent-capture.test.ts',
@@ -1818,6 +1824,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
+  // A second process keeps replacing the identity record while this one reads.
+  'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',

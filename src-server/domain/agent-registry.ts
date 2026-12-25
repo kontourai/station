@@ -24,6 +24,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { ConfigLoader } from './config-loader.js';
+import { fileContentSignature } from './file-content-signature.js';
 import {
   canonicalStationHome,
   ensureStationHomeSchemaAsync,
@@ -64,7 +65,9 @@ export interface AgentRegistry {
 
 export class AgentRegistryConflictError extends Error {
   constructor() {
-    super('Agent registry changed before the update could commit.');
+    super(
+      'The agent registry file changed while Station was saving, so this change was not saved. Try again.',
+    );
   }
 }
 
@@ -148,16 +151,14 @@ function registryFileSignature(homeDir: string): string | null {
   if (directory === null) return null;
   const path = registryPath(homeDir);
   try {
-    const stats = lstatSync(path, { bigint: true });
+    const stats = lstatSync(path);
     if (!stats.isFile() || stats.isSymbolicLink())
       rejectUnsafeRegistryPath(homeDir);
-    return [
-      stats.dev,
-      stats.ino,
-      stats.size,
-      stats.mtimeNs,
-      stats.ctimeNs,
-    ].join(':');
+    return fileContentSignature(
+      path,
+      REGISTRY_MAX_BYTES,
+      constants.O_NOFOLLOW ?? 0,
+    );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     if (error instanceof StationHomeResetRequiredError) throw error;
@@ -645,14 +646,20 @@ export async function saveNativeEngineConnection(
     const releaseIdentity = await acquireFileMutationLockAsync(
       identityMutationLockPath(homeDir),
     );
-    try {
+    let settingsSaved = false;
+    const saveSettings = async () => {
+      if (settingsSaved) return;
+      await writeSettings();
+      settingsSaved = true;
+    };
+    const attempt = async (): Promise<{ registered: boolean }> => {
       const signature = registrySignatureSync(homeDir);
       const current = await readRegistry(homeDir);
       const existing = current.engineConnections.find((item) => item.id === id);
       if (existing) {
         if ((existing.source?.kind ?? 'native') !== 'native')
           throw new EngineConnectionBindingCollisionError(id);
-        await writeSettings();
+        await saveSettings();
         return { registered: false };
       }
       await assertEngineConnectionRegistrable(configLoader, id);
@@ -667,12 +674,27 @@ export async function saveNativeEngineConnection(
       assertDefaultAgentFilesBound(homeDir, next);
       const staged = await stageRegistry(homeDir, next);
       try {
-        await writeSettings();
+        await saveSettings();
         publishStagedRegistry(homeDir, next, staged, signature);
       } finally {
         await rm(staged.temporaryPath, { force: true });
       }
       return { registered: true };
+    };
+    try {
+      for (let tries = 1; ; tries += 1) {
+        try {
+          return await attempt();
+        } catch (error) {
+          // An outside edit landed first. Register on top of it, so the saved
+          // settings are not left without their engine.
+          if (
+            !(error instanceof AgentRegistryConflictError) ||
+            tries === REGISTRY_LOAD_MAX_ATTEMPTS
+          )
+            throw error;
+        }
+      }
     } finally {
       await releaseIdentity();
     }

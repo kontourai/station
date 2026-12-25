@@ -129,7 +129,9 @@ import { findGitEntryOnPath } from '../../services/projects/checkout-remote-read
 import type { ProjectBindingsStore } from '../../services/projects/project-binding-store.js';
 import {
   ProjectCreationConflict,
+  ProjectCreationRunning,
   ProjectCreationService,
+  requestedProjectPublisher,
 } from '../../services/projects/project-creation-service.js';
 import type { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
 import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
@@ -1413,26 +1415,7 @@ export function createProjectRoutes(
           400,
         );
       const { creationRequestId, ...request } = body;
-      const publish = async (reservedId?: string, admitted = request) => {
-        const {
-          repositoryAcquisitionId,
-          starterLayoutId: _starterLayoutId,
-          slugFromName,
-          ...input
-        } = admitted;
-        const acquired = repositoryAcquisitionId
-          ? await acquisitions.projectSource(
-              repositoryAcquisitionId,
-              input.workingDirectory,
-            )
-          : {};
-        const config = { ...input, ...acquired };
-        return projectService.createProject(
-          config,
-          reservedId,
-          slugFromName === true ? 'from-name' : 'chosen',
-        );
-      };
+      const publish = requestedProjectPublisher(projectService, acquisitions);
       let project: ProjectConfig;
       if (creationRequestId) {
         if (typeof request.slug !== 'string' || !request.slug.trim())
@@ -1461,11 +1444,20 @@ export function createProjectRoutes(
         }
         project = outcome.project;
       } else {
-        project = await publish();
+        project = await publish(undefined, request);
       }
       projectOps.add(1, { op: 'create' });
       return c.json({ success: true, data: project }, 201);
     } catch (error: unknown) {
+      if (error instanceof ProjectCreationRunning)
+        return c.json(
+          {
+            success: false,
+            code: 'project_creation_running',
+            error: 'This Project is still being created.',
+          },
+          409,
+        );
       if (
         error instanceof RepositoryAcquisitionConflict ||
         error instanceof ProjectCreationConflict

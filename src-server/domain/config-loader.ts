@@ -77,6 +77,7 @@ import {
 import {
   APP_CONFIG_MAX_BYTES,
   AppConfigConflictError,
+  appConfigSourceSignature,
   loadAppConfigFile,
   loadAppConfigFileWithMutationAuthority,
   mergeAppConfigUpdate,
@@ -400,8 +401,9 @@ export class ConfigLoader {
    */
   async saveAppConfig(config: AppConfig): Promise<void> {
     if (this.enforceHomeSchema) await this.ensureHomeSchema();
-    const path = join(this.projectHomeDir, 'config', 'app.json');
-    const expectedSourceSignature = this.appConfigFileSignature(path);
+    const expectedSourceSignature = appConfigSourceSignature(
+      this.projectHomeDir,
+    );
     await this.serializeAppMutation(async () => {
       // #4517: a whole-file replacement may not change a locked key's
       // stored value either; `config` must be stored values, not effective.
@@ -514,13 +516,14 @@ export class ConfigLoader {
             this.projectHomeDir,
             authority,
           );
+          const sourceSignature = appConfigSourceSignature(this.projectHomeDir);
           const sourceSnapshot = this.stableAppConfigFileSnapshot(path);
           const existing = await loadAppConfigFileWithMutationAuthority(
             this.projectHomeDir,
             authority,
           );
           if (
-            sourceSnapshot.signature !== this.appConfigFileSignature(path) ||
+            sourceSignature !== appConfigSourceSignature(this.projectHomeDir) ||
             sourceSnapshot.fingerprint !== this.appConfigFingerprint(existing)
           ) {
             throw new AppConfigConflictError();
@@ -545,7 +548,7 @@ export class ConfigLoader {
             this.projectHomeDir,
             authority,
             updated,
-            { expectedSourceSignature: sourceSnapshot.signature },
+            { expectedSourceSignature: sourceSignature },
           );
           this.recordInternalAppCommit(updated);
           return overlayManagedAppSettings(updated);

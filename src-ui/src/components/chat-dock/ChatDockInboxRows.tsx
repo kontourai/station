@@ -1193,10 +1193,7 @@ export function InboxRow({
         swipe.onPointerCancel();
       }}
       onLostPointerCapture={swipe.onLostPointerCapture}
-      onClickCapture={(event) => {
-        swipe.onClickCapture(event);
-        if (!event.isPropagationStopped()) gesture.onClickCapture(event);
-      }}
+      onClickCapture={swipe.onClickCapture}
       onKeyDown={(event) => {
         if (
           ((chrome === 'hover' && rowActionsEnabled) || actionsOnHold) &&

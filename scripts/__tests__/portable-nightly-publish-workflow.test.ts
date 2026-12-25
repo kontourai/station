@@ -12,6 +12,7 @@ import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  alreadyPublished,
   assertNotRegressing,
   assertPayloadIdentity,
   checkArchives,
@@ -622,15 +623,18 @@ describe('Nightly caller', () => {
       ),
       version_code: expr('needs.native-reservation.outputs.version_code'),
       security_decision: expr(
-        'needs.advisory.outputs.decision || needs.security-exception.outputs.decision',
+        "github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision",
       ),
-      security_policy: expr('needs.advisory.outputs.policy_sha'),
+      security_policy: expr(
+        "github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha",
+      ),
     });
     expect(caller.needs).toEqual([
       'test-gate',
       'native-reservation',
       'advisory',
       'security-exception',
+      'advisory-rerun',
     ]);
     const parts = conjuncts(caller.if ?? '');
     for (const required of [
@@ -638,6 +642,7 @@ describe('Nightly caller', () => {
       "github.ref == 'refs/heads/main'",
       "needs['native-reservation'].result == 'success'",
       "needs['native-reservation'].outputs.build == 'true'",
+      "needs['native-reservation'].outputs.published == 'false'",
     ])
       expect(parts).toContain(required);
     // Native build health does not gate the server; the reservation does.
@@ -667,6 +672,7 @@ describe('Nightly caller', () => {
     result: 'success',
     outputs: {
       build: 'true',
+      published: 'false',
       marketing_version: '0.2.0',
       version_code: '254801',
     },
@@ -701,6 +707,16 @@ describe('Nightly caller', () => {
       { build: 'true', version_code: '' },
     ],
     ['the read never ran', 'skipped', {}],
+    [
+      'the first attempt already published it',
+      'success',
+      { ...reserved.outputs, published: 'true' },
+    ],
+    [
+      'it is not known whether one is out',
+      'success',
+      { ...reserved.outputs, published: '' },
+    ],
   ])('builds no server when %s', (_label, result, outputs) => {
     expect(
       evaluate('portable-nightly', {
@@ -733,8 +749,10 @@ describe('Nightly caller', () => {
     // one as STATION_NIGHTLY_SECURITY_GATE says.
     expect(readers.sort()).toEqual([
       'native-cohort <- advisory',
+      'native-cohort <- advisory-rerun',
       'nightly-cli <- advisory',
       'portable-nightly <- advisory',
+      'portable-nightly <- advisory-rerun',
       'security-exception <- advisory',
     ]);
   });
@@ -1043,13 +1061,13 @@ describe('rolling-manifest re-verify retries only staleness', () => {
 });
 
 describe('publication checks', () => {
-  function signedWith(version: string) {
+  function signedWith(version: string, over: Record<string, unknown> = {}) {
     const { privateKeyPem, keyTable } = createDryRunKeys();
     const keyPath = join(scratch, `key-${version}.pem`);
     writeFileSync(keyPath, privateKeyPem, { mode: 0o600 });
     const payloadPath = writeJson(
       `payload-${version}.json`,
-      platformPayload({ version, releaseTag: `v${version}` }),
+      platformPayload({ version, releaseTag: `v${version}`, ...over }),
     );
     const manifest = join(scratch, `manifest-${version}.json`);
     const created = runNode('scripts/ecosystem-manifest.mjs', [
@@ -1156,5 +1174,55 @@ describe('publication checks', () => {
     await expect(
       verifyPublishedAssets(payload, { fetchImpl, attempts: 1 }),
     ).rejects.toThrow(/is not the archive the manifest signs/);
+  });
+
+  it('skips a server that is already out only when it is exactly this Nightly', async () => {
+    const version = '0.7.0-nightly.21';
+    const manifest = 'https://example.test/manifest.json';
+    const served = new Map<string, Buffer>();
+    const published = platformPayload().artifacts as {
+      name: string;
+      url: string;
+    }[];
+    const artifacts = published.map((artifact) => {
+      const bytes = Buffer.from(`published ${artifact.name}`);
+      served.set(artifact.url, bytes);
+      return {
+        ...artifact,
+        size: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      };
+    });
+    const { envelope, keyTable } = signedWith(version, { artifacts });
+    const { sourceSha } = platformPayload();
+    let status = 200;
+    const fetchImpl = async (url: string) =>
+      new Response(served.get(url) ?? null, {
+        status: served.has(url) ? status : 404,
+      });
+    const ask = (over: object = {}) =>
+      alreadyPublished(
+        { manifest, version, sourceSha, keys: keyTable, ...over },
+        { fetchImpl, attempts: 1 },
+      );
+
+    await expect(ask()).resolves.toBe(false);
+    served.set(manifest, Buffer.from(JSON.stringify(envelope)));
+    await expect(ask()).resolves.toBe(true);
+    // Anything else under this version stops the run instead of being skipped.
+    await expect(ask({ sourceSha: 'f'.repeat(40) })).rejects.toThrow(
+      /sourceSha/,
+    );
+    await expect(ask({ version: '0.7.0-nightly.22' })).rejects.toThrow(
+      /version/,
+    );
+    await expect(ask({ keys: createDryRunKeys().keyTable })).rejects.toThrow(
+      /signature did not verify/,
+    );
+    served.set(artifacts[0].url, Buffer.from('swapped'));
+    await expect(ask()).rejects.toThrow(/is not the archive/);
+    // An unreadable answer is not "not published".
+    status = 503;
+    await expect(ask()).rejects.toThrow(/503/);
   });
 });

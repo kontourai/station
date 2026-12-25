@@ -16,7 +16,7 @@ import { PageRow } from '../components/PageRow';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
 /** Libraries whose Project no longer exists. A listed Project always keeps its own. */
-export function leftoverLibraries(
+function leftoverLibraries(
   roots: readonly KnowledgeStoreRootView[],
   projects: readonly { id: string; slug: string }[],
 ): KnowledgeStoreRoot[] {

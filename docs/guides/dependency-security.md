@@ -124,9 +124,12 @@ Review the warnings from recent Nightlies before setting `enforce`. With
 enforcement on, a finding stops every Nightly until the dependency is fixed or
 a reviewer approves an exception.
 
-**Emergency exception.** Set this up before enforcing: create the
-`nightly-security-exception` environment, limit it to `main` and add required
-reviewers. To request an exception, dispatch Nightly from `main` with
+A rerun that repeats a lost native build also repeats both scans and uses only
+that new decision. See [the automatic retry](nightly.md#retry-after-github-never-started-a-job).
+
+**Emergency exception.** The `nightly-security-exception` environment is set up:
+it accepts only `main`, requires a reviewer and allows no administrator bypass.
+To request an exception, dispatch Nightly from `main` with
 `security_exception_reason` (20 characters or more). When a scan reports a
 finding, the run waits for a reviewer. Read both scan receipts before approving
 and leave a comment. Later Nightlies queue behind a run that is waiting.

@@ -1,0 +1,7 @@
+{
+  "revision": "d8c9cf1956fa84de2dcbcf4798882827ecada58d",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"The workspace surfaces context gained a Commit chooser entry and a corrected Worktree diff entry. Checked the root map line that points there; its description still fits.","inputs":["CONTEXT.md","docs/contexts/workspace-surfaces/CONTEXT.md"]}
+  ]
+}

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { envelopeError } from '../client/api-error-message';
+import { envelopeError, StationHttpError } from '../client/api-error-message';
 import { type JsonEnvelope, readJsonBody } from '../client/http';
 import {
   type QueryConfig,
@@ -296,26 +296,95 @@ export async function fetchCodingFileMentionCandidates(
   };
 }
 
-export async function fetchCodingDiff(
+/** One file a commit would record, compared with the last commit. */
+export interface CodingChangedFile {
+  path: string;
+  change: 'new' | 'changed' | 'deleted';
+  /** Some or all of the change is already in git's staging area. */
+  staged: boolean;
+  /** Why this new file deserves a look before it is committed. */
+  concern?: string;
+}
+
+/**
+ * What a commit would record now: the patch, its files, and the revision
+ * `useGitCommitMutation` sends back so only what was shown is committed.
+ * `revision` is null where there is no repository, and from an older Station,
+ * which cannot commit chosen files.
+ */
+export interface CodingChanges {
+  diff: string;
+  files: CodingChangedFile[];
+  /** Repositories of their own inside this one, which a commit leaves out. */
+  nested?: string[];
+  revision: string | null;
+  /** New files the patch leaves out: a credential, a link, one too large. */
+  undrawn?: string[];
+  /** Why there is no patch, when the files are known but it cannot be drawn. */
+  patchError?: string;
+}
+
+export function fetchCodingChanges(
   location: CodingLocation,
   apiBase?: string,
-): Promise<string> {
+): Promise<CodingChanges> {
+  return readCodingChanges(location, apiBase, '&undrawn=named');
+}
+
+async function readCodingChanges(
+  location: CodingLocation,
+  apiBase: string | undefined,
+  partial: '' | '&undrawn=named',
+): Promise<CodingChanges> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
-    `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}`,
+    `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}${partial}`,
   );
   const result = (await response.json()) as {
     success: boolean;
-    data?: { diff?: string } | string;
+    data?: Partial<CodingChanges> | string;
     error?: string;
-  };
+    code?: string;
+  } & Partial<Pick<CodingChanges, 'files' | 'nested' | 'revision'>>;
+  if (!result.success && result.code === 'patch-unavailable') {
+    return {
+      diff: '',
+      files: result.files ?? [],
+      nested: result.nested ?? [],
+      revision: result.revision ?? null,
+      patchError: apiErrorMessage(result, 'Failed to load diff'),
+    };
+  }
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to load diff'));
   }
   if (typeof result.data === 'string') {
-    return result.data;
+    return { diff: result.data, files: [], revision: null };
   }
-  return result.data?.diff ?? '';
+  return {
+    diff: result.data?.diff ?? '',
+    files: result.data?.files ?? [],
+    nested: result.data?.nested ?? [],
+    undrawn: result.data?.undrawn ?? [],
+    revision: result.data?.revision ?? null,
+  };
+}
+
+/** The patch, or the reason there is none: never an empty patch for both. */
+function patchOf(changes: CodingChanges): string {
+  if (changes.patchError !== undefined)
+    throw new StationHttpError(400, changes.patchError, {
+      code: 'patch-unavailable',
+    });
+  return changes.diff;
+}
+
+/** The whole patch or an error: a bare string cannot say what it leaves out. */
+export async function fetchCodingDiff(
+  location: CodingLocation,
+  apiBase?: string,
+): Promise<string> {
+  return patchOf(await readCodingChanges(location, apiBase, ''));
 }
 
 export async function fetchCodingFileContent(
@@ -359,8 +428,19 @@ export async function fetchVoicePort(apiBase?: string): Promise<number> {
   const result = (await response.json()) as {
     port?: number;
     voice?: boolean;
+    unavailable?: { port: number; portInUse: boolean };
     data?: { port?: number };
   };
+  // The Station runs without voice and keeps trying to open its port.
+  if (result.unavailable)
+    throw Object.assign(
+      new Error(
+        result.unavailable.portInUse
+          ? `Voice isn’t available: another program on the Station’s computer uses port ${result.unavailable.port}. Close it, then try again.`
+          : `Voice isn’t available: the Station couldn’t open port ${result.unavailable.port}. It keeps trying.`,
+      ),
+      { code: 'voice_port_unavailable' },
+    );
   // A Station answers a page on an address it only added to its list that the
   // voice socket is closed to it, so the page can say so and offer the way on.
   if (result.voice === false)
@@ -525,20 +605,45 @@ export function useCodingFileMentionCandidatesQuery(
   );
 }
 
+/** The one read behind both hooks below, so list and patch are one moment. */
+function useCodingChanges<T>(
+  location: CodingLocation | undefined,
+  apiBase: string | undefined,
+  config:
+    | { enabled?: boolean; staleTime?: number; gcTime?: number }
+    | undefined,
+  select: (changes: CodingChanges) => T,
+) {
+  return useApiQueryRefetchingInvalidatedOnMount(
+    codingReadKey('coding-diff', location, apiBase),
+    () => fetchCodingChanges(location!, apiBase),
+    {
+      enabled: isCodingLocation(location) && (config?.enabled ?? true),
+      staleTime: config?.staleTime,
+      gcTime: config?.gcTime,
+      select,
+    },
+  );
+}
+
+const everythingOf = (changes: CodingChanges) => changes;
+
+/** The patch of everything a commit would record. */
 export function useCodingDiffQuery(
   location: CodingLocation | undefined,
   apiBase?: string,
   config?: QueryConfig<string>,
 ) {
-  return useApiQueryRefetchingInvalidatedOnMount(
-    codingReadKey('coding-diff', location, apiBase),
-    () => fetchCodingDiff(location!, apiBase),
-    {
-      enabled: isCodingLocation(location) && (config?.enabled ?? true),
-      staleTime: config?.staleTime,
-      gcTime: config?.gcTime,
-    },
-  );
+  return useCodingChanges(location, apiBase, config, patchOf);
+}
+
+/** The files a commit would record, with the revision to commit them by. */
+export function useCodingChangesQuery(
+  location: CodingLocation | undefined,
+  apiBase?: string,
+  config?: QueryConfig<CodingChanges>,
+) {
+  return useCodingChanges(location, apiBase, config, everythingOf);
 }
 
 export function useCodingFileContentQuery(

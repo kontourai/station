@@ -1,0 +1,9 @@
+{
+  "revision": "8f83516c7be975535976f79f720dafe709e5b904",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Projects chapter gained one paragraph on finishing an interrupted creation. The map's row for that chapter names the same owners and scope.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Points to the SDK reference as a whole. The reference gained one sentence on a 404 for creation requests; no rule for SDK authors changed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

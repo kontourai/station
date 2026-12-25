@@ -153,7 +153,14 @@ async function seedRoutes(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: SAMPLE_PATCH }),
+      body: JSON.stringify({
+        success: true,
+        data: {
+          diff: SAMPLE_PATCH,
+          files: [{ path: 'foo.ts', change: 'changed', staged: false }],
+          revision: 'a'.repeat(64),
+        },
+      }),
     }),
   );
   // One pre-existing review comment anchored to the changed line.
@@ -320,7 +327,10 @@ test.describe('Diff review annotations', () => {
           ).toBeVisible();
         await expect(
           page.getByRole('textbox', { name: 'Commit message', exact: true }),
-        ).toHaveAttribute('placeholder', 'Commit message (1)');
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Commit 1 file', exact: true }),
+        ).toBeVisible();
 
         // The wiring fired: DiffPanel fetched the project's comments.
         await commentsRequest;

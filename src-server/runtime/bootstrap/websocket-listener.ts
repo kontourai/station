@@ -39,10 +39,33 @@ class StableWebSocketServer extends WebSocketServer {
   }
 }
 
+/** Whether a listener has its port, and if not, why. */
+export type WebSocketListenerState =
+  | { status: 'starting' | 'listening'; port: number }
+  | { status: 'unavailable'; port: number; portInUse: boolean };
+
+const states = new Map<SupervisorListenerName, WebSocketListenerState>();
+
+/** Undefined when this process never started it, or closed it. */
+export function webSocketListenerState(
+  name: SupervisorListenerName,
+): WebSocketListenerState | undefined {
+  return states.get(name);
+}
+
+/** How long a refused port is left alone before it is asked for again. */
+const RETRY_MS = 10_000;
+
+/**
+ * Another program can hold the port. That costs this one listener, never the
+ * server: it is asked for again until it is free, and `webSocketListenerState`
+ * says meanwhile that it is not there.
+ */
 export function startWebSocketListener(
   name: SupervisorListenerName,
   address: ListenAddress,
   options: Omit<ServerOptions, 'port' | 'host' | 'server' | 'noServer'>,
+  { retryMs = RETRY_MS }: { retryMs?: number } = {},
 ): WebSocketServer {
   // The same response `ws` sends from the HTTP server it creates for `port`.
   const server = createServer((_req, res) => {
@@ -60,16 +83,61 @@ export function startWebSocketListener(
   // 'upgrade' listener on the server: one that outlived ws's (removed on
   // close) would leave later Upgrade requests unanswered.
   wss.on('connection', (_ws, req) => link.upgraded(req.socket as Socket));
-  // A bind failure reaches the WebSocket server's 'error' event, which `ws`
-  // forwards from the HTTP server exactly as it does for a port it owns.
-  void link.listen(name, server, address).catch((error: unknown) => {
-    // Covers refusals that never reach the server's 'error' event, such as
-    // a listen requested after this generation began draining.
-    logger.error('WebSocket listener failed to bind', {
-      listener: name,
-      port: address.port,
-      error: errorMessage(error),
-    });
+  let retry: NodeJS.Timeout | undefined;
+  let closed = false;
+  const report = (state: WebSocketListenerState) => {
+    if (!closed) states.set(name, state);
+  };
+  // `ws` forwards the HTTP server's errors here, a refused port among them,
+  // and one that nobody listens to would end the process.
+  wss.on('error', (error) => {
+    if (states.get(name)?.status === 'listening')
+      logger.error('WebSocket listener failed', {
+        listener: name,
+        error: errorMessage(error),
+      });
   });
+  // Not its 'close' event, which waits for the last client.
+  const close = wss.close.bind(wss);
+  wss.close = (callback) => {
+    if (!closed) states.delete(name);
+    closed = true;
+    clearTimeout(retry);
+    close(callback);
+  };
+  const bind = (refusedBefore: boolean) => {
+    link.listen(name, server, address).then(
+      ({ port }) => {
+        report({ status: 'listening', port });
+        logger.info(
+          refusedBefore
+            ? 'WebSocket listener has its port now'
+            : 'WebSocket listener listening',
+          { listener: name, port },
+        );
+      },
+      (error: unknown) => {
+        const code = (error as NodeJS.ErrnoException | null)?.code;
+        report({
+          status: 'unavailable',
+          port: address.port,
+          portInUse: code === 'EADDRINUSE',
+        });
+        if (!refusedBefore)
+          logger.error('WebSocket listener failed to bind', {
+            listener: name,
+            port: address.port,
+            error: errorMessage(error),
+          });
+        // A refusal without a code is not the system's: this generation is
+        // draining, and the next one opens its own listeners.
+        if (closed || code === undefined) return;
+        retry = setTimeout(() => bind(true), retryMs);
+        retry.unref();
+      },
+    );
+  };
+  report({ status: 'starting', port: address.port });
+  bind(false);
   return wss;
 }

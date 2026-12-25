@@ -98,4 +98,5 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           ACTIONS_TOKEN: ${{ github.token }}
           COMMENT_AUTHOR: ${{ steps.token.outputs.app-slug }}[bot]
+          REQUEUE_PAUSED: ${{ vars.STATION_RETRY_PAUSED }}
         run: node scripts/merge-queue-dequeue.mjs

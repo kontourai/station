@@ -4,6 +4,20 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-24
 
+Nightly npm package `0.13.0-nightly.20261224.51638834026`
+
+[`d9037b2`](https://github.com/kontourai/station/commit/d9037b2ad79e33061ecab7dd41045a2feb041d56)
+
+### Fixes
+
+- [#7018](https://github.com/kontourai/station/pull/7018) fix(ui): write counts and lists of names as whole sentences
+- [#7019](https://github.com/kontourai/station/pull/7019) fix(telemetry): start usage reports with the day after the yes
+- [#7009](https://github.com/kontourai/station/pull/7009) fix(coding): show every file of a project, and never open a branch another folder has open
+- [#7039](https://github.com/kontourai/station/pull/7039) fix(runtime): start Station when an Agent's provider is out of reach
+- [#7028](https://github.com/kontourai/station/pull/7028) fix(chat): keep files as long as their chat
+
+## 2026-12-24
+
 Nightly npm package `0.13.0-nightly.20261224.51570259614`
 
 [`6e1cb88`](https://github.com/kontourai/station/commit/6e1cb881eef8353ebcd839c78f135443443508f9)
@@ -299,44 +313,3 @@ Nightly npm package `0.13.0-nightly.20261222.51186375134`
 - [#6922](https://github.com/kontourai/station/pull/6922) fix(ci): repair the Blacksmith migration and add one switch back to GitHub
 - [#6889](https://github.com/kontourai/station/pull/6889) fix(ui): explain how to open File Preview and Basis when a source is needed
 - [#6812](https://github.com/kontourai/station/pull/6812) fix(knowledge): show the matching line and enlarge phone file selection
-
-## 2026-12-22
-
-Nightly npm package `0.13.0-nightly.20261222.51120196131`
-
-[`ea3adc4`](https://github.com/kontourai/station/commit/ea3adc4675343b33105e024f102ed57bc4127c65)
-
-### Features
-
-- [#6816](https://github.com/kontourai/station/pull/6816) feat(chat): offer an editable follow-up or one-tap send across engines
-- [#6823](https://github.com/kontourai/station/pull/6823) feat(chat): keep live reasoning and tool rows steady while a turn streams
-- [#6845](https://github.com/kontourai/station/pull/6845) feat(previews): cap offered Feature Previews at 15, one in one out until then
-
-### Fixes
-
-- [#6884](https://github.com/kontourai/station/pull/6884) fix(notifications): preserve lock-screen privacy when changing alerts
-- [#6792](https://github.com/kontourai/station/pull/6792) fix(projects): keep phone Task controls readable and restore focus after Delete
-- [#6887](https://github.com/kontourai/station/pull/6887) fix(approvals): wrap long titles and size the identity disclosure
-- [#6886](https://github.com/kontourai/station/pull/6886) fix(knowledge): simplify source details and keep import recovery instructions visible
-- [#6784](https://github.com/kontourai/station/pull/6784) fix(chat): stop logging cancelled conversation reads as server failures
-- [#6809](https://github.com/kontourai/station/pull/6809) fix(tasks): show current run availability and keep worktree branches readable
-- [#6853](https://github.com/kontourai/station/pull/6853) fix(ui): show reported costs and distinguish missing usage in Chat inventory
-- [#6881](https://github.com/kontourai/station/pull/6881) fix(usage): keep totals on empty receipt pages and clarify missing coverage
-- [#6793](https://github.com/kontourai/station/pull/6793) fix(settings): validate delegation grants and explain Autopilot limits
-- [#6740](https://github.com/kontourai/station/pull/6740) fix(sharing): preserve guest replies, recover room presence and clarify revocation
-- [#6827](https://github.com/kontourai/station/pull/6827) fix(fleet): make connections actionable and allow authorized replies to delegated tasks
-- [#6850](https://github.com/kontourai/station/pull/6850) fix(deps): use patched parse5 8.1.1 for Bearing
-- [#6817](https://github.com/kontourai/station/pull/6817) fix(chat): preserve saved prompts through storage failures and tab changes
-- [#6794](https://github.com/kontourai/station/pull/6794) fix(orchestration): preserve queue keys and distinguish disconnects and busy restores
-- [#6843](https://github.com/kontourai/station/pull/6843) fix(ci): allow a bounded cold Windows guard compile during setup
-- [#6776](https://github.com/kontourai/station/pull/6776) fix(voice): make Manage speech services easier to tap
-- [#6848](https://github.com/kontourai/station/pull/6848) fix(chat): make Usage readable and preserve small reported costs
-- [#6805](https://github.com/kontourai/station/pull/6805) fix(chat): keep search and scope readable in narrow Chats columns
-- [#6764](https://github.com/kontourai/station/pull/6764) fix(projects): finish deletion when Library cleanup fails
-- [#6761](https://github.com/kontourai/station/pull/6761) fix(chat): save the last edit before switching conversations
-- [#6815](https://github.com/kontourai/station/pull/6815) fix(projects): recover missing Task checkouts safely on Windows
-- [#6810](https://github.com/kontourai/station/pull/6810) fix(chat): keep Cite after an iOS handle drag, keep the toolbar up with the keyboard, and keep table cells apart
-- [#6745](https://github.com/kontourai/station/pull/6745) fix(ui): preserve Project pane selection and Work Board edits across workspace changes
-- [#6751](https://github.com/kontourai/station/pull/6751) fix(coding): protect unresolved merges and keep checkout review accurate
-- [#6766](https://github.com/kontourai/station/pull/6766) fix(runtime): publish the matching durable cancellation after Stop closes the relay
-- [#6783](https://github.com/kontourai/station/pull/6783) fix(chat): restore access to running tasks and Station Agent cache details

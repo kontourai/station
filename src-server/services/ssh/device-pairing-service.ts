@@ -175,6 +175,9 @@ const PUSH_ENDPOINT_PATTERN = /^https:\/\/.{1,2000}$/;
 const PUSH_KEY_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
 const CLIENT_INSTANCE_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** As strict as the identity record's own reader. */
+const ENVIRONMENT_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RELAY_ENROLLMENT_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const REGISTRY_KEYS = new Set(['schemaVersion', 'environmentId', 'devices']);
 const DEVICE_RECORD_KEYS = new Set([
@@ -948,6 +951,37 @@ function isValidCredentialAliases(
       (parentRevokedAt === null || alias.revokedAt !== null)
     );
   });
+}
+
+function readRegistryFile(path: string): unknown {
+  const status = lstatSync(path);
+  if (
+    !status.isFile() ||
+    status.isSymbolicLink() ||
+    status.nlink !== 1 ||
+    (process.platform !== 'win32' &&
+      (status.mode & 0o777) !== PRIVATE_FILE_MODE)
+  ) {
+    throw new Error('Unsafe paired-device registry');
+  }
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+/**
+ * The identity this home's paired devices belong to, or `undefined` when none
+ * was ever paired. Throws unless the file passes every check loading it makes.
+ */
+export function pairedDevicesIdentity(homeDir: string): string | undefined {
+  const path = join(homeDir, 'security', REGISTRY_FILE);
+  if (!existsSync(path)) return undefined;
+  const parsed = readRegistryFile(path);
+  const { environmentId } = (parsed ?? {}) as { environmentId?: unknown };
+  if (
+    typeof environmentId !== 'string' ||
+    !ENVIRONMENT_ID_PATTERN.test(environmentId)
+  )
+    throw new Error('Paired-device registry names no environment');
+  return validateRegistry(parsed, environmentId).environmentId;
 }
 
 function validateRegistry(
@@ -4497,19 +4531,7 @@ export class DevicePairingService {
         devices: [],
       };
     }
-    const status = lstatSync(this.#registryPath);
-    if (
-      !status.isFile() ||
-      status.isSymbolicLink() ||
-      status.nlink !== 1 ||
-      (process.platform !== 'win32' &&
-        (status.mode & 0o777) !== PRIVATE_FILE_MODE)
-    ) {
-      throw new Error('Unsafe paired-device registry');
-    }
-    const parsed: unknown = JSON.parse(
-      readFileSync(this.#registryPath, 'utf8'),
-    );
+    const parsed = readRegistryFile(this.#registryPath);
     const registry = validateRegistry(parsed, this.#environmentId);
     // #6019: host-enrolled devices are ordinary records here; what makes
     // them host-enrolled is read from the file beside the registry.

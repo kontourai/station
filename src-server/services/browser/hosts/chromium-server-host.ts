@@ -425,6 +425,8 @@ export interface ChromiumServerHostOptions {
   launchTimeoutMs?: number;
   /** Test seam: how long a popup adoption may take. */
   popupAdoptionTimeoutMs?: number;
+  /** Test seam: how long a page nobody holds stays awake. */
+  awakeLingerMs?: number;
   /** Diagnostics sink for non-fatal enforcement events. */
   onEvent?: (event: ChromiumHostEvent) => void;
 }
@@ -782,6 +784,12 @@ interface TargetState {
   sessionId: string;
   viewport: BrowserViewport;
   unsubscribe: () => void;
+  /** Set while the page is kept awake (see {@link BrowserHost.keepAwake}). */
+  awake?: {
+    holds: number;
+    started: Promise<unknown>;
+    timer?: NodeJS.Timeout;
+  };
 }
 
 interface Running {
@@ -849,6 +857,18 @@ function rememberClosing(closing: Set<string>, targetId: string): void {
 
 /** Grace before an unknown page target (not ours, not a popup) is closed. */
 const UNTRACKED_TARGET_GRACE_MS = 1_000;
+/**
+ * How long a page nobody holds stays awake: it bridges the pause between two
+ * calls of an agent, and a viewer that reconnects.
+ */
+const PAGE_AWAKE_LINGER_MS = 60_000;
+/**
+ * How long waking a page is waited for. A page behind a JavaScript dialog or
+ * in an endless loop does not answer until it is free again; it wakes then,
+ * and nobody may wait for that: an agent's call has its own bounds, and a
+ * viewer must be able to leave.
+ */
+const PAGE_AWAKE_WAIT_MS = 1_000;
 
 /** How long a launch whose pipe closed waits for the process exit. */
 const LAUNCH_EXIT_GRACE_MS = 2_000;
@@ -1093,6 +1113,50 @@ export class ChromiumServerHost implements BrowserHost {
 
   cdp(): CdpTransport {
     return this.guarded;
+  }
+
+  /**
+   * Chromium shows one tab per window. Every other one is hidden to it: it
+   * draws no frames and does not answer a mouse move, although a person may
+   * be watching each of them in a pane of their own. Focus emulation makes
+   * Chromium treat a page as the one in front.
+   */
+  async keepAwake(targetId: string): Promise<() => void> {
+    const running = this.running;
+    const target = running?.targets.get(targetId);
+    if (!running || !target) return () => {};
+    const emulate = (enabled: boolean) =>
+      running.launch.transport
+        .send(
+          'Emulation.setFocusEmulationEnabled',
+          { enabled },
+          target.sessionId,
+        )
+        .catch(() => {});
+    target.awake ??= {
+      holds: 0,
+      started: withTimeout(
+        emulate(true),
+        PAGE_AWAKE_WAIT_MS,
+        'waking the page',
+      ).catch(() => {}),
+    };
+    const awake = target.awake;
+    clearTimeout(awake.timer);
+    awake.holds += 1;
+    await awake.started;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      awake.holds -= 1;
+      if (awake.holds > 0) return;
+      awake.timer = setTimeout(() => {
+        target.awake = undefined;
+        if (running.targets.get(targetId) === target) void emulate(false);
+      }, this.options.awakeLingerMs ?? PAGE_AWAKE_LINGER_MS);
+      awake.timer.unref?.();
+    };
   }
 
   mainWorld(targetId: string): string | undefined {
