@@ -38,6 +38,7 @@ import {
 } from './notifications/StationConditions';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
+import { StationStarting } from './StationStarting';
 import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
@@ -492,6 +493,11 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       </section>
     );
   }
+  if (
+    effectiveResolution.kind === 'host-unavailable' &&
+    'starting' in effectiveResolution
+  )
+    return <StationStarting />;
   if (effectiveResolution.kind === 'host-unavailable') {
     return (
       // `local-ui-session-recovery` carries no styling: it is the hook the

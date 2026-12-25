@@ -7288,13 +7288,14 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     await expect(readiness.json()).resolves.toEqual({
       ready: false,
       status: 'unavailable',
+      starting: true,
     });
     const navigation = await fetch(
       `http://127.0.0.1:${serverModule.port}/projects`,
       { headers: { Accept: 'text/html' } },
     );
     expect(navigation.status).toBe(503);
-    expect(await navigation.text()).toContain('Station is recovering');
+    expect(await navigation.text()).toContain('Station is starting');
     const identityResponse = await fetch(
       `http://127.0.0.1:${serverModule.port}/__station/identity`,
     );
@@ -7440,10 +7441,32 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(response.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
       const page = await navigate();
       expect(page.status).toBe(503);
-      expect(await page.text()).toContain('Station is recovering');
+      expect(await page.text()).toContain('Station is starting');
+    }, 15_000);
+
+    it('says recovering, not starting, once the host has answered', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(answerIdentityAfter(0));
+      serverModule = await startServer({ readinessFile, identity });
+      expect((await readiness()).status).toBe(200);
+      await new Promise<void>((r) => {
+        upstream!.close(() => r());
+        (upstream as import('node:http').Server).closeAllConnections();
+      });
+      upstream = null;
+
+      await expect((await readiness()).json()).resolves.toEqual({
+        ready: false,
+        status: 'unavailable',
+      });
+      const page = await (await navigate()).text();
+      expect(page).toContain('Station is recovering');
+      // Both pages open by themselves.
+      expect(page).toContain('http-equiv="refresh"');
     }, 15_000);
 
     it('fails an identity mismatch closed at once, without waiting on the budget', async () => {
@@ -7466,10 +7489,11 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(response.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
       const page = await navigate();
       expect(page.status).toBe(503);
-      expect(await page.text()).toContain('Station is recovering');
+      expect(await page.text()).toContain('Station is starting');
     }, 15_000);
 
     it("honours a caller's longer budget, so a long confirmation probe can observe a slow backend", async () => {
@@ -7533,6 +7557,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(response.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
     }, 15_000);
 
@@ -8325,6 +8350,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(res.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
     } finally {
       server.close();

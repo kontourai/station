@@ -683,8 +683,17 @@ function createUiRequestHandler(
       'Content-Type': 'application/json',
       ...(upload ? { Connection: 'close' } : {}),
     });
-    res.end(JSON.stringify({ ready: false, status: 'unavailable' }));
+    // Until the host has answered once since this process began, it is
+    // starting: a page that opens now was never connected.
+    res.end(
+      JSON.stringify({
+        ready: false,
+        status: 'unavailable',
+        ...(hostAnswered ? {} : { starting: true }),
+      }),
+    );
   };
+  let hostAnswered = false;
   const proxyToBackend = (
     req: import('node:http').IncomingMessage,
     res: import('node:http').ServerResponse,
@@ -788,6 +797,7 @@ function createUiRequestHandler(
             return;
           }
           upstreamResponded = true;
+          hostAnswered = true;
           // The idle timeout above exists to bound the connection/header
           // phase against a wedged upstream — it must not keep running once a
           // genuine streaming response is underway, or it will always lose
@@ -1161,6 +1171,7 @@ function createUiRequestHandler(
     const finish = (state: 'ready' | 'degraded' | 'unavailable') => {
       if (settled) return;
       settled = true;
+      if (state === 'ready') hostAnswered = true;
       if (deadline) clearTimeout(deadline);
       respond(state);
     };
@@ -1260,8 +1271,14 @@ function createUiRequestHandler(
     });
     res.end(
       html
-        ? '<!doctype html><title>Station recovering</title><main><h1>Station is recovering</h1><p>Please retry shortly.</p></main>'
-        : JSON.stringify({ ready: false, status: 'unavailable' }),
+        ? hostAnswered
+          ? '<!doctype html><meta http-equiv="refresh" content="3"><title>Station recovering</title><main><h1>Station is recovering</h1><p>This page opens by itself.</p></main>'
+          : '<!doctype html><meta http-equiv="refresh" content="3"><title>Station is starting</title><main><h1>Station is starting</h1><p>This page opens by itself.</p></main>'
+        : JSON.stringify({
+            ready: false,
+            status: 'unavailable',
+            ...(hostAnswered ? {} : { starting: true }),
+          }),
     );
   };
   return (

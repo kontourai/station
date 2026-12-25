@@ -87,6 +87,17 @@ function isStationUiProxyUnavailableStatus(status: number): boolean {
 export async function isStationUiProxyUnavailableResponse(
   response: Response,
 ): Promise<boolean> {
+  return (await readStationUiProxyUnavailable(response)) !== false;
+}
+
+/**
+ * The same answer with what it says about the host: `starting` until the host
+ * has answered the proxy once, `away` after that. An older proxy says neither,
+ * which reads as `away`.
+ */
+export async function readStationUiProxyUnavailable(
+  response: Response,
+): Promise<false | 'starting' | 'away'> {
   if (!isStationUiProxyUnavailableStatus(response.status)) return false;
   // `unknown`, not a cast to the envelope's shape: the cast is what let a `null`
   // body reach a field read and throw past this function entirely (exit 2 below).
@@ -113,6 +124,12 @@ export async function isStationUiProxyUnavailableResponse(
   // was classified as no answer at all. A body that parsed is an answer, and
   // reporting an answer as no answer is the mirror of the defect above.
   if (typeof body !== 'object' || body === null) return false;
-  const envelope = body as { ready?: unknown; status?: unknown };
-  return envelope.ready === false && envelope.status === 'unavailable';
+  const envelope = body as {
+    ready?: unknown;
+    status?: unknown;
+    starting?: unknown;
+  };
+  if (envelope.ready !== false || envelope.status !== 'unavailable')
+    return false;
+  return envelope.starting === true ? 'starting' : 'away';
 }
