@@ -5,6 +5,7 @@ import { setSseRelease } from '@kontourai/station-sdk/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 
 const mocks = vi.hoisted(() => ({
   scope: {
@@ -512,6 +513,26 @@ test('a refused implicit join remains visible and cannot announce membership it 
   expect(mocks.command.mock.calls.map(([command]) => command.command)).toEqual([
     'join',
   ]);
+});
+
+test('says nothing about presence while the app already says that Station is offline', async () => {
+  mocks.command.mockRejectedValue(new Error('Station is not reachable'));
+  publishStationReachability(false);
+  try {
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    await act(async () => {});
+    expect(mocks.command).toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Reachable again, and still not seen here: now it is the Task's to say.
+    act(() => publishStationReachability(true));
+    expect(screen.getByRole('alert')).toBeTruthy();
+  } finally {
+    act(() => publishStationReachability(true));
+  }
 });
 
 test('presence comes back by itself, and its message stays until it has', async () => {
