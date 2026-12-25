@@ -4655,22 +4655,6 @@ textarea.start-composer__input {
   margin-top: -4px;
 }
 
-.empty-state__cta {
-  margin-top: 16px;
-  padding: 10px 20px;
-  border: 1px solid var(--accent-primary);
-  border-radius: 8px;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--st-body);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.empty-state__cta:hover {
-  opacity: 0.9;
-}
-
 /* Workspace dashboard styles are provided by plugins via their CSS bundles */
 
 /* Native menus follow the app theme, including options rendered by the OS. */
@@ -6590,34 +6574,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   animation: acp-pulse var(--motion-status-pulse) var(--ease-standard) infinite;
 }
 
-/* ── ChatDock Project Filter ────────────────────────────────────── */
-
-.chat-dock__project-filter {
-  display: flex;
-  gap: 4px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--border-primary);
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-
-.chat-dock__filter-pill {
-  background: transparent;
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  padding: 2px 10px;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.chat-dock__filter-pill:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 /* ── Header Breadcrumb ──────────────────────────────────────────── */
 
 .app-toolbar__breadcrumb {
@@ -7001,20 +6957,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     > :is([data-region="left"], [data-region="right"])
     .chat-dock__session-info {
     padding: 2px 8px;
-    font-size: var(--k-text-sm);
-  }
-
-  /* Side-mode project filter pills */
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__project-filter {
-    padding: 2px 6px;
-  }
-
-  .app__main
-    > :is([data-region="left"], [data-region="right"])
-    .chat-dock__filter-pill {
-    padding: 1px 6px;
     font-size: var(--k-text-sm);
   }
 
