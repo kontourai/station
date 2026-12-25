@@ -446,7 +446,7 @@ test('damaged retained bytes and unreadable source context cannot overwrite jour
   expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(stored);
 });
 
-test('honors the shared and personal journal caps and counts the full UTF-8 selection before acceptance', async () => {
+test('counts the full UTF-8 selection before acceptance, and leaves its room to guests', async () => {
   const file = path();
   const work = new TaskRoomWorkModule(file);
   expect(
@@ -455,54 +455,36 @@ test('honors the shared and personal journal caps and counts the full UTF-8 sele
     ),
   ).toEqual({ kind: 'refused', reason: 'capacity' });
   expect(existsSync(file)).toBe(false);
+  // A list full of the Station's own requests, as an older Station kept it.
+  const records = Array.from({ length: 120 }, (_, index) => ({
+    version: 'station.task-room-work/v1',
+    ...task,
+    operationId: String(index),
+    ownerId: 'alice',
+    agentId: 'writer',
+    prompt: '界'.repeat(11_500),
+    sessionId: `task:${randomUUID()}`,
+    createdAt: '2026-10-01T00:00:00.000Z',
+    state: 'dispatched',
+  }));
+  await writeFile(
+    file,
+    JSON.stringify({ version: 'station.task-room-work/v1', records }),
+  );
+  for (const person of ['alice', 'bob'])
+    expect(await work.reserveShared(request(person))).toMatchObject({
+      kind: 'reserved',
+    });
+  expect(await work.reserveShared(request())).toMatchObject({
+    kind: 'reserved',
+    replayed: true,
+  });
   const scope = {
     ...task,
     projectSlug: 'demo',
     requesterId: 'alice',
     roomProjectId: 'room-project',
   };
-  const submit = () =>
-    work.submit(
-      task.taskId,
-      'alice',
-      { operationId: 'op', agentId: 'writer', prompt: 'Personal' },
-      async () => scope,
-      async (sessionId) => ({ sessionId }),
-    );
-  expect(await submit()).toMatchObject({ kind: 'recorded' });
-  const store = JSON.parse(await readFile(file, 'utf8'));
-  const records = Array.from({ length: 254 }, (_, index) => ({
-    ...store.records[0],
-    operationId: String(index),
-    sessionId: `task:${randomUUID()}`,
-  }));
-  await writeFile(file, JSON.stringify({ ...store, records }));
-  expect(await work.reserveShared(request())).toMatchObject({
-    kind: 'reserved',
-  });
-  expect(await work.reserveShared(request('bob'))).toEqual({
-    kind: 'refused',
-    reason: 'capacity',
-  });
-  expect(await submit()).toMatchObject({ kind: 'recorded' });
-  expect(await work.reserveShared(request('bob'))).toEqual({
-    kind: 'refused',
-    reason: 'capacity',
-  });
-  expect(await work.reserveShared(request())).toMatchObject({
-    kind: 'reserved',
-    replayed: true,
-  });
-  const large = records
-    .slice(0, 120)
-    .map((r) => ({ ...r, prompt: '界'.repeat(11_500) }));
-  await writeFile(file, JSON.stringify({ ...store, records: large }));
-  expect(await work.reserveShared(request())).toEqual({
-    kind: 'refused',
-    reason: 'capacity',
-  });
-  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
-    ...store,
-    records: large,
-  });
+  const list = await work.list(task.taskId, async () => scope);
+  expect(list.kind === 'available' && list.records).toHaveLength(120);
 });

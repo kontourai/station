@@ -119,7 +119,7 @@ the server's closed admission validator, a synchronous check of the original sta
 authorized reader of published content. The journal does not grant access.
 
 The first reservation promotes the same file to `station.task-room-work-store/v5`.
-It preserves personal records and holds shared rows outside personal lists,
+It holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
 looks up the submitted request digest first. For new work it compares the
@@ -136,11 +136,11 @@ leaves the outcome unconfirmed.
 
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
-All rows and padding count toward the existing 4 MiB and 256-request limits.
-New shared requests can use up to half the bytes and rows left by personal
-work. One Project can use at most 1 MiB and 64 rows for shared work. With
-an empty journal, at most five requests per Project and ten across Projects
-can wait at a time. Personal work can use all remaining space.
+All rows and padding count toward the 4 MiB and 256-row limits of
+`task-room-work.json`, which holds shared requests only. New ones can use up to
+half of what is left. One Project can use at most 1 MiB and 64 rows. With an
+empty journal, at most five requests per Project and ten across Projects can
+wait at a time. A Station's own requests take none of this space.
 
 Placement and settlement replace reserved space with actual bytes. Withdrawal
 or refusal before placement releases unused inference space. The journal
@@ -475,8 +475,13 @@ execution binding using the Task room's exact stored Project identity. This
 preserves source-seal provider refusal and pending-execution joins without
 changing the Task's current-session association. Lists distinguish refused access from an empty authorized history.
 Corruption, excessive bytes, duplicate identities and capacity pressure fail
-closed. The Station-wide `task-room-work.json` store retains at most 256 requests / 4 MiB and never silently
-evicts them. Production retention/window protocols remain unfinished. This is
+closed. Each Task keeps its requests in a file of its own under `task-room-work/`
+([store](../../src-server/services/projects/task-room-request-store.ts)): up to
+1,000 requests or 8 MiB, with each Brief stored once per revision. Nothing is
+evicted, because the Task's chat and its threads show every one of them, and a
+full Task holds up no other. Requests that an earlier Station kept for all Tasks
+in `task-room-work.json` move there by themselves before the first use. A move
+that is cut off is repeated without losing or doubling one. This is
 not an exactly-once guarantee against destroyed storage or archive rollback.
 
 ## Shared data
