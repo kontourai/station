@@ -391,10 +391,11 @@ normally.
 
 ### When the verifier gets no runner
 
-`protected-finalize` runs on `macos-15` after the providers have published. It
-needs macOS for its tools, not for trust: it reads the updater archive's
-`Info.plist` with `/usr/bin/plutil` and records `sw_vers` in the receipt.
-The trust comes from the protected environment, the hosted runner and the
+`protected-finalize` runs on hosted Linux after the providers have published.
+Until December 2026 it ran on `macos-15`, only for two tools: `plutil`, to read
+the updater archive's `Info.plist`, and `sw_vers`. `scripts/bundle-plist.mjs`
+now reads the file on either system, and the receipt records the verifier's
+operating system. The trust comes from the protected environment, the hosted runner and the
 workflow identity the final receipt is attested under. On the Free plan a
 hosted macOS job can wait in a queue and then be cancelled by GitHub with
 zero steps and the annotation "The job was not acquired by Runner of type

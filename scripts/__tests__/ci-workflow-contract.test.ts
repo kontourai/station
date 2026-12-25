@@ -1174,7 +1174,7 @@ describe('CI verification workflow contracts', () => {
       containerSmoke.indexOf('  classify:'),
       containerSmoke.indexOf('  smoke:'),
     );
-    expect(containerClassify).toContain('runs-on: ubuntu-22.04');
+    expect(containerClassify).toContain('runs-on: ubuntu-24.04');
     expect(containerClassify).not.toContain('self-hosted');
     // The head sha is part of the group identity, not decoration: without it
     // two runs for the same PR at different heads collide and
@@ -3331,7 +3331,7 @@ describe('CI verification workflow contracts', () => {
     expect(ci.step.run).toContain('node scripts/classify-ci-change.mjs');
     expect(smoke.job.name).toBe(ci.job.name);
     expect(smoke.job['runs-on']).toBe(ci.job['runs-on']);
-    expect(smoke.job['runs-on']).toBe('ubuntu-22.04');
+    expect(smoke.job['runs-on']).toBe('ubuntu-24.04');
 
     // The part that is allowed to differ, and only in one direction: a
     // classify job handles merge_group in its BEFORE/AFTER expressions if
@@ -3449,6 +3449,11 @@ describe('CI verification workflow contracts', () => {
       'scripts/__tests__/room-copy-platforms.test.ts',
     ])
       expect(windowsPortable.split(/\s+/)).toContain(suite);
+    // The only Windows run in which another process replaces the identity
+    // record while Station reads it.
+    expect(windowsPortable.split(/\s+/)).toContain(
+      'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
+    );
     // The only real-ConPTY run of the terminal session, socket and
     // retention suites (#3994).
     for (const suite of [

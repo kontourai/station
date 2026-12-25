@@ -1,0 +1,57 @@
+{
+  "revision": "67150fee06567feabe148594da57c1718572134f",
+
+  "notes": [
+    {"path":"README.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/architecture.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/architecture/module-map.md","src-server/adapters/file/memory-adapter-conversations.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the lifecycle authority notes and the cited tests: who may remove a plugin is unchanged; the changed assertion only expects the owner marker to stay.","inputs":["docs/architecture/modules/plugins.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the cited conversation store: reading, writing and the update queue are unchanged; deleting a chat now also covers agents/.set-aside.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/adapters/file/memory-adapter-conversations.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked its statements on FileMemoryAdapter: the storage interface and its methods are unchanged; deleteConversation reaches one more folder.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/adapters/file/memory-adapter.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","src-server/domain/plugin-agent-ownership.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Read the uninstall section against the same code; it now says that the name stays without a chat and where unowned chats go.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/__tests__/plugin-installation.integration.test.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/design/plugin-knowledge-store-contributions.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/design/registry-trust-policy.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/guides/build-your-first-plugin.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Read the passage on updating and removing against removePluginAgentDefinition and admitAgentFolder: the marker now always stays, another plugin is refused while there are chats, and chats without an owner are put aside; the text says so.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/reference/agent-plugins.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Delete Conversation and plugin removal: statuses and answers are unchanged; what is deleted for a stored conversation now includes files that were put aside.","inputs":["docs/reference/api.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked useDeleteConversationMutation and the plugin hooks: calls and results are unchanged.","inputs":["docs/reference/sdk.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/reference/shared.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/reference/station-docs.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["examples/builder-delivery-viewer/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["examples/fieldwork-review/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["examples/shared-providers/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["examples/survey-review-workbench/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked what this page says about installing or removing plugins and their agents: the owner marker that now always stays and the folder for unowned chats are internal and not described here.","inputs":["packages/sdk/README.md","src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

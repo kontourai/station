@@ -8,6 +8,7 @@ import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { countPhrase } from '../../utils/phrases';
 import { useOrbitReceipt } from './useStandingAgents';
 
 const outcomes = {
@@ -86,12 +87,18 @@ export function OrbitReceipt({
       <div className="orbit-facts content-stack">
         <h3>Station recorded</h3>
         <p>
-          {data.toolsTruncated ? 'First ' : ''}
-          {data.tools.length} tool{' '}
-          {data.tools.length === 1 ? 'result' : 'results'}
-          {data.tools.length
-            ? ` · ${successes.length} succeeded`
-            : ' recorded for this turn'}
+          {data.tools.length === 0
+            ? 'No tool results recorded for this turn.'
+            : data.toolsTruncated
+              ? countPhrase(data.tools.length, {
+                  one: 'Showing the first tool result.',
+                  other: 'Showing the first {count} tool results.',
+                })
+              : countPhrase(data.tools.length, {
+                  one: '{count} tool result recorded for this turn.',
+                  other: '{count} tool results recorded for this turn.',
+                })}
+          {data.tools.length > 0 && ` ${successes.length} succeeded.`}
         </p>
         {exceptions.map((tool, index) => (
           <div className="orbit-tool" key={`${index}-${tool.name}`}>

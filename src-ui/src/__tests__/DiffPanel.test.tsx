@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   cleanup,
   fireEvent,
@@ -15,6 +16,7 @@ import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 beforeAll(installCodeViewViewport);
 
+let undrawnFiles: string[] = [];
 let diffQueryResult: {
   data?: string;
   isLoading: boolean;
@@ -64,6 +66,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useCodingChangesQuery: () => ({ data: { undrawn: undrawnFiles } }),
   useCodingDiffQuery: () => ({
     ...diffQueryResult,
     refetch: () => {
@@ -101,6 +104,7 @@ import {
   LARGE_DIFF_COLLAPSE_THRESHOLD,
   ObservedDiffPanel,
 } from '../components/coding-layout/DiffPanel';
+import { parseDiffFiles } from '../components/coding-layout/diff-files';
 import { subscribeInteractiveWorkspacePerformanceMarks } from '../performance/interactive-workspace-performance-hooks';
 import { PaneHeadSlotsContext } from '../workspace-panes/PaneHeadSlots';
 
@@ -200,6 +204,7 @@ afterEach(() => {
   refetchCalls = 0;
   deviceSettingCalls = [];
   diffQueryResult = { data: '', isLoading: false, error: null };
+  undrawnFiles = [];
   commentsQueryData = [];
   createCommentCalls = [];
   deleteCommentCalls = [];
@@ -310,6 +315,30 @@ describe('DiffPanel', () => {
     diffQueryResult = { data: '', isLoading: true, error: null };
     render(<DiffPanel workingDir="/repo" projectSlug="project" />);
     expect(screen.getByLabelText('Loading diff')).toBeTruthy();
+  });
+
+  test('new files the patch leaves out are named, never read as no changes', () => {
+    undrawnFiles = ['.env.local', 'a', 'b', 'c', 'd', 'e'];
+    render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+    expect(
+      screen.getByText(
+        /^New but not shown here .*: \.env\.local, a, b, c, d and 1 more$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('No changes')).toBeNull();
+  });
+
+  test('a patch that cannot be drawn offers no Retry, which would meet the same limit', () => {
+    diffQueryResult = {
+      data: '',
+      isLoading: false,
+      error: new StationHttpError(400, 'more than 4 MiB', {
+        code: 'patch-unavailable',
+      }),
+    };
+    render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+    expect(screen.getByText(/^There is too much here to draw/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
   });
 
   test('shows query errors', () => {
@@ -583,6 +612,24 @@ describe('DiffPanel change counts — hunkless files (station#3170)', () => {
     expect(screen.getAllByText('−1').length).toBeGreaterThan(0);
     //...while the hunkless rename in the same diff shows its kind, not 0/0.
     expect(screen.getByText('renamed')).toBeTruthy();
+  });
+});
+
+describe('what the diff view may keep between two patches', () => {
+  const keyOf = (patch: string, index = 0) =>
+    parseDiffFiles(patch)[index]!.cacheKey;
+
+  test('a file that takes the place of a committed one is drawn anew', () => {
+    const both = `${SAMPLE_PATCH}${SECOND_FILE_PATCH}`;
+    // Commit foo.ts: bar.ts is now first, where foo.ts was drawn.
+    expect(keyOf(SECOND_FILE_PATCH)).not.toBe(keyOf(both));
+    expect(keyOf(both)).toBe(keyOf(both));
+  });
+
+  test('the same file with other contents is drawn anew', () => {
+    expect(keyOf(SAMPLE_PATCH.replace('b = 3', 'b = 4'))).not.toBe(
+      keyOf(SAMPLE_PATCH),
+    );
   });
 });
 

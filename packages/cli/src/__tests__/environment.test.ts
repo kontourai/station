@@ -138,6 +138,28 @@ describe('environment CLI commands', () => {
     expect(stderr).not.toHaveBeenCalled();
   });
 
+  test.each([[['show']], [['credential', 'show']]])(
+    'environment %j only reads: a Station that never started gets no identity from it',
+    async (args) => {
+      const service = makeService();
+      vi.mocked(service.readExistingRecord).mockRejectedValue(
+        new Error('missing'),
+      );
+
+      await expect(
+        runEnvironmentCommand(args, {
+          createService: () => service,
+          projectHome: '/tmp/station-home-that-never-started',
+          stdout,
+          stderr,
+          isInteractive: false,
+        }),
+      ).rejects.toThrow('gets one when it first starts');
+      expect(service.initialize).not.toHaveBeenCalled();
+      expect(stdout).not.toHaveBeenCalled();
+    },
+  );
+
   test('reveals the credential only for the explicit credential show command', async () => {
     await runEnvironmentCommand(['credential', 'show'], {
       createService: () => makeService(),

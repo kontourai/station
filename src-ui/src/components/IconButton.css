@@ -26,16 +26,16 @@
   position: relative;
 }
 
-.icon-button:hover:not(:disabled),
-.button.icon-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled, .is-unavailable),
+.button.icon-button:hover:not(:disabled, .is-unavailable),
 .icon-button.is-active,
 .button.icon-button.is-active {
   background: color-mix(in oklab, var(--accent-primary) 13%, transparent);
   color: var(--accent-primary);
 }
 
-.icon-button:disabled,
-.button.icon-button:disabled {
+.icon-button:is(:disabled, .is-unavailable),
+.button.icon-button:is(:disabled, .is-unavailable) {
   color: var(--text-muted);
   cursor: default;
 }

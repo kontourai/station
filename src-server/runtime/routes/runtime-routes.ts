@@ -878,6 +878,7 @@ import {
   type StationOriginPolicy,
   stationOriginPolicy,
 } from '../../security/station-browser-origins.js';
+import { StationRefusals } from '../../security/station-refusals.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import { principalForDeviceBinding } from '../../services/access/device-binding-principal.js';
 import {
@@ -1383,6 +1384,10 @@ import {
   loadHostedTenantRegistryFromEnvironment,
   tenantExecutionContextForRequest,
 } from '../bootstrap/runtime-tenant-context.js';
+import {
+  addressPattern,
+  stationConnectionGate,
+} from '../bootstrap/station-connection-gate.js';
 import {
   canUseTaskSource,
   composeContextEfficiencyRuntime,
@@ -3150,6 +3155,24 @@ export function configureRuntimeRoutes(
       ? { resolveNativeDevice: resolveNativeDeviceBinding }
       : {}),
   });
+  // Another Station's connection reaches only what Stations use.
+  const stationRefusals = new StationRefusals(({ deviceId, address }) => {
+    void securityAuditLog.recordBestEffort({
+      category: 'policy',
+      action: 'station-connection-refused',
+      severity: 'warn',
+      actor: `station-connection:${deviceId}`,
+      subject: address,
+    });
+  });
+  context.app.use(
+    '*',
+    stationConnectionGate({
+      identifyDevice: (credential) =>
+        context.environmentSecurityService.identifyDevice(credential),
+      refused: (attempt) => stationRefusals.add(attempt),
+    }),
+  );
   // Station #90 lane D (station #122): a station-control tool's verified caller
   // names a session; the principal it acts for, its project and its
   // conversation come from these records, never from the request.
@@ -6344,6 +6367,14 @@ export function configureRuntimeRoutes(
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
         agentActionsEnabled: browserExperienceEnabled,
+        chatState: (agentSessionId) =>
+          context.orchestrationService
+            .listActiveTurnThreadIds()
+            .includes(agentSessionId)
+            ? 'replying'
+            : context.orchestrationService.hasSessionStartRecord(agentSessionId)
+              ? 'idle'
+              : 'gone',
         projectRoot: (projectId) => {
           const project = context.projectService
             .listProjects()
@@ -10262,6 +10293,17 @@ export function configureRuntimeRoutes(
         resolveInboundDeviceKindForRequest(c.req.raw, (credential) =>
           context.environmentSecurityService.identifyDevice(credential),
         ),
+      noteStationRefusal: (c, what) => {
+        const deviceId = getRuntimeAuthenticatedRequestPrincipal(
+          c.req.raw,
+        )?.deviceId;
+        if (deviceId)
+          stationRefusals.add({
+            deviceId,
+            address: addressPattern(c),
+            what,
+          });
+      },
       receiverEnvironmentId: () =>
         context.environmentSecurityService.devicePairing.environmentId(),
       // #485 receiver request-claim slice: the verified delegation-kind
@@ -12722,6 +12764,17 @@ export function configureRuntimeRoutes(
     member: authenticatedProjectMember,
     authority: projectMembershipAuthority,
     current: (request) => !roomClosed && isRequestPrincipalCurrent(request),
+    ...(context.deploymentAuthentication
+      ? {
+          account: {
+            refresh: (request: Request) =>
+              context.deploymentAuthentication!.service.authenticate(request),
+            silent: (request: Request) =>
+              context.deploymentAuthentication!.service.current(request)
+                ?.kind === 'unavailable',
+          },
+        }
+      : {}),
     allows: (request, slug, action) => {
       if (isPrincipalScopedAgentRequest(request)) return false;
       const account =
@@ -13858,6 +13911,10 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createConnectionRoutes(context.connectionService, {
+      isStation: (c) =>
+        resolveInboundDeviceKindForRequest(c.req.raw, (credential) =>
+          context.environmentSecurityService.identifyDevice(credential),
+        ) === 'delegation',
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
       engineLaunchPreview: engineLaunchSettingsPreview,

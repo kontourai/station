@@ -416,6 +416,12 @@ export function PluginManagementView() {
             !('status' in plugin) &&
             plugin.retainedOnRemoval === true,
         )}
+        removalBringsAgents={plugins.some(
+          (plugin) =>
+            plugin.name === removeConfirm &&
+            !('status' in plugin) &&
+            Boolean(plugin.agents?.length),
+        )}
         layoutAssignment={layoutAssignment}
         projects={projects.flatMap((project) =>
           project.layoutCount === undefined
