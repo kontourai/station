@@ -50,7 +50,9 @@ interface HeldBatch {
 
 async function installBatchHold(page: Page, pattern: string) {
   const held = deferred<HeldBatch>();
+  let passing = false;
   await page.route(pattern, async (route, request) => {
+    if (passing) return route.continue();
     const release = deferred<void>();
     held.resolve({
       route,
@@ -59,7 +61,11 @@ async function installBatchHold(page: Page, pattern: string) {
     });
     await release.promise;
   });
-  return held;
+  /** Holds nothing from now on; what is held stays held. */
+  const passOn = () => {
+    passing = true;
+  };
+  return { ...held, passOn };
 }
 
 async function documentReceipt(
@@ -862,8 +868,8 @@ test.describe
         heldPeerBatch.release();
         await expect(peerDocument).toHaveValue(converged);
         // The held response never arrives, so the editor repeats the same
-        // edit without being asked. Listen before the first one ends.
-        await owner.unroute(batchPattern);
+        // edit without being asked. Listen before the first one ends, and end
+        // it before the hold goes: `unroute` lets a held request continue.
         const duplicateRequest = owner.waitForRequest(
           (request) =>
             request.method() === 'POST' &&
@@ -874,6 +880,7 @@ test.describe
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname.endsWith('/room/batches'),
         );
+        ownerBatchHold.passOn();
         await heldOwnerBatch.route.abort('connectionfailed');
         heldOwnerBatch.release();
         expect((await duplicateRequest).postData()).toBe(heldOwnerBatch.body);
