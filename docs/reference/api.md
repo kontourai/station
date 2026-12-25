@@ -942,7 +942,8 @@ the same UUID can be sent again.
 A Project appears with its portable identity (`manifest.json`) in one step. A
 requested Project without one, left by an earlier Station that was stopped
 between its two files, gets it at the next start.
-`POST /api/projects/:slug/identity/prepare` does the same on request.
+`POST /api/projects/:slug/identity/prepare` does the same on request; the app
+sends it once by itself when someone opens the channels of a Project without one.
 
 An identity is written once and for good, so Station doesn't guess it. At a
 start it logs why and leaves the Project as it is. `prepare`, and turning on
@@ -957,7 +958,8 @@ name what is in the way in `details.obstacle`:
 | `git_missing` | The folder holds a repository, and Git isn't installed on the computer Station runs on | Install Git |
 | `repository_unreadable` | Git gave no answer for the repository in the folder | Make Git work there |
 
-A folder without a repository needs no Git.
+A folder without a repository needs no Git. When Git takes too long, the answer
+is `repository_unreadable` for any folder, and the next try settles it.
 
 The answer names no path of this computer; the log has the details.
 

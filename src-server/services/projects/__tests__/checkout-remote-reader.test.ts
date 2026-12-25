@@ -145,7 +145,6 @@ describe('readCheckoutRemotes', () => {
           process.platform === 'darwin' ? 'git_missing' : undefined,
         ],
         'git fails': [pathWithGit, 'exit 3', undefined],
-        'git takes too long': [pathWithGit, HANGS, undefined],
       } as const;
       for (const [name, [path, script, cause]] of Object.entries(git)) {
         const read = (dir: string) =>
@@ -173,12 +172,14 @@ describe('readCheckoutRemotes', () => {
         });
       }
 
-      test('a regular read does not look at the folder again after a timeout', async () => {
+      test('a read that was cut off stays unverifiable, even for a plain folder', async () => {
+        // The drive may hang, so nothing looks at the folder again.
         const result = await readCheckoutRemotes(tempDir(), {
           env: pathWithGit(HANGS),
           timeoutMs: 150,
         });
         expect(result.ok).toBe(false);
+        expect(result.ok === false && result.reason).toContain('150ms');
       });
 
       test('a caller that names the repository never hears that there is none', async () => {

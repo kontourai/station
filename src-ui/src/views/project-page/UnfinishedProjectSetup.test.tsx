@@ -9,14 +9,11 @@ const mocks = vi.hoisted(() => ({ prepare: vi.fn(), navigate: vi.fn() }));
 vi.mock('@kontourai/station-sdk/project-identity', () => ({
   prepareProjectIdentity: mocks.prepare,
 }));
-vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigationActions: () => ({ navigate: mocks.navigate }),
+vi.mock('@kontourai/station-sdk', () => ({
+  useProjectQuery: () => ({ data: { workingDirectory: '/code/trail' } }),
 }));
-vi.mock('../../contexts/ProjectsContext', () => ({
-  useScopedProjectQuery: () => ({ data: { workingDirectory: '/code/trail' } }),
-}));
-vi.mock('../../hooks/useActiveStationName', () => ({
-  useActiveStationName: () => 'Studio Mac',
+vi.mock('./project-room-navigation', () => ({
+  openProjectSettings: mocks.navigate,
 }));
 
 const refusal = (obstacle: string) =>
@@ -25,13 +22,14 @@ const refusal = (obstacle: string) =>
     details: { obstacle },
   });
 
-test('a Project whose setup was cut off can be finished, and says what is in the way', async () => {
+test('a Project whose setup was cut off is tried once by itself, says what is in the way, and can be tried again', async () => {
   const scope = {
     apiBase: 'http://station',
     authorityKey: 'owner',
     isCurrent: () => true,
   };
   const onFinished = vi.fn();
+  mocks.prepare.mockRejectedValueOnce(refusal('folder_missing'));
   render(
     <QueryClientProvider client={new QueryClient()}>
       <UnfinishedProjectSetup
@@ -41,7 +39,10 @@ test('a Project whose setup was cut off can be finished, and says what is in the
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByText(/setup isn’t finished/)).toBeTruthy();
+  // Unasked, and only once.
+  await screen.findByText(/setup isn’t finished/);
+  await screen.findByText(/Its folder isn’t there/);
+  expect(mocks.prepare).toHaveBeenCalledTimes(1);
   const press = async (outcome: Error | object) => {
     if (outcome instanceof Error) mocks.prepare.mockRejectedValueOnce(outcome);
     else mocks.prepare.mockResolvedValueOnce(outcome);
@@ -52,9 +53,9 @@ test('a Project whose setup was cut off can be finished, and says what is in the
 
   await press(refusal('folder_missing'));
   await screen.findByText(/Its folder isn’t there\. Put it back, or choose/);
-  expect(screen.getByTitle('Studio Mac: /code/trail')).toBeTruthy();
+  expect(screen.getByTitle('This Station: /code/trail')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
-  expect(mocks.navigate).toHaveBeenCalledWith('/projects/trail-notes/settings');
+  expect(mocks.navigate).toHaveBeenCalledWith('trail-notes');
 
   await press(refusal('source_repository_missing'));
   await screen.findByText(/a repository that isn’t the one in its folder/);

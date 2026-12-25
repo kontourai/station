@@ -650,9 +650,7 @@ export class ProjectManifestStore {
             reason: `folder ${absolute} is not there`,
           };
 
-    const result = await this.readRemotes(absolute, {
-      checkFolderAfterTimeout: true,
-    });
+    const result = await this.readRemotes(absolute);
     if (!result.ok) {
       // Decision 5: refuse to record an identity we could not read.
       return {

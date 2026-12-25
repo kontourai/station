@@ -57,7 +57,8 @@ that write for the start, for `identity/prepare` and for turning on sharing. It
 writes nothing where it would have to guess: the folder is not there, or a source
 is anchored to a repository its folder does not hold. Then startup logs why, and
 the Project's channels answer that its setup is unfinished, with **Finish setup**
-for a person, which says what is in the way
+for a person, which says what is in the way. Opening the channels tries it once
+unasked, so a Project that was made while Git took too long repairs itself
 ([service](../../../src-server/services/projects/project-creation-service.ts),
 [answers](../../reference/api.md#durable-project-creation)).
 

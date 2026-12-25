@@ -1,11 +1,9 @@
-/* The notice hangs from the button and needs more room than the button has. */
-.unfinished-setup__finish {
+/* The button sits at the end of a row that is as wide as the page. The notice
+   hangs from the row, under the button, so it has room and moves nothing. */
+.unfinished-setup {
   position: relative;
-  display: flex;
-  justify-content: center;
-  inline-size: min(30rem, 100%);
-  margin-inline: auto;
 }
-.unfinished-setup__notice {
-  margin-block-start: var(--k-space-2);
+.unfinished-setup > .unfinished-setup__notice {
+  inset-inline: auto var(--k-space-3);
+  inline-size: min(34rem, 100% - 2 * var(--k-space-3));
 }

@@ -112,7 +112,7 @@ in the panel that reported the error.
 | Message | Next step |
 | --- | --- |
 | **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. A room already open stays on screen with its messages and draft while Station cannot answer; select **Refresh conversation** to try again. |
-| **This Project’s setup isn’t finished, so its channels are closed.** | Station was stopped while it created the Project and couldn’t finish by itself, for example because the Project’s folder isn’t there. Check the folder, then select **Finish setup**. If something is still in the way, Station says what under the button, for example the folder it looks for; **Open settings** lets you choose another one. |
+| **This Project’s setup isn’t finished, so its channels are closed.** | Station finishes an interrupted Project by itself, at its start or when you open the channels. This shows when it can’t: the text under **Finish setup** says what is in the way, for example the folder it looks for. Put that right, or choose another folder with **Open settings**, then select **Finish setup**. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
 | **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
 | **Couldn't load knowledge libraries** | Select **Retry libraries** in the same section. |

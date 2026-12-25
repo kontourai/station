@@ -43,8 +43,9 @@
  * 4. **That confirmation needs no git, so it holds for any failure**: git that
  *    isn't installed, Apple's stand-in for it, a crash. A computer without git
  *    can still use a plain folder. The folder itself has to be there: a disk
- *    that was unplugged has no `.git` either. A read that was cut off is
- *    different ({@link CheckoutRemoteReadOptions.checkFolderAfterTimeout}).
+ *    that was unplugged has no `.git` either. Never after a timeout: git may
+ *    have hung because the drive does, and this look would then block the
+ *    whole process.
  */
 
 import { existsSync, statSync } from 'node:fs';
@@ -65,12 +66,6 @@ export type CheckoutRemotesResult =
   | { ok: false; reason: string; cause?: 'git_missing' };
 
 export interface CheckoutRemoteReadOptions {
-  /**
-   * Look at the folder itself also after git took too long. Only for a caller
-   * that acts on a person's request: on a hung network drive that look blocks
-   * the whole process, and the attached-session poll asks every two seconds.
-   */
-  checkFolderAfterTimeout?: boolean;
   /**
    * Wall-clock bound on the spawned `git`. See
    * {@link DEFAULT_CHECKOUT_REMOTE_TIMEOUT_MS} for why this exists and why it
@@ -214,11 +209,7 @@ export const readCheckoutRemotes: CheckoutRemoteReader = async (
     // an operator seeing "that checkout is on a wedged mount" and seeing a
     // generic "command failed".
     const timedOut = (error as { killed?: unknown }).killed === true;
-    if (
-      !options?.gitArgs &&
-      (!timedOut || options?.checkFolderAfterTimeout) &&
-      isOutsideRepository(absolutePath)
-    )
+    if (!options?.gitArgs && !timedOut && isOutsideRepository(absolutePath))
       // A real, truthful answer: the directory exists and there is no `.git`
       // anywhere above it, so it is not a repository and has no remotes.
       return { ok: true, remotes: [] };

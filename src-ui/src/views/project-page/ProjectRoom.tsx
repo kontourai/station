@@ -1,5 +1,4 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
-import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from '@kontourai/station-contracts/project-identity';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
@@ -108,6 +107,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
@@ -525,10 +525,6 @@ interface ProjectRoomEdit {
   /** Who the message names; an edit keeps those still written (#4799). */
   people: RoomMentionPerson[];
 }
-const isUnfinishedProject = (error: unknown) =>
-  error instanceof StationHttpError &&
-  error.code === PROJECT_IDENTITY_NOT_PREPARED_CODE;
-
 /** What a refused reaction, edit or delete tells the person. */
 function messageActionFailure(error: unknown, action: string) {
   const code = error instanceof StationHttpError ? error.code : undefined;

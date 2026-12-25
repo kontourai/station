@@ -1254,6 +1254,10 @@ export function useProjectRoom(
       setStopped(false);
       setStreamError(false);
       void client.resetQueries({ queryKey: root });
+      // What kept the room away kept its channels away too.
+      void client.invalidateQueries({
+        queryKey: projectRoomChannelsKey(scope, projectId),
+      });
     },
   };
 }

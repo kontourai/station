@@ -33,3 +33,14 @@ export function openProjectRoom(slug: string, channelId: string | undefined) {
     }),
   );
 }
+
+/** The Project's settings, from a room that may stand outside the app's shell. */
+export function openProjectSettings(slug: string) {
+  navigationStore.runNavigationGuards(() =>
+    navigationStore.navigate(`${projectPath(slug)}/settings`, {
+      section: null,
+      channel: null,
+      thread: null,
+    }),
+  );
+}
