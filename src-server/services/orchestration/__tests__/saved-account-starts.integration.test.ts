@@ -145,8 +145,13 @@ afterEach(async () => {
 
 const start = (
   metadata: Record<string, unknown>,
-  context?: Record<string, unknown>,
-  resumeCursor?: string,
+  {
+    resumeCursor,
+    ...internal
+  }: {
+    resumeCursor?: string;
+    resourceAdmissionIntent?: 'queued_background';
+  } = {},
 ) =>
   service.dispatch(
     {
@@ -160,7 +165,8 @@ const start = (
         metadata,
       },
     } as never,
-    context as never,
+    undefined,
+    internal,
   );
 const send = (input: string) =>
   service.dispatch({
@@ -200,7 +206,7 @@ describe('#6857 every way work starts uses the picked account', () => {
   });
 
   test('a follow-up after Station restarted', async () => {
-    await start(agent, undefined, 'native-chat');
+    await start(agent, { resumeCursor: 'native-chat' });
     crashStation();
     startStation();
     service.initialize();

@@ -194,7 +194,7 @@ If you pick a saved account, Station uses that account, also when an API key is
 set in the shell it was started from. For Claude that covers
 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and the
 switches for Bedrock, Vertex and Foundry; for Codex, `CODEX_ACCESS_TOKEN`. A
-value set in the connection's or the account's own `env` still applies. The
+value set in the connection's own `env` still applies. The
 default account uses whatever that shell provides.
 
 Choose **Add account**, name it, and select **Sign in**. A signed-out default

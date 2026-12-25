@@ -163,6 +163,7 @@ import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 import {
   childProcessEnvironment,
+  layerEnvironment,
   scrubBootInternalSecrets,
 } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
@@ -5387,9 +5388,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // of the two into these layers. TMPDIR stays final even over this
       // layer; the sanitizer refuses a configured TMPDIR outright.
       env: scrubBootInternalSecrets({
-        ...(augmentedEnv ?? process.env),
-        ...connectionEnv,
-        ...appHomeEnv,
+        ...layerEnvironment(
+          layerEnvironment(augmentedEnv ?? process.env, connectionEnv),
+          appHomeEnv,
+        ),
         // The same rule decides whether Station's instructions say its
         // tools load on demand (`session-agent-resolution.ts`).
         ...(toolSearchEnv ? { ENABLE_TOOL_SEARCH: toolSearchEnv } : {}),
