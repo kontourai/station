@@ -29,6 +29,10 @@ import { promisify } from 'node:util';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
+import {
+  closeFixtureServer,
+  startOllamaFixture,
+} from '../../../../tests/helpers/ollama-fixture.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -133,6 +137,25 @@ function station() {
       },
     ],
   });
+  /** An agent of Station's own engine, answered by this model server. */
+  const ownEngine = (origin: string, model: string) => {
+    write('config/providers.json', [
+      {
+        id: 'stand-in-model',
+        type: 'ollama',
+        name: 'Stand-in model',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { baseUrl: origin, defaultModel: model },
+      },
+    ]);
+    write('agents/helper/agent.json', {
+      name: 'Helper',
+      prompt: 'Help.',
+      model,
+      execution: { modelConnectionId: 'stand-in-model', modelId: model },
+    });
+  };
   write('agents/helper/agent.json', {
     name: 'Helper',
     prompt: 'Help.',
@@ -212,6 +235,7 @@ function station() {
   return {
     start,
     told,
+    ownEngine,
     /** An automation that was due while Station was off. */
     overdue: (name: string, prompt: string, target: object) =>
       scheduler((ledger) => {
@@ -430,6 +454,81 @@ describe.skipIf(process.platform === 'win32')('after a hard stop', () => {
           "SELECT payload FROM orchestration_events WHERE method = 'runtime.error'",
         ),
       ).toBeUndefined();
+    },
+    BOOT_TIMEOUT_MS * 3,
+  );
+
+  test(
+    "a chat of Station's own engine, cut off in an answer, goes on",
+    async () => {
+      const own = station();
+      const asked: string[] = [];
+      const model = await startOllamaFixture(
+        'stand-in:latest',
+        undefined,
+        'A title',
+        (stream, body) => {
+          asked.push(JSON.stringify((body as { messages: unknown }).messages));
+          // The first answer is cut off in the middle.
+          if (asked.length === 1) stream.text('HALF an answer');
+          else {
+            stream.text('A whole answer');
+            stream.finish();
+          }
+        },
+      );
+      try {
+        own.ownEngine(model.origin, model.model);
+        own.overdue('morning', 'WORK first', {
+          kind: 'dedicated',
+          agent: 'helper',
+        });
+        const first = await own.start();
+        const conversationId = await eventually(
+          'half of the first answer',
+          () =>
+            own.query<{ thread_id: string }>(
+              "SELECT thread_id FROM orchestration_events WHERE method = 'content.text-delta'",
+            )?.thread_id,
+          first.output,
+        );
+        await first.kill();
+        own.pause('morning');
+        own.store((store) =>
+          store.threadInboxStore().submit({
+            conversationId,
+            clientTurnId: 'waiting-message',
+            payload: {
+              message: 'WORK message',
+              actor: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+            },
+            now: Date.now(),
+          }),
+        );
+        const second = await own.start();
+        const count = (method: string) =>
+          own.query<{ n: number }>(
+            `SELECT count(*) AS n FROM orchestration_events WHERE method = '${method}'`,
+          )?.n;
+        await eventually(
+          'the answer to the message that waited',
+          () => count('turn.completed') === 1,
+          second.output,
+        );
+        // Half an answer isn't finished or asked for again behind anybody's
+        // back: that turn is over, and its run says that it doesn't know.
+        expect(count('turn.aborted')).toBe(1);
+        expect(own.runs('morning').at(0)).toMatchObject({
+          success: false,
+          state: 'indeterminate',
+        });
+        // The chat knows what was said before.
+        expect(asked).toHaveLength(2);
+        expect(asked[1]).toContain('WORK first');
+        expect(asked[1]).toContain('WORK message');
+      } finally {
+        await closeFixtureServer(model.server);
+      }
     },
     BOOT_TIMEOUT_MS * 3,
   );
