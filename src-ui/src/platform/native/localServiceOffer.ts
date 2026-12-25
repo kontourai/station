@@ -10,8 +10,8 @@ interface RefusalSubject {
 
 /**
  * The Station already running on this computer (#6020 L10). The shell
- * decides whether to offer it: the home's registry must name one service
- * whose process identity is proven, and a TLS handshake pinned to the
+ * decides whether to offer it: the home's registry must name one running
+ * Station whose process identity is proven, and a TLS handshake pinned to the
  * home's identity key must succeed. No code or credential crosses this
  * boundary in either direction. A refusal may name this computer's own
  * Station folder, loopback address and service names, for its message only.

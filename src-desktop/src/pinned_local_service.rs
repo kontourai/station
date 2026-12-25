@@ -2,9 +2,9 @@
 //! the pinned local listener (#6019, `docs/design/local-host-trust.md`).
 //!
 //! The app offers a running Station only when two things hold. The home's
-//! instance registry names exactly one service whose process is proven to be
-//! the one that registered (the birth check fails closed here, unlike the
-//! writer fence). And a TLS handshake pinned to the home's identity key
+//! instance registry names exactly one running Station, a service or one that
+//! `station start` runs, whose process is proven to be the one that registered
+//! (the birth check fails closed here, unlike the writer fence). And a TLS handshake pinned to the home's identity key
 //! succeeds, so a stale or reused entry, or a listener that is not this
 //! Station, is never offered.
 //!
@@ -85,11 +85,19 @@ impl NotOffered {
     }
 }
 
+/// A service, or what `station start` runs. Not this app's own sidecar.
+fn can_be_offered(entry: &RegistryInstanceEntry) -> bool {
+    matches!(
+        entry.instance_type.as_str(),
+        "service" | "inline" | "worktree"
+    )
+}
+
 fn live_services(entries: &[RegistryInstanceEntry]) -> Vec<&RegistryInstanceEntry> {
     entries
         .iter()
         .filter(|entry| {
-            entry.instance_type == "service" && entry.pid.is_some() && entry.pid_alive == Some(true)
+            can_be_offered(entry) && entry.pid.is_some() && entry.pid_alive == Some(true)
         })
         .collect()
 }
@@ -826,6 +834,16 @@ mod tests {
         );
         let dead = [entry("service", Some(false), Some(false))];
         assert_eq!(assess_registry(Some(Ok(&dead))), Err(NotOffered::NoService));
+        // What `station start` runs, by the same proof.
+        for started in ["inline", "worktree"] {
+            let verified = [entry(started, Some(true), Some(true))];
+            assert_eq!(assess_registry(Some(Ok(&verified))), Ok(()));
+            let unproven = [entry(started, Some(true), Some(false))];
+            assert_eq!(
+                assess_registry(Some(Ok(&unproven))),
+                Err(NotOffered::UnverifiedService)
+            );
+        }
         let sidecar = [entry("sidecar", Some(true), Some(true))];
         assert_eq!(
             assess_registry(Some(Ok(&sidecar))),
