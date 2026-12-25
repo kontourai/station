@@ -205,6 +205,7 @@ export interface InitializeRuntimeDeps {
     import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
     'reconcileInterrupted'
   >;
+  finishProjectCreations?: () => Promise<void>;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -1208,6 +1209,7 @@ export async function initializeRuntime(
     orchestrationUsageRef,
     runStartupMigrations,
     repositoryAcquisitions: deps.repositoryAcquisitions,
+    finishProjectCreations: deps.finishProjectCreations,
     checkBedrockCredentials:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false

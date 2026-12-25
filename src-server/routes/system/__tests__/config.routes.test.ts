@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { AppConfigConflictError } from '../../../domain/config-loader-app.js';
 import { replaceRuntimeTemplateVariables } from '../../../runtime/agents/runtime-template-variables.js';
 import { listenDirect } from '../../../runtime/bootstrap/supervisor-link.js';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
@@ -2945,6 +2946,22 @@ describe('PUT /config/app: fleet-contribution beneficiary guard (station#1398 §
     });
     expect(response.status).toBe(403);
     expect(loader.updateAppConfig).not.toHaveBeenCalled();
+  });
+
+  test('a save refused for an outside edit says nothing was saved and to try again', async () => {
+    const loader = createMockConfigLoader();
+    loader.mutateAppConfig.mockRejectedValue(new AppConfigConflictError());
+    const response = await put(appWithPresentedScope(loader, OPERATE_ONLY), {
+      defaultModel: 'claude-4',
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      success: false,
+      error:
+        'The settings file changed while Station was saving, so this change was not saved. Try again.',
+      code: 'settings_file_changed',
+      persisted: false,
+    });
   });
 
   // ── review correction: the bound-operator requirement is scope-independent ──
