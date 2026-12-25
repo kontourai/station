@@ -9,10 +9,12 @@ import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
   type SchedulerJob,
+  type SchedulerLogEntry,
 } from '@kontourai/station-contracts/scheduler';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { projectSchedulerLogToRun } from '../../../services/orchestration/run-projection.js';
 import { BuiltinScheduler } from '../../../services/scheduling/builtin-scheduler.js';
 import type { ScheduledConversationRunOutcome } from '../../../services/scheduling/scheduled-conversation-runs.js';
 import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
@@ -32,7 +34,9 @@ const CREATOR = { userId: 'human:local:operator' };
 const logger = { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() };
 
 function harness(
-  options: { mayReadRun?: (job: SchedulerJob) => boolean } = {},
+  options: {
+    mayReadRun?: (job: SchedulerJob, run: SchedulerLogEntry) => boolean;
+  } = {},
 ) {
   const root = makeTempDir('station-list-outcomes-');
   const ledger = createSchedulerLedger({ directory: root });
@@ -67,21 +71,17 @@ function harness(
   schedulers.push(scheduler);
   const service = {
     listJobs: () => scheduler.listJobs(),
-    // One summary per job, so the route's run visibility check has a run to
-    // decide on.
+    // The ledger's own runs, as the service hands them on: those of a
+    // deleted automation too.
     listRunSummaries: async () =>
-      (await scheduler.listJobs()).map((job) => ({
-        runId: `schedule:built-in:${job.name}:fixture`,
-        providerId: 'built-in',
-        source: 'schedule',
-        sourceId: job.name,
-        status: 'completed',
-        startedAt: new Date().toISOString(),
-      })),
+      (await scheduler.listRunLogs()).map((log) =>
+        projectSchedulerLogToRun('built-in', log),
+      ),
   };
   const app = createSchedulerRoutes(service as never, logger as never, {
     mayReadAutomationJob: () => true,
-    mayReadAutomationRun: (_c, job) => options.mayReadRun?.(job) ?? true,
+    mayReadAutomationRun: (_c, job, run) =>
+      options.mayReadRun?.(job, run) ?? true,
   });
   const list = async (): Promise<SchedulerJob[]> => {
     const response = await app.request('/jobs');
@@ -207,15 +207,19 @@ describe('GET /jobs recent outcomes', () => {
   });
 
   test.each([
-    ['its newest run is readable', 'new-1', true],
-    ['its newest run is not', 'old-1', false],
+    ['the run that stopped is readable', 'new-1', true],
+    ['the run that stopped is not', 'old-1', false],
   ])('says it stopped at a tool only when %s', async (_when, runId, says) => {
-    const run = (id: string, jobId: string) => ({
+    const run = (id: string, chat: string) => ({
       providerId: 'built-in',
       sourceId: 'hours',
       startedAt: '2026-12-23T08:00:00.000Z',
       status: 'failed',
-      metadata: { legacyLogId: id, jobId },
+      metadata: {
+        legacyLogId: id,
+        jobId: 'job-1',
+        runTarget: { kind: 'conversation', conversationId: chat },
+      },
     });
     const { visibleJobs } = createSchedulerReadProjection(
       {
@@ -223,27 +227,86 @@ describe('GET /jobs recent outcomes', () => {
           {
             name: 'hours',
             provider: 'built-in',
+            unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
             lastRun: '2026-12-23T08:00:00.000Z',
             stoppedAtTool: { at: 'then', reason: 'Stopped.', runId },
           },
         ],
-        // An automation of the same name was deleted: its runs stay hidden.
         listRunSummaries: async () => [
-          run('old-1', 'gone'),
-          run('new-1', 'now'),
+          run('old-1', 'chat-gone'),
+          run('new-1', 'chat-now'),
         ],
       } as never,
       {
         mayReadAutomationJob: () => true,
-        mayReadAutomationRun: (_c, _job, { jobId }) => jobId === 'now',
+        mayReadAutomationRun: (_c, _job, { runTarget }) =>
+          runTarget?.conversationId === 'chat-now',
       },
     );
     const [job] = await visibleJobs({} as never);
-    expect(job).not.toHaveProperty('lastRun');
     expect('stoppedAtTool' in job!).toBe(says);
   });
 
-  test('a reader who may not read every run gets no outcomes or pause reason', async () => {
+  test('the runs of a deleted automation of the same name hide nothing', async () => {
+    // As the running Station decides it: never another automation's run.
+    const { scheduler, outcomes, listed } = harness({
+      mayReadRun: (job, run) => run.jobId === job.unattendedPrincipal?.jobId,
+    });
+    await addTargeted(scheduler, 'hours');
+    outcomes.push('failed', 'failed');
+    await scheduler.runJob('hours');
+    await scheduler.runJob('hours');
+    await scheduler.removeJob('hours');
+    await addTargeted(scheduler, 'hours');
+    expect(await listed('hours')).toMatchObject({
+      recentOutcomes: { outcomes: [], more: false },
+      consecutiveFailures: 0,
+    });
+    outcomes.push('completed', 'failed');
+    await scheduler.runJob('hours');
+    await scheduler.runJob('hours');
+    expect(await listed('hours')).toMatchObject({
+      recentOutcomes: { outcomes: ['worked', 'failed'], more: false },
+      consecutiveFailures: 1,
+      lastRun: expect.any(String),
+    });
+  });
+
+  test('one of its own runs that may not be read is unknown, and the others are shown', async () => {
+    const { scheduler, outcomes, listed } = harness({
+      mayReadRun: (_job, run) =>
+        run.runTarget?.conversationId !== 'chat-elsewhere',
+    });
+    const answersIn = (conversationId: string) =>
+      scheduler.editJob('hours', {
+        target: { kind: 'conversation', conversationId },
+      });
+    await addTargeted(scheduler, 'hours');
+    outcomes.push('completed', 'completed', 'failed');
+    await scheduler.runJob('hours');
+    await answersIn('chat-elsewhere');
+    await scheduler.runJob('hours');
+    // The newest run is the one that may not be read: when it was is not said.
+    const newestHidden = await listed('hours');
+    expect(newestHidden.recentOutcomes).toEqual({
+      outcomes: ['worked', 'unknown'],
+      more: false,
+    });
+    expect(newestHidden).not.toHaveProperty('lastRun');
+    await answersIn('chat-1');
+    await scheduler.runJob('hours');
+    const job = await listed('hours');
+    expect(job.recentOutcomes).toEqual({
+      outcomes: ['worked', 'unknown', 'failed'],
+      more: false,
+    });
+    expect(job.lastRun).toEqual(expect.any(String));
+    // A count over all of its runs would tell how the hidden one ended.
+    expect(job).not.toHaveProperty('consecutiveFailures');
+    expect(job).not.toHaveProperty('lastSuccessAt');
+  });
+
+  test('a reader who may read none of its runs gets no outcomes or pause reason', async () => {
     const threshold = AUTOMATION_RUN_POLICY.fatigueFailureThreshold;
     const { scheduler, outcomes, listed } = harness({
       mayReadRun: (job) => job.name !== 'private',

@@ -35,6 +35,7 @@ import {
   useSchedulerStatus,
   useToggleJob,
 } from '../hooks/useScheduler';
+import { useWaitingChats } from '../hooks/useWaitingChats';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
@@ -42,8 +43,10 @@ import {
   duplicateAutomationPrefill,
   hasFinished,
   pauseMessage,
+  ruleInAnotherZone,
   statusRank,
 } from './schedule/automationRow';
+import { chatOfRunUnderWay } from './schedule/automationRuns';
 import { DeleteAutomationFlow } from './schedule/DeleteAutomationFlow';
 import {
   automationRowId,
@@ -150,16 +153,34 @@ export function ScheduleView() {
     return () => window.removeEventListener('popstate', sync);
   }, []);
 
-  // Active first, then paused, then finished one-time automations; each
+  // The events tell of runs that started while this page was open; the runs
+  // also have one that was going before, and the chat it may ask in.
+  const chatsUnderWay = useMemo(
+    () => new Map(jobs.map((job) => [job, chatOfRunUnderWay(job, runs)])),
+    [jobs, runs],
+  );
+  const waitingChats = useWaitingChats(
+    authority,
+    [...chatsUnderWay.values()].some(Boolean),
+  );
+  const isWaiting = useCallback(
+    (job: SchedulerJob) => waitingChats.has(chatsUnderWay.get(job) ?? ''),
+    [chatsUnderWay, waitingChats],
+  );
+  // What needs the person first, then active, then paused, then finished
+  // one-time automations; each
   // group by the name people read, never the slug.
   const orderedJobs = useMemo(() => {
     const now = Date.now();
     return [...jobs].sort(
       (left, right) =>
-        statusRank(left, now) - statusRank(right, now) ||
+        statusRank(left, now, isWaiting(left)) -
+          statusRank(right, now, isWaiting(right)) ||
         jobLabel(left).localeCompare(jobLabel(right)),
     );
-  }, [jobs]);
+  }, [jobs, isWaiting]);
+  // The week is on the reader's clock; a rule below it may not be.
+  const anotherZone = jobs.some((job) => job.enabled && ruleInAnotherZone(job));
   const filtering = jobs.length > FILTER_ABOVE;
   const visibleJobs = useMemo(() => {
     const query = filtering ? filterText.trim().toLowerCase() : '';
@@ -467,7 +488,7 @@ export function ScheduleView() {
           ) : (
             <>
               <PageSection
-                title={<NextDaysTitle />}
+                title={<NextDaysTitle yourTime={anotherZone} />}
                 className="automations-section"
               >
                 <ScheduleNextDays onOpen={openAutomation} />
@@ -499,7 +520,11 @@ export function ScheduleView() {
                     agents={agents}
                     projectName={projectName}
                     onOpen={openAutomation}
-                    isRunning={isRunning}
+                    isRunning={(job) =>
+                      isRunning(job.name) ||
+                      chatsUnderWay.get(job) !== undefined
+                    }
+                    isWaiting={isWaiting}
                     getMissedCount={getMissedCount}
                     pendingAction={pendingAction}
                     actions={{

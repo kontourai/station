@@ -8595,7 +8595,11 @@ sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
 The same gate applies to their run records, including SSE and RunService
 projections. A Project run recorded with `runTarget: null` needs only that
-gate. Older runs without a recorded `runTarget` also require owner access. Run-derived fields are withheld if the job has unreadable runs. Provider read failures
+gate. Older runs without a recorded `runTarget` also require owner access. If one of
+the job's own runs is unreadable, `recentOutcomes` gives it as `unknown` (and is
+absent when none is readable), `lastRun` is present only when the newest run is
+readable, and the other run-derived fields are withheld. Runs of a deleted job
+of the same name never count. Provider read failures
 propagate rather than becoming a fabricated empty schedule.
 
 ### Get Scheduler Stats

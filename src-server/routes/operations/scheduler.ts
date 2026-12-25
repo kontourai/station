@@ -24,6 +24,7 @@ import {
   SchedulerRequestKeyExpiredError,
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
+import { readableRunOutcomes } from '../../services/scheduling/readable-run-outcomes.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import {
   SchedulerPausedCreateUnsupportedError,
@@ -231,13 +232,18 @@ export function createSchedulerReadProjection(
     if (jobs.length === 0) return jobs;
     const runs = summaries ?? (await schedulerService.listRunSummaries());
     return jobs.map((job) => {
-      const hidden = runs.some(
+      // Its own runs, by identity: a deleted automation of the same name
+      // left runs too, and nothing here is about those.
+      const jobId = job.unattendedPrincipal?.jobId;
+      const own = runs.filter(
         (run) =>
           run.providerId === job.provider &&
           run.sourceId === job.name &&
-          !canReadRunSummary(c, job, run),
+          (!jobId || !run.metadata?.jobId || run.metadata.jobId === jobId),
       );
-      if (!hidden) return job;
+      const mayRead = (run: (typeof own)[number]) =>
+        canReadRunSummary(c, job, run);
+      if (own.every(mayRead)) return job;
       const {
         lastRun,
         lastRunMs,
@@ -249,14 +255,23 @@ export function createSchedulerReadProjection(
         ...redacted
       } = job;
       // It is about one run, so that run alone decides it.
-      const mayReadStop = runs.some(
+      const mayReadStop = own.some(
         (run) =>
-          run.providerId === job.provider &&
-          run.sourceId === job.name &&
-          run.metadata?.legacyLogId === stoppedAtTool?.runId &&
-          canReadRunSummary(c, job, run),
+          run.metadata?.legacyLogId === stoppedAtTool?.runId && mayRead(run),
       );
-      return mayReadStop ? { ...redacted, stoppedAtTool } : redacted;
+      // The strip says what may be read; what counts over all of its runs
+      // (failures in a row, why it paused) stays out. `lastRun` is the
+      // newest run's alone.
+      const newest = own.filter((run) => run.status !== 'running').at(-1);
+      const readable = readableRunOutcomes(own, mayRead);
+      return {
+        ...redacted,
+        ...(readable ? { recentOutcomes: readable } : {}),
+        ...(lastRun && newest?.startedAt === lastRun && mayRead(newest)
+          ? { lastRun }
+          : {}),
+        ...(mayReadStop ? { stoppedAtTool } : {}),
+      };
     });
   };
 

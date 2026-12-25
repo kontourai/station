@@ -84,23 +84,22 @@ describe.skipIf(!chromiumAvailable)(
         const box = await pg.evaluate(() => {
           const right = (id: string) =>
             document.getElementById(id)!.getBoundingClientRect().right;
-          const text = document.querySelector('.chat-name__text')!;
-          const mark = document
+          const name = document
             .querySelector('.chat-name')!
             .getBoundingClientRect();
           return {
             field: right('field'),
             choice: right('choice'),
             chat: right('chat'),
-            closingMark: mark.right,
-            textWidth: text.getBoundingClientRect().width,
+            nameEnd: name.right,
+            nameWidth: name.width,
           };
         });
         expect(box.choice).toBeLessThanOrEqual(box.field + 0.5);
         expect(box.chat).toBeLessThanOrEqual(box.choice);
-        // The closing quotation mark stays, and some of the name with it.
-        expect(box.closingMark).toBeLessThanOrEqual(box.chat);
-        expect(box.textWidth).toBeGreaterThan(60);
+        // Some of the name stays to be read, however little room there is.
+        expect(box.nameEnd).toBeLessThanOrEqual(box.chat);
+        expect(box.nameWidth).toBeGreaterThan(60);
       } finally {
         await pg.close();
       }

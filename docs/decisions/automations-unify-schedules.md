@@ -76,8 +76,10 @@ that proposed it, so an approved job runs on that chat's own engine.
   if the job is later retargeted. An agent may read only its own conversation;
   a person must be able to read the recorded conversation. An unstarted
   dedicated target without a conversation is readable only by its creator.
-  Run-derived job fields are withheld when they would combine unreadable runs,
-  and statistics count only readable runs. Older runs with no recorded target
+  Run-derived job fields are withheld when they would combine unreadable runs;
+  the list of recent outcomes shows such a run as unknown among the readable
+  ones. Runs belong to one automation, never to another of the same name.
+  Statistics count only readable runs. Older runs with no recorded target
   are readable only by the job's creator who can also read its current target;
   agents cannot read those runs. For a creatorless, untargeted legacy job,
   the local operator retains access to those records.

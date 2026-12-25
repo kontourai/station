@@ -1,0 +1,7 @@
+{
+  "revision": "0211c8edaa8c4b3ff8734072f118a803f00159c6",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Both lists of statuses now name Needs a decision, as automationStatus returns it for an enabled automation whose latest runs stopped at a tool. The rest of the page doesn't mention the status dot or the notice's layout.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]}
+  ]
+}

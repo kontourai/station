@@ -1,0 +1,7 @@
+{
+  "revision": "2e4f035612df0bed6dc96808accb50bca713e047",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"Searched for claims about an automation's recent runs; it makes none","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

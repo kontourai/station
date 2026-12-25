@@ -1,3 +1,5 @@
+import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
+
 // A module of its own, not part of `relativeTime.ts`: that one is on the eager
 // entry path (the held-read note and the Station switcher format with it), and
 // a lazy view importing a new export from an eager module makes the export
@@ -31,6 +33,20 @@ export function runInstant(
     timeZone: parts.timeZone,
     ...(parts.zone ? { timeZoneName: 'short' } : {}),
   });
+}
+
+/**
+ * Whether a schedule's rule names a zone that is not the reader's, the same
+ * question `scheduleSentence` asks. Then a time beside it on the reader's
+ * clock says whose clock it is.
+ */
+export function inAnotherZone(
+  schedule: SchedulerSchedule,
+  readerZone: string | undefined,
+): boolean {
+  return (
+    schedule.kind === 'cron' && (schedule.timezone ?? 'UTC') !== readerZone
+  );
 }
 
 /** How long a run took: "2 min", or seconds for a run under a minute. */

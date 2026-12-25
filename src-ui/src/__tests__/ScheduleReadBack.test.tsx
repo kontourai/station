@@ -38,7 +38,10 @@ vi.mock('../hooks/useScheduler', () => ({
 
 import { browserTimeZone } from '../components/scheduler/scheduleValue';
 import { cronToHuman, scheduleSentence } from '../lib/scheduleSentence';
-import { ScheduleReadBack } from '../views/schedule/ScheduleReadBack';
+import {
+  ScheduleReadBack,
+  scheduleMoment,
+} from '../views/schedule/ScheduleReadBack';
 import { getScheduleStarterTemplates } from '../views/schedule/utils';
 
 const BRISBANE = 'Australia/Brisbane'; // UTC+10, no DST
@@ -269,7 +272,9 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     );
     expect(
       screen.getByText(
-        /^No runs while paused. Resumes with the next Mon, Jan 7, 8:00 AM/,
+        `No runs while paused. Resumes with the next ${scheduleMoment(
+          Date.parse('2030-01-07T08:00:00Z'),
+        )}${browserTimeZone() === 'UTC' ? '' : ' your time'}.`,
       ),
     ).toBeTruthy();
     rerender(
@@ -283,7 +288,7 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     expect(previewCalls.at(-1)?.cron).toBeNull();
   });
 
-  test("renders each occurrence in the schedule's zone, the one the rule names", () => {
+  test("the editor renders each occurrence in the schedule's zone, the one the rule names", () => {
     // One zone for the whole editor: the occurrences read in the schedule's
     // zone like the rule above them, so the hour a person typed (8) is the hour
     // the preview shows, wherever the reader is.
@@ -294,6 +299,7 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
       render(
         <ScheduleReadBack
           schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: BRISBANE }}
+          showScheduleZone
         />,
       );
 
@@ -306,7 +312,7 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
       expect(times).toContain('8:00');
       expect(times).not.toContain('Sun');
       expect(
-        screen.getByText('Weekdays at 8:00 AM, Brisbane time'),
+        screen.getByText('Weekdays at 8:00 AM · Australia/Brisbane'),
       ).toBeTruthy();
     } finally {
       if (previousTz === undefined) delete process.env.TZ;

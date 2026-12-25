@@ -1299,7 +1299,7 @@ advertised separately as `proposal-approval-replay`. The list read's run summari
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
-unknown to the reader.
+unknown to the reader, and one run they may not read is `unknown`.
 
 `SchedulerJob.projectHold` is a read-only reason a built-in Project schedule
 cannot run. It is independent of the stored `enabled` choice and is absent

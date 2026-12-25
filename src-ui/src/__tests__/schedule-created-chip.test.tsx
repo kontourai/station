@@ -48,6 +48,7 @@ function Page({ jobs }: { jobs: SchedulerJob[] }) {
       projectName={() => undefined}
       onOpen={() => {}}
       isRunning={() => false}
+      isWaiting={() => false}
       getMissedCount={() => 0}
       actions={{} as never}
     />

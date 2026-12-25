@@ -197,7 +197,9 @@ const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
 const CONSECUTIVE_FAILURE_SCAN_LIMIT = 50;
 
 /** The occurrence a run row belongs to: its id without the attempt suffix. */
-function runOccurrenceId(run: SchedulerLogEntry): string {
+export function runOccurrenceId(
+  run: Pick<SchedulerLogEntry, 'id' | 'attempt'>,
+): string {
   const suffix = `-${run.attempt ?? 1}`;
   return run.id.endsWith(suffix) ? run.id.slice(0, -suffix.length) : run.id;
 }

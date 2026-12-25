@@ -140,7 +140,7 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
         <ScheduleAutomationList jobs={jobs}
           agents={[{slug:'helper',name:'Release helper',engineDisplayName:'Codex'}]}
           projectName={() => undefined} expanded={null} onExpand={noop} autoOpenRun={null}
-          isRunning={() => false} getMissedCount={() => 0}
+          isRunning={() => false} isWaiting={() => false} getMissedCount={() => 0}
           actions={{onRunStarted:noop,onRunFailed:noop,onPause:noop,onResume:noop,onEdit:noop,onDuplicate:noop,onDelete:noop}} />
         </PageSection>
       </main>;

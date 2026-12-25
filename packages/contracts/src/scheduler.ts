@@ -401,7 +401,7 @@ export interface SchedulerJob {
    * The latest finished runs, oldest first, at most
    * `SCHEDULER_RECENT_OUTCOMES_LIMIT`; `more` says older ones exist. Absent
    * when the outcomes are not known to this reader (an older Station, or
-   * runs it may not read). Read-only.
+   * none of the runs may be read); one run it may not read is `unknown`. Read-only.
    */
   recentOutcomes?: Readonly<{
     outcomes: readonly SchedulerRunOutcome[];

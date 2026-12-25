@@ -1,0 +1,7 @@
+{
+  "revision": "05deb2d827014515de50baad86f4c1180af6afe5",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Status order, whose clock next runs are on, and the needs-you look checked against the list and page","inputs":["docs/user/automations.md","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]}
+  ]
+}
