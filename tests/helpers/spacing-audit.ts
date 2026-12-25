@@ -32,6 +32,8 @@ import type { Page } from '@playwright/test';
  * - `controls-close`: two of them less than 8 px apart.
  * - `wrapped`: one button or tag whose words need two lines.
  * - `text-over-text`: two texts drawn over each other.
+ * - `squeezed`: a text of four or more lines with a word or less on each.
+ * - `out-of-reach`: a control cut off sideways where nothing scrolls to it.
  */
 export const SPACING_AUDIT = `(() => {
   const vw = document.documentElement.clientWidth;
@@ -408,6 +410,25 @@ export const SPACING_AUDIT = `(() => {
     if ((!pill && !button) || el.matches(FIELD)) continue;
     const texts = textEls.filter((t) => el.contains(t));
     if (texts.length === 1 && lines(texts[0]).length > 1) add('wrapped', el, lines(texts[0]).length * 10, lines(texts[0]).length + ' lines in ' + round(r.width) + ' px');
+  }
+  // --- A word per line ----------------------------------------------------
+  for (const el of textEls) {
+    if (el.closest('table, [role="grid"], ' + FIELD)) continue;
+    const own = lines(el).filter((l) => l.el === el), words = el.textContent.trim();
+    if (own.length >= 4 && words.length / own.length < 9 && words.length > 12) add('squeezed', el, own.length, own.length + ' lines for ' + words.length + ' letters in ' + round(el.getBoundingClientRect().width) + ' px');
+  }
+  // --- Cut off where nothing scrolls --------------------------------------
+  for (const el of all) {
+    if (!el.matches(CONTROL) || css(el).position === 'fixed') continue;
+    const r = el.getBoundingClientRect();
+    let edge = null;
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const s = css(a), b = a.getBoundingClientRect();
+      if (s.overflowX === 'auto' || s.overflowX === 'scroll') break;
+      if ((s.overflowX === 'hidden' || s.overflowX === 'clip') && (r.right > b.right + 4 || r.left < b.left - 4)) { edge = { a, px: Math.max(r.right - b.right, b.left - r.left) }; break; }
+      if (s.position === 'fixed') break;
+    }
+    if (edge) add('out-of-reach', el, edge.px, round(edge.px) + ' px past the edge of ' + label(edge.a), null, { host: label(edge.a) });
   }
   // --- Text over text -----------------------------------------------------
   const inBox = (el) => { let a = el; while (a && a !== document.body && !boxed.has(a)) a = a.parentElement; return a; };
