@@ -1,4 +1,7 @@
-import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
+import {
+  type AutomationChatHold,
+  isSanitizedTelemetryEventType,
+} from '@kontourai/station-contracts/automation';
 
 /**
  * #5869: whether a chat is held because an automation rule started it.
@@ -27,7 +30,23 @@ export interface AutomationChatHoldPorts {
     conversationId: string,
   ): readonly Readonly<{ sessionId: string; createdAt?: string }>[];
   /** The rule start recorded for this Session, if any. */
-  ruleStartFor(sessionId: string): Readonly<{ taskId: string }> | undefined;
+  ruleStartFor(sessionId: string):
+    | Readonly<{
+        taskId: string;
+        eventType?: string;
+        humanOwnedThread?: boolean;
+        humanPromoted?: boolean;
+      }>
+    | undefined;
+  /**
+   * Whether an authenticated human has promoted or replied interactively in
+   * this conversation. Only lifts the hold when the rule trigger was a
+   * sanitized closed-schema telemetry event (`github.workflow_run.completed`
+   * or `github.check_suite.completed`). Untrusted external-author triggers
+   * (`github.issue.opened`, `github.pull_request.*`, or unknown/absent
+   * eventType) ALWAYS stay held.
+   */
+  humanPromoted?: (conversationId: string) => boolean;
   /** The Session that delegated this one, when Station verified it. */
   verifiedOwner?: (sessionId: string) => string | undefined;
   /**
@@ -123,13 +142,37 @@ export function createAutomationChatHold(
     }
     return undefined;
   };
+  const isConversationHumanPromoted = (conversationId: string): boolean => {
+    if (!ports.humanPromoted) return false;
+    try {
+      return ports.humanPromoted(conversationId) === true;
+    } catch {
+      // Fail closed: an unreadable promotion check never lifts a hold.
+      return false;
+    }
+  };
   /** The rule start of this conversation, and the Session that delegated it. */
   const conversationFacts = (conversationId: string, extra?: string) => {
     const { ids, began } = sessionsOf(conversationId, extra);
     let taskId: string | undefined;
     for (const sessionId of ids) {
-      taskId = ports.ruleStartFor(sessionId)?.taskId;
-      if (taskId) break;
+      const start = ports.ruleStartFor(sessionId);
+      if (!start) continue;
+      // Sanitized closed-schema internal telemetry events (actor free text
+      // stripped by Telltale) do not hold a human-owned thread and lift their
+      // hold once an authenticated human replies in the thread. External-author
+      // triggers (issues, pull requests) and legacy starts without eventType
+      // ALWAYS remain strictly held.
+      if (
+        isSanitizedTelemetryEventType(start.eventType) &&
+        (start.humanOwnedThread === true ||
+          start.humanPromoted === true ||
+          isConversationHumanPromoted(conversationId))
+      ) {
+        continue;
+      }
+      taskId = start.taskId;
+      break;
     }
     if (!taskId && startedBeforeRecording(began))
       taskId = ledgerSaysRuleStarted(ids);

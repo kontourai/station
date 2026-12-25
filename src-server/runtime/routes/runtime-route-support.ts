@@ -3,6 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
@@ -37,6 +38,8 @@ import {
 } from '../../services/automation/automation-ledger.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
 import { composeGitHubAutomationObservation } from '../../services/automation/github-poll.js';
+import { GitHubWebhookIntake } from '../../services/automation/github-webhook-intake.js';
+import { ReactiveWatchService } from '../../services/automation/reactive-watch-service.js';
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
@@ -968,6 +971,39 @@ export function configureRuntimeSupportServices(
           logger: context.logger,
         })
       : undefined;
+  const reactiveWatches = !isHostedTenantExecutionRequired()
+    ? new ReactiveWatchService({
+        dbPath: join(automationHome, 'automation', 'reactive-watches.sqlite'),
+        onWake: (payload) => {
+          options.threadInbox?.()?.submit({
+            conversationId: payload.watch.conversationId,
+            clientTurnId: `reactive-watch:${payload.watch.id}:${payload.event.semanticKey}`,
+            payload: {
+              message: payload.message,
+              actor: {
+                userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+                ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+              },
+              clientOrigin: {
+                ...UNKNOWN_CLIENT_ORIGIN,
+                actor: { kind: 'internal' },
+              },
+            },
+          });
+        },
+      })
+    : undefined;
+  const githubWebhookIntake = !isHostedTenantExecutionRequired()
+    ? new GitHubWebhookIntake({
+        store: automationStore,
+        ledger: automationLedger,
+        logger: context.logger,
+        onEvent: async (event) => {
+          await reactiveWatches?.handleEvent(event);
+          void automationActions?.tick();
+        },
+      })
+    : undefined;
   const repairPreview = isHostedTenantExecutionRequired()
     ? undefined
     : context.featurePreviews.bind({
@@ -1049,6 +1085,8 @@ export function configureRuntimeSupportServices(
           taskFollowUps?.close();
           await isolatedRepairs?.close();
           automationActions?.close();
+          githubWebhookIntake?.close();
+          reactiveWatches?.close();
           automationObservation.poller?.close();
           automationLedger.close();
         },
@@ -1371,6 +1409,8 @@ export function configureRuntimeSupportServices(
     automationStore,
     automationPreview: automationObservation.preview,
     automationActions,
+    reactiveWatches,
+    githubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,

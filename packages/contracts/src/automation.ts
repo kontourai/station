@@ -37,12 +37,13 @@ export const AUTOMATION_SOURCE_KINDS = [
 export type AutomationSourceKind = (typeof AUTOMATION_SOURCE_KINDS)[number];
 
 /**
- * Actions a source may grant. A rule's action is `dispatch-task` or
- * `isolated-repair`; `publish-branch` is granted for an isolated repair's
- * separate publication step and is never a rule's own action.
+ * Actions a source may grant. A rule's action is `dispatch-task`,
+ * `post-to-thread`, or `isolated-repair`; `publish-branch` is granted for an
+ * isolated repair's separate publication step and is never a rule's own action.
  */
 export const AUTOMATION_ACTION_KINDS = [
   'dispatch-task',
+  'post-to-thread',
   'isolated-repair',
   'publish-branch',
 ] as const;
@@ -119,6 +120,15 @@ export type AutomationSourceProjection =
  */
 export const GITHUB_AUTOMATION_EVENT_ALLOWLIST = {
   workflow_run: ['completed'],
+  check_suite: ['completed'],
+  pull_request: [
+    'opened',
+    'synchronize',
+    'closed',
+    'reopened',
+    'ready_for_review',
+  ],
+  issues: ['opened'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
 /** SDK consumers compile contracts for ES2020, which lacks `Object.hasOwn`. */
@@ -126,14 +136,52 @@ function hasOwnKey(value: object, key: string): boolean {
   return Object.getOwnPropertyDescriptor(value, key) !== undefined;
 }
 
-/** Normalized events accepted by Station, including poll-only events. */
+/** Normalized events accepted by Station from poll and webhook sources. */
 export const AUTOMATION_EVENT_TYPES = [
   'github.workflow_run.completed',
+  'github.check_suite.completed',
   'github.issue.opened',
   'github.pull_request.opened',
+  'github.pull_request.synchronize',
+  'github.pull_request.closed',
+  'github.pull_request.reopened',
+  'github.pull_request.ready_for_review',
 ] as const;
 
 export type AutomationEventType = (typeof AUTOMATION_EVENT_TYPES)[number];
+
+/**
+ * Closed-schema internal telemetry events where Telltale strips all
+ * actor-supplied free text. Safe for human-promoted / human-owned-thread
+ * hold lifting; untrusted external-author events are never in this set.
+ */
+export const SANITIZED_TELEMETRY_EVENT_TYPES = [
+  'github.workflow_run.completed',
+  'github.check_suite.completed',
+] as const satisfies readonly AutomationEventType[];
+
+export function isSanitizedTelemetryEventType(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    (SANITIZED_TELEMETRY_EVENT_TYPES as readonly string[]).includes(value)
+  );
+}
+
+/** Events that arrive only through signed GitHub push webhooks. */
+export const GITHUB_WEBHOOK_ONLY_EVENT_TYPES = [
+  'github.check_suite.completed',
+  'github.pull_request.synchronize',
+  'github.pull_request.closed',
+  'github.pull_request.reopened',
+  'github.pull_request.ready_for_review',
+] as const satisfies readonly AutomationEventType[];
+
+export function isGitHubWebhookOnlyEventType(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    (GITHUB_WEBHOOK_ONLY_EVENT_TYPES as readonly string[]).includes(value)
+  );
+}
 
 export function isAutomationEventType(
   value: unknown,
@@ -166,7 +214,7 @@ export const GITHUB_NEW_ITEM_EVENTS = {
   },
 } as const satisfies Readonly<
   Record<
-    Exclude<AutomationEventType, 'github.workflow_run.completed'>,
+    'github.issue.opened' | 'github.pull_request.opened',
     Readonly<{
       resource: string;
       associationField: string;
@@ -304,6 +352,17 @@ export const AUTOMATION_EVENT_FIELDS = {
     'run.head_sha',
     'run.html_url',
   ],
+  'github.check_suite.completed': [
+    'repository',
+    'check_suite.id',
+    'check_suite.status',
+    'check_suite.conclusion',
+    'check_suite.head_sha',
+    'check_suite.head_branch',
+    'check_suite.app_id',
+    'check_suite.app_slug',
+    'check_suite.updated_at',
+  ],
   'github.issue.opened': [
     'repository',
     'issue.id',
@@ -324,6 +383,62 @@ export const AUTOMATION_EVENT_FIELDS = {
     'pull_request.head_sha',
     'pull_request.head_repository_id',
     'pull_request.cross_repository',
+  ],
+  'github.pull_request.synchronize': [
+    'repository',
+    'pull_request.id',
+    'pull_request.number',
+    'pull_request.html_url',
+    'pull_request.author_association',
+    'pull_request.created_at',
+    'pull_request.draft',
+    'pull_request.base_ref',
+    'pull_request.head_sha',
+    'pull_request.head_repository_id',
+    'pull_request.cross_repository',
+    'pull_request.merged',
+  ],
+  'github.pull_request.closed': [
+    'repository',
+    'pull_request.id',
+    'pull_request.number',
+    'pull_request.html_url',
+    'pull_request.author_association',
+    'pull_request.created_at',
+    'pull_request.draft',
+    'pull_request.base_ref',
+    'pull_request.head_sha',
+    'pull_request.head_repository_id',
+    'pull_request.cross_repository',
+    'pull_request.merged',
+  ],
+  'github.pull_request.reopened': [
+    'repository',
+    'pull_request.id',
+    'pull_request.number',
+    'pull_request.html_url',
+    'pull_request.author_association',
+    'pull_request.created_at',
+    'pull_request.draft',
+    'pull_request.base_ref',
+    'pull_request.head_sha',
+    'pull_request.head_repository_id',
+    'pull_request.cross_repository',
+    'pull_request.merged',
+  ],
+  'github.pull_request.ready_for_review': [
+    'repository',
+    'pull_request.id',
+    'pull_request.number',
+    'pull_request.html_url',
+    'pull_request.author_association',
+    'pull_request.created_at',
+    'pull_request.draft',
+    'pull_request.base_ref',
+    'pull_request.head_sha',
+    'pull_request.head_repository_id',
+    'pull_request.cross_repository',
+    'pull_request.merged',
   ],
 } as const satisfies Readonly<Record<AutomationEventType, readonly string[]>>;
 
@@ -442,6 +557,19 @@ export type AutomationAction =
       budget: AutomationBudget;
     }>
   | Readonly<{
+      kind: 'post-to-thread';
+      projectId: string;
+      agentId: string;
+      /** Existing persistent conversation/thread to post alerts into. */
+      threadId: string;
+      /** Operator instructions; event data is appended separately as untrusted. */
+      instructions: string;
+      /** Optional in-place message posted into `threadId` when `closeOn` closes the episode. */
+      closeMessage?: string;
+      approvalMode?: 'ask' | 'auto' | 'connection-default';
+      budget: AutomationBudget;
+    }>
+  | Readonly<{
       kind: 'isolated-repair';
       projectId: string;
       agentId: string;
@@ -545,7 +673,7 @@ export interface AutomationActionIntent {
   event: AutomationEvent;
   action: Extract<
     AutomationAction,
-    { kind: 'dispatch-task' | 'isolated-repair' }
+    { kind: 'dispatch-task' | 'post-to-thread' | 'isolated-repair' }
   >;
   state:
     | 'pending'
@@ -936,7 +1064,7 @@ export type AutomationRuleDecision = Readonly<{
   reason?: AutomationSuppressionReason;
   actionKind: Extract<
     AutomationActionKind,
-    'dispatch-task' | 'isolated-repair'
+    'dispatch-task' | 'post-to-thread' | 'isolated-repair'
   >;
   projectId: string;
   agentId: string;
@@ -1480,15 +1608,23 @@ export type AutomationProposalKind = (typeof AUTOMATION_PROPOSAL_KINDS)[number];
  */
 export type AutomationProposalState = 'open' | 'confirmed' | 'declined';
 
-/** The source an agent may propose: polling only, with no credential. */
-export type AutomationSourceProposalInput = Readonly<{
-  kind: 'github-poll';
-  name: string;
-  repository: string;
-  pollIntervalMs?: number;
-  /** Each grant may list only `dispatch-task`. */
-  grants?: readonly AutomationGrant[];
-}>;
+/** The source an agent may propose: polling or webhook, never carrying a secret. */
+export type AutomationSourceProposalInput =
+  | Readonly<{
+      kind: 'github-poll';
+      name: string;
+      repository: string;
+      pollIntervalMs?: number;
+      /** Each grant may list only `dispatch-task` or `post-to-thread`. */
+      grants?: readonly AutomationGrant[];
+    }>
+  | Readonly<{
+      kind: 'github-webhook';
+      name: string;
+      repository: string;
+      /** Each grant may list only `dispatch-task` or `post-to-thread`. */
+      grants?: readonly AutomationGrant[];
+    }>;
 
 /**
  * The rule an agent may propose. It names exactly one of an existing
@@ -1501,21 +1637,32 @@ export type AutomationRuleProposalInput = Readonly<{
   sourceProposalId?: string;
   match: AutomationMatcher;
   episode?: AutomationEpisodePolicy;
-  action: Readonly<{
-    kind: 'dispatch-task';
-    projectId: string;
-    agentId: string;
-    instructions: string;
-    /**
-     * Only `ask`; omitted also runs as `ask` (an Agent that cannot be told
-     * `ask` is refused). An agent cannot propose `auto` or
-     * `connection-default`.
-     */
-    approvalMode?: 'ask';
-    budget: AutomationBudget;
-    /** Ordered steps (#5869); needs the `automation-steps` preview. */
-    steps?: readonly AutomationStep[];
-  }>;
+  action:
+    | Readonly<{
+        kind: 'dispatch-task';
+        projectId: string;
+        agentId: string;
+        instructions: string;
+        /**
+         * Only `ask`; omitted also runs as `ask` (an Agent that cannot be told
+         * `ask` is refused). An agent cannot propose `auto` or
+         * `connection-default`.
+         */
+        approvalMode?: 'ask';
+        budget: AutomationBudget;
+        /** Ordered steps (#5869); needs the `automation-steps` preview. */
+        steps?: readonly AutomationStep[];
+      }>
+    | Readonly<{
+        kind: 'post-to-thread';
+        projectId: string;
+        agentId: string;
+        threadId: string;
+        instructions: string;
+        closeMessage?: string;
+        approvalMode?: 'ask';
+        budget: AutomationBudget;
+      }>;
   rateLimit: Readonly<{ maxStartsPerHour: number }>;
 }>;
 

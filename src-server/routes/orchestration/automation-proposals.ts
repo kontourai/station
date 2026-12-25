@@ -323,7 +323,11 @@ export function createAutomationProposalRoutes(
         return refusal(c, result.code, result.error, result.problems);
       // #5869: a rule in steps is proposable only for an Agent whose engine
       // may run one, known now and on this Station.
-      if (result.kind === 'rule' && result.rule.action.steps?.length) {
+      if (
+        result.kind === 'rule' &&
+        result.rule.action.kind === 'dispatch-task' &&
+        result.rule.action.steps?.length
+      ) {
         const refused = await steppedEngineRefused(result.rule.action);
         if (refused) return refusal(c, 'automation_proposal_invalid', refused);
       }
@@ -527,6 +531,7 @@ export function createAutomationProposalRoutes(
       // created once the preview is off.
       if (
         proposal.kind === 'rule' &&
+        proposal.rule.action.kind === 'dispatch-task' &&
         proposal.rule.action.steps &&
         deps.stepsEnabled?.() !== true
       )
@@ -542,7 +547,11 @@ export function createAutomationProposalRoutes(
         );
       // #5869: asked again at confirmation: the Agent may have moved to
       // another engine since the proposal.
-      if (proposal.kind === 'rule' && proposal.rule.action.steps?.length) {
+      if (
+        proposal.kind === 'rule' &&
+        proposal.rule.action.kind === 'dispatch-task' &&
+        proposal.rule.action.steps?.length
+      ) {
         const refused = await steppedEngineRefused(proposal.rule.action);
         if (refused)
           return c.json(
@@ -645,6 +654,7 @@ export function createAutomationProposalRoutes(
       // created and adopts it rather than creating a second (#4830 review).
       const createdId = automationIdForProposal(proposal.id);
       const kind = proposal.kind;
+      let createdSecret: string | undefined;
       try {
         const current = automations.read();
         const exists =
@@ -653,11 +663,14 @@ export function createAutomationProposalRoutes(
             : current.rules.some(({ id }) => id === createdId);
         if (!exists) {
           await withBoundAgentIdentity(async () => {
-            if (proposal.kind === 'source')
-              await automations.createSource({ ...proposal.source }, recheck, {
-                id: createdId,
-              });
-            else {
+            if (proposal.kind === 'source') {
+              const created = await automations.createSource(
+                { ...proposal.source },
+                recheck,
+                { id: createdId },
+              );
+              createdSecret = created.secret;
+            } else {
               const { sourceProposalId: _pending, ...rule } = proposal.rule;
               await automations.createRule(
                 { ...rule, sourceId: sourceId! },
@@ -746,6 +759,7 @@ export function createAutomationProposalRoutes(
           data: {
             proposal: store.proposal(proposal.id),
             createdId,
+            ...(createdSecret ? { secret: createdSecret } : {}),
             enabled,
             untrustedContentAtConfirm: untrustedAtConfirm,
             ...(enable && !enabled

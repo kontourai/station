@@ -2308,6 +2308,13 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_READ,
     origin: 'explicit',
   },
+  {
+    id: '/api/analytics/landing-tax:read',
+    method: 'GET',
+    prefix: '/api/analytics/landing-tax',
+    scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+    origin: 'explicit',
+  },
   // archive#3385: the attachment blob route is a single GET leaf, declared
   // explicitly rather than by adding an `/api/attachments` domain prefix. A
   // prefix would classify any future sibling — including a mutating one — at
@@ -3672,6 +3679,17 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       reason: 'named HMAC inbound webhook token',
     },
     {
+      // Native GitHub push webhook intake (`X-Hub-Signature-256` verified by
+      // `@kontourai/telltale` per-source secret + replay + flood budget).
+      id: 'webhook-token:github',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/api/webhooks/github/:sourceId',
+      match: 'exact',
+      capability: 'webhook-token',
+      reason: 'GitHub X-Hub-Signature-256 webhook delivery',
+    },
+    {
       // The stage grant is complete authority for exactly one short-lived
       // upload. This leaf deliberately bypasses durable Station credentials;
       // its handler validates the stage/method/expiry-bound bearer itself.
@@ -4191,6 +4209,17 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     {
       method: 'POST',
       path: '/api/orchestration/station-control/declare-pull-request',
+    },
+    // Reactive event-driven watches (`watch_pull_request`, `watch_workflow_run`).
+    // Internal-only at the route (404 otherwise) and bound to the verified
+    // station-control caller's own conversation.
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/watch-pull-request',
+    },
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/watch-workflow-run',
     },
     // Epic #4003 `get_task_brief`'s REST side. Internal-only at the route
     // (404 otherwise) and keyed on the verified station-control caller's own

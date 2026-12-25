@@ -25,6 +25,7 @@ import {
   GITHUB_NEW_ITEM_EVENTS,
   isAutomationEventType,
   isGitHubNewItemEventType,
+  isGitHubWebhookOnlyEventType,
   sourceGrantsRuleAction,
 } from '@kontourai/station-contracts/automation';
 import { z } from 'zod';
@@ -77,6 +78,16 @@ const DISPATCH_KEYS = [
   'budget',
   'steps',
   'responsibility',
+] as const;
+const POST_TO_THREAD_KEYS = [
+  'kind',
+  'projectId',
+  'agentId',
+  'threadId',
+  'instructions',
+  'closeMessage',
+  'approvalMode',
+  'budget',
 ] as const;
 const STEP_KEYS = ['id', 'instructions', 'ask'] as const;
 const STEP_ASK_KEYS = ['question', 'choices'] as const;
@@ -457,21 +468,37 @@ function validateAction(
   }
   // #4513: `notify` was validated but never executed, so it is refused like
   // any other unknown kind instead of being stored as a promise.
-  if (value.kind !== 'dispatch-task' && value.kind !== 'isolated-repair') {
+  if (
+    value.kind !== 'dispatch-task' &&
+    value.kind !== 'post-to-thread' &&
+    value.kind !== 'isolated-repair'
+  ) {
     problems.push(`${where}: unknown action kind`);
     return;
   }
   const repair = value.kind === 'isolated-repair';
+  const postToThread = value.kind === 'post-to-thread';
   unknownKeys(
     value,
     repair
       ? ['kind', 'projectId', 'agentId', 'profileId', 'instructions', 'budget']
-      : DISPATCH_KEYS,
+      : postToThread
+        ? POST_TO_THREAD_KEYS
+        : DISPATCH_KEYS,
     where,
     problems,
   );
   if (repair && !boundedId(value.profileId))
     problems.push(`${where}: profileId invalid`);
+  if (postToThread) {
+    if (!boundedId(value.threadId)) problems.push(`${where}: threadId invalid`);
+    if (
+      value.closeMessage !== undefined &&
+      (!nonBlank(value.closeMessage) ||
+        value.closeMessage.length > LIMITS.maxInstructionsLength)
+    )
+      problems.push(`${where}: closeMessage invalid`);
+  }
   if (!boundedId(value.projectId)) problems.push(`${where}: projectId invalid`);
   if (!boundedId(value.agentId)) problems.push(`${where}: agentId invalid`);
   if (
@@ -664,9 +691,9 @@ function validateRule(
     problems.push(`${where}: sourceId does not name a source`);
     return;
   }
-  if (isGitHubNewItemEventType(type) && source.kind !== 'github-poll')
+  if (isGitHubWebhookOnlyEventType(type) && source.kind !== 'github-webhook')
     problems.push(
-      `${where}: new GitHub item rules require a github-poll source`,
+      `${where}: ${String(type)} rules require a github-webhook source`,
     );
   // Only a shape-valid rule is checked against its source's grants.
   if (

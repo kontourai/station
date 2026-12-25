@@ -17,6 +17,7 @@ import {
   managedCapabilityRefusalBody,
   webhookAutomationsAllowedByManagedPolicy,
 } from '../../security/managed-capability-limits.js';
+import type { GitHubWebhookIntake } from '../../services/automation/github-webhook-intake.js';
 import {
   INBOUND_WEBHOOK_REPLAY_WINDOW_SECONDS,
   InboundWebhookAuthorizationService,
@@ -209,6 +210,8 @@ export function createInboundWebhookRoutes(options: {
    * (refusals after Telltale accepted), so every refusal spends one budget.
    */
   unauthenticatedBudget?: UnauthenticatedBudget;
+  /** Native GitHub push webhook intake (`POST /api/webhooks/github/:sourceId`). */
+  githubWebhookIntake?: Pick<GitHubWebhookIntake, 'receive'>;
 }): Hono {
   const app = new Hono();
   const authorization =
@@ -493,6 +496,55 @@ export function createInboundWebhookRoutes(options: {
         503,
       );
     }
+  });
+
+  app.post('/github/:sourceId', async (c) => {
+    if (!webhookAutomationsAllowedByManagedPolicy()) {
+      recordOutcome('managed_policy');
+      return c.json(managedCapabilityRefusalBody('webhook automations'), 403);
+    }
+    if (!options.githubWebhookIntake) {
+      recordOutcome('not_found');
+      return c.json(
+        { success: false, code: 'not_found', retryable: false },
+        404,
+      );
+    }
+    const result = await options.githubWebhookIntake.receive(
+      c.req.param('sourceId'),
+      {
+        headers: c.req.raw.headers,
+        body: () => readBoundedBody(c.req.raw),
+      },
+    );
+    if (!result.accepted) {
+      recordOutcome(result.reason);
+      if (result.retryAfterSeconds !== undefined) {
+        c.header('Retry-After', String(result.retryAfterSeconds));
+      }
+      return c.json(
+        { success: false, code: result.reason, retryable: result.retryable },
+        result.status,
+      );
+    }
+    recordOutcome('accepted');
+    return c.json(
+      {
+        success: true,
+        data: {
+          ...(result.event
+            ? {
+                eventId: result.event.eventId,
+                type: result.event.type,
+                semanticKey: result.event.semanticKey,
+              }
+            : {}),
+          ...(result.intake ? { intake: result.intake } : {}),
+          ...(result.ignored ? { ignored: true } : {}),
+        },
+      },
+      202,
+    );
   });
   return app;
 }

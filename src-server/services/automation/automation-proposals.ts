@@ -131,6 +131,31 @@ const dispatchActionSchema = z
   })
   .strict();
 
+const PLACEHOLDER_WEBHOOK_SECRET = '0'.repeat(
+  AUTOMATION_EXECUTION_LIMITS.minWebhookSecretLength,
+);
+
+const PROPOSABLE_ACTION_KINDS = ['dispatch-task', 'post-to-thread'] as const;
+
+const postToThreadActionSchema = z
+  .object({
+    kind: z.literal('post-to-thread'),
+    projectId: boundedId,
+    agentId: boundedId,
+    threadId: boundedId,
+    instructions: z.string().min(1),
+    closeMessage: z.string().min(1).optional(),
+    approvalMode: z.enum(['ask', 'auto']).optional(),
+    budget: z
+      .object({
+        maxTurns: z.number().int(),
+        maxTokens: z.number().int(),
+        maxWallRuntimeMs: z.number().int(),
+      })
+      .strict(),
+  })
+  .strict();
+
 /**
  * #5869: the steps an agent may propose. Parsed loosely here; the
  * configuration validator decides what a rule's steps may be, as it does
@@ -371,19 +396,30 @@ export async function planSourceProposal(
   if (!parsed.success)
     return refuse(
       'automation_proposal_invalid',
-      'propose_automation_source needs kind "github-poll", a name, and a repository as owner/repo; grants and pollIntervalMs are optional.',
+      'propose_automation_source needs kind "github-poll" or "github-webhook", a name, and a repository as owner/repo; grants and pollIntervalMs (for github-poll) are optional.',
     );
   const { rationale: why, ...input } = parsed.data;
-  if (input.kind !== 'github-poll')
+  if (input.kind !== 'github-poll' && input.kind !== 'github-webhook')
     return refuse(
       'automation_proposal_invalid',
-      'Only a github-poll source can be proposed. A webhook source needs a secret only a person may hold.',
+      'Only a github-poll or github-webhook source can be proposed.',
+    );
+  if (input.kind === 'github-webhook' && input.pollIntervalMs !== undefined)
+    return refuse(
+      'automation_proposal_invalid',
+      'A github-webhook source does not accept pollIntervalMs.',
     );
   const grants = input.grants ?? [];
-  if (grants.some((grant) => grant.actions.some((a) => a !== 'dispatch-task')))
+  if (
+    grants.some((grant) =>
+      grant.actions.some(
+        (a) => !(PROPOSABLE_ACTION_KINDS as readonly string[]).includes(a),
+      ),
+    )
+  )
     return refuse(
       'automation_proposal_exceeds_authority',
-      'A proposed source may grant only dispatch-task. Isolated repair, publishing and notifications are set up by a person.',
+      'A proposed source may grant only dispatch-task or post-to-thread. Isolated repair and publishing are set up by a person.',
     );
   const bound = await bindPairs(context.authority, grants);
   if (!bound.ok)
@@ -391,27 +427,41 @@ export async function planSourceProposal(
       'automation_proposal_exceeds_authority',
       `This chat could not start work for ${bound.outside.join(', ')} itself, so it cannot propose a source that grants it.`,
     );
-  const source: AutomationSourceProposalInput = {
-    kind: 'github-poll',
-    name: input.name,
-    repository: input.repository,
-    ...(input.pollIntervalMs !== undefined
-      ? { pollIntervalMs: input.pollIntervalMs }
-      : {}),
-    ...(input.grants ? { grants: input.grants } : {}),
-  };
+  const source: AutomationSourceProposalInput =
+    input.kind === 'github-webhook'
+      ? {
+          kind: 'github-webhook',
+          name: input.name,
+          repository: input.repository,
+          ...(input.grants ? { grants: input.grants } : {}),
+        }
+      : {
+          kind: 'github-poll',
+          name: input.name,
+          repository: input.repository,
+          ...(input.pollIntervalMs !== undefined
+            ? { pollIntervalMs: input.pollIntervalMs }
+            : {}),
+          ...(input.grants ? { grants: input.grants } : {}),
+        };
   const configuration = currentConfiguration(context);
   if (!configuration)
     return refuse(
       'automation_proposal_unavailable',
       'Automation configuration is unavailable on this Station.',
     );
+  const candidateSource: AutomationSource =
+    source.kind === 'github-webhook'
+      ? {
+          ...source,
+          id: PLACEHOLDER_SOURCE_ID,
+          enabled: false,
+          secret: PLACEHOLDER_WEBHOOK_SECRET,
+        }
+      : { ...source, id: PLACEHOLDER_SOURCE_ID, enabled: false };
   const problems = automationConfigurationProblems({
     ...configuration,
-    sources: [
-      ...configuration.sources,
-      { ...source, id: PLACEHOLDER_SOURCE_ID, enabled: false },
-    ],
+    sources: [...configuration.sources, candidateSource],
   });
   if (problems.length > 0)
     return refuse(
@@ -448,21 +498,30 @@ export async function planRuleProposal(
       'automation_proposal_invalid',
       'Name exactly one of sourceId (an existing source) or sourceProposalId (a source this chat proposed).',
     );
-  if (input.action.kind !== 'dispatch-task')
+  if (
+    input.action.kind !== 'dispatch-task' &&
+    input.action.kind !== 'post-to-thread'
+  )
     return refuse(
       'automation_proposal_exceeds_authority',
-      'A proposed rule may only start a Task (dispatch-task). Isolated repair and publishing are set up by a person.',
+      'A proposed rule may only start a Task (dispatch-task) or post into a thread (post-to-thread). Isolated repair and publishing are set up by a person.',
     );
+  const isPostToThread = input.action.kind === 'post-to-thread';
   // `steps` is read only while its preview is on: off, it is an unknown
   // field of a strict object and is refused like one.
-  const stepped = context.stepsEnabled
-    ? steppedDispatchActionSchema.safeParse(input.action)
-    : undefined;
-  const action = stepped ?? dispatchActionSchema.safeParse(input.action);
+  const stepped =
+    !isPostToThread && context.stepsEnabled
+      ? steppedDispatchActionSchema.safeParse(input.action)
+      : undefined;
+  const action = isPostToThread
+    ? postToThreadActionSchema.safeParse(input.action)
+    : (stepped ?? dispatchActionSchema.safeParse(input.action));
   if (!action.success)
     return refuse(
       'automation_proposal_invalid',
-      'A dispatch-task action needs projectId, agentId, instructions and a budget (maxTurns, maxTokens, maxWallRuntimeMs).',
+      isPostToThread
+        ? 'A post-to-thread action needs projectId, agentId, threadId, instructions and a budget (maxTurns, maxTokens, maxWallRuntimeMs).'
+        : 'A dispatch-task action needs projectId, agentId, instructions and a budget (maxTurns, maxTokens, maxWallRuntimeMs).',
     );
   if (action.data.approvalMode === 'auto')
     return refuse(
@@ -505,8 +564,7 @@ export async function planRuleProposal(
   if (sourceProposalId !== undefined) {
     const proposed = context.proposal(sourceProposalId);
     if (
-      !proposed ||
-      proposed.kind !== 'source' ||
+      proposed?.kind !== 'source' ||
       proposed.conversationId !== context.conversationId ||
       proposed.state === 'declined'
     )
@@ -518,11 +576,19 @@ export async function planRuleProposal(
       sourceId = proposed.createdId;
       sourceProposalId = undefined;
     } else {
-      candidateSource = {
-        ...proposed.source,
-        id: PLACEHOLDER_SOURCE_ID,
-        enabled: false,
-      };
+      candidateSource =
+        proposed.source.kind === 'github-webhook'
+          ? {
+              ...proposed.source,
+              id: PLACEHOLDER_SOURCE_ID,
+              enabled: false,
+              secret: PLACEHOLDER_WEBHOOK_SECRET,
+            }
+          : {
+              ...proposed.source,
+              id: PLACEHOLDER_SOURCE_ID,
+              enabled: false,
+            };
     }
   }
   const rule: AutomationRuleProposalInput = {
@@ -533,17 +599,35 @@ export async function planRuleProposal(
     ...(input.episode
       ? { episode: input.episode as AutomationRuleProposalInput['episode'] }
       : {}),
-    action: {
-      kind: 'dispatch-task',
-      projectId: action.data.projectId,
-      agentId: action.data.agentId,
-      instructions: action.data.instructions,
-      ...(action.data.approvalMode ? { approvalMode: 'ask' as const } : {}),
-      budget: action.data.budget,
-      ...(stepped?.success && stepped.data.steps
-        ? { steps: stepped.data.steps }
-        : {}),
-    },
+    action:
+      action.data.kind === 'post-to-thread'
+        ? {
+            kind: 'post-to-thread',
+            projectId: action.data.projectId,
+            agentId: action.data.agentId,
+            threadId: action.data.threadId,
+            instructions: action.data.instructions,
+            ...(action.data.closeMessage
+              ? { closeMessage: action.data.closeMessage }
+              : {}),
+            ...(action.data.approvalMode
+              ? { approvalMode: 'ask' as const }
+              : {}),
+            budget: action.data.budget,
+          }
+        : {
+            kind: 'dispatch-task',
+            projectId: action.data.projectId,
+            agentId: action.data.agentId,
+            instructions: action.data.instructions,
+            ...(action.data.approvalMode
+              ? { approvalMode: 'ask' as const }
+              : {}),
+            budget: action.data.budget,
+            ...(stepped?.success && stepped.data.steps
+              ? { steps: stepped.data.steps }
+              : {}),
+          },
     rateLimit: input.rateLimit,
   };
   const candidateRule = {
@@ -635,6 +719,9 @@ function untrustedPart(
 }
 
 function sourceWatches(source: AutomationSourceProposalInput): string {
+  if (source.kind === 'github-webhook') {
+    return `Station receives signed GitHub push webhooks (X-Hub-Signature-256) for ${source.repository}. When you confirm, Station generates a local signing secret once so you can configure GitHub; no secret is ever shown to the agent.`;
+  }
   const interval =
     source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
   return `Station checks ${source.repository} for events its observing or live rules use. These can be completed workflow runs or, with the new item preview, new issues or pull requests. Poll interval: ${minutes(interval)}. This source stores no credential, so issue and pull request checks are each at least 15 minutes apart.`;
@@ -649,19 +736,25 @@ function describeSourceProposal(
     (grant) =>
       `Agent ${grant.agentId} in ${projectLabel(context, grant.projectId)}`,
   );
+  const isWebhook = source.kind === 'github-webhook';
   return {
-    title: `Watch ${source.repository} on GitHub`,
+    title: isWebhook
+      ? `Receive GitHub webhooks for ${source.repository}`
+      : `Watch ${source.repository} on GitHub`,
     watches: sourceWatches(source),
     opens:
       pairs.length > 0
-        ? 'Nothing by itself. Rules you add to this source may open Tasks for the agents below.'
+        ? 'Nothing by itself. Rules you add to this source may open Tasks or post to threads for the agents below.'
         : 'Nothing. It grants no rule an action, so it can only record what it sees.',
     wakes: pairs.length > 0 ? pairs.join('; ') : 'No agent.',
     authority:
-      'It may let rules start a bounded Task (dispatch-task) and nothing else: never full access, isolated repair, publishing or merging.',
-    startsAs: 'Created disabled: it polls nothing until it is enabled.',
-    ifEnabled:
-      'Enabled now: Station polls it while GitHub automation observations are on in Feature previews. Its rules act only once they are live.',
+      'It may let rules start a bounded Task (dispatch-task) or post to a thread (post-to-thread) and nothing else: never full access, isolated repair, publishing or merging.',
+    startsAs: isWebhook
+      ? 'Created disabled: it rejects webhook deliveries until it is enabled.'
+      : 'Created disabled: it polls nothing until it is enabled.',
+    ifEnabled: isWebhook
+      ? 'Enabled now: Station accepts signed GitHub webhook deliveries for this source. Its rules act only once they are live.'
+      : 'Enabled now: Station polls it while GitHub automation observations are on in Feature previews. Its rules act only once they are live.',
     ...untrustedPart(context),
   };
 }
@@ -806,17 +899,22 @@ function describeRuleProposal(
   // #5869: Station's own sentence about the steps; the agent's step text is
   // shown apart, as its instructions are. It is its own field, not part of
   // `opens`: a card shows it only while the steps preview is on.
-  const steps = action.steps?.length
-    ? `The Task runs in ${action.steps.length} steps: after each step but the last it asks you the agent's question below and waits up to ${AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs / 86_400_000} days. Only your answer starts the next step.`
-    : undefined;
+  const steps =
+    action.kind === 'dispatch-task' && action.steps?.length
+      ? `The Task runs in ${action.steps.length} steps: after each step but the last it asks you the agent's question below and waits up to ${AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs / 86_400_000} days. Only your answer starts the next step.`
+      : undefined;
   const limits = `Each run is limited to ${action.budget.maxTurns} turns, ${action.budget.maxTokens.toLocaleString('en-US')} tokens and ${hours(action.budget.maxWallRuntimeMs)}. It cannot merge, publish, or change automations or grants.`;
   const item = NEW_ITEM_WORDS[rule.match.type];
+  const opens =
+    action.kind === 'post-to-thread'
+      ? `Posts into thread ${action.threadId} in ${projectLabel(context, action.projectId)} for ${item ? `each matching ${item}` : 'a matching event'}, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`
+      : `A Task in ${projectLabel(context, action.projectId)} for ${item ? `each matching ${item}` : 'a matching run'}, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`;
   return {
     ...rulePresentation(rule),
     watches: item
       ? `New ${item}s ${from}, when every condition the agent wrote below matches.`
       : `Completed GitHub Actions runs ${from}, when every condition the agent wrote below matches.`,
-    opens: `A Task in ${projectLabel(context, action.projectId)} for ${item ? `each matching ${item}` : 'a matching run'}, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`,
+    opens,
     ...(steps ? { opensSteps: steps } : {}),
     wakes: `Agent ${action.agentId} in ${projectLabel(context, action.projectId)}, with the agent's instructions below.`,
     // #5869: a rule in steps states no approval mode and its Agent has

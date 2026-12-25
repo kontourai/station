@@ -106,15 +106,35 @@ or a new item rule's conditions, reach outside `GITHUB_TRUSTED_AUTHOR_ASSOCIATIO
 (`OWNER`, `MEMBER`, `COLLABORATOR`), and `sourceGrantsRuleAction` whether a
 source authorizes a rule's action now.
 
-`AUTOMATION_EVENT_TYPES` includes the poll-only `github.issue.opened` and
-`github.pull_request.opened` types. The GitHub webhook allow-list still covers
-only completed workflow runs. `GITHUB_NEW_ITEM_EVENTS` describes each
-poll-only type: its stream, its required association field, its link path and
-its optional fields; `githubNewItemRequiredFields` gives the rest. The two
-types require an `author_association` condition, accept a `github-poll`
-source, and use one episode per delivery. An explicit episode policy is refused. If an association
-other than `OWNER`, `MEMBER` or `COLLABORATOR` is allowed, the action requires
-`approvalMode: "ask"` or an omitted approval mode.
+`AUTOMATION_EVENT_TYPES` includes `github.workflow_run.completed`,
+`github.check_suite.completed`, `github.issue.opened`, and
+`github.pull_request.{opened,synchronize,closed,reopened,ready_for_review}`.
+`GITHUB_AUTOMATION_EVENT_ALLOWLIST` covers the matching signed GitHub webhook
+deliveries normalized through `@kontourai/telltale` 0.1.4;
+`GITHUB_WEBHOOK_ONLY_EVENT_TYPES` require a `github-webhook` source, while
+`SANITIZED_TELEMETRY_EVENT_TYPES` (`github.workflow_run.completed`,
+`github.check_suite.completed`) mark closed-schema telemetry where actor free
+text is stripped so human-owned or human-promoted threads may lift
+`automation_chat_held` while untrusted external-author triggers stay held.
+`AUTOMATION_ACTION_KINDS` includes `post-to-thread` (posting alerts and
+optional `closeOn` recovery notices into an existing persistent thread).
+`GITHUB_NEW_ITEM_EVENTS` describes `github.issue.opened` and
+`github.pull_request.opened`: their stream, required association field, link
+path and optional fields; `githubNewItemRequiredFields` gives the rest. The two
+types require an `author_association` condition, accept a `github-poll` or
+`github-webhook` source, and use one episode per delivery. An explicit episode
+policy is refused. If an association other than `OWNER`, `MEMBER` or
+`COLLABORATOR` is allowed, the action requires `approvalMode: "ask"` or an
+omitted approval mode.
+
+`@kontourai/station-contracts/pull-request-watch` also publishes reactive
+event-driven watch shapes (`ReactiveWatchRecord`,
+`ReactivePullRequestWatchFilter`, `ReactiveWorkflowRunWatchFilter`,
+`REACTIVE_WATCH_KINDS`, `REACTIVE_PR_WATCH_UNTIL`).
+`@kontourai/station-contracts/usage-rollup` also publishes Landing Tax %
+analytics shapes (`LandingTaxSummary`, `LandingTaxTaskBreakdown`,
+`LandingTaxTaskMilestone`, `LandingTaxTurnTrigger`,
+`LandingTaxPrTerminalState`).
 
 Both new events carry `repository` and the resource-prefixed fields `id`,
 `number`, `html_url`, `author_association` and `created_at`. Pull requests

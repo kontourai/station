@@ -923,6 +923,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/cancel-subscription')],
   },
+  watch_pull_request: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/watch-pull-request')],
+  },
   watch_pull_request_status: {
     assurance: 'any',
     role: 'project',
@@ -930,6 +938,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/watch-pull-request')],
+  },
+  watch_workflow_run: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/watch-workflow-run')],
   },
   interrupt_session: {
     assurance: 'any',

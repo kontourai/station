@@ -330,3 +330,64 @@ export function projectUsageTotals(rows: readonly UsageRollupRow[]): {
   }
   return { total, coordinator };
 }
+
+/** Turn trigger attribution for Landing Tax analytics. */
+export type LandingTaxTurnTrigger =
+  | 'user'
+  | 'ci_failure'
+  | 'git_conflict'
+  | 'poll';
+
+/** Terminal or current state of a Task's pull request for Landing Tax analytics. */
+export type LandingTaxPrTerminalState = 'open' | 'merged' | 'closed_unmerged';
+
+/** PR milestone facts joined against canonical `UsageReceipt` observations. */
+export interface LandingTaxTaskMilestone {
+  taskId: string;
+  /** ISO timestamp when the Task's PR was first opened. Absent if no PR opened. */
+  prFirstOpenedAt?: string;
+  /** Current or terminal PR state. */
+  prTerminalState?: LandingTaxPrTerminalState;
+  /** True when an open PR is stale/dirty (conflicting or abandoned past threshold). */
+  staleDirty?: boolean;
+  /** Optional per-turn trigger tags (`turnId` -> trigger tag). */
+  turnTriggers?: Readonly<Record<string, LandingTaxTurnTrigger>>;
+}
+
+export interface LandingTaxTaskBreakdown {
+  taskId: string;
+  prFirstOpenedAt?: string;
+  prTerminalState?: LandingTaxPrTerminalState;
+  staleDirty?: boolean;
+  prePrOpenTokens?: number;
+  postPrOpenTokens?: number;
+  totalTaskTokens?: number;
+  /** `postPrOpenTokens / totalTaskTokens`; undefined when unknown or no PR opened. */
+  landingTaxRatio?: number;
+  tokensByTrigger?: Readonly<Partial<Record<LandingTaxTurnTrigger, number>>>;
+  receiptCount: number;
+}
+
+/**
+ * Post-PR token efficiency rollup. Missing or unknown evidence stays
+ * `undefined` and surfaces through `coverage` — never fabricated as zero.
+ */
+export interface LandingTaxSummary {
+  window: { from: string; to: string };
+  coverage: UsageCoverage[];
+  /** `postPrOpenTokens / totalTaskTokens` across PR tasks with token evidence. */
+  landingTaxRatio?: number;
+  prePrOpenTokens?: number;
+  postPrOpenTokens?: number;
+  totalTaskTokens?: number;
+  /** Tokens spent in closed_unmerged or stale-dirty PR tasks. */
+  deadBranchTokens?: number;
+  /** Total PR-task tokens divided by merged PR count; undefined when unmeasurable. */
+  tokensPerMergedPr?: number;
+  mergedPrCount: number;
+  closedUnmergedPrCount: number;
+  openPrCount: number;
+  staleDirtyPrCount: number;
+  tokensByTrigger: Readonly<Partial<Record<LandingTaxTurnTrigger, number>>>;
+  tasks: readonly LandingTaxTaskBreakdown[];
+}
