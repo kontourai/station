@@ -4566,6 +4566,13 @@ retain their exact-ref validation. It skips the npm, tsx,
 Rust and `@kontourai/*` pin checks and the toolchain fix commands: an archive
 cannot build itself and ships no source manifest.
 
+A missing `git` is a fail for a source checkout, which updates itself with it,
+and a warn from an archive: chats, files and terminals work without git, while
+comparing and undoing an agent's changes, worktrees and anything from a Git
+address need it. On a Mac, `/usr/bin/git` without Apple's developer tools
+counts as missing, and doctor does not start it, so macOS does not ask to
+install them.
+
 The `Terminal PTY (node-pty)` check reports whether the `node-pty` native
 module loads from the checkout. When it does not — typically a Linux host that
 installed without a C++ toolchain — the check is a **warn**, not a fail:

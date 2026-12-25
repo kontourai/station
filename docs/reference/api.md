@@ -10330,8 +10330,8 @@ Project/binding authority through TerminalSessions.
   executable, argument or directory is ever taken from the request.
   `legacyTerminalId` (`[A-Za-z0-9_-]{1,128}`) imports the Project binding's
   provenance-bound pre-socket history once, as the HTTP route does; unowned
-  history is refused and no shell starts. A missing PTY backend returns
-  `error` with code `pty-unavailable` and the server's reason in `message`,
+  history is refused and no shell starts. A missing PTY backend, or a computer
+  with none of the shells Station looks for, returns `error` with code `pty-unavailable` and the server's reason in `message`,
   distinct from `terminal-refused`; `POST /api/coding/exec` remains the
   fallback.
 - `attach`: `{type, requestId, channel, projectId, bindingKey, terminalId,

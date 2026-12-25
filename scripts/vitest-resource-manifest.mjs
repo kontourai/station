@@ -957,6 +957,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/workspace-package.test.ts',
   // Spawns one real Node child per case to prove a child receives the env Station normalized.
   'packages/shared/src/__tests__/git-no-global-config.test.ts',
+  // Opens one real terminal whose first shells are missing.
+  'src-server/services/terminal/__tests__/terminal-shells.test.ts',
+  // Starts a git that is not there, to prove how it fails.
+  'packages/shared/src/__tests__/git-command.test.ts',
   // Builds real repositories and worktrees with `git` to prove Browse agrees with `git rev-parse`.
   'src-server/routes/projects/__tests__/fs.routes.test.ts',
   // Real git children prove the hardened launcher drops inherited configuration in every spelling.

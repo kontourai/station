@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { gitCommand } from '@kontourai/station-shared/git';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 
 /**
@@ -479,8 +480,9 @@ function runGit(
   input?: string,
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    const env = gitEnv();
     const child = execFile(
-      'git',
+      gitCommand(env),
       args,
       {
         cwd,
@@ -488,7 +490,7 @@ function runGit(
         maxBuffer,
         windowsHide: true,
         encoding: 'buffer',
-        env: gitEnv(),
+        env,
       },
       (error, stdout) => {
         if (error) reject(error);

@@ -39,6 +39,7 @@ import {
   measureCheckpointObjectsDiskUsage,
   removeThreadCheckpointRefs,
 } from '@kontourai/station-shared/checkpoints';
+import { gitCommand } from '@kontourai/station-shared/git';
 import {
   admitStationRuntimeHome,
   resolveRuntimeHome,
@@ -86,7 +87,7 @@ function defaultRunner(env: NodeJS.ProcessEnv): CheckpointGitRunner {
     // git command driven through it waits forever on a stdin nothing closes.
     // Spawn and drive stdin explicitly whenever there is input to send.
     if (opts.input === undefined) {
-      const { stdout } = await execFileAsync('git', args, {
+      const { stdout } = await execFileAsync(gitCommand(env), args, {
         cwd: opts.cwd,
         encoding: 'utf-8',
         windowsHide: true,
@@ -96,7 +97,7 @@ function defaultRunner(env: NodeJS.ProcessEnv): CheckpointGitRunner {
       return { stdout };
     }
     return await new Promise<{ stdout: string }>((resolve, reject) => {
-      const child = spawn('git', args, {
+      const child = spawn(gitCommand(env), args, {
         cwd: opts.cwd,
         windowsHide: true,
         env: gitEnv(env),
