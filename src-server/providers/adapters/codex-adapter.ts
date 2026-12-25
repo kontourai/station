@@ -2498,6 +2498,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         ),
         input.threadId,
         Boolean(input.credentialProfileRef) && !input.nativeResumeBindingKey,
+        resumeCursor,
       );
     const spawnArgs = [
       ...connectionLaunch.args,
@@ -2961,14 +2962,6 @@ export class CodexAdapter implements ProviderAdapterShape {
         );
       record.reportedApprovalReviewer = reportedReviewer;
       this.transport.setCodexThreadId(record, codexThread.id);
-      this.options.nativeSessionOwnership?.claim(
-        nativeSessionIdentityKey(
-          this.provider,
-          ownershipBindingKey,
-          codexThread.id,
-        ),
-        input.threadId,
-      );
       const nativeResumeCursor = {
         codexThreadId: codexThread.id,
         // What Codex persisted with the thread, not this start's mode: a
@@ -2991,6 +2984,16 @@ export class CodexAdapter implements ProviderAdapterShape {
             }
           : {}),
       };
+      this.options.nativeSessionOwnership?.claim(
+        nativeSessionIdentityKey(
+          this.provider,
+          ownershipBindingKey,
+          codexThread.id,
+        ),
+        input.threadId,
+        false,
+        nativeResumeCursor,
+      );
       // archive#1182: the app-server's own `thread/start`/`thread/resume`
       // response — genuinely reported by Codex, not merely Station's
       // request echoed back. Proof this can diverge from what was

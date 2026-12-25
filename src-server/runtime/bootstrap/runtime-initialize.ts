@@ -819,6 +819,7 @@ export async function initializeRuntime(
     deleteSessionPatchComments: (scope) =>
       turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
+    recoveriesWaitForStation: true,
     ...(deps.preToolPolicyReplaced
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),

@@ -414,7 +414,10 @@ import {
   type NativeInvocationStarter,
   releaseNativeInvocationOwner,
 } from './native-invocation-runs.js';
-import { NATIVE_SESSION_OWNERSHIP_MIGRATION } from './native-session-ownership.js';
+import {
+  ensureNativeSessionBindingCursorColumn,
+  NATIVE_SESSION_OWNERSHIP_MIGRATION,
+} from './native-session-ownership.js';
 import {
   type ConversationDraftFacts,
   clientOriginIdentity,
@@ -3406,6 +3409,7 @@ export class EventStore extends SessionListingReader {
       this.db.exec(CONVERSATION_NATIVE_FORK_EFFECT_MIGRATION);
       this.db.exec(CONVERSATION_HANDOFF_MIGRATION);
       this.db.exec(NATIVE_SESSION_OWNERSHIP_MIGRATION);
+      ensureNativeSessionBindingCursorColumn(this.db);
       ensureConversationHandoffMessageDigestColumn(this.db);
       ensureConversationHandoffNativeReturnColumn(this.db);
       ensureConversationHandoffExecutionAgentColumn(this.db);
@@ -14105,16 +14109,30 @@ export class EventStore extends SessionListingReader {
       // in. An engine's later report of where its process now runs (Claude's
       // init after the agent ran `cd`, an adapter's refreshed session) is not
       // a rebinding, so once a row has a folder an upsert keeps it.
+      // The cursor of a Session tied to an engine's own conversation: what the
+      // report names, else what the row has (the engine can name a new one
+      // later), else what was stored with the tie. Untied, a report without
+      // one clears it.
       this.cachedStatement(
         `INSERT INTO provider_session_state
           (thread_id, provider, status, model, cwd, resume_cursor, control_mode, attached_source, continuation_source_thread_id, adoption_idempotency_key, persist_session, ephemeral, tenant_execution_context, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, COALESCE(?, (
+             SELECT resume_cursor FROM orchestration_native_session_bindings
+             WHERE session_id = ? AND retired = 0
+           )), ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(thread_id) DO UPDATE SET
            provider = excluded.provider,
            status = excluded.status,
            model = excluded.model,
            cwd = COALESCE(provider_session_state.cwd, excluded.cwd),
-           resume_cursor = excluded.resume_cursor,
+           resume_cursor = CASE
+             WHEN ? = 0 AND EXISTS (
+               SELECT 1 FROM orchestration_native_session_bindings
+               WHERE session_id = excluded.thread_id AND retired = 0
+             )
+             THEN COALESCE(provider_session_state.resume_cursor, excluded.resume_cursor)
+             ELSE excluded.resume_cursor
+           END,
            control_mode = excluded.control_mode,
            attached_source = excluded.attached_source,
            continuation_source_thread_id = excluded.continuation_source_thread_id,
@@ -14132,6 +14150,7 @@ export class EventStore extends SessionListingReader {
         session.resumeCursor === undefined
           ? null
           : JSON.stringify(session.resumeCursor),
+        session.threadId,
         session.controlMode ?? 'station-owned',
         session.attachedSource === undefined
           ? null
@@ -14155,6 +14174,7 @@ export class EventStore extends SessionListingReader {
         // observation, not authority to split those two records on restart.
         existingLineage?.createdAt ?? session.createdAt,
         session.updatedAt,
+        session.resumeCursor === undefined ? 0 : 1,
       );
       const conversationId = existingLineage?.predecessorSessionId
         ? existingLineage.conversationId
@@ -14835,11 +14855,15 @@ export class EventStore extends SessionListingReader {
     return rows.map((row) => row.session_id);
   }
 
+  /** See {@link NativeSessionOwnership.claim}. */
   claimNativeSessionIdentity(
     identityKey: string,
     sessionId: string,
     allowProfileRebind = false,
+    resumeCursor?: unknown,
   ): void {
+    const cursor =
+      resumeCursor === undefined ? null : JSON.stringify(resumeCursor);
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const binding = this.db
@@ -14892,14 +14916,42 @@ export class EventStore extends SessionListingReader {
         VALUES (?, ?) ON CONFLICT(identity_key) DO UPDATE SET owner_session_id=excluded.owner_session_id`)
         .run(identityKey, sessionId);
       this.db
-        .prepare(`INSERT INTO orchestration_native_session_bindings(session_id, identity_key, retired)
-        VALUES (?, ?, 0) ON CONFLICT(session_id) DO UPDATE SET identity_key=excluded.identity_key, retired=0`)
-        .run(sessionId, identityKey);
+        .prepare(`INSERT INTO orchestration_native_session_bindings(session_id, identity_key, retired, resume_cursor)
+        VALUES (?, ?, 0, ?) ON CONFLICT(session_id) DO UPDATE SET
+          identity_key=excluded.identity_key, retired=0, resume_cursor=excluded.resume_cursor`)
+        .run(sessionId, identityKey, cursor);
+      if (cursor !== null)
+        this.db
+          .prepare(
+            'UPDATE provider_session_state SET resume_cursor = ? WHERE thread_id = ?',
+          )
+          .run(cursor, sessionId);
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  /**
+   * Whether the Session holds an engine conversation that nothing can resume
+   * any more, since no cursor was stored for it. Older Stations left this
+   * after a hard stop in a chat's first turn. A Session that still waits for
+   * the transfer of an earlier conversation holds none yet.
+   */
+  nativeConversationLost(sessionId: string): boolean {
+    return (
+      Boolean(
+        this.db
+          .prepare(
+            `SELECT 1 FROM orchestration_native_session_bindings binding
+           JOIN provider_session_state state ON state.thread_id = binding.session_id
+           WHERE binding.session_id = ? AND binding.retired = 0
+             AND state.resume_cursor IS NULL`,
+          )
+          .get(sessionId),
+      ) && this.nativeSessionOwnedBy(sessionId)
+    );
   }
 
   recordNativeSessionRetired(sessionId: string): void {
@@ -15725,9 +15777,15 @@ export class EventStore extends SessionListingReader {
                 .run(input.sessionId, binding.identity_key);
               this.db
                 .prepare(
-                  'INSERT INTO orchestration_native_session_bindings(session_id, identity_key, retired) VALUES (?, ?, 0)',
+                  // Both are tied to the same engine conversation, so what
+                  // resumes it goes along. An older tie has it only in its row.
+                  `INSERT INTO orchestration_native_session_bindings(session_id, identity_key, retired, resume_cursor)
+                   SELECT ?, source.identity_key, 0, COALESCE(source.resume_cursor, state.resume_cursor)
+                   FROM orchestration_native_session_bindings source
+                   LEFT JOIN provider_session_state state ON state.thread_id = source.session_id
+                   WHERE source.session_id = ?`,
                 )
-                .run(input.sessionId, binding.identity_key);
+                .run(input.sessionId, input.nativeReturnSourceSessionId);
             }
             this.db.exec('COMMIT');
             return { marker: input, outcome: 'created' as const };

@@ -1589,6 +1589,12 @@ interface OrchestrationServiceOptions {
    * cannot re-bind, so the conversation's next turn starts a successor.
    */
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
+  /**
+   * Turns that a recovery sends again wait for `beginWaitingRecoveries()`: an
+   * engine started for one gets this Station's own tools by its address,
+   * which answers only once the startup is done.
+   */
+  recoveriesWaitForStation?: boolean;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
   /**
@@ -3484,6 +3490,7 @@ export class OrchestrationService {
   /** Flow run / policy hooks / workflow sidecar (epic archive#4024, archive#4218). */
   private readonly flowPolicy: FlowPolicySidecar;
   private readonly recoveryCoordinator?: SessionRecoveryCoordinator;
+  private recoveriesWait: boolean;
   private readonly credentialRecovery?: CredentialRecoveryModule;
   private readonly conversationHistoryReader?: ConversationHistoryReadService;
   private readonly turnDeduplicator?: TurnDeduplicator;
@@ -3654,6 +3661,7 @@ export class OrchestrationService {
   }
 
   constructor(private readonly options: OrchestrationServiceOptions) {
+    this.recoveriesWait = options.recoveriesWaitForStation === true;
     this.nativeForkStoredReadVerifier = options.nativeForkStoredReadVerifier;
     this.finishedSessionParking = new FinishedSessionParking({
       afterMs: finishedSessionParkAfterMs({
@@ -4915,18 +4923,7 @@ export class OrchestrationService {
             error: errorMessage(error),
           });
         }
-        try {
-          this.recoveryCoordinator?.reconcile();
-        } catch (error) {
-          // Startup recovery is intentionally fire-and-forget. A store may
-          // have been retired while its final settlement microtask was still
-          // queued; never turn that teardown race into an unhandled process
-          // rejection after attachment state has already settled.
-          this.options.logger.warn(
-            'Recovery-intent reconciliation did not complete after session attachment settled',
-            { error: errorMessage(error) },
-          );
-        }
+        this.reconcileRecoveries();
         // archive#4080: after recovered sessions are tracked, so a
         // thread's provider/owner can resolve the same way any other
         // post-recovery read of it does. Fire-and-forget, like the
@@ -5806,6 +5803,30 @@ export class OrchestrationService {
    */
   async settleProviderAdapterRetirements(): Promise<void> {
     return this.adapterRetirement.settleRetirements();
+  }
+
+  /** This Station answers: what `recoveriesWaitForStation` held back begins. */
+  beginWaitingRecoveries(): void {
+    if (!this.recoveriesWait) return;
+    this.recoveriesWait = false;
+    this.reconcileRecoveries();
+  }
+
+  /** Once the sessions are attached and, where asked for, Station answers. */
+  private reconcileRecoveries(): void {
+    if (this.recoveriesWait || !this.sessionAttachmentSettled) return;
+    try {
+      this.recoveryCoordinator?.reconcile();
+    } catch (error) {
+      // Startup recovery is intentionally fire-and-forget. A store may have
+      // been retired while its final settlement microtask was still queued;
+      // never turn that teardown race into an unhandled process rejection
+      // after attachment state has already settled.
+      this.options.logger.warn(
+        'Recovery-intent reconciliation did not complete after session attachment settled',
+        { error: errorMessage(error) },
+      );
+    }
   }
 
   /**
@@ -20779,19 +20800,6 @@ export class OrchestrationService {
       readPersistedSession: (threadId) =>
         eventStore?.readSessionByThread(threadId),
     });
-    if (
-      projectedEvent.method === 'session.configured' &&
-      session?.status === 'ready'
-    ) {
-      // The event does not carry the engine's own conversation ID. Without
-      // it, a restart would start another one, and Station would take this
-      // chat's transcript for one from outside.
-      const cursor = (
-        this.sessionAdapters.get(session.threadId) ??
-        this.options.adapterRegistry.get(session.provider)
-      )?.liveResumeCursor?.(session.threadId);
-      if (cursor !== undefined) session.resumeCursor = cursor;
-    }
     const declaredOutputs =
       projectedEvent.method === 'turn.completed' &&
       projectedEvent.turnId &&

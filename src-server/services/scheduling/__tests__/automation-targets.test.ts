@@ -11,6 +11,7 @@
 import { AUTOMATION_RUN_POLICY } from '@kontourai/station-contracts/scheduler';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { AgentCatalogRefreshingError } from '../../execution-target/execution-target-resolver.js';
 import { BuiltinScheduler } from '../builtin-scheduler.js';
 import {
   readScheduledTurnTerminal,
@@ -851,7 +852,7 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
 });
 
 describe('a dedicated automation chat is named by the automation', () => {
-  const dedicatedStart = async () => {
+  const dedicatedStart = async (whileLoading = 0) => {
     const started: Array<{ title: string; message: string }> = [];
     const runner = new ScheduledConversationRuns({
       conversationExists: () => false,
@@ -861,6 +862,7 @@ describe('a dedicated automation chat is named by the automation', () => {
       entry: () => undefined,
       turnTerminal: () => ({ kind: 'completed' }),
       startDedicated: async (input) => {
+        if (whileLoading-- > 0) throw new AgentCatalogRefreshingError();
         started.push({ title: input.title, message: input.message });
         return {
           conversationId: input.conversationId,
@@ -890,6 +892,11 @@ describe('a dedicated automation chat is named by the automation', () => {
     expect(started).toHaveLength(1);
     return started[0]!;
   };
+
+  // Just after Station starts: the run waits, and isn't lost.
+  test('a first run waits until the Agents are loaded, then starts once', async () => {
+    expect((await dedicatedStart(2)).title).toBe('Weekly repo digest');
+  });
 
   test('the start carries the display name as the chat title', async () => {
     expect((await dedicatedStart()).title).toBe('Weekly repo digest');

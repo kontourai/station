@@ -274,6 +274,7 @@ import {
 } from './claude-model-catalog-cache.js';
 import { CLAUDE_DEFAULT_MODEL, CLAUDE_KNOWN_MODELS } from './claude-models.js';
 import {
+  claudeCursorFor,
   claudeResumeSessionId,
   claudeSourceResumeCursor,
 } from './claude-resume-cursor.js';
@@ -1959,10 +1960,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     };
   }
 
-  liveResumeCursor(threadId: string): unknown {
-    return this.sessions.get(threadId)?.session.resumeCursor;
-  }
-
   preparedTurnBinding(threadId: string) {
     const record = this.sessions.get(threadId);
     const nativeIdentity =
@@ -2822,6 +2819,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         nativeSessionIdentityKey(this.provider, ownershipBindingKey, nativeId),
         input.threadId,
         Boolean(input.credentialProfileRef) && !input.nativeResumeBindingKey,
+        input.resumeCursor,
       );
     // #2932: Station owns the engine spawn so it can read the permission
     // asks on the engine's stdout (see claude-code-spawn.ts). #2494: a
@@ -6340,6 +6338,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           message.session_id,
         ),
         record.session.threadId,
+        false,
+        claudeCursorFor(record.session.resumeCursor, message.session_id),
       );
       record.nativeOwnershipClaimed = true;
     }
