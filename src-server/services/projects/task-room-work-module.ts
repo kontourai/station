@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
@@ -17,13 +17,25 @@ import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/works
 import { taskRoomModelOptionsDigest } from '@kontourai/station-sdk/client';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
-  mutateJsonFile,
-  mutateJsonFileWithGuardedRead,
   publishJsonFileWithOwnedLock,
   readJsonFile,
 } from '../../domain/file-storage-helpers.js';
 import type { ReceiverExecutionEffectAdmission } from '../orchestration/session-command-module.js';
 import { validTaskRoomContext } from './task-room-context.js';
+import {
+  checkedStore,
+  fitsOneTask,
+  journalBytes,
+  MAX_BYTES,
+  MAX_REQUESTS,
+  MAX_TASK_REQUESTS,
+  SHARED_STORE_VERSION,
+  type Store,
+  type StoredRecord,
+  TaskRequestFiles,
+  TaskRoomWorkUnavailableError,
+  validText,
+} from './task-room-request-store.js';
 import {
   advanceSharedTurn,
   type RetainedSharedTurn,
@@ -40,35 +52,6 @@ import {
   sharedReservationRow,
 } from './task-room-shared-reservation.js';
 
-const MAX_BYTES = 4 * 1024 * 1024;
-const MAX_REQUESTS = 256;
-
-function journalBytes(value: unknown) {
-  return Buffer.byteLength(JSON.stringify(value, null, 2));
-}
-
-type StoredRecord = Omit<TaskRoomWorkRecord, 'requesterId'> & {
-  ownerId: string;
-  replyAdmissions?: {
-    operationId: string;
-    requesterId: string;
-    clientTurnId: string;
-  }[];
-};
-const CONTEXT_STORE_VERSION = 'station.task-room-work-store/v2' as const;
-const EXECUTION_STORE_VERSION = 'station.task-room-work-store/v3' as const;
-const ATTACHMENT_STORE_VERSION = 'station.task-room-work-store/v4' as const;
-const SHARED_STORE_VERSION = 'station.task-room-work-store/v5' as const;
-type Store = {
-  version:
-    | typeof TASK_ROOM_WORK_VERSION
-    | typeof CONTEXT_STORE_VERSION
-    | typeof EXECUTION_STORE_VERSION
-    | typeof ATTACHMENT_STORE_VERSION
-    | typeof SHARED_STORE_VERSION;
-  records: StoredRecord[];
-  shared?: unknown[];
-};
 export type TaskRoomWorkScope = {
   projectId: string;
   projectSlug: string;
@@ -125,7 +108,6 @@ export function busyTaskReader(deps: {
     return undefined;
   };
 }
-class TaskRoomWorkUnavailableError extends Error {}
 export class TaskRoomWorkAuthorityChangedError extends Error {}
 
 /**
@@ -190,131 +172,6 @@ function notStarted(
   return { kind: 'refused', reason: 'not-started' };
 }
 
-function validText(value: unknown, limit: number): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim().length > 0 &&
-    value.length <= limit
-  );
-}
-
-function validRecord(value: unknown): value is StoredRecord {
-  if (!value || typeof value !== 'object') return false;
-  const r = value as Record<string, unknown>;
-  return (
-    Object.keys(r).length ===
-      11 +
-        Number(r.attachments !== undefined) +
-        Number(r.context !== undefined) +
-        Number(r.replyAdmissions !== undefined) +
-        Number(r.executionAgentId !== undefined) +
-        Number(r.modelId !== undefined) +
-        Number(r.modelOptionsDigest !== undefined) +
-        Number(r.expectedDefinitionFingerprint !== undefined) &&
-    (r.executionAgentId === undefined || validText(r.executionAgentId, 64)) &&
-    (r.expectedDefinitionFingerprint === undefined ||
-      (r.executionAgentId !== undefined &&
-        typeof r.expectedDefinitionFingerprint === 'string' &&
-        /^sha256:[0-9a-f]{64}$/.test(r.expectedDefinitionFingerprint))) &&
-    (r.modelId === undefined || validText(r.modelId, 512)) &&
-    (r.modelOptionsDigest === undefined ||
-      (typeof r.modelOptionsDigest === 'string' &&
-        /^[0-9a-f]{64}$/.test(r.modelOptionsDigest))) &&
-    (r.replyAdmissions === undefined ||
-      (Array.isArray(r.replyAdmissions) &&
-        r.replyAdmissions.length <= MAX_REQUESTS &&
-        r.replyAdmissions.every((reply: unknown) => {
-          if (!reply || typeof reply !== 'object') return false;
-          const value = reply as Record<string, unknown>;
-          return (
-            Object.keys(value).length === 3 &&
-            validText(value.operationId, 160) &&
-            validText(value.requesterId, 512) &&
-            typeof value.clientTurnId === 'string' &&
-            /^room-reply:[0-9a-f-]{36}$/.test(value.clientTurnId)
-          );
-        }))) &&
-    validText(r.taskId, 160) &&
-    validText(r.projectId, 160) &&
-    validText(r.taskCreatedAt, 40) &&
-    (r.context === undefined ||
-      validTaskRoomContext(r.context, {
-        taskId: r.taskId,
-        projectId: r.projectId,
-        taskCreatedAt: r.taskCreatedAt,
-      })) &&
-    r.version === TASK_ROOM_WORK_VERSION &&
-    ['operationId', 'ownerId', 'agentId'].every((key) =>
-      validText(r[key], 160),
-    ) &&
-    (r.attachments === undefined || isTaskRoomAttachments(r.attachments)) &&
-    validText(r.prompt, 12_000) &&
-    typeof r.sessionId === 'string' &&
-    /^task:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-      r.sessionId,
-    ) &&
-    typeof r.createdAt === 'string' &&
-    !Number.isNaN(Date.parse(r.createdAt)) &&
-    typeof r.state === 'string' &&
-    ['starting', 'dispatched', 'indeterminate', 'refused'].includes(r.state)
-  );
-}
-
-function checkedStore(value: unknown): Store {
-  if (!value || typeof value !== 'object')
-    throw new TaskRoomWorkUnavailableError(
-      'Agent request history is unavailable.',
-    );
-  const store = value as Store;
-  // Personal mutations preserve shared reservations without interpreting private witnesses.
-  const shared = store.version === SHARED_STORE_VERSION;
-  if (
-    Object.keys(store).length !== (shared ? 3 : 2) ||
-    (shared && !Array.isArray(store.shared)) ||
-    (!shared &&
-      store.version !== TASK_ROOM_WORK_VERSION &&
-      store.version !== CONTEXT_STORE_VERSION &&
-      store.version !== EXECUTION_STORE_VERSION &&
-      store.version !== ATTACHMENT_STORE_VERSION) ||
-    !Array.isArray(store.records) ||
-    store.records.length + (store.shared?.length ?? 0) > MAX_REQUESTS ||
-    !store.records.every(validRecord) ||
-    (!shared &&
-      store.version !== ATTACHMENT_STORE_VERSION &&
-      store.records.some((record) => record.attachments !== undefined)) ||
-    (!shared &&
-      store.version !== ATTACHMENT_STORE_VERSION &&
-      store.version !== EXECUTION_STORE_VERSION &&
-      store.records.some(
-        (record) =>
-          record.executionAgentId !== undefined ||
-          record.expectedDefinitionFingerprint !== undefined ||
-          record.modelId !== undefined ||
-          record.modelOptionsDigest !== undefined,
-      )) ||
-    (store.version === TASK_ROOM_WORK_VERSION &&
-      store.records.some((record) => record.context !== undefined))
-  )
-    throw new TaskRoomWorkUnavailableError('Agent request history is corrupt.');
-  const identities = new Set(
-    store.records.map((r) =>
-      JSON.stringify([r.taskId, r.ownerId, r.operationId]),
-    ),
-  );
-  if (identities.size !== store.records.length)
-    throw new TaskRoomWorkUnavailableError(
-      'Agent request identities conflict.',
-    );
-  if (
-    new Set(store.records.map((record) => record.sessionId)).size !==
-    store.records.length
-  )
-    throw new TaskRoomWorkUnavailableError(
-      'Agent execution identities conflict.',
-    );
-  return store;
-}
-
 function publishedRecord(record: StoredRecord): TaskRoomWorkRecord {
   const { ownerId, replyAdmissions: _replyAdmissions, ...view } = record;
   return { ...view, requesterId: requesterDisplayId(record.taskId, ownerId) };
@@ -328,10 +185,15 @@ function requesterDisplayId(taskId: string, ownerId: string): string {
 }
 
 export class TaskRoomWorkModule {
+  private readonly requests: TaskRequestFiles;
+
+  /** `file` keeps guests' requests; each Task has its own beside it. */
   constructor(
     private readonly file: string,
     private readonly failures?: TaskRoomStartFailures,
-  ) {}
+  ) {
+    this.requests = new TaskRequestFiles(file);
+  }
 
   async readPublicationRequests(input: {
     taskId: string;
@@ -360,36 +222,24 @@ export class TaskRoomWorkModule {
       sessionId: string,
     ) => { projectId: string; taskId: string } | undefined;
   }): Promise<readonly StoredRecord[]> {
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(this.file);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw error;
-    }
-    if (bytes.length > MAX_BYTES)
-      throw new TaskRoomWorkUnavailableError(
-        'Agent request history exceeds its limit.',
-      );
     const scopes = new Map(input.tasks.map((task) => [task.taskId, task]));
-    return checkedStore(JSON.parse(bytes.toString('utf8'))).records.filter(
-      (record) => {
-        const scope = scopes.get(record.taskId);
-        if (
-          !scope ||
-          record.taskId !== scope.taskId ||
-          record.projectId !== scope.projectId ||
-          record.taskCreatedAt !== scope.taskCreatedAt ||
-          record.state === 'refused'
-        )
-          return false;
-        const binding = input.readBinding(record.sessionId);
-        return (
-          binding?.projectId === scope.roomProjectId &&
-          binding.taskId === scope.taskId
-        );
-      },
-    );
+    const records = await this.requests.readMany([...scopes.keys()]);
+    return records.filter((record) => {
+      const scope = scopes.get(record.taskId);
+      if (
+        !scope ||
+        record.taskId !== scope.taskId ||
+        record.projectId !== scope.projectId ||
+        record.taskCreatedAt !== scope.taskCreatedAt ||
+        record.state === 'refused'
+      )
+        return false;
+      const binding = input.readBinding(record.sessionId);
+      return (
+        binding?.projectId === scope.roomProjectId &&
+        binding.taskId === scope.taskId
+      );
+    });
   }
 
   /** Private server admissions; never included in the browser request journal. */
@@ -400,47 +250,41 @@ export class TaskRoomWorkModule {
     scope: Scope;
   }): Promise<string> {
     let clientTurnId: string | undefined;
-    await mutateJsonFile<Store>(
-      this.file,
-      { version: TASK_ROOM_WORK_VERSION, records: [] },
-      (raw) => {
-        const store = checkedStore(raw);
-        const record = store.records.find(
-          (record) =>
-            record.sessionId === input.sessionId &&
-            record.taskId === input.taskId &&
-            record.projectId === input.scope.projectId &&
-            record.taskCreatedAt === input.scope.taskCreatedAt &&
-            record.state !== 'refused',
+    await this.requests.mutate(input.taskId, (records) => {
+      const record = records.find(
+        (record) =>
+          record.sessionId === input.sessionId &&
+          record.taskId === input.taskId &&
+          record.projectId === input.scope.projectId &&
+          record.taskCreatedAt === input.scope.taskCreatedAt &&
+          record.state !== 'refused',
+      );
+      if (!record)
+        throw new TaskRoomWorkAuthorityChangedError(
+          'Room reply request changed.',
         );
-        if (!record)
-          throw new TaskRoomWorkAuthorityChangedError(
-            'Room reply request changed.',
+      record.replyAdmissions ??= [];
+      const admissions = record.replyAdmissions;
+      const existing = admissions.find(
+        (entry) =>
+          entry.operationId === input.operationId &&
+          entry.requesterId === input.scope.requesterId,
+      );
+      if (existing) clientTurnId = existing.clientTurnId;
+      else {
+        if (admissions.length >= MAX_TASK_REQUESTS)
+          throw new TaskRoomWorkUnavailableError(
+            'Room reply admission limit reached.',
           );
-        record.replyAdmissions ??= [];
-        const admissions = record.replyAdmissions;
-        const existing = admissions.find(
-          (entry) =>
-            entry.operationId === input.operationId &&
-            entry.requesterId === input.scope.requesterId,
-        );
-        if (existing) clientTurnId = existing.clientTurnId;
-        else {
-          if (admissions.length >= MAX_REQUESTS)
-            throw new TaskRoomWorkUnavailableError(
-              'Room reply admission limit reached.',
-            );
-          clientTurnId = `room-reply:${randomUUID()}`;
-          admissions.push({
-            operationId: input.operationId,
-            requesterId: input.scope.requesterId,
-            clientTurnId,
-          });
-        }
-        return store;
-      },
-      { maxBytes: MAX_BYTES, label: 'Agent request history' },
-    );
+        clientTurnId = `room-reply:${randomUUID()}`;
+        admissions.push({
+          operationId: input.operationId,
+          requesterId: input.scope.requesterId,
+          clientTurnId,
+        });
+      }
+      return records;
+    });
     if (!clientTurnId)
       throw new TaskRoomWorkUnavailableError(
         'Room reply admission is unavailable.',
@@ -448,21 +292,13 @@ export class TaskRoomWorkModule {
     return clientTurnId;
   }
 
-  async readReplyAdmissions(sessionId: string): Promise<readonly string[]> {
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(this.file);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw error;
-    }
-    if (bytes.length > MAX_BYTES)
-      throw new TaskRoomWorkUnavailableError(
-        'Agent request history exceeds its limit.',
-      );
-    const record = checkedStore(
-      JSON.parse(bytes.toString('utf8')),
-    ).records.find((record) => record.sessionId === sessionId);
+  async readReplyAdmissions(
+    taskId: string,
+    sessionId: string,
+  ): Promise<readonly string[]> {
+    const record = (await this.requests.read(taskId)).find(
+      (record) => record.sessionId === sessionId,
+    );
     return record?.replyAdmissions?.map((entry) => entry.clientTurnId) ?? [];
   }
 
@@ -472,18 +308,7 @@ export class TaskRoomWorkModule {
   ): Promise<TaskRoomWorkList> {
     const scope = await authorize();
     if (!scope) return { kind: 'refused' };
-    let records: StoredRecord[];
-    try {
-      const bytes = await readFile(this.file);
-      if (bytes.length > MAX_BYTES)
-        throw new TaskRoomWorkUnavailableError(
-          'Agent request history exceeds its limit.',
-        );
-      records = checkedStore(JSON.parse(bytes.toString('utf8'))).records;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') records = [];
-      else throw error;
-    }
+    const records = await this.requests.read(taskId);
     const current = await authorize();
     if (
       !current ||
@@ -623,6 +448,7 @@ export class TaskRoomWorkModule {
   ): Promise<T | { kind: 'unconfirmed' }> {
     const denied = new TaskRoomWorkAuthorityChangedError();
     try {
+      await this.requests.ready();
       await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
       const release = await acquireFileMutationLockAsync(
         `${this.file}.mutation`,
@@ -729,37 +555,10 @@ export class TaskRoomWorkModule {
       return { kind: 'refused', reason: 'access' };
     let selected: TaskRoomWorkOutcome | undefined;
     let captured: TaskRoomContextSnapshot | undefined;
-    await mutateJsonFileWithGuardedRead<Store>(
-      this.file,
-      { version: TASK_ROOM_WORK_VERSION, records: [] },
-      async () => {
-        let store: Store;
-        try {
-          const bytes = await readFile(this.file);
-          if (bytes.length > MAX_BYTES)
-            throw new TaskRoomWorkUnavailableError(
-              'Agent request history exceeds its limit.',
-            );
-          store = checkedStore(JSON.parse(bytes.toString('utf8')));
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-          store = { version: TASK_ROOM_WORK_VERSION, records: [] };
-        }
-        const existing = store.records.some(
-          (record) =>
-            record.taskId === taskId &&
-            record.ownerId === requesterId &&
-            record.operationId === input.operationId,
-        );
-        if (!existing) {
-          if (input.context) captured = await resolveContext?.();
-          await beforeReserve?.();
-        }
-        return store;
-      },
-      (store) => {
-        const checked = checkedStore(store);
-        const existing = checked.records.find(
+    await this.requests.mutate(
+      taskId,
+      (records) => {
+        const existing = records.find(
           (r) =>
             r.taskId === taskId &&
             r.ownerId === requesterId &&
@@ -796,14 +595,7 @@ export class TaskRoomWorkModule {
                   record: publishedRecord(existing),
                   replayed: true,
                 };
-          return checked;
-        }
-        if (
-          checked.records.length + (checked.shared?.length ?? 0) >=
-          MAX_REQUESTS
-        ) {
-          selected = { kind: 'refused', reason: 'capacity' };
-          return checked;
+          return records;
         }
         if (
           input.context &&
@@ -816,7 +608,7 @@ export class TaskRoomWorkModule {
             }))
         ) {
           selected = { kind: 'refused', reason: 'context' };
-          return checked;
+          return records;
         }
         const record: StoredRecord = {
           version: TASK_ROOM_WORK_VERSION,
@@ -846,31 +638,29 @@ export class TaskRoomWorkModule {
           state: 'starting',
           ...(captured ? { context: Object.freeze({ ...captured }) } : {}),
         };
+        const next = [...records, record];
+        if (!fitsOneTask(next)) {
+          selected = { kind: 'refused', reason: 'capacity' };
+          return records;
+        }
         selected = {
           kind: 'recorded',
           record: publishedRecord(record),
           replayed: false,
         };
-        return {
-          ...checked,
-          version:
-            checked.version === SHARED_STORE_VERSION
-              ? SHARED_STORE_VERSION
-              : input.attachments?.length ||
-                  checked.version === ATTACHMENT_STORE_VERSION
-                ? ATTACHMENT_STORE_VERSION
-                : input.executionAgentId !== undefined ||
-                    modelId !== undefined ||
-                    modelOptionsDigest !== undefined ||
-                    checked.version === EXECUTION_STORE_VERSION
-                  ? EXECUTION_STORE_VERSION
-                  : captured
-                    ? CONTEXT_STORE_VERSION
-                    : checked.version,
-          records: [...checked.records, record],
-        };
+        return next;
       },
-      { maxBytes: MAX_BYTES, label: 'Task room agent requests' },
+      async (records) => {
+        const existing = records.some(
+          (record) =>
+            record.taskId === taskId &&
+            record.ownerId === requesterId &&
+            record.operationId === input.operationId,
+        );
+        if (existing) return;
+        if (input.context) captured = await resolveContext?.();
+        await beforeReserve?.();
+      },
     );
     if (!selected)
       throw new TaskRoomWorkUnavailableError('Agent request was not recorded.');
@@ -948,46 +738,35 @@ export class TaskRoomWorkModule {
     state: TaskRoomWorkRecord['state'],
   ): Promise<TaskRoomWorkRecord> {
     const settled = { ...record, state };
-    await mutateJsonFile<Store>(
-      this.file,
-      { version: TASK_ROOM_WORK_VERSION, records: [] },
-      (store) => {
-        const checked = checkedStore(store);
-        const previous = checked.records.find(
-          (r) => r.sessionId === record.sessionId,
+    await this.requests.mutate(record.taskId, (records) => {
+      const previous = records.find((r) => r.sessionId === record.sessionId);
+      if (
+        !previous ||
+        previous.taskId !== record.taskId ||
+        previous.projectId !== record.projectId ||
+        previous.taskCreatedAt !== record.taskCreatedAt ||
+        requesterDisplayId(previous.taskId, previous.ownerId) !==
+          record.requesterId ||
+        previous.operationId !== record.operationId ||
+        previous.agentId !== record.agentId ||
+        previous.executionAgentId !== record.executionAgentId ||
+        previous.expectedDefinitionFingerprint !==
+          record.expectedDefinitionFingerprint ||
+        previous.modelId !== record.modelId ||
+        previous.modelOptionsDigest !== record.modelOptionsDigest ||
+        JSON.stringify(previous.attachments ?? []) !==
+          JSON.stringify(record.attachments ?? []) ||
+        previous.prompt !== record.prompt ||
+        previous.context?.digest !== record.context?.digest ||
+        previous.createdAt !== record.createdAt
+      )
+        throw new TaskRoomWorkUnavailableError(
+          'Agent request identity changed before settlement.',
         );
-        if (
-          !previous ||
-          previous.taskId !== record.taskId ||
-          previous.projectId !== record.projectId ||
-          previous.taskCreatedAt !== record.taskCreatedAt ||
-          requesterDisplayId(previous.taskId, previous.ownerId) !==
-            record.requesterId ||
-          previous.operationId !== record.operationId ||
-          previous.agentId !== record.agentId ||
-          previous.executionAgentId !== record.executionAgentId ||
-          previous.expectedDefinitionFingerprint !==
-            record.expectedDefinitionFingerprint ||
-          previous.modelId !== record.modelId ||
-          previous.modelOptionsDigest !== record.modelOptionsDigest ||
-          JSON.stringify(previous.attachments ?? []) !==
-            JSON.stringify(record.attachments ?? []) ||
-          previous.prompt !== record.prompt ||
-          previous.context?.digest !== record.context?.digest ||
-          previous.createdAt !== record.createdAt
-        )
-          throw new TaskRoomWorkUnavailableError(
-            'Agent request identity changed before settlement.',
-          );
-        return {
-          ...checked,
-          records: checked.records.map((r) =>
-            r.sessionId === record.sessionId ? { ...r, state } : r,
-          ),
-        };
-      },
-      { maxBytes: MAX_BYTES, label: 'Task room agent requests' },
-    );
+      return records.map((r) =>
+        r.sessionId === record.sessionId ? { ...r, state } : r,
+      );
+    });
     return settled;
   }
 }

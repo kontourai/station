@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -21,6 +22,12 @@ const input = {
   agentId: 'researcher',
   prompt: 'Investigate the onboarding flow.',
 };
+/** The Task's own file, beside the one the module is given. */
+const taskFile = (path: string) =>
+  join(
+    path.replace(/\.json$/, ''),
+    `${createHash('sha256').update('task').digest('hex')}.json`,
+  );
 async function file() {
   const root = makeTempDir('task-room-work-');
   return join(root, 'requests.json');
@@ -38,7 +45,7 @@ test('concurrent submissions through independent store instances start one execu
   ]);
   expect(start).toHaveBeenCalledOnce();
   expect(results.every((r) => r.kind === 'recorded')).toBe(true);
-  const stored = JSON.parse(await readFile(path, 'utf8'));
+  const stored = JSON.parse(await readFile(taskFile(path), 'utf8'));
   expect(stored.records).toHaveLength(1);
   expect(stored.records[0].state).toBe('dispatched');
   const restarted = new TaskRoomWorkModule(path);
@@ -92,7 +99,9 @@ test.each([undefined, 'codex'])(
     expect(
       await module.submit('task', 'alice', intent, async () => scope, start),
     ).toMatchObject({ kind: 'recorded', record: { state: 'indeterminate' } });
-    expect(await readFile(path, 'utf8')).not.toContain('not-for-storage');
+    expect(await readFile(taskFile(path), 'utf8')).not.toContain(
+      'not-for-storage',
+    );
     const replay = await new TaskRoomWorkModule(path).submit(
       'task',
       'alice',
@@ -177,9 +186,9 @@ test('permission loss after reservation prevents execution and cannot expose a r
     { kind: 'refused', reason: 'access' },
   );
   expect(start).not.toHaveBeenCalled();
-  expect(JSON.parse(await readFile(path, 'utf8')).records[0].state).toBe(
-    'refused',
-  );
+  expect(
+    JSON.parse(await readFile(taskFile(path), 'utf8')).records[0].state,
+  ).toBe('refused');
   expect(
     await module.submit('task', 'alice', input, async () => undefined, start),
   ).toEqual({ kind: 'refused', reason: 'access' });
@@ -217,9 +226,9 @@ test('revocation during execution hides the reply while retaining the execution 
     { kind: 'refused', reason: 'access' },
   );
   expect(start).toHaveBeenCalledOnce();
-  expect(JSON.parse(await readFile(path, 'utf8')).records[0].state).toBe(
-    'dispatched',
-  );
+  expect(
+    JSON.parse(await readFile(taskFile(path), 'utf8')).records[0].state,
+  ).toBe('dispatched');
   expect(await module.list('task', authorize)).toEqual({ kind: 'refused' });
 });
 
@@ -297,7 +306,9 @@ test('a lost acknowledgement preserves the selected brief across edits and stale
     ),
   ).toEqual({ kind: 'refused', reason: 'context' });
   expect(start).toHaveBeenCalledOnce();
-  expect(JSON.parse(await readFile(path, 'utf8')).records).toHaveLength(1);
+  expect(
+    JSON.parse(await readFile(taskFile(path), 'utf8')).records,
+  ).toHaveLength(1);
 });
 
 test('settlement refuses a valid but substituted brief after invocation', async () => {
@@ -322,9 +333,10 @@ test('settlement refuses a valid but substituted brief after invocation', async 
   if (!original || !replacement) throw new Error('Missing context fixture');
   const start = vi.fn<Parameters<TaskRoomWorkModule['submit']>[4]>(
     async (sessionId) => {
-      const stored = JSON.parse(await readFile(path, 'utf8'));
-      stored.records[0].context = replacement;
-      await writeFile(path, JSON.stringify(stored));
+      const stored = JSON.parse(await readFile(taskFile(path), 'utf8'));
+      stored.contexts = { [replacement.digest]: replacement };
+      stored.records[0].contextDigest = replacement.digest;
+      await writeFile(taskFile(path), JSON.stringify(stored));
       return { sessionId };
     },
   );
@@ -432,7 +444,7 @@ test.each([
         },
       ),
     ).resolves.toMatchObject(outcome);
-    const stored = JSON.parse(await readFile(path, 'utf8'));
+    const stored = JSON.parse(await readFile(taskFile(path), 'utf8'));
     expect(stored.records[0].state).toBe(state);
 
     expect(log).toHaveBeenCalledOnce();
