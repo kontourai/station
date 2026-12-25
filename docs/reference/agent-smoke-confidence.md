@@ -365,14 +365,14 @@ Re-audit the handlers before widening this list.
 
 | Method and path | Handler | Why it does not submit a turn |
 | --- | --- | --- |
-| POST `/integrations` | [tools.ts](../../src-server/routes/agents/tools.ts):422 | Saves integration configuration with `enabled: false`. |
-| POST `/integrations/:id/reconnect` | [tools.ts](../../src-server/routes/agents/tools.ts):894 | Probes MCP tools and reloads configuration when enabled. |
-| POST `/integrations/:id/tools/apply` | [tools.ts](../../src-server/routes/agents/tools.ts):999 | Persists disabled-tool policy and reloads configuration. |
-| POST `/integrations/:id/enabled` | [tools.ts](../../src-server/routes/agents/tools.ts):908 | Persists enabled state and reloads configuration. |
+| POST `/integrations` | [tools.ts](../../src-server/routes/agents/tools.ts):677 | Saves integration configuration with `enabled: false`. |
+| POST `/integrations/:id/reconnect` | [tools.ts](../../src-server/routes/agents/tools.ts):1512 | Probes MCP tools and reloads configuration when enabled. |
+| POST `/integrations/:id/tools/apply` | [tools.ts](../../src-server/routes/agents/tools.ts):1705 | Persists disabled-tool policy and reloads configuration. |
+| POST `/integrations/:id/enabled` | [tools.ts](../../src-server/routes/agents/tools.ts):1542 | Persists enabled state and reloads configuration. |
 | POST `/api/skills/local` | [skills.ts](../../src-server/routes/agents/skills.ts):145 | Creates local skill package files. |
 | POST `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts) | Saves a definition with deferred configuration activation. |
-| GET `/integrations`, `/integrations/:id` | [tools.ts](../../src-server/routes/agents/tools.ts):342,460 | Reads configuration, status and tool catalog. |
-| DELETE `/integrations/:id` (run-owned) | [tools.ts](../../src-server/routes/agents/tools.ts):869 | Deletes the integration and releases its runtime resources. |
+| GET `/integrations`, `/integrations/:id` | [tools.ts](../../src-server/routes/agents/tools.ts):445,718 | Reads configuration, status and tool catalog. |
+| DELETE `/integrations/:id` (run-owned) | [tools.ts](../../src-server/routes/agents/tools.ts):1487 | Deletes the integration and releases its runtime resources. |
 | GET `/api/skills`, `/api/skills/:name` | [skills.ts](../../src-server/routes/agents/skills.ts):97,116 | Reads installed skills and package metadata. |
 | DELETE `/api/skills/:name` (run-owned) | [skills.ts](../../src-server/routes/agents/skills.ts):324 | Removes owned skill files. |
 | GET `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts) | Lists the agent catalog. |
@@ -380,7 +380,7 @@ Re-audit the handlers before widening this list.
 | DELETE `/agents/:slug` (run-owned) | [agents.ts](../../src-server/routes/agents/agents.ts) | Deletes configuration with deferred activation. |
 
 Integration activation uses configuration reload/rollback
-([tools.ts](../../src-server/routes/agents/tools.ts):268 and
+([tools.ts](../../src-server/routes/agents/tools.ts):371 and
 [station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts):1678),
 not foreground-message or turn dispatch. MCP probing can connect a tool-server
 process. The setup-channel test stubs those setup side effects and validates
@@ -596,17 +596,17 @@ no body schema. The probe sends no PUT requests.
 
 | Probe request | Real route owner | Validation / submitted body |
 | --- | --- | --- |
-| `POST /integrations` | `src-server/routes/agents/tools.ts:422` | `integrationSchema`, `src-server/routes/schemas/schema-definitions/runtime.ts:222`; `{ id, kind: 'mcp', transport: 'stdio', command, args }`, or the documented HTTP `endpoint` variant. The route saves it disabled. |
-| `POST /integrations/:id/reconnect` | `src-server/routes/agents/tools.ts:894` | No body schema; `{}` is ignored. `probeIntegration` performs the real handshake and persists inventory. |
-| `GET /integrations` | `src-server/routes/agents/tools.ts:342` | No body; discovered original tool names are projected by the real route. |
-| `POST /integrations/:id/tools/apply` | `src-server/routes/agents/tools.ts:999` | `integrationToolsApplySchema`, `runtime.ts:301`; `{ disabledTools: ['blocked'] }`. |
-| `POST /integrations/:id/enabled` | `src-server/routes/agents/tools.ts:908` | `integrationEnabledSchema`, `runtime.ts:300`; `{ enabled: true }`. |
+| `POST /integrations` | `src-server/routes/agents/tools.ts:677` | `integrationSchema`, `src-server/routes/schemas/schema-definitions/runtime.ts:222`; `{ id, kind: 'mcp', transport: 'stdio', command, args }`, or the documented HTTP `endpoint` variant. The route saves it disabled. |
+| `POST /integrations/:id/reconnect` | `src-server/routes/agents/tools.ts:1512` | No body schema; `{}` is ignored. `probeIntegration` performs the real handshake and persists inventory. |
+| `GET /integrations` | `src-server/routes/agents/tools.ts:445` | No body; discovered original tool names are projected by the real route. |
+| `POST /integrations/:id/tools/apply` | `src-server/routes/agents/tools.ts:1705` | `integrationToolsApplySchema`, `runtime.ts:301`; `{ disabledTools: ['blocked'] }`. |
+| `POST /integrations/:id/enabled` | `src-server/routes/agents/tools.ts:1542` | `integrationEnabledSchema`, `runtime.ts:300`; `{ enabled: true }`. |
 | `POST /api/skills/local` | `src-server/routes/agents/skills.ts:145` | `localSkillCreateSchema`, `src-server/routes/schemas/schema-definitions/content.ts:76`; string `name`/`body`, description; omitted `global` uses the local package scope. |
 | `GET /api/skills/:name` | `src-server/routes/agents/skills.ts:116` | Required name parameter; `getSkill` resolves the package path. |
 | `POST /agents` | [Agent routes](../../src-server/routes/agents/agents.ts) | The [creation schema](../../src-server/routes/schemas/schema-definitions/content.ts) checks the name and optional slug, model and prompt. The route checks skill names. The [validator](../../src-server/domain/validator.ts) checks the complete Agent before persistence. |
 | `DELETE /agents/:slug` | [Agent routes](../../src-server/routes/agents/agents.ts) | Required slug; service refuses reserved identities or referenced Agents. |
 | `DELETE /api/skills/:name` | `src-server/routes/agents/skills.ts:324` | Required name; service requires a writable, owned package. |
-| `DELETE /integrations/:id` | `src-server/routes/agents/tools.ts:869` | Required ID; built-ins and contributed definitions cannot be deleted. Removing the integration also removes its stored disable policy. |
+| `DELETE /integrations/:id` | `src-server/routes/agents/tools.ts:1487` | Required ID; built-ins and contributed definitions cannot be deleted. Removing the integration also removes its stored disable policy. |
 
 The [real-route lifecycle suite](../../scripts/__tests__/engine-delivery-routes.test.ts)
 mounts these actual Hono route factories with real ConfigLoader, SkillService,
