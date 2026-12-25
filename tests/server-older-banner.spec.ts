@@ -108,7 +108,7 @@ const stubSeams: Plugin = {
             ? STUB_CONTEXT
             : args.path === 'chats'
               ? 'export function useActiveChatIds() { return []; }'
-              : 'export function useNavigationActions() { return { navigate() {} }; }\nexport function useNavigation() { return { navigate() {} }; }',
+              : 'export function useNavigationActions() { return { navigate() {} }; }\nexport function useNavigation() { return { navigate() {} }; }\nexport function useNavigationOptional() { return null; }\nexport function isPlainLeftClick() { return false; }',
       loader: 'js',
       resolveDir: REPO_ROOT,
     }));
