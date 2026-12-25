@@ -586,11 +586,6 @@
   flex: none;
 }
 
-.sidebar--collapsed .sidebar__project-attention-count {
-  right: auto;
-  left: 2px;
-}
-
 .sidebar__popover {
   position: fixed;
   z-index: var(--layer-navigation);
@@ -693,7 +688,7 @@
 }
 
 /* The rail has no room beside the icon, which keeps its centre. */
-.sidebar--collapsed .sidebar__nav-btn .nav-row__dot {
+.sidebar--collapsed .nav-row__dot {
   position: absolute;
   inset-block-start: var(--k-space-1);
   inset-inline-end: var(--k-space-2);
@@ -717,6 +712,11 @@
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   :root.is-desktop-mac .sidebar--collapsed ~ .app__main .app-toolbar {
     padding-left: max(14px, var(--titlebar-inset-left, 0px));
+  }
+
+  /* In one column with the rows' own menus under it. */
+  .sidebar__section-add {
+    margin-inline-end: calc(var(--k-space-2) * -1);
   }
 
   .sidebar {

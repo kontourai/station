@@ -241,9 +241,13 @@ export function ProjectSidebarRow({
   );
   const badge = rowCount > 0 && (
     <>
-      <span className="sidebar__project-attention-count" aria-hidden="true">
-        <Count quiet value={rowCount} />
-      </span>
+      {collapsed ? (
+        <span className="nav-row__dot" aria-hidden="true" />
+      ) : (
+        <span className="sidebar__project-attention-count" aria-hidden="true">
+          <Count quiet value={rowCount} />
+        </span>
+      )}
       <span className="sidebar__project-live-label">{attentionLabel}</span>
     </>
   );
