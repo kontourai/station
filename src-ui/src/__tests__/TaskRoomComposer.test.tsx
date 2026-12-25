@@ -2338,7 +2338,12 @@ test('a request the closing page dropped comes back as text, and keeps its id wh
     render(<TaskRoomComposer {...props} />);
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     // Looked for first; the person is asked nothing.
-    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
+    // Station does this by itself, so the notice stays calm.
+    expect(
+      screen
+        .getByText(/finding out whether your request/)
+        .closest('.task-room-send-notice--warning'),
+    ).toBeNull();
     expect(
       screen.queryByRole('region', { name: 'Saved Task draft' }),
     ).toBeNull();
@@ -2346,7 +2351,11 @@ test('a request the closing page dropped comes back as text, and keeps its id wh
   } finally {
     vi.useRealTimers();
   }
-  expect(await screen.findByText(/wasn’t sent when you left/)).toBeTruthy();
+  expect(
+    (await screen.findByText(/wasn’t sent when you left/)).closest(
+      '.task-room-send-notice--warning',
+    ),
+  ).toBeTruthy();
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
     '@researcher Check the crane times',
   );

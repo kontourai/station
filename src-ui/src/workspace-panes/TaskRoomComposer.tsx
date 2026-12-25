@@ -32,6 +32,7 @@ import { IconButton } from '../components/IconButton';
 import {
   CloseGlyph,
   DocumentGlyph,
+  InfoGlyph,
   WarningGlyph,
 } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
@@ -274,6 +275,10 @@ function doubt({
     ? 'Station isn’t answering yet. It keeps trying to send your request.'
     : 'Station isn’t answering yet. It keeps trying to send your message.';
 }
+
+/** Something for the person stands out; what Station does by itself is calm. */
+const sendNoticeClass = (forThePerson: boolean) =>
+  `task-room-send-notice${forThePerson ? ' task-room-send-notice--warning' : ''}`;
 
 const requestIn = (saved?: TaskRoomDraftRecovery) =>
   saved?.unconfirmed?.operationId ?? saved?.request?.operationId;
@@ -1452,7 +1457,8 @@ export function TaskRoomComposer({
       )}
       <div className="task-room-send-notices">
         {(inDoubt ? noAnswerYet || stillStarting || !sending : noAnswerYet) && (
-          <div className="task-room-send-notice">
+          <div className={sendNoticeClass(!sending && !stillStarting)}>
+            {!sending && !stillStarting ? <WarningGlyph /> : <InfoGlyph />}
             <p role="status">
               {doubt({
                 asked: !unconfirmedMessage,
@@ -1472,7 +1478,8 @@ export function TaskRoomComposer({
           </div>
         )}
         {(notSent || checkingSaved || notice) && (
-          <div className="task-room-send-notice">
+          <div className={sendNoticeClass(!!notSent || !!notice)}>
+            {notSent || notice ? <WarningGlyph /> : <InfoGlyph />}
             <p role="status">
               {notSent && <AgentRequestNotSent refusal={notSent} />}
               {checkingSaved &&
