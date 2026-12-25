@@ -6625,9 +6625,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // The dock's own draft outlives a change of page. With something in it, it
   // stays with the Project it was written for, or it would start in another
   // one; an empty draft follows the page. A Project chosen on the page (the
-  // dock's switcher, the draft's chip) is meant, and moves the draft. The
-  // address changes together with the dock's Project; `pathname` can follow
-  // later, after a page's motion.
+  // draft's chip) is meant, and moves the draft. The address changes together
+  // with the dock's Project; `pathname` can follow later, after a page's
+  // motion.
   const address = navigationStore.getSnapshot().pathname;
   const draftProject = useRef({
     slug: shownProjectSlug,

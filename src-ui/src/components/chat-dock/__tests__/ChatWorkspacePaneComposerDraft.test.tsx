@@ -3200,7 +3200,7 @@ test('a Project chosen on the page moves the dock’s written draft, and its tex
   const project = () => pickerProps.at(-1)!.activeProjectSlug;
   act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
 
-  // The dock's switcher and the draft's chip both write this setting.
+  // The draft's chip writes this setting (`useBindStartProject`).
   act(() => deviceSettingsStore.set('chatDockProjectSlug', 'other'));
   expect(project()).toBe('other');
 

@@ -486,7 +486,7 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   dismissal: the dock's own draft stays, with its text and files, unless that
   page opens a chat or brings its own. With something in it, it also stays with the
   Project it was written for; an empty one follows the page, and a Project chosen
-  in it or with the dock's switcher moves it there. The dock also stays while a layout route
+  in it moves it there. The dock also stays while a layout route
   is still loading (`App`'s `showAmbientChatDock`). A draft someone
   asked for (New chat, a Project or plugin request) puts the dock back as it
   was with its text kept: folded again if the draft unfolded it, else open on
@@ -523,8 +523,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
   a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
-  same Project: the dock's Project when the draft closed (a Project
-  picked inside the draft does not move it), or none; a draft a sender opened hands
+  same Project: the one it was for when it closed (a Project
+  picked inside the draft moves it), or none; a draft a sender opened hands
   its text back to that sender instead. The text lives as long as the dock
   does: switching Station or signing out remounts the dock and drops it, and
   it is never sent by itself. Idle auto-hide
