@@ -12,6 +12,16 @@
   border-inline-end: 1px solid var(--k-line);
 }
 
+.chats-split[data-narrow]:not([data-open]) {
+  flex: none;
+  border-inline-end: 1px solid var(--k-line);
+}
+
+.chats-split[data-narrow]:not([data-open]) > .chats-split__footer {
+  padding: var(--k-space-2) var(--k-space-1);
+  border-block-start: 0;
+}
+
 .chats-split[data-open][data-narrow] {
   flex-basis: 100%;
   border-inline-end: 0;

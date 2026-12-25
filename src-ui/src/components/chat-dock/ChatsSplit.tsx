@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   useKeyboardShortcut,
   useShortcutDisplay,
 } from '../../hooks/useKeyboardShortcut';
 import { Button } from '../Button';
+import { SidebarGlyph } from '../icons/Glyph';
 import {
   ChatDockInboxPanel,
   type ChatDockInboxPanelProps,
@@ -104,6 +106,8 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
   const next = useShortcutDisplay('chats.next');
   const needsYou = useShortcutDisplay('chats.nextNeedsYou');
   const shortcut = useShortcutDisplay('chats.toggleList');
+  // Every pixel is the chat's then: one icon, no words.
+  const strip = narrow && !open;
 
   return (
     <div
@@ -141,13 +145,29 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
           size="sm"
           aria-expanded={open}
           onClick={toggle}
+          {...(strip
+            ? {
+                'aria-label': 'Show chats',
+                title: withShortcutHint(
+                  'Show chats',
+                  'chats.toggleList',
+                  () => shortcut,
+                ),
+              }
+            : {})}
         >
-          {showKeys && shortcut && shortcut !== 'Not set' && (
+          {strip ? (
+            <SidebarGlyph />
+          ) : (
             <>
-              <Keycap>{shortcut}</Keycap>{' '}
+              {showKeys && shortcut && shortcut !== 'Not set' && (
+                <>
+                  <Keycap>{shortcut}</Keycap>{' '}
+                </>
+              )}
+              {open ? 'Hide chats' : 'Show chats'}
             </>
           )}
-          {open ? 'Hide chats' : 'Show chats'}
         </Button>
       </div>
     </div>
