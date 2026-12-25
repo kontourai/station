@@ -82,6 +82,8 @@ const REMEDIES = Object.freeze({
     'a button in a row is the shared Button, so all rows have one button height.',
   'raw-checkbox':
     'use Toggle for a setting, a visual choice for layout, or Checkbox for multi-selection.',
+  'raw-picker':
+    'use TimeField for a time and DateField for a date or a date and time.',
   'raw-select':
     'use a shared choice menu or a segmented control with previews for a short list.',
   'kit-select':
@@ -90,6 +92,13 @@ const REMEDIES = Object.freeze({
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
   'literal-alert': 'use ErrorState for errors or ReadFailure for failed reads.',
 });
+
+// Inputs the browser draws its own mark, spacing and text in.
+const PICKER_TYPE = /^(?:time|date|datetime-local|month|week)$/i;
+const PICKER_OWNERS = new Set([
+  'src-ui/src/components/TimeField.tsx',
+  'src-ui/src/components/DateField.tsx',
+]);
 
 const KIT_MODULE = /^@kontourai\/ui(?:\/|$)/;
 // The modules that own a Button: the shell's re-export, the SDK's control, the
@@ -900,6 +909,21 @@ export function inspectComponentStyle(file, source) {
               });
         }
       }
+      if (
+        /^input$/i.test(tag) &&
+        file.startsWith('src-ui/src/') &&
+        !PICKER_OWNERS.has(file)
+      )
+        for (const attribute of node.attributes.properties) {
+          if (
+            ts.isJsxAttribute(attribute) &&
+            attribute.initializer &&
+            attribute.name.getText(ast) === 'type'
+          )
+            for (const type of literalAttributeValues(attribute.initializer))
+              if (PICKER_TYPE.test(type))
+                findings.push({ kind: 'raw-picker', key: type.toLowerCase() });
+        }
       if (/^[a-z]/.test(tag) && !tag.includes('.')) {
         for (const attribute of node.attributes.properties) {
           if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;

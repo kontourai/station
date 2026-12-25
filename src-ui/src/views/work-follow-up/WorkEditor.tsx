@@ -8,6 +8,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { DateField } from '../../components/DateField';
 import { Dialog } from '../../components/Dialog';
 import { ErrorState } from '../../components/state';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -139,8 +140,7 @@ export function WorkEditor({
           {input('resume', 'When to resume', 200)}
           <label>
             Due date (UTC, optional)
-            <input
-              type="date"
+            <DateField
               value={fields.due?.slice(0, 10) ?? ''}
               onChange={(e) =>
                 update({
