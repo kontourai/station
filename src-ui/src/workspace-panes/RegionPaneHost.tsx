@@ -26,6 +26,7 @@ import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import { promoteClosedDevicePane } from '../float-over-chat/floatStore';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
+import { reportPanelMark } from '../regions/panel-marks';
 import { reportRegionClearance } from '../regions/region-clearance';
 import {
   type DockRegionId,
@@ -46,6 +47,7 @@ import {
   RegionChromeSlotsProvider,
   type RegionChromeTab,
 } from './RegionChromeBar';
+import type { PanelHeaderSlot, PanelTabMark } from './RegionChromeSlots';
 import { RegionEmptyChooser } from './RegionEmptyChooser';
 import { useDockProject } from './useDockProject';
 import type { WorkspacePaneFailureContext } from './WorkspacePaneFailure';
@@ -565,6 +567,7 @@ export function RegionPaneHost({
           resolveRegionSurface(surfaceId)?.title ??
           surfaceId,
         tooltip,
+        icon: resolveRegionSurface(surfaceId)?.icon,
       })),
     [layoutTitles, paneEntries],
   );
@@ -670,6 +673,41 @@ export function RegionPaneHost({
     regionId && model && isDockRegion(regionId) && !projectPending
       ? regionId
       : undefined;
+  const layerIsHere =
+    regionId !== undefined && model?.phoneLayer?.region === regionId;
+  // What the shown pane tells the panel header: its own title, and whether
+  // something in it waits for the person. A tab that closes takes its mark along.
+  const [chatTitle, setChatTitle] = useState<string | null>(null);
+  const [marks, setMarks] = useState<ReadonlyMap<string, PanelTabMark>>(
+    () => new Map(),
+  );
+  const markSelected = useCallback(
+    (mark: PanelTabMark | null) => {
+      if (!selected) return;
+      setMarks((previous) => {
+        if ((previous.get(selected) ?? null) === mark) return previous;
+        const next = new Map(previous);
+        if (mark) next.set(selected, mark);
+        else next.delete(selected);
+        return next;
+      });
+    },
+    [selected],
+  );
+  const heldMarks = useMemo(
+    () => new Map([...marks].filter(([id]) => panes.includes(id))),
+    [marks, panes],
+  );
+  const needsYou = [...heldMarks.values()].includes('needs-you');
+  useEffect(() => {
+    if (!regionId) return;
+    reportPanelMark(regionId, needsYou);
+    return () => reportPanelMark(regionId, false);
+  }, [needsYou, regionId]);
+  const panelSlot = useMemo<PanelHeaderSlot>(
+    () => ({ onTitle: setChatTitle, onMark: markSelected }),
+    [markSelected],
+  );
   return (
     <DockShell
       regionId={regionId}
@@ -684,6 +722,8 @@ export function RegionPaneHost({
           onMoveTab={regionId && model ? moveTab : undefined}
           onAddPane={chooserRegion ? openChooser : undefined}
           absorb={absorbRegionActions}
+          panel={panelSlot}
+          overChat={layerIsHere}
         >
           {layoutPaneIds.length > 0 ? (
             <LayoutPaneTitles
@@ -697,9 +737,9 @@ export function RegionPaneHost({
             tabs={tabs}
             selectedSurfaceId={selected}
             onSelectTab={selectTab}
-            onCloseTab={
-              regionId && model && tabs.length > 1 ? closePane : undefined
-            }
+            onCloseTab={regionId && model ? closePane : undefined}
+            chatTitle={chatTitle}
+            marks={heldMarks}
             onReorderTab={reorderTab}
             onMoveTab={regionId && model ? moveTab : undefined}
             onAddPane={chooserRegion ? openChooser : undefined}
@@ -709,7 +749,7 @@ export function RegionPaneHost({
             trailingSlotRef={setTrailingSlot}
             regionActionsAbsorbed={regionActionsAbsorbed > 0}
             onBackToChat={
-              model?.phoneLayer && model.phoneLayer.region === regionId
+              model && layerIsHere
                 ? // Called, not passed: the click event must not become
                   // the layer close's continuation.
                   () => model.closePhoneLayer()

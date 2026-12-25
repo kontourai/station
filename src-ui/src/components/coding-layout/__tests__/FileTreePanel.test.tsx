@@ -121,6 +121,7 @@ vi.mock('../../../providers/context/CodingFilesContextProvider', () => ({
 }));
 
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
+import { RegionChromeSlotsContext } from '../../../workspace-panes/RegionChromeSlots';
 import { activeTerminalWriter } from '../activeTerminal';
 import { FileTreePanel } from '../FileTreePanel';
 import * as treeFilter from '../fileTreeFilter';
@@ -964,6 +965,31 @@ describe('FileTreePanel in a host that draws its head (#3046 round)', () => {
     } finally {
       trailing.remove();
     }
+  });
+
+  test('in a panel its tab names it: New file stands beside the filter, also in an empty folder', () => {
+    filesState.data = [];
+    const { container } = render(
+      <RegionChromeSlotsContext.Provider
+        value={{
+          leading: null,
+          trailing: null,
+          panel: { onTitle: vi.fn(), onMark: vi.fn() },
+        }}
+      >
+        <FileTreePanel
+          projectSlug="demo"
+          workingDir="/workspace"
+          onFileSelect={vi.fn()}
+        />
+      </RegionChromeSlotsContext.Provider>,
+    );
+    expect(container.querySelector('.file-tree-panel__header')).toBeNull();
+    const row = screen.getByRole('searchbox', { name: 'Filter files' })
+      .parentElement as HTMLElement;
+    expect(
+      within(row).getByRole('button', { name: 'New file or folder' }),
+    ).toBeTruthy();
   });
 
   test('a row’s name carries the full name as its title, for the ellipsis', () => {

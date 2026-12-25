@@ -2,6 +2,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -13,7 +14,9 @@ import type { OverflowAction } from '../components/ActionOverflowMenu';
 import { AnchoredMenu } from '../components/AnchoredMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
+import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import {
@@ -25,6 +28,8 @@ import {
 import type { DockMode } from '../types';
 import { nextTabIndex } from '../utils/tab-navigation';
 import {
+  type PanelHeaderSlot,
+  type PanelTabMark,
   type RegionChromeSlots,
   RegionChromeSlotsContext,
 } from './RegionChromeSlots';
@@ -42,6 +47,32 @@ export interface RegionChromeTab {
   title: string;
   /** The tab's tooltip, where the pane supplies one. */
   tooltip?: string;
+  /** `RegisteredSurface.icon`, for the panel header's tab. */
+  icon?: string;
+}
+
+// Loaded with the first panel that draws it: a phone and a window without Chat
+// workspace never do.
+const loadPanelHeader = () =>
+  import('./PanelHeader').then((module) => ({ default: module.PanelHeader }));
+
+/**
+ * Whether this region is drawn with the panel header (`PanelHeader`): a mouse
+ * on a window with more than one panel. A phone, a touch tablet and a pane
+ * open over Chat keep the bar they have.
+ */
+export function useOwnsPanelHeader(
+  chrome: DockShellChrome,
+  overChat: boolean,
+): boolean {
+  const coarse = useCoarsePointer();
+  return (
+    useChatWorkspacePreview().enabled &&
+    !coarse &&
+    !chrome.isMobile &&
+    !overChat &&
+    chrome.availableDockSlotPlacements.length > 1
+  );
 }
 
 /**
@@ -337,9 +368,14 @@ export function RegionChromeSlotsProvider({
   onMoveTab,
   onAddPane,
   absorb,
+  panel: panelSlot,
+  overChat = false,
   children,
 }: {
   slots: Pick<RegionChromeSlots, 'start' | 'leading' | 'trailing'>;
+  /** What the pane tells the panel header, where the region has one. */
+  panel?: PanelHeaderSlot;
+  overChat?: boolean;
   chrome: DockShellChrome;
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
@@ -348,6 +384,7 @@ export function RegionChromeSlotsProvider({
   absorb: () => () => void;
   children: ReactNode;
 }) {
+  const panel = useOwnsPanelHeader(chrome, overChat) ? panelSlot : undefined;
   const actions = useRegionMenuActions({
     chrome,
     tabs,
@@ -383,8 +420,9 @@ export function RegionChromeSlotsProvider({
         })),
         absorb,
       },
+      ...(panel ? { panel } : {}),
     }),
-    [slots.start, slots.leading, slots.trailing, absorb, signature],
+    [slots.start, slots.leading, slots.trailing, absorb, panel, signature],
   );
   return (
     <RegionChromeSlotsContext.Provider value={value}>
@@ -652,7 +690,7 @@ export function RegionChromeBar({
   tabs,
   selectedSurfaceId,
   onSelectTab,
-  onCloseTab,
+  onCloseTab: onCloseLastTab,
   onReorderTab,
   onMoveTab,
   onAddPane,
@@ -663,13 +701,15 @@ export function RegionChromeBar({
   onBackToChat,
   regionActionsAbsorbed = false,
   backLabel = 'Chat',
+  chatTitle,
+  marks,
 }: {
   chrome: DockShellChrome;
   groupId: string;
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
   onSelectTab: (surfaceId: string) => void;
-  /** Absent when a tab cannot be closed (one pane; no region model). */
+  /** Absent without a region model, where no tab can close. */
   onCloseTab: ((surfaceId: string) => void) | undefined;
   onReorderTab: (surfaceId: string, toIndex: number) => void;
   /** A tab's move to another region (#2143); absent for the model-less mount. */
@@ -697,8 +737,19 @@ export function RegionChromeBar({
    * Null shows only “Back” when its destination differs from Up.
    */
   backLabel?: string | null;
+  chatTitle?: string | null;
+  marks?: ReadonlyMap<string, PanelTabMark>;
 }) {
+  const panel = useOwnsPanelHeader(chrome, onBackToChat !== undefined);
+  const onCloseTab = tabs.length > 1 ? onCloseLastTab : undefined;
   const barRef = useRef<HTMLDivElement | null>(null);
+  // The panel header arrives after this bar has mounted, so its element is
+  // state: the listener below has to see it come.
+  const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
+  const panelBarRef = useCallback((element: HTMLDivElement | null) => {
+    barRef.current = element;
+    setPanelBar(element);
+  }, []);
   // ONE open move menu for the whole bar, whichever trigger opened it (#2160).
   const [moving, setMoving] = useState<RegionMoveState | null>(null);
   // The menu acts on ONE pane, and that pane can leave the region while the
@@ -777,6 +828,7 @@ export function RegionChromeBar({
   // `ChatDockHeader` handler applied (#1064). A DRAG that began on this
   // surface releases as a click retargeted at the bar; the chrome's click
   // capture swallows exactly that one, so dragging never toggles.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `panelBar` is the arrival of the element `barRef` holds.
   useEffect(() => {
     const bar = barRef.current;
     if (!bar || mobileChat) return;
@@ -807,7 +859,14 @@ export function RegionChromeBar({
       bar.removeEventListener('click', revealForChatAction, true);
       bar.removeEventListener('click', onClick);
     };
-  }, [applyDockSnap, isDockOpen, mobileChat, previewChat, selectedSurfaceId]);
+  }, [
+    applyDockSnap,
+    isDockOpen,
+    mobileChat,
+    panelBar,
+    previewChat,
+    selectedSurfaceId,
+  ]);
 
   if (mobileChat) return null;
 
@@ -829,6 +888,35 @@ export function RegionChromeBar({
     isDockOpen &&
     !isDockMaximized &&
     chrome.dockWidth < COMPACT_SIDE_BAR_WIDTH;
+
+  if (panel)
+    return (
+      <LazyBoundary
+        load={loadPanelHeader}
+        shareAcrossMounts
+        componentProps={{
+          barRef: panelBarRef,
+          chrome,
+          groupId,
+          tabs,
+          selectedSurfaceId,
+          marks,
+          onSelect: onSelectTab,
+          // Its last tab can close: the empty panel offers every tool.
+          onClose: onCloseLastTab,
+          onReorder: onReorderTab,
+          onMove: onMoveTab,
+          moveTargets,
+          onAdd: onAddPane,
+          addOpen: addPaneOpen,
+          chatTitle,
+          toolbarSlotRef: leadingSlotRef,
+          onDragPointerDown,
+        }}
+        // The row's own height, so nothing below it moves when it arrives.
+        pending={<div className="region-chrome" style={{ blockSize: 40 }} />}
+      />
+    );
 
   return (
     <div

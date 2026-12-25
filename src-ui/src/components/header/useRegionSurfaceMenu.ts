@@ -5,6 +5,7 @@ import {
   useDockSlotDevice,
   useIsMobile,
 } from '../../hooks/useIsMobile';
+import { focusPage, panelHasFocus } from '../../regions/leave-panel';
 import {
   DOCK_REGION_IDS,
   type DockRegionId,
@@ -109,8 +110,11 @@ export interface RegionToggle {
    * at all (a Chat workspace layout). `maximized: false` goes with it in
    * both directions — a shell-less region has no maximized rendering to
    * return to, and nothing may carry a maximize across a hide.
+   *
+   * `fromPanel`: the keyboard was in this panel before the press, which a
+   * click has already moved away; hiding then sends it to the page.
    */
-  onToggle: () => void;
+  onToggle: (fromPanel?: boolean) => void;
 }
 
 interface RegionSurfaceMenu {
@@ -306,8 +310,9 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
       // reporting it unpressed would have the control contradict what the
       // user can see.
       visible: state.visible,
-      onToggle: () => {
+      onToggle: (fromPanel = panelHasFocus(region)) => {
         const open = !state.visible;
+        if (!open && fromPanel) focusPage();
         const applyRegionVisibility = regionVisibilityApplier(region);
         // The mounted shell's route first, so this control and that region's
         // chevron are the one act (#2155). Read at PRESS time, not at render

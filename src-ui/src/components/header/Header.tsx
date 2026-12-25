@@ -24,12 +24,15 @@ interface HeaderProps {
   currentView?: NavigationView;
   onNavigate: (view: NavigationView) => void;
   showNavigationHistory?: boolean;
+  /** See `RegionToolbarControls`. */
+  panelsMounted?: boolean;
 }
 
 export function Header({
   currentView,
   onNavigate,
   showNavigationHistory,
+  panelsMounted,
 }: HeaderProps) {
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
@@ -203,7 +206,7 @@ export function Header({
       />
       {/* Last in the row: the Tools and Related glyphs sit at the far right,
           where the account menu was before it moved to the sidebar footer. */}
-      <RegionToolbarControls />
+      <RegionToolbarControls panelsMounted={panelsMounted} />
     </header>
   );
 }

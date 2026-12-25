@@ -45,6 +45,7 @@ import {
 import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import type { OpenFilePreviewIntent } from '../../workspace-panes/openFilePreviewIntent';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
+import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import {
   ContextMenu,
   type ContextMenuAction,
@@ -793,6 +794,8 @@ export function FileTreePanel({
   // side panel), the title is the host's and the one control goes into its
   // row; the panel then draws no title row of its own (#3046 round).
   const headSlots = usePaneHeadSlots();
+  // A panel's tab already says Files, so New file stands beside the filter.
+  const inPanel = useRegionChromeSlots()?.panel !== undefined;
   // A refused refresh can still carry cached rows. Drop pending choices
   // so a later successful read can't reopen a stale menu or confirmation.
   if (loadError && !loadError.retryable) {
@@ -841,7 +844,7 @@ export function FileTreePanel({
         headSlots.trailing ? (
           createPortal(addAction, headSlots.trailing)
         ) : null
-      ) : (
+      ) : inPanel ? null : (
         <div className="file-tree-panel__header">
           <span className="file-tree-panel__title">Files</span>
           {addAction}
@@ -850,7 +853,7 @@ export function FileTreePanel({
 
       {/* A filter over nothing has nothing to say: it shows once there is a
           tree to filter, and stays while a filter is typed. */}
-      {(loading || tree.length > 0 || search !== '') && (
+      {(inPanel || loading || tree.length > 0 || search !== '') && (
         <div className="file-tree-panel__search">
           <input
             type="search"
@@ -860,6 +863,7 @@ export function FileTreePanel({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {inPanel && !headSlots && addAction}
         </div>
       )}
 

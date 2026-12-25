@@ -862,6 +862,10 @@ function App({
                       currentView={displayCurrentView}
                       onNavigate={navigateToView}
                       showNavigationHistory={showNavigationHistory}
+                      panelsMounted={
+                        displayCurrentView.type !== 'chats' &&
+                        !isChatWorkspaceLayout
+                      }
                     />
                   )}
                   <ConnectionBannerSource />

@@ -1,12 +1,24 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   requestCenterChatPage,
   useLayoutChatPlacement,
 } from '../../app-shell/chat-placement';
 import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
+import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
-import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
+import {
+  useKeyboardShortcut,
+  useShortcutDisplayLookup,
+} from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
+import { panelHasFocus } from '../../regions/leave-panel';
+import { usePanelMarks } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
@@ -90,13 +102,13 @@ function RegionGlyph({
   return (
     <svg aria-hidden="true" viewBox="0 0 20 16">
       <rect x="1" y="1" width="18" height="14" rx="2" />
+      {/* The edge is always drawn, so an empty right panel and an empty
+          bottom panel never share one glyph. How solid it is says the rest. */}
       <rect
         {...edge}
         rx="1"
-        fill={fill === 'filled' ? 'currentColor' : 'none'}
-        // The sheet's `stroke: currentColor` reaches every rect, so an
-        // unmarked edge has to say so explicitly or it would outline.
-        stroke={fill === 'outlined' ? 'currentColor' : 'none'}
+        fill={fill === 'none' ? 'none' : 'currentColor'}
+        fillOpacity={fill === 'outlined' ? 0.35 : undefined}
       />
     </svg>
   );
@@ -252,16 +264,19 @@ function FoldedRegionMenu({
  */
 function RegionToggleButton({
   toggle,
+  needsYou,
   onOpenChooser,
 }: {
   toggle: RegionToggle;
+  /** Something inside is waiting for the person. */
+  needsYou: boolean;
   onOpenChooser: (trigger: HTMLElement) => void;
 }) {
   const label = `${toggle.label} region`;
   const holds = toggle.paneTitles.length > 0;
   // The act the press performs, then what the region is. An EMPTY region
   // takes the same verb — since #2153 showing one is a thing that happens,
-  // and since #2154 what it shows is the chooser — with "(empty)" where the
+  // and since #2154 what it shows is the chooser — with "empty" where the
   // pane list would be, so no state of this control names an act it does not
   // perform.
   //
@@ -271,12 +286,23 @@ function RegionToggleButton({
   // is a weak channel and this is not the panel's only route — the region's
   // own body and its "+" carry the same rows — but an undiscoverable gesture
   // named nowhere is worse than one named here.
-  const title = `${toggle.visible ? 'Hide' : 'Show'} ${label}${
-    holds ? `: ${toggle.paneTitles.join(', ')}` : ' (empty)'
-  }\nHold or right-click to choose what goes here`;
+  const act = `${toggle.visible ? 'Hide' : 'Show'} ${toggle.label.toLowerCase()} panel${
+    holds ? `: ${toggle.paneTitles.join(', ')}` : ', empty'
+  }`;
+  const title = `${withShortcutHint(
+    act,
+    `panel.toggle${toggle.label}`,
+    useShortcutDisplayLookup(),
+  )}${needsYou ? '\nNeeds you' : ''}\nHold or right-click to choose what goes here`;
+  // A press takes the keyboard before the click arrives, so where it was is
+  // read as the press begins. From the keyboard itself there is no press.
+  const pressedFromPanel = useRef(false);
   const gesture = useLongPress({
     onLongPress: onOpenChooser,
-    onClick: toggle.onToggle,
+    onClick: () => {
+      toggle.onToggle(pressedFromPanel.current);
+      pressedFromPanel.current = false;
+    },
   });
   return (
     <button
@@ -287,17 +313,27 @@ function RegionToggleButton({
       aria-label={label}
       title={title}
       aria-pressed={toggle.visible}
+      onPointerDownCapture={() => {
+        pressedFromPanel.current = panelHasFocus(toggle.region);
+      }}
       {...gesture}
     >
       <RegionGlyph
         region={toggle.region}
         fill={toggle.visible ? 'filled' : holds ? 'outlined' : 'none'}
       />
+      {needsYou && (
+        <span className="app-toolbar__region-mark" aria-hidden="true" />
+      )}
     </button>
   );
 }
 
-function ConnectedRegionToolbarControls() {
+function ConnectedRegionToolbarControls({
+  panelsMounted,
+}: {
+  panelsMounted: boolean;
+}) {
   const {
     bottomOnly,
     commandsInOverflowMenu,
@@ -320,6 +356,7 @@ function ConnectedRegionToolbarControls() {
     anchor: { right: number; top: number; bottom: number };
   } | null>(null);
   const closeChooser = useCallback(() => setChooser(null), []);
+  const marks = usePanelMarks();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the layout owners are this effect's trigger, not values it reads — it exists to fire when they change.
   useEffect(() => {
     // Close whenever the branch that OWNS the panel changes, not only when the
@@ -431,10 +468,11 @@ function ConnectedRegionToolbarControls() {
     <fieldset className="app-toolbar__regions">
       <legend>Regions</legend>
       {shortcuts}
-      {regionToggles.map((toggle) => (
+      {(panelsMounted ? regionToggles : []).map((toggle) => (
         <RegionToggleButton
           key={toggle.region}
           toggle={toggle}
+          needsYou={marks.has(toggle.region)}
           onOpenChooser={(trigger) => {
             const box = trigger.getBoundingClientRect();
             setChooser({
@@ -462,7 +500,15 @@ function ConnectedRegionToolbarControls() {
   );
 }
 
-export function RegionToolbarControls() {
+export function RegionToolbarControls({
+  panelsMounted = true,
+}: {
+  /**
+   * False on a page that mounts no panels: a toggle there would change the
+   * saved arrangement and show nothing. The chords stay registered.
+   */
+  panelsMounted?: boolean;
+} = {}) {
   const model = useRegionModelOptional();
   if (!model) return null;
   // The toggles report what the region shells render: with Chat suspended
@@ -470,7 +516,7 @@ export function RegionToolbarControls() {
   // empty, not "open: Chat"; a source-hidden preview is not "open" either.
   return (
     <ShellSurfaceSuspension>
-      <ConnectedRegionToolbarControls />
+      <ConnectedRegionToolbarControls panelsMounted={panelsMounted} />
     </ShellSurfaceSuspension>
   );
 }

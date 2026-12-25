@@ -291,3 +291,28 @@ describe('the toolbar has a toggle for every dock region the model declares', ()
     ]);
   });
 });
+
+describe('hiding a panel the keyboard was in', () => {
+  const press = async (
+    region: 'bottom' | 'right',
+    fromPanel: boolean | undefined,
+  ) => {
+    document.body.innerHTML = `<div class="app__main"><main id="station-main" tabindex="-1"></main></div>`;
+    publishApplier(region);
+    const { result } = renderHook(() => useRegionSurfaceMenu());
+    result.current.regionToggles
+      .find((toggle) => toggle.region === region)
+      ?.onToggle(fromPanel);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return document.activeElement?.id;
+  };
+
+  test('sends it to the page', async () => {
+    expect(await press('bottom', true)).toBe('station-main');
+  });
+
+  test('leaves it alone when it was elsewhere, and when the press shows a panel', async () => {
+    expect(await press('bottom', false)).toBe('');
+    expect(await press('right', true)).toBe('');
+  });
+});

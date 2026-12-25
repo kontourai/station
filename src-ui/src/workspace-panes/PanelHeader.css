@@ -1,0 +1,271 @@
+/* One row for the bottom and right panels. Doubled class names outrank the
+   old bar's rules in index.css, which phones and touch tablets still use. */
+.panel-header.chat-dock__header {
+  position: relative;
+  justify-content: flex-start;
+  gap: calc(var(--k-space-1) / 2);
+  block-size: 40px;
+  min-block-size: 40px;
+  padding: 0 var(--k-space-2);
+  border-bottom: 1px solid var(--k-line);
+  background: var(--k-panel) !important;
+  font-size: var(--st-body);
+  container-type: inline-size;
+}
+
+.panel-header__name {
+  padding-inline: var(--k-space-2);
+  color: var(--k-text-muted);
+}
+
+.panel-header__tabs {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: calc(var(--k-space-1) / 2);
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.panel-header__tabs[hidden] {
+  display: none;
+}
+
+.panel-tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-inline-size: 28px;
+  max-inline-size: 14rem;
+  block-size: 28px;
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text-muted);
+}
+
+.panel-tab[data-selected] {
+  flex-shrink: 0;
+  min-inline-size: 0;
+}
+
+.panel-tab:hover {
+  color: var(--k-text);
+}
+
+.panel-tab[data-selected] {
+  background: color-mix(in srgb, var(--st-accent) 14%, transparent);
+  color: var(--k-text);
+}
+
+.panel-tab__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0 var(--k-space-2);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.panel-tab__main > svg {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.panel-tab__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-tab__name .chat-workspace-header__title > span {
+  display: inline;
+}
+
+.panel-tab__mark {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--st-accent);
+}
+
+.panel-tab__mark[data-mark="needs-you"] {
+  background: var(--k-caution);
+}
+
+.panel-tab__close,
+.panel-header__button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+
+.panel-tab__close {
+  inline-size: 24px;
+  block-size: 24px;
+  opacity: 0;
+}
+
+/* Behind the selected tab the close lies over the end of the name, so
+   reaching for it moves no other tab. */
+.panel-tab:not([data-selected]) .panel-tab__close {
+  position: absolute;
+  inset-inline-end: 0;
+  background: var(--k-panel);
+}
+
+.panel-tab[data-selected]:has(.panel-tab__close) .panel-tab__main {
+  padding-inline-end: 0;
+}
+
+.panel-tab__close svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.panel-tab[data-selected] .panel-tab__close,
+.panel-tab:hover .panel-tab__close,
+.panel-tab__close:focus-visible {
+  opacity: 1;
+}
+
+.panel-header__button {
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+/* The three dots are a character, which sits above the middle of its box. */
+.panel-header .action-overflow__trigger {
+  padding-block-start: 6px;
+}
+
+.panel-tab__close:hover,
+.panel-header__button:hover {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.panel-header__all span {
+  min-inline-size: 16px;
+  padding-inline: var(--k-space-1);
+  border: 1.5px solid currentColor;
+  border-radius: var(--k-radius-sm);
+  font-size: var(--st-label);
+  line-height: 14px;
+}
+
+.panel-header__all [data-mark="needs-you"] {
+  border-color: var(--k-caution);
+  color: var(--k-text);
+  background: color-mix(in srgb, var(--k-caution) 35%, transparent);
+}
+
+.panel-header[data-crowded] .panel-tab:not([data-selected]) {
+  display: none;
+}
+
+.panel-header[data-crowded] .panel-tab[data-selected] {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.panel-header__space {
+  flex: 1 1 0;
+  align-self: stretch;
+}
+
+.panel-header__item {
+  display: contents;
+}
+
+.panel-header .chat-workspace-header[data-panel] {
+  /* The tabs give way, by scrolling. A control that shrank would lie over the
+     one beside it. */
+  flex: none;
+  min-block-size: 0;
+  padding: 0;
+  container-type: normal;
+  background: transparent !important;
+}
+
+.panel-header
+  .chat-workspace-header[data-panel]
+  .chat-workspace-header__title-zone:empty {
+  display: none;
+}
+
+/* When the names do not all fit, every tab stays in view: the ones behind the
+   selected tab show their icon and mark, with the name in the tooltip. The name
+   stays measurable, so the row knows when it fits again. */
+.panel-header[data-tight] .panel-tab:not([data-selected]) {
+  flex: none;
+}
+
+.panel-header[data-tight] .panel-tab:not([data-selected]) .panel-tab__close {
+  display: none;
+}
+
+.panel-header[data-tight] .panel-tab:not([data-selected]) .panel-tab__name {
+  position: absolute;
+  inline-size: 0;
+  visibility: hidden;
+}
+
+.panel-header[data-tight] .panel-tab:not([data-selected]) .panel-tab__main {
+  justify-content: center;
+  min-inline-size: 28px;
+  padding-inline: 0;
+}
+
+@container (max-width: 560px) {
+  .panel-tab__main {
+    gap: var(--k-space-1);
+  }
+
+  .panel-tab__close {
+    inline-size: 20px;
+  }
+
+  /* The name shortens before any other tab leaves the row. */
+  .panel-tab[data-selected] {
+    flex: 0 1 auto;
+    min-inline-size: 5.5rem;
+    max-inline-size: 9rem;
+  }
+}
+
+/* At its narrowest a side panel spends its room on names; "…" has Close. */
+@container (max-width: 360px) {
+  .panel-tab__close {
+    display: none;
+  }
+
+  .panel-tab[data-selected] .panel-tab__main {
+    padding-inline-end: var(--k-space-2);
+  }
+}
+
+/* The scene stays behind the page: a panel is a surface to read on. */
+.chat-dock:has(> * .panel-header, > .panel-header)
+  .chat-dock__workspace
+  > .workspace-landscape {
+  display: none !important;
+}

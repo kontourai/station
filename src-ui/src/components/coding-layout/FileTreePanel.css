@@ -23,6 +23,9 @@
 }
 
 .file-tree-panel__search {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
   padding: 2px 8px 6px;
 }
 

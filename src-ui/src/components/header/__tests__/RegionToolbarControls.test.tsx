@@ -149,6 +149,8 @@ vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
 }));
 
 vi.mock('../../../hooks/useKeyboardShortcut', () => ({
+  useShortcutDisplayLookup: () => (id: string) =>
+    id === 'panel.toggleRight' ? '⌘⌥B' : '',
   useKeyboardShortcut: (
     id: string,
     key: string,
@@ -407,6 +409,13 @@ describe('RegionToolbarControls', () => {
    * region"), says whether it is on (`aria-pressed`), and says what it holds
    * (the tooltip) — the three things the five rectangles lacked.
    */
+  test('a page that mounts no panels shows no toggle, and keeps the chord', () => {
+    render(<RegionToolbarControls panelsMounted={false} />);
+
+    expect(toggleStates()).toEqual([]);
+    expect(harness.shortcuts.has('dock.toggle')).toBe(true);
+  });
+
   test('a fine pointer renders one toggle per dock region, pressed where the region is visible', () => {
     render(<RegionToolbarControls />);
 
@@ -418,7 +427,7 @@ describe('RegionToolbarControls', () => {
     // #2155 that is `'false'`, not `null`: it is a toggle too, and pressing
     // it opens its region on the chooser. Left is an advanced placement with
     // no default toggle while it is empty and hidden.
-    expect(toggleState('Bottom')).toBe('Hide Bottom region: Chat');
+    expect(toggleState('Bottom')).toBe('Hide bottom panel: Chat');
     // No visible word: the glyph is the region's own edge, and the name is
     // the tooltip's and the accessible name's.
     expect(
@@ -450,7 +459,7 @@ describe('RegionToolbarControls', () => {
       ['Bottom region', 'true'],
       ['Right region', 'false'],
     ]);
-    expect(toggleState('Left')).toBe('Show Left region: Agents');
+    expect(toggleState('Left')).toBe('Show left panel: Agents');
 
     Object.assign(harness.regions.left, {
       visible: true,
@@ -506,14 +515,14 @@ describe('RegionToolbarControls', () => {
    */
   test('a VISIBLE empty region reads as on, and its tooltip names the act and the emptiness', () => {
     const { rerender } = render(<RegionToolbarControls />);
-    expect(toggleState('Right')).toBe('Show Right region (empty)');
+    expect(toggleState('Right')).toBe('Show right panel, empty (⌘⌥B)');
     expect(regionToggle('Right').classList.contains('is-pressed')).toBe(false);
     // Hidden AND empty is the default state, not the holding one.
     expect(regionToggle('Right').classList.contains('is-holding')).toBe(false);
 
     harness.regions.right.visible = true;
     rerender(<RegionToolbarControls />);
-    expect(toggleState('Right')).toBe('Hide Right region (empty)');
+    expect(toggleState('Right')).toBe('Hide right panel, empty (⌘⌥B)');
     expect(regionToggle('Right').classList.contains('is-pressed')).toBe(true);
     expect(regionToggle('Right').getAttribute('aria-pressed')).toBe('true');
     harness.regions.right.visible = false;
@@ -533,7 +542,7 @@ describe('RegionToolbarControls', () => {
     harness.regions.bottom.visible = false;
     rerender(<RegionToolbarControls />);
     expect(regionToggle('Bottom').getAttribute('aria-pressed')).toBe('false');
-    expect(toggleState('Bottom')).toBe('Show Bottom region: Chat');
+    expect(toggleState('Bottom')).toBe('Show bottom panel: Chat');
     fireEvent.click(regionToggle('Bottom'));
     expect(harness.setRegion).toHaveBeenLastCalledWith('bottom', {
       visible: true,
@@ -574,20 +583,22 @@ describe('RegionToolbarControls', () => {
     ]);
     const right = regionToggle('Right');
     const bottom = regionToggle('Bottom');
-    expect(right.title.split('\n')[0]).toBe('Show Right region: Agents, Chat');
-    expect(bottom.title.split('\n')[0]).toBe('Show Bottom region (empty)');
+    expect(right.title.split('\n')[0]).toBe(
+      'Show right panel: Agents, Chat (⌘⌥B)',
+    );
+    expect(bottom.title.split('\n')[0]).toBe('Show bottom panel, empty');
     // Same `aria-pressed`, different state: the class and the glyph carry
     // what "hidden" alone cannot say.
     expect(right.classList.contains('is-holding')).toBe(true);
     expect(right.classList.contains('is-pressed')).toBe(false);
     expect(bottom.classList.contains('is-holding')).toBe(false);
-    // The edge rect is outlined for the holding region and unmarked for the
-    // empty one; a filled edge is the visible state's.
+    // The edge is drawn in every state, so two empty panels never share one
+    // glyph; how solid it is tells holding from empty.
     const edgeOf = (button: HTMLElement) =>
       [...button.querySelectorAll('rect')][1];
-    expect(edgeOf(right)?.getAttribute('stroke')).toBe('currentColor');
-    expect(edgeOf(right)?.getAttribute('fill')).toBe('none');
-    expect(edgeOf(bottom)?.getAttribute('stroke')).toBe('none');
+    expect(edgeOf(right)?.getAttribute('fill')).toBe('currentColor');
+    expect(edgeOf(right)?.getAttribute('fill-opacity')).toBe('0.35');
+    expect(edgeOf(bottom)?.getAttribute('fill')).toBe('none');
 
     fireEvent.click(right);
     expect(harness.setRegion).toHaveBeenCalledWith('right', {
@@ -1047,7 +1058,7 @@ describe('RegionToolbarControls', () => {
     expect(right.getAttribute('aria-disabled')).toBeNull();
     expect(right.hasAttribute('disabled')).toBe(false);
     expect(right.getAttribute('aria-pressed')).toBe('false');
-    expect(toggleState('Right')).toBe('Show Right region (empty)');
+    expect(toggleState('Right')).toBe('Show right panel, empty (⌘⌥B)');
     fireEvent.click(right);
     expect(harness.setRegion).toHaveBeenCalledWith('right', {
       visible: true,

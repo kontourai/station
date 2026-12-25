@@ -44,6 +44,28 @@ export interface RegionChromeSlots {
   namesPane?: boolean;
   /** Absent outside a region host (the Coding workbench's bar). */
   regionMenu?: RegionMenu;
+  /**
+   * Present when the panel header owns the row (`PanelHeader`): the pane
+   * names itself inside its own tab and leaves size, hide and the title out
+   * of its toolbar. Absent, a pane renders its toolbar as it always has.
+   */
+  panel?: PanelHeaderSlot;
+}
+
+/** What a tab says about work behind it. One mark, never two. */
+export type PanelTabMark = 'running' | 'needs-you';
+
+/** A chat's status tone as its tab's mark; a resting chat has none. */
+export function panelTabMark(tone: string | undefined): PanelTabMark | null {
+  if (tone === 'attention' || tone === 'broken') return 'needs-you';
+  return tone === 'active' ? 'running' : null;
+}
+
+export interface PanelHeaderSlot {
+  /** The pane's own title for its tab; null gives the tab its plain name. */
+  onTitle: (title: string | null) => void;
+  /** The pane's state for its tab and the toolbar's panel toggle. */
+  onMark: (mark: PanelTabMark | null) => void;
 }
 
 export const RegionChromeSlotsContext = createContext<RegionChromeSlots | null>(
