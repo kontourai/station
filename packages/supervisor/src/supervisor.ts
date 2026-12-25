@@ -117,7 +117,6 @@ function catchesConnections(): boolean {
   return process.platform === 'win32';
 }
 
-/** Signals a generation and, on POSIX, every process in its group. */
 /** An earlier version's lock file, whose very process is still running. */
 async function heldByEarlierVersion(file: string): Promise<boolean> {
   try {
@@ -133,6 +132,7 @@ async function heldByEarlierVersion(file: string): Promise<boolean> {
   }
 }
 
+/** Signals a generation and, on POSIX, every process in its group. */
 function killTree(child: ChildProcess, signal: 'SIGTERM' | 'SIGKILL'): void {
   if (process.platform !== 'win32' && child.pid !== undefined) {
     try {
