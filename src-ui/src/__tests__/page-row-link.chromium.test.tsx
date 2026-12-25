@@ -1,10 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * The linked row's chevron, in a real engine: it is drawn on a desktop row with
- * no fix and gone on a phone, where the whole row taps. jsdom resolves no
- * media queries, so the row is put into Chromium with the cascade-resolved
- * stylesheet.
+ * The linked row's chevron, in a real engine: every row that opens something
+ * shows it, on a phone too. jsdom resolves no media queries, so the row is put
+ * into Chromium with the cascade-resolved stylesheet.
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -101,13 +100,13 @@ describe.skipIf(!chromiumAvailable)('the linked row focus ring', () => {
 });
 
 describe.skipIf(!chromiumAvailable)('the linked row chevron', () => {
-  test('is drawn on desktop', async () => {
-    expect(await chevronDisplay(1440)).not.toBe('none');
-  }, 60_000);
-
-  test('is not drawn on a phone', async () => {
-    expect(await chevronDisplay(390)).toBe('none');
-  }, 60_000);
+  test.each([390, 1440])(
+    'is drawn at %ipx',
+    async (width) => {
+      expect(await chevronDisplay(width)).not.toBe('none');
+    },
+    60_000,
+  );
 });
 
 describe.skipIf(!chromiumAvailable)('a row with an icon', () => {

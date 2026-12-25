@@ -427,6 +427,8 @@
 /* A failed clone is a block of its own beside the URL: left-aligned, with its
    icon beside the title, in the error tokens. */
 .new-project-modal__clone-failure {
+  /* It has a ground of its own, so its words keep off the edge. */
+  --empty-inset: var(--st-row-x);
   border: 1px solid var(--st-danger-ink);
   border-radius: var(--k-radius-md);
   background: var(--k-negative-soft);

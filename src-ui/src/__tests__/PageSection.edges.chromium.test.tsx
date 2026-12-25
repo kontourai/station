@@ -18,6 +18,7 @@ import {
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { Empty, ErrorState } from '../components/state';
+import { NavigationProvider } from '../contexts/NavigationContext';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
@@ -131,7 +132,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
             return {
               title: text('.page-section__title'),
               content:
-                text('.page-row__title') ??
+                text('.page-row__label') ??
                 text('.empty__label') ??
                 text('.empty'),
               icon: card.querySelector('.empty__icon')
@@ -163,7 +164,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
     'an empty button place keeps no gap, and a row that opens shows its arrow beside the text at %ipx',
     async (width) => {
       const { container, unmount } = render(
-        <>
+        <NavigationProvider>
           <div className="page__header">
             <div className="page__header-text">
               <h1 className="page__title">Engines</h1>
@@ -177,7 +178,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
               to="/station"
             />
           </PageSection>
-        </>,
+        </NavigationProvider>,
       );
       const html = container.innerHTML;
       unmount();

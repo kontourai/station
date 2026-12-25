@@ -282,6 +282,8 @@
 }
 
 .live-surface__input-notice > .empty {
+  /* It has a ground of its own, so its words keep off the edge. */
+  --empty-inset: var(--st-row-x);
   align-items: center;
   background: var(--k-panel-raised);
   border: 1px solid var(--k-line);

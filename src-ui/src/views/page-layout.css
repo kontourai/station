@@ -508,13 +508,10 @@
   }
 
   /* A row that opens something shows its arrow beside the text, as on a
-     computer. A row with a control of its own stacks it below. */
+     computer, and its status too while the text keeps a readable width. */
   .page-row--linked:has(> .page-row__aside > .page-row__chevron) {
     align-items: center;
-    flex-flow: row nowrap;
-  }
-  .page-row--linked .page-row__content {
-    min-width: 0;
+    flex-flow: row wrap;
   }
   .page-row__aside:has(> .page-row__chevron) {
     width: auto;
