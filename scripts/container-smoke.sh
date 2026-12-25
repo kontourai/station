@@ -157,8 +157,17 @@ until identity=$(curl --fail --silent --show-error "http://127.0.0.1:${STATION_U
 done
 node -e 'const identity=JSON.parse(process.argv[1]); if(identity.sha !== process.argv[2]) throw new Error(`unexpected image SHA: ${identity.sha}`)' "$identity" "$SHA"
 
-credential=$("${compose[@]}" exec -T station sh -c 'STATION_HOME=/data/station ./station environment credential show')
-test -n "$credential"
+# Station makes its credential while it starts, which can be after the web page
+# answers; the command only reads it.
+deadline=$((SECONDS + 90))
+until credential=$("${compose[@]}" exec -T station sh -c 'STATION_HOME=/data/station ./station environment credential show' 2>/dev/null) && [[ -n "$credential" ]]; do
+  if (( SECONDS >= deadline )); then
+    "${compose[@]}" logs --no-color station >&2 || true
+    echo 'Station did not make its credential' >&2
+    exit 1
+  fi
+  sleep 1
+done
 deadline=$((SECONDS + 90))
 until curl --fail --silent \
   --header "Authorization: Bearer $credential" \
