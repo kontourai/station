@@ -2,9 +2,11 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spawnSyncBounded } from '../../../../scripts/lib/bounded-capture.mjs';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
+import { EnvironmentSecurityService } from '../../../../src-server/services/ssh/environment-security-service.js';
 
 const makeTempDir = trackTempDirs({ lifetime: 'file' });
 const scratch = makeTempDir('station-passive-cli-');
+const passiveHome = join(scratch, 'instances', 'passive');
 const rejectCommands = `data:text/javascript,${encodeURIComponent(`
   import { registerHooks } from 'node:module';
   registerHooks({ load(url, context, next) {
@@ -32,7 +34,7 @@ function run(entry: string, args: string[], hook = rejectCommands) {
       env: {
         ...process.env,
         STATION_ROOT: scratch,
-        STATION_HOME: join(scratch, 'instances', 'passive'),
+        STATION_HOME: passiveHome,
         STATION_INSTANCE_ID: 'perf-passive',
         STATION_SERVER_PORT: '38141',
         STATION_UI_PORT: '38000',
@@ -106,7 +108,7 @@ describe.each(['packages/cli/src/bin.ts', 'scripts/station-cli.ts'])(
           env: {
             ...process.env,
             STATION_ROOT: scratch,
-            STATION_HOME: join(scratch, 'instances', 'passive'),
+            STATION_HOME: passiveHome,
             STATION_REQUEST_TIMEOUT_MS: 'not-a-number',
           },
         },
@@ -193,7 +195,9 @@ describe('deferred command modules', () => {
 
   // The verb loads its module on demand, so a helper left unimported there
   // fails only when the verb runs.
-  it('parses a spaced environment flag', () => {
+  it('parses a spaced environment flag', async () => {
+    // A local address is only tried by a Station that has started once.
+    await new EnvironmentSecurityService({ homeDir: passiveHome }).initialize();
     const listed = run(
       'scripts/station-cli.ts',
       ['environment', 'access', 'list', '--api-base', 'http://127.0.0.1:9'],
