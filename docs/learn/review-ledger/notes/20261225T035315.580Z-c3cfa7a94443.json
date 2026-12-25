@@ -1,8 +1,8 @@
 {
-  "revision": "440977295cbd3dcb4bc9cbe38c61672e0f00bbdc",
+  "revision": "49d56045f07c23fb2339d20637d8cb2974ed7835",
 
   "notes": [
-    {"path":"docs/guides/agent-configuration.md","note":"The Inbox leads to a run that waits for a gate exception, which a person accepts on the run's page; checked against the entry and the run page. The other Inbox paragraphs hold.","inputs":["docs/guides/agent-configuration.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.css","src-ui/src/components/attention/AttentionCard.tsx","src-ui/src/components/kontour/station-tones.ts"]},
+    {"path":"docs/guides/agent-configuration.md","note":"The Inbox leads to a run that waits for a gate exception, which a person accepts on the run's page; checked against the entry and the run page. The other Inbox paragraphs hold.","inputs":["docs/guides/agent-configuration.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx","src-ui/src/components/kontour/station-tones.ts","src-ui/src/components/attention/AttentionCard.css"]},
 
     {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The changed sentence of the agent guide is about gate exceptions; this inventory does not use it.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
 
@@ -10,11 +10,11 @@
 
     {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The Session API page changed for Inbox items only; the managed chat route it is cited for is the same.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
 
-    {"path":"docs/design/event-content-spill.md","note":"The Session API page changed for Inbox items only, and one removed address is not one this design uses. How long content is shown before a decision is unchanged.","inputs":["docs/design/event-content-spill.md","src-server/security/pairing-route-scopes.ts","docs/reference/session-api.md"]},
+    {"path":"docs/design/event-content-spill.md","note":"The Session API page changed for Inbox items only, and one removed address is not one this design uses. How long content is shown before a decision is unchanged.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md","src-server/security/pairing-route-scopes.ts"]},
 
     {"path":"docs/user/concepts.md","note":"A stopped Flow run waits for a person, shows in the Inbox, opens its page, and the step counts as passed at the next check. Tried on a copy of a stopped run.","inputs":["docs/user/concepts.md"]},
 
-    {"path":"docs/user/getting-started.md","note":"Changes are approved one at a time after opening them, the next one opens by itself, and Reject all covers the changes counted in its confirmation; checked against the page and its tests.","inputs":["docs/user/getting-started.md"]},
+    {"path":"docs/user/getting-started.md","note":"Changes are approved one at a time, the next one opens by itself, and Reject all covers the changes counted in its confirmation; checked against the page and its tests.","inputs":["docs/user/getting-started.md"]},
 
     {"path":"docs/learn/media/inspect-request.png","note":"The picture shows an approval request with its details. The changed card part is the entry of a stopped Flow run, which it does not show.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/AttentionCard.tsx"]},
 
