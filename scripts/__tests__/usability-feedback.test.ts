@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { museReviewResponse } from '../lib/muse-image-review.mjs';
 import {
   capturedControls,
+  interfaceTestsCheck,
   reviewScreens,
   summarizeGallery,
   summarizeJourneys,
@@ -14,6 +15,59 @@ const goodWalk = {
   blockingFindings: [],
   expectedFailures: [],
 };
+describe("the interface tests' line names main's last full test run", () => {
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  const run = (conclusion: string | null, updated_at: string) => ({
+    conclusion,
+    updated_at,
+    head_sha: 'abcdef0123'.padEnd(40, '0'),
+    html_url: 'https://example.test/run',
+  });
+  test('the newest run with a verdict counts, with its commit and age', () => {
+    expect(
+      interfaceTestsCheck(
+        [
+          run('failure', '2026-12-25T01:00:00Z'),
+          run('success', '2026-12-25T09:30:00Z'),
+          run('cancelled', '2026-12-25T11:00:00Z'),
+        ],
+        now,
+      ),
+    ).toMatchObject({
+      status: 'PASS',
+      detail:
+        "Main's last finished full test run passed on abcdef0123, 2 hours ago: https://example.test/run",
+    });
+    expect(
+      interfaceTestsCheck([run('failure', '2026-12-25T11:30:00Z')], now),
+    ).toMatchObject({
+      status: 'FAIL',
+      detail: expect.stringContaining(
+        'failed on abcdef0123, less than an hour',
+      ),
+    });
+  });
+  test('an old run, no finished run and an unreadable list are never green', () => {
+    const old = interfaceTestsCheck(
+      [run('success', '2026-12-22T11:00:00Z')],
+      now,
+    );
+    expect(old.status).toBe('NOT_VERIFIED');
+    expect(old.detail).toContain('3 days ago');
+    expect(old.detail).toContain('Older than a day, so it does not count.');
+    expect(
+      interfaceTestsCheck([run('cancelled', '2026-12-25T11:00:00Z')], now),
+    ).toMatchObject({
+      status: 'NOT_VERIFIED',
+      detail: "None of main's latest full test runs finished.",
+    });
+    expect(interfaceTestsCheck(undefined, now)).toMatchObject({
+      status: 'NOT_VERIFIED',
+      detail: "Main's full test runs could not be read.",
+    });
+  });
+});
+
 describe('usability feedback coverage and reviewer failures', () => {
   test('control observations require the exact successful image and bounded data', () => {
     const controls = [{ label: 'Add Job', disabled: true }];
