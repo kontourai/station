@@ -37,7 +37,10 @@ export function createTaskRelationshipAuthority(deps: {
   >;
   events?: Pick<
     EventStore,
-    'conversationSessions' | 'conversationForSession' | 'latestEventByMethods'
+    | 'conversationSessions'
+    | 'conversationForSession'
+    | 'isConversationArchived'
+    | 'latestEventByMethods'
   >;
   readAuthority(request: Request): SessionReadAuthority;
   current(request: Request): boolean;
@@ -126,34 +129,53 @@ export function createTaskRelationshipAuthority(deps: {
           },
         );
       }
+      const start = (sessionId: string) =>
+        deps.events!.latestEventByMethods(sessionId, [
+          'session.started',
+          'session.configured',
+        ]);
       for (const id of candidates) {
-        const opened = await deps.sessions.resolveConversationOpen(id, reader);
-        if (
-          opened?.status !== 'resolved' ||
-          opened.conversation.id !== id ||
-          opened.conversation.source !== 'runtime'
-        )
-          continue;
-        const conversationProject =
-          opened.conversation.projectSlug &&
-          canonical(opened.conversation.projectSlug);
-        if (
-          !conversationProject ||
-          conversationProject.id !== project.id ||
-          conversationProject.createdAt !== project.createdAt
-        )
-          continue;
+        // Opening a chat reads and folds all of it. A list asks for every chat
+        // of every Task, and needs none of that: who may read a chat and whose
+        // Project it is are checked below, for a list and for one chat alike.
+        // Only an archived chat is opened, which brings it back.
+        const byFacts =
+          target !== undefined && !deps.events?.isConversationArchived(id);
+        let openedSession: string | undefined;
+        if (!byFacts) {
+          const opened = await deps.sessions.resolveConversationOpen(
+            id,
+            reader,
+          );
+          if (
+            opened?.status !== 'resolved' ||
+            opened.conversation.id !== id ||
+            opened.conversation.source !== 'runtime'
+          )
+            continue;
+          const conversationProject =
+            opened.conversation.projectSlug &&
+            canonical(opened.conversation.projectSlug);
+          if (
+            !conversationProject ||
+            conversationProject.id !== project.id ||
+            conversationProject.createdAt !== project.createdAt
+          )
+            continue;
+          openedSession = opened.currentSessionId;
+        }
         const child = deps.sessions.currentConversationSessionId(id);
         if (!deps.events) continue;
         const links = deps.events.conversationSessions(id);
         const tail = links.at(-1);
+        const reserved =
+          tail?.sessionId === child ? tail.predecessorSessionId : undefined;
         // Conversation open may describe the authorized predecessor of an
         // unstarted continuation. Only that exact reserved tail lacks scope metadata.
-        const reservedChild =
-          opened.currentSessionId !== child &&
-          tail?.sessionId === child &&
-          tail.predecessorSessionId === opened.currentSessionId;
-        if (opened.currentSessionId !== child && !reservedChild) continue;
+        const reservedChild = byFacts
+          ? reserved !== undefined && !start(child)
+          : openedSession !== child && reserved === openedSession;
+        if (!byFacts && openedSession !== child && !reservedChild) continue;
         const lineage = JSON.stringify(links);
         const ownership = () => {
           if (
@@ -166,10 +188,7 @@ export function createTaskRelationshipAuthority(deps: {
             .map((link) => link.sessionId);
           if (!ids.length) ids.push(id);
           return ids.every((sessionId) => {
-            const event = deps.events!.latestEventByMethods(sessionId, [
-              'session.started',
-              'session.configured',
-            ]);
+            const event = start(sessionId);
             if (reservedChild && sessionId === child) return !event;
             const payload = event?.payload;
             if (

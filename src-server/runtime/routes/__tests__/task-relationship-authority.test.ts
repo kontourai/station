@@ -509,12 +509,11 @@ test('Task list groups authorized independent room requests and linked chats wit
     'hasDispatchedRoomRequest',
   );
   expect(await read('owner')).not.toHaveProperty('hasDispatchedRoomRequest');
-  const open = h.sessions.resolveConversationOpen.bind(h.sessions);
-  vi.spyOn(h.sessions, 'resolveConversationOpen').mockImplementationOnce(
+  vi.spyOn(h.adapters, 'authorityForRequest').mockImplementationOnce(
     async (...args) => {
-      const outcome = await open(...args);
+      const access = await prepare(...args);
       h.revoke();
-      return outcome;
+      return access;
     },
   );
   const revoked = await read('owner');
@@ -548,6 +547,7 @@ test('a list of many Tasks checks the sign-in and the Projects once per step, no
     expect(linked.status).toBe(200);
   }
   const projects = vi.spyOn(h.storage, 'listProjects');
+  const opened = vi.spyOn(h.sessions, 'resolveConversationOpen');
   checks = 0;
   const response = await h.app.request('/api/tasks');
   const { data } = (await response.json()) as {
@@ -559,6 +559,53 @@ test('a list of many Tasks checks the sign-in and the Projects once per step, no
   // Each Task pauses for its chat, so each has a reading before and after it.
   expect(checks).toBeLessThanOrEqual(3 * count + 5);
   expect(projects.mock.calls.length).toBeLessThanOrEqual(4 * count + 5);
+  // Opening a chat reads all of it. The list must not do that for each.
+  expect(opened).not.toHaveBeenCalled();
+});
+
+test('a list shows a chat that waits for its next start, and none that is not this person’s or this Project’s', async () => {
+  const h = await fixture();
+  const chats = async (principal = 'owner') => {
+    const response = await h.app.request('/api/tasks', {
+      headers: { principal },
+    });
+    const { data } = (await response.json()) as {
+      data: { workChatConversationIds: string[] }[];
+    };
+    return data[0]!.workChatConversationIds;
+  };
+  expect((await h.link('chat')).status).toBe(200);
+  // Fresh context or a plain continuation: the next Session is reserved, and
+  // has not said anything yet.
+  h.store.reserveNextConversationSession({
+    conversationId: 'chat',
+    predecessorSessionId: 'chat',
+    proposedSessionId: 'chat-next',
+    createdAt: '2026-10-02T00:00:00.000Z',
+  });
+  expect(await chats()).toEqual(['chat']);
+  expect(await chats('other')).toEqual([]);
+  // It starts for somebody else, or in another Project: gone for this person.
+  h.seed('chat-next', 'other');
+  expect(await chats()).toEqual([]);
+  expect(await chats('other')).toEqual([]);
+});
+
+test('a list still shows a chat whose history was put into the archive', async () => {
+  const h = await fixture();
+  expect((await h.link('chat')).status).toBe(200);
+  await h.store.runConversationRetention({
+    days: 30,
+    now: Date.now() + 40 * 86_400_000,
+    runtimeBlocked: () => false,
+  });
+  expect(h.store.isConversationArchived('chat')).toBe(true);
+  for (let reading = 0; reading < 2; reading += 1) {
+    const response = await h.app.request('/api/tasks');
+    expect(((await response.json()) as { data: unknown[] }).data).toEqual([
+      expect.objectContaining({ workChatConversationIds: ['chat'] }),
+    ]);
+  }
 });
 
 test('task list omits chats whose Task admission disappeared and propagates unexpected failures', async () => {

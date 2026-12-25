@@ -18211,13 +18211,15 @@ export class EventStore extends SessionListingReader {
     return this.recoverySql;
   }
 
+  /** Its events are in the archive file, and nothing here finds them. */
+  isConversationArchived(threadId: string): boolean {
+    return this.conversationSessionIds(threadId).some((id) =>
+      this.retention.isArchived(id),
+    );
+  }
+
   restoreArchivedConversation(threadId: string): void {
-    if (
-      !this.conversationSessionIds(threadId).some((id) =>
-        this.retention.isArchived(id),
-      )
-    )
-      return;
+    if (!this.isConversationArchived(threadId)) return;
     writeTransaction(this.db, 'restore_conversation_archive', () => {
       this.reserveEventAppendWriter();
       for (const id of this.conversationSessionIds(threadId))
