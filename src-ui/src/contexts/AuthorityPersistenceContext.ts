@@ -14,6 +14,11 @@ export interface AuthorityPersistenceContextValue {
    */
   refused?: boolean;
   /**
+   * With `refused`: the Station said this device was removed. Kept once seen,
+   * because a Station that is asked too often answers without the reason.
+   */
+  removed?: boolean;
+  /**
    * Present while the observation failed for a reason other than a refusal:
    * reads it again. The connection health signal calls it on reconnect, since
    * a route-only outage (a VPN dropping while Wi-Fi stays up) fires no

@@ -1,4 +1,5 @@
 import {
+  COMPACT_PAYLOAD_PREFIX,
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
 } from './devicePairing';
@@ -11,6 +12,8 @@ import {
 export type PairingDeepLinkChannel = 'stable' | 'nightly' | 'dev';
 
 export const PAIRING_DEEP_LINK_VERSION = '1';
+/** The link a QR code holds: its scheme names the app, `code` the offer. */
+export const COMPACT_PAIRING_LINK_VERSION = '2';
 export const PAIRING_LINK_REMEDY =
   'Create a current pairing link for the intended Station channel. If that app is not installed, install it or select another channel; otherwise paste the raw pairing payload into Join.';
 
@@ -64,8 +67,9 @@ export function parsePairingDeepLink(
       return pairingLinkError('This Station pairing link is malformed.');
     }
     if (
-      fields.linkVersion !== PAIRING_DEEP_LINK_VERSION ||
-      fields.clientChannel !== expected.clientChannel
+      !isReadablePairLinkVersion(fields.linkVersion) ||
+      (fields.clientChannel ?? expected.clientChannel) !==
+        expected.clientChannel
     ) {
       return pairingLinkError(
         'This pairing link is for a different or unsupported Station app.',
@@ -98,11 +102,22 @@ export function isPairLinkShape(parsed: URL): boolean {
   );
 }
 
-/** Exactly one each of the three link fields, and no others. */
+export function isReadablePairLinkVersion(version: string): boolean {
+  return (
+    version === PAIRING_DEEP_LINK_VERSION ||
+    version === COMPACT_PAIRING_LINK_VERSION
+  );
+}
+
+/** Exactly one each of its version's link fields, and no others. */
 export function pairLinkFields(
   parsed: URL,
-): { linkVersion: string; clientChannel: string; payload: string } | null {
-  const allowed = ['linkVersion', 'clientChannel', 'payload'];
+): { linkVersion: string; clientChannel?: string; payload: string } | null {
+  const compact =
+    parsed.searchParams.get('linkVersion') === COMPACT_PAIRING_LINK_VERSION;
+  const allowed = compact
+    ? ['linkVersion', 'code']
+    : ['linkVersion', 'clientChannel', 'payload'];
   const keys = [...parsed.searchParams.keys()];
   if (
     keys.length !== allowed.length ||
@@ -111,6 +126,11 @@ export function pairLinkFields(
   ) {
     return null;
   }
+  if (compact)
+    return {
+      linkVersion: COMPACT_PAIRING_LINK_VERSION,
+      payload: `${COMPACT_PAYLOAD_PREFIX}${parsed.searchParams.get('code')}`,
+    };
   return {
     linkVersion: parsed.searchParams.get('linkVersion') ?? '',
     clientChannel: parsed.searchParams.get('clientChannel') ?? '',

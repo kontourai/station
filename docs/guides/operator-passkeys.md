@@ -74,21 +74,21 @@ authority.
 
 ## Sign in from a paired browser
 
-1. Open **Devices with access**. A browser without inventory access offers **Sign in
+1. Open **Your devices**. A browser without inventory access offers **Sign in
    as operator** when an HTTPS consent origin is available. If the Device
    credential is no longer live, the panel asks you to **Reconnect it** first;
    operator sign-in requires a paired Device.
 2. Open that link, or go directly to `<consent origin>/operator/sign-in`.
    Choose **Sign in with passkey** and complete user verification (biometric
    or PIN). A passkey prompt on the app origin is never part of this flow.
-3. Return to Devices with access. Its next refresh loads the inventory and shows
-   the session's absolute expiry. Choose **Change access**, **Remove** or
+3. Return to Your devices. Its next refresh loads the inventory and shows
+   the session's absolute expiry. Choose **Change**, **Remove** or
    **Remove record** to request a fresh passkey confirmation. The panel has no
    operator-credential paste field.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the
    session. Closing the browser window alone does not sign out.
 
-If you remove **This device** in the browser connected directly to Station,
+If you sign out **This device** in the browser connected directly to Station,
 confirmation closes the workspace and opens **Connect to your Station**.
 Use a new sign-in link or code to reconnect. Removing another device keeps
 your browser connected. When a saved Station refuses access in that other
@@ -102,7 +102,7 @@ page, type the six digits shown on the requesting device. Pressing Enter
 with all six digits moves focus to **Approve**. Choose **Approve** and
 confirm with your passkey. A different number turns down that request.
 **Cancel** on the passkey page ends this review and leaves the pairing
-request waiting in Station. Choose **Deny** in Station to turn it down.
+request waiting in Station. Choose **Not mine** in Station to turn it down.
 An expired or already decided request, an ended session or a revoked passkey
 stops approval. Account binding also takes the number on the consent page.
 Delegation uses its host approval path.
@@ -152,7 +152,7 @@ consent origin, use `station environment access …` on the host.
 
 For a change made through the operator passkey session, follow these steps.
 
-1. Sign in as operator. Choose **Change access** and select permissions.
+1. Sign in as operator. Choose **Change** and select permissions.
    Choose **Save** in Devices or **Apply** in the connection panel.
    Revoking a device or removing its revoked record uses the same flow.
 2. In Devices, choose **Confirm with passkey** to open the review. **Close**

@@ -126,7 +126,7 @@ type StationMenuProps = {
  * pairing, Fleet (when enabled) and the Station page.
  *
  * At every width the menu asks the Station whether this browser may invite
- * another device, and offers Connect a device only on a fresh yes: the
+ * another device, and offers Add your phone only on a fresh yes: the
  * operator credential, or a device the Station's pairing authority accepts.
  * Until the Station has answered, or when it cannot be asked, no invitation is
  * offered. A phone the Station refused also says its access under the name.
@@ -172,7 +172,7 @@ function StationMenuSurface({
   const conditions = useStationConditions();
   const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const retryRef = useRef<HTMLButtonElement>(null);
-  // #4519: under the managed limit "Connect a device" is disabled, and the
+  // #4519: under the managed limit "Add your phone" is disabled, and the
   // policy's sentence and Get help link show below it, as on every other
   // pairing entry point.
   const remoteClientsLimit = useManagedRemoteClientsLimit();

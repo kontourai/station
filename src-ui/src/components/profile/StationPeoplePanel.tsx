@@ -78,7 +78,7 @@ export function StationPeoplePanel() {
         <Empty
           variant="compact"
           label="No approved person profiles"
-          description="Devices not tied to a person are under Station › Devices with access."
+          description="Devices not tied to a person are under Station › Your devices."
         />
       ) : (
         <ul className="profile-people-list">

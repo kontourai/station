@@ -172,7 +172,7 @@ export function PluginVisibilitySection() {
           <Empty
             variant="compact"
             label="Nothing here yet"
-            description="Connect a device to this Station and the person using it will appear here."
+            description="Add your phone to this Station and the person using it will appear here."
           />
         )}
 

@@ -13,7 +13,6 @@ import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
-import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   isManagedLock,
@@ -29,7 +28,7 @@ import {
  *
  * A Station that accepts only local connections (the desktop app) says so
  * whether or not the setting is on: nearby devices can find it only through
- * its one HTTPS app address, and otherwise Connect a device is the way in.
+ * its one HTTPS app address, and otherwise Add your phone is the way in.
  * Because that address is its tailnet name, its consent wording says the
  * setting may share it with the local network on any Wi-Fi the computer joins.
  *
@@ -152,18 +151,9 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
         </p>
       ) : localOnly ? (
         // Said On or Off: turning the setting on alone changes nothing here.
-        <>
-          <p className="station-devices__note" role="status">
-            {`${currentDeviceNoun().stationComputerStart} only accepts local connections, so nearby devices can’t reach it directly.`}
-          </p>
-          <Button
-            size="sm"
-            className="station-nearby__action"
-            onClick={() => openConnectionsModal({ mode: 'pair-host' })}
-          >
-            Connect a device
-          </Button>
-        </>
+        <p className="station-devices__note" role="status">
+          {`${currentDeviceNoun().stationComputerStart} only accepts local connections, so nearby devices can’t reach it directly.`}
+        </p>
       ) : pointedTo ? (
         <p className="station-devices__note" role="status">
           Nearby devices are pointed to {pointedTo} (they must be on your

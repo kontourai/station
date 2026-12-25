@@ -66,7 +66,7 @@ Host-issued `ui-bootstrap` browser sessions can create and cancel Device
 invitations, decide pending requests and manage paired Devices while their
 current grant retains `access:manage`. Because the credential was minted on this
 computer, it can also make the Station reachable on the tailnet
-([Connections](../../guides/connections.md#make-this-station-reachable-from-connect-a-device));
+([Connections](../../guides/connections.md#make-this-station-reachable-from-your-phone));
 no paired Device can, whatever its standing. Admission uses the private mint record
 and exact route leaves. On a personal Station the owner's own paired Devices that
 already hold a host shell get the same standing (owner-device standing,
@@ -85,7 +85,7 @@ operator may grant or remove `access:devices`. The machine-load leaf sits in the
 same family, but only the Station owner may change what a connected Station
 sees. [MachineLoadSharing](../../../src-server/services/peers/machine-load-sharing.ts)
 keeps that choice in its own file. The device registry refuses unknown
-keys, so a field there would lock out every device after a rollback. CLI and Devices with access UI use the
+keys, so a field there would lock out every device after a rollback. CLI and Your devices UI use the
 same authenticated principal. See the [CLI reference](../../reference/cli.md#environment)
 and [threat model](../../security/remote-access-threat-model.md).
 

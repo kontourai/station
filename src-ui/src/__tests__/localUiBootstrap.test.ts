@@ -82,6 +82,28 @@ describe('local UI bootstrap capability (station#2093)', () => {
     });
   });
 
+  test('keeps the reason when the Station has reached its device limit', async () => {
+    window.location.hash = `#station-ui-bootstrap=${TOKEN}`;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(
+            { error: 'unattributed_credential_quota_reached' },
+            { status: 409 },
+          ),
+        ),
+    );
+
+    await expect(
+      resolveLocalUiSession(window.location.origin),
+    ).resolves.toEqual({
+      kind: 'access-required',
+      notice: { kind: 'launcher-refused', status: 409, deviceLimit: true },
+    });
+  });
+
   test('a host restarting behind the UI proxy is the host being away, not a refused link (#2612)', async () => {
     window.location.hash = `#station-ui-bootstrap=${TOKEN}`;
     vi.stubGlobal(

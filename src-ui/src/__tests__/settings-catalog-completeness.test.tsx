@@ -1133,7 +1133,7 @@ describe('settings catalog completeness', () => {
     expect(
       screen.getByRole('link', { name: 'Open Customize' }).getAttribute('href'),
     ).toBe('/customize');
-    expect(facts.getByText('Devices with access')).toBeTruthy();
+    expect(facts.getByText('Your devices')).toBeTruthy();
     expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
     expect(
       device.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
@@ -1375,7 +1375,7 @@ describe('settings catalog completeness', () => {
         .closest('tr');
       expect(facts?.textContent).toContain('Default modeAuto');
       expect(facts?.textContent).toContain('shared.example.test');
-      expect(facts?.textContent).toContain('Devices with accessPaired phone');
+      expect(facts?.textContent).toContain('Your devicesPaired phone');
       expect(facts?.textContent).toContain('Tokens, 7 days123');
       expect(
         screen.getByRole('img', { name: '2026-12-10: 123 tokens' }),
@@ -2217,7 +2217,7 @@ describe('settings catalog completeness', () => {
 
   test('#2436: a full-access default this device may not set says why, not "retry"', async () => {
     const refusal =
-      'Full access was not applied. You asked for full access, but only this Station\'s operator can allow it, for device "Laptop CLI" (154d4e68). Ask the operator to add the approval:full-access scope to it: on the Station\'s host, run: station environment access scope 154d4e68 --add approval:full-access; or in the Station desktop app on its host, open Station › Devices with access → Laptop CLI → Change access → Skip approval prompts → Apply.';
+      'Full access was not applied. You asked for full access, but only this Station\'s operator can allow it, for device "Laptop CLI" (154d4e68). Ask the operator to add the approval:full-access scope to it: on the Station\'s host, run: station environment access scope 154d4e68 --add approval:full-access; or in the Station desktop app on its host, open Station › Your devices → Laptop CLI → Change → Skip approvals → Save.';
     updateConfig.mockRejectedValueOnce(
       Object.assign(new Error(refusal), {
         code: 'approval-full-access-not-granted',

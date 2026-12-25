@@ -1,6 +1,7 @@
 import {
   describeDeviceGrant,
   describeDeviceScope,
+  describeRequestedPowers,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
@@ -12,6 +13,7 @@ import {
   PAIRING_SCOPE_CODING_EXEC,
   PAIRING_SCOPE_DESCRIPTIONS,
   type PairingScope,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
@@ -39,7 +41,7 @@ function decisionError(error: unknown, action: 'approve' | 'deny'): string {
     if (error.status === 403)
       return action === 'approve'
         ? 'This device can’t approve access requests. Approve it from the Station’s own computer, or ask the operator.'
-        : 'This device can’t deny access requests. Deny it from the Station’s own computer, or ask the operator.';
+        : 'This device can’t turn down access requests. Do it on the Station’s own computer, or ask the operator.';
     if (error.status === 404 || error.status === 410)
       return 'That request has already expired or been removed.';
   }
@@ -165,7 +167,15 @@ export function PendingAccessRequests({
             ? null
             : describeDeviceScope(requestedScope) === 'Delegation'
               ? 'It could view this Station and start, continue and steer its chats and Agent work.'
-              : `Asks for ${askedFor(requestedScope)}.`;
+              : (describeRequestedPowers(
+                  requestedScope,
+                  request.unchosenScope ??
+                    unchosenApprovalScope({ scope: requestedScope }),
+                  {
+                    managesDevices: request.managesDevices,
+                    subject: 'If you approve, it',
+                  },
+                ) ?? `Asks for ${askedFor(requestedScope)}.`);
           return (
             <li
               key={requestId}
@@ -216,7 +226,9 @@ export function PendingAccessRequests({
                       publishInboxDecision(deny.mutateAsync(requestId), record);
                     }}
                   >
-                    Deny
+                    {delegation || request.requiresAccountBinding
+                      ? 'Deny'
+                      : 'Not mine'}
                   </Button>
                 ) : null}
                 {canApprove ? (

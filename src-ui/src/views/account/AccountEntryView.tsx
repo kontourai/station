@@ -4,6 +4,7 @@ import {
   getProjectInvitationPreview,
   runAccountOperation,
 } from '@kontourai/station-sdk/account-authentication';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   QueryClient,
   QueryClientProvider,
@@ -106,6 +107,24 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
       />
     </QueryClientProvider>
   );
+}
+
+/**
+ * A refused sign-in or a spent recovery link is about what the person entered,
+ * not about the connection, so it never says to reconnect or to wait. It does
+ * not say which of the two was wrong.
+ */
+function accountSubmitFailure(
+  cause: unknown,
+  mode: string,
+  login: string | undefined,
+): string | undefined {
+  const status = cause instanceof StationHttpError ? cause.status : undefined;
+  if (mode === 'sign-in' && status === 401)
+    return `That ${login === 'email-password' ? 'email address' : 'username'} and password don’t match an account here. Check both and try again.`;
+  if (mode === 'reset' && status === 400)
+    return 'The password wasn’t changed. This recovery link was used already or has run out, so ask for a new one.';
+  return undefined;
 }
 
 /** Account entry never mounts personal connections or persisted Project caches. */
@@ -374,7 +393,10 @@ export function AccountEntryView({
       }
       await client.resetQueries({ queryKey: ['account', apiBase, 'session'] });
     } catch (cause) {
-      setError(userFacingErrorMessage(cause));
+      setError(
+        accountSubmitFailure(cause, mode, login?.kind) ??
+          userFacingErrorMessage(cause),
+      );
     } finally {
       setPassword('');
       mutation.reset();

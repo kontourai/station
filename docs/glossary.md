@@ -21,11 +21,11 @@ running on a Station distinct.
 - **Device** — what you connect *from*. A phone, a laptop, a browser. Yours,
   transient, connected and removed. This is the pairing domain's established
   word: `deviceName`, `/api/pairing/devices`, `paired-devices.json`. People
-  read "Connect a device" and "Remove" for what the protocol, the API paths and
+  read "Add your phone" and "Remove" for what the protocol, the API paths and
   the CLI call pairing and revoking. A Device is named by its browser and
   system when it connects ("Windows · Chrome"), and its operator can rename it.
   A device is connected with a code, a scanned QR code, or an approved
-  access request, and is listed under Station › Devices with access (the
+  access request, and is listed under Station › Your devices (the
   desktop tray uses the same name). The device being connected either scans
   the QR code ("Scan a QR code": with the phone's Camera app, which opens the
   Station app, or with Station's own scanner) or types the code and the
@@ -41,7 +41,7 @@ running on a Station distinct.
 - **Allowed address** — a web address, other than the Station's own, whose
   Station pages may connect to it with a code. A device connected there uses
   only its own access, and voice isn't available there. Changed under
-  Station › Devices with access; adding one asks for a passkey.
+  Station › Your devices; adding one asks for a passkey.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.

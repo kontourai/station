@@ -1,11 +1,39 @@
 import {
   DEVICE_PAIRING_PROTOCOL_VERSION,
   type DevicePairingOffer,
+  type PairingScope,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import { encodeBase64Url } from '@kontourai/station-shared/base64url';
 
 const PAYLOAD_PREFIX = 'station-pairing:v1:';
+/** The same offer in the few characters a phone can read off a screen. */
+export const COMPACT_PAYLOAD_PREFIX = 'station-pairing:v2:';
+/** One letter per permission. A letter keeps its meaning for good. */
+const SCOPE_LETTERS: Record<PairingScope, string> = {
+  'orchestration:read': 'r',
+  'orchestration:operate': 'o',
+  'terminal:operate': 't',
+  'terminal:observe': 'w',
+  'access:manage': 'm',
+  'access:devices': 'd',
+  'inference:invoke': 'i',
+  'access:approve': 'a',
+  'relay:manage': 'l',
+  'consent:decide': 'c',
+  'home:transfer': 'h',
+  'home:control': 'n',
+  'telemetry:manage': 'y',
+  'engine:login': 'e',
+  'coding:exec': 'x',
+  'approval:full-access': 'f',
+};
+const SCOPE_BY_LETTER = new Map(
+  Object.entries(SCOPE_LETTERS).map(([scope, letter]) => [letter, scope]),
+);
+/** kind, scope, expiry, environment, offer, challenge, then the address. */
+const COMPACT_PAYLOAD =
+  /^(?<kind>[12])(?<letters>[a-z]+)\.(?<expiry>[0-9a-z]{1,11})\.(?<environment>[\w-]+)\.(?<offer>[\w-]+)\.(?<challenge>[\w-]+)\.(?<address>\S+)$/;
 const CANONICAL_SCANNED_PAIRING_OFFER_FIELDS = new Set([
   'kind',
   'protocolVersion',
@@ -55,6 +83,52 @@ export function encodeDevicePairingPayload(
   return `${PAYLOAD_PREFIX}${encodeBase64Url(bytes)}`;
 }
 
+/**
+ * The offer for a QR code: the fields without their names, once encoded. An
+ * offer it cannot hold exactly keeps the longer form, so nothing is lost.
+ */
+export function encodeCompactPairingPayload(
+  offer: DevicePairingOffer | ScannedPairingOffer,
+): string {
+  const full = encodeDevicePairingPayload(offer);
+  const letters = (parsePairingScope(offer.scope) ?? [])
+    .map((token) => SCOPE_LETTERS[token])
+    .join('');
+  const compact = `${COMPACT_PAYLOAD_PREFIX}${[
+    `${offer.kind === 'delegation' ? 2 : 1}${letters}`,
+    offer.expiresAt.toString(36),
+    offer.environmentId,
+    offer.offerId,
+    offer.challenge,
+    offer.endpoint.replace(/^https:\/\//, ''),
+  ].join('.')}`;
+  const read = readCompactPayload(compact);
+  return read && encodeDevicePairingPayload(read) === full ? compact : full;
+}
+
+function readCompactPayload(value: string): ScannedPairingOffer | null {
+  const parts = COMPACT_PAYLOAD.exec(
+    value.slice(COMPACT_PAYLOAD_PREFIX.length),
+  )?.groups;
+  if (!parts) return null;
+  const part = (name: string) => parts[name] ?? '';
+  const address = part('address');
+  return {
+    ...(part('kind') === '2' ? { kind: 'delegation' as const } : {}),
+    protocolVersion: DEVICE_PAIRING_PROTOCOL_VERSION,
+    environmentId: part('environment'),
+    offerId: part('offer'),
+    challenge: part('challenge'),
+    endpoint: /^https?:\/\//.test(address) ? address : `https://${address}`,
+    // An unknown letter leaves a gap, which no scope reader accepts.
+    scope: Array.from(
+      part('letters'),
+      (letter) => SCOPE_BY_LETTER.get(letter) ?? '',
+    ).join(' '),
+    expiresAt: Number.parseInt(part('expiry'), 36),
+  };
+}
+
 export function decodeDevicePairingPayload(
   value: string,
   options: {
@@ -63,11 +137,15 @@ export function decodeDevicePairingPayload(
     now?: number;
   } = {},
 ): ScannedPairingOffer | null {
-  if (!value.startsWith(PAYLOAD_PREFIX)) return null;
+  const compact = value.startsWith(COMPACT_PAYLOAD_PREFIX);
+  if (!compact && !value.startsWith(PAYLOAD_PREFIX)) return null;
   try {
-    const payload = JSON.parse(
-      decodeBase64Url(value.slice(PAYLOAD_PREFIX.length)),
-    ) as Partial<ScannedPairingOffer>;
+    const payload = (
+      compact
+        ? readCompactPayload(value)
+        : JSON.parse(decodeBase64Url(value.slice(PAYLOAD_PREFIX.length)))
+    ) as Partial<ScannedPairingOffer> | null;
+    if (!payload) return null;
     if (
       options.requireCanonicalOfferFields &&
       Object.keys(payload).some(

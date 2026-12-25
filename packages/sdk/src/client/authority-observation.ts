@@ -20,7 +20,7 @@ import {
   type AuthorityObservation,
   isAuthorityObservation,
 } from '@kontourai/station-contracts/authority-observation';
-import { envelopeError } from './api-error-message';
+import { envelopeError, StationHttpError } from './api-error-message';
 import { type ClientRequestOptions, getJson, readJsonBody } from './http';
 
 export type {
@@ -29,6 +29,31 @@ export type {
   AuthorityObservationPrincipal,
 } from '@kontourai/station-contracts/authority-observation';
 export { AUTHORITY_OBSERVATION_SCHEMA_VERSION };
+
+/**
+ * Whether a refusal says that the presented credential belonged to a device
+ * somebody removed. Only the holder of exactly that credential is told, and
+ * an older Station never says it.
+ */
+export function saysDeviceWasRemoved(body: unknown): boolean {
+  const error =
+    body && typeof body === 'object'
+      ? (body as { error?: unknown }).error
+      : undefined;
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    (error as { reason?: unknown }).reason === 'device_removed'
+  );
+}
+
+/** The 401 for a credential whose device was removed. */
+export class DeviceRemovedError extends StationHttpError {
+  constructor(message: string) {
+    super(401, message, { code: 'authentication_required' });
+    this.name = 'DeviceRemovedError';
+  }
+}
 
 export async function getAuthorityObservation(
   apiBase: string,
@@ -43,9 +68,10 @@ export async function getAuthorityObservation(
       response.status === 401
         ? 'This Station did not accept the presented credential.'
         : `This Station refused the authority observation (HTTP ${response.status}).`;
-    throw envelopeError(response, await readJsonBody(response), message, {
-      message,
-    });
+    const body = await readJsonBody(response);
+    if (response.status === 401 && saysDeviceWasRemoved(body))
+      throw new DeviceRemovedError(message);
+    throw envelopeError(response, body, message, { message });
   }
   const parsed: unknown = await response.json();
   if (!isAuthorityObservation(parsed)) {

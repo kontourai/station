@@ -100,6 +100,11 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.pairing-field-error {
+  margin: 0;
+  color: var(--k-negative, #e66);
+  font-size: var(--k-text-sm, 0.85rem);
+}
 .pairing-error strong {
   color: var(--status-error, #e66);
 }
@@ -232,6 +237,9 @@
   grid-area: routes;
   min-width: 0;
 }
+.pairing-quick__more-body > .pairing-quick__routes {
+  grid-area: auto;
+}
 .pairing-quick__code {
   grid-area: code;
   display: grid;
@@ -241,6 +249,12 @@
   border: 1px solid var(--border-primary, #333);
   border-radius: var(--radius-md, 10px);
   background: var(--bg-secondary, rgba(255, 255, 255, 0.02));
+}
+/* With a code on screen the code itself is the frame. */
+.pairing-quick__code--open {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .pairing-quick__more,
 .pairing-quick__other {
@@ -304,6 +318,10 @@
   gap: 8px;
   justify-content: center;
 }
+/* Opened, its fields end where everything above them ends. */
+.pairing-quick__more[open] {
+  justify-self: stretch;
+}
 .pairing-quick__more > summary {
   cursor: pointer;
   font-size: 0.85rem;
@@ -313,7 +331,6 @@
   display: grid;
   gap: 10px;
   padding-top: 10px;
-  max-width: 420px;
 }
 .pairing-quick__more-body .pairing-quick__hint,
 .pairing-quick__more-body .pairing-quick__actions {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -57,8 +58,14 @@ function admin(request = vi.fn(async () => respond(201))) {
   };
 }
 
+/** The list is folded to its heading until it is opened. */
+function openList() {
+  fireEvent.click(screen.getByRole('button', { name: 'Allowed addresses' }));
+}
+
 function renderAddresses(channel = admin()) {
   render(<AllowedAddresses stationName="Studio Mac" admin={channel} />);
+  openList();
   return channel;
 }
 
@@ -72,6 +79,25 @@ beforeEach(() => {
 });
 
 describe('Allowed addresses', () => {
+  it('stays folded to its heading until it is opened, or linked to', () => {
+    render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
+    expect(
+      screen.getByRole('region', { name: /Allowed addresses/ }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Add an address')).toBeNull();
+    openList();
+    expect(screen.getByLabelText('Add an address')).toBeTruthy();
+    cleanup();
+
+    window.history.replaceState(null, '', '#allowed-addresses');
+    try {
+      render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
+      expect(screen.getByLabelText('Add an address')).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  });
+
   it('lists each address with where it came from, and only an added one can be removed', () => {
     renderAddresses();
     expect(
@@ -200,6 +226,7 @@ describe('Allowed addresses', () => {
     const { unmount } = render(
       <AllowedAddresses stationName="Studio Mac" admin={admin()} />,
     );
+    openList();
     expect(
       screen.getByRole('status', { name: 'Loading addresses' }),
     ).toBeTruthy();
@@ -207,6 +234,7 @@ describe('Allowed addresses', () => {
     state.query.isPending = false;
     state.query.isError = true;
     render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
+    openList();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.query.refetch).toHaveBeenCalled();
     expect(screen.getByText("Couldn't load allowed addresses")).toBeTruthy();
@@ -343,6 +371,7 @@ describe('Allowed addresses', () => {
       state.query.isError = true;
       state.query.error = new TypeError('Failed to fetch');
       render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
+      openList();
       expect(screen.getByText("Couldn't load allowed addresses")).toBeTruthy();
       expect(screen.queryByText(/Manage device access/)).toBeNull();
       expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();

@@ -11104,6 +11104,10 @@ for a device tied to no person. See the
 [threat model](../security/remote-access-threat-model.md#scope-model)
 for what each group allows.
 
+The list's `ownerDeviceStanding` says whether this Station lets the owner's own
+devices manage devices at all, and `ownerStanding` on each live device whether
+that device may now. Both only describe; neither authorizes anything.
+
 Each device in that list also carries `viewerCanRename`: whether the reader of
 the list could rename that device through `POST /api/pairing/devices/:deviceId/name`,
 by the route's own rules. The operator and an operator passkey session may name
@@ -11228,7 +11232,7 @@ because a page there is refused as `Origin`. This is configuration evidence,
 not phone reachability or approval; it does not enumerate other tailnet nodes,
 use allowed origins as mapping evidence or change Tailscale settings. The web
 app now reads it only to learn whether this device may invite another
-(`useThisDeviceAccess`); **Connect a device** takes its addresses from the
+(`useThisDeviceAccess`); **Add your phone** takes its addresses from the
 routes below, and opens a code for request-time approval on the first
 one.
 
@@ -11243,7 +11247,7 @@ revoked caller is `401`; plain HTTP, a loopback or unspecified host
 (`localhost`, 127/8, `::1`, `0.0.0.0`, `::` and their IPv4-mapped forms, the
 same `isLoopbackOrUnspecifiedHost` rule the panel applies), embedded
 credentials or a non-URL is `400`; more than four checks at once is `429`. A host without it
-answers `404`, and **Connect a device** then creates the code unchecked
+answers `404`, and **Add your phone** then creates the code unchecked
 ([Connections](../guides/connections.md#check-a-typed-address),
 [contract](../../packages/contracts/src/station-routes.ts)). A pairing code carries a secret and the phone's decoder accepts only
 HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered.
@@ -11264,7 +11268,7 @@ saved Station and still checks each against the public handshake before use
 Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
 stays available while it is off), three pairing leaves explain and fix a
 missing HTTPS route
-([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device),
+([Connections](../guides/connections.md#make-this-station-reachable-from-your-phone),
 [service](../../src-server/services/connections/tailscale-serve-exposure.ts)).
 They carry the authority of creating an invitation: the operator credential, or
 a current credential held on this computer (the desktop local grant or a
@@ -11295,7 +11299,7 @@ a current credential held on this computer (the desktop local grant or a
 
 
 `POST /api/pairing/offers` accepts `endpoint`, optional `scope`, and optional
-`approval: "on-create" | "on-request"`. **Connect a device** sends
+`approval: "on-create" | "on-request"`. **Add your phone** sends
 `on-request`, including for a newly published tailnet address. Its recipient
 shows the matching number for the approver to type. The host CLI can send
 `on-create` to approve the selected access at creation. Its first recipient can
@@ -11409,8 +11413,10 @@ Station that predates the field omits it.
 
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
-(not a delegation, relay or account binding). Omitted, it keeps everything
-requested. Keeping `coding:exec` or `approval:full-access` needs the operator
+(not a delegation, relay or account binding). Omitted, it keeps the request
+without `coding:exec` and `approval:full-access`, unless the operator put them
+in the pairing code; a request for only those two is then 400
+`invalid_request`. Keeping `coding:exec` or `approval:full-access` needs the operator
 credential, a qualifying local-grant credential, that host-issued browser
 session, a Device with owner-device standing, or an operator passkey session
 followed by per-action review; an `access:approve` Device or
@@ -11423,7 +11429,12 @@ and the scope in one of two fields: `requestedScope` for an ordinary device
 request, which a client may let the approver trim, and `delegationScope` for a
 delegation, which is approved as asked and only described. A delegation never
 carries `requestedScope`, so a client built before `delegationScope` offers no
-list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
+list to edit that `confirm` would refuse. `managesDevices: true` beside
+`requestedScope` says this Station lets the owner's own devices add or remove
+devices, so an approver can be told that a device that may work and open a
+terminal here will too. `unchosenScope` beside it is what an approval that
+names no scope grants: the request without the elevated permissions, unless the
+operator put them in the pairing code. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
 the two calls that reader could make with these routes' own caller and kind
 rules: a host-issued browser or owner device is refused a delegation in both
 directions, and a device holding only `access:approve` is refused a request

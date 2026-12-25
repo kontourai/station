@@ -52,7 +52,7 @@ export function PairingSection() {
       <PageRow
         {...settingsRow('station-page')}
         label="Station"
-        description="Devices with access, people and other Stations are on the Station page."
+        description="Your devices, people and other Stations are on the Station page."
         control={
           <InlineLink to={STATION_PATH} className="tap-target">
             Open the Station page
@@ -65,13 +65,13 @@ export function PairingSection() {
           id="lan-discovery"
           data-catalog-id="lan-discovery"
           label="Let nearby devices find this Station"
-          description="On the Station page, under Devices with access."
+          description="On the Station page, under Your devices."
           control={
             <InlineLink
               to={stationSectionPath('devices')}
               className="tap-target"
             >
-              Open Devices with access
+              Open Your devices
             </InlineLink>
           }
         />

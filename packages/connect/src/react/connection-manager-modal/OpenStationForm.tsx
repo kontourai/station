@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { currentDeviceNoun } from '../../core/currentDevice';
+import { accessRequestNeedsOwnAddress } from '../../core/devicePairing';
 import { normalizeHostInput } from '../../core/hostInput';
 import {
   HttpConnectionConsent,
@@ -33,6 +34,8 @@ interface OpenStationFormProps {
    * is absent, not disabled, where it is not offered.
    */
   peerSetup?: { controllerName: string };
+  /** The packaged app may ask any Station; a browser page only its own. */
+  packagedApp?: boolean;
   /** Only the first choice: today's add-and-request flow. */
   onRequestAccess: () => void;
   /** The second choice, alone or with the first: hand over to the dialog. */
@@ -44,6 +47,7 @@ interface OpenStationFormProps {
 
 /** The host a typed address names, or `undefined` while it names none. */
 function hostOf(address: string): string | undefined {
+  if (!addressIsValid(address)) return undefined;
   try {
     return new URL(normalizeHostInput(address)).hostname || undefined;
   } catch {
@@ -53,7 +57,8 @@ function hostOf(address: string): string | undefined {
 
 function addressIsValid(address: string): boolean {
   const trimmed = address.trim();
-  if (!trimmed) return false;
+  // Chromium accepts a space in a host by escaping it, which names nothing.
+  if (!trimmed || /\s/u.test(trimmed)) return false;
   try {
     const url = new URL(normalizeHostInput(trimmed));
     return url.protocol === 'http:' || url.protocol === 'https:';
@@ -81,6 +86,7 @@ export function OpenStationForm({
   onDeviceSelectedChange,
   onPeerSelectedChange,
   peerSetup,
+  packagedApp = false,
   onRequestAccess,
   onSetUp,
   onEnterCode,
@@ -95,8 +101,17 @@ export function OpenStationForm({
   const chosen = deviceSelected || (peerSetup !== undefined && peerSelected);
   const valid = addressIsValid(url);
   const disabled = !valid || !chosen || checking || !httpConsent.allowed;
+  // A Station takes a browser's request only from its own address, so asking
+  // from here could never work: the way in is that address, or a code.
+  const ownAddress =
+    valid && deviceSelected && !(peerSetup !== undefined && peerSelected)
+      ? new URL(normalizeHostInput(url.trim())).origin
+      : undefined;
+  const askThere =
+    ownAddress !== undefined &&
+    accessRequestNeedsOwnAddress(ownAddress, packagedApp);
   const submit = () => {
-    if (disabled) return;
+    if (disabled || askThere) return;
     if (peerSetup !== undefined && peerSelected)
       onSetUp({
         address: url.trim(),
@@ -155,8 +170,14 @@ export function OpenStationForm({
               Use {called} from this device
             </span>
             <span className="station-connect-choice__detail">
-              Saves it here. {calledAtStart} approves {currentDeviceNoun().noun}{' '}
-              first.
+              {askThere ? (
+                'You ask for access on its own page. A code works from here.'
+              ) : (
+                <>
+                  Saves it here. {calledAtStart} approves{' '}
+                  {currentDeviceNoun().noun} first.
+                </>
+              )}
             </span>
           </span>
         </label>
@@ -180,14 +201,25 @@ export function OpenStationForm({
         ) : null}
       </fieldset>
       <div className="station-connect-btn-row">
-        <button
-          type="button"
-          onClick={submit}
-          disabled={disabled}
-          className="station-connect-btn station-connect-btn--primary"
-        >
-          {checking ? 'Checking…' : 'Request access'}
-        </button>
+        {askThere ? (
+          <a
+            href={ownAddress}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            Open that address
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={disabled}
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            {checking ? 'Checking…' : 'Request access'}
+          </button>
+        )}
       </div>
       <p className="station-connect-open__steps">
         Or connect with a code:{' '}

@@ -213,7 +213,7 @@ function StationView({ page }: { page: 'usage' | 'access' }) {
       )}
       {current === 'Devices' && (
         <section className="profile-card">
-          <h2>Devices with access</h2>
+          <h2>Your devices</h2>
           <p>
             Review connected devices, change permissions or revoke access on{' '}
             {station?.name}.

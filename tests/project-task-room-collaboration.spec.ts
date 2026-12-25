@@ -1096,12 +1096,10 @@ test.describe
           .fill('Revocation check.');
         await owner.getByRole('button', { name: 'Send to task room' }).click();
         await expect(
-          peer
-            .getByRole('status')
-            .filter({ hasText: /^Request access to reconnect to / }),
+          peer.getByRole('status').filter({ hasText: /^It was removed from / }),
         ).toBeVisible();
         await expect(
-          peer.getByRole('button', { name: 'Review Station', exact: true }),
+          peer.getByRole('button', { name: 'Connect again', exact: true }),
         ).toBeVisible();
         await expect(peerEditor).toHaveCount(0);
         await expect(peerComposer).toHaveCount(0);

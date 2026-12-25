@@ -183,7 +183,7 @@ test('Manage Station opens the Station page and hands focus back to a surviving 
   }
 });
 
-test('Connect a device opens the existing host invitation flow directly from the Station menu', async () => {
+test('Add your phone opens the existing host invitation flow directly from the Station menu', async () => {
   const opened = vi.fn((event: Event) => ({
     focus: document.activeElement,
     detail: event instanceof CustomEvent ? event.detail : undefined,
@@ -195,7 +195,7 @@ test('Connect a device opens the existing host invitation flow directly from the
     trigger.focus();
     fireEvent.click(trigger);
     const pair = await screen.findByRole('menuitem', {
-      name: 'Connect a device',
+      name: 'Add your phone',
     });
     pair.focus();
     fireEvent.click(pair);
@@ -212,14 +212,14 @@ test('Connect a device opens the existing host invitation flow directly from the
   }
 });
 
-test('the header menu leaves out Connect a device when the Station refuses this browser', async () => {
+test('the header menu leaves out Add your phone when the Station refuses this browser', async () => {
   canInvite = false;
   try {
     renderHeader();
     fireEvent.click(screen.getByRole('button', { name: /Station menu$/ }));
     await screen.findByRole('menuitem', { name: 'Manage Station' });
     expect(
-      screen.queryByRole('menuitem', { name: 'Connect a device' }),
+      screen.queryByRole('menuitem', { name: 'Add your phone' }),
     ).toBeNull();
   } finally {
     canInvite = true;

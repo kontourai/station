@@ -64,7 +64,7 @@ describe('Settings device pairing', () => {
     expect(within(row).getByText('Station')).toBeTruthy();
     expect(
       within(row).getByText(
-        'Devices with access, people and other Stations are on the Station page.',
+        'Your devices, people and other Stations are on the Station page.',
       ),
     ).toBeTruthy();
     const link = within(row).getByRole('link', {
@@ -119,7 +119,7 @@ describe('Settings device pairing', () => {
     ).toBeTruthy();
     expect(
       within(row)
-        .getByRole('link', { name: 'Open Devices with access' })
+        .getByRole('link', { name: 'Open Your devices' })
         .getAttribute('href'),
     ).toBe('/station/devices');
     expect(within(row).queryByRole('switch')).toBeNull();

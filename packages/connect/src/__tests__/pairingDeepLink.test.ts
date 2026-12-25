@@ -1,6 +1,8 @@
+import { PAIRING_SCOPES } from '@kontourai/station-contracts/environment-security';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
 } from '../core/devicePairing';
 import {
@@ -260,9 +262,9 @@ describe('readPairingCode: one reader for every code a Station shows', () => {
   test.each([
     [
       'a newer link version',
-      `station-stable://pair?linkVersion=2&clientChannel=stable&payload=${encodeURIComponent(payload)}`,
+      'station-stable://pair?linkVersion=3&other=anything',
     ],
-    ['a newer payload version', 'station-pairing:v2:anything'],
+    ['a newer payload version', 'station-pairing:v3:anything'],
   ])('names %s as needing a newer app', (_label, value) => {
     expect(readPairingCode(value)).toEqual(NEWER_APP);
   });
@@ -275,5 +277,80 @@ describe('readPairingCode: one reader for every code a Station shows', () => {
     '',
   ])('does not claim %j is a Station code', (value) => {
     expect(readPairingCode(value)).toEqual({ status: 'unrecognized' });
+  });
+});
+
+describe('the compact form a QR code holds', () => {
+  const offer = {
+    protocolVersion: 1 as const,
+    environmentId: '45013d2b-4440-4068-9ab2-42c25cdd912a',
+    offerId: 'RNHU2cAVQ01R584JPYU3Y4NT_WhB2hPG',
+    challenge: 'DoPXbQWLnoGpIxKNB4H_cKsP1i-9i-_j0Zh2JItPDn9',
+    endpoint: 'https://studio.example.ts.net',
+    scope: 'orchestration:read orchestration:operate terminal:operate',
+    expiresAt: Date.now() + 60_000,
+  };
+
+  test.each([
+    ['an ordinary offer', offer],
+    ['a port and a path', { ...offer, endpoint: 'https://a.test:8443/x.y/' }],
+    ['this computer', { ...offer, endpoint: 'http://localhost:3141' }],
+    ['another Station', { ...offer, kind: 'delegation' as const }],
+    ['every permission', { ...offer, scope: PAIRING_SCOPES.join(' ') }],
+  ])('holds %s exactly', (_label, value) => {
+    const compact = encodeCompactPairingPayload(value);
+    expect(compact).toMatch(/^station-pairing:v2:/);
+    expect(decodeDevicePairingPayload(compact)).toEqual(value);
+    for (const clientChannel of ['stable', 'nightly'] as const) {
+      const link = encodePairingDeepLink({ payload: compact, clientChannel });
+      expect(readPairingCode(link)).toEqual({ status: 'ok', payload: compact });
+      expect(parsePairingDeepLink(link, { clientChannel })).toEqual({
+        status: 'ok',
+        payload: compact,
+      });
+      // Its scheme names the app, so another app still refuses it.
+      expect(
+        parsePairingDeepLink(link, {
+          clientChannel: clientChannel === 'stable' ? 'nightly' : 'stable',
+        }).status,
+      ).toBe('error');
+    }
+  });
+
+  test('keeps the long form for an offer it cannot hold exactly', () => {
+    const odd = { ...offer, environmentId: 'has.a.dot and a space' };
+    expect(encodeCompactPairingPayload(odd)).toBe(
+      encodeDevicePairingPayload(odd),
+    );
+  });
+
+  test.each([
+    ['an unknown permission', (code: string) => code.replace('v2:1', 'v2:1z')],
+    ['no permission', (code: string) => code.replace('v2:1rot.', 'v2:1.')],
+    [
+      'an unencrypted address',
+      (code: string) => code.replace('studio.', 'http://studio.'),
+    ],
+    ['a missing part', (code: string) => code.replace(offer.offerId, '')],
+  ])('refuses %s', (_label, damage) => {
+    const good = encodeCompactPairingPayload(offer);
+    const bad = damage(good);
+    expect(bad).not.toBe(good);
+    expect(decodeDevicePairingPayload(bad)).toBeNull();
+  });
+
+  test('says that an expired one expired', () => {
+    const payload = encodeCompactPairingPayload({
+      ...offer,
+      expiresAt: Date.now() - 1,
+    });
+    expect(
+      readPairingCode(
+        encodePairingDeepLink({ payload, clientChannel: 'stable' }),
+      ),
+    ).toEqual({
+      status: 'unusable',
+      message: 'This pairing code expired. Make a new one on the Station.',
+    });
   });
 });

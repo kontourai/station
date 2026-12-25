@@ -172,17 +172,17 @@ test.describe('Mobile surface sweep', () => {
   }) => {
     await page.goto('/station');
     await expect(
-      page.getByRole('link', { name: /^Devices with access\b/ }),
+      page.getByRole('link', { name: /^Your devices\b/ }),
     ).toBeVisible({ timeout: 30_000 });
     await assertPhoneLayout(page, '/station');
     await page
-      .getByRole('link', { name: /^Devices with access\b/ })
+      .getByRole('link', { name: /^Your devices\b/ })
       .first()
       .tap();
     await expect(page).toHaveURL((url) => url.pathname === '/station/devices');
     await expect(
       page.getByRole('heading', {
-        name: 'Devices with access',
+        name: 'Your devices',
         level: 1,
         exact: true,
       }),
@@ -191,12 +191,11 @@ test.describe('Mobile surface sweep', () => {
     // Removing a device asks first, in the shared bottom sheet rather than a
     // dialog floating mid-screen. Nothing is confirmed: the sheet is cancelled.
     await page
-      .getByRole('button', { name: /^Change access for / })
+      .getByRole('button', { name: /^More for / })
       .first()
       .tap();
     await page
-      .locator('.station-access-editor__actions')
-      .getByRole('button', { name: /^Remove / })
+      .getByRole('menuitem', { name: /^(Remove|Sign out this device)$/ })
       .tap();
     const removal = page.getByRole('alertdialog');
     await expect(removal).toBeVisible();

@@ -92,7 +92,7 @@ needs approval, review it on the Task’s **Overview** or in **Inbox**. Return t
 ### 6. Answer from your phone
 
 Open the Station menu (the Station name at the top of the computer’s window)
-and choose **Connect a device**. It shows a QR code, the app it opens (for
+and choose **Add your phone**. It shows a QR code, the app it opens (for
 example **Opens Station Nightly**), and a pairing code. Scan the QR code with
 the phone’s Camera app: the Station app opens and asks you to confirm. Without
 the app, open the address shown under the code in the phone’s browser and type
@@ -257,13 +257,13 @@ replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
 2. Open the Station menu (the Station name at the top of the computer’s
-   window) and choose **Connect a device**. Station opens straight to a QR
+   window) and choose **Add your phone**. Station opens straight to a QR
    code and a pairing code on a reachable HTTPS address, and lists any other
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
    Station, start on Station Nightly. **Station menu → Manage Station →
-   Devices with access → Connect** opens the same screen.
+   Your devices → Connect** opens the same screen.
    Any of your own paired devices with full access can do this. If your
    organization's policy allows only this computer to connect, these are
    turned off and say so.
@@ -273,23 +273,23 @@ replies, continue chats, and review work. Start on your computer:
    code**: type the code and the Station address shown under the QR code.
    Station's own scanner (**Scan a QR code**) and **Find nearby Stations** are
    below it. Keep the computer running.
-4. The phone says what it may do on the Station. It is listed under **Devices
-   with access** on the computer (and in the desktop tray), where **Remove**
+4. The phone says what it may do on the Station. It is listed under **Your
+   devices** on the computer (and in the desktop tray), where **Remove**
    ends its access.
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
 configured. Both devices still need access to that address. With the
-**Reachable from Connect a device** preview on (**Settings → Advanced →
+**Reachable from your phone** preview on (**Settings → Advanced →
 Feature previews**), a computer without such an address says why instead of
 asking you to type one. When Tailscale is installed and signed in on the
 computer and the phone, choose **Make reachable on my tailnet**: Station shares
 itself on your tailnet on a free HTTPS port, checks the address, and shows the
 code. **More options → Stop sharing on my tailnet** undoes it. See
-[Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-connect-a-device).
+[Connections](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#make-this-station-reachable-from-your-phone).
 
 For local network access, turn on **Let nearby devices find this Station** on
-the computer (the Station page, under **Devices with access**), then choose
+the computer (the Station page, under **Your devices**), then choose
 **Find nearby Stations** on the native phone
 app (on the welcome screen it is under **More ways to connect**). Discovery is
 off by default and shows names and local addresses without
@@ -333,9 +333,9 @@ or choose **No code? Ask for access** to ask someone at the computer to approve
 this browser.
 
 A browser opened with the computer's one-time sign-in link can create
-invitations and manage the devices with access. Choose Read-only, Standard or
-Full device access under **More options** before creating the invitation. When
-the phone requests access, review the device and type the six digits shown on
+invitations and manage your devices. The code gives normal access. Choose
+**Change** under it to let the phone only look, or to also let it run commands
+directly or skip approvals. When the phone requests access, review the device and type the six digits shown on
 the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
 Removing a device ends access it already received.

@@ -85,7 +85,7 @@ describe('AddMachineModal', () => {
   test('asks the goal first, offering all three mechanisms', () => {
     render(<AddMachineModal isOpen onClose={vi.fn()} />);
     expect(screen.getByText('What do you want to do?')).toBeTruthy();
-    expect(screen.getByText('Connect a device')).toBeTruthy();
+    expect(screen.getByText('Add your phone')).toBeTruthy();
     expect(screen.getByText('Connect a Station')).toBeTruthy();
     expect(
       screen.getByText('Run work on another computer over SSH'),
@@ -104,7 +104,7 @@ describe('AddMachineModal', () => {
     );
     const onClose = vi.fn();
     render(<AddMachineModal isOpen onClose={onClose} />);
-    fireEvent.click(screen.getByText('Connect a device'));
+    fireEvent.click(screen.getByText('Add your phone'));
     expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
     // The chooser hands off and asks its owner to close (in production the
     // owner flips `isOpen`; here `onClose` is a stub, so the chooser itself
@@ -124,7 +124,7 @@ describe('AddMachineModal', () => {
     };
     try {
       render(<AddMachineModal isOpen onClose={vi.fn()} />);
-      const title = screen.getByText('Connect a device');
+      const title = screen.getByText('Add your phone');
       expect(title.closest('button')).toBeNull();
       const card = title.closest('[aria-disabled="true"]') as HTMLElement;
       expect(card.textContent).toContain(

@@ -28,15 +28,12 @@
  * QRDisplay/QRScanner produce and consume in production. No new
  * dependency, runs on every platform and in CI.
  *
- * Error-correction level is the one QR option this file does not import
- * from a shared constant: neither `QRDisplay`'s `QRCode.toCanvas` call nor
- * this file's `QRCode.create` call passes `errorCorrectionLevel`, so both
- * get the SAME `qrcode` package default rather than two copies of a chosen
- * value that could drift independently. `QRDisplay.test.tsx` pins that
- * `QRDisplay` passes none.
+ * The error-correction level comes from the same shared options.
  */
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
+import { encodeCompactPairingPayload } from '../core/devicePairing';
+import { encodePairingDeepLink } from '../core/pairingDeepLink';
 import { rasterizeQr } from './qr-raster.test-fixtures';
 
 function encodeAndDecode(url: string, targetWidth = 256, margin?: number) {
@@ -69,4 +66,69 @@ describe('QR encode → decode round-trip', () => {
     const result = encodeAndDecode(TEST_URL, 120, 1);
     expect(result?.data).toBe(TEST_URL);
   });
+
+  it('reads a pairing code photographed from afar and slightly blurred', () => {
+    const link = encodePairingDeepLink({
+      payload: encodeCompactPairingPayload({
+        protocolVersion: 1,
+        environmentId: '45013d2b-4440-4068-9ab2-42c25cdd912a',
+        offerId: 'RNHU2cAVQ01R584JPYU3Y4NT_WhB2hPG',
+        challenge: 'DoPXbQWLnoGpIxKNB4H_cKsP1i-9i-_j0Zh2JItPDn9',
+        endpoint: 'https://a-long-computer-name.tail12345.ts.net:8443',
+        scope: 'orchestration:read orchestration:operate terminal:operate',
+        expiresAt: Date.now() + 5 * 60_000,
+      }),
+      clientChannel: 'nightly',
+    });
+    const seen = blur(halve(rasterizeQr(link, { targetWidth: 240 })));
+    expect(jsQR(seen.data, seen.width, seen.height)?.data).toBe(link);
+  });
 });
+
+type Picture = { data: Uint8ClampedArray; width: number; height: number };
+
+function repaint(
+  source: Picture,
+  width: number,
+  height: number,
+  grey: (at: (x: number, y: number) => number, x: number, y: number) => number,
+): Picture {
+  const at = (x: number, y: number) =>
+    source.data[
+      (Math.min(source.height - 1, Math.max(0, y)) * source.width +
+        Math.min(source.width - 1, Math.max(0, x))) *
+        4
+    ]!;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      data.fill(grey(at, x, y), (y * width + x) * 4, (y * width + x) * 4 + 3);
+  return { data, width, height };
+}
+
+const halve = (picture: Picture) =>
+  repaint(
+    picture,
+    picture.width >> 1,
+    picture.height >> 1,
+    (at, x, y) =>
+      (at(2 * x, 2 * y) +
+        at(2 * x + 1, 2 * y) +
+        at(2 * x, 2 * y + 1) +
+        at(2 * x + 1, 2 * y + 1)) /
+      4,
+  );
+
+const blur = (picture: Picture) =>
+  repaint(
+    picture,
+    picture.width,
+    picture.height,
+    (at, x, y) =>
+      (4 * at(x, y) +
+        at(x - 1, y) +
+        at(x + 1, y) +
+        at(x, y - 1) +
+        at(x, y + 1)) /
+      8,
+  );

@@ -283,9 +283,9 @@ You can use the packaged CLI without installing Desktop.
 | --- | --- |
 | Service status | Check the installed service, including recovery after a failed update. |
 | Manage in browser | Open [the Station page](#open) on the host with a one-time sign-in. |
-| Connect a device | Choose an existing HTTPS address, private Tailscale Serve publication or this computer only. Scan the QR code on the joining device. Keep the invitation private. |
+| Add your phone | Choose an existing HTTPS address, private Tailscale Serve publication or this computer only. Scan the QR code on the joining device. Keep the invitation private. |
 | Review access requests | Select the request and enter the number shown on the joining device to approve, or deny access. |
-| Devices with access | Inspect a device's scopes. Revoking access requires confirmation and the device must pair again to return. |
+| Your devices | Inspect a device's scopes. Revoking access requires confirmation and the device must pair again to return. |
 | Server updates | Check the installation and release. For a supported launcher service, confirm the download, then reopen this menu to schedule a restart on the staged version when agent turns finish. |
 | Start or stop | Control the installed service. Stopping disconnects devices and asks for confirmation. |
 
@@ -705,7 +705,7 @@ other tabs for the same site. To keep the current selection, close the tab
 without switching. If an API override points elsewhere, local controls stay
 closed. Run `station service` on the host instead.
 
-On the overview, choose **Connect a device** or **Server updates**. Keep any
+On the overview, choose **Add your phone** or **Server updates**. Keep any
 printed sign-in link private. Use a pairing invitation for another device.
 
 `--print` prints the one-time sign-in link instead of launching a browser, for a
@@ -1202,7 +1202,7 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 #### Local conversation server
 
 Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
-Open **Station → Devices with access → Use Station in another app (MCP)**.
+Open **Station → Your devices → Use Station in another app (MCP)**.
 The setup panel uses the connected loopback or HTTPS address
 and generates stdio arguments or a JSON configuration. Give each app its own
 connection name. The app must be able to launch a Station CLI with this preview.
@@ -3913,7 +3913,8 @@ station environment peers remove <environment-id>
   when either stops), verifies the loopback listener's identity and
   proof before sending the operator credential, then creates the existing
   device-pairing offer and prints its expiry, short manual pairing code, plaintext
-  `station-pairing:v1:` payload, and terminal QR. `--client-channel` selects the
+  `station-pairing:v1:` payload, and terminal QR, which holds the same offer in
+  fewer characters. `--client-channel` selects the
   Stable (default) or Nightly app link independently of the host channel. Beta
   and other unsupported client channels are refused before local identity or
   network work, including with `--payload-only`, which prints only the raw offer.
@@ -3938,14 +3939,14 @@ station environment peers remove <environment-id>
   Tailscale offer, the CLI probes the verified local host with the published
   Origin. Station accepts its own Serve address by itself when that address
   serves only this Station and Funnel is off; if it still refuses, the CLI
-  names the address to add under **Station › Devices with access › Allowed
+  names the address to add under **Station › Your devices › Allowed
   addresses**. It does not change that list or remove the Serve mapping
   automatically. An explicit
   remote `--advertise-url` is described as operator-managed reachability rather
   than loopback; test it from the joining Device. Offer expiry
   never changes Serve and Station never enables Funnel. The printed QR and
   link grant **Standard** (`orchestration:read orchestration:operate
-  terminal:operate`), the same grant the **Devices with access** panel offers.
+  terminal:operate`), the same grant the **Your devices** panel offers.
   Preapproved invitations cannot carry protected management or consent scopes
   such as `relay:manage`, `access:approve` or `consent:decide`; those permissions
   need their separate operator promotion. Running commands and full Device
@@ -3972,7 +3973,7 @@ station environment peers remove <environment-id>
   carries an explicit `--api-base` of that address, so a host whose saved
   default is another Station cannot answer it; for any other origin (a proxied
   https address whose port is not the Station's own) it names no port, and
-  the host's Notifications or Station › Devices with access approve it too.
+  the host's Notifications or Station › Your devices approve it too.
   While waiting, a host that answers `429 rate_limited` is
   not a refusal: the CLI waits as long as the host's `Retry-After` says, or
   backs off (4 s, 8 s, 16 s, then 30 s) when it sent none, says when it will
@@ -3990,7 +3991,10 @@ station environment peers remove <environment-id>
   each request asks for (`asksFor`), and `approve` names it before confirming.
   `approve --scope=<scope,…>` keeps only those of the requested scopes; it can
   only narrow the request, and cannot be combined with `--bind-account`.
-  Without `--scope`, the device gets what it asked for.
+  Without `--scope`, the device gets what it asked for without **Run commands**
+  and **Skip approval prompts**, and the command says what it left out. A
+  permission the operator put in a pairing code stays. A request for only those
+  two needs `--scope`.
 - `access devices`/`scope` manage what each paired device may do. A local
   operator uses the proved host channel; a saved paired Station uses its own
   device credential, including at a loopback endpoint. Remote administration

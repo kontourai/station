@@ -29,7 +29,10 @@ import {
   registryRequestInstance,
   toolRequestInstance,
 } from '@kontourai/station-contracts/attention-request-instance';
-import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
+import {
+  type DevicePairingRequest,
+  unchosenApprovalScope,
+} from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
@@ -268,6 +271,7 @@ export class AttentionProjectionService {
      */
     private readonly resolvePairingRequests?: () => {
       listRequests(): DevicePairingRequest[];
+      readonly ownerDeviceStanding?: boolean;
     } | null,
     /**
      * #1536 D8: whether Station's own Agent can run right now, and why not.
@@ -1563,7 +1567,14 @@ export class AttentionProjectionService {
                           ? { offersLoadSharing: true as const }
                           : {}),
                       }
-                    : { requestedScope: request.scope }),
+                    : {
+                        requestedScope: request.scope,
+                        unchosenScope: unchosenApprovalScope(request),
+                        ...(pairing.ownerDeviceStanding === true &&
+                        !request.accountCandidate
+                          ? { managesDevices: true as const }
+                          : {}),
+                      }),
                   requestKind: request.kind ?? 'device',
                 }
               : {}),

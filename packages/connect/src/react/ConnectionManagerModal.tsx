@@ -87,6 +87,8 @@ export interface ConnectionManagerModalProps {
   hasLocalStation?: boolean;
   /** Native shell name, when this UI is not running in a browser. */
   hostAppName?: string;
+  /** See `HostDevicePairingPanel`: the steps that make a Station reachable. */
+  reachabilitySetup?: boolean;
   pairingClientChannel?: 'stable' | 'nightly';
   /** Native desktop keeps bearer values host-side and disables manual entry. */
   allowManualCredentials?: boolean;

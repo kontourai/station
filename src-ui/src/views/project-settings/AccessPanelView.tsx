@@ -68,6 +68,7 @@ export function AccessPanelView({
   const [confirmation, setConfirmation] = useState<{
     title: string;
     message: string;
+    confirmLabel: string;
     command: ProjectAccessCommand;
   }>();
   // Capture the actor with the action; refreshing must not restamp stale intent.
@@ -167,7 +168,14 @@ export function AccessPanelView({
                     member.status === 'active'
                       ? 'Revoke Project access?'
                       : 'Restore Project access?',
-                  message: `${member.principal.display}’s account and Device access stay the same.`,
+                  message:
+                    member.status === 'active'
+                      ? `${member.principal.display} won’t be able to open this Project. Their account and devices stay.`
+                      : `${member.principal.display} can open this Project again as ${ROLE_NAMES[member.role]}.`,
+                  confirmLabel:
+                    member.status === 'active'
+                      ? 'Revoke access'
+                      : 'Restore access',
                   command: stamp({
                     kind: 'change-member',
                     scope: view.scope,
@@ -189,6 +197,7 @@ export function AccessPanelView({
                   setConfirmation({
                     title: 'Transfer Project ownership?',
                     message: `${member.principal.display} will become the owner. You will become a Project admin.`,
+                    confirmLabel: 'Make owner',
                     command: stamp({
                       kind: 'transfer',
                       scope: view.scope,
@@ -355,6 +364,7 @@ export function AccessPanelView({
         isOpen={!!confirmation}
         title={confirmation?.title ?? ''}
         message={confirmation?.message ?? ''}
+        confirmLabel={confirmation?.confirmLabel}
         pending={busy}
         error={error}
         onCancel={() => setConfirmation(undefined)}

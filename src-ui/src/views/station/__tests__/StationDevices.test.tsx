@@ -192,8 +192,22 @@ const stepUp = (id: string) =>
     { status: 202 },
   );
 
+/** Rename and Remove are behind "⋯"; on a phone Change is too. */
+function fromMenu(name: string, row: string) {
+  fireEvent.click(screen.getByRole('button', { name: `More for ${name}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: row }));
+}
+
+function openAccess(name: string) {
+  if (state.isMobile) fromMenu(name, 'Change what it may do');
+  else
+    fireEvent.click(
+      screen.getByRole('button', { name: `Change what ${name} may do` }),
+    );
+}
+
 function startRename(name: string, to: string) {
-  fireEvent.click(screen.getByRole('button', { name: `Rename ${name}` }));
+  fromMenu(name, 'Rename');
   fireEvent.change(screen.getByLabelText(`New name for ${name}`), {
     target: { value: to },
   });
@@ -229,7 +243,7 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-describe('Devices with access', () => {
+describe('Your devices', () => {
   it('keeps allowed addresses visible without suggesting a retry or access edits for a refused device list', () => {
     state.isMobile = true;
     state.devicesError = new StationHttpError(403, 'Forbidden');
@@ -250,7 +264,7 @@ describe('Devices with access', () => {
   });
 
   it.each([false, true])(
-    'opens host pairing from Connect (mobile %s)',
+    'opens host pairing from Add (mobile %s)',
     (isMobile) => {
       state.isMobile = isMobile;
       consumePendingConnectionsModal();
@@ -258,7 +272,7 @@ describe('Devices with access', () => {
       const connect = screen.getByRole('button', {
         name: PAIRING_LABELS.connectDevice,
       });
-      expect(connect.textContent).toBe('Connect');
+      expect(connect.textContent).toBe('Add');
       fireEvent.click(connect);
       expect(consumePendingConnectionsModal()).toMatchObject({
         mode: 'pair-host',
@@ -274,26 +288,25 @@ describe('Devices with access', () => {
         device({ principalBinding: { kind: 'account', displayName: 'Sam' } }),
       ];
       renderDevices();
-      const rename = { name: 'Rename Windows · Chrome' };
-      const access = { name: 'Change access for Windows · Chrome' };
-      fireEvent.click(screen.getByRole('button', rename));
+      const more = { name: 'More for Windows · Chrome' };
+      fromMenu('Windows · Chrome', 'Rename');
       const draft = screen.getByRole('textbox', {
         name: 'New name for Windows · Chrome',
       });
       expect(document.activeElement).toBe(draft);
       expect(screen.getByText('Account: Sam')).toBeTruthy();
-      expect(screen.queryByRole('button', access)).toBeNull();
+      expect(screen.queryByRole('button', more)).toBeNull();
       fireEvent.change(draft, { target: { value: 'Discard me' } });
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(document.activeElement).toBe(screen.getByRole('button', rename));
-      fireEvent.click(screen.getByRole('button', rename));
+      expect(document.activeElement).toBe(screen.getByRole('button', more));
+      fromMenu('Windows · Chrome', 'Rename');
       expect(screen.getByRole('textbox')).toHaveProperty(
         'value',
         'Windows · Chrome',
       );
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      fireEvent.click(screen.getByRole('button', access));
-      expect(screen.queryByRole('button', rename)).toBeNull();
+      openAccess('Windows · Chrome');
+      expect(screen.queryByRole('button', more)).toBeNull();
       expect(screen.getByText('Account: Sam')).toBeTruthy();
       expect(state.fetch).not.toHaveBeenCalled();
     },
@@ -303,9 +316,7 @@ describe('Devices with access', () => {
     state.devices = [device({ scope: READ_ONLY })];
     state.fetch.mockResolvedValueOnce(ok({}));
     const { refresh } = renderDevices();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
-    );
+    fromMenu('Windows · Chrome', 'Rename');
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Office computer' },
     });
@@ -317,24 +328,23 @@ describe('Devices with access', () => {
       'Office computer',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Change access for Windows · Chrome',
-      }),
-    );
-    fireEvent.click(screen.getByRole('radio', { name: /^Delegation/ }));
+    openAccess('Windows · Chrome');
+    fireEvent.click(screen.getByRole('radio', { name: /^Work with you/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Skip approvals/ }));
     state.devices = [device({ scope: STANDARD })];
     state.isMobile = false;
     refresh();
     expect(screen.getByRole('table')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
-      'checked',
-      true,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+    expect(
+      screen.getByRole('radio', { name: /^Work with you/ }),
+    ).toHaveProperty('checked', true);
+    expect(
+      screen.getByRole('checkbox', { name: /^Skip approvals/ }),
+    ).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(state.fetch).toHaveBeenCalledOnce());
     expect(JSON.parse(state.fetch.mock.calls[0]![1].body)).toEqual({
-      scope: [...PAIRING_SCOPE_PRESETS.delegation],
+      scope: [...PAIRING_SCOPE_PRESETS.standard, 'approval:full-access'],
       expectedScope: READ_ONLY,
     });
   });
@@ -420,25 +430,98 @@ describe('Devices with access', () => {
     expect(screen.queryByTestId('nearby-discovery')).toBeNull();
   });
 
-  it('lists each device by name with its person, last use and access as text, and a visible Change access', () => {
+  it('lists your own devices first, and says more only where access differs', () => {
     state.people = [person('member', 'd2', READ_ONLY)];
     renderDevices();
-    const table = screen.getByRole('table');
-    const rows = within(table).getAllByRole('row');
-    // Header, two devices.
-    expect(rows).toHaveLength(3);
-    expect(within(rows[1]!).getByText('Windows · Chrome')).toBeTruthy();
-    expect(within(rows[2]!).getByText('Phone · Safari')).toBeTruthy();
-    expect(within(rows[2]!).getByText('Sam')).toBeTruthy();
-    // Access reads as text; the control that edits it is its own button.
-    expect(within(rows[2]!).getByText('Read-only')).toBeTruthy();
-    expect(within(rows[1]!).getByText('Standard')).toBeTruthy();
-    const change = within(rows[2]!).getByRole('button', {
-      name: 'Change access for Phone · Safari',
+    const own = within(screen.getByRole('table', { name: 'Your devices' }));
+    expect(own.getAllByRole('row')).toHaveLength(2);
+    expect(own.getByText('Windows · Chrome')).toBeTruthy();
+    expect(own.getByText('Normal access')).toBeTruthy();
+    // Your own devices need no column that says whose they are.
+    expect(own.queryByRole('columnheader', { name: 'Person' })).toBeNull();
+
+    const others = within(
+      screen.getByRole('table', {
+        name: 'Linked to a person or another Station',
+      }),
+    );
+    expect(others.getAllByRole('row')).toHaveLength(2);
+    expect(others.getByText('Phone · Safari')).toBeTruthy();
+    expect(others.getByText('Sam')).toBeTruthy();
+    expect(others.getByText('Read-only')).toBeTruthy();
+    const change = others.getByRole('button', {
+      name: 'Change what Phone · Safari may do',
     });
-    expect(change.textContent).toBe('Change access');
+    expect(change.textContent).toBe('Change');
     expect(change.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('says the whole of what a device can do under Change, and that it manages others only when the Station says so', () => {
+    state.devices = [
+      device({ ownerStanding: true }),
+      device({ id: 'd2', name: 'Phone · Safari' }),
+    ];
+    renderDevices();
+    expect(screen.queryByText(/add or remove devices/)).toBeNull();
+    openAccess('Windows · Chrome');
+    expect(
+      screen.getByText(
+        'It can chat, start work, open a terminal, and add or remove devices. It can’t skip approvals.',
+      ),
+    ).toBeTruthy();
+    openAccess('Phone · Safari');
+    expect(
+      screen.getByText(
+        'It can chat, start work, and open a terminal. It can’t skip approvals.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/add or remove devices/)).toBeNull();
+  });
+
+  it('never asks for a passkey before one is needed', () => {
+    renderDevices();
+    expect(screen.queryByText(/passkey/i)).toBeNull();
+  });
+
+  it.each([false, true])(
+    'offers to sign out this device instead of removing it (phone %s)',
+    async (isMobile) => {
+      state.isMobile = isMobile;
+      state.thisDeviceId = 'd1';
+      renderDevices();
+      // The Station says which device this is a moment after the list.
+      await screen.findByText('This device');
+      fromMenu('Windows · Chrome', 'Sign out this device');
+      const confirm = screen.getByRole('alertdialog', {
+        name: 'Sign out this device?',
+      });
+      expect(
+        within(confirm).getByRole('button', { name: 'Sign out' }),
+      ).toBeTruthy();
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows one plain list to somebody who is alone', () => {
+    renderDevices();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(
+      screen.queryByRole('heading', { name: /Linked to a person/ }),
+    ).toBeNull();
+  });
+
+  it.each([false, true])(
+    'offers Remove only in the menu of the row, and asks first (phone %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      renderDevices();
+      expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+      fromMenu('Phone · Safari', 'Remove');
+      expect(
+        screen.getByRole('alertdialog', { name: 'Remove Phone · Safari?' }),
+      ).toBeTruthy();
+    },
+  );
 
   it('says when each device connected as a short date, never an issued stamp', () => {
     renderDevices();
@@ -447,15 +530,15 @@ describe('Devices with access', () => {
     expect(screen.queryByText(/Issued/)).toBeNull();
   });
 
-  it('stacks the same facts as cards on a phone, each ending in Change access', () => {
+  it('stacks the same facts as cards on a phone, each with one menu', () => {
     state.isMobile = true;
     renderDevices();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByText('Last used')).toHaveLength(2);
     expect(screen.getByText('Windows · Chrome')).toBeTruthy();
-    expect(
-      screen.getAllByRole('button', { name: /^Change access for / }),
-    ).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^More for / })).toHaveLength(
+      2,
+    );
   });
 
   it('never lists a revoked device as one with access', () => {
@@ -478,6 +561,10 @@ describe('Devices with access', () => {
 
     it('shows a dash with a label for a device tied to nobody, never "You"', () => {
       state.people = [person('member', 'd2')];
+      state.devices = [
+        device({ name: 'Studio', kind: 'delegation' }),
+        device({ id: 'd2', name: 'Phone · Safari' }),
+      ];
       renderDevices();
       const rows = within(screen.getByRole('table')).getAllByRole('row');
       const untied = within(rows[1]!).getByLabelText('Not linked to a person');
@@ -509,12 +596,11 @@ describe('Devices with access', () => {
         device({ id: 'd2', name: 'Phone · Safari', ...overrides }),
       ];
       renderDevices();
-      expect(
-        screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
-      ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: 'Rename Phone · Safari' }),
-      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More for Phone · Safari' }),
+      );
+      expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+      expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBeNull();
       // The row still reads as a device that connected, without a dangling dot.
       const row = within(screen.getByRole('table')).getAllByRole('row')[2]!;
       expect(row.textContent).toMatch(/Connected .*\d{4}|Connected [A-Z]/u);
@@ -529,9 +615,10 @@ describe('Devices with access', () => {
       ];
       renderDevices();
       await waitFor(() => expect(screen.getByText('This device')).toBeTruthy());
-      expect(
-        screen.getByRole('button', { name: 'Rename Phone · Safari' }),
-      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More for Phone · Safari' }),
+      );
+      expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeTruthy();
     });
   });
 
@@ -656,13 +743,9 @@ describe('Devices with access', () => {
         .mockResolvedValueOnce(ok({ status: 'denied' }));
       renderDevices();
       // Opened on the second device, so the sentence has to find that one.
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Phone · Safari',
-        }),
-      );
-      fireEvent.click(screen.getByRole('radio', { name: /Standard/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      openAccess('Phone · Safari');
+      fireEvent.click(screen.getByRole('radio', { name: /^Work with you/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_600);
       });
@@ -670,7 +753,7 @@ describe('Devices with access', () => {
       expect(alert.textContent).toContain('Nothing was applied');
       // In the editor of the device it concerns.
       const editor = screen
-        .getByRole('group', { name: 'Access for Phone · Safari' })
+        .getByRole('group', { name: 'What it may do' })
         .closest('.station-access-editor') as HTMLElement;
       expect(editor.contains(alert)).toBe(true);
     });
@@ -702,16 +785,12 @@ describe('Devices with access', () => {
     it('saves access through POST /scope with the scope it was opened against', async () => {
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      openAccess('Windows · Chrome');
+      fireEvent.click(screen.getByRole('radio', { name: /^Only look/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
       const trigger = await screen.findByRole('button', {
-        name: 'Change access for Windows · Chrome',
+        name: 'Change what Windows · Chrome may do',
       });
       expect(document.activeElement).toBe(trigger);
       const [url, init] = state.fetch.mock.calls[0]!;
@@ -734,28 +813,25 @@ describe('Devices with access', () => {
         ];
       });
       renderDevices();
-      const change = { name: 'Change access for Windows · Chrome' };
-      fireEvent.click(screen.getByRole('button', change));
-      fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      openAccess('Windows · Chrome');
+      fireEvent.click(screen.getByRole('radio', { name: /^Only look/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect((await screen.findByRole('alert')).textContent).toContain(
         'changed somewhere else',
       );
-      expect(screen.getByRole('radio', { name: /^Read-only/ })).toHaveProperty(
+      expect(screen.getByRole('radio', { name: /^Only look/ })).toHaveProperty(
         'checked',
         true,
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Cancel access change' }),
-      );
-      fireEvent.click(screen.getByRole('button', change));
-      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
-        'checked',
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      openAccess('Windows · Chrome');
+      // Neither choice is what it holds now, so neither is chosen for it.
+      for (const choice of screen.getAllByRole('radio'))
+        expect(choice).toHaveProperty('checked', false);
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
         true,
       );
-      expect(
-        screen.getByRole('button', { name: 'Save access' }),
-      ).toHaveProperty('disabled', true);
       expect(state.fetch).toHaveBeenCalledOnce();
     });
 
@@ -766,27 +842,18 @@ describe('Devices with access', () => {
       });
       state.fetch.mockReturnValueOnce(pending);
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      openAccess('Windows · Chrome');
+      fireEvent.click(screen.getByRole('radio', { name: /^Only look/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(state.fetch).toHaveBeenCalledOnce();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Phone · Safari',
-        }),
-      );
-      const draft = screen.getByRole('radio', { name: /^Delegation/ });
+      openAccess('Phone · Safari');
+      const draft = screen.getByRole('radio', { name: /^Work with you/ });
       draft.focus();
       fireEvent.click(draft);
       await act(async () => finishSave(ok()));
-      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
-        'checked',
-        true,
-      );
+      expect(
+        screen.getByRole('radio', { name: /^Work with you/ }),
+      ).toHaveProperty('checked', true);
       expect(document.activeElement).toBe(draft);
       expect(state.fetch).toHaveBeenCalledOnce();
     });
@@ -803,9 +870,7 @@ describe('Devices with access', () => {
       state.fetch.mockResolvedValueOnce(ok());
       renderDevices();
       expect(screen.getByText('Incoming Station · Delegation')).toBeTruthy();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Change access for Studio' }),
-      );
+      openAccess('Studio');
       fireEvent.click(
         screen.getByRole('button', { name: 'Revoke access for Studio' }),
       );
@@ -871,9 +936,7 @@ describe('Devices with access', () => {
         device({ name: 'Studio', kind: 'delegation', viewerCanRevoke: true }),
       ];
       const { refresh } = renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Change access for Studio' }),
-      );
+      openAccess('Studio');
       fireEvent.click(
         screen.getByRole('button', { name: 'Revoke access for Studio' }),
       );
@@ -894,9 +957,7 @@ describe('Devices with access', () => {
       });
       state.devices = [peer];
       const { refresh } = renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Change access for Studio' }),
-      );
+      openAccess('Studio');
       fireEvent.click(
         screen.getByRole('button', { name: 'Revoke access for Studio' }),
       );
@@ -916,7 +977,7 @@ describe('Devices with access', () => {
       state.devices = [peer];
       refresh();
       expect(
-        screen.getByRole('button', { name: 'Change access for Studio' }),
+        screen.getByRole('button', { name: 'More for Studio' }),
       ).toBeTruthy();
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(state.fetch).not.toHaveBeenCalled();
@@ -925,17 +986,8 @@ describe('Devices with access', () => {
     it('removes through the existing revoke route, only after a confirmation that names the device', async () => {
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      const remove = screen.getByRole('button', {
-        name: 'Remove Windows · Chrome',
-      });
       // The word the Stations manager's device list shows too.
-      expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
-      fireEvent.click(remove);
+      fromMenu('Windows · Chrome', PAIRING_LABELS.removeDevice);
       // Nothing is sent until the person confirms.
       expect(state.fetch).not.toHaveBeenCalled();
       const confirm = await screen.findByRole('alertdialog');
@@ -962,14 +1014,7 @@ describe('Devices with access', () => {
 
     it('docks the Remove confirmation as the shared bottom sheet on a phone, as “Confirm it’s you” is', async () => {
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
-      );
+      fromMenu('Windows · Chrome', 'Remove');
 
       const confirm = await screen.findByRole('alertdialog');
 
@@ -990,14 +1035,7 @@ describe('Devices with access', () => {
         await waitFor(() =>
           expect(screen.getAllByText('This device')).toHaveLength(1),
         );
-        fireEvent.click(
-          screen.getByRole('button', {
-            name: 'Change access for Windows · Chrome',
-          }),
-        );
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
-        );
+        fromMenu('Windows · Chrome', 'Sign out this device');
         const confirm = await screen.findByRole('alertdialog');
         expect(
           within(confirm).getByText(
@@ -1006,7 +1044,7 @@ describe('Devices with access', () => {
         ).toBeTruthy();
         expect(state.removed).not.toHaveBeenCalled();
         fireEvent.click(
-          within(confirm).getByRole('button', { name: 'Remove' }),
+          within(confirm).getByRole('button', { name: 'Sign out' }),
         );
         await waitFor(() =>
           expect(screen.queryByRole('alertdialog')).toBeNull(),
@@ -1085,71 +1123,71 @@ describe('Devices with access', () => {
   describe('changing access never takes away what the editor does not show', () => {
     const LAUNCHER_DEFAULT = DEFAULT_GRANT_PAIRING_SCOPE;
 
-    it('leaves Save off for an unchanged selection, and keeps access:manage when the base level changes', async () => {
+    it('sends nothing for an unchanged choice, and names what a lower choice leaves in place', async () => {
       state.devices = [
         device({ id: 'host', name: 'This browser', scope: LAUNCHER_DEFAULT }),
       ];
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Change access for This browser' }),
-      );
-      const save = screen.getByRole('button', { name: 'Save access' });
-      // Nothing changed, so there is nothing to send.
-      expect((save as HTMLButtonElement).disabled).toBe(true);
+      openAccess('This browser');
+      const chosen = screen.getByRole('radio', { name: /^Work with you/ });
+      expect(chosen).toHaveProperty('checked', true);
+      expect(document.activeElement).toBe(chosen);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.queryByRole('radio')).toBeNull();
+      expect(state.fetch).not.toHaveBeenCalled();
 
-      fireEvent.click(
-        screen.getByRole('radio', { name: /^Read-only.*without replying/ }),
-      );
-      expect(
-        screen.getByRole('button', {
-          name: 'Save access',
-          description: 'Saving keeps Manage access.',
-        }),
-      ).toBe(save);
-      expect((save as HTMLButtonElement).disabled).toBe(false);
-      // Choosing it back is no change either.
-      fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
-      expect((save as HTMLButtonElement).disabled).toBe(true);
-
-      fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
-      fireEvent.click(save);
+      openAccess('This browser');
+      expect(screen.getByText('It keeps Manage access.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: /^Only look/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
-      const body = JSON.parse(state.fetch.mock.calls[0]![1].body) as {
-        scope: string[];
-        expectedScope: string;
-      };
-      expect(body.scope).toEqual(['orchestration:read', 'access:manage']);
-      expect(body.expectedScope).toBe(LAUNCHER_DEFAULT);
+      expect(JSON.parse(state.fetch.mock.calls[0]![1].body)).toEqual({
+        scope: ['orchestration:read', 'access:manage'],
+        expectedScope: LAUNCHER_DEFAULT,
+      });
     });
 
-    it('keeps device administration and home control through a base-level edit', async () => {
-      const held = `${STANDARD} access:devices home:control`;
+    it('keeps device administration and home control through an edit', async () => {
       state.devices = [
-        device({ id: 'admin', name: 'Admin phone', scope: held }),
+        device({
+          id: 'admin',
+          name: 'Admin phone',
+          scope: `${STANDARD} access:devices home:control`,
+        }),
       ];
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Change access for Admin phone' }),
-      );
-      fireEvent.click(screen.getByRole('radio', { name: /Delegation/ }));
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Save access',
-          description: 'Saving keeps Manage device access and Home control.',
-        }),
-      );
+      openAccess('Admin phone');
+      expect(
+        screen.getByText('It keeps Manage device access and Home control.'),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: /^Only look/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
-      const { scope } = JSON.parse(state.fetch.mock.calls[0]![1].body) as {
-        scope: string[];
-      };
-      expect(scope).toEqual([
+      expect(JSON.parse(state.fetch.mock.calls[0]![1].body).scope).toEqual([
         'orchestration:read',
-        'orchestration:operate',
         'access:devices',
         'home:control',
       ]);
+    });
+
+    it('gives commands and skipped approvals only when somebody ticks them', async () => {
+      state.fetch.mockResolvedValueOnce(ok({}));
+      renderDevices();
+      openAccess('Phone · Safari');
+      const skip = screen.getByRole('checkbox', { name: /^Skip approvals/ });
+      expect(skip).toHaveProperty('checked', false);
+      // They mean nothing to a device that only looks.
+      expect(skip.closest('fieldset')).toHaveProperty('disabled', true);
+      fireEvent.click(screen.getByRole('radio', { name: /^Work with you/ }));
+      fireEvent.click(skip);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(state.fetch.mock.calls[0]![1].body)).toEqual({
+        scope: [...PAIRING_SCOPE_PRESETS.standard, 'approval:full-access'],
+        expectedScope: READ_ONLY,
+      });
     });
   });
 
@@ -1182,11 +1220,7 @@ describe('Devices with access', () => {
       state.people = [person('member')];
       state.fetch.mockResolvedValueOnce(ok({}));
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
+      openAccess('Windows · Chrome');
       const editor = document.querySelector(
         '.station-access-editor',
       ) as HTMLElement;
@@ -1216,8 +1250,12 @@ describe('Devices with access', () => {
           }),
         ];
         renderDevices();
-        const trigger = { name: 'Change access for Windows · Chrome' };
-        fireEvent.click(screen.getByRole('button', trigger));
+        const trigger = {
+          name: mobile
+            ? 'More for Windows · Chrome'
+            : 'Change what Windows · Chrome may do',
+        };
+        openAccess('Windows · Chrome');
         expect(screen.queryByRole('button', trigger)).toBeNull();
         const read = screen.getByRole('radio', {
           name: /^Read-only.*without replying/,
@@ -1238,7 +1276,7 @@ describe('Devices with access', () => {
         expect(document.activeElement).toBe(
           screen.getByRole('button', trigger),
         );
-        fireEvent.click(screen.getByRole('button', trigger));
+        openAccess('Windows · Chrome');
         expect(
           screen.getByRole('radio', { name: /^Read-only/ }),
         ).toHaveProperty('checked', true);
@@ -1262,11 +1300,7 @@ describe('Devices with access', () => {
         renderDevices();
         expect(screen.getByText('Participate in shared Projects')).toBeTruthy();
         expect(screen.getByText('Account: Sam')).toBeTruthy();
-        fireEvent.click(
-          screen.getByRole('button', {
-            name: 'Change access for Windows · Chrome',
-          }),
-        );
+        openAccess('Windows · Chrome');
         expect(
           screen.getByRole('radio', {
             name: /Participate in shared Projects.*every shared Project/,
@@ -1298,11 +1332,7 @@ describe('Devices with access', () => {
           }),
         ];
         renderDevices();
-        fireEvent.click(
-          screen.getByRole('button', {
-            name: 'Change access for Windows · Chrome',
-          }),
-        );
+        openAccess('Windows · Chrome');
         expect(
           screen.getByRole('radio', {
             name: scope === STANDARD ? /^Standard/ : /^Delegation/,
@@ -1332,17 +1362,22 @@ describe('Devices with access', () => {
       },
     );
 
-    it('offers Participate only to a browser signed in to an account', () => {
+    it('never mentions people or Projects for your own device', () => {
       renderDevices();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      const participate = screen.getByRole('radio', {
-        name: /Participate in shared Projects/,
-      });
-      expect(participate).toHaveProperty('disabled', true);
+      openAccess('Windows · Chrome');
+      expect(
+        screen.queryByRole('radio', { name: /Participate|Delegation/ }),
+      ).toBeNull();
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+    });
+
+    it('offers Participate to another Station only with its reason', () => {
+      state.devices = [device({ name: 'Studio', kind: 'delegation' })];
+      renderDevices();
+      openAccess('Studio');
+      expect(
+        screen.getByRole('radio', { name: /Participate in shared Projects/ }),
+      ).toHaveProperty('disabled', true);
       expect(
         screen.getByText('Only for a browser signed in to an account.'),
       ).toBeTruthy();

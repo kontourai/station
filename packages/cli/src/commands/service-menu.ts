@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { assertCommandAvailable } from '../distribution.js';
 import { isBundledDistribution } from '../distribution-info.js';
 import {
@@ -72,9 +73,9 @@ export async function runServiceMenu(
   const choices = [
     { value: 'status', label: 'Service status' },
     { value: 'manage', label: 'Manage in browser' },
-    { value: 'pair', label: 'Connect a device · QR code' },
+    { value: 'pair', label: `${PAIRING_LABELS.connectDevice} · QR code` },
     { value: 'requests', label: 'Review access requests' },
-    { value: 'devices', label: 'Devices with access' },
+    { value: 'devices', label: 'Your devices' },
     { value: 'updates', label: 'Server updates' },
     { value: 'start', label: 'Start installed service' },
     { value: 'stop', label: 'Stop installed service' },
@@ -160,7 +161,7 @@ async function manageDevices(
     console.log('No paired devices.');
     return;
   }
-  const selected = await select('Devices with access', [
+  const selected = await select('Your devices', [
     cancel,
     ...devices.map(({ id, name, kind }) => ({
       value: id,

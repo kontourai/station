@@ -10,6 +10,7 @@ vi.mock('../client/http', async (importOriginal) => ({
 
 import {
   AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  DeviceRemovedError,
   getAuthorityObservation,
 } from '../client/authority-observation';
 
@@ -59,6 +60,27 @@ test('fail-closed on the boundary refusal, never a guessed identity', async () =
   await expect(
     getAuthorityObservation('http://station.test', options),
   ).rejects.toThrow('did not accept the presented credential');
+});
+
+test('tells a removed device apart from any other refused credential', async () => {
+  transport.getJson.mockResolvedValue(
+    response(401, {
+      error: { code: 'authentication_required', reason: 'device_removed' },
+    }),
+  );
+  const removed = await getAuthorityObservation(
+    'http://station.test',
+    options,
+  ).catch((error: unknown) => error);
+  expect(removed).toBeInstanceOf(DeviceRemovedError);
+  expect(removed).toMatchObject({ status: 401 });
+
+  transport.getJson.mockResolvedValue(
+    response(401, { error: { code: 'authentication_required' } }),
+  );
+  await expect(
+    getAuthorityObservation('http://station.test', options),
+  ).rejects.not.toBeInstanceOf(DeviceRemovedError);
 });
 
 test('fail-closed on other refusals with their status', async () => {

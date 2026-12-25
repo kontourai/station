@@ -948,13 +948,22 @@ test.describe
         await expect(guestDevice).toContainText(accountBoundDevices[0].name, {
           timeout: 15_000,
         });
-        const changeAccess = guestDevice.getByRole('button', {
-          name: /^Change access for /,
+        // On a phone Change is a row in the device's one menu.
+        const more = guestDevice.getByRole('button', { name: /^More for / });
+        const changeButton = guestDevice.getByRole('button', {
+          name: /^Change what .+ may do$/,
         });
+        const openAccess = async (width: number) => {
+          if (width >= 840) return changeButton.click();
+          await more.click();
+          await devices
+            .getByRole('menuitem', { name: 'Change what it may do' })
+            .click();
+        };
         const participate = devices.getByRole('radio', {
           name: /Participate in shared Projects.*every shared Project/,
         });
-        await changeAccess.click();
+        await openAccess(devices.viewportSize()!.width);
         await expect(
           devices.getByRole('radio', { name: /^Read-only/ }),
         ).toBeChecked();
@@ -982,13 +991,13 @@ test.describe
             const connect = devices
               .locator('.page__actions')
               .getByRole('button', {
-                name: 'Connect a device',
+                name: 'Add your phone',
                 exact: true,
               });
-            await expect(connect).toHaveText('Connect');
+            await expect(connect).toHaveText('Add');
             await expectEndAction(connect);
             const title = devices.getByRole('heading', {
-              name: 'Devices with access',
+              name: 'Your devices',
               level: 1,
             });
             const heading = (await title.boundingBox())!;
@@ -1002,17 +1011,24 @@ test.describe
               ),
             ).toBeLessThanOrEqual(1);
             expect(heading.x + heading.width).toBeLessThan(connectBox.x);
-            await expectEndAction(changeAccess);
-            const rename = guestDevice.getByRole('button', {
-              name: /^Rename /,
-            });
-            await expect(rename).toBeVisible();
-            const renameBox = (await rename.boundingBox())!;
-            const changeBox = (await changeAccess.boundingBox())!;
-            expect(renameBox.x + renameBox.width).toBeLessThan(changeBox.x);
-            expect(Math.abs(renameBox.y - changeBox.y)).toBeLessThanOrEqual(1);
-            await changeAccess.click();
-            await expect(changeAccess).toBeHidden();
+            // The menu ends the row; Change and Remove stand before it.
+            await expectEndAction(more);
+            const opener = width >= 840 ? changeButton : more;
+            if (width >= 840) {
+              const changeBox = (await changeButton.boundingBox())!;
+              const moreBox = (await more.boundingBox())!;
+              expect(changeBox.x + changeBox.width).toBeLessThan(moreBox.x);
+              expect(
+                Math.abs(
+                  changeBox.y +
+                    changeBox.height / 2 -
+                    moreBox.y -
+                    moreBox.height / 2,
+                ),
+              ).toBeLessThanOrEqual(1);
+            } else await expect(changeButton).toHaveCount(0);
+            await openAccess(width);
+            await expect(opener).toBeHidden();
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await participate.focus();
@@ -1043,8 +1059,8 @@ test.describe
             await devices.getByRole('radio', { name: /^Read-only/ }).check();
             await expect(saveAccess).toBeEnabled();
             await cancelAccess.click();
-            await expect(changeAccess).toBeFocused();
-            await changeAccess.click();
+            await expect(opener).toBeFocused();
+            await openAccess(width);
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await cancelAccess.click();
@@ -1053,12 +1069,16 @@ test.describe
             const addresses = devices.getByRole('region', {
               name: /Allowed addresses/,
             });
+            await addresses
+              .getByRole('button', { name: 'Allowed addresses' })
+              .click();
             const operatorNote = addresses.getByText(
               'Only the Station’s operator can change this list.',
             );
             await expect(operatorNote).toBeVisible();
             await expect(addresses.getByRole('textbox')).toHaveCount(0);
-            await expect(addresses.getByRole('button')).toHaveCount(0);
+            // Only the fold itself: nothing here to add or remove.
+            await expect(addresses.getByRole('button')).toHaveCount(1);
             const firstNote = addresses
               .getByText('This computer', { exact: true })
               .first();

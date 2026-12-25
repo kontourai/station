@@ -24,10 +24,6 @@ const state = vi.hoisted(() => ({
   },
   provenance: {} as Record<string, unknown>,
 }));
-const openConnectionsModal = vi.hoisted(() => vi.fn());
-vi.mock('../../../lib/connectionModalEvents', () => ({
-  openConnectionsModal,
-}));
 vi.mock('@kontourai/station-sdk', () => ({
   useConfigQuery: () => state.query,
   useConfigProvenanceQuery: () => ({ data: state.provenance }),
@@ -120,7 +116,7 @@ it('says nothing about its status when it is Off, or On and found', () => {
   expect(screen.queryByRole('status')).toBeNull();
 });
 
-it('says a computer that only accepts local connections can’t be reached directly, On or Off, and offers Connect a device', () => {
+it('says a computer that only accepts local connections can’t be reached directly, On or Off, and leaves adding a phone to the page', () => {
   for (const lanDiscoveryEnabled of [false, true]) {
     state.query.data = {
       lanDiscoveryEnabled,
@@ -142,13 +138,10 @@ it('says a computer that only accepts local connections can’t be reached direc
         /may share the tailnet address of this computer with the local network, on any Wi-Fi it joins\./,
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
-    expect(openConnectionsModal).toHaveBeenLastCalledWith({
-      mode: 'pair-host',
-    });
+    // "Add" is at the top of the same page.
+    expect(screen.queryByRole('button', { name: 'Add your phone' })).toBeNull();
     view.unmount();
   }
-  expect(openConnectionsModal).toHaveBeenCalledTimes(2);
 });
 
 it('names the HTTPS app address nearby devices are pointed to', () => {
@@ -168,7 +161,7 @@ it('names the HTTPS app address nearby devices are pointed to', () => {
   expect(screen.getByRole('status').textContent).toBe(
     'Nearby devices are pointed to https://studio.example.ts.net:8460 (they must be on your tailnet).',
   );
-  expect(screen.queryByRole('button', { name: 'Connect a device' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add your phone' })).toBeNull();
 });
 
 const WIFI = 'Accept connections from this Wi-Fi';
@@ -252,7 +245,7 @@ it('#6048: listening on the Wi-Fi, it says where and over what, and discovery de
   ]);
   expect(screen.getByText(/same Wi-Fi see it in their list/)).toBeTruthy();
   expect(screen.queryByText(/tailnet address/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Connect a device' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add your phone' })).toBeNull();
 });
 
 it('#6048: a host already reachable on the network offers no Wi-Fi switch', () => {

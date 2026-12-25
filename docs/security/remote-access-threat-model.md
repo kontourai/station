@@ -1209,7 +1209,7 @@ promotion would be reviewed. `coding:exec` and `approval:full-access` remain
 available as explicit Device-use grants. A leaked invitation can be redeemed by
 its first holder; use request-time approval when the operator needs to identify the recipient
 before granting access. Default API offers, unsolicited access requests, and
-**Connect a device** use request-time confirmation. Publishing the Station on
+**Add your phone** use request-time confirmation. Publishing the Station on
 the tailnet or entering another address in that panel still requires the
 approver to type the device's matching number. The host CLI can explicitly
 approve at creation.
@@ -1232,13 +1232,14 @@ default to the historical four-token grant rather than Standard:
   `station environment access request`, older clients) still gets the
   four-token default including `access:manage`. The operator still sees the
   true requested scope and approves, trims or denies the named request on the
-  host before any credential is issued. The approval surfaces name the grant
-  ("full device access") and keep the request as asked unless narrowed; only
-  the operator credential or the desktop's local grant may keep the two
-  elevated scopes, so a reflexive approval by an `access:approve` device or
-  the unauthenticated floor cannot grant them. The operator accepting a
-  reflexive approval of full device access is the accepted residual: the
-  surfaces show where the request came from and what it grants.
+  host before any credential is issued. The approval surfaces say what the
+  device could do and leave the two elevated scopes out unless the approver
+  ticks them, so a reflexive approval grants neither. The confirm route applies
+  the same default to an approval that names no scope, except for scopes the
+  operator put in a pairing code. Only the operator credential, the desktop's
+  local grant or one of the owner's own devices may keep one, and an approval
+  that names no scope is still judged by what was asked for. Who asks and from
+  where stays on screen.
 
 Beyond the presets, the operator adds elevated scopes to an already-paired
 device, never silently at pairing (a device may ask for `coding:exec` or
@@ -1507,7 +1508,7 @@ on the host (`ui-bootstrap`):
   (`/api/pairing/reachability` and `/tailnet`, `/tailnet/remove`), but the
   route refuses it: changing this computer's Tailscale Serve needs the
   operator credential or a credential held on this computer
-  ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device));
+  ([Connections](../guides/connections.md#make-this-station-reachable-from-your-phone));
 - the [Paired Station chat bridge](../design/chat-composer.md#paired-station-foreground-chats)'s
   enumerated mutations under `/api/environments/peers/:id/chat-api`, matched by
   the shared [method/path/body policy](../../src-server/routes/environments/peer-chat-policy.ts) in
@@ -3183,7 +3184,7 @@ Run lifecycle commands locally from a private terminal. Avoid command tracing,
 screen sharing, transcript capture, and redirecting credential output.
 
 1. Inspect non-secret identity with `./station environment show`.
-2. Prefer **Connections → Pair a device** and confirm the named request on the
+2. Prefer **Station → Your devices → Add your phone** and confirm the named request on the
    host.
 3. For recovery bootstrap, reveal the operator credential only when ready to
    enter it with `./station environment credential show`.

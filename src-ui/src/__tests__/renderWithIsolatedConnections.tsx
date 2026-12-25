@@ -12,7 +12,10 @@ import type { PropsWithChildren, ReactElement } from 'react';
  */
 export function renderWithIsolatedConnections(
   ui: ReactElement,
-  options?: RenderOptions,
+  options?: RenderOptions & {
+    /** The saved Station the app is on; none unless a test names one. */
+    connection?: { name: string; url: string };
+  },
 ) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
@@ -22,7 +25,13 @@ export function renderWithIsolatedConnections(
       remove: (key) => values.delete(key),
     },
   });
-  const { wrapper: CallerWrapper, ...renderOptions } = options ?? {};
+  const {
+    wrapper: CallerWrapper,
+    connection,
+    ...renderOptions
+  } = options ?? {};
+  if (connection)
+    store.setActive(store.add(connection.name, connection.url).id);
 
   function IsolatedConnectionsWrapper({ children }: PropsWithChildren) {
     const connectionBoundary = (

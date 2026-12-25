@@ -89,6 +89,7 @@ const clients: QueryClient[] = [];
 const calls: { path: string; headers: Headers; body: unknown }[] = [];
 let signedIn: boolean;
 let signInFails: boolean;
+let resetFails: boolean;
 let signInInvalid: boolean;
 let joinFails: boolean;
 let previewFails: boolean;
@@ -118,6 +119,7 @@ beforeEach(() => {
   calls.length = 0;
   signedIn = false;
   signInFails = false;
+  resetFails = false;
   signInInvalid = false;
   joinFails = false;
   previewFails = false;
@@ -189,6 +191,11 @@ beforeEach(() => {
         signedIn = true;
         return reply({});
       }
+      if (path.endsWith('/reset-password') && resetFails)
+        return Response.json(
+          { error: { message: 'Invalid token' } },
+          { status: 400 },
+        );
       if (path.endsWith('/accept-invitation'))
         return joinFails
           ? Response.json(
@@ -1100,6 +1107,33 @@ describe('invitation entry through real account SDK requests', () => {
     await screen.findByText(/provider uses its own sign-in interface/);
     expect(screen.queryByLabelText('Password')).toBeNull();
     expect(calls).toHaveLength(2);
+  });
+
+  test('a wrong password says so, not that Station needs reconnecting', async () => {
+    signInFails = true;
+    mount({});
+    fireEvent.change(await screen.findByLabelText('Email address'), {
+      target: { value: 'robin@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'not-the-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'That email address and password don’t match an account here. Check both and try again.',
+    );
+  });
+
+  test('a spent recovery link asks for a new one, not to try again', async () => {
+    resetFails = true;
+    mount({ resetToken: 'reset-proof-token-1234567890' });
+    fireEvent.change(await screen.findByLabelText('New password'), {
+      target: { value: 'new-example-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The password wasn’t changed. This recovery link was used already or has run out, so ask for a new one.',
+    );
   });
 
   test('password reset consumes its exact email token and returns to sign-in', async () => {

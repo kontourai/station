@@ -117,6 +117,7 @@ export function ConnectionManagerModalContent({
   originIsStation = true,
   hasLocalStation = true,
   hostAppName,
+  reachabilitySetup,
   pairingClientChannel,
   allowManualCredentials = true,
   authenticatedRequest,
@@ -949,6 +950,7 @@ export function ConnectionManagerModalContent({
                 ? { controllerName: peerSetup.controllerName }
                 : undefined
             }
+            packagedApp={Boolean(hostAppName)}
             onRequestAccess={() => {
               void handleAdd().catch((error) => {
                 setSelectionError(
@@ -1109,7 +1111,7 @@ export function ConnectionManagerModalContent({
               onClick={() => go('devices')}
               className="station-connect-btn station-connect-btn--primary"
             >
-              Devices with access
+              Your devices
             </button>
             <button
               type="button"
@@ -1126,8 +1128,8 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
-          quickPair={!focusRequestId}
           focusRequestId={focusRequestId}
+          reachabilitySetup={reachabilitySetup}
           initialClientChannel={pairingClientChannel}
           apiBase={activeConnection?.url ?? window.location.origin}
           publicEndpoint={activeConnection?.url ?? window.location.origin}

@@ -2469,13 +2469,13 @@ export class StationRuntime {
         lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
           routePublications.nearbyAppOrigin(),
         );
-        // #6048: Connect a device sets up Tailscale Serve for this Station
+        // #6048: Add your phone sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
         this.hostReachabilityPreview = this.featurePreviews.bind({
           id: 'host-reachability',
-          label: 'Reachable from Connect a device',
+          label: 'Reachable from your phone',
           description:
-            'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
+            'When a phone cannot reach this Station, Add your phone says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
         });
         // #6048: the listener reads this at every check (every 5 s), so
         // turning the preview off closes the Wi-Fi listeners within one.

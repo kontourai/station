@@ -458,6 +458,7 @@ import {
   pairingScopeIncludes,
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
 import {
@@ -1618,7 +1619,7 @@ export interface ConfigureRuntimeRoutesContext {
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
   /** #4305: the Feature Preview that offers that route. */
   accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
+  /** #6048: the Feature Preview behind Add your phone's reachability fix. */
   hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
@@ -18756,7 +18757,7 @@ export function configureDevicePairingPublicRoutes(
         {
           error: 'review_in_station',
           message:
-            'Review this request in Station › Devices with access. Approving there needs the number the device shows.',
+            'Review this request in Station › Your devices. Approving there needs the number the device shows.',
         },
         400,
       );
@@ -19551,7 +19552,7 @@ export function configureDevicePairingPublicRoutes(
         options.machineLoadSharing?.issued(body.requestId, result.device.id);
       } catch {
         // The grant is already issued. Sharing stays off, and the owner can
-        // turn it on under Devices with access.
+        // turn it on under Your devices.
       }
       deviceSessionExchanges.add(1, {
         outcome: 'issued',
@@ -19833,7 +19834,7 @@ export function configureDevicePairingHostRoutes(
     /**
      * #6048: checking that a typed address answers as this Station before a
      * pairing code carries it. Omitted (a harness), the check answers 404 and
-     * Connect a device makes the code unchecked, as before.
+     * Add your phone makes the code unchecked, as before.
      */
     endpointCheck?: PairingEndpointCheckOptions;
     groups?: {
@@ -20890,7 +20891,8 @@ export function configureDevicePairingHostRoutes(
         pairing.isRelayEnrollmentRequest(requestId)
       )
         return c.json({ error: 'request_not_found' }, 404);
-      const scope = (body.scope as string | undefined) ?? pending.scope;
+      const scope =
+        (body.scope as string | undefined) ?? unchosenApprovalScope(pending);
       const requested = parsePairingScope(pending.scope);
       const kept = parsePairingScope(scope);
       if (
@@ -21148,6 +21150,8 @@ export function configureDevicePairingHostRoutes(
         if (requested?.kind === 'delegation' && isHostBrowser(c.req.raw)) {
           throw new DevicePairingError('approval_requires_operator');
         }
+        // Judged by what was asked for: leaving the extras out by default
+        // must not admit an approver this refused before.
         const kept = grantedScope ?? requested?.scope ?? '';
         if (
           isHostBrowser(c.req.raw) &&
@@ -21364,11 +21368,15 @@ export function configureDevicePairingHostRoutes(
             },
           }
         : {}),
+      ownerDeviceStanding: pairing.ownerDeviceStanding,
       devices: devices.map((device) => ({
         ...device,
         // #3557: what it may use now (its person's Station group cap).
         ...(device.revokedAt === null
-          ? { effectiveScope: pairing.effectiveScopeOfDevice(device.id) }
+          ? {
+              effectiveScope: pairing.effectiveScopeOfDevice(device.id),
+              ownerStanding: pairing.deviceHasOwnerStanding(device.id),
+            }
           : {}),
         connectedClients: connected?.get(device.id) ?? null,
         viewerCanRename:

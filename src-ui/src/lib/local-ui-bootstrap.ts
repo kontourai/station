@@ -1,4 +1,5 @@
 import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-contracts/environment-security';
+import { saysDeviceWasRemoved } from '@kontourai/station-sdk/authority-observation';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS,
@@ -29,7 +30,7 @@ type LocalUiIdentityTargetSource = () => LocalUiIdentityTarget | undefined;
 export type LocalUiAccessNotice =
   | string
   | { kind: 'removed' }
-  | { kind: 'launcher-refused'; status: number };
+  | { kind: 'launcher-refused'; status: number; deviceLimit?: true };
 
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }
@@ -117,12 +118,22 @@ async function exchangeLauncherToken(
     if (await isStationUiProxyUnavailableResponse(response)) {
       return { kind: 'host-unavailable' };
     }
-    return response.ok
-      ? { kind: 'authenticated' }
-      : {
-          kind: 'access-required',
-          notice: { kind: 'launcher-refused', status: response.status },
-        };
+    if (response.ok) return { kind: 'authenticated' };
+    // At its device limit a Station refuses every link the same way, so a
+    // fresh one is no remedy and the page has to say what is.
+    const refusal: { error?: unknown } | null = await response
+      .json()
+      .catch(() => null);
+    return {
+      kind: 'access-required',
+      notice: {
+        kind: 'launcher-refused',
+        status: response.status,
+        ...(refusal?.error === 'unattributed_credential_quota_reached'
+          ? { deviceLimit: true }
+          : {}),
+      },
+    };
   } catch {
     // Transport failure or an unreadable proxy response says nothing about
     // whether the host would accept this link (#1654).
@@ -193,8 +204,10 @@ async function readLocalUiIdentity(
       // demoting the browser to first-run pairing.
       return { kind: 'host-unavailable' };
     }
-    return response.ok
-      ? { kind: 'authenticated' }
+    if (response.ok) return { kind: 'authenticated' };
+    const refusal: unknown = await response.json().catch(() => null);
+    return saysDeviceWasRemoved(refusal)
+      ? { kind: 'access-required', notice: { kind: 'removed' } }
       : { kind: 'access-required' };
   } catch {
     // #1654: a thrown fetch used to share one outcome — and one message — with a

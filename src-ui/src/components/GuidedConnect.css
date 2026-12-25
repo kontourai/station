@@ -213,34 +213,14 @@
 }
 
 /* After a code connects: the same column and card, said back to the person. */
-.connected-to-station__facts {
-  display: grid;
-  gap: var(--k-space-3);
+.connected-to-station__powers {
   margin: 0;
-}
-.connected-to-station__facts > div {
-  display: grid;
-  grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
-  gap: var(--k-space-3);
-}
-.connected-to-station__facts dt {
-  color: var(--k-text-muted);
-  font-size: var(--st-meta);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.connected-to-station__facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-/* The address keeps its monospace face, at the size of the other values. */
-.connected-to-station__facts code {
-  font-family: var(--k-font-mono);
-  font-size: inherit;
+  padding: var(--k-space-3) var(--k-space-4);
+  border-radius: var(--k-radius-control);
+  background: var(--st-sunken);
 }
 .connected-to-station__limit {
-  display: block;
-  margin-top: var(--k-space-1);
+  margin: 0;
   color: var(--k-text-muted);
   font-size: var(--st-meta);
 }

@@ -13,6 +13,7 @@
     "./relay-ice": "./src/core/relayIceConfiguration.ts",
     "./device-label": "./src/core/deviceLabel.ts",
     "./current-device": "./src/core/currentDevice.ts",
+    "./device-access-choice": "./src/react/add-phone/DeviceAccessChoice.tsx",
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

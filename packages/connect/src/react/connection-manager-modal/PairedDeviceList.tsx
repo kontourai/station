@@ -220,13 +220,8 @@ export function PairedDeviceList({
 
   return (
     <>
-      <section
-        aria-label="Devices with access"
-        className="station-connect-list"
-      >
-        <strong className="station-connect-section-title">
-          Devices with access
-        </strong>
+      <section aria-label="Your devices" className="station-connect-list">
+        <strong className="station-connect-section-title">Your devices</strong>
         {active.length === 0 ? (
           <p className="station-connect-empty">
             No device currently has access.

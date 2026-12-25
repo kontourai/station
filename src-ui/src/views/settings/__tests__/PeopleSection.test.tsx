@@ -868,8 +868,9 @@ describe('People section', () => {
   test('an explicitly opened People section explains a denied read once', async () => {
     handler = () => json({ error: { code: 'insufficient_scope' } }, 403);
     mount(<PeopleSection showReadRefusal />);
+    expect(screen.getByRole('status', { name: 'Loading people' })).toBeTruthy();
     await screen.findByText(
-      'Ask the Station operator to review who can connect.',
+      'Open the Station app on the computer that runs this Station.',
     );
     expect(
       calls.filter((call) => call.path === '/api/pairing/people'),

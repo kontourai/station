@@ -166,7 +166,11 @@ describe('a device asking for access, at the top of the page', () => {
   it('has no Approve in the row; Review opens the shared dialog', () => {
     render(<PendingAccessRequests />);
     expect(screen.getByText('Phone · Safari asks for access')).toBeTruthy();
-    expect(screen.getByText(/Asks for Standard/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^If you approve, it can chat, start work, and open a terminal\. It can’t skip approvals\./,
+      ),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     const dialog = screen.getByRole('dialog');
@@ -306,15 +310,33 @@ describe('a device asking for access, at the top of the page', () => {
     },
   );
 
-  it('names what a request asks for before Approve, even when it is not a preset: read-only plus running commands, never “Custom access”', () => {
+  it('says what Approve would allow and what else was asked for, never “Custom access”', () => {
     state.requests = [
       request({ requestedScope: 'orchestration:read coding:exec' }),
     ];
     render(<PendingAccessRequests />);
     expect(
-      screen.getByText(/Asks for Read-only plus command execution\./),
+      screen.getByText(
+        /^If you approve, it can see chats, files and activity\. It can’t change anything\. It also asks to run commands directly, which stays off unless you allow it\./,
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(/Custom access/)).toBeNull();
+  });
+
+  it('says a device could add or remove others only when the Station says so', () => {
+    state.requests = [request({ managesDevices: true })];
+    const { unmount } = render(<PendingAccessRequests />);
+    expect(screen.getByText(/and add or remove devices\./)).toBeTruthy();
+    unmount();
+    state.requests = [
+      request({
+        managesDevices: true,
+        requestedScope: 'orchestration:read',
+      }),
+    ];
+    render(<PendingAccessRequests />);
+    expect(screen.getByText(/It can’t change anything\./)).toBeTruthy();
+    expect(screen.queryByText(/add or remove devices/)).toBeNull();
   });
 
   it('offers no action to a browser the Station says can neither approve nor deny a delegation, and says why', () => {
@@ -358,10 +380,10 @@ describe('a device asking for access, at the top of the page', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Asks for Delegation/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByText('Change')).toBeNull();
   });
 
-  it('offers only Deny where the viewer may refuse a request but not grant what it asks for', () => {
+  it('offers only Not mine where the viewer may refuse a request but not grant what it asks for', () => {
     state.requests = [
       request({
         requestedScope: 'orchestration:read coding:exec',
@@ -371,7 +393,7 @@ describe('a device asking for access, at the top of the page', () => {
     ];
     render(<PendingAccessRequests />);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Not mine' }));
     expect(state.deny).toHaveBeenCalledWith('req-1');
     expect(screen.getByText(/can’t grant that access/)).toBeTruthy();
   });

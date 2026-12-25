@@ -316,6 +316,30 @@ describe('checkHostCompatibility', () => {
   );
 });
 
+describe('an address with no usable answer', () => {
+  it.each([
+    [
+      'nothing readable answers',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      'No Station answered at that address. Check that it’s running, or open that address in a browser and ask there.',
+    ],
+    [
+      'something else answers',
+      () => Promise.resolve(new Response('', { status: 404 })),
+      'Something answered at that address, but not a Station this app can use. Check the address, then try again.',
+    ],
+  ])(
+    'says what to do when %s, without codes',
+    async (_case, answer, reason) => {
+      vi.stubGlobal('fetch', vi.fn(answer));
+      const result = await checkHostCompatibility(
+        'https://garage.example.test',
+      );
+      expect(result).toMatchObject({ blocking: true, reason });
+    },
+  );
+});
+
 describe('isBlockingCompatibility', () => {
   it('blocks when no compatibility declaration can be evaluated', async () => {
     await expect(isBlockingCompatibility(undefined)).resolves.toBe(true);

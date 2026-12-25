@@ -53,6 +53,7 @@ import {
   PAIRING_SCOPE_ORCHESTRATION_READ,
   PAIRING_SCOPE_TERMINAL_OPERATE,
   pairingScopeIncludes,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import { MANAGED_POLICY_REMOTE_CLIENTS_CODE } from '@kontourai/station-contracts/managed-policy';
 import type { NativePushRegistrationRequest } from '@kontourai/station-contracts/native-push';
@@ -602,7 +603,7 @@ export class DevicePairingError extends Error {
     super(
       code === 'identity_credential_quota_reached' ||
         code === 'unattributed_credential_quota_reached'
-        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.'
+        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Your devices, then try again.'
         : code,
     );
     this.name = 'DevicePairingError';
@@ -1855,7 +1856,7 @@ export class DevicePairingService {
   /**
    * @param grant.scope What the approver keeps of the requested scope: a
    *   non-empty subset of it, for a device request only. Omitted, the device
-   *   gets what it asked for. Whatever is kept, a requested extra
+   *   gets {@link unchosenApprovalScope}. Whatever is kept, a requested extra
    *   ({@link DEVICE_REQUESTABLE_EXTRA_SCOPES}: full access, running
    *   commands) needs a credentialed approval; the route further limits that
    *   to the operator.
@@ -1928,7 +1929,15 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('invalid_request');
     }
-    const finalScope = grantedScope ?? offer.scope;
+    const finalScope =
+      grantedScope ??
+      unchosenApprovalScope({
+        kind: offer.kind,
+        scope: offer.scope,
+        source: offer.request.source,
+      });
+    // Only elevated permissions were asked for and none was chosen.
+    if (!finalScope) throw new DevicePairingError('invalid_request');
     if (
       offer.accountBrowserReadOnly &&
       (offer.scope !== PAIRING_SCOPE_ORCHESTRATION_READ ||
@@ -1937,9 +1946,11 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('invalid_request');
     // Full access or running commands, asked for at pairing, is kept only by
-    // a credentialed approval, never by the unauthenticated floor.
+    // a credentialed approval, never by the unauthenticated floor. An approval
+    // that names no scope is judged by what was asked for, so leaving the
+    // extras out by default admits no approver it refused before.
     if (
-      deviceRequestedExtraScopes(finalScope).length > 0 &&
+      deviceRequestedExtraScopes(grantedScope ?? offer.scope).length > 0 &&
       approval.kind !== 'presented-credential' &&
       approval.kind !== 'operator-passkey'
     ) {
@@ -4066,6 +4077,14 @@ export class DevicePairingService {
     const match = this.#findActiveCredential(this.#registry, candidate);
     if (!match || match.alias) return false;
     return this.#storedDeviceHasOwnerStanding(match.device);
+  }
+
+  /**
+   * Whether this Station gives the owner's own devices that standing at all,
+   * so whoever adds one can be told before approving. It authorizes nothing.
+   */
+  get ownerDeviceStanding(): boolean {
+    return this.#ownerDeviceStanding;
   }
 
   /** {@link credentialHasOwnerStanding}, by device id, for background work. */

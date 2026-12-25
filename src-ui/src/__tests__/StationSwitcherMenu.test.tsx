@@ -513,7 +513,7 @@ test('Manage fleet explains why it kept a draft on Home', () => {
   }
 });
 
-test('with Fleet off, offers only Connect a device and Manage Station beside the Stations', async () => {
+test('with Fleet off, offers only Add your phone and Manage Station beside the Stations', async () => {
   const connect = vi.fn();
   access.grant = { kind: 'operator' };
   // The test now waits for the eligibility answer, long enough for the Laptop
@@ -523,7 +523,7 @@ test('with Fleet off, offers only Connect a device and Manage Station beside the
   const { close, manage } = openMenu([station, laptop], {
     onConnectDevice: connect,
   });
-  await screen.findByRole('menuitem', { name: 'Connect a device' });
+  await screen.findByRole('menuitem', { name: 'Add your phone' });
   const menu = screen.getByRole('menu', { name: 'Choose Station' });
   // The Laptop row's state word depends on how far its probe got; the list is
   // the subject here.
@@ -531,8 +531,8 @@ test('with Fleet off, offers only Connect a device and Manage Station beside the
     within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent?.replace(/ (Checking…|Online)$/, '')),
-  ).toEqual(['Laptop', 'Connect a device', 'Manage Station']);
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Connect a device' }));
+  ).toEqual(['Laptop', 'Add your phone', 'Manage Station']);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add your phone' }));
   expect(connect).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Manage Station' }));
@@ -768,7 +768,7 @@ const deviceGrant = (scopes: readonly string[]): Grant => ({
   grantedScopes: [...scopes],
 });
 
-test('a phone that is itself a device says its access in place of how it is reached, and offers no Connect a device', async () => {
+test('a phone that is itself a device says its access in place of how it is reached, and offers no Add your phone', async () => {
   stubPhone();
   access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
@@ -779,9 +779,7 @@ test('a phone that is itself a device says its access in place of how it is reac
   expect(document.querySelector('.station-switcher__scope')?.textContent).toBe(
     'Switch to on this device · 1',
   );
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
 });
 
@@ -815,19 +813,19 @@ test('a paired phone that cannot connect still says so, then its access', async 
   ).toBeTruthy();
 });
 
-test('a phone the Station says is its operator keeps the Station line and Connect a device', async () => {
+test('a phone the Station says is its operator keeps the Station line and Add your phone', async () => {
   stubPhone();
   access.grant = { kind: 'operator' };
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
   expect(
-    await screen.findByRole('menuitem', { name: 'Connect a device' }),
+    await screen.findByRole('menuitem', { name: 'Add your phone' }),
   ).toBeTruthy();
   expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
     'Connected · at one.example.test',
   );
 });
 
-test('the browser signed in on the Station’s own computer offers Connect a device at a phone’s width, with no phone access line', async () => {
+test('the browser signed in on the Station’s own computer offers Add your phone at a phone’s width, with no phone access line', async () => {
   stubPhone();
   // The launcher's session is a device grant holding device management, and
   // the Station's pairing authority accepts it.
@@ -835,7 +833,7 @@ test('the browser signed in on the Station’s own computer offers Connect a dev
   access.pairing = 'accepted';
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
   expect(
-    await screen.findByRole('menuitem', { name: 'Connect a device' }),
+    await screen.findByRole('menuitem', { name: 'Add your phone' }),
   ).toBeTruthy();
   expect(screen.queryByText(/This phone’s access/)).toBeNull();
   expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
@@ -843,16 +841,14 @@ test('the browser signed in on the Station’s own computer offers Connect a dev
   );
 });
 
-test('a remote device holding device management is still refused by the Station, so a phone hides Connect a device and says its access', async () => {
+test('a remote device holding device management is still refused by the Station, so a phone hides Add your phone and says its access', async () => {
   stubPhone();
   access.grant = deviceGrant(PAIRING_SCOPES);
   access.pairing = 'refused';
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
   await screen.findByText('This phone’s access: Full access');
   expect(access.pairingAsked).toBe(1);
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
 });
 
 test('a phone offers nothing while the Station has not yet said whether it may invite, then follows its answer', async () => {
@@ -862,14 +858,12 @@ test('a phone offers nothing while the Station has not yet said whether it may i
   access.holdPairing = true;
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
   await vi.waitFor(() => expect(access.pairingAsked).toBe(1));
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
   // Not the phone line either: that would be a guess it then takes back.
   expect(screen.queryByText(/This phone’s access/)).toBeNull();
   await act(async () => access.releasePairing?.());
   expect(
-    await screen.findByRole('menuitem', { name: 'Connect a device' }),
+    await screen.findByRole('menuitem', { name: 'Add your phone' }),
   ).toBeTruthy();
 });
 
@@ -882,9 +876,7 @@ test('a pairing-authority read that fails offers nothing and does not crash the 
   await act(async () => {});
   // No answer is not a refusal: the device's level is not stated on a guess.
   expect(screen.queryByText(/This phone’s access/)).toBeNull();
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
 });
 
@@ -895,30 +887,24 @@ test('an authority read that fails offers nothing and does not crash the menu', 
   await vi.waitFor(() => expect(access.asked).toBeGreaterThan(0));
   await act(async () => {});
   expect(access.pairingAsked).toBe(0);
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
   expect(screen.queryByText(/This phone’s access/)).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
 });
 
-test('a phone offers no Connect a device while the Station has not said what it may do', async () => {
+test('a phone offers no Add your phone while the Station has not said what it may do', async () => {
   stubPhone();
   access.hold = true;
   access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
   openMenu([station, laptop], { onConnectDevice: vi.fn() });
   // The read is under way and held: nothing is confirmed yet.
   await vi.waitFor(() => expect(access.asked).toBeGreaterThan(0));
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
   // It then answers that this is a device: the invitation never appeared.
   await act(async () => access.release?.());
   await screen.findByText('This phone’s access: Standard');
-  expect(
-    screen.queryByRole('menuitem', { name: 'Connect a device' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Add your phone' })).toBeNull();
 });
 
 // One eligibility decision at every width: the same credential gets the same
@@ -926,9 +912,9 @@ test('a phone offers no Connect a device while the Station has not said what it 
 describe.each([
   ['a phone’s width', true],
   ['a desktop’s width', false],
-])('Connect a device at %s', (_width, phone) => {
+])('Add your phone at %s', (_width, phone) => {
   const connect = () =>
-    screen.queryByRole('menuitem', { name: 'Connect a device' });
+    screen.queryByRole('menuitem', { name: 'Add your phone' });
   const stateLine = () =>
     document.querySelector('.station-switcher__state')?.textContent;
 
@@ -957,7 +943,7 @@ describe.each([
     access.pairing = 'accepted';
     openMenu([station, laptop], { onConnectDevice: vi.fn() });
     expect(
-      await screen.findByRole('menuitem', { name: 'Connect a device' }),
+      await screen.findByRole('menuitem', { name: 'Add your phone' }),
     ).toBeTruthy();
     expect(access.pairingAsked).toBe(1);
     expect(screen.queryByText(/This phone’s access/)).toBeNull();
@@ -969,7 +955,7 @@ describe.each([
     access.grant = { kind: 'operator' };
     openMenu([station, laptop], { onConnectDevice: vi.fn() });
     expect(
-      await screen.findByRole('menuitem', { name: 'Connect a device' }),
+      await screen.findByRole('menuitem', { name: 'Add your phone' }),
     ).toBeTruthy();
     expect(access.pairingAsked).toBe(0);
   });
@@ -984,7 +970,7 @@ describe.each([
     expect(connect()).toBeNull();
     await act(async () => access.releasePairing?.());
     expect(
-      await screen.findByRole('menuitem', { name: 'Connect a device' }),
+      await screen.findByRole('menuitem', { name: 'Add your phone' }),
     ).toBeTruthy();
   });
 });
@@ -996,7 +982,7 @@ describe('the answer is fresh each time the menu opens', () => {
       defaultOptions: { queries: { ...stationQueryDefaults(), retry: false } },
     });
   const connect = () =>
-    screen.queryByRole('menuitem', { name: 'Connect a device' });
+    screen.queryByRole('menuitem', { name: 'Add your phone' });
 
   test('an accept the Station no longer gives hides the action on reopen', async () => {
     stubPhone();
@@ -1004,7 +990,7 @@ describe('the answer is fresh each time the menu opens', () => {
     access.grant = deviceGrant(DEVICE_PAIRING_SCOPE.split(' '));
     access.pairing = 'accepted';
     openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
-    await screen.findByRole('menuitem', { name: 'Connect a device' });
+    await screen.findByRole('menuitem', { name: 'Add your phone' });
     cleanup();
     access.pairing = 'unavailable';
     access.holdPairing = true;
@@ -1030,7 +1016,7 @@ describe('the answer is fresh each time the menu opens', () => {
     access.pairing = 'accepted';
     openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
     expect(
-      await screen.findByRole('menuitem', { name: 'Connect a device' }),
+      await screen.findByRole('menuitem', { name: 'Add your phone' }),
     ).toBeTruthy();
     expect(access.pairingAsked).toBe(2);
     expect(screen.queryByText(/This phone’s access/)).toBeNull();
@@ -1045,7 +1031,7 @@ describe('the answer is fresh each time the menu opens', () => {
       access.grant = deviceGrant(DEVICE_PAIRING_SCOPE.split(' '));
       access.pairing = 'accepted';
       openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
-      await screen.findByRole('menuitem', { name: 'Connect a device' });
+      await screen.findByRole('menuitem', { name: 'Add your phone' });
       cleanup();
       onlineManager.setOnline(false);
       openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
@@ -1080,7 +1066,7 @@ describe('the answer is fresh each time the menu opens', () => {
       access.grant = deviceGrant(DEVICE_PAIRING_SCOPE.split(' '));
       access.pairing = 'accepted';
       openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
-      await screen.findByRole('menuitem', { name: 'Connect a device' });
+      await screen.findByRole('menuitem', { name: 'Add your phone' });
       cleanup();
       onlineManager.setOnline(false);
       openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
@@ -1089,7 +1075,7 @@ describe('the answer is fresh each time the menu opens', () => {
       expect(connect()).toBeNull();
       await act(async () => onlineManager.setOnline(true));
       expect(
-        await screen.findByRole('menuitem', { name: 'Connect a device' }),
+        await screen.findByRole('menuitem', { name: 'Add your phone' }),
       ).toBeTruthy();
       expect(access.pairingAsked).toBe(2);
     });
@@ -1110,7 +1096,7 @@ describe('the answer is fresh each time the menu opens', () => {
   });
 });
 
-test('#4519: under the managed limit "Connect a device" is disabled and the managed sentence and Get help link show beside it', async () => {
+test('#4519: under the managed limit "Add your phone" is disabled and the managed sentence and Get help link show beside it', async () => {
   const connect = vi.fn();
   access.grant = { kind: 'operator' };
   managed.limit = {
@@ -1125,7 +1111,7 @@ test('#4519: under the managed limit "Connect a device" is disabled and the mana
       return { unmount: cleanup };
     })();
     const item = await screen.findByRole('menuitem', {
-      name: 'Connect a device',
+      name: 'Add your phone',
     });
     expect((item as HTMLButtonElement).disabled).toBe(true);
     // Visible text, not a hover tooltip.
@@ -1143,7 +1129,7 @@ test('#4519: under the managed limit "Connect a device" is disabled and the mana
   }
   openMenu([station], { onConnectDevice: connect });
   const enabled = await screen.findByRole('menuitem', {
-    name: 'Connect a device',
+    name: 'Add your phone',
   });
   expect((enabled as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByText(/policy manages remote access/)).toBeNull();

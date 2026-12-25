@@ -5,7 +5,7 @@ import {
 } from '@kontourai/station-contracts/station-routes';
 
 /**
- * #6048: before Connect a device puts a typed address in a pairing code, the
+ * #6048: before Add your phone puts a typed address in a pairing code, the
  * host checks that the address answers as this Station
  * (`POST /api/pairing/endpoint-check`). The host reads the address itself, so
  * the browser's cross-origin rules cannot hide the answer.

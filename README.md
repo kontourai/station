@@ -179,7 +179,7 @@ authenticated ingress.
    evidence its workflow records.
 
 To continue from a phone, open the Station name at the top of the computer's
-window and choose **Connect a device**, then follow
+window and choose **Add your phone**, then follow
 [Connect your phone](docs/user/getting-started.md#connect-your-phone) to pair it
 with a code. **Nearby Stations** is an optional local-network path when the
 computer's discovery setting is enabled.

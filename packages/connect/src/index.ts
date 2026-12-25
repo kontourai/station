@@ -61,8 +61,11 @@ export {
   connectionRouteRemovable,
 } from './core/connectionRoutes';
 export {
+  briefDeviceAccess,
   DEVICE_ACCESS_LEVELS,
   describeConnectedAccess,
+  describeDevicePowers,
+  describeRequestedPowers,
 } from './core/deviceAccessLevels';
 export {
   describeDeviceAccountBinding,
@@ -78,6 +81,7 @@ export {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   isTransportFailure,
@@ -232,6 +236,7 @@ export { QRDisplay } from './react/QRDisplay';
 export type { QRScannerProps } from './react/QRScanner';
 export { QRScanner } from './react/QRScanner';
 export {
+  awaitsAccessChoice,
   defaultKeptScope,
   describeDeviceGrant,
   elevatedLabels,

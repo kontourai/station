@@ -128,8 +128,7 @@ export function ShareAnswerPairingPrompt() {
       {state.phase === 'requested' && (
         <>
           <span className="share-answer__status" role="status">
-            Requested. Approve this browser in Devices with access, then share
-            again.
+            Requested. Approve this browser in Your devices, then share again.
           </span>
           {matchNumber && (
             <MatchNumber
@@ -143,7 +142,7 @@ export function ShareAnswerPairingPrompt() {
             className="share-answer__button"
             onClick={() => navigate(stationSectionPath('devices'))}
           >
-            Open Devices with access
+            Open Your devices
           </button>
         </>
       )}

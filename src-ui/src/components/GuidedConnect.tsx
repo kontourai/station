@@ -22,8 +22,15 @@ import {
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { authenticatedFetch } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
@@ -61,6 +68,15 @@ interface GuidedConnectProps {
   notice?: LocalUiAccessNotice;
 }
 
+/** A command between backticks reads as code, not as punctuation. */
+function withCommands(text: string): ReactNode[] {
+  return text
+    .split('`')
+    .map((part, index) =>
+      index % 2 === 1 ? <code key={`${index}:${part}`}>{part}</code> : part,
+    );
+}
+
 /**
  * What a refused sign-in link means, by status (#2612). The server answers the
  * same 403 for a token that was spent or replaced (links are single use, and a
@@ -71,15 +87,17 @@ interface GuidedConnectProps {
 function accessNotice(notice: LocalUiAccessNotice): string {
   if (typeof notice === 'string') return notice;
   if (notice.kind === 'removed')
-    return `${currentDeviceNoun().sentenceStart} was removed. Use a new sign-in link or code to reconnect.`;
+    return `${currentDeviceNoun().sentenceStart} was removed. To use it again, add it on your computer, or use a new sign-in link.`;
+  if (notice.deviceLimit)
+    return 'No room for another device. List them with `station environment access devices`, remove one with `station environment access revoke <name>`.';
   const { status } = notice;
   const freshLink =
     'Get a fresh one with `station open`, or from Station in the menu bar or tray.';
   if (status === 403)
-    return `This sign-in link was already used or replaced, or this address isn't trusted. ${freshLink} (403)`;
+    return `This sign-in link no longer works: it was already used or replaced, or this address isn’t allowed. ${freshLink}`;
   if (status === 429)
-    return 'Too many sign-ins right now. Try this link again shortly (429).';
-  return `Station refused this sign-in link. ${freshLink} (${status})`;
+    return 'Too many sign-ins right now. Try this link again shortly.';
+  return `Station refused this sign-in link. ${freshLink}`;
 }
 
 export default function GuidedConnect({
@@ -184,7 +202,7 @@ export default function GuidedConnect({
         </p>
         {(notice || pairingError) && (
           <p role="alert" className="guided-connect__notice">
-            {pairingError ?? notice}
+            {withCommands(pairingError ?? notice ?? '')}
           </p>
         )}
         <section
@@ -210,7 +228,7 @@ export default function GuidedConnect({
                 <li>
                   On the computer running Station, open the{' '}
                   <strong>Station menu</strong> at the top right and choose{' '}
-                  <strong>Connect a device</strong>.
+                  <strong>{PAIRING_LABELS.connectDevice}</strong>.
                 </li>
                 <li>
                   Type the pairing code it shows, and the Station’s address,

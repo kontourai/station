@@ -32,6 +32,8 @@ const stationData: Plugin = {
         export const useStationCounts = () => ({devices: 0, people: 1, otherStations: 2, saved: 1});
       `,
       './useThisDevice': 'export const useThisDeviceId = () => null;',
+      '../../contexts/ApiBaseContext':
+        'export const useHostRequestAuthorityScope = () => null;',
       '../../hooks/useActiveStationName':
         "export const useThisStationName = () => 'Studio';",
       '../../hooks/useSurfaceVisibilityFlags':
@@ -67,12 +69,12 @@ test('a cold Station overview opens each section from the far edge of its phone 
     });
     await base.evaluate((style) => document.head.prepend(style));
     const links = [
-      ['Devices with access', '/station/devices'],
+      ['Your devices', '/station/devices'],
       ['People', '/station/people'],
       ['Other Stations', '/station/other-stations'],
       ['Stations you can open', '/station/saved'],
     ] as const;
-    await page.getByRole('link', { name: 'Devices with access' }).waitFor();
+    await page.getByRole('link', { name: 'Your devices' }).waitFor();
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;

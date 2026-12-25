@@ -476,7 +476,7 @@ export function createStationEndpointProbe(
 const probeStationEndpoint = createStationEndpointProbe();
 
 /**
- * Whether a typed address answers as this Station, before Connect a device
+ * Whether a typed address answers as this Station, before Add your phone
  * puts it in a pairing code (#6048). The same handshake probe as publishing:
  * an HTTPS GET of `/.well-known/station/v1` with no credentials, no
  * redirects, a 5-second overall deadline and a 64 KiB cap, answering only which

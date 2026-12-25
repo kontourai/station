@@ -5,13 +5,15 @@ import {
   PAIRING_SCOPES,
   type PairingScope,
   parsePairingScope,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import {
   formatMatchNumber,
   normalizeMatchNumberEntry,
   pairingApprovalCopy,
 } from '@kontourai/station-contracts/pairing-copy';
-import { type Ref, useId, useState } from 'react';
+import { type ReactNode, type Ref, useId, useState } from 'react';
+import { describeRequestedPowers } from '../core/deviceAccessLevels';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../core/deviceActivity';
 import { SegmentedCodeField } from './SegmentedCodeField';
 
@@ -26,14 +28,53 @@ export function requestedScopeTokens(scope: string): PairingScope[] {
   return PAIRING_SCOPES.filter((token) => tokens.has(token));
 }
 
-/** What an approval keeps before the approver limits it: all of the request. */
-export function defaultKeptScope(scope: string): Set<PairingScope> {
-  return new Set(requestedScopeTokens(scope));
+/**
+ * What an approval keeps before the approver changes it: the request without
+ * its elevated extras, unless the operator put them in the pairing code.
+ */
+export function defaultKeptScope(
+  scope: string,
+  source?: Parameters<typeof unchosenApprovalScope>[0]['source'],
+): Set<PairingScope> {
+  return new Set(
+    requestedScopeTokens(unchosenApprovalScope({ scope, source })),
+  );
+}
+
+/** What is wrong with a field, said at the field that names it. */
+export function FieldError({
+  id,
+  className = 'pairing-error',
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <p id={id} role="alert" className={className}>
+      {children}
+    </p>
+  );
 }
 
 /**
- * The scope to send with an approval: `undefined` when everything requested
- * is kept (the route's bodyless approval), otherwise the kept tokens.
+ * Whether an approval has to wait for a choice: the request asks only for
+ * elevated access and none is allowed yet. A request whose access this app
+ * cannot read has nothing to choose, so the Station decides it.
+ */
+export function awaitsAccessChoice(
+  requestedScope: string,
+  kept: ReadonlySet<PairingScope>,
+): boolean {
+  return kept.size === 0 && requestedScopeTokens(requestedScope).length > 0;
+}
+
+/**
+ * The scope to send with an approval. `undefined` (the route's bodyless
+ * approval) only when a request without extras is kept whole. Anything with an
+ * extra is said in full, kept or not: an older Station grants a bodyless
+ * approval everything that was asked for.
  */
 export function keptScopeForApproval(
   requestedScope: string,
@@ -41,7 +82,8 @@ export function keptScopeForApproval(
 ): string | undefined {
   const requested = requestedScopeTokens(requestedScope);
   const keptTokens = requested.filter((token) => kept.has(token));
-  return keptTokens.length === requested.length
+  return keptTokens.length === requested.length &&
+    !requested.some((token) => REQUESTABLE_EXTRAS.includes(token))
     ? undefined
     : keptTokens.join(' ');
 }
@@ -108,8 +150,8 @@ export function ShareMachineLoadChoice({
 
 /**
  * What a pending request asks for, said in one line, with the permissions in
- * a collapsed "Limit access" list. Approving keeps all of it unless the
- * approver unticks something there; at least one permission must stay.
+ * a collapsed list to change. The elevated ones start unticked; at least one
+ * permission must stay.
  */
 export function RequestedScopeChecklist({
   deviceName,
@@ -118,6 +160,7 @@ export function RequestedScopeChecklist({
   onChange,
   disabled = false,
   allowLimit = true,
+  managesDevices = false,
 }: {
   deviceName: string;
   requestedScope: string;
@@ -125,21 +168,31 @@ export function RequestedScopeChecklist({
   onChange: (next: Set<PairingScope>) => void;
   disabled?: boolean;
   allowLimit?: boolean;
+  /** The Station's own answer: the owner's new device may manage devices. */
+  managesDevices?: boolean;
 }) {
   const tokens = requestedScopeTokens(requestedScope);
   const limited = kept.size < tokens.length;
-  // Opened by the person, or already limited when shown; never closed under
-  // them because a tick changed whether it is limited.
-  const [open, setOpen] = useState(limited);
+  // Opened by the person; never closed under them by a tick.
+  const [open, setOpen] = useState(kept.size === 0);
   if (tokens.length === 0) return null;
   return (
     <div className="requested-access">
       <p className="requested-access__summary">
-        {deviceName} asks for <strong>{describeDeviceGrant(tokens)}</strong>.
-        {limited && (
+        {describeRequestedPowers(requestedScope, [...kept].join(' '), {
+          managesDevices,
+          subject: deviceName,
+        }) ?? (
           <>
-            {' '}
-            Approving grants only <strong>{describeDeviceGrant(kept)}</strong>.
+            {deviceName} asks for <strong>{describeDeviceGrant(tokens)}</strong>
+            .{kept.size === 0 && ' Choose what it may do first.'}
+            {limited && kept.size > 0 && (
+              <>
+                {' '}
+                Approving grants only{' '}
+                <strong>{describeDeviceGrant(kept)}</strong>.
+              </>
+            )}
           </>
         )}
       </p>
@@ -149,7 +202,7 @@ export function RequestedScopeChecklist({
           open={open}
           onToggle={(event) => setOpen(event.currentTarget.open)}
         >
-          <summary>Limit access</summary>
+          <summary>Change</summary>
           <fieldset
             className="requested-access__list"
             disabled={disabled}
@@ -226,8 +279,8 @@ export function MatchNumberApprovalLocations({
   return (
     <div className="pairing-wait__destinations">
       <strong className="pairing-card-label">Where to approve it</strong>
-      <span>In Notifications on {stationName}</span>
-      <span>At the top of Station › Devices with access</span>
+      <span>In the Inbox on {stationName}</span>
+      <span>At the top of Station › Your devices</span>
     </div>
   );
 }
@@ -309,11 +362,7 @@ export function MatchNumberField({
       <p id={helpId} className="match-number__note">
         {pairingApprovalCopy.numberHelp(deviceName)}
       </p>
-      {error && (
-        <p id={errorId} role="alert" className="pairing-error">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }

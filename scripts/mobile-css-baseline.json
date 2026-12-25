@@ -1,6 +1,14 @@
 {
-  "pageLocalMediaQueryCeiling": 88,
+  "pageLocalMediaQueryCeiling": 90,
   "pageLocal": {
+    "src-ui/src/views/project-settings/project-access.css": {
+      "count": 1,
+      "reason": "A Project member's row holds a name, a role picker and up to two buttons. Where its own container is too narrow for all of them, the role takes a line of its own and the buttons share the next. Container width, not viewport; no shared row primitive has a picker between the name and the actions."
+    },
+    "src-ui/src/views/station/station.css": {
+      "count": 1,
+      "reason": "Your devices puts what few people change beside the device table once the table keeps the 900px its rows need. The page's own container decides, so an open sidebar or dock counts. PageFrame owns gutters and widths, not a second column that only this page has."
+    },
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
       "reason": "prefers-reduced-motion: no-preference. The opt-in page transitions name the route outlet only while the device allows motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."

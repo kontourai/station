@@ -86,7 +86,7 @@
   gap: var(--k-space-2);
 }
 
-/* Devices with access. */
+/* Your devices. */
 .page__header:has(.station-devices__connect) {
   container-type: inline-size;
   display: grid;
@@ -125,6 +125,36 @@
   overflow-wrap: anywhere;
 }
 
+/* One column until the devices keep the 900px their rows need; then what few
+   people change stands beside them. The page's own width decides, so a sidebar
+   or a dock counts. */
+.station-devices {
+  container-type: inline-size;
+}
+
+.station-devices__layout,
+.station-devices__main,
+.station-devices__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-5);
+  min-width: 0;
+}
+
+@container (min-width: 1530px) {
+  .station-devices__layout:not(:has(> .station-devices__side:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--k-space-5);
+  }
+}
+
+.station-devices__group {
+  margin: var(--k-space-3) 0 calc(var(--k-space-2) * -1);
+  font-size: var(--k-text-lg);
+}
+
 .station-devices__table {
   width: 100%;
   border-collapse: separate;
@@ -141,6 +171,11 @@
   border-bottom: var(--k-border-thin) solid var(--k-line);
   text-align: left;
   vertical-align: middle;
+}
+
+/* As tall with its buttons as without: opening Change moves no row. */
+.station-devices__table td {
+  height: 69px;
 }
 
 .station-devices__table th {
@@ -162,6 +197,11 @@
   border-bottom: 0;
 }
 
+.station-devices__editor-row td,
+.station-devices__problem-row td {
+  height: auto;
+}
+
 .station-devices__editor-row td {
   background: var(--k-panel-raised);
 }
@@ -172,12 +212,23 @@
 
 .station-device-actions {
   display: flex;
+  align-items: center;
   gap: var(--k-space-2);
   justify-content: flex-end;
 }
 
-.station-device-card .station-device-actions {
-  flex-wrap: wrap;
+.station-device-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  /* The menu's height, kept while it is away. */
+  min-height: 44px;
+}
+
+.station-device-card__head > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .station-device-actions .button {
@@ -191,7 +242,7 @@
 .station-devices__stack {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-3);
+  gap: var(--k-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -215,20 +266,18 @@
 }
 
 .station-device-card__facts div {
-  display: flex;
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--k-space-3);
 }
 
 .station-device-card__facts dt {
-  flex: none;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
 .station-device-card__facts dd {
-  text-align: end;
   overflow-wrap: anywhere;
   margin: 0;
 }
@@ -251,10 +300,6 @@
 /* A note that is a direct child of the page's flex column already has that
    column's gap above it; take it down to the same distance a note inside a
    group sits from its card. */
-.station-section > .station-devices__footnote {
-  margin-top: calc(var(--k-space-3) - var(--k-space-5));
-}
-
 .station-devices__error {
   margin: 0;
   color: var(--k-negative);
@@ -349,6 +394,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-4);
+}
+
+.station-access-editor__now {
+  margin: 0;
 }
 
 .station-access-editor__options {

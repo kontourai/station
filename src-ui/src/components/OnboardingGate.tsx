@@ -11,6 +11,7 @@ import {
   PENDING_EXCHANGE_CHANGE_EVENT,
   type PendingPairingExchange,
   restoreHeldPairingExchanges,
+  stationAddressForDisplay,
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
@@ -30,6 +31,7 @@ import {
   bannerStore,
 } from '../contexts/banner-store';
 import { useToast } from '../contexts/ToastContext';
+import { SEEDED_STATION_CONNECTION_NAME } from '../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../hooks/useManagedRemoteClientsRefusal';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { useSystemStatus } from '../hooks/useSystemStatus';
@@ -200,7 +202,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         setPairingLinkError(
           (current) =>
             current ??
-            'Previous pairing attempts could not be fully recovered. Check Devices with access on the computer before creating another invitation.',
+            'Previous pairing attempts could not be fully recovered. Check Your devices on the computer before creating another invitation.',
         );
       if (!disposed && held[0])
         setPendingExchange((current) => current ?? held[0]);
@@ -486,9 +488,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     [effectivePendingExchange],
   );
   const serverLabel =
-    effectivePendingExchange?.targetConnectionLabel ||
-    activeConnection?.name ||
-    apiBase;
+    [
+      effectivePendingExchange?.targetConnectionLabel,
+      activeConnection?.name,
+    ].find((name) => name && name !== SEEDED_STATION_CONNECTION_NAME) ||
+    stationAddressForDisplay(activeConnection?.url ?? apiBase);
   const retireRequest = useCallback((requestId: string) => {
     setPendingExchange(null);
     setIgnoredPendingRequestId(requestId);

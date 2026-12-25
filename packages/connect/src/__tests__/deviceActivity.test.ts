@@ -1,5 +1,6 @@
 import type { PairedDevice, PairingScope } from '@kontourai/station-contracts';
 import { describe, expect, it } from 'vitest';
+import { briefDeviceAccess } from '../core/deviceAccessLevels';
 import {
   DEVICE_ACTIVE_WINDOW_MS,
   describeDelegationStanding,
@@ -140,6 +141,20 @@ describe('describeDeviceActivity', () => {
     );
     expect(activity.lastUsedLabel).toBe('Never used');
     expect(activity.recentlyActive).toBe(false);
+  });
+
+  it('calls a device nobody has used yet new for its first hour', () => {
+    const added = (ago: number) =>
+      describeDeviceActivity(
+        device({
+          lastUsedAt: undefined,
+          issuedAt: undefined,
+          createdAt: NOW - ago,
+        }),
+        NOW,
+      ).lastUsedLabel;
+    expect(added(1_000)).toBe('Just added');
+    expect(added(HOUR)).toBe('Never used');
   });
 
   it('never calls a revoked device active, however recently it was used', () => {
@@ -492,5 +507,26 @@ describe('describeDeviceAccountBinding (#488 invited-admin slice)', () => {
     expect(
       describeDeviceAccountBinding(device({ principalBinding: undefined })),
     ).toBeNull();
+  });
+});
+
+describe('briefDeviceAccess', () => {
+  it.each([
+    [
+      'orchestration:read orchestration:operate terminal:operate',
+      'Normal access',
+    ],
+    ['orchestration:read', 'Can only look'],
+    [
+      'orchestration:read orchestration:operate',
+      'Normal access without a terminal',
+    ],
+    [
+      'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access',
+      'Normal access, and can run commands directly and skip approvals',
+    ],
+    ['orchestration:read home:control', null],
+  ])('%s reads as %s', (scope, words) => {
+    expect(briefDeviceAccess(scope)).toBe(words);
   });
 });

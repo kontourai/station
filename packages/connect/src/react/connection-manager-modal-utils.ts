@@ -79,7 +79,7 @@ export function getConnectionStatus({
  * - Rejected / missing credentials → yes.
  * - `not-required` (access is managed outside this row) → **no**. This legacy
  *   state never means a direct loopback address grants protected API authority.
- *   Durable pairing remains available from Devices with access / Request access;
+ *   Durable pairing remains available from Your devices / Request access;
  *   show friction only when the connection reports that access is required.
  * - `saved` / `device-session` without error → no.
  */

@@ -41,17 +41,22 @@ vi.mock('../../../components/modals/ConfirmModal', () => ({
   ConfirmModal: ({
     isOpen,
     title,
+    message,
+    confirmLabel,
     onConfirm,
     onCancel,
   }: {
     isOpen: boolean;
     title: string;
+    message: string;
+    confirmLabel?: string;
     onConfirm: () => void;
     onCancel: () => void;
   }) =>
     isOpen ? (
       <div role="dialog" aria-label={title}>
-        <button type="button" onClick={onConfirm}>
+        <p>{message}</p>
+        <button type="button" title={confirmLabel} onClick={onConfirm}>
           Confirm change
         </button>
         <button type="button" onClick={onCancel}>
@@ -176,7 +181,15 @@ describe('Project access administration UI through SDK queries and mutations', (
     );
     fireEvent.click(revoke);
     expect(writes).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm change' }));
+    // The question says what the person loses, and the button what it does.
+    expect(
+      screen.getByText(
+        'Collaborator won’t be able to open this Project. Their account and devices stay.',
+      ),
+    ).toBeTruthy();
+    const confirm = screen.getByRole('button', { name: 'Confirm change' });
+    expect(confirm.title).toBe('Revoke access');
+    fireEvent.click(confirm);
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({
       principalId: person.id,

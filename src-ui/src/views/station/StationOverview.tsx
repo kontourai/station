@@ -1,4 +1,5 @@
 import {
+  briefDeviceAccess,
   describeDeviceActivity,
   describeDeviceScope,
 } from '@kontourai/station-connect';
@@ -12,6 +13,7 @@ import { PhoneGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { Tag } from '../../components/Tag';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -46,7 +48,7 @@ function DeviceSummaryRow({
     <PageRow
       label={device.name}
       tag={thisDevice ? <Tag>This device</Tag> : undefined}
-      description={`${activity.lastUsedLabel} · ${describeDeviceScope(device.effectiveScope ?? device.scope)}`}
+      description={`${activity.lastUsedLabel} · ${briefDeviceAccess(device.effectiveScope ?? device.scope) ?? describeDeviceScope(device.effectiveScope ?? device.scope)}`}
       to={stationSectionPath('devices')}
     />
   );
@@ -60,7 +62,7 @@ function sectionDescription(
   switch (section) {
     case 'devices':
       return counts.devices === null
-        ? 'Choose Connect a device to add a phone or computer.'
+        ? 'Add your phone, a tablet or another browser.'
         : `${counts.devices} with access`;
     case 'people':
       return 'A person’s role caps what their devices can do.';
@@ -96,7 +98,9 @@ export function StationOverview({
   const counts = useStationCounts();
   const { observation } = useAuthorityPersistence();
   const flags = useSurfaceVisibilityFlags();
-  const { devices } = useDevicesWithAccess();
+  const { devices } = useDevicesWithAccess(
+    useHostRequestAuthorityScope() ?? undefined,
+  );
   const thisDeviceId = useThisDeviceId();
   return (
     <div className="station-overview">
@@ -195,15 +199,15 @@ export function StationOverview({
                     ))}
                     {devices.length > OVERVIEW_DEVICE_LIMIT ? (
                       <PageRow
-                        label={`All ${devices.length} devices with access`}
+                        label={`All ${devices.length} devices`}
                         to={stationSectionPath('devices')}
                       />
                     ) : null}
                   </>
                 ) : (
                   <PageRow
-                    label="Devices with access"
-                    description="Choose Connect a device to add a phone or computer."
+                    label="Your devices"
+                    description="Add your phone, a tablet or another browser."
                     to={stationSectionPath('devices')}
                   />
                 )}

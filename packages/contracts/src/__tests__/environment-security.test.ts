@@ -33,6 +33,7 @@ import {
   STATION_COMPAT_MIN_CLIENT_PROTOCOL,
   STATION_COMPAT_PROTOCOL_VERSION,
   type StationCapabilityFlags,
+  unchosenApprovalScope,
 } from '../environment-security.js';
 
 describe('environment security contracts', () => {
@@ -581,6 +582,34 @@ describe('what a device may ask for at pairing', () => {
       'orchestration:read orchestration:read',
     ])
       expect(isDeviceRequestableScope(scope), scope).toBe(false);
+  });
+
+  test.each([
+    ['same-origin', false],
+    ['tailnet', false],
+    ['pairing-code', true],
+  ] as const)(
+    'nothing chosen leaves the elevated extras out of a %s request (kept %s)',
+    (source, kept) => {
+      const standard =
+        'orchestration:read orchestration:operate terminal:operate';
+      const asked = `${standard} coding:exec approval:full-access`;
+      expect(unchosenApprovalScope({ scope: asked, source })).toBe(
+        kept ? asked : standard,
+      );
+      expect(unchosenApprovalScope({ scope: standard, source })).toBe(standard);
+    },
+  );
+
+  test('a request for nothing but elevated extras grants nothing until one is chosen', () => {
+    expect(
+      unchosenApprovalScope({ scope: 'coding:exec approval:full-access' }),
+    ).toBe('');
+  });
+
+  test('a delegation is granted as asked when nothing is chosen', () => {
+    const scope = 'orchestration:read orchestration:operate';
+    expect(unchosenApprovalScope({ kind: 'delegation', scope })).toBe(scope);
   });
 
   test('the extras a request carries are the ones only the operator may keep', () => {

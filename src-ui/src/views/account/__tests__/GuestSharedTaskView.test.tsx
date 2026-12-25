@@ -288,6 +288,7 @@ test.each(['project-a', 'alpha'])(
     expect(screen.queryByText('Still read-only')).toBeNull();
     expect(await screen.findByText('Commenter · Can reply')).toBeTruthy();
     expect(accessReads).toEqual(['viewer', 'commenter', 'commenter']);
+    fireEvent.change(reply()!, { target: { value: 'Beans by the shed?' } });
     role = 'viewer';
     writable = false;
     fireEvent.click(
@@ -296,6 +297,14 @@ test.each(['project-a', 'alpha'])(
     expect(await screen.findByText('Viewer')).toBeTruthy();
     expect(reply()).toBeNull();
     expect(screen.getByText('Read-only')).toBeTruthy();
+    // What they typed stays readable and copyable, and cannot be sent.
+    const unsent = screen.getByRole('textbox', { name: 'Reply not sent' });
+    expect(unsent).toHaveProperty('value', 'Beans by the shed?');
+    expect(unsent).toHaveProperty('readOnly', true);
+    expect(screen.getByRole('button', { name: 'Send reply' })).toHaveProperty(
+      'disabled',
+      true,
+    );
   },
 );
 

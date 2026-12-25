@@ -466,6 +466,19 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    */
   requestedScope?: string;
   /**
+   * With {@link requestedScope}: what Approve grants while the approver has
+   * changed nothing. Optional because an older Station does not send it; a
+   * client then leaves the elevated extras off itself.
+   */
+  unchosenScope?: string;
+  /**
+   * With {@link requestedScope}: once approved, this Station lets the device
+   * add or remove devices, as it lets the owner's own devices, if it may also
+   * work and open a terminal. Said so the approver knows before approving.
+   * Optional because an older Station does not send it.
+   */
+  managesDevices?: true;
+  /**
    * A delegation only: the scope Approve would grant, to be described and
    * never edited. It is a separate field from {@link requestedScope} because an
    * older client reads that one as a list the approver may trim. Sent only to a

@@ -43,7 +43,7 @@ icon, so a touch device without a keyboard can open the palette too.
 With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
 and its items, the Station by name, Discover apps and Settings. It uses two
 columns on a wide screen and one on a phone. **Actions** starts with New chat,
-New project, Connect a device and Add a provider. **Chats** follows.
+New project, Add your phone and Add a provider. **Chats** follows.
 
 Type to search a ranked list of places, actions and chats. When an unfiltered
 search has no matches, **Ask Station about …** opens a new chat with your text

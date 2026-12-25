@@ -5,9 +5,11 @@ import {
 } from '@kontourai/station-connect';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy-status';
 import { authenticatedFetch } from '@kontourai/station-sdk';
+import { useEffect } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
 import { useConnectionLabel } from '../hooks/useActiveStationName';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
+import { CONNECTIONS_MODAL_CLOSED_EVENT } from '../lib/connectionModalEvents';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
@@ -58,6 +60,12 @@ export default function OnboardingConnections({
   const { activeConnection } = useConnections();
   const profile = usePlatformProfile();
   const connectionLabel = useConnectionLabel();
+  useEffect(
+    () => () => {
+      window.dispatchEvent(new Event(CONNECTIONS_MODAL_CLOSED_EVENT));
+    },
+    [],
+  );
   return (
     <ConnectionManagerModal
       {...props}

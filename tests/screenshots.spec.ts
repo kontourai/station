@@ -10010,9 +10010,10 @@ function pairingManagerScreens(): Screen[] {
               'dialog',
               account ? { name: 'Review access request' } : {},
             );
-            const requests = dialog.getByRole('region', {
-              name: 'Device access requests',
-            });
+            // A device being added takes the code's place in the dialog.
+            const requests = account
+              ? dialog.getByRole('region', { name: 'Device access requests' })
+              : dialog;
             await expect(
               requests.getByText(name, { exact: true }),
             ).toBeVisible();
@@ -10034,12 +10035,12 @@ function pairingManagerScreens(): Screen[] {
               return;
             }
             const field = requests.getByRole('textbox', {
-              name: 'Number shown on the device',
+              name: `Type the number ${name} shows.`,
             });
             await expect(field).toBeVisible();
             if (state === 'inline') return;
             await field.fill('482914');
-            await requests.getByRole('button', { name: 'Approve' }).click();
+            await requests.getByRole('button', { name: 'Connect' }).click();
             const alert = dialog.getByRole('alert').filter({
               hasText:
                 state === 'mismatch'
@@ -10391,7 +10392,7 @@ function shareAnswerPairingScreens(): Screen[] {
             .getByRole('status')
             .filter({ hasText: 'Requested.' });
           await expect(status).toHaveText(
-            'Requested. Approve this browser in Devices with access, then share again.',
+            'Requested. Approve this browser in Your devices, then share again.',
           );
           await expect.poll(() => exchanges).toBeGreaterThan(0);
           const number = dialog.getByText('482 913', { exact: true });
@@ -10400,7 +10401,7 @@ function shareAnswerPairingScreens(): Screen[] {
             dialog.getByText('Whoever approves types this number.'),
           ).toBeVisible();
           const devices = dialog.getByRole('button', {
-            name: 'Open Devices with access',
+            name: 'Open Your devices',
           });
           await expect(devices).toBeVisible();
           await expect(dialog.locator('.share-answer__pairing')).toHaveCSS(
@@ -10441,7 +10442,7 @@ const SCREENS: Screen[] = [
         afterGoto: async (page) => {
           const controls = page.getByRole('group', { name: 'Server controls' });
           await expect(
-            controls.getByRole('button', { name: 'Connect a device' }),
+            controls.getByRole('button', { name: 'Add your phone' }),
           ).toBeVisible();
           await expect(
             controls.getByRole('button', { name: 'Server updates' }),

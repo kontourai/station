@@ -9,6 +9,8 @@ import {
   usePeerCredentialsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -19,6 +21,7 @@ import {
   taskConnectionAccess,
   useTaskConnectionAccess,
 } from '../../hooks/useTaskConnectionAccess';
+import { CONNECTIONS_MODAL_CLOSED_EVENT } from '../../lib/connectionModalEvents';
 
 export function useStationPeers(watchMs?: number) {
   const { observation } = useAuthorityPersistence();
@@ -53,6 +56,24 @@ function devicesWithAccess(devices: readonly PairedDevice[]): PairedDevice[] {
     .sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));
 }
 
+/**
+ * A phone that was just added is listed and counted when its dialog closes,
+ * not at the next interval.
+ */
+export function useFreshDevicesAfterDialog(): void {
+  const client = useQueryClient();
+  useEffect(() => {
+    const read = () =>
+      void client.invalidateQueries(
+        { queryKey: ['paired-devices'] },
+        { cancelRefetch: false },
+      );
+    window.addEventListener(CONNECTIONS_MODAL_CLOSED_EVENT, read);
+    return () =>
+      window.removeEventListener(CONNECTIONS_MODAL_CLOSED_EVENT, read);
+  }, [client]);
+}
+
 /** Pending requests from devices asking for access, from the attention projection. */
 export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
   const { apiBase } = useApiBase();
@@ -69,8 +90,12 @@ export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
  * has no count rather than a zero that claims there is nothing.
  */
 export function useStationCounts() {
-  const { peers, canRead } = useStationPeers();
-  const devices = usePairedDevicesQuery();
+  const { peers, canRead, scope } = useStationPeers();
+  // The page's own list, so the count and the rows never disagree.
+  const devices = usePairedDevicesQuery(scope?.apiBase, {
+    requestScope: scope ?? undefined,
+  });
+  useFreshDevicesAfterDialog();
   const people = useStationPeopleQuery();
   const { connections } = useConnections();
   const pending = usePendingDeviceRequests();
@@ -86,6 +111,7 @@ export function useStationCounts() {
 }
 
 export function useDevicesWithAccess(requestScope?: ApiRequestScope) {
+  useFreshDevicesAfterDialog();
   const query = usePairedDevicesQuery(requestScope?.apiBase, { requestScope });
   return {
     query,

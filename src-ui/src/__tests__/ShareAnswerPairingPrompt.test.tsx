@@ -81,14 +81,14 @@ describe('ShareAnswerPairingPrompt', () => {
     const number = await screen.findByText('482 913');
     const status = screen.getByRole('status');
     expect(status.textContent).toBe(
-      'Requested. Approve this browser in Devices with access, then share again.',
+      'Requested. Approve this browser in Your devices, then share again.',
     );
     expect(within(status).queryByText('482 913')).toBeNull();
     expect(
       screen.getByText('Whoever approves types this number.'),
     ).toBeTruthy();
     const openDevices = screen.getByRole('button', {
-      name: 'Open Devices with access',
+      name: 'Open Your devices',
     });
     expect(
       status.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -115,7 +115,7 @@ describe('ShareAnswerPairingPrompt', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Open Devices with access',
+        name: 'Open Your devices',
       }),
     );
     expect(navigate).toHaveBeenCalledWith('/station/devices');

@@ -42,7 +42,7 @@ computer with **Local task connections** enabled. Verify the destination
 before approving. A saved browser address alone grants no task access.
 
 When investigating a refusal, check the selected Station and signed-in person
-first. Then check the requested action in **Devices with access**, any group
+first. Then check the requested action in **Your devices**, any group
 limit under **People**, and the Project role and receiving Station's offer.
 A reachable address, spare disk space and an idle Agent say nothing about
 permission. When a transfer has an unknown outcome, check the original
@@ -59,7 +59,7 @@ connections** enabled, the operator can also review a destination in the
 desktop app or a browser opened by the local launcher. The receiver still
 approves independently. An ordinary paired device keeps its existing access.
 
-**Connect a device** — device reaches Station. Another device (a phone, a
+**Add your phone** — device reaches Station. Another device (a phone, a
 browser, a CLI) is granted a scoped credential and drives **this** Station.
 You go work *on* this Station from that device: full interactivity, limited
 to the access you grant. Station never stores the other device's private
@@ -114,7 +114,7 @@ permissions alone do not. When you approve a Station that asks to send work,
 **Share machine load** starts ticked. It lets that Station see your CPU,
 memory and disk space. Untick it to keep them private. Connections you
 approved earlier share no load until you turn on **Share machine load** under
-**Devices with access**. You can turn it off there at any time. Load is read
+**Your devices**. You can turn it off there at any time. Load is read
 only while Fleet is on screen. A computer you reach only through an SSH
 tunnel shows no load.
 
@@ -339,8 +339,8 @@ station environment access scope <device> --add approval:full-access
 station environment access scope <device> --remove approval:full-access
 ```
 
-Open the Station menu, choose **Manage Station → Devices with access** and
-choose **Change access** for the device. Changing the base level keeps extra
+Open the Station menu, choose **Manage Station → Your devices** and
+choose **Change** for the device. Changing the base level keeps extra
 permissions. **Participate in shared Projects** replaces them with read and
 operate only. The panel uses its authenticated credential. A client with
 **Manage device access** (`access:devices`) can administer devices remotely.

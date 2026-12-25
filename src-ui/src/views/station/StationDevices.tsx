@@ -1,13 +1,16 @@
 import {
+  briefDeviceAccess,
   COLLABORATOR_MANAGEMENT_CHOICE,
   closestBasePreset,
   DEVICE_ACCESS_LEVELS,
   describeDeviceAccountBinding,
   describeDeviceActivity,
+  describeDevicePowers,
   describeDeviceScope,
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { DeviceAccessChoice } from '@kontourai/station-connect/device-access-choice';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_DESCRIPTIONS,
@@ -35,6 +38,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
@@ -179,6 +183,25 @@ const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
     'Adds terminal permission. Guest accounts still can’t open a terminal.',
 };
 
+/**
+ * The owner's own device: tied to nobody else and no other Station, and held
+ * below its grant by nobody's role (the sign of a person this reader can't
+ * see). Its access
+ * reads in plain words, and choosing it never mentions people or Projects.
+ */
+function isOwn(device: PairedDevice, person: StationPerson | undefined) {
+  return (
+    device.kind !== 'delegation' &&
+    person === undefined &&
+    device.principalBinding === undefined &&
+    (device.effectiveScope === undefined ||
+      sameTokens(
+        parsePairingScope(device.effectiveScope) ?? [],
+        parsePairingScope(device.scope) ?? [],
+      ))
+  );
+}
+
 function mayChangeAccess(device: PairedDevice) {
   return device.kind !== 'delegation' || device.viewerCanRevoke !== false;
 }
@@ -187,10 +210,22 @@ interface AccessDraft {
   id: string;
   openedScope: string;
   choice?: ScopeBaseChoice;
+  /** An own device's unsaved choice, whole. */
+  scope?: string;
+}
+
+/** What went wrong with one device, said in its own row. */
+function DeviceProblem({ children }: { children: string }) {
+  return (
+    <p role="alert" className="station-devices__error">
+      {children}
+    </p>
+  );
 }
 
 function AccessEditor({
   device,
+  thisDevice,
   draft,
   onChoose,
   capNote,
@@ -201,6 +236,7 @@ function AccessEditor({
   onCancel,
 }: {
   device: PairedDevice;
+  thisDevice: boolean;
   draft: AccessDraft;
   onChoose: (choice: ScopeBaseChoice) => void;
   onCancel: () => void;
@@ -223,7 +259,9 @@ function AccessEditor({
   const removalLabel =
     device.kind === 'delegation'
       ? 'Revoke access'
-      : PAIRING_LABELS.removeDevice;
+      : thisDevice
+        ? 'Sign out this device'
+        : PAIRING_LABELS.removeDevice;
   const { openedScope } = draft;
   const choice =
     draft.choice ??
@@ -292,11 +330,7 @@ function AccessEditor({
             : `Saving keeps ${permissions}.`}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="station-devices__error">
-          {error}
-        </p>
-      ) : null}
+      {error ? <DeviceProblem>{error}</DeviceProblem> : null}
       <div className="station-access-editor__actions">
         <Button
           variant="danger"
@@ -305,7 +339,9 @@ function AccessEditor({
           aria-label={
             device.kind === 'delegation'
               ? `Revoke access for ${device.name}`
-              : `${removalLabel} ${device.name}`
+              : thisDevice
+                ? removalLabel
+                : `${removalLabel} ${device.name}`
           }
         >
           {removalLabel}
@@ -387,6 +423,7 @@ function DeviceEntry({
   now: number;
   mobile: boolean;
   columns: number;
+  /** Some row here has a menu, so Change and Remove line up in every row. */
   thisDevice: boolean;
   editing: AccessDraft | null;
   nameDraft: string | null;
@@ -431,7 +468,7 @@ function DeviceEntry({
   const editorProblem = !renaming && editing ? problem : null;
   const rowProblem = !renaming && !editing ? problem : null;
   const trigger = useRef<HTMLButtonElement>(null);
-  const renameTrigger = useRef<HTMLButtonElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<'rename' | 'access' | null>(null);
   const nameCell = (
     <DeviceName
@@ -458,7 +495,9 @@ function DeviceEntry({
   const accessText = (
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
-      {accessLabel(device, effective ?? device.scope)}
+      {(isOwn(device, person)
+        ? briefDeviceAccess(effective ?? device.scope)
+        : null) ?? accessLabel(device, effective ?? device.scope)}
       {!mobile && shareLoad && (
         <div className="station-devices__share">
           <span aria-hidden="true">Share machine load</span>
@@ -482,39 +521,93 @@ function DeviceEntry({
       document.activeElement !== document.body
     )
       return;
-    const target = previous === 'rename' ? renameTrigger : trigger;
+    const target = previous === 'rename' || mobile ? menuTrigger : trigger;
     target.current?.focus();
-  }, [editing, renaming]);
+  }, [editing, mobile, renaming]);
+  const removeLabel =
+    device.kind === 'delegation'
+      ? 'Revoke access'
+      : thisDevice
+        ? 'Sign out'
+        : PAIRING_LABELS.removeDevice;
+  const removeName =
+    device.kind === 'delegation'
+      ? `Revoke access for ${device.name}`
+      : thisDevice
+        ? 'Sign out this device'
+        : `${removeLabel} ${device.name}`;
+  const renameAction = {
+    key: 'rename',
+    label: 'Rename',
+    disabled: busy,
+    onSelect: onStartRename,
+  };
   const actions = !editing && !renaming && (mayChange || mayRename) && (
     <div className="station-device-actions">
-      {mayRename && (
-        <Button
-          ref={renameTrigger}
-          variant="ghost"
-          aria-label={`Rename ${device.name}`}
-          disabled={busy}
-          onClick={onStartRename}
-        >
-          Rename
-        </Button>
-      )}
-      {mayChange && (
+      {mayChange && !mobile && (
         <Button
           ref={trigger}
           variant="secondary"
           aria-expanded={!!editing}
-          aria-label={`Change access for ${device.name}`}
+          aria-label={`Change what ${device.name} may do`}
           disabled={busy}
           onClick={onToggleEdit}
         >
-          Change access
+          Change
         </Button>
       )}
+      <ActionOverflowMenu
+        triggerRef={menuTrigger}
+        label={`More for ${device.name}`}
+        actions={[
+          ...(mobile && mayChange
+            ? [
+                {
+                  key: 'change',
+                  label: 'Change what it may do',
+                  disabled: busy,
+                  onSelect: onToggleEdit,
+                },
+              ]
+            : []),
+          ...(mayRename ? [renameAction] : []),
+          ...(mayChange
+            ? [
+                {
+                  key: 'remove',
+                  label: thisDevice ? removeName : removeLabel,
+                  tone: 'danger' as const,
+                  disabled: busy,
+                  onSelect: onRemove,
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
-  const editor = editing ? (
+  const nowCan = describeDevicePowers(effective ?? device.scope, {
+    managesDevices: device.ownerStanding === true,
+  });
+  const editor = !editing ? null : isOwn(device, person) ? (
+    <div className="station-access-editor">
+      {nowCan ? <p className="station-access-editor__now">{nowCan}</p> : null}
+      <DeviceAccessChoice
+        scope={editing.openedScope}
+        draft={editing.scope}
+        onDraft={(scope) => onChoose({ ...editing, scope })}
+        busy={busy}
+        onSave={(scope) =>
+          onSave(parsePairingScope(scope) ?? [], editing.openedScope)
+        }
+        onCancel={onToggleEdit}
+      />
+      {editorProblem ? <DeviceProblem>{editorProblem}</DeviceProblem> : null}
+    </div>
+  ) : (
     <AccessEditor
       device={device}
+      thisDevice={thisDevice}
       draft={editing}
       onChoose={(choice) => onChoose({ ...editing, choice })}
       capNote={capNote}
@@ -524,7 +617,7 @@ function DeviceEntry({
       onCancel={onToggleEdit}
       onRemove={onRemove}
     />
-  ) : null;
+  );
   const personCell = person ? (
     person.displayName
   ) : (
@@ -537,14 +630,15 @@ function DeviceEntry({
     </span>
   );
   const problemNote = rowProblem ? (
-    <p role="alert" className="station-devices__error">
-      {rowProblem}
-    </p>
+    <DeviceProblem>{rowProblem}</DeviceProblem>
   ) : null;
   if (mobile)
     return (
       <li className="station-device-card">
-        {nameCell}
+        <div className="station-device-card__head">
+          {nameCell}
+          {actions}
+        </div>
         <dl className="station-device-card__facts">
           {showPerson && person ? (
             <div>
@@ -557,7 +651,7 @@ function DeviceEntry({
             <dd>{lastUsed}</dd>
           </div>
           <div>
-            <dt>{editing ? 'Current access' : 'Access'}</dt>
+            <dt>Access</dt>
             <dd>{accessText}</dd>
           </div>
           {shareLoad && (
@@ -571,7 +665,6 @@ function DeviceEntry({
           <p className="station-devices__note">{capNote}</p>
         ) : null}
         {problemNote}
-        {actions}
         {editor}
       </li>
     );
@@ -604,7 +697,7 @@ function DeviceEntry({
 }
 
 /**
- * Devices with access, as a table: device, person, last used and access, with
+ * Your devices, as a table: device, person, last used and access, with
  * the access editor under the row. Raising or lowering access, renaming and
  * removing all go to the Station's existing routes with their existing
  * guards; an operator session confirms each one with a passkey
@@ -820,7 +913,7 @@ function DeviceInventory({
         variant="compact"
         icon={<LockGlyph />}
         label="Device list restricted"
-        description="To review other devices, open Devices with access on the computer running Station."
+        description="To review other devices, open Your devices on the computer running Station."
       />
     );
   else if (query.isError || !devices)
@@ -845,17 +938,16 @@ function DeviceInventory({
       <Empty
         variant="compact"
         label="Devices appear here once you approve them"
-        description="Connect a phone, browser or CLI."
+        description="Add your phone, or sign in from another browser."
       />
     );
   else {
-    const columns = showPerson ? 5 : 4;
-    const entries = devices.map((device) => (
+    const entry = (device: PairedDevice, columns: number, person: boolean) => (
       <DeviceEntry
         key={device.id}
         device={device}
         person={holderOf(device, people.data)}
-        showPerson={showPerson}
+        showPerson={person}
         now={now}
         mobile={cards}
         columns={columns}
@@ -887,26 +979,50 @@ function DeviceInventory({
         onRemove={() => setConfirmRemove(device)}
         onShareLoad={(shared) => void shareLoad(device, shared)}
       />
-    ));
-    body = cards ? (
-      <ul className="station-devices__stack">{entries}</ul>
-    ) : (
-      <table className="station-devices__table">
-        <thead>
-          <tr>
-            <th scope="col">Device</th>
-            {showPerson ? <th scope="col">Person</th> : null}
-            <th scope="col" className="station-devices__last-used">
-              Last used
-            </th>
-            <th scope="col">Access</th>
-            <th scope="col">
-              <span className="sr-only">Change access</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>{entries}</tbody>
-      </table>
+    );
+    const own = devices.filter((device) =>
+      isOwn(device, holderOf(device, people.data)),
+    );
+    const others = devices.filter((device) => !own.includes(device));
+    const list = (items: PairedDevice[], person: boolean, label: string) => {
+      const columns = person ? 5 : 4;
+      return cards ? (
+        <ul className="station-devices__stack" aria-label={label}>
+          {items.map((device) => entry(device, columns, person))}
+        </ul>
+      ) : (
+        <table className="station-devices__table" aria-label={label}>
+          <thead>
+            <tr>
+              <th scope="col">Device</th>
+              {person ? <th scope="col">Person</th> : null}
+              <th scope="col" className="station-devices__last-used">
+                Last used
+              </th>
+              <th scope="col">Access</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>{items.map((device) => entry(device, columns, person))}</tbody>
+        </table>
+      );
+    };
+    // Somebody alone sees one plain list. Devices linked to a person and other
+    // Stations get their own, once there are any.
+    body = (
+      <>
+        {own.length > 0 ? list(own, false, 'Your devices') : null}
+        {others.length > 0 ? (
+          <>
+            <h2 className="station-devices__group">
+              Linked to a person or another Station
+            </h2>
+            {list(others, showPerson, 'Linked to a person or another Station')}
+          </>
+        ) : null}
+      </>
     );
   }
 
@@ -920,37 +1036,42 @@ function DeviceInventory({
   const removingThisDevice =
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
-    <div ref={section} className="station-section">
+    <div ref={section} className="station-section station-devices">
       <PageCreateAction
         label={PAIRING_LABELS.connectDevice}
-        headerLabel="Connect"
+        headerLabel="Add"
         headerClassName="station-devices__connect"
         phone="header"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
-      <PendingAccessRequests focusRequest={request} />
-      {body}
-      {!loading && !query.isError && devices && devices.length > 0 ? (
-        <p className="station-devices__footnote">
-          If prompted, confirm the access change with your passkey.
-        </p>
-      ) : null}
-      <AllowedAddresses stationName={stationName} admin={admin} />
-      {nearbyDiscoveryOffered ? (
-        <NearbyDiscovery stationName={stationName} />
-      ) : null}
-      {/* Loads late, so it stays last: nothing below it can move. */}
-      {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
-      ) : null}
+      <div className="station-devices__layout">
+        <div className="station-devices__main">
+          <PendingAccessRequests focusRequest={request} />
+          {body}
+        </div>
+        <div className="station-devices__side">
+          <AllowedAddresses stationName={stationName} admin={admin} />
+          {nearbyDiscoveryOffered ? (
+            <NearbyDiscovery stationName={stationName} />
+          ) : null}
+          {/* Loads late, so it stays last: nothing below it can move. */}
+          {!managedRemoteClientsLimit && devices && !query.isError ? (
+            <ConversationMcpPreview
+              local={hasLocalStationForProfile(platform)}
+            />
+          ) : null}
+        </div>
+      </div>
       <ConfirmModal
         isOpen={confirmRemove !== null}
         title={
           confirmRemove?.kind === 'delegation'
             ? `Revoke access for ${confirmRemove.name}?`
-            : confirmRemove
-              ? `Remove ${confirmRemove.name}?`
-              : 'Remove?'
+            : removingThisDevice
+              ? 'Sign out this device?'
+              : confirmRemove
+                ? `Remove ${confirmRemove.name}?`
+                : 'Remove?'
         }
         message={
           confirmRemove?.kind === 'delegation'
@@ -964,7 +1085,9 @@ function DeviceInventory({
         confirmLabel={
           confirmRemove?.kind === 'delegation'
             ? 'Revoke access'
-            : PAIRING_LABELS.removeDevice
+            : removingThisDevice
+              ? 'Sign out'
+              : PAIRING_LABELS.removeDevice
         }
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.

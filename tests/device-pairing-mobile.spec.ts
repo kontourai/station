@@ -243,7 +243,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   ).toHaveCount(0);
   for (const name of [
     'Connect a Station',
-    'Connect a device',
+    'Add your phone',
     'Scan a QR code',
     'Enter a pairing code',
   ]) {
@@ -334,16 +334,14 @@ async function expectPhoneDeclined(page: Page): Promise<void> {
 }
 
 /**
- * Asks again after a refusal. The panel keeps the device name and its own
- * "Request access", so the retry is the same submit — asserted present rather
- * than assumed, because a refusal that leaves no way to ask again is the
- * failure worth catching here.
+ * A refusal has to leave a way to ask again. The panel keeps the device's
+ * name, so asking again is one press.
  */
 async function expectPhoneCanRequestAgain(page: Page): Promise<void> {
   await expect(
     page
       .getByRole('dialog')
-      .getByRole('button', { name: 'Retry', exact: true }),
+      .getByRole('button', { name: 'Ask again', exact: true }),
   ).toBeVisible();
 }
 
@@ -410,13 +408,9 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   if (await createPairingCode.isVisible()) {
     await hostConnections.getByRole('button', { name: 'Back' }).click();
   } else {
-    await hostConnections
-      .getByRole('button', { name: 'Devices with access' })
-      .click();
+    await hostConnections.getByRole('button', { name: 'Your devices' }).click();
   }
-  await hostConnections
-    .getByRole('button', { name: 'Connect a device' })
-    .click();
+  await hostConnections.getByRole('button', { name: 'Add your phone' }).click();
 
   await phone.goto(baseURL);
   const phoneSessionCookiesBeforeRequest = (
@@ -435,28 +429,34 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   await deniedPairingRequestResponse;
   await expectPhoneAwaitingApproval(phone);
 
-  const phoneRequestCard = host
-    .getByRole('region', { name: 'Device access requests' })
-    .locator(':scope > div')
+  // The dialog goes from the way in to the number by itself, each time the
+  // phone asks.
+  const isThisYours = host
+    .getByRole('form', { name: 'Is this yours?' })
     .filter({ hasText: 'Phone E2E' });
-  const denyButton = phoneRequestCard.getByRole('button', { name: 'Deny' });
-  await expect(denyButton).toBeVisible();
-  await denyButton.click();
+  const numberField = isThisYours.getByRole('textbox', {
+    name: 'Type the number Phone E2E shows.',
+  });
+  const notMine = isThisYours.getByRole('button', { name: 'Not mine' });
+  await expect(notMine).toBeVisible();
+  await notMine.click();
+  await expect(host.getByText('Phone E2E was turned down.')).toBeVisible();
   await expectPhoneDeclined(phone);
   expect(
     (await phoneContext.storageState()).cookies.filter(isDeviceSessionCookie),
   ).toEqual(phoneSessionCookiesBeforeRequest);
 
   await expectPhoneCanRequestAgain(phone);
-  await phone.getByLabel('Name this device').fill('Phone E2E');
-  await phone.getByRole('button', { name: 'Retry', exact: true }).click();
+  await phone.getByRole('button', { name: 'Ask again', exact: true }).click();
   await expectPhoneAwaitingApproval(phone);
   const shown = await numberShownOnPhone(phone);
   const wrong = `${(Number(shown[0]) + 1) % 10}${shown.slice(1)}`;
-  await phoneRequestCard
-    .getByRole('textbox', { name: 'Number shown on the device' })
-    .fill(wrong);
-  await phoneRequestCard.getByRole('button', { name: 'Approve' }).click();
+  await numberField.fill(wrong);
+  const connect = isThisYours.getByRole('button', {
+    name: 'Connect',
+    exact: true,
+  });
+  await connect.click();
   await expect(
     phone.getByRole('dialog').getByText('Number didn’t match'),
   ).toBeVisible({ timeout: 20_000 });
@@ -474,17 +474,14 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   };
   await expectPhoneAwaitingApproval(phone);
 
-  const confirmButton = phoneRequestCard.getByRole('button', {
-    name: 'Approve',
-  });
-  await expect(confirmButton).toBeVisible();
-  await phoneRequestCard
-    .getByRole('textbox', { name: 'Number shown on the device' })
-    .fill(await numberShownOnPhone(phone));
-  await confirmButton.click();
+  await numberField.fill(await numberShownOnPhone(phone));
+  await connect.click();
+  const connected = host.getByRole('form', { name: 'Phone E2E is connected' });
+  await expect(connected).toBeVisible({ timeout: 20_000 });
+  await connected.getByRole('button', { name: 'Done' }).click();
   await expect(
     host
-      .getByRole('region', { name: 'Devices with access' })
+      .getByRole('region', { name: 'Your devices' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
@@ -557,14 +554,14 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
 
   await expect(
     host
-      .getByRole('region', { name: 'Devices with access' })
+      .getByRole('region', { name: 'Your devices' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
   // Removing takes a deliberate confirmation, and the device then moves out of
   // the with-access group rather than staying in it with a suffix.
   await host
-    .getByRole('region', { name: 'Devices with access' })
+    .getByRole('region', { name: 'Your devices' })
     .getByRole('button', { name: 'Remove Phone E2E' })
     .last()
     .click();

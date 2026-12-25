@@ -115,7 +115,7 @@ test.describe('Add a computer — SSH branch', () => {
     await expect(chooser).toBeVisible();
     await expect(
       chooser.getByRole('button', {
-        name: /Connect a device/,
+        name: /Add your phone/,
       }),
     ).toBeVisible();
     await expect(

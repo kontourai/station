@@ -28,7 +28,7 @@
     "host-endpoint-check": {
       "route": "POST /api/pairing/endpoint-check",
       "exempt": "person-only",
-      "reason": "Connect a device checks an address a person typed before making a pairing code; `station environment offer --tailscale` checks the address it publishes."
+      "reason": "Add your phone checks an address a person typed before making a pairing code; `station environment offer --tailscale` checks the address it publishes."
     },
     "host-reachability-publish": {
       "route": "POST /api/pairing/reachability/tailnet",
@@ -38,7 +38,7 @@
     "host-reachability-unpublish": {
       "route": "POST /api/pairing/reachability/tailnet/remove",
       "exempt": "person-only",
-      "reason": "Undoes the operator's own publish from Connect a device; `tailscale serve --https=<port> off` is the command-line equivalent."
+      "reason": "Undoes the operator's own publish from Add your phone; `tailscale serve --https=<port> off` is the command-line equivalent."
     },
     "project-parallel-writer-policy": {
       "route": "GET /config/app",

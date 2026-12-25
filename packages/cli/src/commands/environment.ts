@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   decodeDevicePairingPayload,
+  encodeCompactPairingPayload,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   knownOperatorCli,
@@ -29,13 +30,16 @@ import type {
 import {
   buildStationProofMessage,
   DEFAULT_PAIRING_SCOPE_PRESET,
+  deviceRequestedExtraScopes,
   MATCH_NUMBER_PATTERN,
+  PAIRING_SCOPE_DESCRIPTIONS,
   PAIRING_SCOPES,
   type PairingScope,
   PUBLIC_STATION_PROOF_PATH,
   pairingScopePresetString,
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import {
   formatMatchNumber,
@@ -674,7 +678,7 @@ async function mintEnvironmentPairingOffer(
           // serves only this Station and Funnel is off; anything else is an
           // address the operator has to allow.
           throw new Error(
-            `Station does not accept ${origin} as its own address. Add ${origin} under Station › Devices with access › Allowed addresses, then rerun the offer. Station accepts a Tailscale Serve address on its own only when it serves nothing but this Station and Funnel is off.`,
+            `Station does not accept ${origin} as its own address. Add ${origin} under Station › Your devices › Allowed addresses, then rerun the offer. Station accepts a Tailscale Serve address on its own only when it serves nothing but this Station and Funnel is off.`,
           );
         }
         throw error;
@@ -780,9 +784,11 @@ async function runEnvironmentOfferCommand(
     return true;
   }
   const renderQr = dependencies.offer?.renderQr ?? renderTerminalQr;
-  const qr = await renderQr(payload);
+  // What a camera has to read holds the same offer in fewer characters.
+  const scanned = encodeCompactPairingPayload(offer);
+  const qr = await renderQr(scanned);
   const pairingLink = encodePairingDeepLink({
-    payload,
+    payload: scanned,
     clientChannel: invocation.clientChannel,
   });
   (dependencies.stdout ?? console.log)(
@@ -942,6 +948,7 @@ interface PairingRequestView {
   // that `access list` prints.
   offerId?: string;
   deviceName: string;
+  kind?: 'device' | 'delegation';
   /** What the device asked for (or its offer carried), when readable. */
   scope?: string;
   source: 'same-origin' | 'pairing-code' | 'tailnet';
@@ -1559,8 +1566,8 @@ export async function pairSavedStation(
     [
       `Asked ${origin} for access as ${JSON.stringify(terminalSafeText(access.deviceName ?? deviceName))}.`,
       `Your number: ${formatMatchNumber(matchNumber).visual}`,
-      `${pairingApprovalCopy.numberNote} On that Station, open Notifications or`,
-      'Station › Devices with access, or run there:',
+      `${pairingApprovalCopy.numberNote} On that Station, open the Inbox or`,
+      'Station › Your devices, or run there:',
       // On loopback the command names this Station, so a host with another
       // saved default cannot answer instead; off loopback the port is unknown.
       `  ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId}${selector ? ` ${selector}` : ''}`,
@@ -2511,24 +2518,48 @@ async function runLocalAccessCommand(
       '--personal-device is required only when a request presents an account-binding choice.',
     );
   }
-  // `--scope` keeps only part of what the device asked for, as the approval
-  // surfaces' Limit access list does. It can only narrow the request;
-  // without it the device gets what it asked for.
+  // `--scope` names what to keep of what the device asked for, as Change does
+  // on the approval screens. Without it the elevated extras are left out, and
+  // that is sent in full: an older Station would otherwise grant them.
+  const unchosen =
+    action === 'approve' && selected.scope && !bindAccount
+      ? unchosenApprovalScope({
+          kind: selected.kind,
+          scope: selected.scope,
+          source: selected.source,
+        })
+      : undefined;
   const keptScope =
     action === 'approve' && parsed.flags.scope !== undefined
       ? approvalKeptScope(selected, parsed.flags.scope, bindAccount)
-      : undefined;
+      : unchosen === selected.scope
+        ? undefined
+        : unchosen;
+  if (keptScope === '')
+    throw new Error(
+      `${accessRequestLabel(selected)} asks only for elevated access. Name what it may have: --scope=<${(selected.scope ?? '').split(' ').join(',')}>. Nothing was changed.`,
+    );
+  const leftOut =
+    parsed.flags.scope === undefined && keptScope !== undefined
+      ? deviceRequestedExtraScopes(selected.scope ?? '')
+      : [];
   const asksFor = keptScope ?? selected.scope;
   const deviceLabel = `“${terminalSafeText(selected.deviceName)}”`;
   const force = parsed.flags.force === true;
   const write = dependencies.stdout ?? console.log;
+  if (leftOut.length > 0)
+    write(
+      `Left out unless you name them with --scope: ${leftOut
+        .map((token) => PAIRING_SCOPE_DESCRIPTIONS[token].label)
+        .join(', ')}.`,
+    );
   if (action === 'approve' && !matchNumber) {
     if (!dependencies.isInteractive)
       throw new Error(
         `Approving needs the number shown on ${accessRequestLabel(selected)}. Run this in a terminal to be asked for it, or pass --number=<six digits> with --force in a script. Nothing was changed.`,
       );
     write(
-      `${accessRequestLabel(selected)} asks for ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
+      `${accessRequestLabel(selected)} would get ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
     );
     const read = dependencies.readNumber ?? readTerminalAnswer;
     for (;;) {

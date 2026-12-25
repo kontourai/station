@@ -7,6 +7,7 @@ import {
 import { Input } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -76,7 +77,8 @@ function changeFailure(
  * listed so the whole answer is in one place, but only addresses added here
  * can be removed here. Adding one asks for a passkey ("Confirm it's you"),
  * because it lets a device connect from pages on that address with a code;
- * removing one only narrows who may.
+ * removing one only narrows who may. Few people ever need it, so it stays
+ * folded to its heading until opened or linked to (`#allowed-addresses`).
  */
 export function AllowedAddresses({
   stationName,
@@ -88,6 +90,9 @@ export function AllowedAddresses({
 }) {
   const query = useAllowedAddressesQuery();
   const problemId = useId();
+  const [open, setOpen] = useState(
+    () => window.location.hash === '#allowed-addresses',
+  );
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -238,10 +243,17 @@ export function AllowedAddresses({
   return (
     <PageGroup
       id="allowed-addresses"
-      label="Allowed addresses"
+      label={
+        <DisclosureToggle
+          expanded={open}
+          onToggle={() => setOpen((shown) => !shown)}
+        >
+          Allowed addresses
+        </DisclosureToggle>
+      }
       description={`Other web addresses whose Station pages may connect to ${stationName} with a code`}
     >
-      {body}
+      {open ? body : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}
         title="Stop allowing this address?"

@@ -6,10 +6,10 @@ running. **Start**, **Stop** or **Restart** appears only when available.
 | I want to… | Choose |
 | --- | --- |
 | Return to Station | **Open Station** or **Open in browser** |
-| Pair a phone or computer | **Manage local Station…** or **Manage selected Station…** → **Connect a device** |
+| Pair a phone or computer | **Manage local Station…** or **Manage selected Station…** → **Add your phone** |
 | Review a new connection | **Review access request…** appears while a request is waiting |
 | Update Station | **Updates** → choose the server or desktop app |
-| Check connected devices | **More** → **Devices with access** |
+| Check connected devices | **More** → **Your devices** |
 | Check again now | **More** → **Refresh server status** |
 
 - **Built-in server** runs with Desktop. Choose **Restart built-in server…**
@@ -117,7 +117,7 @@ and Stopping. Tauri changes the icon on the main thread when the badge changes.
 ## Pending access requests
 
 Choose **Review** from the notification or the tray's pending request dialog.
-Station opens that request in **Devices with access** on its local Station.
+Station opens that request in **Your devices** on its local Station.
 An account-linked request opens its own passkey review flow. Type the number
 shown on the requesting device to approve. The tray dialog also offers
 **Deny** and **Not now**. If the request is gone when you choose **Review**, the
@@ -127,9 +127,9 @@ tray tells you it expired or was already handled.
 
 | Choose | Destination |
 | --- | --- |
-| Manage local Station… | The installed service's Station overview in your browser. Choose **Connect a device** to invite a phone or computer. |
+| Manage local Station… | The installed service's Station overview in your browser. Choose **Add your phone** to invite a phone or computer. |
 | Manage selected Station… | With the built-in server, Desktop opens the overview for the selected connection. Check the Station name before pairing. |
-| More → Devices with access | The device list. The menu count shows currently connected devices and clients when available. |
+| More → Your devices | The device list. The menu count shows currently connected devices and clients when available. |
 | Updates → Installed service updates… | The service's own update settings in your browser, even when Desktop has a different connection selected. |
 | Updates → Desktop app updates… | The Desktop updater, which also updates the built-in server. |
 | Updates → Connected server updates… | With a built-in backend, the update settings for the selected connection. |
@@ -148,7 +148,7 @@ on that host. With a built-in server, **Open Station** shows the desktop window.
 ### Without Desktop
 
 Run [`station service`](../reference/cli.md#interactive-station-service-menu)
-on the host, including over SSH. Connect a device by QR code, review its
+on the host, including over SSH. Add your phone by QR code, review its
 request, manage access or check updates. A supported installer-managed service
 can download a verified release and schedule a restart after active turns
 finish. Reopen **Server updates** to cancel a pending restart, even if the

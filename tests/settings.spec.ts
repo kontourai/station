@@ -451,7 +451,7 @@ test.describe('Settings', () => {
     await safety.scrollIntoViewIfNeeded();
 
     for (const control of [
-      facts.getByRole('link', { name: 'Devices with access' }),
+      facts.getByRole('link', { name: 'Your devices' }),
       facts.getByRole('button', { name: 'Managed limit' }),
       safety.getByRole('button', { name: 'More about Autopilot' }),
     ]) {
