@@ -12,6 +12,7 @@ import {
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { stripAnsi, toastStore } from '../../contexts/ToastContext';
+import { deriveSessionTitle } from '../../utils/derive-session-title';
 import { isChatInForeground } from './chatForeground';
 import { isReplayThread } from './replay/replay-registry';
 
@@ -294,7 +295,14 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
           },
         }
       : {}),
-    conversationTitle: chat?.title || 'New chat',
+    chatKey,
+    // The chat list's own rule. The chat's messages may name it here: the
+    // notice has no server title to fall back to, as the list and header do.
+    conversationTitle: deriveSessionTitle(
+      { title: chat?.title ?? '' },
+      undefined,
+      chat?.messages ?? [],
+    ),
     detail: answered ? plainTextSnippet(terminal.text) : undefined,
     failed: !answered,
     onNavigate: open,

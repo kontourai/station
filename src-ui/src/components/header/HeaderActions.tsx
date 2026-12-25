@@ -18,18 +18,13 @@ import {
   useState,
 } from 'react';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
-import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
-import {
-  useApiBase,
-  useHostRequestAuthorityScope,
-} from '../../contexts/ApiBaseContext';
+import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
-import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { recordStationUse } from '../../lib/recentStations';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
@@ -41,15 +36,14 @@ import {
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
-import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
-import { Count } from '../Count';
-import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
+import { HeaderBell } from './HeaderBell';
 import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
@@ -318,55 +312,12 @@ export function HeaderActions({
     pendingApproval: pendingApproval !== null,
     failureStreak: connFailureStreak,
   });
-  const authority = useHostRequestAuthorityScope();
-  const { attention } = useScopedAttention(authority);
-  const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
-  if (!notificationDestination) {
-    throw new Error('Notifications destination is not registered');
-  }
-  const notificationLabel = notificationDestination.label();
-  const notificationBadge = notificationDestination.badge?.({
-    attentionCount: needsYouAttentionTotal(attention),
-  });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
   const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
   useEffect(() => {
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
-
-  /**
-   * #2081. A plain toggle on `onClick` could not close this
-   * popover: the press that reaches it is a `mousedown` outside the panel, and
-   * the panel's own `useClickOutside` shuts it on exactly that, so the toggle
-   * ran against an already-false state and re-opened what the user pressed to
-   * dismiss.
-   *
-   * The trigger takes an OPEN and a CLOSE rather than the toggle this prop
-   * used to be: the hook calls one or the other from the press-time state, and
-   * a toggle on the open path would shut a popover that a hotkey or deep link
-   * had opened in the meantime.
-   *
-   * The overflow menu in this row is NOT wired this way, and that is a
-   * finding rather than an omission — see #2081. It renders a full-viewport
-   * dismiss backdrop one layer under itself (`OverflowMenu.tsx`, at
-   * `--layer-navigation - 1` = 9349; the sidebar's account menu,
-   * `ProfileMenu.tsx`, carries the same backdrop) while
-   * this toolbar sits at `--layer-sticky` (100) on mobile and at no layer at
-   * all otherwise, so while either menu is open its backdrop covers its own
-   * trigger and the press lands on the backdrop, which closes it. The
-   * stylesheet states the same invariant for the dock's More menu
-   * (`index.css:1944-1950`). This popover is the one with no backdrop.
-   *
-   * That invariant is stated and not tested: nothing pins that a backdrop
-   * outranks its own trigger, so raising this toolbar's layer would give four
-   * menus this defect back silently. Filed as #2112.
-   */
-  const notificationTrigger = useMenuTriggerToggle(
-    showNotifications,
-    onOpenNotifications,
-    onCloseNotifications,
-  );
 
   // archive#3311: the connection surface is self-describing — status dot +
   // state as visible text + labeled identity — instead of an unlabeled name
@@ -595,35 +546,11 @@ export function HeaderActions({
         />
       )}
 
-      <div style={{ position: 'relative' }}>
-        <button
-          type="button"
-          className="app-toolbar__icon-btn"
-          {...notificationTrigger}
-          title={notificationLabel}
-          // A comma, not parentheses: the visible count must be a word of
-          // the name for label-in-name (WCAG 2.5.3), and "(3" is not "3".
-          aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}`}
-        >
-          {/* #1552 D1: the shared `Glyph` family, not a hand-rolled `strokeWidth:
-              2` SVG. This row's three glyphs were drawn at three weights (2 here
-              and on the retired help button, 1.5 on the region control, 1.8 in
-              `Glyph`); routing them through the one factory is what makes the
-              weight a single decision rather than three. */}
-          <BellGlyph />
-          {notificationBadge && (
-            // The two-character cap bounds the toolbar width (#1132).
-            // The enclosing button names the exact count.
-            <Count
-              tone="danger"
-              aria-hidden
-              value={
-                notificationBadge.count > 9 ? '9+' : notificationBadge.count
-              }
-            />
-          )}
-        </button>
-      </div>
+      <HeaderBell
+        showNotifications={showNotifications}
+        onOpenNotifications={onOpenNotifications}
+        onCloseNotifications={onCloseNotifications}
+      />
       {(showNotifications || hasOpenedNotifications) && (
         <LazyBoundary
           load={loadNotificationHistory}

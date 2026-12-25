@@ -73,6 +73,10 @@ type Toast = {
   type?: ToastTone | 'tool-approval' | 'tool-activity' | 'turn-activity';
   toolName?: string;
   needsAttention?: boolean;
+  /** This toast says that the chat `sessionId` was started. */
+  startsChat?: boolean;
+  /** The chat a 'turn-activity' toast is about; `sessionId` is its thread. */
+  chatKey?: string;
   /**
    * #1545: a bounded, single-line, redacted preview naming which command, or
    * which file, the tool call will touch — derived by
@@ -103,6 +107,11 @@ type Toast = {
 
 export type ToastOptions = {
   id?: string;
+  /**
+   * Says that the chat `sessionId` was started. The toast of that chat's turn
+   * ending takes its place, so a chat has one toast, whichever comes first.
+   */
+  startsChat?: boolean;
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
@@ -312,6 +321,16 @@ class ToastStore {
   ) {
     const scope = options.stationScope ?? this.stationScope;
     if (scope !== this.stationScope) return options.id ?? '';
+    if (
+      options.startsChat &&
+      this.toasts.some(
+        (item) =>
+          item.type === 'turn-activity' && item.chatKey === options.sessionId,
+      )
+    ) {
+      if (options.id) this.dismiss(options.id);
+      return options.id ?? '';
+    }
     const existing = this.toasts.find(
       (item) =>
         ordinary(item) &&
@@ -330,6 +349,7 @@ class ToastStore {
       message: stripAnsi(options.message),
       type: options.tone ?? 'info',
       sessionId: options.sessionId,
+      startsChat: options.startsChat,
       duration: options.duration ?? 5000,
       actions: options.actions,
       metadata: options.detail
@@ -402,6 +422,7 @@ class ToastStore {
       duration: toast.duration,
       actions: toast.actions,
       dedupeKey: toast.dedupeKey,
+      startsChat: toast.startsChat,
       undo: toast.undo,
       sessionId: toast.sessionId,
       detail:
@@ -667,6 +688,8 @@ class ToastStore {
    */
   showTurnActivity(options: {
     sessionId: string;
+    /** See `Toast.chatKey`. */
+    chatKey?: string;
     message: string;
     conversationTitle: string;
     detail?: string;
@@ -675,6 +698,10 @@ class ToastStore {
     failed: boolean;
     onNavigate: () => void;
   }) {
+    for (const started of this.toasts.filter(
+      (item) => item.startsChat && item.sessionId === options.chatKey,
+    ))
+      this.dismiss(started.id);
     const id = `turn-${Date.now()}-${Math.random()}`;
     const duration = options.failed ? 9000 : 7000;
     const toast: Toast = {
@@ -683,6 +710,7 @@ class ToastStore {
       message: stripAnsi(options.message),
       sessionId: options.sessionId,
       type: 'turn-activity',
+      chatKey: options.chatKey,
       needsAttention: options.failed,
       conversationTitle: options.conversationTitle,
       onNavigate: options.onNavigate,
