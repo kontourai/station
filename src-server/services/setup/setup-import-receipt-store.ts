@@ -1,6 +1,8 @@
+import { constants } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { dirname, isAbsolute } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { fileContentSignature } from '../../domain/file-content-signature.js';
 import { mutateJsonFileWithGuardedRead } from '../../domain/file-storage-helpers.js';
 import {
   bindGuardedDirectories,
@@ -13,6 +15,14 @@ import {
 // state. Their metadata alone can exceed 512 KiB, so keep a ceiling that
 // proves the declared retention contract without accepting an unbounded file.
 const MAX_STORE_BYTES = 8 * 1024 * 1024;
+
+/** Another writer changed the store first. Nothing was saved. */
+export class SetupImportStoreChangedError extends Error {
+  constructor() {
+    super('Setup import receipt store changed before commit.');
+    this.name = 'SetupImportStoreChangedError';
+  }
+}
 
 /** Guarded facade over the shared JSON mutation authority. */
 export class SetupImportReceiptStore {
@@ -43,6 +53,7 @@ export class SetupImportReceiptStore {
         ino: guarded.stat.ino,
         mtimeMs: guarded.stat.mtimeMs,
         size: guarded.stat.size,
+        digest: guarded.digest,
       },
     };
   }
@@ -120,9 +131,17 @@ export class SetupImportReceiptStore {
         current.dev !== expected.dev ||
         current.ino !== expected.ino ||
         current.mtimeMs !== expected.mtimeMs ||
-        current.size !== expected.size
+        current.size !== expected.size ||
+        // Same size and times can still be other bytes.
+        fileContentSignature(
+          this.path,
+          MAX_STORE_BYTES,
+          constants.O_NOFOLLOW ?? 0,
+        )
+          ?.split(':')
+          .at(-1) !== expected.digest
       )
-        throw new Error('Setup import receipt store changed before commit.');
+        throw new SetupImportStoreChangedError();
     } catch (error) {
       if (
         (error as NodeJS.ErrnoException).code === 'ENOENT' &&
@@ -139,4 +158,5 @@ type FileBinding = {
   ino: number;
   mtimeMs: number;
   size: number;
+  digest: string;
 };

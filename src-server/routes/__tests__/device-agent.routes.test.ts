@@ -101,6 +101,8 @@ function harness(
   let principalId = 'admin';
   let conversationId = 'conversation';
   let callingSession = sessionId;
+  let chatState: 'replying' | 'idle' | 'gone' = 'idle';
+  const chatStateAsked: string[] = [];
   const extraTokens: string[] = [];
   const record = () => ({
     principal: { id: principalId, source: 'session-owner' as const },
@@ -319,6 +321,10 @@ function harness(
   );
   const automation = new DeviceAutomation({
     artifacts,
+    chatState: (asked) => {
+      chatStateAsked.push(asked);
+      return chatState;
+    },
     agentActionsEnabled: () => options.agentActions === true,
     installApp,
     projectRoot: () => options.projectRoot,
@@ -638,6 +644,25 @@ function harness(
         'sdk-in-process',
       ).token;
     },
+    /** Another chat of the same person, with an agent of its own. */
+    asAnotherChat: (chat: string) => {
+      conversationId = chat;
+      const other = `device-test-${Math.random()}`;
+      extraTokens.push(other);
+      callingSession = mintStationControlMcpToken(
+        other,
+        'sdk-in-process',
+      ).token;
+    },
+    asFirstChat: () => {
+      conversationId = 'conversation';
+      callingSession = sessionId;
+    },
+    setChatState: (state: typeof chatState) => {
+      chatState = state;
+    },
+    sessionId,
+    chatStateAsked,
     open,
     take,
     packets,
@@ -1836,6 +1861,173 @@ async function apkFixture(): Promise<Buffer> {
   archive.end();
   return await bytes;
 }
+
+const text = (deviceSessionId: string) => ({
+  deviceSessionId,
+  events: [{ kind: 'text', text: 'hello' }],
+});
+const minutes = (count: number) =>
+  vi.setSystemTime(Date.now() + count * 60_000);
+
+test('a device stays with the chat that used it for five minutes after its last use, for every tool', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const h = harness();
+  const id = await h.open();
+  h.asAnotherChat('second');
+  for (const [tool, args] of [
+    ['device_open', h.device],
+    ['device_input', text(id)],
+    ['device_screenshot', { deviceSessionId: id }],
+    ['device_snapshot', { deviceSessionId: id }],
+    [
+      'device_open_url',
+      {
+        deviceSessionId: id,
+        appId: 'com.example.app',
+        url: 'example://page',
+      },
+    ],
+  ] as const) {
+    const answer = parsed(await h.run(tool, { ...args }));
+    expect(answer, tool).toMatchObject({
+      ok: false,
+      code: 'device-in-use',
+      freeWithinMinutes: 5,
+      freeDevices: [],
+    });
+    expect(answer.message).toContain('in use by another chat');
+    expect(answer.message).toContain('It is free in 5 minutes');
+    // Never which chat it is.
+    expect(JSON.stringify(answer)).not.toMatch(/conversation|device-test-/);
+  }
+  expect(h.packets).toEqual([]);
+  expect(h.accessibility).not.toHaveBeenCalled();
+  expect(new Set(h.chatStateAsked)).toEqual(new Set([h.sessionId]));
+  expect(parsed(await h.run('device_list')).devices).toEqual([
+    expect.objectContaining({ inUseByAnotherChat: true }),
+  ]);
+
+  // Being refused does not count as use, and the chat that has it goes on.
+  minutes(4);
+  h.asFirstChat();
+  expect(parsed(await h.run('device_input', text(id)))).toMatchObject({
+    ok: true,
+  });
+  expect(
+    parsed(await h.run('device_list')).devices[0].inUseByAnotherChat,
+  ).toBeUndefined();
+  h.asAnotherChat('second');
+  minutes(4.5);
+  const last = parsed(await h.run('device_open', h.device));
+  expect(last).toMatchObject({ code: 'device-in-use', freeWithinMinutes: 1 });
+  expect(last.message).toContain('It is free in 1 minute unless');
+  minutes(0.5);
+  expect(parsed(await h.run('device_open', h.device))).toMatchObject({
+    ok: true,
+  });
+  // Now it is theirs, and the first chat waits.
+  h.asFirstChat();
+  expect(parsed(await h.run('device_input', text(id)))).toMatchObject({
+    code: 'device-in-use',
+  });
+});
+
+test('while the chat is still replying the device waits for it, thirty minutes at most', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const h = harness();
+  const id = await h.open();
+  h.setChatState('replying');
+  h.asAnotherChat('second');
+  minutes(29);
+  const kept = parsed(await h.run('device_input', text(id)));
+  expect(kept).toMatchObject({ code: 'device-in-use', freeWithinMinutes: 1 });
+  expect(kept.message).toContain('Its reply is still running');
+  // Its reply ended long after its last use.
+  h.setChatState('idle');
+  expect(parsed(await h.run('device_input', text(id)))).toMatchObject({
+    ok: true,
+  });
+  h.setChatState('replying');
+  h.asFirstChat();
+  minutes(30);
+  expect(parsed(await h.run('device_input', text(id)))).toMatchObject({
+    ok: true,
+  });
+});
+
+test.each(['closed', 'deleted'])(
+  'a device is free at once when its chat has %s it',
+  async (how) => {
+    const h = harness('sdk-in-process', { operator: true });
+    const id = await h.open();
+    if (how === 'closed')
+      expect(
+        parsed(await h.run('device_close', { deviceSessionId: id })),
+      ).toMatchObject({ ok: true });
+    else h.setChatState('gone');
+    h.asAnotherChat('second');
+    expect(parsed(await h.run('device_open', h.device))).toMatchObject({
+      ok: true,
+    });
+  },
+);
+
+test('two agents of one chat share its device', async () => {
+  const h = harness();
+  const id = await h.open();
+  h.asAnotherAgent();
+  expect(parsed(await h.run('device_input', text(id)))).toMatchObject({
+    ok: true,
+  });
+});
+
+test('of two chats that open a device in the same moment, one has it', async () => {
+  const h = harness();
+  // Each keeps its own caller: the harness's current one is for one at a time.
+  const opens = (caller: ReturnType<typeof h.access.resolveCaller>) => {
+    const access = { ...h.access, resolveCaller: () => caller };
+    return async () => {
+      const decided = await authorizeDeviceAgentCaller(access);
+      if (!decided.ok) throw new Error(decided.code);
+      return h.automation.open(access, decided.authority, h.device);
+    };
+  };
+  const first = opens(h.access.resolveCaller());
+  h.asAnotherChat('second');
+  const second = opens(h.access.resolveCaller());
+  const answers = await Promise.all([first(), second()]);
+  expect(
+    answers.map((answer) => ('code' in answer ? answer.code : 'open')).sort(),
+  ).toEqual(['device-in-use', 'open']);
+});
+
+test('a refused agent is told which other devices are free', async () => {
+  const h = harness('sdk-in-process', { operator: true, remote: true });
+  await h.open();
+  h.asAnotherChat('second');
+  const answer = parsed(await h.run('device_open', h.device));
+  expect(answer).toMatchObject({
+    code: 'device-in-use',
+    freeDevices: [
+      {
+        hostId: h.remoteDevice.hostId,
+        platform: 'android',
+        deviceId: h.remoteDevice.deviceId,
+        name: 'Remote Test',
+      },
+    ],
+  });
+  expect(answer.message).toContain('open one of freeDevices');
+});
+
+test('a person takes a device over at once, and the agent is told so plainly', async () => {
+  const h = harness();
+  const id = await h.open();
+  await h.take(id);
+  const refused = parsed(await h.run('device_input', text(id)));
+  expect(refused).toMatchObject({ ok: false, code: 'human-controlling' });
+  expect(refused.message).toContain('A person took over this device');
+});
 
 test('install tool binds staged artifacts to the Project and the selected device host', async () => {
   const h = harness('sdk-in-process', { operator: true, remote: true });

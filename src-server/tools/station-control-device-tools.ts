@@ -75,7 +75,7 @@ export function registerDeviceTools(registry: StationControlToolRegistry) {
   );
   registry.tool(
     'device_open',
-    'Start a local or SSH-hosted device if needed, or open its shared live session without acquiring control. Returns starting while booting; retry with the running device ID from device_list. Requests Device pane reveal in the active conversation by default; reveal:false opens in the background. revealRequested is not confirmation that a user viewed it.',
+    'Start a local or SSH-hosted device if needed, or open its shared live session without acquiring control. It stays with this chat until device_close or a few idle minutes. It keeps what was left open: check the screen first. Returns starting while booting; retry with the device ID from device_list. Asks to show the Device pane unless reveal is false.',
     {
       platform: z.enum(['ios', 'android']),
       reveal: z.boolean().optional(),

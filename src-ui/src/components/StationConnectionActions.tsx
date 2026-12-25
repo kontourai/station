@@ -23,9 +23,12 @@ function canSwitchTo(connection: SavedConnection): boolean {
 export function StationConnectionActions({
   onRetry,
   retryLabel,
+  retriesItself = false,
 }: {
   onRetry?: () => void;
   retryLabel: string;
+  /** The screen goes on trying: the button only hurries, so it is a quiet one. */
+  retriesItself?: boolean;
 }) {
   const { activeConnection, connections, setActiveConnection } =
     useConnections();
@@ -60,7 +63,7 @@ export function StationConnectionActions({
   const retryAction = onRetry && (
     <Button
       key="retry"
-      variant="primary"
+      variant={retriesItself ? undefined : 'primary'}
       onClick={() => {
         setBackError(null);
         onRetry();

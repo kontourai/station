@@ -4,7 +4,9 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   decodeDevicePairingPayload,
@@ -324,8 +326,7 @@ export async function runEnvironmentCommand(
   void stderr;
 
   if (args.length === 1 && args[0] === 'show') {
-    const service = requireSecurityService(dependencies);
-    const snapshot = await service.initialize();
+    const snapshot = await readOwnRecord(dependencies);
     stdout(
       JSON.stringify({
         schemaVersion: snapshot.schemaVersion,
@@ -337,8 +338,7 @@ export async function runEnvironmentCommand(
   }
 
   if (args.length === 2 && args[0] === 'credential' && args[1] === 'show') {
-    const service = requireSecurityService(dependencies);
-    const snapshot = await service.initialize();
+    const snapshot = await readOwnRecord(dependencies);
     stdout(snapshot.credential);
     return;
   }
@@ -603,7 +603,7 @@ async function verifyLocalOfferHost(
   }
 
   const request = dependencies.request ?? requestBareJson;
-  const snapshot = await requireSecurityService(dependencies).initialize();
+  const snapshot = await readOwnRecord(dependencies);
   const handshake = await request(apiBase, '/.well-known/station/v1');
   if (
     !handshake ||
@@ -1899,7 +1899,7 @@ async function openLocalOperatorChannel(
               targetProfile.name,
               targetProfile.localService.baseDir,
             )
-          : service.initialize();
+          : readOwnRecord({ ...dependencies, projectHome: serviceProjectHome });
       })()
     : readExistingEnvironmentSecurityRecord(serviceProjectHome);
   const handshake = await request(apiBase, '/.well-known/station/v1');
@@ -2733,6 +2733,27 @@ function requireSecurityService(
     };
   }
   return dependencies.createService(dependencies.projectHome);
+}
+
+/**
+ * This Station's identity, for a command that only shows it. Creating one here
+ * would make a new computer look used, and saving a first Station then refuses
+ * because the list it should have is missing.
+ */
+async function readOwnRecord(
+  dependencies: EnvironmentCommandDependencies,
+): Promise<EnvironmentSecuritySnapshot> {
+  const service = requireSecurityService(dependencies);
+  try {
+    return await service.readExistingRecord();
+  } catch (error) {
+    const home = dependencies.projectHome;
+    if (existsSync(join(home, 'security', 'environment.json'))) throw error;
+    throw new Error(
+      `This Station has no identity yet: it gets one when it first starts. Start it, then run this again. (Home: ${terminalSafeText(home)})`,
+      { cause: error },
+    );
+  }
 }
 
 function savedStationErrorValue(value: string, limit: number): string {

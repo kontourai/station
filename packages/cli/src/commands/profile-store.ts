@@ -253,9 +253,36 @@ function profileStoreGenesisAdmissible(home: string): boolean {
     // CLI setup creates an empty config parent before first metadata
     // publication. It is not history by itself; any content is.
     if (entry === 'config') return readdirSync(join(home, entry)).length === 0;
+    // Homes in which no Station ever ran are no history either.
+    if (entry === 'instances') return holdsOnlyIdentities(join(home, entry));
     // Installed releases and prebuilt-archive lifecycle state (#2675) are
     // installer and process bookkeeping, never saved-Station history.
     return entry === 'installs' || entry === 'state';
+  });
+}
+
+/** What setting up a Station's identity writes into `<home>/security/`. */
+const IDENTITY_FILE =
+  /^(environment\.json|revision-evidence-[0-9a-f-]{36}\.key|station-groups(-activated)?\.json)$/;
+
+/**
+ * Whether the homes below `instances/` hold identities and nothing else.
+ * `station environment show` once wrote one into a home that no Station had
+ * used, which then kept the first saved Station from being stored. A Station
+ * that ran leaves more. (`holds_only_identities` in src-desktop/src/lib.rs.)
+ */
+function holdsOnlyIdentities(directory: string): boolean {
+  const entries = readdirSync(directory);
+  // An empty home is what a removed Station leaves, so it still counts.
+  if (entries.length === 0) return false;
+  return entries.every((entry) => {
+    const stats = lstatSync(join(directory, entry));
+    if (stats.isDirectory()) return holdsOnlyIdentities(join(directory, entry));
+    return (
+      stats.isFile() &&
+      basename(directory) === 'security' &&
+      IDENTITY_FILE.test(entry)
+    );
   });
 }
 
