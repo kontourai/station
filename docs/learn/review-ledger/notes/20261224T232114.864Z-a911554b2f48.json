@@ -1,0 +1,7 @@
+{
+  "revision": "b423d2ca3d13e5a51032415b77fa3023895d665e",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Read the paragraph on what the window remembers against the corrected test: a sending that takes over a minute is not called unsent. The page says until the sending itself has ended, which is what the test now proves.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx"]}
+  ]
+}

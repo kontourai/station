@@ -314,10 +314,10 @@ it('refuses revocation at capture insertion and inside the actual Room append gu
 
   const f = await fixture();
   const handle = await f.request();
-  const append = f.room.store.append.bind(f.room.store);
-  vi.spyOn(f.room.store, 'append').mockImplementation(
-    (scope, actor, input, current) =>
-      append(scope, actor, input, () => {
+  const append = f.room.store.appendAnswer.bind(f.room.store);
+  vi.spyOn(f.room.store, 'appendAnswer').mockImplementation(
+    (scope, actor, input, facts, current) =>
+      append(scope, actor, input, facts, () => {
         f.revoke();
         current();
       }),
@@ -575,10 +575,10 @@ it('holds both owner locks through the actual append against a second process, t
     () => expect(existsSync(`${marker}.ready`), stderr).toBe(true),
     { timeout: 10000 },
   );
-  const append = f.room.store.append.bind(f.room.store);
-  vi.spyOn(f.room.store, 'append').mockImplementation(
-    (scope, actor, input, current) =>
-      append(scope, actor, input, () => {
+  const append = f.room.store.appendAnswer.bind(f.room.store);
+  vi.spyOn(f.room.store, 'appendAnswer').mockImplementation(
+    (scope, actor, input, facts, current) =>
+      append(scope, actor, input, facts, () => {
         current();
         writeFileSync(`${marker}.start`, 'go');
         const deadline = Date.now() + 4000;

@@ -117,6 +117,15 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
     };
   }
 
+  /** When each command was asked for, ran, first wrote and ended. */
+  interface CommandTimes {
+    askedAt: number;
+    startedAt?: number;
+    firstOutputAt?: number;
+    endedAt?: number;
+  }
+  const commandTimes: CommandTimes[] = [];
+
   function scalar(owner: unknown, key: string) {
     if (typeof owner !== 'object' || owner === null) return undefined;
     const value: unknown = Reflect.get(owner, key);
@@ -137,7 +146,23 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
     const counting: ShellHost = options.host ?? {
       spawn: async (input) => {
         spawned += 1;
-        return pty.spawn(input);
+        if (input.kind !== 'command') return pty.spawn(input);
+        const seen: CommandTimes = { askedAt: performance.now() };
+        commandTimes.push(seen);
+        const command = await pty.spawn(input);
+        seen.startedAt = performance.now();
+        // Around the session's own listener, not beside it: output that came
+        // before anybody listens goes to the first one only.
+        const onData = command.onData.bind(command);
+        command.onData = (listener) =>
+          onData((data) => {
+            seen.firstOutputAt ??= performance.now();
+            listener(data);
+          });
+        command.onExit(() => {
+          seen.endedAt = performance.now();
+        });
+        return command;
       },
     };
     sessions = new TerminalSessions<Request>(
@@ -229,7 +254,26 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
 
   beforeEach(async () => {
     nativeProcesses.length = 0;
+    commandTimes.length = 0;
     onTestFailed(() => {
+      if (commandTimes.length) {
+        // A command that stood still has an empty place here.
+        const first = commandTimes[0]!.askedAt;
+        const at = (time?: number) =>
+          time === undefined ? null : Math.round(time - first);
+        console.error(
+          `terminal-retention commands, ms since the first (now ${at(performance.now())})`,
+          JSON.stringify(
+            commandTimes.map((seen, index) => ({
+              command: index + 1,
+              asked: at(seen.askedAt),
+              started: at(seen.startedAt),
+              firstOutput: at(seen.firstOutputAt),
+              ended: at(seen.endedAt),
+            })),
+          ),
+        );
+      }
       if (!windows) return;
       // Read-only ConPTY state, retained only when this real-process case fails.
       console.error(
@@ -753,7 +797,10 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
     // The next shell is still numbered after the user's, not the commands.
     const next = await sessions.open(request(), scope, dimensions);
     expect(next.ordinal).toBe(2);
-  });
+    // Twenty commands, one after another, take about 26 s on Windows. A short
+    // standstill passes; one that never ends still fails, and the times above
+    // name it.
+  }, 90_000);
 
   test("a restarted shell drops its previous run's end markers, so a later exit by itself is not restored", async () => {
     const shell = await sessions.open(request(), scope, dimensions);

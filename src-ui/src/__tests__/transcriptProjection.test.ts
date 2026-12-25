@@ -181,4 +181,17 @@ describe('transcript message projection (station#1238)', () => {
     expect(messageReads).toBeLessThanOrEqual(messages.length);
     expect(rows).toHaveLength(2_000);
   });
+
+  test('a failed turn’s card and the person’s message are two rows, not one key', () => {
+    const rows = projectTranscriptMessages('thread-1', [
+      { role: 'user', content: 'Do the work', turnId: 't1', timestamp: 1 },
+      {
+        role: 'user',
+        content: '[SYSTEM_EVENT] [CHAT_ERROR] It stopped',
+        turnId: 't1',
+        timestamp: 2,
+      },
+    ]);
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(2);
+  });
 });

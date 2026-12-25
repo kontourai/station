@@ -43,6 +43,12 @@ export interface LoginPin {
   readonly homeEnv?: Record<string, string>;
 }
 
+/** A sign-in for an account whose login the engine itself has refused. */
+export interface SignInAgain {
+  /** Called once the engine's login ended well. */
+  onSignedIn(): void;
+}
+
 export class LoginAttemptRegistry {
   /**
    * One record per attempt and namespace: a cancel aimed at a second namespace

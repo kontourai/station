@@ -108,6 +108,8 @@ function codexRoutes(
     mayLogin?: (c: unknown, savedProfile: boolean) => boolean;
     accountAuth?: unknown;
     profiles?: string[];
+    /** The engine says signed in and refuses every message all the same. */
+    refused?: () => boolean;
   } = {},
 ) {
   const spawned = fakeChild();
@@ -126,8 +128,20 @@ function codexRoutes(
       command === 'codex' ? '/opt/codex/bin/codex' : null,
     now: () => new Date('2026-11-29T12:00:00.000Z'),
   });
-  const verify = vi.fn(async () => ({ state: 'unauthenticated' as const }));
-  const service = connectionService(config, options.profiles);
+  const verify = vi.fn(async () => ({
+    state: options.refused
+      ? ('authenticated' as const)
+      : ('unauthenticated' as const),
+  }));
+  const service = {
+    ...connectionService(config, options.profiles),
+    signInRefusal: vi.fn((_engine: string, ref?: string | null) =>
+      ref === null && options.refused?.()
+        ? { observedAt: '', expiresAt: '' }
+        : null,
+    ),
+    noteSignedInAgain: vi.fn(),
+  };
   const manager = new DeviceCodeLoginManager({
     spawnLogin: spawnLogin as never,
     baseEnv: async () => ({ PATH: '/usr/bin' }),
@@ -143,7 +157,9 @@ function codexRoutes(
     mayLogin: (options.mayLogin ?? (() => true)) as never,
     loginCapabilities: capabilities,
     accountAuth: (options.accountAuth ??
-      (async () => ({ state: 'unauthenticated' }))) as never,
+      (async () => ({
+        state: options.refused ? 'authenticated' : 'unauthenticated',
+      }))) as never,
     loginAttempts: attempts,
     deviceCodeLogins: manager,
   });
@@ -263,6 +279,38 @@ describe('the default account’s status check is Station’s own, not the conne
 });
 
 describe('an attempt is pinned to the target it started on', () => {
+  test('an account the engine refused reads as expired and may sign in again', async () => {
+    let refused = false;
+    const { app, spawnLogin } = codexRoutes({}, { refused: () => refused });
+    const account = async () =>
+      (
+        (await readJson(
+          await app.request('/agent/codex/accounts?fields=sign-in&expired'),
+        )) as any
+      ).data.accounts[0];
+    const start = async (attemptId: string) =>
+      app.request('/agent/codex/account-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          attemptId,
+          namespace: (await account()).namespace,
+        }),
+      });
+    // Nothing was refused: a working account isn't replaced.
+    expect((await account()).authState).toBe('authenticated');
+    expect((await start(ATTEMPT)).status).toBe(409);
+    expect(spawnLogin).not.toHaveBeenCalled();
+
+    refused = true;
+    expect(await account()).toMatchObject({
+      authState: 'unauthenticated',
+      signInExpired: true,
+    });
+    expect((await start(OTHER_ATTEMPT)).status).toBe(200);
+    expect(spawnLogin).toHaveBeenCalledOnce();
+  });
+
   test('cancelling by attempt id stops the attempt even after the connection was edited to another home', async () => {
     const config: Record<string, unknown> = { useAppHome: true };
     const { app, spawned, spawnLogin } = codexRoutes(config);

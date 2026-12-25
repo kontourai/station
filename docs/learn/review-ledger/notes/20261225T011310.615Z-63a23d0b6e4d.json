@@ -1,0 +1,99 @@
+{
+  "revision": "b7006311c2859bdaf2902c7abff5c1f8edb00b3a",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/transcript-search-queries.ts","src-server/services/search/runtime-search.ts","src-server/services/search/station-search-providers.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/architecture/modules/orchestration.md","src-server/domain/migrations/003-orchestration-events.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the unified search part: exact matchedEventId, authority checks and the reader are unchanged; an older answer can have two index entries for one event and stays one result.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added what the message search behind @ covers (whole answers, first 256 KiB); checked against projectMessageSearchEvent.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Read the indexing part: the 256 KiB cap per message still holds, now in transcript-search-queries.ts, and spilled text is still resolved before indexing.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Added what the Messages results cover for an answer and that older answers are added after an update; checked against wholeReply and the station.messages source.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Read \"Starting at a search hit\": the ids a hit carries and what read_conversation returns are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added when station.messages answers partial with source-partial; checked against station-search-providers.ts. Its other claims about unified search are unchanged.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/transcript-search-queries.ts","src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["packages/monument/CONTEXT.md","src-server/domain/migrations/003-orchestration-events.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["packages/monument/README.md","src-server/domain/migrations/003-orchestration-events.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Searched the page for claims about the message search, its index and its state. It makes none that this change touches: whole answers are indexed, older ones are completed in the background, and the source says so while it does.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The orchestration service only gained a read of the message search state; nothing this capture shows changed.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The orchestration service only gained a read of the message search state; nothing this capture shows changed.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "3f365ad47ca40b8c64159457e37c681cf7af49e3",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the address of one stand-in answer changed (the accounts read now asks for `expired` too). The journeys this page names, their steps and names are the same.","inputs":["tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the address of one stand-in answer changed (the accounts read now asks for `expired` too). The journeys this page names, their steps and names are the same.","inputs":["tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the SDK stand-in gained an empty answer for the engine list. No expectation and nothing this page says about the chat or its contracts changed.","inputs":["src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the SDK stand-in gained an empty answer for the engine list. No expectation and nothing this page says about the chat or its contracts changed.","inputs":["src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx"]}
+  ]
+}

@@ -230,6 +230,36 @@ describe('Station unified-search providers', () => {
     });
   });
 
+  test('says that older answers are still being added, before any other reason', async () => {
+    let pending = true;
+    const match = (id: number) => ({
+      conversationId: `session-${id}`,
+      messageId: `message-${id}`,
+      role: 'assistant' as const,
+      excerpt: 'found',
+    });
+    const provider = createStationMessageSearchProvider({
+      authority: { mode: 'personal', stationId: 'station-home-a' },
+      source: {
+        searchAuthorizedMessages: () => [match(1), match(2)],
+        olderRepliesPending: () => pending,
+      },
+    });
+    const ask = (limit: number) =>
+      provider.search(
+        { version: UNIFIED_SEARCH_V1, query: 'found', limit } as never,
+        new AbortController().signal,
+      );
+    for (const limit of [1, 5])
+      expect(await ask(limit)).toMatchObject({
+        state: 'partial',
+        reason: 'source-partial',
+      });
+    pending = false;
+    expect(await ask(1)).toMatchObject({ reason: 'result-window' });
+    expect(await ask(5)).toMatchObject({ state: 'available' });
+  });
+
   test('refuses hosted message composition without tenant authority', () => {
     expect(() =>
       createStationMessageSearchProvider({
