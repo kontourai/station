@@ -42,54 +42,109 @@ async function entryOf(main: string): Promise<string> {
 describe('the pieces of a late part', () => {
   const url = 'http://station.test/assets/page.js';
   const window = new EventTarget();
-  function parts(...answers: ('ok' | 'cut' | 404)[]) {
+  type Answer = 'ok' | 'cut' | 404;
+  /**
+   * A browser that answers each request, by link or by `fetch`, in turn; the
+   * last answer repeats. With `keepsFailedLinks`, a link for a file that
+   * failed once fails again without asking, as in Chromium.
+   */
+  function parts(answers: Answer[], { keepsFailedLinks = false } = {}) {
     vi.useFakeTimers();
+    const asked: string[] = [];
+    const next = (by: string) => {
+      asked.push(by);
+      return answers.length > 1 ? answers.shift() : answers[0];
+    };
+    const failed = new Set<string>();
     vi.stubGlobal('window', window);
-    vi.stubGlobal('document', { querySelectorAll: () => [] });
-    const fetch = vi.fn(async () => {
-      const answer = answers.length > 1 ? answers.shift() : answers[0];
+    vi.stubGlobal('document', {
+      querySelectorAll: () => [],
+      createElement: () => {
+        const link = new EventTarget();
+        return Object.assign(link, { remove() {}, setAttribute() {} });
+      },
+      head: {
+        appendChild(link: EventTarget & { href: string; rel: string }) {
+          const refused = keepsFailedLinks && failed.has(link.href);
+          const ok = !refused && next(link.rel) === 'ok';
+          if (!ok) failed.add(link.href);
+          queueMicrotask(() =>
+            link.dispatchEvent(new Event(ok ? 'load' : 'error')),
+          );
+        },
+      },
+    });
+    vi.stubGlobal('fetch', async () => {
+      const answer = next('fetch');
       if (answer === 'cut') throw new TypeError('Failed to fetch');
       return answer === 'ok'
         ? new Response('export {}')
         : new Response('', { status: 404 });
     });
-    vi.stubGlobal('fetch', fetch);
-    return { fetch, pieces: stationParts(PAUSES_MS) };
+    return { asked, pieces: stationParts(PAUSES_MS) };
   }
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it('asks again after a cut connection, and remembers a piece that is here', async () => {
-    const { fetch, pieces } = parts('cut', 'cut', 'ok');
-    const asked = pieces.piece(url);
-    await vi.runAllTimersAsync();
-    await expect(asked).resolves.toBeUndefined();
+  it('asks for a file once, outside the module loader, and remembers it', async () => {
+    const { asked, pieces } = parts(['ok']);
     await pieces.piece(url);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    await pieces.piece(url);
+    expect(asked).toEqual(['preload']);
+  });
+
+  it('asks again after a cut connection until the loader can have the file', async () => {
+    const { asked, pieces } = parts(['cut', 'cut', 'cut', 'ok']);
+    const piece = pieces.piece(url);
+    await vi.runAllTimersAsync();
+    await expect(piece).resolves.toBeUndefined();
+    expect(asked).toEqual(['preload', 'fetch', 'preload', 'fetch', 'preload']);
+  });
+
+  it('goes on to the loader where the browser keeps a failed preload', async () => {
+    const { asked, pieces } = parts(['cut', 'ok'], { keepsFailedLinks: true });
+    await expect(pieces.piece(url)).resolves.toBeUndefined();
+    expect(asked).toEqual(['preload', 'fetch']);
+  });
+
+  it('never goes on without a stylesheet', async () => {
+    const { pieces } = parts(['cut', 'ok'], { keepsFailedLinks: true });
+    const style = expect(
+      pieces.piece('http://station.test/assets/page.css'),
+    ).rejects.toMatchObject({ lost: true });
+    await vi.runAllTimersAsync();
+    await style;
   });
 
   it('does not repeat a file that is gone, and marks it', async () => {
-    const { fetch, pieces } = parts(404);
+    const { asked, pieces } = parts([404]);
     await expect(pieces.piece(url)).rejects.toMatchObject({ gone: true });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(asked).toEqual(['preload', 'fetch']);
   });
 
   it('gives up after its tries, and starts clean the next time', async () => {
-    const { fetch, pieces } = parts('cut', 'cut', 'cut', 'cut', 'ok');
-    const lost = expect(pieces.piece(url)).rejects.toThrow('Failed to fetch');
+    const tries = PAUSES_MS.length + 1;
+    const { asked, pieces } = parts([
+      ...Array<Answer>(tries * 2).fill('cut'),
+      'ok',
+    ]);
+    const lost = expect(pieces.piece(url)).rejects.toMatchObject({
+      lost: true,
+    });
     await vi.runAllTimersAsync();
     await lost;
-    expect(fetch).toHaveBeenCalledTimes(PAUSES_MS.length + 1);
+    expect(asked).toHaveLength(tries * 2);
     await expect(pieces.piece(url)).resolves.toBeUndefined();
   });
 
   it('does not wait out a pause once the network is back', async () => {
-    const { pieces } = parts('cut', 'ok');
+    const { pieces } = parts(['cut', 'cut', 'ok']);
     const asked = pieces.piece(url);
     await vi.advanceTimersByTimeAsync(1);
     window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1);
     await expect(asked).resolves.toBeUndefined();
   });
 });
