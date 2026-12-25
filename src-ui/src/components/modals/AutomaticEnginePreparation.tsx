@@ -16,6 +16,7 @@ import {
   isEngineStillStarting,
 } from '../first-run/first-run-engines';
 import { ErrorState, SkeletonList } from '../state';
+import './AutomaticEnginePreparation.css';
 
 export function AutomaticEnginePreparation({
   agents,
