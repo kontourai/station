@@ -26,7 +26,7 @@ import {
   describeFailedAction,
   describeStationFailure,
 } from '../../utils/stationFailure';
-import { setPageChat } from '../../workspace-panes/page-chat';
+import { setPageChat, usePageChat } from '../../workspace-panes/page-chat';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
   projectAgentScopeAllows,
@@ -3126,12 +3126,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // Project actions remain project-scoped. Agent handoff is a conversation
   // action, so the same menu is also present for global conversations.
-  // The Terminal pane binds to the dock's Project (`useDockProject`: the
-  // dock's remembered binding, else the route's Project), not to the chat's,
-  // so the row opens only when the two are the same Project; otherwise it
-  // would show another Project's shells under this chat.
-  const terminalPaneProjectSlug =
-    dockChromeProjectSlug ?? routeActiveProjectSlug ?? null;
+  // The Terminal pane binds to the dock's Project (`useDockProject`): this
+  // chat's where it is the page, else the dock's remembered binding or the
+  // route's Project. The row opens only when that is the chat's own; otherwise
+  // it would show another Project's shells under this chat.
+  const pageChat = usePageChat();
+  const terminalPaneProjectSlug = pageChat
+    ? pageChat.projectSlug
+    : (dockChromeProjectSlug ?? routeActiveProjectSlug ?? null);
   const terminalProjectMismatch = Boolean(
     activeSession?.projectSlug &&
       terminalPaneProjectSlug !== activeSession.projectSlug,

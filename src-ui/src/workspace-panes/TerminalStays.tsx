@@ -3,7 +3,6 @@ import { requestProjectShell } from '../components/coding-layout/terminalShellRe
 import { useProject } from '../contexts/ProjectsContext';
 import {
   type BoundProject,
-  setTerminalProject,
   usePageChat,
   useTerminalProject,
 } from './page-chat';
@@ -33,14 +32,7 @@ function Stays({ projectId, projectSlug }: BoundProject) {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => {
-            if (!own.projectId || !own.projectSlug) return;
-            requestProjectShell(own.projectSlug);
-            setTerminalProject({
-              projectId: own.projectId,
-              projectSlug: own.projectSlug,
-            });
-          }}
+          onClick={() => requestProjectShell(own.projectSlug ?? '')}
         >
           Open one in {here}
         </Button>

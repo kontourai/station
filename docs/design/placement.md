@@ -1019,7 +1019,7 @@ touch tablets and windows with a single panel keep those pages to themselves.
   not the one this device used last. With no chat open they behave as on Home.
 - **A terminal stays where it runs.** When another chat is picked, its tab names
   the Project it belongs to, and a line in it offers to open one in the open
-  chat's Project. Nothing is pointed at another folder until somebody asks. The
+  chat's Project, as the chat's own **Open terminal** does. Nothing is pointed at another folder until somebody asks. The
   tab is free again once its last shell is closed.
 - **No Project.** The tab says so and lets the person choose one there
   ([`PanelProject.tsx`](../../src-ui/src/workspace-panes/PanelProject.tsx)), for

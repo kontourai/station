@@ -1897,7 +1897,12 @@ beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. With the Chat workspace preview on, the chat and its
 panels already sit side by side, so **Open in Chats** is not offered. A plugin
-layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
+layout that owns the chat keeps its own **Open in** entry.
+With that preview on, a computer has a right and a bottom panel on every page;
+the two buttons at the top right show and hide them. In **Chats** they work with
+the open chat's project. A terminal stays in the folder it was opened in when you
+pick another chat: its tab names the project, and it offers to open one here.
+**Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
 

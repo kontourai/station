@@ -69,6 +69,7 @@ import {
   type ProjectChatComposerDraft,
   requestProjectChat,
 } from '../../../lib/projectChatEvents';
+import { setPageChat } from '../../../workspace-panes/page-chat';
 import { conversationConnection } from '../../conversation/__tests__/fixtures';
 import { registerDialogHistory } from '../../dialog-history';
 import { displayableProjectIcon } from '../../icons/ProjectIcon';
@@ -964,6 +965,15 @@ test('a dock bound to another Project refuses Open terminal and names that Proje
   expect(regionModel!.readRegions().bottom.panes).not.toContain(
     'coding:terminal',
   );
+});
+
+test('a chat that is the page offers its own Project’s Terminal, whatever the dock was on', async () => {
+  openForeignChatInPulseBoundDock();
+  act(() => setPageChat({ id: 'chat-a', projectSlug: 'other' }));
+  const open = await screen.findByRole('button', { name: 'Open terminal' });
+  expect((open as HTMLButtonElement).disabled).toBe(false);
+  act(() => setPageChat(null));
+  expect((open as HTMLButtonElement).disabled).toBe(true);
 });
 
 test('a changed future Project binding preserves the active chat and supplies the next draft', async () => {

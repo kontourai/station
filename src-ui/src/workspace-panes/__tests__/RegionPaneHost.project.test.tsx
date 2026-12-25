@@ -33,6 +33,10 @@ import {
   vi,
 } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
+import {
+  consumeProjectShellRequest,
+  requestProjectShell,
+} from '../../components/coding-layout/terminalShellRequest';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -1085,6 +1089,19 @@ describe('beside a chat that is the page', () => {
     );
     await waitFor(async () => expect(await bound()).toBe('beta-id'));
     expect(screen.queryByText(/This terminal runs in/)).toBeNull();
+  });
+
+  test('a terminal asked for by name opens in the open chat’s Project', async () => {
+    chatOf('alpha');
+    renderShells();
+    await awaitChatPane();
+    await place('coding:terminal');
+    chatOf('beta');
+    expect(await bound()).toBe('alpha-id');
+    // The chat's own Open terminal (`openDockTerminal`).
+    act(() => requestProjectShell('beta'));
+    await waitFor(async () => expect(await bound()).toBe('beta-id'));
+    act(() => void consumeProjectShellRequest('beta'));
   });
 
   test('a chat without a Project asks for one, for this chat alone', async () => {
