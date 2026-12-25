@@ -1,0 +1,15 @@
+{
+  "revision": "5be3348d652c9f116547f7ed7d82469c322ad001",
+
+  "notes": [
+    {"path":"README.md","note":"Read what each page takes from the deployment guide: the added sentences about one Station per data volume change none of it.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Read what each page takes from the deployment guide: the added sentences about one Station per data volume change none of it.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read what each page takes from the deployment guide: the added sentences about one Station per data volume change none of it.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/design/automations.md","note":"Read what each page takes from the deployment guide: the added sentences about one Station per data volume change none of it.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read what each page takes from the deployment guide: the added sentences about one Station per data volume change none of it.","inputs":["docs/guides/deployment.md"]}
+  ]
+}
