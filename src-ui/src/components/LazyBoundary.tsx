@@ -1,5 +1,6 @@
 import {
   Component,
+  type ComponentProps,
   type ComponentType,
   createContext,
   createElement,
@@ -91,6 +92,13 @@ export function failedImport(error: unknown): FailedImport | undefined {
   return importErrors.get(error as object);
 }
 
+/** Remembers why `load` rejected, for the boundary that catches it. */
+function rejected(load: AnyLoad, error: unknown, renew?: () => void): never {
+  failedLoads.add(load);
+  if (error instanceof Error) importErrors.set(error, { load, renew });
+  throw error;
+}
+
 /**
  * React gets the tracing promise, even when a loader reuses its own native
  * promise. Passing the loader promise through can hang a later lazy mount.
@@ -108,34 +116,30 @@ function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
       },
       (error: unknown) => {
         onReject?.();
-        failedLoads.add(load);
-        if (error instanceof Error) importErrors.set(error, { load });
-        throw error;
+        return rejected(load, error);
       },
     ),
   );
 }
 
 /** A module-level lazy component whose failed import can be asked for again. */
-export function renewableLazy(
-  load: AnyLoad,
+export function renewableLazy<T extends ComponentType<any>>(
+  load: () => Promise<{ default: T }>,
   /** The module when it is already here, as a thenable that settles at once. */
-  ready?: () => ReturnType<AnyLoad> | undefined,
-): { current: AnyLazy } {
-  const page = {} as { current: AnyLazy };
+  ready?: () => Promise<{ default: T }> | undefined,
+): ComponentType<ComponentProps<T>> {
+  let page: AnyLazy;
   const renew = () => {
-    page.current = lazy(
+    page = lazy(
       () =>
         ready?.() ??
-        loadSurface(load).catch((error: unknown) => {
-          failedLoads.add(load);
-          if (error instanceof Error) importErrors.set(error, { load, renew });
-          throw error;
-        }),
+        loadSurface(load).catch((error: unknown) =>
+          rejected(load, error, renew),
+        ),
     );
   };
   renew();
-  return page;
+  return (props: ComponentProps<T>) => createElement(page, props);
 }
 
 function createSharedLazy(load: AnyLoad): AnyLazy {

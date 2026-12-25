@@ -1467,6 +1467,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/verification-stress.test.ts',
   'scripts/__tests__/verify-desktop-clean-checkout.test.ts',
   // Vite's real page/worker fixture owns an esbuild service child.
+  'scripts/__tests__/vite-import-helper.test.ts',
   'scripts/__tests__/vite-ui-assets.test.ts',
   // Same real Vite build fixture shape, so the same esbuild service child.
   'scripts/__tests__/vite-third-party-licenses.test.ts',
