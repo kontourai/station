@@ -1,5 +1,87 @@
 import { execFileSync, execSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { delimiter, dirname, join, resolve } from 'node:path';
+
+/**
+ * macOS ships `/usr/bin/git` on every Mac, but without Apple's developer
+ * tools it is only a stand-in: running it opens the system's "install the
+ * command line developer tools" window.
+ */
+const APPLE_GIT = '/usr/bin/git';
+
+/** `/var/empty` belongs to root and stays empty, so starting this is `ENOENT`. */
+export const MISSING_GIT = '/var/empty/git';
+
+/** What `xcode-select -p` answered, by the `DEVELOPER_DIR` it was asked with. */
+const selectedDeveloperDirs = new Map<string, string | undefined>();
+
+function askForDeveloperDir(chosen: string): string | undefined {
+  try {
+    return (
+      execFileSync('/usr/bin/xcode-select', ['-p'], {
+        encoding: 'utf-8',
+        env: chosen ? { DEVELOPER_DIR: chosen } : {},
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+        timeout: 2_000,
+      }).trim() || undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The git program to start: `git`, or on a Mac whose only git is Apple's
+ * stand-in, a path that does not exist. Every way of starting it then fails
+ * with the `ENOENT` of a computer without git, and no window opens because
+ * Station asked git something.
+ *
+ * The folders Apple documents (`xcode-select(1)`) are looked at on every call,
+ * so tools installed later are noticed without a restart. Only when they hold
+ * no git is `xcode-select -p` asked, once: it opens nothing, and it can name a
+ * folder that is gone, so its answer counts only if git is in it.
+ */
+export function gitCommand(
+  env: NodeJS.ProcessEnv = process.env,
+  host: {
+    platform: NodeJS.Platform;
+    exists: (path: string) => boolean;
+    developerDir: (env: NodeJS.ProcessEnv) => string | undefined;
+  } = {
+    platform: process.platform,
+    exists: existsSync,
+    developerDir: (asked) => {
+      const key = asked.DEVELOPER_DIR ?? '';
+      if (!selectedDeveloperDirs.has(key))
+        selectedDeveloperDirs.set(key, askForDeveloperDir(key));
+      return selectedDeveloperDirs.get(key);
+    },
+  },
+): string {
+  if (host.platform !== 'darwin') return 'git';
+  const holdsGit = (directory: string) =>
+    host.exists(join(directory, 'usr/bin/git')) ||
+    host.exists(join(directory, 'Contents/Developer/usr/bin/git'));
+  const chosen = env.DEVELOPER_DIR || '/var/db/xcode_select_link';
+  if (holdsGit(chosen)) return 'git';
+  const first = (env.PATH ?? '/usr/bin:/bin')
+    .split(delimiter)
+    .map((directory) => join(directory || '.', 'git'))
+    .find(host.exists);
+  if (first !== APPLE_GIT) return 'git';
+  const selected = host.developerDir(env);
+  if (selected && holdsGit(selected)) return 'git';
+  // The default search, for tools installed after the question was asked.
+  const installed =
+    !env.DEVELOPER_DIR &&
+    !host.exists('/var/db/xcode_select_link') &&
+    [
+      '/Applications/Xcode.app/Contents/Developer',
+      '/Library/Developer/CommandLineTools',
+    ].some(holdsGit);
+  return installed ? 'git' : MISSING_GIT;
+}
 
 /**
  * Return a copy of `process.env` with `GIT_DIR`/`GIT_WORK_TREE` removed so an
@@ -16,12 +98,13 @@ function gitEnv(): NodeJS.ProcessEnv {
 
 /** Run a git command in `cwd` and return its trimmed stdout. */
 function git(args: string, cwd: string): string {
-  return execSync(`git ${args}`, {
+  const env = gitEnv();
+  return execSync(`${gitCommand(env)} ${args}`, {
     cwd,
     encoding: 'utf-8',
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
-    env: gitEnv(),
+    env,
   }).trim();
 }
 
@@ -33,12 +116,13 @@ function git(args: string, cwd: string): string {
  * git fails, times out, or answers with something that is not a sha.
  */
 export function readGitHeadSha(cwd: string, timeoutMs = 5_000): string {
-  const sha = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
+  const env = gitEnv();
+  const sha = execFileSync(gitCommand(env), ['rev-parse', '--verify', 'HEAD'], {
     cwd,
     encoding: 'utf-8',
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
-    env: gitEnv(),
+    env,
     timeout: timeoutMs,
   }).trim();
   if (!/^[0-9a-f]{40,64}$/i.test(sha)) {

@@ -4,6 +4,10 @@ import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
+import {
+  defaultTerminalShell,
+  terminalShellInstalled,
+} from '../../services/terminal/terminal-shells.js';
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -149,7 +153,14 @@ function extractSentinelValue(output: string): string {
 // the existing PATH lookup stays untouched.
 export async function resolveLoginShellPath(): Promise<string> {
   if (isWindows()) return '';
-  const shell = process.env.SHELL || '/bin/zsh';
+  const shell = defaultTerminalShell({
+    platform: process.platform,
+    env: { SHELL: process.env.SHELL },
+    // A `SHELL` that is set is this person's choice, even a broken one.
+    installed: (candidate) =>
+      candidate === process.env.SHELL || terminalShellInstalled(candidate),
+  })?.shell;
+  if (!shell) return '';
   const script = `printf '${LOGIN_PATH_START_SENTINEL}%s${LOGIN_PATH_END_SENTINEL}' "$PATH"`;
   try {
     const { stdout } = await execFile(shell, ['-ic', script], {
