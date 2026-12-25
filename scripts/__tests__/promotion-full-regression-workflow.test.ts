@@ -251,20 +251,16 @@ describe('promotion full-regression workflow', () => {
     }
   });
 
-  test('qualifies coalesced main pushes without adding a packaging wave per merge', () => {
+  test('qualifies main on schedule and manual dispatch without firing per-push storms', () => {
     const main = workflow('main-qualification.yml');
-    // Release-bot deploy-ledger commits start no push run. The literal list
-    // is pinned here as well as against the resolver's own constant.
-    expect(main.on?.push).toEqual({
-      branches: ['main'],
-      'paths-ignore': [
-        'docs/reference/deploy-ledger.json',
-        'docs/reference/deploy-ledger.md',
-        'docs/user/whats-new.md',
-      ],
-    });
-    expect(main.on?.push?.['paths-ignore']).toEqual([...DEPLOY_LEDGER_PATHS]);
+    expect(main.on?.push).toBeUndefined();
     expect(main.on?.schedule).toEqual([{ cron: '17 */6 * * *' }]);
+    expect(main.on?.workflow_dispatch).toBeDefined();
+    expect(DEPLOY_LEDGER_PATHS).toEqual([
+      'docs/reference/deploy-ledger.json',
+      'docs/reference/deploy-ledger.md',
+      'docs/user/whats-new.md',
+    ]);
     const qualification = main.jobs?.qualification;
     expect(qualification?.if).toBe("github.ref == 'refs/heads/main'");
     expect(qualification?.with?.source_sha).toBe(
@@ -273,28 +269,23 @@ describe('promotion full-regression workflow', () => {
     const groupExpression = qualification?.concurrency?.group;
     if (!groupExpression)
       throw new Error('Main qualification admission is missing');
-    const group = (event: string, run: number) =>
+    const group = (run: number) =>
       Function(
         'github',
         'format',
         `return (${groupExpression.slice(3, -2)});`,
-      )({ event_name: event, run_id: run }, (template: string, value: number) =>
+      )({ run_id: run }, (template: string, value: number) =>
         template.replace('{0}', String(value)),
       );
-    // A running push A and pending push B share their coalescing group.
-    expect(group('push', 1)).toBe(group('push', 2));
-    // A pending scheduled/manual request S must not be displaced by push B.
-    for (const event of ['schedule', 'workflow_dispatch']) {
-      expect(group(event, 3)).not.toBe(group('push', 2));
-      expect(group(event, 3)).not.toBe(group(event, 4));
-    }
+    // Distinct scheduled/manual requests retain their own admission group.
+    expect(group(3)).not.toBe(group(4));
     expect(qualification?.concurrency?.['cancel-in-progress']).toBe(false);
     // Only a scheduled run may decline to repeat a corpus that already failed
-    // tests on its exact source; pushes and manual dispatches always execute.
+    // tests on its exact source; manual dispatches always execute.
     const skipFailed = qualification?.with?.skip_failed_source;
     if (typeof skipFailed !== 'string')
       throw new Error('Main qualification must decide skip_failed_source');
-    for (const event of ['push', 'schedule', 'workflow_dispatch'])
+    for (const event of ['schedule', 'workflow_dispatch'])
       expect(
         Function(
           'github',
@@ -344,21 +335,16 @@ describe('promotion full-regression workflow', () => {
       githubExpression('inputs.skip_failed_source && 32 || 1'),
     );
     expect(LEDGER_WALK_LIMIT + 2).toBeLessThanOrEqual(32);
-    // Evaluate the actual downstream admission condition at the event boundary.
-    // Push must never fan out delivery; source failure/skip must never do so.
+    // Evaluate the actual downstream admission condition: source failure/skip
+    // must never fan out delivery.
     const condition = main.jobs?.['delivery-validation'].if;
     if (!condition) throw new Error('Delivery admission is missing');
-    for (const event of ['push', 'schedule', 'workflow_dispatch']) {
-      for (const result of ['success', 'failure', 'cancelled', 'skipped']) {
-        const allowed = Function(
-          'github',
-          'needs',
-          `return (${condition});`,
-        )({ event_name: event }, { qualification: { result } });
-        expect(allowed, `${event}/${result}`).toBe(
-          event !== 'push' && result === 'success',
-        );
-      }
+    for (const result of ['success', 'failure', 'cancelled', 'skipped']) {
+      const allowed = Function(
+        'needs',
+        `return (${condition});`,
+      )({ qualification: { result } });
+      expect(allowed, result).toBe(result === 'success');
     }
   });
 
@@ -369,7 +355,7 @@ describe('promotion full-regression workflow', () => {
     expect(scheduled).not.toHaveProperty('concurrency');
     expect(scheduled.jobs?.qualification.concurrency).toEqual({
       group: githubExpression(
-        "github.event_name == 'push' && 'station-main-qualification-push' || format('station-main-qualification-deliberate-{0}', github.run_id)",
+        "format('station-main-qualification-deliberate-{0}', github.run_id)",
       ),
       'cancel-in-progress': false,
     });
