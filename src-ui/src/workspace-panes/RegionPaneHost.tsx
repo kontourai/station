@@ -8,6 +8,7 @@ import {
   type WorkspacePaneHostDocumentV1,
 } from '@kontourai/station-contracts/workspace-pane-host';
 import {
+  type ComponentType,
   type ReactNode,
   useCallback,
   useEffect,
@@ -328,12 +329,6 @@ const loadRegionBuiltinPane = () =>
     default: module.RegionBuiltinPane,
   }));
 
-/** Only a closed panel without a bar, with Chat behind another tab, needs it. */
-const loadCoveredChatWork = () =>
-  import('./CoveredChatWork').then((module) => ({
-    default: module.CoveredChatWork,
-  }));
-
 /**
  * A plugin's own pane a related open placed (`plugin-pane:`), behind its own
  * lazy boundary: the plugin render graph joins the host only when a region
@@ -430,6 +425,7 @@ export function RegionPaneHost({
   onRequestAuth,
   renderChatPane,
   chatPaneFailureContext,
+  loadCoveredChatWork,
 }: {
   regionId?: DockMode;
   onRequestAuth?: () => Promise<boolean> | undefined;
@@ -438,6 +434,10 @@ export function RegionPaneHost({
    * Chat's side of a crashed Chat pane (which conversation, and a way back
    * to the list) supplied with the renderer. The host owns dock visibility.
    */
+  /** Speaks for the chats while another tab covers Chat (`CoveredChatWork`). */
+  loadCoveredChatWork?: () => Promise<{
+    default: ComponentType<{ onWork: (work: PanelWork | null) => void }>;
+  }>;
   chatPaneFailureContext?: (
     onMinimize: () => void,
   ) => WorkspacePaneFailureContext | undefined;
@@ -773,7 +773,8 @@ export function RegionPaneHost({
             }
             backLabel={layerBackLabel}
           />
-          {shellChrome.isClosedWithoutBar &&
+          {loadCoveredChatWork &&
+          shellChrome.isClosedWithoutBar &&
           selected !== 'chat' &&
           panes.includes('chat') ? (
             <LazyBoundary

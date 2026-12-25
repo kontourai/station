@@ -138,6 +138,8 @@ describe('settings catalog search', () => {
       'station-routes',
       'chat-return-behavior',
       'reply-signature',
+      // On a computer with Chat workspace on.
+      'closed-panel-bar',
       // Rendered only while the Project sharing setting preview is on.
       'project-sharing',
       // Hidden for the first release: shown only with Developer tools on.

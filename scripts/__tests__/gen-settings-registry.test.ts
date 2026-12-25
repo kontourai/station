@@ -332,6 +332,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'checkout-stale-after-commits': 'station',
   'checkout-stale-after-days': 'station',
   'chat-dock-position': 'device',
+  'closed-panel-bar': 'device',
   'chat-dock-auto-hide': 'account',
   'chat-auto-float-browser': 'device',
   'diff-style': 'account',

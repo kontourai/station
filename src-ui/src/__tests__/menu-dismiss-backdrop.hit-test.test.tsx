@@ -301,6 +301,7 @@ function tabMoveChrome(): DockShellChrome {
     liveDragHeight: null,
     setLiveDragHeight: noop,
     isCollapsedDragPreview: false,
+    isClosedWithoutBar: false,
     toolbarHeight: 46,
     collapsedHeight: 38,
     isMobile: false,

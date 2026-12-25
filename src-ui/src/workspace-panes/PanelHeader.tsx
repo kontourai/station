@@ -21,7 +21,8 @@ import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import { type RegionId, regionLabel } from '../regions/region-model';
 import { nextTabIndex } from '../utils/tab-navigation';
-import { type ClosedBarChoice, panelTabActions } from './panelTabActions';
+import type { ClosedBarChoice } from './panel-words';
+import { panelTabActions } from './panelTabActions';
 import type { RegionChromeTab } from './RegionChromeBar';
 import type { PanelTabMark } from './RegionChromeSlots';
 import {

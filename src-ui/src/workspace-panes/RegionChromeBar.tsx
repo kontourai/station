@@ -36,7 +36,7 @@ import {
   type ClosedBarChoice,
   closedBarAction,
   moveToPanelLabel,
-} from './panelTabActions';
+} from './panel-words';
 import {
   type PanelHeaderSlot,
   type PanelTabMark,

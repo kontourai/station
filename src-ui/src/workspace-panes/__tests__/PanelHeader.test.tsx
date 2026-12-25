@@ -11,7 +11,8 @@ import { createRef } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { PanelHeader } from '../PanelHeader';
-import { type ClosedBarChoice, panelTabActions } from '../panelTabActions';
+import type { ClosedBarChoice } from '../panel-words';
+import { panelTabActions } from '../panelTabActions';
 import type { RegionChromeTab } from '../RegionChromeBar';
 
 vi.mock('../../hooks/useKeyboardShortcut', () => ({

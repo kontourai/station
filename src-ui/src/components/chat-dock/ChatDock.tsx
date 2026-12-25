@@ -732,6 +732,12 @@ void loadRegionPaneHost().catch(() => {
   // no surface of its own.
 });
 
+/** What the chats say while another tab covers Chat and it is not mounted. */
+export const loadCoveredChatWork = () =>
+  import('../../workspace-panes/CoveredChatWork').then((module) => ({
+    default: module.CoveredChatWork,
+  }));
+
 /**
  * Chat as a region pane: what `RegionPaneHost` renders for the canonical
  * Chat occurrence, whichever dock region holds it (#2045). Exported for

@@ -1,26 +1,11 @@
 import type { ContextMenuAction } from '../components/ContextMenu';
-import { type RegionId, regionLabel } from '../regions/region-model';
+import type { RegionId } from '../regions/region-model';
+import {
+  type ClosedBarChoice,
+  closedBarAction,
+  moveToPanelLabel,
+} from './panel-words';
 import type { RegionChromeTab } from './RegionChromeBar';
-
-/** Where a tab goes, in the words of every panel menu, Chat's own included. */
-export const moveToPanelLabel = (region: RegionId) =>
-  region === 'main'
-    ? 'Move to the main area'
-    : `Move to the ${regionLabel(region).toLowerCase()} panel`;
-
-/** The bottom panel's: whether it keeps a bar while it is closed. */
-export interface ClosedBarChoice {
-  shown: boolean;
-  onChange: (shown: boolean) => void;
-}
-
-export const closedBarAction = ({ shown, onChange }: ClosedBarChoice) => ({
-  key: 'region-closed-bar',
-  label: shown
-    ? 'Hide this bar when the panel is closed'
-    : 'Show this bar when the panel is closed',
-  onSelect: () => onChange(!shown),
-});
 
 /**
  * Every rare thing a person can do to a panel tab. The tab's right-click menu

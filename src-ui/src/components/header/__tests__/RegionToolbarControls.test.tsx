@@ -1557,6 +1557,8 @@ describe('the bottom button of a closed panel without a bar', () => {
     button().querySelector('.app-toolbar__region-count')?.textContent;
 
   beforeEach(() => {
+    harness.bottomOnly = false;
+    harness.isMobile = false;
     harness.regions.bottom.visible = false;
     harness.closedPanelBar = false;
     act(() => reportPanelWork('bottom', { needsYou: true, working: 2 }));
