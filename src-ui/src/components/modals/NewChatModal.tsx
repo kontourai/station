@@ -1771,7 +1771,6 @@ export function NewChatModal({
     defaultSelection?.agent,
     defaultSelection?.needsChoice,
     preparedEngineId,
-    setSelectFeedback,
     flatList,
     startBinding,
     startBindingInvalid,
