@@ -38,6 +38,7 @@ import { projectAccents } from '../components/project-sidebar/projectAccent';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
+import * as regionModel from '../contexts/RegionModelContext';
 import {
   buildLastChosenModelBindingKey,
   trackLastChosenModel,
@@ -49,6 +50,7 @@ import {
 } from '../hooks/useStartSelection';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { NewChatIntent } from '../lib/newChatIntent';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
 import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
 /** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
@@ -611,6 +613,37 @@ test('words dictated on Home join what was typed there, even once a chat covers 
     mic.mockRestore();
   }
 });
+
+test.each([
+  ['terminal', true],
+  ['chat', false],
+] as const)(
+  'with %s in front of an open chat, Home offers its own box: %s',
+  (occupant, offered) => {
+    state.dockOpen = true;
+    state.activeChat = 'chat-1';
+    const regions = structuredClone(DEFAULT_DEVICE_REGION_ARRANGEMENT);
+    regions.bottom = {
+      ...regions.bottom,
+      visible: true,
+      panes: ['chat', 'terminal'],
+      occupant,
+    };
+    const model = vi
+      .spyOn(regionModel, 'useRegionModelOptional')
+      .mockReturnValue({ regions } as unknown as ReturnType<
+        typeof regionModel.useRegionModelOptional
+      >);
+    try {
+      render(<HomeWithDockToggle />);
+      expect(screen.queryByRole('form', { name: 'Start work' }) !== null).toBe(
+        offered,
+      );
+    } finally {
+      model.mockRestore();
+    }
+  },
+);
 
 test('Home yields its start surface to an open dock showing a chat and restores the held draft', () => {
   state.activeChat = 'chat-1';

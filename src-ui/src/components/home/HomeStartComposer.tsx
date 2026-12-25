@@ -17,6 +17,7 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
+import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import {
   resolveStartContextFromProjectSlug,
   useStartWorkspaceChoice,
@@ -44,6 +45,7 @@ import {
   type StartAutopilot,
   startBindingRefusal,
 } from '../../lib/newChatIntent';
+import { chatRegion } from '../../regions/region-model';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
@@ -225,10 +227,17 @@ export function HomeStartComposer({
   const dockDraftOpen = useDockNewChatDraftOpen();
   const [homePainted, setHomePainted] = useState(false);
   // An open dock showing a chat or its New chat draft has a composer of its
-  // own, so Home's steps aside. An open dock with neither offers none, so
-  // Home keeps its own.
+  // own, so Home's steps aside. An open dock with neither offers none, and
+  // one with another pane in front of Chat, such as the terminal, shows none,
+  // so Home keeps its own.
+  const regions = useRegionModelOptional()?.regions;
+  const chatAt = regions && chatRegion(regions);
+  const chatBehind =
+    regions && chatAt
+      ? regions[chatAt].visible && regions[chatAt].occupant !== 'chat'
+      : false;
   const dockHoldsComposer =
-    isDockOpen && (Boolean(activeChat) || dockDraftOpen);
+    isDockOpen && !chatBehind && (Boolean(activeChat) || dockDraftOpen);
   useEffect(() => {
     if (projectSlug || dockHoldsComposer) return;
     // The first callback runs before the browser paints the mounted form.
