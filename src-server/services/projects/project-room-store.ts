@@ -36,6 +36,14 @@ import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import type { ChannelHead } from './project-member-joins.js';
 import {
+  countProjectRoomMessages,
+  type DeletedProject,
+  deleteProjectRoomRows,
+  type ProjectRoomRemains,
+  projectRoomCopies,
+  projectRoomRemains,
+} from './project-room-deletion.js';
+import {
   factsRecorded,
   insertAnswerFacts,
   insertAudience,
@@ -45,14 +53,6 @@ import {
   readAnswerFacts,
   recordMissingFacts,
 } from './project-room-facts.js';
-import {
-  countProjectRoomMessages,
-  type DeletedProject,
-  deleteProjectRoomRows,
-  type ProjectRoomRemains,
-  projectRoomCopies,
-  projectRoomRemains,
-} from './project-room-deletion.js';
 import {
   PROJECT_ROOM_REPLICAS,
   ProjectRoomReplicas,
