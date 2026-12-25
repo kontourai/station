@@ -13218,7 +13218,11 @@ export class OrchestrationService {
                         }
                         if (!providerInvoked && claimOutcome !== 'retain') {
                           const retired = boundary.notInvoked();
-                          if (retired.kind === 'applied') {
+                          // `unavailable`: the row could not be removed yet
+                          // (the database is locked). The boundary keeps that
+                          // removal and retries it; the engine was not called
+                          // either way, so this stays a clean refusal.
+                          if (retired.kind !== 'stale') {
                             claimOutcome = 'release';
                             throw error;
                           }
@@ -19994,6 +19998,9 @@ export class OrchestrationService {
     excluded: ReadonlySet<string>,
   ): string[] {
     const folder = this.workspaceFolderKey(cwd);
+    // A start that never ran may still wait to give up its row. Reading does
+    // not retry that, and it must not keep the folder busy.
+    this.retryPendingStartsAtOnce();
     return this.activeWorkspaceWriters(excluded)
       .filter(
         ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
@@ -20134,6 +20141,26 @@ export class OrchestrationService {
         if (this.idleRestart === owner) this.idleRestart = undefined;
       },
     };
+  }
+
+  /** Called while reading, so it never waits for the database. */
+  private retryPendingStartsAtOnce(): void {
+    const retry = () => this.sessionStartBoundaries.retryPendingTransitions();
+    const store = this.options.eventStore;
+    if (store) store.withImmediateWriteAttempt(retry);
+    else retry();
+  }
+
+  /**
+   * False only when this Session's engine cannot have received a message: no
+   * start of one is open or unclear, and no turn was ever recorded.
+   */
+  mayHaveReachedEngine(threadId: string): boolean {
+    this.retryPendingStartsAtOnce();
+    return (
+      this.hasActiveTurn(threadId) ||
+      this.options.eventStore?.hasRecordedTurn(threadId) !== false
+    );
   }
 
   /** Read-only quiescence seam for derived projections that must not race a turn. */

@@ -4475,6 +4475,17 @@ export class EventStore extends SessionListingReader {
     return row?.parentId;
   }
 
+  /** Whether any turn of this Session was ever recorded, or failed as one. */
+  hasRecordedTurn(threadId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          "SELECT 1 FROM orchestration_events WHERE thread_id=? AND (method IN ('turn.started','turn.completed','turn.aborted') OR (method='runtime.error' AND turn_id IS NOT NULL)) LIMIT 1",
+        )
+        .get(threadId),
+    );
+  }
+
   /** Immutable original event for replaying a server-projected input receipt. */
   readPersistedTurnStartMetadata(
     threadId: string,

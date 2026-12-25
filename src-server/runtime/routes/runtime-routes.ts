@@ -1175,6 +1175,7 @@ import { verifyTaskReviewEvidence } from '../../services/projects/task-review-ev
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
+  busyTaskReader,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -2247,6 +2248,11 @@ export function configureRuntimeRoutes(
   });
   const taskRoomWork = new TaskRoomWorkModule(
     join(context.configLoader.getProjectHomeDir(), 'task-room-work.json'),
+    {
+      mayHaveReachedAgent: (sessionId) =>
+        context.orchestrationService.mayHaveReachedEngine(sessionId),
+      log: (message, meta) => context.logger.warn(message, meta),
+    },
   );
   const authorizeTaskRoomWork = async (
     taskId: string,
@@ -10264,6 +10270,14 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
+        busyTask: busyTaskReader({
+          taskOfSession: (sessionId) =>
+            context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+              sessionId,
+            )?.taskId,
+          authorize: authorizeTaskRoomWork,
+          readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        }),
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>

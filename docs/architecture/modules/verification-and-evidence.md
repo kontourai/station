@@ -65,8 +65,9 @@ file alone grants no trust. Returned records, exports and projections are cloned
 It preflights count/text/byte limits before 32-row restore pages. A validated
 ledger digest is rechecked under `BEGIN IMMEDIATE` before batch persistence;
 a stale witness/response-loss path gets one bounded retry. SQLite
-write batches use a temporary zero busy timeout so a room worker awaiting
-main-thread approval cannot stall that thread. A contended freeze retains its
+write batches use a temporary zero busy timeout. A room worker that saves a
+document edit or moves a Task keeps the lock for up to 100 ms while the main
+thread answers, and must not stall that thread. A contended freeze retains its
 publication outbox; a later person or agent save drains and retries once on
 `revision-publication-pending`, with current authority rechecked.
 Proposal seeding also rechecks its empty-document precondition inside the worker
