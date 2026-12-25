@@ -527,7 +527,9 @@ export function aliasFoldedAway(
     const connectionId = agent.execution?.agentConnectionId;
     if (agent.engineDefault || !connectionId) continue;
     anyBound.add(connectionId);
-    if (isEngineProvenanceAgent(agent)) engineOwned.add(connectionId);
+    // Station's own Agent may run on an engine; it doesn't stand for it.
+    if (isEngineProvenanceAgent(agent) && !isStationAgentIdentity(agent.slug))
+      engineOwned.add(connectionId);
   }
   return (agent) => {
     const connectionId = agent.execution?.agentConnectionId;

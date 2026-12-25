@@ -6711,6 +6711,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       : { kind: 'ran-without-version' };
   }
 
+  forgetSignInAnswer(): void {
+    this.authStatusProbes.clear();
+  }
+
   /**
    * The login probe for `detectClaudeAuthState`, or `undefined` when there is
    * nothing safe to ask: no spawnable installed CLI, or one not shown to be

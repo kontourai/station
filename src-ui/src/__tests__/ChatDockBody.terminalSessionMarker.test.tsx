@@ -34,6 +34,9 @@ vi.mock('../components/engine-sign-in/EngineAccountSignInSheet', () => ({
   ),
 }));
 const mayNotSignIn = vi.hoisted(() => ({ current: false }));
+vi.mock('../components/engine-sign-in/EngineSignInPanel', () => ({
+  EngineSignInPanel: () => null,
+}));
 vi.mock('../components/engine-sign-in/useMayNotSignIn', () => ({
   useMayNotSignIn: () => mayNotSignIn.current,
 }));
@@ -346,7 +349,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     expect(onNewChat).not.toHaveBeenCalled();
   });
 
-  test("an engine's sign-in refusal offers Sign in, which opens that engine's page", async () => {
+  test("an engine's sign-in refusal offers Sign in, which opens right in the chat", async () => {
     const onNewChat = vi.fn();
     const session = buildSession({
       agentConnectionId: engineConnectionId('factory-droid'),
@@ -370,9 +373,12 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     );
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     fireEvent.click(action);
-    expect(navigateSpy).toHaveBeenCalledWith(
-      '/customize/engines/factory-droid',
+    await screen.findByRole(
+      'dialog',
+      { name: /^Sign in to/ },
+      { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
     );
+    expect(navigateSpy).not.toHaveBeenCalled();
     expect(onNewChat).not.toHaveBeenCalled();
   });
 

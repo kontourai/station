@@ -370,7 +370,8 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 beforeEach(() => {
-  state.config = undefined;
+  // Two Agents are ready, and the person settled on one long ago.
+  state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
   state.dockOpen = false;
   state.requestAuthority.epoch = 0;
   state.requestScope = {

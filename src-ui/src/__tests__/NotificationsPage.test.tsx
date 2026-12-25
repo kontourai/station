@@ -164,6 +164,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   };
 });
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  EngineAccountRequestError: class extends Error {},
   useEngineAccountsQuery: () => ({
     data: {
       activeProfileRef: null,
@@ -2241,9 +2242,7 @@ test('the explained failure and the redacted scheduler notice offer their own st
   ];
   mount();
   expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Sign in to Codex' }).getAttribute('href'),
-  ).toBe('/customize/engines/codex');
+  expect(screen.getByRole('button', { name: 'Sign in to Codex' })).toBeTruthy();
   expect(screen.getByText('An automation failed')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
   expect(genericAction).toHaveBeenCalledWith(

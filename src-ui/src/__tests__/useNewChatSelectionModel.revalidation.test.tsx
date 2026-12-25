@@ -422,7 +422,8 @@ describe('the default selection stays current for a mounted surface', () => {
         }),
       { wrapper },
     );
-    expect(view.result.current.defaultSelection.agent?.slug).toBe('assistant');
+    // Two are ready and nobody chose: Station doesn't pick one.
+    expect(view.result.current.defaultSelection.agent).toBeUndefined();
     // Another surface (the dock's draft) remembers a choice for this
     // context; this mounted surface follows without remounting.
     act(() => trackContextAgent('ns-1', '__global__', 'other'));

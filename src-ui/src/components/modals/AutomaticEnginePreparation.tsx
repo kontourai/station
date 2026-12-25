@@ -165,7 +165,7 @@ export function AutomaticEnginePreparation({
               });
             }}
           >
-            {engineDisplayLabel(choice.engineId) ?? choice.engineId}
+            {choice.name}
           </Button>
         ))}
       </fieldset>

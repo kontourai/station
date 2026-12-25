@@ -246,9 +246,12 @@ test.each(['success', 'failure'])(
 );
 
 test('with several apps found, it asks and sets up only the one chosen', async () => {
-  state.engines = ['codex', 'goose'].map((id) => ({
-    engineId: engineId(id),
-    name: id,
+  state.engines = [
+    ['codex', 'Codex'],
+    ['goose', 'Goose'],
+  ].map(([id, name]) => ({
+    engineId: engineId(id!),
+    name: name!,
     detected: true,
     ready: false,
     source: 'registry',

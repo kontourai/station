@@ -384,6 +384,7 @@ export function useNewChatSelectionModel({
               selectedContext,
               [],
             ),
+            layout?.defaultAgent,
           ],
       newChatDefaultSlug,
     ),

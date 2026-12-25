@@ -169,6 +169,33 @@ export function reloadHeldHomeDraftsForTests() {
 }
 
 /**
+ * Looks again every few seconds while `name`'s Agent can't start although its
+ * engine is signed in. Answers the name for at most a minute; after that the
+ * setup guidance says what is wrong.
+ */
+function useSettlingEngine(
+  name: string | undefined,
+  refresh: () => Promise<unknown>,
+): string | undefined {
+  const [gaveUpOn, setGaveUpOn] = useState<string>();
+  const look = useEffectEvent(() => void refresh().catch(() => undefined));
+  useEffect(() => {
+    setGaveUpOn(undefined);
+    if (!name) return;
+    const beat = setInterval(look, 2500);
+    const giveUp = setTimeout(() => {
+      clearInterval(beat);
+      setGaveUpOn(name);
+    }, 60_000);
+    return () => {
+      clearInterval(beat);
+      clearTimeout(giveUp);
+    };
+  }, [name]);
+  return name === gaveUpOn ? undefined : name;
+}
+
+/**
  * Home's start: the same `StartComposer`, chips and memory as the dock's
  * draft (`NewChatModal`), over the same start context
  * (`resolveStartContextFromProjectSlug`). Home starts in No project and
@@ -651,10 +678,23 @@ export function HomeStartComposer({
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup
   // guidance does not repeat it.
-  const setupAgent =
+  const cannotStart =
     agent && !signInTarget && !agentRunnability(agent).runnable
       ? agent
       : undefined;
+  // Its engine is signed in, so its Agent can start in a moment: that is a
+  // wait Station ends by looking again, not a setup the person has to do.
+  const settling = useSettlingEngine(
+    cannotStart &&
+      firstRun?.found.rows.find(
+        ({ id, step }) =>
+          id === cannotStart.execution?.agentConnectionId &&
+          (step === 'signed-in' || step === 'ready'),
+      )?.name,
+    refreshSetup,
+  );
+  const preparing = firstRun?.preparing ?? settling;
+  const setupAgent = preparing ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
@@ -708,6 +748,7 @@ export function HomeStartComposer({
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
+    !preparing &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
@@ -966,7 +1007,11 @@ export function HomeStartComposer({
         headingLevel={firstSession ? 1 : 2}
         hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
-          chooseEngineFirst ? 'Choose an engine above to start' : undefined
+          chooseEngineFirst
+            ? 'Choose an engine above to start'
+            : preparing
+              ? `Getting ${preparing} ready…`
+              : undefined
         }
         startUnavailableReason={worktreeBaseNote}
         workspace={

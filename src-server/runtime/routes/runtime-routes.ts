@@ -13938,16 +13938,21 @@ export function configureRuntimeRoutes(
     createAppHomeRoutes({
       engineSignedIn: async (engine) => {
         const name = engineDisplayLabel(engine) ?? engine;
+        context.orchestrationService
+          .getProviderAdapter(engine)
+          ?.forgetSignInAnswer?.();
         try {
-          if (await signedInEngineIsAdded(context.configLoader, engine, name))
-            return;
-          await context.applyAgentConfigurationMutation(
-            (beginMutation) => {
-              beginMutation();
-              return addSignedInEngine(context.configLoader, engine, name);
-            },
-            { resolveAgentSlug: ({ slug }) => slug },
-          );
+          if (
+            !(await signedInEngineIsAdded(context.configLoader, engine, name))
+          )
+            await context.applyAgentConfigurationMutation(
+              (beginMutation) => {
+                beginMutation();
+                return addSignedInEngine(context.configLoader, engine, name);
+              },
+              { resolveAgentSlug: ({ slug }) => slug },
+            );
+          // An Agent added before the sign-in can start from now on, too.
           context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED);
         } catch (error) {
           context.logger.warn('A signed-in engine could not be added', {

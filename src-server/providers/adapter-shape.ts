@@ -819,6 +819,8 @@ export interface ProviderAdapterShape {
    * says which saved model provider a Session's stepped run is bound to.
    */
   configureSteppedModelProvider?(resolver: SteppedModelProviderResolver): void;
+  /** The person just signed in: an answer from before is not reused. */
+  forgetSignInAnswer?(): void;
   getPrerequisites?(options?: {
     signal?: AbortSignal;
     /**

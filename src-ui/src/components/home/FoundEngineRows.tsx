@@ -130,16 +130,14 @@ function FoundEngineRow({
             Sign in
           </Button>
         )}
-        {row.step === 'add' && (
-          <Button
-            size="sm"
-            onClick={onAdd}
-            pending={adding}
-            aria-label={`Add ${row.name}`}
-          >
-            Add
-          </Button>
-        )}
+        {row.step === 'add' &&
+          (adding ? (
+            <StatusChip tone="neutral">Adding…</StatusChip>
+          ) : (
+            <Button size="sm" onClick={onAdd} aria-label={`Add ${row.name}`}>
+              Add
+            </Button>
+          ))}
       </div>
     </li>
   );
@@ -178,7 +176,7 @@ export function FoundEngineRows({
   const addFound = (row: FoundEngine) =>
     row.nativeEngineId &&
     addNative(row.nativeEngineId, row.name, () =>
-      firstRun?.engineAdded(row.nativeEngineId ?? row.id),
+      firstRun?.engineAdded(row.nativeEngineId ?? row.id, row.name),
     );
   const installed = rows.find(
     (row) => installedHere && row.nativeEngineId === installedHere,
@@ -189,6 +187,18 @@ export function FoundEngineRows({
   useEffect(() => {
     if (installed) addInstalled(installed);
   }, [installedId]);
+  const beingAdded =
+    rows.find(
+      (row) =>
+        addingId !== null &&
+        addingId === (row.registryEntryId ?? row.nativeEngineId),
+    ) ?? (addError ? undefined : installed);
+  const adding = beingAdded?.step === 'add' ? beingAdded.name : undefined;
+  const setAdding = firstRun?.setAdding;
+  useEffect(() => {
+    setAdding?.(adding);
+    return () => setAdding?.(undefined);
+  }, [adding, setAdding]);
   return (
     <>
       <ul className="home-found__list">
@@ -201,15 +211,12 @@ export function FoundEngineRows({
             // With nothing verified signed in, an engine Station cannot check
             // is offered as a way to start; otherwise the pill says so.
             onUse={offerUse ? () => firstRun.chooseEngine(row) : undefined}
-            adding={
-              addingId !== null &&
-              addingId === (row.registryEntryId ?? row.nativeEngineId)
-            }
+            adding={row === beingAdded}
             onAdd={() => {
               if (row.nativeEngineId) return addFound(row);
               if (row.registryEntryId)
                 add(row.registryEntryId, row.name, () =>
-                  firstRun?.engineAdded(row.id),
+                  firstRun?.engineAdded(row.id, row.name),
                 );
             }}
           />
