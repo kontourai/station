@@ -560,49 +560,64 @@ describe('beside a chat', () => {
     expect(acts('diff')).toBe(COPY);
   });
 
+  const unknown = () =>
+    screen.queryByText('Couldn’t tell which folder this chat uses');
+
   test.each(TOOLS)(
-    '%s says that the folder is unknown when the chats cannot be read, and never takes the Project’s',
+    '%s never takes the Project’s folder while the chats cannot be read, and asks again by itself',
     (...tool) => {
-      mocks.sessions = undefined;
-      mocks.sessionsError = new Error('The Station did not answer.');
-      mocks.activeChat = 'c1';
-      const view = render(draw(tool));
-      expect(
-        screen.getByText('Couldn’t tell which folder this chat uses'),
-      ).toBeTruthy();
-      expect(screen.queryByTestId(tool[0])).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Try now' }));
-      expect(mocks.readSessions).toHaveBeenCalledOnce();
-      mocks.sessionsError = null;
-      mocks.sessions = [chat('c1', COPY)];
-      view.rerender(draw(tool));
-      expect(screen.getByTestId(tool[0])).toBeTruthy();
-      // A later read that fails takes nothing away: the folder is known.
-      mocks.sessionsError = new Error('The Station did not answer.');
-      view.rerender(draw(tool));
-      expect(screen.getByTestId(tool[0])).toBeTruthy();
+      vi.useFakeTimers();
+      try {
+        const failed = new Error('The Station did not answer.');
+        mocks.sessions = undefined;
+        mocks.sessionsError = failed;
+        mocks.activeChat = 'c1';
+        const view = render(draw(tool));
+        expect(unknown()).toBeTruthy();
+        expect(screen.queryByTestId(tool[0])).toBeNull();
+        act(() => vi.advanceTimersByTime(5_000));
+        expect(mocks.readSessions).toHaveBeenCalledTimes(1);
+        // While it asks there is no error; the message must not come and go.
+        mocks.sessionsError = null;
+        view.rerender(draw(tool));
+        expect(unknown()).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Try now' }));
+        expect(mocks.readSessions).toHaveBeenCalledTimes(2);
+        mocks.sessions = [chat('c1', COPY)];
+        view.rerender(draw(tool));
+        expect(unknown()).toBeNull();
+        expect(acts(tool[0])).toBe(inCopy(tool[0]));
+        // A later read that fails takes nothing away: the folder is known.
+        mocks.sessionsError = failed;
+        view.rerender(draw(tool));
+        expect(acts(tool[0])).toBe(inCopy(tool[0]));
+      } finally {
+        vi.useRealTimers();
+      }
     },
   );
 
   test.each(TOOLS)(
-    '%s waits for a chat that has just started, and takes the Project’s folder for one that is never listed',
+    '%s waits for a chat that has only just started, and never takes the Project’s folder for it',
     (...tool) => {
       vi.useFakeTimers();
       try {
         mocks.sessions = [chat('older', '/srv/alpha')];
         mocks.activeChat = 'c1';
         const view = render(draw(tool));
-        act(() => vi.advanceTimersByTime(4_000));
+        act(() => vi.advanceTimersByTime(4_900));
         expect(screen.queryByTestId(tool[0])).toBeNull();
-        mocks.sessions = [chat('older', '/srv/alpha'), chat('c1', COPY)];
-        view.rerender(draw(tool));
-        expect(screen.getByTestId(tool[0])).toBeTruthy();
-        expect(screen.getByText('In this chat’s separate copy')).toBeTruthy();
-        mocks.activeChat = 'never-continued';
-        view.rerender(draw(tool));
+        expect(unknown()).toBeNull();
+        // Too long for a chat that is only late: it says so, and keeps asking.
+        act(() => vi.advanceTimersByTime(200));
+        expect(unknown()).toBeTruthy();
         expect(screen.queryByTestId(tool[0])).toBeNull();
         act(() => vi.advanceTimersByTime(5_000));
-        expect(acts(tool[0])).toBe(inProject(tool[0]));
+        expect(mocks.readSessions).toHaveBeenCalledOnce();
+        mocks.sessions = [chat('older', '/srv/alpha'), chat('c1', COPY)];
+        view.rerender(draw(tool));
+        expect(acts(tool[0])).toBe(inCopy(tool[0]));
+        expect(screen.getByText('In this chat’s separate copy')).toBeTruthy();
       } finally {
         vi.useRealTimers();
       }

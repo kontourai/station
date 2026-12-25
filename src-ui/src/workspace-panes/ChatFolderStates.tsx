@@ -1,32 +1,39 @@
 import { useGitStatusQuery } from '@kontourai/station-sdk';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { Empty, ErrorState } from '../components/state';
 import { userFacingErrorMessage } from '../utils/errorText';
 
+/** How often Station asks again while one of these is on the screen. */
+const LOOK_AGAIN_MS = 5_000;
+
 /**
- * In place of a tool that cannot tell where its chat works. Not the Project's
- * folder: a commit there could be meant for the chat's.
+ * In place of a tool that cannot tell where its chat works, until it can. Not
+ * the Project's folder: a commit there could be meant for the chat's.
  */
 export function ChatFolderUnknown({
   error,
   retry,
 }: {
+  /** Null when Station answered, but doesn't list the chat. */
   error: unknown;
   retry: () => void;
 }) {
+  const ask = useRef(retry);
+  ask.current = retry;
+  useEffect(() => {
+    const again = setInterval(() => ask.current(), LOOK_AGAIN_MS);
+    return () => clearInterval(again);
+  }, []);
   return (
     <ErrorState
       variant="compact"
       title="Couldn’t tell which folder this chat uses"
-      description={userFacingErrorMessage(error)}
+      description={`${error ? userFacingErrorMessage(error) : 'This chat isn’t in Station’s list yet.'} Station keeps looking.`}
       action={<Button onClick={retry}>Try now</Button>}
     />
   );
 }
-
-/** How often a folder that is gone is looked for, while this is on the screen. */
-const LOOK_AGAIN_MS = 5_000;
 
 /**
  * In place of a tool whose chat worked in a separate copy that was removed.

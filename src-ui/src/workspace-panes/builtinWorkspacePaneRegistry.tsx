@@ -669,7 +669,7 @@ function DockedTool(props: DockedToolProps) {
   const thread = usePanelThread();
   if (thread?.pending)
     return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
-  if (thread?.failed) return <ChatFolderUnknown {...thread.failed} />;
+  if (thread?.unknown) return <ChatFolderUnknown {...thread.unknown} />;
   if (thread && thread.projectSlug === props.projectSlug)
     return <ChatTool conversationId={thread.conversationId} {...props} />;
   const { children, ...place } = props;

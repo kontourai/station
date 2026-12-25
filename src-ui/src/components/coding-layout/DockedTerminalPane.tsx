@@ -27,7 +27,7 @@ export function DockedTerminalPane(props: Props) {
   // leave one running that nobody asked for.
   if (chat?.pending)
     return <SkeletonBlock count={2} label="Loading terminals" />;
-  if (chat?.failed) return <ChatFolderUnknown {...chat.failed} />;
+  if (chat?.unknown) return <ChatFolderUnknown {...chat.unknown} />;
   return chat && chat.projectSlug === props.projectSlug ? (
     <ChatTerminal
       key={chat.conversationId}

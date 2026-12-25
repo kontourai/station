@@ -24,25 +24,37 @@ export interface OpenChat {
   folder: string | null;
   /** Not known yet what this chat is: nothing may act for it. */
   pending: boolean;
-  /** The chats could not be read, so nobody can say where this one works. */
-  failed: { error: unknown; retry: () => void } | null;
+  /**
+   * Still not known, and worth saying: the chats could not be read, or this
+   * one isn't among them. `error` is null for the second.
+   */
+  unknown: { error: unknown; retry: () => void } | null;
 }
 
-/**
- * A chat that has just started is not in the list for a moment. Some are never
- * in it, such as an old conversation nobody continued; those work in the
- * Project's folder, once it is clear that they aren't only late.
- */
+/** A chat that has just started is missing from the list for a moment. */
 const LATE_MS = 5_000;
 
-function useLate(conversationId: string | null, unlisted: boolean): boolean {
-  const [given, setGiven] = useState<string | null>(null);
+function usePassed(conversationId: string | null, waiting: boolean): boolean {
+  const [passed, setPassed] = useState<string | null>(null);
   useEffect(() => {
-    if (!unlisted) return;
-    const timer = setTimeout(() => setGiven(conversationId), LATE_MS);
+    if (!waiting) {
+      setPassed(null);
+      return;
+    }
+    const timer = setTimeout(() => setPassed(conversationId), LATE_MS);
     return () => clearTimeout(timer);
-  }, [conversationId, unlisted]);
-  return unlisted && given !== conversationId;
+  }, [conversationId, waiting]);
+  return waiting && passed === conversationId;
+}
+
+/** Asking again clears the error meanwhile; what is said stays until an answer. */
+function useKept(error: unknown, answered: boolean): unknown {
+  const [kept, setKept] = useState<unknown>(null);
+  useEffect(() => {
+    if (answered) setKept(null);
+    else if (error) setKept(error);
+  }, [answered, error]);
+  return answered ? null : (error ?? kept);
 }
 
 /**
@@ -68,18 +80,25 @@ export function useOpenChat(): OpenChat | null {
     },
     [conversationId],
   );
-  const { data, error, isPending, refetch } = useOrchestrationSessionsQuery({
+  const { data, error, refetch } = useOrchestrationSessionsQuery({
     select,
     enabled: conversationId !== null,
   });
-  const late = useLate(conversationId, data?.listed === false);
+  // "Not in the list" is not "has no copy": until Station has listed the chat,
+  // nobody can say where it works.
+  const listed = data?.listed === true;
+  const missing = usePassed(conversationId, data?.listed === false);
+  const failure = useKept(error, data !== undefined);
+  const unknown = !listed && (failure !== null || missing);
   return conversationId
     ? {
         conversationId,
         projectSlug: data?.projectSlug ?? null,
         folder: data?.folder ?? null,
-        pending: isPending || late,
-        failed: error && !data ? { error, retry: () => void refetch() } : null,
+        pending: !listed && !unknown,
+        unknown: unknown
+          ? { error: failure, retry: () => void refetch() }
+          : null,
       }
     : null;
 }
