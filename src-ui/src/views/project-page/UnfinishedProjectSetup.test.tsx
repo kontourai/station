@@ -59,7 +59,14 @@ test('a Project whose setup was cut off is tried once by itself, says what is in
   // The person is on this Station; naming it says nothing new.
   expect(screen.queryByText('This Station')).toBeNull();
   fireEvent.click(path);
-  expect(path.textContent).toBe('/home/casey/code/trail');
+  // Plain text now, so it can be selected, and the keyboard stays with it.
+  const whole = screen.getByText(
+    (_, element) =>
+      element?.tagName === 'CODE' &&
+      element.textContent === '/home/casey/code/trail',
+  );
+  expect(whole.closest('button')).toBeNull();
+  expect(document.activeElement).toBe(whole);
   fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
   expect(mocks.navigate).toHaveBeenCalledWith('trail-notes', 'workspace');
 

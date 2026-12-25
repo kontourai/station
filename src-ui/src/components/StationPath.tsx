@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import './StationPath.css';
 
 /** The end of a path is what a person recognizes: `…/code/trail-notes`. */
@@ -25,10 +25,20 @@ export function StationPath({
    */
   short?: boolean;
 }) {
+  // Opened, it is plain text: inside a button it could not be selected.
   const [whole, setWhole] = useState(false);
+  const opened = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (whole) opened.current?.focus();
+  }, [whole]);
   const end = short ? pathEnd(path) : undefined;
   const value = (
-    <code className="station-path__value" dir="ltr">
+    <code
+      ref={opened}
+      className="station-path__value"
+      dir="ltr"
+      tabIndex={end && whole ? -1 : undefined}
+    >
       <span dir="ltr">
         {(end && !whole ? end : path).split(/(?<=[/\\])/).map((part, index) => (
           <Fragment key={index}>
@@ -45,13 +55,13 @@ export function StationPath({
       title={`${stationName}: ${path}`}
     >
       {!end && <span className="station-path__host">{stationName}</span>}
-      {end ? (
+      {end && !whole ? (
         <button
           type="button"
           className="station-path__more"
           aria-label={path}
-          aria-expanded={whole}
-          onClick={() => setWhole(!whole)}
+          aria-expanded={false}
+          onClick={() => setWhole(true)}
         >
           {value}
         </button>
