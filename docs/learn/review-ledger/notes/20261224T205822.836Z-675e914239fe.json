@@ -1,0 +1,7 @@
+{
+  "revision": "241f7981558462488a78044586cc4ab0e7dc5b44",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Compared the section on host typecheck slots and the compiler table with the changed runner: no build info is written or read, the removed variables are gone, and the slot, wait and compiler rules are unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/typecheck-host-slots.test.ts","scripts/tsc-slot.mjs"]}
+  ]
+}

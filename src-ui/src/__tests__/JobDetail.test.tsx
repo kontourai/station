@@ -74,6 +74,19 @@ describe('JobDetail run-history status column', () => {
     },
   );
 
+  test('a run Station lost track of says so in plain words', () => {
+    renderWithRuns([
+      {
+        ...makeRun('failed', 'r1'),
+        metadata: { schedulerState: 'indeterminate' },
+      },
+    ]);
+    expect(statusCell('Outcome unknown').className).toContain(
+      'schedule__log-status--attention',
+    );
+    expect(screen.queryByText('Indeterminate')).toBeNull();
+  });
+
   test.each<[RunStatus, string]>([
     ['queued', 'Queued'],
     ['starting', 'Starting'],

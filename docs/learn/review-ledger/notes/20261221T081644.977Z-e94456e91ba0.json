@@ -1,0 +1,11 @@
+{
+  "revision": "84cabfd70bb5dabeacf61911cde03fe6d70e3b75",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"The only API reference change is one added sentence under Uninstall Agent from Registry: DELETE /api/registry/agents/:id refuses anyone but the operator before the registry is read. This page cites other API sections (shared-task agent requests, terminal socket transport, Project S3 sources, the general client contract), which are unchanged, so its claims still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The only API reference change is one added sentence under Uninstall Agent from Registry: DELETE /api/registry/agents/:id refuses anyone but the operator before the registry is read. This page cites other API sections (shared-task agent requests, terminal socket transport, Project S3 sources, the general client contract), which are unchanged, so its claims still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The only API reference change is one added sentence under Uninstall Agent from Registry: DELETE /api/registry/agents/:id refuses anyone but the operator before the registry is read. This page cites other API sections (shared-task agent requests, terminal socket transport, Project S3 sources, the general client contract), which are unchanged, so its claims still hold.","inputs":["docs/reference/api.md"]}
+  ]
+}

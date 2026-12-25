@@ -59,7 +59,8 @@ function fixture() {
     ...deps,
     projectVisiblePlugins: () => (names) => names,
   });
-  registerPluginConfigRoutes(app, deps);
+  // The operator sees every plugin; visibility has its own route test.
+  registerPluginConfigRoutes(app, { ...deps, canSeePlugin: () => true });
   registerPluginLifecycleRoutes(app, deps);
   return { app, deps };
 }

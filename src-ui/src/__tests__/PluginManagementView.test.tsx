@@ -14,8 +14,9 @@
  * renders — this is the join, not either half again.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const refetchPlugins = vi.fn();
 const refetchUpdateCheck = vi.fn();
@@ -142,6 +143,11 @@ function baseViewModel(overrides: Record<string, unknown> = {}) {
 }
 
 let viewModel = baseViewModel();
+/** The operator by default: every existing case is the single-user view. */
+let canManage: boolean | undefined = true;
+vi.mock('../views/plugin-management/usePluginManagementAuthority', () => ({
+  usePluginManagementAuthority: () => canManage,
+}));
 
 vi.mock('../views/plugin-management/usePluginManagementViewModel', () => ({
   usePluginManagementViewModel: () => viewModel,
@@ -746,5 +752,110 @@ describe('a plugin installed but not active', () => {
       screen.getByText((text) => text.startsWith('Activating… · v1.0.0')),
     ).toBeTruthy();
     expect(screen.queryByText(/Needs recovery/)).toBeNull();
+  });
+});
+
+/**
+ * Authority model v2 (E-1 to E-5): only the operator installs, updates,
+ * removes, configures or grants. Anyone else sees what an app is, with
+ * "Ask to add" in place of install, and none of those controls.
+ */
+describe('a viewer who is not the operator', () => {
+  const app = {
+    name: 'team-board',
+    displayName: 'Team Board',
+    version: '1.0.0',
+    hasBundle: true,
+    hasSettings: true,
+    retainedOnRemoval: true,
+    git: { remote: 'https://example.test/team-board.git', branch: 'main' },
+    permissions: {
+      declared: ['network.fetch', 'ui.confirm'],
+      granted: ['network.fetch'],
+      missing: [{ permission: 'ui.confirm', tier: 'active' }],
+    },
+    installAttribution: {
+      scope: { kind: 'station', id: 'station' },
+      installedBy: 'human:local:operator',
+      installedAt: '2026-12-20T00:00:00.000Z',
+    },
+  };
+  const settingsData = {
+    schema: [{ key: 'endpoint', type: 'string', label: 'Endpoint' }],
+    values: { endpoint: 'https://example.test' },
+  };
+  function renderAs(manage: boolean | undefined) {
+    canManage = manage;
+    viewModel = baseViewModel({
+      plugins: [app],
+      filtered: [app],
+      items: [{ id: app.name, name: app.displayName, subtitle: '' }],
+      selectedPlugin: app.name,
+      selected: app,
+      settingsData,
+      updates: [
+        {
+          name: app.name,
+          currentVersion: '1.0.0',
+          latestVersion: '2.0.0',
+          source: 'registry',
+        },
+      ],
+    });
+    const client = new QueryClient();
+    return render(
+      <QueryClientProvider client={client}>
+        <PluginManagementView />
+      </QueryClientProvider>,
+    );
+  }
+  afterEach(() => {
+    canManage = true;
+  });
+
+  test('gets Ask to add in place of install, and no update, remove, settings or grant controls', async () => {
+    renderAs(false);
+    expect(screen.queryByRole('button', { name: 'Install plugin' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask to add' }));
+    // The dialog loads on demand, so it is out of the operator's chunk.
+    expect(await screen.findByText('Ask to add an app')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('button', { name: /^Update/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'More plugin actions' }),
+    ).toBeNull();
+    expect(screen.queryByText('Settings')).toBeNull();
+    // No permission withdrawal for a grant the operator made.
+    expect(screen.queryAllByRole('button', { name: /^Remove / })).toEqual([]);
+    expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull();
+    expect(screen.getByTestId('plugin-install-scope').textContent).toContain(
+      'Added to this Station by its operator',
+    );
+  });
+
+  test('while the operator answer is unknown, neither install nor Ask to add is offered', () => {
+    renderAs(undefined);
+    expect(screen.queryByRole('button', { name: 'Install plugin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask to add' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'More plugin actions' }),
+    ).toBeNull();
+    expect(screen.queryByTestId('plugin-install-scope')).toBeNull();
+  });
+
+  test('single-user mode: the operator sees exactly the controls they had, and no new row', () => {
+    renderAs(true);
+    expect(screen.getByRole('button', { name: 'Install plugin' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ask to add' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Update to v2.0.0' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'More plugin actions' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Settings')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Review/ })).toBeTruthy();
+    expect(screen.queryByTestId('plugin-install-scope')).toBeNull();
   });
 });

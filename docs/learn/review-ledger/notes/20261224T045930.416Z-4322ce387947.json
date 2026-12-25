@@ -1,0 +1,209 @@
+{
+  "revision": "2502987c2d5a7dbe85c8f0585562c1daaa7b179e",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Read what the page says about what the proxy forwards and what it leaves to Station. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/README.md","note":"Read the entry for the Station connections page. It still names what that page covers.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Read what the page says about which route a managed chat takes and what it streams. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Read what the page says about how a stream resumes from the Last-Event-ID. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Read what the page says about the personal-host mount, the operator check and the same-machine browser caller. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Read what the page says about the client protocol range and where it is refused. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture.md","note":"Read what the page says about the entry points and the chat request sequence. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read what the page says about the owners of Session commands and lifecycle. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/architecture/abstraction-review.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/connections.ts","src-server/routes/environments/peer-chat-policy.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/security/pairing-route-scopes.ts","src-server/services/connections/connection-service.ts","src-server/tools/station-control-delegation.ts","src-ui/src/connections/resolve-station-connection.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Read what the page says about who may read saved views and which owner the routes use. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Read what the page says about who may read private and shared knowledge roots. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read what the page says about where the analytics routes are composed. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Read what the page says about route classification before startup and the error middleware. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Read what the page says about the access:manage tier of shares and the public read by token. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/answer-share-permalinks.md","packages/contracts/src/environment-security.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Read where the page links to the threat model. The part it points to is as described.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Read what the page says about the home:transfer permission and the identity route. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/channel-home-authority.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The page says what the paired-chat bridge admits, and that files are restored on the Station that runs the chat. Compared with the bridge policy; it is right.","inputs":["docs/design/chat-composer.md","src-server/routes/environments/__tests__/peer-chat-routes.test.ts","src-server/routes/environments/peer-chat-policy.ts","src-ui/src/connections/resolve-station-connection.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Read what the page says about native proof admission and the test it cites. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/connection-broker.md","src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Read what the page says about the tiers of the task status and resume routes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/ended-task-resume.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Read what the page says about the content route, its scope row and its readers. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/event-content-spill.md","src-server/security/pairing-route-scopes.ts","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Read what the page says about the route tiers it names for connections, configuration, receipts and the handshake. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/inference-fleet.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Read what the page says about worktree starts and settlement and the two tests it cites. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Read what the page says about the mint and exchange routes of the launch design. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Read what the page says about the table of local grants and their routes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/local-host-trust.md","packages/contracts/src/environment-security.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read what the page says about which Station reads a native call may make. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/native-capabilities.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Read what the page says about the tiers of the enrollment routes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/native-relay-enrollment.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read what the page says about which credentials may administer devices. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/operator-device-access.md","src-server/security/runtime-request-security.ts","src-server/runtime/routes/runtime-routes.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Read what the page says about the admission runs it records. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/bootstrap/__tests__/runtime-http.test.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Read what the page says about the order in which a request gets its principal. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Read what the page says about the sender gate, onward hops and the claim lifecycle. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/remote-execution-preparation.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Read where the page links to the shared Task requests in the API reference. That section is as described.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"The relay table lists what is admitted: checkpoint and restore history can be read, and no restore is admitted. Compared with the bridge policy; it is right.","inputs":["docs/design/station-connection.md","src-server/routes/environments/peer-chat-policy.ts","src-ui/src/connections/resolve-station-connection.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Read what the page says about the table of what shipped, in a page that calls itself a historical record. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/station-peer-pairing.md","packages/contracts/src/environment-security.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Read what the page says about the Flow review routes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Read what the page says about the room request fields and their current-Station targets. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/task-room-agent-requests.md","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Read what the page says about who gets a terminal ticket and socket. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Read what the page says about the diagnostics tier and the refusal of agents. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/design/troubleshoot-in-app.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Read what the page says about the entries on access tokens and the browser session. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Read what the page says about the event and chat routes in the message flow. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Read what the page says about limits of delegated tasks and answers to a paired task. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/agent-configuration.md","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read what the page says about connecting for tasks, the companion permission and provider keys. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/connections.md","src-server/security/pairing-route-scopes.ts","src-server/security/runtime-request-security.ts","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Read what the page says about who may look up an attempt and how the sender records one. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Read what the page says about which routes stay open to an account-bound device. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/deployment-authentication.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Read what the page says about proxies, origins and request authority. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/distribution-profiles.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/bootstrap/__tests__/runtime-http.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Connections row. The specs it lists exist and cover provider and engine setup.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Read what the page says about the home:transfer permission and its routes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/home-transfer-controller.md","packages/contracts/src/environment-security.ts","src-server/security/pairing-route-scopes.ts","src-server/tools/station-control-delegation.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the two links to the API reference. The linked sections cover what the page says.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Read what the page says about who may read private roots and the test behind it. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Read what the page says about the refusals the lab expects. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read what the page says about connecting for tasks, machine load, remote sessions and paired chats. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/machine-relationships.md","src-server/routes/environments/peer-chat-policy.ts","src-server/tools/station-control-delegation.ts","src-ui/src/connections/resolve-station-connection.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read what the page says about usage grouping, delegated runs and the resync event. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Read what the page says about native admission and the pilot test it cites. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/native-shell-verification.md","src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Read what the page says about which session may change devices. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/private-runner-partition.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/product-law-authoring.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/repository-layout.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/responsive-ui.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Read what the page says about dispatch authority, saved Environments and the delegation body. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Read what the page says about what a routing grant permits. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/self-hosted-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read what the page says about choosing affected tests. The manifest keeps its form and its rules.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/theming.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Read what the page says about which credential may register a device for push. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/work-board-security.md","src-server/tools/station-control-delegation.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/guides/workspace-packages.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Read what the page says about request admission and its order. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/patterns/backend.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read what the page says about refresh after events and the authority of cached data. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/patterns/frontend.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Read what the page says about the evidence table and the route test in it. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/plans/memory-and-sources.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read what the page says about the turn routes, their schemas and the smoke owner. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/security/runtime-request-security.ts","src-server/services/connections/connection-service.ts","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The provider check uses only the key in the body: compared with the route. The paired-chat bridge section agrees with the bridge policy. The other sections rest on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/api.md","packages/contracts/src/environment-security.ts","src-server/routes/connections/connections.ts","src-server/routes/environments/peer-chat-policy.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/security/pairing-route-scopes.ts","src-server/services/connections/connection-service.ts","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read what the page says about who may read diagnostics and how a grant is made. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/config.md","src-server/security/pairing-route-scopes.ts","src-server/security/runtime-request-security.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Read what the page says about pairing kinds, the delegation intent and scopes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/connect.md","packages/contracts/src/environment-security.ts","src-server/security/pairing-route-scopes.ts","src-server/security/runtime-request-security.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read what the page says about environment security, attention items and the guard over failure codes. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/contracts.md","packages/contracts/src/environment-security.ts","scripts/__tests__/provider-failure-inventory.test.ts","src-server/security/pairing-route-scopes.ts","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Read what the page says about the variables the HTTP and route composition reads. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Read what the page says about the scope, the credential and the bounds of the gateway. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Read what the page says about the route declarations of the inert outside-agent endpoints. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/outside-agent-oauth.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read what the page says about checkpoint restore, input replies and remote sessions. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/sdk.md","scripts/__tests__/provider-failure-inventory.test.ts","src-server/security/pairing-route-scopes.ts","src-ui/src/components/chat/CheckpointRestoreButton.tsx","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Read what the page says about sends, continuation, lineage claims and paired requests. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Read what the page says about the experience routes and the field on a chat start. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read what the page says about who may change sharing and where events are produced. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The page states the scope table, the fixed list for another Station's connection and which sockets it opens. Compared with the code; it is right.","inputs":["docs/security/remote-access-threat-model.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/peer-chat-policy.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/security/pairing-route-scopes.ts","src-server/security/runtime-request-security.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read what the page says about paired chats, task connections and Fleet. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Read what the page says about previewing and restoring files, and sharing a patch. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/CheckpointRestoreButton.tsx","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Read the page for this record. It makes no statement about the cited sources.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Read what the page says about what the example agent may change and delegate. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["examples/self-configuring-agent/README.md","src-server/tools/station-control-delegation.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Read what the page says about the read access it needs. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Read what the page says about credentials and what a grant permits. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["packages/connect/README.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Read what the page says about what Station keeps outside the kernel. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Read what the page says about the Station routes that use the kernel. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Read what the page says about the private setup and the refusals it records. What it says rests on parts of the cited sources that this change leaves as they are.","inputs":["tests/tauri-shell/native-fresh-relay-fixture.md","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

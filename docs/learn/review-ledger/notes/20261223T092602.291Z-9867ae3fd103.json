@@ -1,0 +1,63 @@
+{
+  "revision": "e9fc19d145cfaf0c7dbf346d51be0690f4ef2ce4",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. Searched the page for the installer's environment and module path: it describes signed manifests, staging and channels, and none of that changed.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/shared/src/prebuilt-archive.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. Searched the page for the installer's environment and module path: it describes signed manifests, staging and channels, and none of that changed.","inputs":["docs/decisions/rc-promotion-provenance.md","packages/shared/src/prebuilt-archive.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change. One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites process ownership and cleanup. The Windows process list reads the same fields; only the program's module folder is set. One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/guides/development.md","package.json#/scripts","src-server/services/infra/process-utils.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites process ownership and cleanup. The Windows process list reads the same fields; only the program's module folder is set.","inputs":["docs/guides/local-collaboration-lab.md","src-server/services/infra/process-utils.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites the Windows permission program for who may read or run a path. The permissions it sets, proves and refuses are unchanged.","inputs":["docs/guides/native-releases.md","packages/shared/src/windows-path-trust.ts","packages/shared/src/windows-system-utility.mjs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites the Windows permission program for who may read or run a path. The permissions it sets, proves and refuses are unchanged.","inputs":["docs/guides/native-shell-verification.md","packages/shared/src/windows-path-trust.ts","packages/shared/src/windows-system-utility.mjs","src-desktop/src/windows_path_trust.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites the Windows permission program for who may read or run a path. The permissions it sets, proves and refuses are unchanged.","inputs":["docs/guides/nightly.md","packages/shared/src/windows-path-trust.ts","packages/shared/src/windows-system-utility.mjs"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites process ownership and cleanup. The Windows process list reads the same fields; only the program's module folder is set.","inputs":["docs/guides/self-hosted-broker.md","src-server/services/infra/process-utils.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Added the PowerShell module suite to the Windows floor paragraph; it matches the test file and the test:windows:portable script. The suite also joins the resource manifest beside the process identity suite.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. Searched the page for the installer's environment and module path: it describes signed manifests, staging and channels, and none of that changed. The page cites the Windows permission program for who may read or run a path. The permissions it sets, proves and refuses are unchanged.","inputs":["docs/plans/2675-slice-w-install-ps1.md","packages/shared/src/prebuilt-archive.ts","packages/shared/src/windows-path-trust.ts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change. The resource manifest gained that one suite; its rules are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change. The resource manifest gained that one suite; its rules are unchanged.","inputs":["scripts/README.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/evals/README.md","note":"One test file was added to test:windows:portable. Searched this page for that script: it cites package.json for other scripts, dependencies or workspace rules, or says when the floor runs, which did not change.","inputs":["scripts/evals/README.md","package.json#/scripts"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Station's Windows PowerShell programs now set that shell's own module folder first, and the installer Station reruns gets the same folder. The page cites process ownership and cleanup. The Windows process list reads the same fields; only the program's module folder is set.","inputs":["src-server/services/connections/pion-peer/README.md","src-server/services/infra/process-utils.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide's Windows floor paragraph gained one sentence about the module suite. Searched this page for the floor's file list: it cites other sections or says when the floor runs, which did not change.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

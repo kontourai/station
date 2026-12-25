@@ -408,7 +408,12 @@ strip. On a phone, where the scene is drawn taller, a page's content stands
 on a veil of the page color whose share is `1 − 0.2 / strength`: 69% at
 River valley's stock 65%, lighter for a fainter scene and none below 20%.
 The veil ends with the content, and a route that paints its own background
-keeps it; a wider window has none. The typed visual sheet
+keeps it. A wider window's content column stands on the whole page color,
+because its faintest lines (a chart's axis, an info mark) keep 4.5:1 only
+there, and the scene shows beside it. The sky's stars draw only in the open
+sky of the page's area, never behind the sidebar, the toolbar or a dock
+([`WorkspaceLandscape.tsx`](../../src-ui/src/components/WorkspaceLandscape.tsx)),
+and not on a phone. The typed visual sheet
 ([`visual-css.ts`](../../src-ui/src/lib/custom-appearance/visual-css.ts)) owns
 these shares, and
 [a browser test](../../src-ui/src/__tests__/dock-chrome-landscape.browser.test.tsx)

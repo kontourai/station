@@ -2788,11 +2788,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4096
+          },
+          "manifest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2097152
           }
         },
-        "required": [
-          "source"
-        ],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -3195,6 +3197,10 @@
           },
           "_sourceContext": {
             "$ref": "#/components/schemas/SkillUpdate/properties/provenance/properties/createdFrom"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "maxLength": 128
           }
         },
         "additionalProperties": false,

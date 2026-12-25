@@ -1,0 +1,21 @@
+{
+  "revision": "cdb80376791a155d3cd59c7dcb14eecbf58880cf",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Opened the picture: an ordinary paired-devices, sign-in or consent screen with no failure shown. runtime-http.ts changed only how a full disk is answered, so nothing in it differs.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/bootstrap/runtime-http.ts"]}
+  ]
+}

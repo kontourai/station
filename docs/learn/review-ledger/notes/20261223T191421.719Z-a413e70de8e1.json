@@ -1,0 +1,7 @@
+{
+  "revision": "ba5630acb91264f9345e6870bcb0ce180af38bf2",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"The turned-off pane paragraph now says Turn on is offered only to the operator or their own devices, matching TurnOnLayout.tsx, which renders nothing unless usePluginManagementAuthority() is true, and the operator-only layout enable route in registry.ts. The rest of the guide is unchanged.","inputs":["docs/guides/distribution-profiles.md"]}
+  ]
+}

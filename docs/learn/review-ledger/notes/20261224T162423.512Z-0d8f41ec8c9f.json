@@ -1,0 +1,11 @@
+{
+  "revision": "1d2b3ec88788be9f8a9939a9ad9e68d12242e41d",
+
+  "notes": [
+    {"path":"docs/strategy/constitution.md","note":"Who directs which agent follows the owner's change: everybody can offer their agents, with three kinds of offer; the page says that today only agents of whoever runs the Station can be asked. Beliefs and non-negotiables are unchanged.","inputs":["docs/strategy/constitution.md"]},
+
+    {"path":"CONTEXT.md","note":"The citing page links to the constitution for product direction and quotes nothing from it. Its beliefs and non-negotiables keep their numbers and wording.","inputs":["docs/strategy/constitution.md"]},
+
+    {"path":"README.md","note":"The citing page links to the constitution for product direction and quotes nothing from it. Its beliefs and non-negotiables keep their numbers and wording.","inputs":["docs/strategy/constitution.md"]}
+  ]
+}

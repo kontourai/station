@@ -1,0 +1,171 @@
+{
+  "revision": "02d0b1b464a8c2d88c8e047557f6fb73f1c1557d",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Read the added passage against the start, the retry delays and the banner button: Station starts without Agents whose provider is away, they say why, the Assistant's chat has Open Providers beside it, and they are tried again after a second and then at least every 5 minutes. Other cited passages are untouched.","inputs":["docs/guides/connections.md","src-server/routes/agents/enriched-agents.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Searched for claims about the start, reload and retry of Agents. An Agent whose provider or model is the matter at the start is left out with a reason and tried again alone; authority, storage, tool and connection claims here do not depend on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched for claims about the start and its failures. An Agent whose provider is away, the built-in Assistant included, no longer ends or holds the start; nothing on the page said that it does. The behavior is described in the connections guide.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for refusals of an Agent that cannot start. The same refusal now carries the recorded load failure before a guess about engine and model; status and shape are unchanged.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched for refusals of an Agent that cannot start. The same refusal now carries the recorded load failure before a guess about engine and model; status and shape are unchanged.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for refusals of an Agent that cannot start. The same refusal now carries the recorded load failure before a guess about engine and model; status and shape are unchanged.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched for refusals of an Agent that cannot start. The same refusal now carries the recorded load failure before a guess about engine and model; status and shape are unchanged.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Searched for refusals of an Agent that cannot start. The same refusal now carries the recorded load failure before a guess about engine and model; status and shape are unchanged.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Searched for the unavailable-agent banner. For Station's Assistant it offers Open provider settings instead of the model picker sentence; Troubleshoot, composer and message claims here are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"One optional callback reports an Agent that could not be built at the start. Loading order and skipped records described here are unchanged.","inputs":["src-server/runtime/agents/runtime-agent-registry.ts"]},
+
+    {"path":"docs/design/local-model-tool-calling.md","note":"The model error now keeps its cause, and an unanswered model lookup of one connection is kept for the next try. Resolution order, authentication modes and outcomes described here are unchanged.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The model error now keeps its cause, and an unanswered model lookup of one connection is kept for the next try. Resolution order, authentication modes and outcomes described here are unchanged.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The model error now keeps its cause, and an unanswered model lookup of one connection is kept for the next try. Resolution order, authentication modes and outcomes described here are unchanged.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The model error now keeps its cause, and an unanswered model lookup of one connection is kept for the next try. Resolution order, authentication modes and outcomes described here are unchanged.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The model error now keeps its cause, and an unanswered model lookup of one connection is kept for the next try. Resolution order, authentication modes and outcomes described here are unchanged.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The model error now keeps its cause, and an unanswered model lookup of one connection is kept for the next try. Resolution order, authentication modes and outcomes described here are unchanged.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Read the added passage against the start, the retry delays and the banner button: Station starts without Agents whose provider is away, they say why, the Assistant's chat has Open Providers beside it, and they are tried again after a second and then at least every 5 minutes. Other cited passages are untouched.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read the added passage against the start, the retry delays and the banner button: Station starts without Agents whose provider is away, they say why, the Assistant's chat has Open Providers beside it, and they are tried again after a second and then at least every 5 minutes. Other cited passages are untouched.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/commands.md","note":"Searched for availability and unavailable-reason claims. An Agent that did not load now reports the recorded load failure as its reason; fields, fix kinds and routes described here are the same.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched for availability and unavailable-reason claims. An Agent that did not load now reports the recorded load failure as its reason; fields, fix kinds and routes described here are the same.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched for availability and unavailable-reason claims. An Agent that did not load now reports the recorded load failure as its reason; fields, fix kinds and routes described here are the same.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for availability and unavailable-reason claims. An Agent that did not load now reports the recorded load failure as its reason; fields, fix kinds and routes described here are the same.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched for availability and unavailable-reason claims. An Agent that did not load now reports the recorded load failure as its reason; fields, fix kinds and routes described here are the same.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"One optional callback is handed on to the start. Nothing on the page describes this internal wiring.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for Bedrock lookup, launchability and credential claims. The change only limits how long one model lookup is waited for, remembers a provider that said nothing until it answers, words its three failures plainly and drops a list that lacked the wanted model; no route, setting or variable described here changes.","inputs":["src-server/providers/llm/bedrock-models.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched the page for Bedrock lookup, launchability and credential claims. The change only limits how long one model lookup is waited for, remembers a provider that said nothing until it answers, words its three failures plainly and drops a list that lacked the wanted model; no route, setting or variable described here changes.","inputs":["src-server/providers/llm/bedrock-models.ts"]}
+  ]
+}

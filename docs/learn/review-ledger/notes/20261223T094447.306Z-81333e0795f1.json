@@ -1,0 +1,13 @@
+{
+  "revision": "df786af5410ce5639677b307ee71382681918932",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"useServerEventsListener.ts now combines main's version with this branch's: the admission event joins the plugin registry reload set and a reopened stream re-checks admission. Nothing this guide says about distribution profiles depends on that, so it remains accurate.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"runtime-events.ts carries main's events plus plugins:browser-admission-changed (scoped). The monitoring guide's claims about the events it describes are unchanged.","inputs":["docs/guides/monitoring.md","packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The merged sources keep main's clearer legacy-update pull error (#6744) and this branch's operator gate before any lookup on update and remove, the member-gated detail panel and the agent refusal on personal layouts. The guide's lifecycle, operator-only and withdrawal paragraphs match that merged code.","inputs":["docs/guides/plugins.md","src-server/routes/plugins/plugin-lifecycle-routes.ts","src-server/routes/plugins/__tests__/plugins.routes.test.ts","src-ui/src/views/plugin-management/PluginDetailPanel.tsx","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"plugins.ts now re-exports both main's plugin-home-role module (#6744) and this branch's plugin-ask-to-add module; the public names (useWorkspaceHomeRoleQuery, useRevokeWorkspaceHomeRoleMutation, useAskToAddPluginMutation) are unchanged and documented here.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/plugins.ts"]}
+  ]
+}

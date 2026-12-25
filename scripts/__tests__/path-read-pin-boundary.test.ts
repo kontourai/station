@@ -651,6 +651,9 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // the workspace or temp fixture object.
   'scripts/__tests__/heavy-check-slots.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/verification-coordinator.test.ts': TEMP_VIA_FIXTURE,
+  // Lists the trackTempDirs folders it hands the runner as PATH and as the
+  // probe directory, to prove what the run could reach.
+  'scripts/__tests__/e2e-host-engines.test.ts': TEMP_VIA_FIXTURE,
   // Walks fixture homes that `buildSourceHome()` creates under trackTempDirs.
   'scripts/__tests__/seed-dev-home.test.ts': TEMP_VIA_FIXTURE,
   // Lists the trackTempDirs scratch directory a producer CLI ran in, to
@@ -668,6 +671,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the saved Station store directory under its temporary STATION_HOME',
   'packages/cli/src/__tests__/service-launcher-link.test.ts':
     'lists the versions directory of the temporary install root its harness creates',
+  'scripts/__tests__/service-update-recovery.test.ts':
+    'lists the kept copies in the temporary home its launcher harness creates',
   'scripts/__tests__/service-launcher-e2e.test.ts':
     'lists the archive directory of the temporary install it builds, to read the signed archive size',
   'src-server/routes/projects/project-room-routes.test.ts':

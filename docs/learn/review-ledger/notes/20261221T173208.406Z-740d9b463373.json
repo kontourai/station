@@ -1,0 +1,7 @@
+{
+  "revision": "27a56eca170eee88f21f0c7fe3023a11f01da6ea",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Project Library section: checked the path-rule sentence against projectLibraryUploadPath, which now refuses any segment ending in ' (deleted)' as invalid, and its contract test.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

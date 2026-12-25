@@ -26,7 +26,7 @@ import {
   readFile as readFileAsync,
   unlink as unlinkAsync,
 } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as sleepAsync } from 'node:timers/promises';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
 import {
@@ -512,6 +512,116 @@ async function temporaryNamesLiveOwner(path: string): Promise<boolean> {
   );
 }
 
+/**
+ * Tokens of the lock, guard and claim files this process has finished with
+ * and may not have removed yet. Every such file names a live owner (this
+ * process), so nobody else may ever clear it: a failed removal would hold the
+ * lock until this process exits. Tokens are random per file, so an entry can
+ * only ever match a file this very process published, never another live
+ * process's or one left by an earlier process with a reused id.
+ */
+const relinquished = new Set<string>();
+/** Lock paths with a removal being retried in the background. */
+const relinquishing = new Set<string>();
+const RELINQUISH_RETRY_MIN_MS = 50;
+const RELINQUISH_RETRY_MAX_MS = 1_000;
+
+/**
+ * Removes whatever of this process's relinquished files still stands at
+ * `lock`. True once nothing of it blocks another acquirer.
+ */
+function* clearRelinquishedGen(
+  lock: string,
+  options: FileMutationLockOptions,
+): LockGen<boolean> {
+  removeRelinquishedGuard(lock);
+  // Reading the claims removes this process's relinquished ones.
+  const claims = yield* activeClaimsGen(lock, undefined);
+  const observed = inspectLock(lock);
+  if (observed && relinquished.has(observed.owner.token)) {
+    yield* guardedDeleteLockGen(lock, observed, options);
+    const left = inspectLock(lock);
+    if (left && relinquished.has(left.owner.token)) return false;
+  }
+  return !claims.some((claim) => relinquished.has(claim.owner.token));
+}
+
+function removeRelinquishedGuard(lock: string): boolean {
+  const guard = inspectGuard(`${lock}.guard`);
+  if (!guard || !relinquished.has(guard.owner.token)) return false;
+  deleteGuard(`${lock}.guard`, guard);
+  return true;
+}
+
+/**
+ * Keeps retrying a removal that failed, so other processes waiting for the
+ * lock are not blocked until this one next wants it. The timer never keeps
+ * the process alive: exiting makes the files a dead owner's, which any
+ * acquirer reclaims.
+ */
+function retryRelinquish(
+  lock: string,
+  options: FileMutationLockOptions,
+  cause?: unknown,
+): void {
+  if (relinquishing.has(lock)) return;
+  relinquishing.add(lock);
+  const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+  const reason =
+    cause === undefined
+      ? 'another process is checking it'
+      : (code ?? (cause instanceof Error ? cause.message : 'unknown error'));
+  console.warn(
+    `[file-lock] Could not release ${basename(lock)} (${reason}); retrying until it is released.`,
+  );
+  const attempt = (delayMs: number) => {
+    setTimeout(async () => {
+      let cleared = false;
+      try {
+        cleared = await runLockGenAsync(
+          clearRelinquishedGen(lock, options),
+          options,
+        );
+      } catch {
+        // Reported once above; the next attempt is the handling.
+      }
+      if (cleared) relinquishing.delete(lock);
+      else attempt(Math.min(delayMs * 2, RELINQUISH_RETRY_MAX_MS));
+    }, delayMs).unref();
+  };
+  attempt(RELINQUISH_RETRY_MIN_MS);
+}
+
+/**
+ * Writes one complete owner record to a new private file. A failed write
+ * (ENOSPC, EDQUOT, EIO) closes and removes the partial file.
+ */
+function writeOwnerRecord(path: string, text: string): void {
+  const fd = openSync(
+    path,
+    constants.O_WRONLY |
+      constants.O_CREAT |
+      constants.O_EXCL |
+      (constants.O_NOFOLLOW ?? 0),
+    0o600,
+  );
+  try {
+    try {
+      writeFileSync(fd, text);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch (error) {
+    try {
+      rmSync(path, { force: true });
+    } catch {
+      // Never mask why the write failed.
+    }
+    throw error;
+  }
+}
+
 function sameLock(left: LockInspection | null, right: LockInspection): boolean {
   return Boolean(
     left &&
@@ -675,6 +785,11 @@ function* activeClaimsGen(
     if (!entry.endsWith('.claim')) continue;
     const claim = inspectClaim(join(directory, entry));
     if (!claim) continue;
+    if (relinquished.has(claim.owner.token)) {
+      yield* deleteClaimGen(claim, source);
+      relinquished.delete(claim.owner.token);
+      continue;
+    }
     // Expiry makes a dead claim collectible; it never revokes a live owner's authority.
     if (claim.owner.expiresAt <= now) {
       if (!(yield* ownerAliveGen(claim.owner, source))) {
@@ -725,16 +840,8 @@ function publishGuard(
   const guardPath = `${lock}.guard`;
   const token = randomUUID();
   const temporary = `${guardPath}.${token}.tmp`;
-  const fd = openSync(
+  writeOwnerRecord(
     temporary,
-    constants.O_WRONLY |
-      constants.O_CREAT |
-      constants.O_EXCL |
-      (constants.O_NOFOLLOW ?? 0),
-    0o600,
-  );
-  writeFileSync(
-    fd,
     JSON.stringify({
       token,
       pid: process.pid,
@@ -744,11 +851,13 @@ function publishGuard(
       guarded: observed,
     }),
   );
-  fsyncSync(fd);
-  closeSync(fd);
   try {
     linkSync(temporary, guardPath);
-    return inspectGuard(guardPath);
+    // Published, but the caller holds it only once this read returns it.
+    relinquished.add(token);
+    const guard = inspectGuard(guardPath);
+    relinquished.delete(token);
+    return guard;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     return null;
@@ -758,7 +867,13 @@ function publishGuard(
 }
 
 function deleteGuard(path: string, observed: GuardInspection): void {
-  if (!sameGuard(inspectGuard(path), observed)) return;
+  // Until this returns the guard may still stand with nobody using it.
+  relinquished.add(observed.owner.token);
+  if (sameGuard(inspectGuard(path), observed)) moveAsideGuard(path, observed);
+  relinquished.delete(observed.owner.token);
+}
+
+function moveAsideGuard(path: string, observed: GuardInspection): void {
   const quarantine = `${path}.stale-${randomUUID()}`;
   renameSync(path, quarantine);
   if (!sameGuard(inspectGuard(quarantine), observed)) {
@@ -784,16 +899,8 @@ function* reclaimOrphanGuardGen(
   const claimPath = join(directory, `${token}.claim`);
   const claimTemporary = `${claimPath}.tmp`;
   const createdAt = Date.now();
-  const fd = openSync(
+  writeOwnerRecord(
     claimTemporary,
-    constants.O_WRONLY |
-      constants.O_CREAT |
-      constants.O_EXCL |
-      (constants.O_NOFOLLOW ?? 0),
-    0o600,
-  );
-  writeFileSync(
-    fd,
     JSON.stringify({
       token,
       pid: process.pid,
@@ -805,17 +912,20 @@ function* reclaimOrphanGuardGen(
       guardToken: guard.owner.token,
     }),
   );
-  fsyncSync(fd);
-  closeSync(fd);
-  linkSync(claimTemporary, claimPath);
-  rmSync(claimTemporary, { force: true });
+  try {
+    linkSync(claimTemporary, claimPath);
+  } finally {
+    rmSync(claimTemporary, { force: true });
+  }
+  relinquished.add(token);
   const ownClaim = inspectClaim(claimPath);
+  relinquished.delete(token);
   if (!ownClaim) throw new Error('failed to publish guard reclamation claim');
   options.hooks?.afterClaimPublished?.(lock);
   yield* sleep(options.electionMs ?? 15);
   const winner = (yield* activeClaimsGen(lock, guard, 'lock'))[0];
   if (!sameClaim(winner ?? null, ownClaim)) {
-    yield* deleteClaimGen(ownClaim);
+    yield* relinquishClaimGen(ownClaim);
     return false;
   }
   options.hooks?.afterElectionWon?.(lock);
@@ -871,8 +981,14 @@ function* reclaimOrphanGuardGen(
     rmSync(guardQuarantine, { force: true });
     return true;
   } finally {
-    yield* deleteClaimGen(ownClaim);
+    yield* relinquishClaimGen(ownClaim);
   }
+}
+
+function* relinquishClaimGen(claim: ClaimInspection): LockGen<void> {
+  relinquished.add(claim.owner.token);
+  yield* deleteClaimGen(claim);
+  relinquished.delete(claim.owner.token);
 }
 
 /**
@@ -943,6 +1059,8 @@ function* guardedDeleteLockGen(
         renameSync(quarantine, lock);
       throw new Error('journal lock changed during compare-delete');
     }
+    // Gone from its published name, which is all that ever held it.
+    relinquished.delete(observed.owner.token);
     rmSync(quarantine, { force: true });
     return true;
   } finally {
@@ -1004,6 +1122,12 @@ function* acquireGen(
       options,
       signal,
     );
+  } catch (error) {
+    // The caller gets no release function, so whatever this attempt
+    // published is this function's to give back.
+    if (mayHavePublished(lock, token)) relinquished.add(token);
+    if (relinquishedStands(lock)) retryRelinquish(lock, options, error);
+    throw error;
   } finally {
     try {
       rmSync(temporary, { force: true });
@@ -1014,34 +1138,45 @@ function* acquireGen(
   }
 }
 
+/** Whether a file this process relinquished may still block `lock`. */
+function relinquishedStands(lock: string): boolean {
+  if (relinquished.size === 0) return false;
+  try {
+    return (
+      relinquished.has(inspectLock(lock)?.owner.token ?? '') ||
+      relinquished.has(inspectGuard(`${lock}.guard`)?.owner.token ?? '') ||
+      [...relinquished].some((token) =>
+        existsSync(join(`${lock}.guard.claims`, `${token}.claim`)),
+      )
+    );
+  } catch {
+    return true;
+  }
+}
+
+function mayHavePublished(lock: string, token: string): boolean {
+  try {
+    return inspectLock(lock)?.owner.token === token;
+  } catch {
+    return true;
+  }
+}
+
 function writeLockTemporary(
   temporary: string,
   birth: string,
   token: string,
 ): void {
-  const descriptor = openSync(
+  writeOwnerRecord(
     temporary,
-    constants.O_WRONLY |
-      constants.O_CREAT |
-      constants.O_EXCL |
-      (constants.O_NOFOLLOW ?? 0),
-    0o600,
+    `${JSON.stringify({
+      version: 1,
+      pid: process.pid,
+      birth,
+      token,
+      acquiredAt: new Date().toISOString(),
+    })}\n`,
   );
-  try {
-    writeFileSync(
-      descriptor,
-      `${JSON.stringify({
-        version: 1,
-        pid: process.pid,
-        birth,
-        token,
-        acquiredAt: new Date().toISOString(),
-      })}\n`,
-    );
-    fsyncSync(descriptor);
-  } finally {
-    closeSync(descriptor);
-  }
 }
 
 function* acquireWithTemporaryGen(
@@ -1056,6 +1191,7 @@ function* acquireWithTemporaryGen(
     signal?.throwIfAborted();
     if (existsSync(`${lock}.guard`)) {
       try {
+        if (removeRelinquishedGuard(lock)) continue;
         if (yield* reclaimOrphanGuardGen(lock, options, birth)) continue;
       } catch {
         // Invalid or unverifiable guard ownership fails closed.
@@ -1086,7 +1222,11 @@ function* acquireWithTemporaryGen(
       } catch {
         // Atomic publication makes this transient; retry rather than reclaim.
       }
-      if (observed && !(yield* ownerAliveGen(observed.owner, 'default'))) {
+      if (
+        observed &&
+        (relinquished.has(observed.owner.token) ||
+          !(yield* ownerAliveGen(observed.owner, 'default')))
+      ) {
         signal?.throwIfAborted();
         options.hooks?.afterStaleInspect?.(lock, observed);
         yield* guardedDeleteLockGen(lock, observed, options);
@@ -1204,9 +1344,14 @@ export function acquireFileMutationLock(
 ): () => void {
   const owned = runLockGenSync(acquireGen(lock, options), options);
   return () => {
+    relinquished.add(owned.owner.token);
     try {
-      runLockGenSync(guardedDeleteLockGen(lock, owned, options), options);
-    } catch {}
+      if (runLockGenSync(clearRelinquishedGen(lock, options), options))
+        relinquished.delete(owned.owner.token);
+      else retryRelinquish(lock, options);
+    } catch (error) {
+      retryRelinquish(lock, options, error);
+    }
   };
 }
 
@@ -1244,12 +1389,14 @@ export async function acquireFileMutationLockAsync(
     options,
   );
   return async () => {
+    relinquished.add(owned.owner.token);
     try {
-      await runLockGenAsync(
-        guardedDeleteLockGen(lock, owned, options),
-        options,
-      );
-    } catch {}
+      if (await runLockGenAsync(clearRelinquishedGen(lock, options), options))
+        relinquished.delete(owned.owner.token);
+      else retryRelinquish(lock, options);
+    } catch (error) {
+      retryRelinquish(lock, options, error);
+    }
   };
 }
 

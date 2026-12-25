@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { windowsSystemUtilityPath } from './windows-system-utility.mjs';
+import {
+  windowsPowerShellProgram,
+  windowsSystemUtilityPath,
+} from './windows-system-utility.mjs';
 
 /**
  * The one budget for a Windows trust PowerShell run (#2805). Every caller is a
@@ -197,8 +200,11 @@ if ($operation -eq 'ensure') {
 [Console]::Out.Write('{"trusted":true}')
 `;
 
+/** `-EncodedCommand`'s argument, for a program that uses built-in modules only. */
 export function encodePowerShellCommand(program: string): string {
-  return Buffer.from(program, 'utf16le').toString('base64');
+  return Buffer.from(windowsPowerShellProgram(program), 'utf16le').toString(
+    'base64',
+  );
 }
 
 export function buildWindowsPrivateFileReadCommand(file: string): string[] {

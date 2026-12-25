@@ -1,0 +1,37 @@
+{
+  "revision": "cab70f7df6aa9e09913bb7655a32f80fe642b1b5",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"New paragraph on reports starting the day after the answer, checked against sharingSince, mayReport and firstActive in telemetry-publisher-service.ts and their tests; Full admission and installation turn capture were read for the last sentence. The two older sentences about resumed counts and what is sent before Full is allowed follow the confirmed choice.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/test/station-sender.test.ts","docs/decisions/telemetry-tiers.md","src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts","src-server/services/__tests__/telemetry-publishers.test.ts","src-server/services/telemetry-local-state.ts","src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"telemetryTier row: Lite reports active days after the day of the confirmation. Checked against mayReport and the settings-registry description. No other row changed.","inputs":["docs/reference/config.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Lite sends the completed previous UTC day, starting with the day after a confirmed choice, not after a notice. Checked against flushDaily.","inputs":["docs/guides/monitoring.md","packages/telemetry-broker/README.md"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Added the 2026-12-24 decision that a report covers only days after sharing was turned on, and what was sent until then. Checked against flushDaily before and after the change.","inputs":["docs/decisions/telemetry-tiers.md"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Two sentences said Lite was gated by a notice; the code needs a confirmed choice since #5714. Corrected, with the day reports start. The other rows do not depend on the changed setting text.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"qualify-sender.mjs now also moves the recorded start of sharing, and the diagnostic's description says so. The runner itself was syntax-checked, not run.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/qualify-sender.mjs"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"The change is in the Station sender: which day a report may cover. Routes, statuses and payload shape that this page describes are unchanged; station-sender.test.ts still sends the same body to the Worker.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/test/station-sender.test.ts","src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Cites monitoring.md and config.md for ownership and storage claims, not for when usage reports go out. No claim affected.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Cites telemetry-local-state.ts for the shared JSON mutation helper. The new optional field uses the same helper; no claim affected.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/telemetry-local-state.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Says Lite aggregates are sent only after a confirmed choice, which stays true. The day reports start is in the usage reference.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Cites config.md for the runtime setting only. No claim about usage sharing.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Cites the settings registry for the runtime setting only. No claim about usage sharing.","inputs":["docs/design/ai-sdk-engine.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked the installation report path: turns are captured only while enrolled, so nothing from before enrollment is reported. The Lite sender row (one attempt per publisher and day) still holds.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Describes the shape of the usage-sharing choice and its S1 save path; only the registry description text changed.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Cites the settings registry for the Discord settings only. No claim affected.","inputs":["docs/guides/discord-gateway.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Official builds still post anonymous daily counts to the same address, unchanged in shape. The station-sender test it names still exists and covers the same route.","inputs":["docs/guides/release-rings.md","deploy/telemetry-worker/test/station-sender.test.ts"]}
+  ]
+}

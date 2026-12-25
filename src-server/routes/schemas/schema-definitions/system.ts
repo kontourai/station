@@ -92,7 +92,21 @@ export const gitCheckoutSchema = z.object({
 export const gitCommitSchema = z.object({
   projectSlug: z.string().min(1).max(200),
   path: z.string().min(1).optional(),
-  message: z.string().min(1).max(10_000),
+  message: z.string().trim().min(1, 'Write a commit message').max(10_000),
+  // Both from the `/git/diff` answer the person was looking at: a commit
+  // records the files they chose from that list, or nothing.
+  revision: z
+    .string({
+      required_error: 'Update this app to commit: it did not say which files',
+    })
+    .regex(/^[0-9a-f]{64}$/),
+  // The same words: an app that sends neither is told once.
+  paths: z
+    .array(z.string().min(1).max(4096), {
+      required_error: 'Update this app to commit: it did not say which files',
+    })
+    .min(1, 'Choose at least one file to commit')
+    .max(5000),
 });
 
 export const gitPushSchema = z.object({
@@ -151,9 +165,22 @@ export const pluginPreviewSchema = z.object({
  */
 export const pluginValidateSchema = z
   .object({
-    source: z.string().trim().min(1).max(4096),
+    /** A plugin folder on this host: operator or command authority only. */
+    source: z.string().trim().min(1).max(4096).optional(),
+    /** Uploaded plugin.json text, validated without reading the host. */
+    manifest: z
+      .string()
+      .min(1)
+      .max(2 * 1024 * 1024)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (body) => (body.source === undefined) !== (body.manifest === undefined),
+    {
+      message: 'Send exactly one of source or manifest',
+    },
+  );
 
 /**
  * `POST /api/plugin-proposals` (#2323 S5): an agent asks a person to install,

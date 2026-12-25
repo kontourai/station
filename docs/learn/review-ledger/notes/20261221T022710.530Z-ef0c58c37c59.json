@@ -1,0 +1,7 @@
+{
+  "revision": "752e6decccce7bb2437e92f602718f37006626e6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the new sentences against write() (pinned read handle on the staged inode while recorded in PUBLISHING), retiringName (hashed '~' name over 255 bytes, kept by cleanup), returnFolder via renameFolderToFree (no-replace rename on macOS, claimed empty folder on Linux, MoveFileEx on Windows) and restoreLeftover queued per Project, sweepRetiredFolders logging and never throwing, and refuseChangedPath mapping EACCES/EPERM to ProjectLibraryPermissionError.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/project-library-routes.ts","src-server/routes/projects/projects.ts"]}
+  ]
+}

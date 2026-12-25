@@ -1,0 +1,19 @@
+{
+  "revision": "9c06d71e3136a64974d05db1b5d008d11c60a8fd",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Read the station chat section. A turn that is stopped still ends the command with an error and the same exit code; only the message changes, from the engine's raw word to the one the chat shows. The page does not quote it.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Read the station chat examples and the way a Station is chosen. Neither describes a stopped turn, and no command or flag changed.","inputs":["packages/cli/README.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The decision names session-client.ts as the CLI's sender. It still sends and observes the same way; one error message is reworded.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Copying a reply now keeps its paragraphs apart. Read the copy control passages: it is still one icon button named Copy answer, and it still copies the reply's text.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Cites the message row for display settings. They are read and applied as before; only the text handed to Copy changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Describes which reply details are shown. None of them, nor when they show, changed.","inputs":["docs/user/settings.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Covers restore and rewind on messages. Those actions are untouched by the change to Copy.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

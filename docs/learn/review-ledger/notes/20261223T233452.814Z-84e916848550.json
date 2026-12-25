@@ -1,0 +1,153 @@
+{
+  "revision": "8f83516c7be975535976f79f720dafe709e5b904",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rewrote the answers of durable Project creation and checked each against the service, the route and the tests: running, finished at startup, cleaned up and absent, old uncertain requests, and deleted Projects.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/projects/project-creation-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Added how an interrupted creation is finished, checked against the service and the startup step.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/projects.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added what a 404 for a creation request means, checked against the service, which removes the request once nothing was made.","inputs":["docs/reference/sdk.md","src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Cites the API reference for Task and room routes. Only the section on durable Project creation changed.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites the API reference for terminal routes. Only the section on durable Project creation changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites the API reference for integration routes. Only the section on durable Project creation changed; its optional field and success answer are the same.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The change passes one more startup step to initialization: finishing Project creations that an earlier stop cut off. Services, their order, authority and shutdown are unchanged. Searched every citing page for claims about startup order, startup repairs, interrupted work and Project creation; none lists the startup steps or contradicts the new one.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Hands the new optional startup step through to runtime startup. Nothing else changed. The citing pages describe configuration, engines, telemetry and hooks, which this does not touch.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Hands the new optional startup step through. The citing plugin guide describes plugin wiring, which is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Startup now finishes interrupted Project creations right after the repair of interrupted clones. The described migrations, lock sweep and default provider steps keep their order and conditions.","inputs":["src-server/runtime/bootstrap/runtime-startup.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Startup now finishes interrupted Project creations right after the repair of interrupted clones. The described migrations, lock sweep and default provider steps keep their order and conditions.","inputs":["src-server/runtime/bootstrap/runtime-startup.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Startup now finishes interrupted Project creations right after the repair of interrupted clones. The described migrations, lock sweep and default provider steps keep their order and conditions.","inputs":["src-server/runtime/bootstrap/runtime-startup.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Startup now finishes interrupted Project creations right after the repair of interrupted clones. The described migrations, lock sweep and default provider steps keep their order and conditions.","inputs":["src-server/runtime/bootstrap/runtime-startup.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Startup now finishes interrupted Project creations right after the repair of interrupted clones. The described migrations, lock sweep and default provider steps keep their order and conditions.","inputs":["src-server/runtime/bootstrap/runtime-startup.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Startup now finishes interrupted Project creations right after the repair of interrupted clones. The described migrations, lock sweep and default provider steps keep their order and conditions.","inputs":["src-server/runtime/bootstrap/runtime-startup.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"The create route shares its way of making a requested Project with startup, with the same fields, acquisition check and errors, and answers 409 project_creation_running while the same request is being worked on. Other Project routes are unchanged. Checked the citing pages for the create route: only the API reference describes its durable answers, and it is updated.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the service against the API reference: the mark, finishing at startup and on a repeat, what is cleaned up, what is never removed, and why an old uncertain request is not made by itself.","inputs":["src-server/services/projects/project-creation-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The backup test now restores an interrupted creation with its mark and lets the next start finish it once. The citing map describes the backup's scope, which is unchanged: creation requests remain state.","inputs":["packages/shared/src/__tests__/station-home-update-backup.test.ts"]}
+  ]
+}

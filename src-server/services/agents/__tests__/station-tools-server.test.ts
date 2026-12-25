@@ -32,6 +32,7 @@ import {
 } from '../../../routes/agents/agent-station-tools.js';
 import { builtinStationControlServerPath } from '../../../runtime/bootstrap/station-control-runtime-env.js';
 import { stationControlToolCatalog } from '../../../tools/station-control-mcp-server.js';
+import { buildOrchestrationSessionSummary } from '../../orchestration/orchestration-session-state.js';
 import { createSessionAgentResolver } from '../../orchestration/session-agent-resolution.js';
 import { ToolLibraryRefusal } from '../../plugins/tool-library-service.js';
 import {
@@ -85,6 +86,35 @@ const personChat = (
     ...more,
   },
 });
+
+/** The chat's Station tools as its Session summary carries them. */
+const chatFactOf = (start: ProviderSessionStartInput) =>
+  buildOrchestrationSessionSummary({
+    persisted: {
+      provider: start.provider,
+      threadId: start.threadId,
+      status: 'ready',
+      createdAt: '2026-12-18T10:00:00.000Z',
+      updatedAt: '2026-12-18T10:00:00.000Z',
+    },
+    answerability: {
+      threadAttachment: 'detached',
+      providerRegistered: true,
+      observedBy: 'test',
+      observedAt: '2026-12-18T10:00:00.000Z',
+    },
+    events: [
+      {
+        eventId: 'started',
+        provider: start.provider,
+        threadId: start.threadId,
+        createdAt: '2026-12-18T10:00:00.000Z',
+        method: 'session.started',
+        sessionId: start.threadId,
+        ...(start.metadata ? { metadata: start.metadata } : {}),
+      },
+    ],
+  }).stationTools;
 
 const controlOf = (start: ProviderSessionStartInput) =>
   start.agent?.toolServers?.find((server) => server.id === 'station-control');
@@ -408,6 +438,16 @@ describe.each(FAMILIES)(
       );
       if (!view) throw new Error('The read found no Agent.');
 
+      // What the chat itself records and shows: the tools this start was
+      // handed, or the row's own reason.
+      expect(chatFactOf(started)).toEqual(
+        view.applies
+          ? {
+              tools: startTools,
+              route: provider === 'claude' ? 'in-process' : 'session-key',
+            }
+          : { tools: [], reason: view.unavailable?.reason },
+      );
       expect(view.applies).toBe(startTools.length > 0);
       expect(view.applies ? view.tools : []).toEqual(startTools);
       expect(view.guidance?.text).toBe(startGuidance);

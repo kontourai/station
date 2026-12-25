@@ -6,14 +6,19 @@ import { nextTabIndex } from '../../utils/tab-navigation';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ACPChatPanel } from '../acp-connections/ACPChatPanel';
+import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import {
   AgentGlyph,
   ArrowDownGlyph,
   ArrowUpGlyph,
+  CloseGlyph,
   MessageGlyph,
   PlayGlyph,
+  PlusGlyph,
 } from '../icons/Glyph';
 import { StatusChip } from '../StatusChip';
+import { Empty } from '../state';
 import { TerminalPanel } from './TerminalPanel';
 import type { TerminalTab } from './types';
 
@@ -237,25 +242,23 @@ export function CodingTerminalPanel({
                 disabled={isClosing}
                 onClick={() => onCloseTab(tab.id)}
               >
-                ×
+                <CloseGlyph />
               </button>
             </div>
           );
         })}
       </div>
-      {headSlots && tabs.length === 0 ? null : (
-        // In a host's head with no terminal yet, the empty state's own
-        // "New Terminal" says it; a second "+" would say it twice. Outside
-        // the scrolling strip, so it stays in reach with many tabs.
-        <button
-          type="button"
+      {tabs.length === 0 ? null : (
+        // With no terminal yet, the empty state's own "New terminal" says
+        // it; a second "+" would say it twice. Outside the scrolling strip,
+        // so it stays in reach with many tabs.
+        <IconButton
           className="coding-layout__terminal-tab-add"
           onClick={onOpenNewTerminal}
-          title="New terminal"
           aria-label="New terminal"
         >
-          +
-        </button>
+          <PlusGlyph />
+        </IconButton>
       )}
       {presentation === 'layout' && (
         <button
@@ -335,13 +338,10 @@ export function CodingTerminalPanel({
           emptyStatus
         ) : tabs.length === 0 ? (
           <div className="coding-layout__terminal-empty">
-            <div className="coding-layout__terminal-empty-content">
-              <span className="coding-layout__terminal-empty-icon">{'>_'}</span>
-              <p>No active terminals</p>
-              <button type="button" onClick={onOpenNewTerminal}>
-                + New Terminal
-              </button>
-            </div>
+            <Empty
+              label="No terminals open"
+              action={<Button onClick={onOpenNewTerminal}>New terminal</Button>}
+            />
           </div>
         ) : (
           tabs.map((tab) => (

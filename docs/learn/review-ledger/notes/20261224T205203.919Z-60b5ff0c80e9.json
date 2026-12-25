@@ -1,0 +1,19 @@
+{
+  "revision": "4ec60b3a77e91699641c38892642d30f139c65d9",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":[".github/workflows/build-ios.yml"]}
+  ]
+}

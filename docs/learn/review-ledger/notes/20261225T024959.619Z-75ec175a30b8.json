@@ -1,0 +1,9 @@
+{
+  "revision": "909a494d5d1ab5e13da7d9657dbb967d120cc2c3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the workspace identity. It names no rule for a folder whose git hangs; the owners stay the same.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/workspace-identity.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Read the paragraph on chats without git. A folder whose git hangs counts as unknown now, so the refusal can also appear beside a chat in a plain folder then. The sentence that Station cannot tell which chats share a repository covers it.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/workspace-identity.ts"]}
+  ]
+}

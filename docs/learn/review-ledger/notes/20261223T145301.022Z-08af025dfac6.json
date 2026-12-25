@@ -1,0 +1,15 @@
+{
+  "revision": "27bc7fd96c927df7931f68c2dad4f536eb840b85",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added that a stopped turn with text ends with the same words in italics as an empty one. Checked each word against stoppedTurnReason and its seven cases; the tooltip rule described here is unchanged.","inputs":["docs/design/chat-composer.md","packages/shared/src/runtime-event-projection.ts","src-ui/src/components/chat/message-bubble/visibleContent.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Read the paragraphs on turn.aborted and on the shared transcript projection. They describe which events settle a turn and who writes them, which are unchanged; the page does not quote the text a stopped reply ends with.","inputs":["docs/architecture/modules/orchestration.md","packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the runtime-event-projection entry and the settling of requests on recovery. Both hold. The projection gains two small exports for the wording of a stop, which this entry's summary covers.","inputs":["docs/reference/shared.md","packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched for stopped turns and the projection. The page covers tool policy delivery to engines, and the change only rewords the line after a stopped reply.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The decision relies on how a completed tool result is projected. That path is untouched; only the text added for an aborted turn changed.","inputs":["docs/decisions/mcp-app-transcript-previews.md","packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}

@@ -122,6 +122,9 @@ draft with text or an attachment is already open, pressing it again shows that d
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
 provider, a key or a tool server, which it cannot add for you. When the Assistant cannot start a chat, the
 draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
+Station also starts when an Agent's provider can't be reached, refuses the sign-in or no longer offers the model: every chat and
+the other Agents are there. The Agents left out, the Assistant included, say what is the matter; the Assistant's chat has
+**Open provider settings** beside it. Station tries them again after a second, then less often, at least every 5 minutes, until they are back.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
 attention mark for unfinished setup on an engine you added or a failure Station recorded.

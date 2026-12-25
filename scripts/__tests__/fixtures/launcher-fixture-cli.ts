@@ -37,6 +37,7 @@ import {
   publishServiceLivenessRecord,
 } from '../../../packages/cli/src/commands/service-liveness.js';
 import { runServiceUpdateHome } from '../../../packages/cli/src/commands/service-update-home.js';
+import { STATION_HOME_PROGRESS_LINE } from '../../../packages/shared/src/station-home-progress.js';
 import { ensureStationHomeSchemaSync } from '../../../packages/shared/src/station-home-schema.js';
 
 const versionDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -182,6 +183,17 @@ async function main(): Promise<void> {
       throw Object.assign(new Error('EACCES: permission denied, rmdir'), {
         code: 'EACCES',
       });
+    // A home so large that restoring it takes longer than the launcher waits
+    // without a sign of progress: `progress:<ms>`, or `quiet:<ms>`.
+    const [slow, duration] = (
+      process.env.STATION_FIXTURE_RESTORE_SLOW ?? ''
+    ).split(':');
+    if (args[2] === 'restore' && slow)
+      for (let waited = 0; waited < Number(duration); waited += 100) {
+        if (slow === 'progress')
+          process.stderr.write(`${STATION_HOME_PROGRESS_LINE}\n`);
+        await new Promise((r) => setTimeout(r, 100));
+      }
     runServiceUpdateHome(args.slice(2), home);
     return;
   }

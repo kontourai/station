@@ -1,0 +1,7 @@
+{
+  "revision": "498e3623fad67e5be0ca8cb74a899e430ec20126",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"DictationSetup.test.tsx chooses from Station's own menu now. The guide's steps under Transcribe with name no kind of control. The test still drives both composers from first press to an editable draft with consent, a Station switch, Off, a 403, a press that outlives its chat and an unverified Station, and it still checks that an earlier choice needs one confirmation.","inputs":["docs/guides/local-speech.md","src-ui/src/__tests__/DictationSetup.test.tsx"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "fa32d7c00bf584f44bf024f305f523fb8f266fe0",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Read the button paragraph in sdk.md and the citation in code-hygiene.md. Only the trigger changed: the button lets go when the next element receives focus, with a timer only when nothing does. \"Once they leave, it is disabled\" still holds.","inputs":["packages/sdk/src/components/ActionControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the button paragraph in sdk.md and the citation in code-hygiene.md. Only the trigger changed: the button lets go when the next element receives focus, with a timer only when nothing does. \"Once they leave, it is disabled\" still holds.","inputs":["packages/sdk/src/components/ActionControl.tsx"]}
+  ]
+}

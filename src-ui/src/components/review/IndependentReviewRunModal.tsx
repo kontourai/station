@@ -4,21 +4,24 @@ import {
   useRunIndependentReviewMutation,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Input, Select } from '@kontourai/ui/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Field, Input } from '@kontourai/ui/react';
+import { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAgentCatalogRead } from '../../contexts/AgentsContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { Dialog } from '../Dialog';
+import { AgentPicker } from '../scheduler/AgentPicker';
 import { ErrorState } from '../state';
 import './review-detail.css';
 
-type RequiredField =
-  | 'project'
-  | 'implementer'
-  | 'reviewers'
-  | 'prior-review'
-  | 'findings';
+type RequiredField = 'reviewers' | 'prior-review' | 'findings';
+
+const REVIEW_MODES = [
+  { id: 'initial', label: 'Initial review' },
+  { id: 'delta', label: 'Delta review' },
+] as const;
 
 /** The form scrolls behind its footer, so an error brings itself into view. */
 function reveal(element: HTMLElement | null) {
@@ -41,28 +44,22 @@ export function IndependentReviewRunModal({
   isOpen,
   onClose,
   onCompleted,
-  lockedProjectSlug,
+  projectSlug,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onCompleted: (receiptId: string, projectSlug: string) => void;
-  /**
-   * #2064 (D4): a project-owned host (the Review layout) runs a review for
-   * the project it is already showing, so the project picker would be a
-   * second, contradictable answer to a question the host has already
-   * answered. When set, the form shows the project as fixed text and submits
-   * exactly it. Unset, the form keeps the picker.
-   */
-  lockedProjectSlug?: string;
+  /** The Project its host already shows (#2064 D4), so the form never asks. */
+  projectSlug: string;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const { data: projectData = [] } = useScopedProjectsQuery();
   const { data: agentData = [] } = useAgentsQuery();
   const projects = projectData as Array<{ slug: string; name?: string }>;
   const agents = agentData as Array<{ slug: string }>;
+  const agentRead = useAgentCatalogRead();
   const mutation = useRunIndependentReviewMutation();
   const [mode, setMode] = useState<'initial' | 'delta'>('initial');
-  const [projectSlug, setProjectSlug] = useState(lockedProjectSlug ?? '');
   const [baseRevision, setBaseRevision] = useState('origin/main');
   const [headRevision, setHeadRevision] = useState('HEAD');
   const [implementerAgentSlug, setImplementerAgentSlug] = useState('station');
@@ -79,16 +76,8 @@ export function IndependentReviewRunModal({
   } | null>(null);
   const formId = useId();
   const projectName =
-    projects.find((project) => project.slug === lockedProjectSlug)?.name ??
-    lockedProjectSlug;
-
-  useEffect(() => {
-    if (lockedProjectSlug) {
-      setProjectSlug(lockedProjectSlug);
-      return;
-    }
-    if (!projectSlug && projects[0]?.slug) setProjectSlug(projects[0].slug);
-  }, [lockedProjectSlug, projectSlug, projects]);
+    projects.find((project) => project.slug === projectSlug)?.name ??
+    projectSlug;
 
   if (!isOpen) return null;
 
@@ -118,9 +107,6 @@ export function IndependentReviewRunModal({
 
   function submit() {
     const agentSlugs = commaList(executorAgentSlugs);
-    if (!projectSlug) return refuse('project', 'Select a Project.');
-    if (!implementerAgentSlug.trim())
-      return refuse('implementer', 'Select the implementing Agent.');
     if (agentSlugs.length === 0)
       return refuse('reviewers', 'Add at least one reviewer Agent.');
     if (new Set(agentSlugs).size !== agentSlugs.length)
@@ -172,7 +158,6 @@ export function IndependentReviewRunModal({
       panelClassName="modal-dialog review-run-modal"
       initialFocusRef={cancelRef}
       initialFocusPolicy="always"
-      historyMode="none"
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={onClose}>
@@ -185,39 +170,18 @@ export function IndependentReviewRunModal({
       }
     >
       <div className="review-request-fields" onChange={() => setInvalid(null)}>
-        {lockedProjectSlug ? (
-          <p className="station-dialog__message">Project {projectName}</p>
-        ) : (
-          <Field
-            label="Project"
-            htmlFor={`${formId}-project`}
-            error={errorFor('project')}
-          >
-            <Select
-              {...control('project')}
-              value={projectSlug}
-              onChange={(event) => setProjectSlug(event.target.value)}
-            >
-              <option value="">Select a project</option>
-              {projects.map((project) => (
-                <option key={project.slug} value={project.slug}>
-                  {project.name ?? project.slug}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
+        <p className="station-dialog__message">Project {projectName}</p>
         <Field label="Mode" htmlFor={`${formId}-mode`}>
-          <Select
-            id={`${formId}-mode`}
+          <ChoiceMenu
+            fieldId={`${formId}-mode`}
+            label="Mode"
             value={mode}
-            onChange={(event) =>
-              setMode(event.target.value as 'initial' | 'delta')
-            }
-          >
-            <option value="initial">Initial review</option>
-            <option value="delta">Delta review</option>
-          </Select>
+            options={REVIEW_MODES}
+            onChange={(next) => {
+              setInvalid(null);
+              setMode(next);
+            }}
+          />
         </Field>
         <Field label="Base revision" htmlFor={`${formId}-base`}>
           <Input
@@ -234,24 +198,40 @@ export function IndependentReviewRunModal({
           />
         </Field>
         <Field
-          label="Implementing Agent"
+          label="Implementing agent"
           htmlFor={`${formId}-implementer`}
-          error={errorFor('implementer')}
+          error={
+            agentRead.failed && (
+              <span id={`${formId}-agents-error`}>
+                Couldn't load agents.{' '}
+                <Button
+                  size="sm"
+                  disabled={agentRead.retrying}
+                  onClick={agentRead.retry}
+                >
+                  Retry
+                </Button>
+              </span>
+            )
+          }
         >
-          <Select
-            {...control('implementer')}
+          <AgentPicker
+            id={`${formId}-implementer`}
+            label="Implementing agent"
+            anyEngine
+            allowUnavailable
+            catalogErrorId={
+              agentRead.failed ? `${formId}-agents-error` : undefined
+            }
             value={implementerAgentSlug}
-            onChange={(event) => setImplementerAgentSlug(event.target.value)}
-          >
-            {agents.map((agent) => (
-              <option key={agent.slug} value={agent.slug}>
-                {agent.slug}
-              </option>
-            ))}
-          </Select>
+            onChange={(slug) => {
+              setInvalid(null);
+              setImplementerAgentSlug(slug);
+            }}
+          />
         </Field>
         <Field
-          label="Reviewer Agent slugs"
+          label="Reviewer agent slugs"
           htmlFor={`${formId}-reviewers`}
           error={errorFor('reviewers')}
         >

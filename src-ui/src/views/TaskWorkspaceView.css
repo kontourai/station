@@ -875,13 +875,6 @@
     padding-inline: clamp(2px, 5vw - 14px, var(--k-space-1));
   }
 
-  .task-room-composer .task-room-brief-long {
-    display: none;
-  }
-  .task-room-composer .task-room-brief-short {
-    display: inline;
-  }
-
   .task-workspace__body {
     padding: 0.75rem;
   }
@@ -1663,6 +1656,7 @@
   margin-top: var(--k-space-2);
 }
 .task-room-brief-heading {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2010,6 +2004,11 @@
   padding: var(--k-space-1) var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+/* The same two edges as the messages above (RoomConversation.css). */
+.room-conversation--compact .task-room-running {
+  column-gap: var(--k-space-2);
+  padding-inline: var(--k-space-1);
 }
 .task-room-running__main {
   display: flex;

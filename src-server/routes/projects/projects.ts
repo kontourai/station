@@ -126,14 +126,21 @@ import { findGitEntryOnPath } from '../../services/projects/checkout-remote-read
 import type { ProjectBindingsStore } from '../../services/projects/project-binding-store.js';
 import {
   ProjectCreationConflict,
+  ProjectCreationRunning,
   ProjectCreationService,
+  requestedProjectPublisher,
 } from '../../services/projects/project-creation-service.js';
 import {
   discoverProjectIconCandidates,
   withDiscoveredProjectIcon,
 } from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
-import type { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
+import {
+  ProjectLibraryPathError,
+  ProjectLibraryPermissionError,
+  ProjectLibraryUnavailableError,
+  type ProjectLibraryUploads,
+} from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
 import {
   describeProjectResolution,
@@ -484,6 +491,10 @@ function projectMutationStatus(
   if (error instanceof FileStorageConflictError) return 409;
   if (error instanceof FileStorageNotFoundError) return 404;
   if (error instanceof FileStorageUnavailableError) return 503;
+  // Delete refused before anything was removed.
+  if (error instanceof ProjectLibraryPermissionError) return 503;
+  if (error instanceof ProjectLibraryPathError) return 409;
+  if (error instanceof ProjectLibraryUnavailableError) return 503;
   return fallback;
 }
 
@@ -506,6 +517,12 @@ function projectMutationMessage(error: unknown): string {
   if (error instanceof FileStorageUnavailableError) {
     return 'Project storage is unavailable';
   }
+  if (error instanceof ProjectLibraryPermissionError)
+    return "Station doesn't have permission to move this Project's Library folder, so nothing was deleted. Check the folder's permissions and try again.";
+  if (error instanceof ProjectLibraryPathError)
+    return "The Project's Library folder changed, so nothing was deleted. Try again.";
+  if (error instanceof ProjectLibraryUnavailableError)
+    return 'The Library is unavailable on this host, so nothing was deleted.';
   return errorMessage(error);
 }
 
@@ -1350,23 +1367,7 @@ export function createProjectRoutes(
           400,
         );
       const { creationRequestId, ...request } = body;
-      const publish = async (reservedId?: string, admitted = request) => {
-        const {
-          repositoryAcquisitionId,
-          starterLayoutId: _starterLayoutId,
-          ...input
-        } = admitted;
-        const acquired = repositoryAcquisitionId
-          ? await acquisitions.projectSource(
-              repositoryAcquisitionId,
-              input.workingDirectory,
-            )
-          : {};
-        const config = { ...input, ...acquired };
-        return reservedId
-          ? projectService.createProject(config, reservedId)
-          : projectService.createProject(config);
-      };
+      const publish = requestedProjectPublisher(projectService, acquisitions);
       let project: ProjectConfig;
       if (creationRequestId) {
         if (typeof request.slug !== 'string' || !request.slug.trim())
@@ -1395,11 +1396,20 @@ export function createProjectRoutes(
         }
         project = outcome.project;
       } else {
-        project = await publish();
+        project = await publish(undefined, request);
       }
       projectOps.add(1, { op: 'create' });
       return c.json({ success: true, data: project }, 201);
     } catch (error: unknown) {
+      if (error instanceof ProjectCreationRunning)
+        return c.json(
+          {
+            success: false,
+            code: 'project_creation_running',
+            error: 'This Project is still being created.',
+          },
+          409,
+        );
       if (
         error instanceof RepositoryAcquisitionConflict ||
         error instanceof ProjectCreationConflict
@@ -1807,7 +1817,8 @@ export function createProjectRoutes(
           409,
         );
       const schedules = await deps.projectSchedules?.list(projectId);
-      // The Library folder moves aside and returns if the bound delete fails.
+      // The Library folder moves aside and returns if the bound delete fails;
+      // once the record is gone, its removal cannot fail the delete.
       if (deps.libraryUploads)
         await deps.libraryUploads.removeProject(projectId, () =>
           projectService.deleteProject(revision),

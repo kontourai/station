@@ -25,9 +25,20 @@
     color var(--motion-base, 0.2s) var(--ease-standard, ease);
 }
 
-.button:disabled {
+/* `is-unavailable`: disabled, but still holding the keyboard focus. */
+.button:is(:disabled, .is-unavailable) {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.button__announcer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .button__spinner {
@@ -54,12 +65,12 @@
     transform var(--motion-fast, 0.15s) var(--ease-standard, ease);
 }
 
-.button--primary:active:not(:disabled) {
+.button--primary:active:not(:disabled, .is-unavailable) {
   transform: scale(0.97);
   transition: transform var(--motion-instant, 0ms) var(--ease-standard, ease);
 }
 
-.button--primary:hover:not(:disabled) {
+.button--primary:hover:not(:disabled, .is-unavailable) {
   background: var(
     --st-accent-hover,
     color-mix(in srgb, var(--k-action) 85%, var(--k-text))
@@ -72,7 +83,7 @@
   border-color: var(--st-line-strong, var(--k-line-strong));
 }
 
-.button--secondary:hover:not(:disabled) {
+.button--secondary:hover:not(:disabled, .is-unavailable) {
   background: var(--st-hover, var(--k-panel-raised));
 }
 
@@ -95,7 +106,7 @@
   border-color: var(--st-line-strong, var(--k-line-strong));
 }
 
-.button--danger:hover:not(:disabled) {
+.button--danger:hover:not(:disabled, .is-unavailable) {
   background: var(--st-danger-soft, var(--k-negative-soft));
 }
 
@@ -106,8 +117,8 @@
   color: var(--st-text-muted, var(--k-text-muted));
   padding-inline: var(--k-space-2);
 }
-.button--ghost:hover:not(:disabled),
-.button--link:hover:not(:disabled) {
+.button--ghost:hover:not(:disabled, .is-unavailable),
+.button--link:hover:not(:disabled, .is-unavailable) {
   background: var(--st-hover, var(--k-panel-raised));
   color: var(--st-text, var(--k-text));
 }
@@ -116,10 +127,10 @@
    until it is pointed at. A bare `button button--link` (markup that does not
    go through the component) gets the same look. */
 .button--link,
-.button--link:hover:not(:disabled) {
+.button--link:hover:not(:disabled, .is-unavailable) {
   color: var(--st-link, var(--k-action));
 }
-.button--link:hover:not(:disabled) {
+.button--link:hover:not(:disabled, .is-unavailable) {
   background: transparent;
   text-decoration: underline;
 }

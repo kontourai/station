@@ -126,6 +126,12 @@ async function host(
    * nothing, whatever is confirmed.
    */
   const started = async () => {
+    // A choice this home already had was made the day before: only the days
+    // after an answer are reported.
+    const now = Date.now();
+    vi.setSystemTime(now - 86_400_000);
+    await service.refreshLiteConfirmations();
+    vi.setSystemTime(now);
     await service.stationStarted();
     await service.track('client_connected', {
       surface: 'web',
@@ -133,9 +139,12 @@ async function host(
       version: 'custom',
     });
   };
-  /** Count one day, then ask the host to send it the next morning (day 0 is Nov 20). */
+  /**
+   * Count the day after the choice, then ask the host to send it the next
+   * morning (day 0 is a choice made on Nov 20).
+   */
   const sendYesterday = async (day = 0) => {
-    const base = Date.UTC(2026, 10, 20 + day, 10);
+    const base = Date.UTC(2026, 10, 21 + day, 10);
     vi.setSystemTime(new Date(base));
     await started();
     vi.setSystemTime(new Date(base + 86_400_000));

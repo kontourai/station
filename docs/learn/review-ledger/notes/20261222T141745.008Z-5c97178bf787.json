@@ -1,0 +1,19 @@
+{
+  "revision": "d6552223156f81feedf724f0115803bbbc97358c",
+
+  "notes": [
+    {"path":"README.md","note":"Re-read against the changed inputs: plugins.md now says a row the server is still activating (activationInFlight) or could not read counts as neither loadable nor withdrawn, matching pluginTurnOff.ts. None of its statements describes withdrawal tracking, so it remains accurate.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Re-read against the changed inputs: modules/plugins.md now says a row the server is still activating, or could not read, is not counted as withdrawn. None of its statements describes withdrawal tracking, so it remains accurate.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Re-read against the changed inputs: modules/plugins.md now says a row the server is still activating, or could not read, is not counted as withdrawn. This document's own edit is that change, checked against the code.","inputs":["docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Re-read against the changed inputs: plugins.md now says a row the server is still activating (activationInFlight) or could not read counts as neither loadable nor withdrawn, matching pluginTurnOff.ts. None of its statements describes withdrawal tracking, so it remains accurate.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Re-read against the changed inputs: plugins.md now says a row the server is still activating (activationInFlight) or could not read counts as neither loadable nor withdrawn, matching pluginTurnOff.ts. None of its statements describes withdrawal tracking, so it remains accurate.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Re-read against the changed inputs: plugins.md now says a row the server is still activating (activationInFlight) or could not read counts as neither loadable nor withdrawn, matching pluginTurnOff.ts. This document's own edit is that change, checked against the code.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Re-read against the changed inputs: plugins.md now says a row the server is still activating (activationInFlight) or could not read counts as neither loadable nor withdrawn, matching pluginTurnOff.ts. None of its statements describes withdrawal tracking, so it remains accurate.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

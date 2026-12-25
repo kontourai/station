@@ -53,6 +53,21 @@ export function jobsFromPages(pages) {
   return jobs;
 }
 
+/**
+ * True for the shape GitHub leaves when it never gave a job a runner:
+ * concluded `cancelled`, no runner assigned and no step executed. A cancelled
+ * run leaves the same shape on jobs that were still waiting, so callers must
+ * also know that the run itself was not cancelled.
+ */
+export function neverStarted(job) {
+  if (job.conclusion !== 'cancelled') return false;
+  if (!Array.isArray(job.steps)) fail(`job ${job.name} has no steps array`);
+  const runnerAssigned =
+    (job.runner_id !== 0 && job.runner_id !== null) ||
+    (typeof job.runner_name === 'string' && job.runner_name !== '');
+  return !runnerAssigned && job.steps.length === 0;
+}
+
 /** True when `name` is the verifier job's name, alone or under its caller's prefix. */
 function isFirstAttempt(name) {
   if (typeof name !== 'string') return false;
@@ -88,12 +103,7 @@ export function decideRunnerLoss({ jobs, firstResult }) {
       runnerLost: false,
       reason: `the first verifier attempt concluded ${job.conclusion}`,
     };
-  if (!Array.isArray(job.steps))
-    fail('the first verifier attempt has no steps array');
-  const runnerAssigned =
-    (job.runner_id !== 0 && job.runner_id !== null) ||
-    (typeof job.runner_name === 'string' && job.runner_name !== '');
-  if (runnerAssigned || job.steps.length > 0)
+  if (!neverStarted(job))
     return {
       runnerLost: false,
       reason: `the first verifier attempt ran on runner ${JSON.stringify(job.runner_name)} with ${job.steps.length} step(s) before it was cancelled`,

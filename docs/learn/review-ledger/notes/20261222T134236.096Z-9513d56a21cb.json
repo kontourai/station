@@ -1,0 +1,29 @@
+{
+  "revision": "0a4bdab5ee583a2dae9ee9f2d518ec78b6e95eee",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock now hands the session card its Station tools as one JSON key and an open-path callback; the card derives the engine label and Agent link. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -367,7 +367,10 @@ export class ProjectMembershipService {
     });
   }
 
-  /** Re-authorize a delayed response or stream item, without retaining a lease. */
+  /**
+   * Re-authorize a delayed response or stream item, without retaining a lease.
+   * Throws when access could not be checked, which is not a refusal.
+   */
   async currentActionAdmission(
     scope: ProjectMembershipScope,
     action: ProjectMemberAction,
@@ -386,7 +389,11 @@ export class ProjectMembershipService {
       );
       return true;
     } catch (error) {
-      if (error instanceof ProjectMembershipRefusal) return false;
+      if (
+        error instanceof ProjectMembershipRefusal &&
+        error.code !== 'unavailable'
+      )
+        return false;
       throw error;
     }
   }

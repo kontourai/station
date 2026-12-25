@@ -419,7 +419,9 @@ second and resynchronizes rather than catching up. Improving relay throughput is
   renderer process: typically hundreds of megabytes of memory, plus CPU for
   page scripts. That cost continues while nobody watches, because D6 allows
   unwatched driving. Suspending the screencast at zero viewers removes only
-  the capture and encoding cost. Session count needs a bound, and so does
+  the capture and encoding cost. A page nobody watches or drives is left to
+  Chromium after a minute, which pauses its drawing while another tab is in
+  front. Session count needs a bound, and so does
   idle-session teardown. Both are host-core design items.
 - **Lifetime and orphan cleanup ride the owned-child registry.** Its startup
   sweep reaps a browser whose owning Station died without cleanup. Its

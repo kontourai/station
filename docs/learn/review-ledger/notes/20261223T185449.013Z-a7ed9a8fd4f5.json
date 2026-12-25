@@ -1,0 +1,7 @@
+{
+  "revision": "f923e02db0eac80191e35c880e59eccc1e7a47ec",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"The workspace surfaces context gained a Commit chooser entry. Checked the map lines for Workspace Surfaces and Development environments; both still describe it.","inputs":["CONTEXT-MAP.md","docs/contexts/workspace-surfaces/CONTEXT.md"]}
+  ]
+}

@@ -27,7 +27,7 @@ import {
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { AgentOwnershipRef } from '@kontourai/station-contracts/project-reference-integrity';
 import { isWorkspacePaneAppScreen } from '@kontourai/station-contracts/workspace-pane';
-import { type Context, Hono } from 'hono';
+import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod/v3';
 import {
   FileStorageConflictError,
@@ -308,11 +308,39 @@ function principalUnresolved(
   );
 }
 
+/** The refusal an agent gets on a personal app write. */
+const AGENT_PROPOSES_ONLY = {
+  success: false,
+  code: 'agent_proposes_only',
+  error:
+    'Agents cannot change your apps. Propose the change instead, and add, move or remove the app in Station.',
+} as const;
+
+const agentsProposeOnly: MiddlewareHandler = async (c, next) => {
+  if (
+    c.req.method !== 'GET' &&
+    c.req.method !== 'HEAD' &&
+    requestMayBeAnAgent(c.req.raw)
+  )
+    return c.json(AGENT_PROPOSES_ONLY, 403);
+  await next();
+};
+
 export function createPersonalLayoutRoutes(
   store: OwnedLayoutStore,
   deps: PersonalLayoutRouteDeps,
 ): Hono {
   const app = new Hono();
+  // Authority model E-10, S3 SQ-1: an agent proposes changes to a person's
+  // own apps and never writes them. Every write in the `/layouts` family
+  // (add, add from a plugin, reorder, update, clone, promote, remove) refuses
+  // a request that may be an agent's, including Station's internal token,
+  // which is never the operator here. Registered first, so nothing is read
+  // or validated for a refused caller. Board saves and dismissals under
+  // `/boards` keep their own refusals; proposing a Board stays open to
+  // agents.
+  app.use('/layouts/*', agentsProposeOnly);
+  app.use('/layouts', agentsProposeOnly);
   const service = new PersonalLayoutService(store, {
     now: deps.now,
     newId: deps.newId ?? randomUUID,

@@ -1,0 +1,37 @@
+{
+  "revision": "3ebc7530bb3a84837c8c9c0128406452a4c5b92a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/architecture/module-map.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/architecture/modules/plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/guides/agent-configuration.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/guides/connections.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/guides/plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/reference/agent-plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/reference/api.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The inventory test only gained skill-changed as a reviewed request refusal; the failure kinds this page cites it for are unchanged.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema. The inventory test only gained skill-changed as a reviewed request refusal; the failure kinds this page cites it for are unchanged.","inputs":["docs/reference/sdk.md","scripts/__tests__/provider-failure-inventory.test.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/reference/skill-experiences.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["docs/reference/station-docs.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a null check moved into a local variable; how a skill saved elsewhere is handled, as described here, is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"Only a null check moved into a local variable; how a skill saved elsewhere is handled, as described here, is unchanged.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"getSkillTool now writes its two fields (name, resource) out instead of reading them from the library schema; name, description, fields and results of activate_skill are the same, and this page does not describe the schema.","inputs":["examples/self-configuring-agent/README.md","src-server/services/agents/skill-service.ts"]}
+  ]
+}

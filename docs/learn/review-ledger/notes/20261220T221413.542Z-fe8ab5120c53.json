@@ -1,0 +1,7 @@
+{
+  "revision": "12eb04d855931e2876f0bcd2cb811faa3621c45b",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"projects.ts change only maps Library delete refusals to 409/503; this page's claim (Project routes own application and current request authority) is unchanged.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

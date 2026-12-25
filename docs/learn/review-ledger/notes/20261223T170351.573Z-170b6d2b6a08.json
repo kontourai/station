@@ -1,0 +1,91 @@
+{
+  "revision": "cdb80376791a155d3cd59c7dcb14eecbf58880cf",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched; stationFailure.ts gains fixed copy for a full disk; other translations are unchanged.","inputs":["docs/architecture/module-map.md","src-server/runtime/bootstrap/runtime-http.ts","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Added how a failed lock release recovers: the owner remembers the random token, takes the file back on its next acquisition, and retries in the background. Checked against lifecycle-events.ts and its release tests; the publication and sweep paragraphs are unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/shared/src/lifecycle-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. redaction.ts keeps the operating system error code beside the sanitized message; what is removed is unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. stationFailure.ts gains fixed copy for a full disk; other translations are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. redaction.ts keeps the operating system error code beside the sanitized message; what is removed is unchanged.","inputs":["docs/design/cli-triage.md","packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/design/connection-broker.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Read the cross-process lock section: the primitive, temp and link publish, stale-guard reclaim and live-owner check are as described. A failed release is now retried by its owner, which the section does not contradict.","inputs":["docs/design/instance-registry.md","packages/shared/src/lifecycle-events.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/runtime/bootstrap/__tests__/runtime-http.test.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. api.md changed only its generic-failure and workflow-storage sentences.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the describeStationFailure claims: still the one entry point with raw messages kept diagnostic. It gains fixed copy for the storage_full code.","inputs":["docs/design/station-connection.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-instance-reconciler.md","note":"Read the release-failure and deadline paragraphs. They describe the reconciler's own outcomes; the shared lock's release still never throws, so none of them change.","inputs":["docs/design/station-instance-reconciler.md","packages/shared/src/lifecycle-events.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. api.md changed only its generic-failure and workflow-storage sentences.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. redaction.ts keeps the operating system error code beside the sanitized message; what is removed is unchanged.","inputs":["docs/guides/desktop-build.md","packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/distribution-profiles.md","src-server/runtime/bootstrap/__tests__/runtime-http.test.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. api.md changed only its generic-failure and workflow-storage sentences.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/runtime-http.ts","tests/connection-lost-access-request.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/responsive-ui.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the process-test guidance; the resource manifest gains one file whose tests start real child processes. No lane or limit changes.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/theming.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the failure guidance: an internal diagnostic and a bounded public failure. The log now keeps the system error code and the public answer names only a full disk.","inputs":["docs/patterns/backend.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/patterns/frontend.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Error Handling and the workflow storage paragraph now name the 507 storage_full answer for a full disk or used-up quota. Checked against runtime-http.ts; handlers that catch their own errors keep the statuses documented for them.","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/reference/connect.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. the shipped topics were regenerated from the reviewed docs.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. runtime-http.ts now answers 507 storage_full when the cause of an unexpected failure is a full disk or used-up quota; routing, authentication, CORS and headers are untouched.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. stationFailure.ts gains fixed copy for a full disk; other translations are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"scripts/AGENTS.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. the resource manifest gains one process test file.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. the resource manifest gains one process test file.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Searched the page for unexpected-failure, disk-space, lock-release and error-translation claims and found none this change affects. stationFailure.ts gains fixed copy for a full disk; other translations are unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/utils/stationFailure.ts"]}
+  ]
+}

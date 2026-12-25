@@ -2986,6 +2986,7 @@ export interface PairingScopeCredentialResolver {
   /** The paired device (or personal token) a credential identifies, if any. */
   identifyDevice(credential: string):
     | {
+        kind?: string;
         principalBinding?: { readonly kind?: string } | object;
         credentialKind?: string;
       }
@@ -3001,12 +3002,16 @@ export interface PairingScopeCredentialResolver {
  * session runs outside the HTTP gates (no account check, Project membership
  * or Agent audience), so admitting either would bypass them. The terminal
  * socket ticket mint applies the same refusal on every check (#3994).
+ *
+ * Another Station's connection opens none either, for the same reason: what it
+ * may call is a list of HTTP routes, so a socket stays closed to it by default.
  */
 export function refusedOnWebSocket(
   device: ReturnType<PairingScopeCredentialResolver['identifyDevice']>,
 ): boolean {
   if (!device) return false;
   if (device.credentialKind === 'personal-token') return true;
+  if (device.kind === 'delegation') return true;
   const binding = device.principalBinding;
   return (
     binding !== undefined &&

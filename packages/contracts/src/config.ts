@@ -256,8 +256,8 @@ export interface AppConfig {
   /**
    * #3386: whether Activity follows Claude Code and Codex conversations found
    * on this machine whose folder belongs to no project (listed under No
-   * project). **Default on** — `false` stops following them; conversations
-   * already read stay in Activity. Conversations inside a project are
+   * project). **Default off**, also when absent; turning it off stops
+   * following them, and conversations already read stay in Activity. Conversations inside a project are
    * followed either way, and a hosted Station never follows these.
    * Read every poll by `AttachedSessionFollowService`.
    */
@@ -940,3 +940,8 @@ function validFallbackConnectionId(id: unknown): id is string {
     typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/u.test(id)
   );
 }
+
+/** A settings save refused because the stored file was edited meanwhile. */
+export const SETTINGS_FILE_CHANGED_CODE = 'settings_file_changed';
+export const SETTINGS_FILE_CHANGED_MESSAGE =
+  'The settings file changed while Station was saving, so this change was not saved. Try again.';

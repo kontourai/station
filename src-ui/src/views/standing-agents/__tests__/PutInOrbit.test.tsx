@@ -258,22 +258,15 @@ test('a weekly schedule names the cost, starts the chat and saves a paused routi
       'Starting the home chat can use model credits. The schedule stays paused.',
     ),
   ).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Time on this device'), {
-    target: { value: '' },
-  });
-  expect(
-    (
-      screen.getByRole('button', {
-        name: 'Start chat and save paused',
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
-  fireEvent.submit(screen.getByRole('form', { name: 'Review setup' }));
-  expect(host.writes()).toHaveLength(0);
+  const time = screen.getByLabelText<HTMLInputElement>('Time on this device');
+  // Emptied or not a time: the field goes back to the last good one.
+  const before = time.value;
+  fireEvent.change(time, { target: { value: '' } });
+  fireEvent.blur(time);
+  expect(time.value).toBe(before);
   fireEvent.change(screen.getByLabelText('Day'), { target: { value: '3' } });
-  fireEvent.change(screen.getByLabelText('Time on this device'), {
-    target: { value: '14:30' },
-  });
+  fireEvent.change(time, { target: { value: '14:30' } });
+  fireEvent.blur(time);
   fireEvent.click(
     screen.getByRole('button', { name: 'Start chat and save paused' }),
   );

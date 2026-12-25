@@ -111,6 +111,135 @@ describe('ConversationHistoryReadService', () => {
     }
   });
 
+  /** What every streamed event does: touch the session row, then append. */
+  function streamEvent(threadId: string, index: number) {
+    const createdAt = new Date(
+      Date.UTC(2026, 7, 8, 13, 0, 0, index),
+    ).toISOString();
+    const session = eventStore.readSessionByThread(threadId);
+    if (!session) throw new Error('Expected a seeded session');
+    eventStore.upsertSession({ ...session, updatedAt: createdAt });
+    eventStore.appendEvent({
+      threadId,
+      provider: 'claude',
+      createdAt,
+      eventId: `${threadId}-delta-${index}`,
+      method: 'content.text-delta',
+      turnId: 't',
+      itemId: 'item',
+      delta: 'word ',
+    });
+  }
+
+  /** Run `during` after the first facts read, and stream in every worker read. */
+  function streamDuringReads(during?: () => void) {
+    const { rankHistory, historyFacts } = SessionInventoryReader.prototype;
+    let index = 0;
+    const rank = vi
+      .spyOn(SessionInventoryReader.prototype, 'rankHistory')
+      .mockImplementation(async function (
+        this: SessionInventoryReader,
+        ...args
+      ) {
+        const result = await rankHistory.apply(this, args);
+        streamEvent('stream', index++);
+        return result;
+      });
+    const facts = vi
+      .spyOn(SessionInventoryReader.prototype, 'historyFacts')
+      .mockImplementation(async function (
+        this: SessionInventoryReader,
+        ...args
+      ) {
+        const result = await historyFacts.apply(this, args);
+        streamEvent('stream', index++);
+        if (facts.mock.calls.length === 1) during?.();
+        return result;
+      });
+    return {
+      rank,
+      restore() {
+        rank.mockRestore();
+        facts.mockRestore();
+      },
+    };
+  }
+
+  test('#6915: a session that streams through every read does not restart the page', async () => {
+    seed('stream');
+    seed('quiet');
+    const reads = streamDuringReads();
+    try {
+      const reader = new ConversationHistoryReadService(
+        readServiceOptions(eventStore),
+      );
+      const page = await reader.list({ authority, limit: 10 });
+      expect(page.items.map((item) => item.id).sort()).toEqual([
+        'quiet',
+        'stream',
+      ]);
+      expect(reads.rank).toHaveBeenCalledOnce();
+    } finally {
+      reads.restore();
+    }
+  });
+
+  test.each([
+    [
+      'added',
+      () => {
+        seed('added');
+      },
+      ['added', 'quiet', 'stream'],
+    ],
+    [
+      'moved to another owner',
+      (peer: DatabaseSync) => {
+        peer.exec(
+          "UPDATE orchestration_conversation_history SET owner_user_id='someone-else' WHERE thread_id='quiet'",
+        );
+      },
+      ['stream'],
+    ],
+    [
+      'removed',
+      (peer: DatabaseSync) => {
+        peer.exec(
+          "DELETE FROM orchestration_conversation_history WHERE thread_id='quiet'",
+        );
+      },
+      ['stream'],
+    ],
+    [
+      'changed in status',
+      (peer: DatabaseSync) => {
+        peer.exec(
+          "UPDATE provider_session_state SET status='closed' WHERE thread_id='quiet'",
+        );
+      },
+      ['quiet', 'stream'],
+    ],
+  ] as const)(
+    '#6915: a session %s during a streamed read restarts the page once',
+    async (_kind, change, expected) => {
+      seed('stream');
+      seed('quiet');
+      const peer = new DatabaseSync(join(directory, 'orchestration.sqlite'));
+      const reads = streamDuringReads(() => change(peer));
+      try {
+        const reader = new ConversationHistoryReadService(
+          readServiceOptions(eventStore),
+        );
+        const page = await reader.list({ authority, limit: 10 });
+        expect(page.items.map((item) => item.id).sort()).toEqual(expected);
+        expect(reads.rank).toHaveBeenCalledTimes(2);
+      } finally {
+        reads.restore();
+        peer.close();
+      }
+    },
+  );
+
   test('rechecks visibility after the worker read and at delivery', async () => {
     for (const id of ['first', 'second', 'hidden']) seed(id);
     const options = readServiceOptions(eventStore);

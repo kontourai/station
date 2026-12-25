@@ -45,6 +45,7 @@ import {
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
+import { useWritingOn } from '../components/room/useWritingOn';
 import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
@@ -272,15 +273,6 @@ export function ProjectTaskRoomConversation({
   const references = useTaskTurnReferencesQuery(taskId);
   const [uncertain, setUncertain] = useState(false);
   const keep = useCreateTaskReferenceMutation();
-  const { DiscardModal, guard } = useUnsavedGuard(
-    !!reply || replyAttachments.files.length > 0,
-    () => {
-      if (followupPending.current) return false;
-      setReply('');
-      replyAttachments.clear();
-      return true;
-    },
-  );
   const running =
     shared?.live?.participants.filter(
       (participant) =>
@@ -368,12 +360,14 @@ export function ProjectTaskRoomConversation({
     },
     onSuccess: (result) => {
       if (result.taskRoomReplyDelivery === 'unpublished') {
+        writing.ended('not-sent');
         setUncertain(true);
         setNotice(
           "Not delivered to room · The agent received your reply, but it couldn't be posted here. Check the full run before resending.",
         );
         return;
       }
+      writing.ended('sent');
       setReply('');
       replyAttachments.clear();
       replyOperation.current = undefined;
@@ -388,6 +382,7 @@ export function ProjectTaskRoomConversation({
         code === 'task_room_context_unavailable' ||
         code === 'task_room_reply_refused' ||
         code === 'receiver_execution_authority_changed';
+      writing.ended('not-sent');
       setUncertain(!notSent);
       setNotice(
         `Not delivered · ${describeStationFailure(error).body}${notSent ? '' : ' Check the full run before resending.'}`,
@@ -396,6 +391,33 @@ export function ProjectTaskRoomConversation({
   });
   const followupPending = useRef(followup.isPending);
   followupPending.current = followup.isPending;
+  const canReply =
+    writable &&
+    (!!reply.trim() || replyAttachments.files.length > 0) &&
+    !replyAttachments.busy &&
+    !followup.isPending &&
+    !uncertain;
+  const writing = useWritingOn({
+    sending: followup.isPending,
+    // An unclear reply stays in the box, read-only, and what follows joins it.
+    held: false,
+    draft: reply,
+    fill: (text) => setReply(text),
+    send: () => {
+      if (canReply) followup.mutate();
+      return canReply;
+    },
+  });
+  const { DiscardModal, guard } = useUnsavedGuard(
+    !!reply || !!writing.since || replyAttachments.files.length > 0,
+    () => {
+      if (followupPending.current) return false;
+      setReply('');
+      writing.clear();
+      replyAttachments.clear();
+      return true;
+    },
+  );
   const stopCapability =
     writable && scope?.isCurrent()
       ? { state: 'allowed' as const }
@@ -794,12 +816,6 @@ export function ProjectTaskRoomConversation({
     });
   };
   const canCompose = writable && !!projectSlug && !!taskCreatedAt;
-  const canReply =
-    writable &&
-    (!!reply.trim() || replyAttachments.files.length > 0) &&
-    !replyAttachments.busy &&
-    !followup.isPending &&
-    !uncertain;
   return (
     <section
       className={`project-task-room-conversation${thread ? ' task-room-conversation--thread-open' : ''}`}
@@ -836,17 +852,26 @@ export function ProjectTaskRoomConversation({
                 className="task-room-thread-composer"
                 label="Reply to this agent"
                 placeholder="Reply in thread…"
-                value={reply}
+                value={followup.isPending ? writing.next : reply}
                 onValueChange={(value) => {
+                  if (followup.isPending) {
+                    writing.setNext(value);
+                    return;
+                  }
                   setReply(value);
                   setNotice('');
                   replyOperation.current = undefined;
                 }}
-                onSend={() => followup.mutate()}
-                canSend={canReply}
+                onSend={() =>
+                  followup.isPending
+                    ? writing.putInLine(undefined)
+                    : followup.mutate()
+                }
+                canSend={followup.isPending ? !!writing.next.trim() : canReply}
+                queuesWhilePending={!!writing.next.trim()}
                 pending={followup.isPending}
                 sendLabel="Send reply"
-                readOnly={!writable || followup.isPending || uncertain}
+                readOnly={!writable || uncertain}
                 attachments={{
                   port: replyAttachments,
                   locked: !writable || followup.isPending || uncertain,
@@ -860,7 +885,7 @@ export function ProjectTaskRoomConversation({
                       disabled={followup.isPending || uncertain}
                       onChange={(event) => setAttachBrief(event.target.checked)}
                     />
-                    Brief attached
+                    Include brief
                   </label>
                 }
                 below={

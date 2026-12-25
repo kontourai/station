@@ -1,0 +1,151 @@
+{
+  "revision": "e714565290ca98ca18503b8441d2bc7a14751999",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Rechecked the busy-action text against ActionControl, Button and the browser test after review: a held key is refused, an ended message clears, and Button takes outcome.","inputs":["docs/reference/sdk.md","packages/sdk/src/components/ActionControl.tsx","packages/sdk/src/components/Button.tsx","src-ui/src/__tests__/action-control-focus.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Corrected the claim that a primary button drops focus while its write is pending. The panel fallback still covers native disabled and removed controls.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"A pending primary button is unavailable rather than natively disabled while focused. ConfirmModal usage and props are unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/components/modals/ConfirmModal.tsx","src-ui/src/index.css"]},
+
+    {"path":"packages/sdk/README.md","note":"Corrected the loading description: the button refuses presses and keeps focus until the person leaves it.","inputs":["packages/sdk/README.md","packages/sdk/src/components/Button.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched each citing document for busy or disabled button claims. The export list and tutorial are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Searched each citing document for busy or disabled button claims. The export list and tutorial are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The hygiene guide names the control as owner of standard actions, which still holds.","inputs":["packages/sdk/src/components/ActionControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The hygiene guide names the control as owner of standard actions, which still holds.","inputs":["packages/sdk/src/components/ActionControl.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Searched each citing document for disabled and busy claims. The only change stops the generic hover fill on a busy control that kept focus; resting pixels are the same.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The unavailable Start look now also covers a Start that kept focus. The composer guide's claim that it looks disabled still holds.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The unavailable Start look now also covers a Start that kept focus. The composer guide's claim that it looks disabled still holds.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The unavailable Start look now also covers a Start that kept focus. The composer guide's claim that it looks disabled still holds.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

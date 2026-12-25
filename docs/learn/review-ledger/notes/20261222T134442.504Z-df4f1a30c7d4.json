@@ -1,0 +1,29 @@
+{
+  "revision": "81b38f7800003a3bd95c0f68ec729038f2b7cc73",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock hands the session card its Station tools as one JSON key and an open-path callback; the only further change is the position of a type-only import. No documented behavior, route, shortcut, placement or API changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

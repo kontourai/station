@@ -1,6 +1,6 @@
 import type { CodingFileEntry } from '@kontourai/station-sdk';
 import { describe, expect, test } from 'vitest';
-import { filterTree } from '../fileTreeFilter';
+import { listedMatches, treeOfMatches } from '../fileTreeFilter';
 
 const tree: CodingFileEntry[] = [
   {
@@ -26,42 +26,38 @@ const tree: CodingFileEntry[] = [
   { name: 'README.md', path: 'README.md', type: 'file' },
 ];
 
-describe('filterTree', () => {
-  test('empty query returns the tree unchanged and no forced expansion', () => {
-    const result = filterTree(tree, '');
-    expect(result.tree).toBe(tree);
-    expect(result.expanded.size).toBe(0);
+describe('listedMatches', () => {
+  test('finds by name at any depth, in any case, folders included', () => {
+    const paths = (query: string) =>
+      listedMatches(tree, query).map(({ path }) => path);
+    expect(paths('button')).toEqual(['src/components/Button.tsx']);
+    expect(paths('README')).toEqual(['README.md']);
+    expect(paths('components')).toEqual(['src/components']);
+    expect(paths('src/app')).toEqual(['src/app.ts']);
+    expect(paths('zzz-nope')).toEqual([]);
+  });
+});
+
+describe('treeOfMatches', () => {
+  test('puts each found file under its folders, and leaves a found folder to be read', () => {
+    const { tree: out, expanded } = treeOfMatches([
+      { name: 'tides.ts', path: 'src/api/tides.ts', type: 'file' },
+      { name: 'tide-tables', path: 'data/tide-tables', type: 'directory' },
+      { name: 'src', path: 'src', type: 'directory' },
+      { name: 'tide.md', path: 'tide.md', type: 'file' },
+    ]);
+    expect(out.map(({ path }) => path)).toEqual(['data', 'src', 'tide.md']);
+    expect(out[0].children).toMatchObject([
+      { path: 'data/tide-tables', contents: 'not-loaded' },
+    ]);
+    // Found itself, but it shows the match inside it.
+    expect(out[1]).not.toHaveProperty('contents');
+    expect(out[1].children?.[0].children?.[0].path).toBe('src/api/tides.ts');
+    expect(expanded).toEqual(new Set(['data', 'src', 'src/api']));
   });
 
-  test('matches a file by name and keeps its ancestor directories', () => {
-    const { tree: out, expanded } = filterTree(tree, 'button');
-    // Only the src → components → Button.tsx chain survives.
-    expect(out).toHaveLength(1);
-    expect(out[0].path).toBe('src');
-    expect(out[0].children).toHaveLength(1);
-    expect(out[0].children?.[0].path).toBe('src/components');
-    expect(out[0].children?.[0].children?.[0].path).toBe(
-      'src/components/Button.tsx',
-    );
-    // Ancestors are flagged for expansion.
-    expect(expanded.has('src')).toBe(true);
-    expect(expanded.has('src/components')).toBe(true);
-  });
-
-  test('a directory that matches by name is kept (with its pruned subtree)', () => {
-    const { tree: out, expanded } = filterTree(tree, 'components');
-    expect(out[0].children?.some((c) => c.path === 'src/components')).toBe(
-      true,
-    );
-    expect(expanded.has('src/components')).toBe(true);
-  });
-
-  test('is case-insensitive', () => {
-    expect(filterTree(tree, 'README').tree).toHaveLength(1);
-    expect(filterTree(tree, 'readme').tree[0].path).toBe('README.md');
-  });
-
-  test('non-matching query yields an empty tree', () => {
-    expect(filterTree(tree, 'zzz-nope').tree).toHaveLength(0);
+  test('a match both listed and found by the search stands once', () => {
+    const env = { name: '.env', path: '.env', type: 'file' as const };
+    expect(treeOfMatches([env, { ...env }]).tree).toEqual([env]);
   });
 });

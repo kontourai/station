@@ -67,7 +67,7 @@
   gap: var(--k-space-1);
 }
 
-.fieldwork-review label span {
+.fieldwork-review__label span {
   color: var(--k-text-faint);
 }
 
@@ -91,7 +91,12 @@
   padding: var(--k-space-2) var(--k-space-3);
 }
 
+/* Station's own hover rule would otherwise repaint the brand button and leave
+   its label unreadable. */
 .fieldwork-review button:hover:not(:disabled) {
+  background: var(--k-brand);
+  border-color: var(--k-brand);
+  color: var(--k-brand-contrast);
   filter: brightness(1.08);
 }
 
@@ -118,21 +123,48 @@
   padding: var(--k-space-1) var(--k-space-2);
 }
 
-.fieldwork-review__notice,
-.fieldwork-review__error {
+/* The box is there before the message, so an outcome changes only its look. */
+.fieldwork-review__card .fieldwork-review__message {
+  border: 1px solid transparent;
   border-radius: var(--k-radius-sm);
-  margin: 0;
-  padding: var(--k-space-2) var(--k-space-3);
+  box-sizing: border-box;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: 1.4;
+  margin: var(--k-space-2) 0 0;
+  min-height: calc(1.4em + 2 * var(--k-space-1) + 2px);
+  padding: var(--k-space-1) 0;
 }
 
-.fieldwork-review__notice {
+.fieldwork-review__card .fieldwork-review__message:not([data-tone="plain"]) {
+  color: var(--k-text);
+  padding-inline: var(--k-space-2);
+}
+
+.fieldwork-review__message b {
+  margin-inline-end: var(--k-space-1);
+}
+
+.fieldwork-review__message[data-tone="done"] {
   background: var(--k-positive-soft);
-  border: 1px solid var(--k-positive);
+  border-color: var(--k-positive);
 }
 
-.fieldwork-review__error {
+.fieldwork-review__message[data-tone="failed"] {
   background: var(--k-negative-soft);
-  border: 1px solid var(--k-negative);
+  border-color: var(--k-negative);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fieldwork-review__message:not([data-tone="plain"]) > span {
+    animation: fieldwork-review-message 160ms ease-out;
+  }
+}
+
+@keyframes fieldwork-review-message {
+  from {
+    opacity: 0;
+  }
 }
 
 .fieldwork-review__workspace {
@@ -170,8 +202,7 @@
   border-color: var(--k-brand) !important;
 }
 
-.fieldwork-review__run small,
-.fieldwork-review__muted {
+.fieldwork-review__run small {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -225,10 +256,52 @@
     min-height: 28rem;
   }
 
+  /* A longer outcome wraps on a phone, so two lines are kept for it. */
+  .fieldwork-review:not([data-reviewing])
+    :is(.fieldwork-review__launch, .fieldwork-review__review)
+    .fieldwork-review__message {
+    align-content: center;
+    min-height: calc(2.8em + 2 * var(--k-space-1) + 2px);
+  }
+
   .fieldwork-review__actions {
     align-items: stretch;
     flex-wrap: wrap;
     width: 100%;
+  }
+
+  /* An open review takes the screen: it scrolls by itself, and a short scrolling
+     box under a form and a list left it a third of the page. Closing it brings
+     the rest back. */
+  .fieldwork-review[data-reviewing] {
+    padding: var(--k-space-2);
+  }
+
+  .fieldwork-review[data-reviewing]
+    :is(
+      .fieldwork-review__intro,
+      .fieldwork-review__launch,
+      .fieldwork-review__runs
+    ) {
+    display: none;
+  }
+
+  .fieldwork-review[data-reviewing] .fieldwork-review__review {
+    background: none;
+    border: 0;
+    grid-template-rows: auto auto;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .fieldwork-review[data-reviewing] #fieldwork-review-title {
+    scroll-margin-top: var(--k-space-2);
+  }
+
+  /* The page has no height of its own to fill. 17rem is what stays around the
+     frame: Station's bars, this card's title and its buttons. */
+  .fieldwork-review[data-reviewing] .fieldwork-review__frame {
+    height: max(20rem, calc(100dvh - 17rem));
   }
 }
 

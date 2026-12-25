@@ -4,6 +4,7 @@ import type { EngineId } from './agent-identity.js';
 export type { EngineId } from './agent-identity.js';
 
 import type { ChatAttachmentInput } from './chat-attachment.js';
+import type { ChatStationToolsReceipt } from './chat-station-tools.js';
 import {
   type ConfinementPlan,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
@@ -1397,6 +1398,10 @@ export const CLIENT_TURN_INPUT_UNSUPPORTED_CODE =
  * retry — the user has to remove the attachments or pick another engine.
  */
 export const ATTACHMENT_INPUT_UNSUPPORTED_CODE = 'attachment_input_unsupported';
+/** A file wasn't added: the computer Station runs on is almost full. */
+export const ATTACHMENT_DISK_LOW_CODE = 'attachment_disk_low';
+/** A file wasn't added: this Station has a limit for files, and it is reached. */
+export const ATTACHMENT_LIMIT_REACHED_CODE = 'attachment_limit_reached';
 
 /**
  * #3290: a start or send refused because Station cannot apply its approval
@@ -1645,6 +1650,13 @@ export interface SessionCapabilityDeliveryMetadata {
   systemPrompt?: CapabilityDeliveryChannelReport;
   /** Receipt for Station-owned orchestration instructions (see `StationInstructionsReceipt`). */
   stationInstructions?: StationInstructionsReceipt;
+  /**
+   * #6067: the Station tools the resolver handed this start, or the one
+   * reason it handed none. Recorded only while the Station-wide switch is on,
+   * or for a conversation whose start recorded Station tools; otherwise
+   * absent, so a start with the switch off carries what it did before.
+   */
+  stationTools?: ChatStationToolsReceipt;
   /** Server-owned statement of the pre-tool seam actually reached by this session. */
   toolPolicy?: {
     coverage: 'partial';

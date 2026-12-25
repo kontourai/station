@@ -10,16 +10,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
-import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
-import {
-  ActionOverflowMenu,
-  type OverflowAction,
-  type OverflowMenuHandle,
-} from '../ActionOverflowMenu';
+import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
@@ -143,7 +138,9 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   }, [slots, fullscreen, isMobile]);
 
   const docked = !fullscreen && !isMobile;
-  const canMaximize = (docked || isMobile) && chrome.canMaximize;
+  // A full-screen placement (a layout's centre, the Chats page) is not a
+  // dock: there is nothing to size, on a phone as on a computer.
+  const canMaximize = !fullscreen && chrome.canMaximize;
   const compactChanges = !isMobile && width <= 560;
   const changeLabel = changes
     ? `${changes.count} ${changes.count === 1 ? 'file' : 'files'}`
@@ -212,21 +209,14 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const coarse = useCoarsePointer();
   const { isMobile, chrome, inbox } = props;
-  // The title opens the bar's More menu on a right-click. Mouse only: a hold
-  // on this bar is the dock's own drag, and a phone's header has no menu
-  // gesture.
-  const menu = useRef<OverflowMenuHandle>(null);
-  const gesture = useContextMenuGesture({
-    enabled: !isMobile,
-    touchHold: false,
-    onOpen: (_title, point) => menu.current?.open(point) ?? false,
-  });
+  // A phone host's own leading control (the Coding view's tool picker), as
+  // the dock's mobile header draws it: the same place on every chat screen.
+  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   // A subagent on screen covers this chat. The bar names it as the parent's
   // child, with the way back, and drops the parent's own status and changes:
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
-  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const childTrail = isMobile ? null : trail;
   const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
@@ -272,7 +262,6 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         presentation={isMobile ? 'sheet' : 'menu'}
         sheetTitle={title}
         showIndicators
-        handleRef={menu}
         triggerRef={details?.trigger}
         triggerClassName="chat-workspace-header__more"
       />
@@ -370,7 +359,6 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       <div
         className="chat-workspace-header__title-zone"
         ref={props.paletteAnchor}
-        {...(isMobile ? {} : gesture)}
       >
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>

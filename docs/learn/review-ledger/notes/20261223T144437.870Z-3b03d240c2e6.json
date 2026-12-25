@@ -1,0 +1,93 @@
+{
+  "revision": "b21e29c4fa67d8d9a4b6175168323657e466d520",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Read the edited App Configuration paragraph against the route and its test: status, code, persisted flag and safe-to-resend are correct.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","src-server/domain/config-loader.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings saves now also compare the stored bytes before writing, and the refusal sentence comes from the shared contract. The pages describe which settings exist, where they are stored and their defaults; none of that changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Recording an import now retries up to three times on top of an outside edit, then answers temporarily unavailable. The pages' account of who owns setup import and what it imports still holds.","inputs":["src-server/services/setup/existing-agent-setup-import.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Recording an import now retries up to three times on top of an outside edit, then answers temporarily unavailable. The pages' account of who owns setup import and what it imports still holds.","inputs":["src-server/services/setup/existing-agent-setup-import.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The receipt store now compares its bytes before replacing the file. The module map's ownership entry is unchanged.","inputs":["src-server/services/setup/setup-import-receipt-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds fixed copy for a settings save refused after an outside edit. Checked against the rules that raw messages are never shown and that delivery comes only from a verified answer: both still hold, and this file is still the single failure translator.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds fixed copy for a settings save refused after an outside edit. Checked against the rules that raw messages are never shown and that delivery comes only from a verified answer: both still hold, and this file is still the single failure translator.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Adds fixed copy for a settings save refused after an outside edit. Checked against the rules that raw messages are never shown and that delivery comes only from a verified answer: both still hold, and this file is still the single failure translator.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Adds fixed copy for a settings save refused after an outside edit. Checked against the rules that raw messages are never shown and that delivery comes only from a verified answer: both still hold, and this file is still the single failure translator.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Adds fixed copy for a settings save refused after an outside edit. Checked against the rules that raw messages are never shown and that delivery comes only from a verified answer: both still hold, and this file is still the single failure translator.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Saves use the byte-aware signature; cache refreshes still use file times. The pages describe plugin, registry and settings behaviour that this does not change.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Adds a case for a same-size outside edit during an import. The plugin module's proof references are still valid.","inputs":["src-server/services/setup/__tests__/existing-agent-setup-import.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Registry saves notice same-size edits, and adding an engine retries on top of one. What the registry stores, who owns it and how Agents are defined did not change.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Registry saves notice same-size edits, and adding an engine retries on top of one. What the registry stores, who owns it and how Agents are defined did not change.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Registry saves notice same-size edits, and adding an engine retries on top of one. What the registry stores, who owns it and how Agents are defined did not change.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Registry saves notice same-size edits, and adding an engine retries on top of one. What the registry stores, who owns it and how Agents are defined did not change.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Adds one case for the refused settings save. The telemetry cases these pages rely on are untouched.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds one case for the refused settings save. The telemetry cases these pages rely on are untouched.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Adds the refusal code and sentence at the end of the file. The settings shape, its defaults and the cited line 52 are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds the refusal code and sentence at the end of the file. The settings shape, its defaults and the cited line 52 are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds the refusal code and sentence at the end of the file. The settings shape, its defaults and the cited line 52 are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Adds the refusal code and sentence at the end of the file. The settings shape, its defaults and the cited line 52 are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The settings route now answers 409 with a stable code and nothing saved when the file changed meanwhile. Access rules, telemetry controls, provenance and the preferences conflict rule described by these pages are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The only edit describes the new refused settings save. The sections these pages link to are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The only edit describes the new refused settings save. The sections these pages link to are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The only edit describes the new refused settings save. The sections these pages link to are unchanged.","inputs":["docs/reference/api.md"]}
+  ]
+}

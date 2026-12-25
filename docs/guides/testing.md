@@ -1808,7 +1808,9 @@ durability suite is here because torn-tail repair truncates through a
 non-append descriptor, which Windows requires. The probe test is the one test
 of that PowerShell probe that does not fake it (skipped off Windows). It also
 compiles the archive's process-birth helper and proves the helper prints the
-probe's birth (#2805). The registry suite kills a real owner and proves the
+probe's birth (#2805). The PowerShell module suite starts Station's permission
+program with the module path PowerShell 7 leaves and with broken modules, and
+checks that a real failure is still refused. The registry suite kills a real owner and proves the
 startup sweep reaps its orphaned engine and grandchild (#3873). The
 supervisor's terminal workload tests run there too: the workload host with
 real ConPTY shells, and a journey whose shell keeps its pid and journal across
@@ -1817,7 +1819,8 @@ suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
 built on POSIX job control POSIX-only; the history file privacy suite, which
-reads the permissions Windows reports; and the agent-run and script-runner
+reads the permissions Windows reports; the saved history suite, which trims
+while another program holds a history file open; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
 (#3994). The floor also runs `release.yml`'s Windows Authenticode observation
@@ -1840,6 +1843,8 @@ an empty event list. An unavailable or refused log read remains an error in
 the evidence; it does not establish that no crash events occurred. The focused
 collector cases execute the generated PowerShell with a substituted event
 provider, rather than reading the machine's Application log.
+A second real process also keeps replacing the Station identity record while
+Station reads it, because Windows can refuse either side of that.
 The adapter suite also runs in the floor: its owned children cover
 concurrent native exits/resizes, paused silent-reader retirement, and vendor
 cancellation. Issue #4626 records the captured access violation, handle-table
@@ -1944,6 +1949,18 @@ listed, never counted as a pass, and does not move the exit code. Local
 callers must provide `UI_SWEEP_RESULT=success` only after actually running the
 UI sweep.
 
+#### Engines installed on the computer that runs a suite
+
+Except for `smoke-live`, a browser suite never sees the engines installed on
+the computer it runs on. The runner gives its Station and its tests a `PATH`
+without those programs and turns off the lookup in the login shell and the usual
+install folders. It also hides the ways to a real sign-in: the macOS Keychain,
+which is looked up by user name, and variables such as `ANTHROPIC_API_KEY`. Then
+it asks the Station to look: if it still finds an engine or a sign-in, or
+cannot look, the run stops before any test. A spec that needs an engine brings
+its own stub. A new built-in engine's program goes in `HOST_ENGINE_PROGRAMS` in
+`scripts/lib/e2e-host-engines.mjs`; a test fails until it does.
+
 #### Checks that require a signed-in account
 
 CI runners hold no engine CLI login and no funded review credential. Until
@@ -1969,7 +1986,10 @@ step summary, the coverage coordinator's summary and the latest-E2E manifest
 (`buckets[].disabled`), and the usability report, where its status is
 `DISABLED`. It is not a pass, and it does not make the job exit non-zero;
 `NOT_VERIFIED` from any other cause still exits 2. Outside CI, declared checks
-run as before. Declare a check only when it cannot run for want of an
+run as before, except an E2E spec whose manifest entry also says
+`sendsRealTurns: true`. It would send messages on whichever account the machine
+is signed in to, so it runs only with `STATION_CI_ACCOUNTS=present`. Named on
+its own without that, the runner exits 1 before it starts a Station. Declare a check only when it cannot run for want of an
 account, not when a tool is merely missing from the runner.
 
 For a local review using the installed Muse CLI and its configured provider,
@@ -2211,14 +2231,18 @@ two merge groups; after the third failure the step exits with that attempt's
 apt status and error. The Gallery renderer image
 remains pinned by digest.
 Each caller stages that helper from the immutable workflow-definition commit
-into `RUNNER_TEMP`, independently of the application checkout. The download
-allows up to two retries for transient errors such as HTTP 429, with a
-40-second retry window and a 20-second limit per attempt. If the download
+into `RUNNER_TEMP`, independently of the application checkout. The zsh
+preflight's download allows up to six retries for transient errors such as
+HTTP 429 or 503, with a 120-second retry window; Gallery's allows two, with a
+40-second window. Each attempt has a 20-second limit. If the download
 still fails, the step exits before executing the helper. Older PR heads
 therefore receive base-workflow bootstrap fixes without needing the new helper
 in their tree. Full regression uses local reusable workflow references; those
 resolve at the caller's workflow commit, while `inputs.source_sha` continues to
 select only the application source being qualified.
+A full-regression corpus job that stops before its tests start says "its tests
+did not run" in the run summary, so a failed installation does not read as a
+failed test.
 
 `.github/workflows/gallery-pr-check.yml` runs the same capture and exact diff
 on admitted ready pull requests, in the same container (#2428, #3342).
@@ -2274,8 +2298,8 @@ So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks,
 more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed, the verdict says the failure was
-not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+cannot run also stays red; when a tool failed or the capture is incomplete, the
+verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2663,12 +2687,24 @@ identity and record; the first attempt's image (the full-page photo when one
 was taken) is kept as `gallery/transients/<screen>.attempt-1.png`. A second
 capture that fails, fails the screen as before, so a pull request that breaks a
 chunk fails twice and attribution proceeds unchanged. A second capture that
-throws (a screen's `cleanup`, say) fails that one screen with both errors and the
-capture goes on. A screen whose fixture keeps state across `beforeGoto` calls
-can behave differently the second time. The flip side: a pull request that makes
+throws fails that one screen with both errors and the capture goes on.
+A screen whose fixture keeps state across `beforeGoto` calls can behave differently the second time. The flip side: a pull request that makes
 chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
+
+Each screen's page is replaced with an empty one before its `cleanup` runs, so a
+cleanup puts back stored values, routes and server data and never uses the app.
+A click, key press or wait there fails at once and names the screen
+([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)), and
+`scripts/__tests__/gallery-cleanup-page-use.test.ts` finds one by reading the
+scenes, through the helpers a cleanup calls. A cleanup
+that fails, fails its own screen without a second capture. Its other steps still
+run (`runCleanups`), the browser's stored values go back to what they were before
+that screen, and the other screens keep their results. A screen still busy after
+three minutes stops the capture with an error that names it and what it was doing.
+A screen that fails without an error surface lists the app files its page did not
+get as `lostFiles` in `capture.json` and in the log.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed
@@ -2934,7 +2970,7 @@ reported separately from test failures.
 Use `npm run test:prepush:repeat` to measure 20 consecutive attempts. This tier
 is diagnostic and does not replace the final `npm run full:regression` receipt.
 
-### Host typecheck slots and incremental compiles
+### Host typecheck slots
 
 On Linux, `ci:fast`, the full `typecheck` aggregate and managed dependency
 installs refuse admission inside an unisolated live `station-<instance>.service`
@@ -2951,13 +2987,10 @@ package declaration builds. `typescript-api` is an alias for TypeScript 5.9.3,
 retained only for policy scanners and tests using its JavaScript AST API;
 TypeScript 7's package does not expose that API. Do not use the alias to compile
 Station. Package build/watch scripts retain their standalone `tsc` entry point, backed
-by TypeScript 7. Package builds do not enable incremental reuse; typecheck lanes
-keep their caches.
+by TypeScript 7.
 
 Every `typecheck:*` lane compiles through `scripts/tsc-slot.mjs`, which holds
-one of N host-wide slots for the life of the compiler and adds `--incremental`
-with a per-project build info file under the ignored
-`node_modules/.cache/station-tsbuildinfo/`. The slots are lock files in
+one of N host-wide slots for the life of the compiler. The slots are lock files in
 `/tmp/station-typecheck-slots-<uid>` on macOS and Linux (a fixed path independent
 of `$TMPDIR`, private to the user and refused if another user owns it) and in the
 per-user temp directory on Windows. A Linux `PrivateTmp` mount gives callers
@@ -2975,11 +3008,14 @@ the compiler to the runner and settles before releasing the slot; a killed
 holder's record is reclaimed from its dead pid.
 
 Overrides: `STATION_TYPECHECK_SLOTS` (count), `STATION_TYPECHECK_SLOT_WAIT_MS`
-(bounded wait, default 45 minutes, then the lane fails naming the holders),
-`STATION_TYPECHECK_SLOT_DIR` (set it identically for every caller), and
-`STATION_TYPECHECK_INCREMENTAL=0` for a cold compile. A warm run reports the
-same diagnostics as a cold one: TypeScript checks every input's content hash
-and replays stored errors for unchanged files.
+(bounded wait, default 45 minutes, then the lane fails naming the holders) and
+`STATION_TYPECHECK_SLOT_DIR` (set it identically for every caller).
+
+Every check starts from scratch, on every compiler. The runner used to keep
+`--incremental` build info per project, and a run with it could pass although a
+run without it reported an error in a file that had not changed itself. Do not
+add `--incremental` to a check whose result you rely on, and delete an old
+`node_modules/.cache/station-tsbuildinfo/` folder; nothing reads it any more.
 
 #### Choosing the compiler
 
@@ -2988,7 +3024,7 @@ and replays stored errors for unchanged files.
 | Name | Compiler | Notes |
 | --- | --- | --- |
 | `tsc` | TypeScript 7.0.2 | The reference compiler. |
-| `tsc-ts` | [tsc-ts](https://github.com/vercel-labs/tsc-ts), an experimental TypeScript 7.0.2 port | Same flags and incremental mode as `tsc`, with faster cold and edit-after-change checks. Diagnostics matched `tsc` on Station's projects but are not guaranteed to (for example, `--target es5` reports differently). |
+| `tsc-ts` | [tsc-ts](https://github.com/vercel-labs/tsc-ts), an experimental TypeScript 7.0.2 port | Same flags as `tsc`, with faster checks. Diagnostics matched `tsc` on Station's projects but are not guaranteed to (for example, `--target es5` reports differently). |
 | `bun` | Bun's checker | Cold project checks only; see below. |
 
 The `DEFAULT_COMPILERS` constant in that file sets the default: currently
@@ -3003,8 +3039,7 @@ node scripts/tsc-slot.mjs --compiler=tsc-ts -p src-ui/tsconfig.json --noEmit
 
 An explicit choice that cannot run fails. A default that cannot run here
 (tsc-ts has no build for the platform or is not installed, or Bun does not
-accept the arguments) quietly uses `tsc`. Each non-`tsc` compiler keeps its
-own build info file. If `tsc-ts` and `tsc` disagree, treat `tsc` as
+accept the arguments) quietly uses `tsc`. If `tsc-ts` and `tsc` disagree, treat `tsc` as
 authoritative and report the difference upstream. A test fails when the
 installed `tsc-ts` and `typescript` report different versions, so update them
 together. The port stays at `tsc-ts` 0.0.10 while the reference compiler is

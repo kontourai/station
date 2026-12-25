@@ -4,6 +4,7 @@ import {
   originalMcpToolName,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { type ReactNode, useId, useMemo, useState } from 'react';
+import { agentPagePath } from '../../app-shell/agent-routes';
 import { ActionRow, type OverflowAction } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -220,11 +221,7 @@ export function ToolServerPage({
           <PageRow
             key={user.slug || user.name}
             title={user.name}
-            to={
-              user.slug
-                ? `/agents/${encodeURIComponent(user.slug)}?tab=tools`
-                : undefined
-            }
+            to={user.slug ? agentPagePath(user.slug, 'tools') : undefined}
             description={user.implicit ? undefined : POSTURE[user.posture]}
           />
         ))

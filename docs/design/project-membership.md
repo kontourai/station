@@ -299,6 +299,11 @@ An action is allowed only when all applicable conditions hold:
 5. An extension action has the current installation/contribution grant.
 6. Execution uses a receiver-approved contribution, workspace and budget.
 
+A member is never the operator for Station plugins: installing, updating,
+removing, configuring, granting and turning off a plugin are the operator's, and
+a member asks instead ("Ask to add", a plugin proposal by git URL). Project
+plugins, managed by `manage-extensions`, are later work.
+
 An agent records its own identity and the person/standing grant authorizing
 its action. It never acquires the owner's broader permissions by executing on
 the owner's computer. A member may start work without receiving terminal
@@ -314,12 +319,13 @@ commit or external effect; record the actual membership/grant revision used.
 The service's `withProjectAction` leases the exact Project incarnation,
 checks the expected actor and requested action, and supplies a synchronous
 currentness check to the domain mutation. `currentActionAdmission` repeats
-that admission for delayed responses and stream delivery. These helpers do
-not grant device, source, or compute access. Their caller must compose those
+that admission for delayed responses and stream delivery. It answers yes or
+no, and throws when access could not be checked, which allows nothing and is
+not a refusal either. These helpers do not grant device, source, or compute access. Their caller must compose those
 independent checks; the Room access adapter does so through its runtime ports.
 The focused access test exercises contributor writes, viewer reads with writes
-refused, stale-actor refusal, and revoked transport. It does not establish a
-production two-person browser journey.
+refused, stale-actor refusal, revoked transport, and storage that cannot
+answer. It does not establish a production two-person browser journey.
 
 ## Project agent authoring and tool acquisition
 

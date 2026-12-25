@@ -1,0 +1,19 @@
+{
+  "revision": "3ac900296b5a899a1d606498b92aa1d8e0b633f6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The loader now restores the seeded template variables when the field is missing. Searched every citing page for template variables and the seeds; only docs/reference/config.md states when they are written, and it was updated.","inputs":["src-server/domain/config-loader-app.ts"]}
+  ]
+}

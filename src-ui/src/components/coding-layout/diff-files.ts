@@ -3,6 +3,7 @@ import {
   parsePatchFiles,
   processFile,
 } from '@pierre/diffs';
+import { fnv1a } from '../../highlight/shared';
 
 export interface PanelDiffFile extends FileDiffMetadata {
   combined?: boolean;
@@ -22,7 +23,9 @@ export function parseDiffFiles(patch: string): PanelDiffFile[] {
       ? normalized.split(/(?=^diff --(?:git|cc|combined) )/m)
       : [normalized];
     return blocks.flatMap((block, index): PanelDiffFile[] => {
-      const cacheKeyPrefix = `coding-diff-panel-${index}`;
+      // CodeView keeps what it drew for a key. A key that named only the place
+      // in the list showed the next file under the name of one just committed.
+      const cacheKeyPrefix = `coding-diff-panel-${fnv1a(block)}-${index}`;
       const combined = /^diff --(?:cc|combined) (.+)/.exec(block);
       if (combined) {
         const [header] = block.split(/^@@@/m, 1);

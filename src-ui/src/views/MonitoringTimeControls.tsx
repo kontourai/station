@@ -1,3 +1,4 @@
+import { DateField } from '../components/DateField';
 import {
   getMonitoringTimeLabel,
   getMonitoringTimeSublabel,
@@ -118,7 +119,7 @@ export function MonitoringTimeControls(props: MonitoringTimeControlsProps) {
               <div className="absolute-time-inputs">
                 <label>
                   Start
-                  <input
+                  <DateField
                     type="datetime-local"
                     value={props.absoluteStart}
                     onChange={(e) =>
@@ -129,7 +130,7 @@ export function MonitoringTimeControls(props: MonitoringTimeControlsProps) {
                 <label>
                   End
                   <div className="time-end-row">
-                    <input
+                    <DateField
                       type="datetime-local"
                       value={props.absoluteEnd}
                       onChange={(e) =>

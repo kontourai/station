@@ -180,26 +180,39 @@ Station such an open is refused rather than minting an unfenced preview.
 _Avoid_: an editor, browser, native file handle, or renderer supplied by persistence
 
 **Worktree diff**:
-The shared diff pane, including a Task's **Inspect worktree diff** action, reads
-tracked unstaged changes against the index plus non-ignored untracked regular
-file additions. Staged-only changes remain excluded; this is not a comparison
-against HEAD or a per-turn baseline. New empty files remain file entries and
-binary additions have a binary marker, without invented text hunks. File Preview's
-separate per-file Changes view retains its explicit `untracked` state.
+The shared diff pane, including a Task's **Inspect worktree diff** action,
+reads tracked changes, staged or not, against the last commit plus non-ignored
+untracked regular file additions: what **Commit** can record. It is not a
+per-turn baseline. New empty files remain file entries and binary additions
+have a binary marker, without invented text hunks. File Preview's separate
+per-file Changes view retains its explicit `untracked` state.
 
 The [reader](../../../src-server/services/projects/workspace-diff-service.ts)
 uses the coding route's confined repository/config snapshot and never stages
-files or writes the member's index or objects. It refuses the complete read,
-rather than returning a partial patch, for unsafe paths, symlinks, hardlinks,
-special files, credential-like names, changing files or exceeded limits. Limits
-are 128 untracked files, 256 KiB per new file, 2 MiB of new contents, 4 MiB of
-patch output, 64 KiB of path-list output and a 30-second service deadline.
-The special-file scan skips ignored directories and indexed submodule markers,
-refuses other nested `.git` markers without entering them, and
-caps traversal at 16,384 entries, 4,096 entries per directory and 128 pending
-directories. Refusals reach the pane's error and Retry state. Path/descriptor
-identity checks detect observed races; they are not an atomic filesystem snapshot.
-These are source and focused-test contracts, not installed-release qualification.
+files or writes the member's index or objects. A new file that is a symlink, a
+hardlink, credential-like, unreadable or beyond a limit is never drawn. The
+pane asks for those files by name (`undrawn=named`) and lists them under the
+patch; a reader that does not ask gets a refusal, never an unmarked partial
+patch. Special files, undecodable names, a listing that changes during the read
+and an exceeded overall limit refuse the complete read for everyone. Limits are
+128 untracked files, 256 KiB per new file, 2 MiB of new contents, 4 MiB of
+patch output, 64 KiB of path-list output and a 30-second service deadline. The
+special-file scan skips ignored directories and indexed submodule markers,
+skips untracked repositories Git itself lists, refuses other nested `.git`
+markers without entering them, and caps traversal at 16,384 entries, 4,096
+entries per directory and 128 pending directories. A refusal reaches the pane
+as an error; Retry shows only when reading again could help. Path/descriptor
+identity checks detect observed races; they are not an atomic filesystem
+snapshot. These are source and focused-test contracts, not installed-release
+qualification.
+
+**Commit chooser**:
+The list above the diff of every file a commit would record, each ticked or not.
+Credential-like new files start unticked. Station commits exactly the ticked
+files as they were listed, through a private index, and refuses with the new
+list when the folder changed since. Files left out keep their staged state,
+and stay unticked until the page is reloaded.
+_Avoid_: staging area
 
 **Readiness panel**:
 The Station pane that shows Veritas merge readiness and the evidence behind it.
@@ -261,7 +274,8 @@ _Avoid_: raw route push for project layout navigation
   host. A direct Files route keeps its layout identity and reuses a
   preview for that pane route. Docked Files reuses a preview for its
   Project. Up returns to the original tree in either case.
-  The Project picker can open docked Files when no Coding layout exists.
+  The Project picker can open docked Files, Changes and Terminal when no
+  Coding layout exists.
   A missing workspace leads to Project settings. Preview state is separately bounded and keyed by opaque
   `stateKey`; corrupt and unreferenced interrupted state records are reclaimed
   without evicting state referenced by another live or persisted host. Source

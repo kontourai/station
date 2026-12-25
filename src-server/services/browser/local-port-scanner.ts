@@ -17,6 +17,7 @@
 import { execFile } from 'node:child_process';
 import { readFile, readlink, realpath } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
+import { windowsPowerShellProgram } from '@kontourai/station-shared/windows-system-utility';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import type { StationListeners } from './station-listeners.js';
 
@@ -302,7 +303,9 @@ export class LocalPortScanner {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          'Get-NetTCPConnection -State Listen | ForEach-Object { "$($_.LocalAddress)|$($_.LocalPort)|$($_.OwningProcess)" }',
+          windowsPowerShellProgram(
+            'Get-NetTCPConnection -State Listen | ForEach-Object { "$($_.LocalAddress)|$($_.LocalPort)|$($_.OwningProcess)" }',
+          ),
         ],
         COMMAND_TIMEOUT_MS,
       );

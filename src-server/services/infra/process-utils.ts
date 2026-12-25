@@ -24,7 +24,10 @@ import {
   probeExactProcessIdentity,
   processBirthPredatesCurrentBoot,
 } from '@kontourai/station-shared/process-identity';
-import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
+import {
+  windowsPowerShellProgram,
+  windowsSystemUtilityPath,
+} from '@kontourai/station-shared/windows-system-utility';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -803,7 +806,9 @@ export const listWindowsProcesses: WindowsProcessLister = (
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        "$ErrorActionPreference = 'Stop'; Get-CimInstance -ClassName Win32_Process | ForEach-Object { if ($null -ne $_.CreationDate) { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CreationDate.ToFileTimeUtc() } }",
+        windowsPowerShellProgram(
+          "$ErrorActionPreference = 'Stop'; Get-CimInstance -ClassName Win32_Process | ForEach-Object { if ($null -ne $_.CreationDate) { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CreationDate.ToFileTimeUtc() } }",
+        ),
       ],
       {
         encoding: 'utf8',

@@ -294,6 +294,8 @@ test('real public HTTP routes refuse pending activation and serve only a ready g
   const f = await fixture();
   const app = new Hono();
   registerPluginPublicRoutes(app, {
+    // The operator sees every plugin; readiness, not visibility, is tested.
+    canSeePlugin: () => true,
     pluginsDir: f.plugins,
     projectHomeDir: f.home,
     packageMcpJournal: f.journal,

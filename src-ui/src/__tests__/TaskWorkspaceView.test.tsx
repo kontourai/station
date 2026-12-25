@@ -257,6 +257,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     mutateAsync: vi.fn(),
   }),
+  useCodingChangesQuery: () => ({ data: undefined }),
   useCodingDiffQuery: (location: {
     workingDir?: string;
     projectSlug?: string;
@@ -1711,7 +1712,7 @@ describe('TaskWorkspaceView', () => {
     );
     fireEvent.click(
       screen.getByRole('checkbox', {
-        name: 'Brief attached to agent requests',
+        name: 'Include brief',
       }),
     );
     fireEvent.change(

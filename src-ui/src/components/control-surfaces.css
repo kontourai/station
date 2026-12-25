@@ -1060,10 +1060,16 @@
       input[type="url"],
       input[type="tel"],
       input[type="number"],
+      input[type="date"],
+      input[type="datetime-local"],
       input[type="time"],
+      .picker-field__face,
       select:not([multiple]),
       textarea:not([readonly])
-    ) {
+    ),
+  :root
+    button.choice-trigger--field
+    > :is(.choice-menu__value, .agent-picker__trigger-name) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 

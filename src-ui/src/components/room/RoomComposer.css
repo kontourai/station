@@ -126,7 +126,7 @@
   height: var(--k-space-4);
 }
 
-.room-composer__bar .room-composer__send:disabled {
+.room-composer__bar .room-composer__send:is(:disabled, .is-unavailable) {
   border-color: transparent;
   background: color-mix(in oklab, var(--k-text) 8%, transparent);
   color: var(--k-text-faint);

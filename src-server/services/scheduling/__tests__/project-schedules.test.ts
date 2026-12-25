@@ -12,9 +12,11 @@
  * Project membership rule over a real `ProjectMembershipService`; only the
  * dispatcher, conversation run and summary store are recording fakes.
  */
+
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import { isStationEngine } from '@kontourai/station-contracts/connection';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
   AUTOMATION_RUN_POLICY,
@@ -609,8 +611,8 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       taskDispatcher: {
         dispatch: async (taskId, intent) => {
           dispatches.push({ taskId, ...intent });
-          const provider =
-            agents[0]?.execution?.agentConnectionId ?? 'station-agent';
+          const engine = agents[0]?.execution?.agentConnectionId ?? 'station';
+          const provider = isStationEngine(engine) ? 'station-agent' : engine;
           const refusal = modelOptionsRefusal(
             provider,
             intent.runtimeConfig?.modelOptions,
@@ -690,22 +692,35 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     };
   }
 
-  test('a Station-engine Task pins its provider without an unsupported approval override', async () => {
-    const world = runWorld(await membershipWorld());
-    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
-    world.agents[0] = { slug: 'writer', name: 'Writer' };
-    expect(await world.scheduler.runJob('digest')).toMatchObject({
-      outcome: 'completed',
-    });
-    expect(world.dispatches).toEqual([
-      expect.objectContaining({
-        agentId: 'writer',
-        provider: 'station-agent',
-        fullAccessGrant: null,
-      }),
-    ]);
-    expect(world.turns).toHaveLength(1);
-  });
+  test.each([
+    ['names no engine', undefined],
+    [
+      'names Station’s own',
+      { agentConnectionId: engineConnectionId('station') },
+    ],
+  ])(
+    'a Station-engine Task whose Agent %s pins its provider without an unsupported approval override',
+    async (_how, execution) => {
+      const world = runWorld(await membershipWorld());
+      await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+      world.agents[0] = {
+        slug: 'writer',
+        name: 'Writer',
+        ...(execution ? { execution } : {}),
+      };
+      expect(await world.scheduler.runJob('digest')).toMatchObject({
+        outcome: 'completed',
+      });
+      expect(world.dispatches).toEqual([
+        expect.objectContaining({
+          agentId: 'writer',
+          provider: 'station-agent',
+          fullAccessGrant: null,
+        }),
+      ]);
+      expect(world.turns).toHaveLength(1);
+    },
+  );
 
   test('a missing scheduled Agent cannot be treated as an unbound Agent', async () => {
     const world = runWorld(await membershipWorld());

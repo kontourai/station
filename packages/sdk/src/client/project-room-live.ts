@@ -134,6 +134,10 @@ class ProjectRoomLiveHub {
     Set<(event: ProjectRoomLiveEvent) => void>
   >();
   private connection: FetchSseConnection | undefined;
+  /** The last connection was refused (401/403) and waits for `resume`. */
+  private refused = false;
+  /** Resumed since the last connection that worked. */
+  private resumed = false;
   private connected = new Set<string>();
   /**
    * Where each announced room stands on the open connection, and its latest
@@ -196,6 +200,17 @@ class ProjectRoomLiveHub {
     // connection for all of them rather than one reconnect per row.
     this.timer = setTimeout(() => this.reconnect(), 30);
   }
+  /**
+   * Tries a refused connection again, for a room that turned out to be
+   * readable. Once per refusal: a host that keeps refusing is left alone
+   * until a connection has worked.
+   */
+  resume() {
+    if (!this.refused || this.resumed) return;
+    this.refused = false;
+    this.resumed = true;
+    this.connection?.retry();
+  }
   private emit(key: string, event: ProjectRoomLiveEvent) {
     for (const listener of [...(this.listeners.get(key) ?? [])])
       listener(event);
@@ -225,7 +240,14 @@ class ProjectRoomLiveHub {
     this.connection = fetchSSE(url, {
       requestScope: this.scope,
       onError: drop,
-      onTerminal: drop,
+      onTerminal: () => {
+        // The reconnection was refused, so it is not coming back by itself:
+        // each room asks what it may still read, and stops on a no. One that
+        // may still read calls `resume`.
+        drop();
+        this.refused = true;
+        for (const key of keys) this.emit(key, { kind: 'unavailable', key });
+      },
       onMessage: (message) => {
         if (message.data.length > LIMITS.pageBytes + 65536) return false;
         let frame: ProjectRoomLiveFrame;
@@ -238,7 +260,10 @@ class ProjectRoomLiveHub {
           return false;
         }
         if (!this.listeners.has(frame.key)) return true;
-        if (frame.kind === 'subscribed') this.connected.add(frame.key);
+        if (frame.kind === 'subscribed') {
+          this.connected.add(frame.key);
+          this.resumed = false;
+        }
         if (frame.kind === 'revoked' || frame.kind === 'unavailable')
           this.connected.delete(frame.key);
         this.remember(frame);

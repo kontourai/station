@@ -87,6 +87,18 @@
   padding: 0;
 }
 
+/* With the phone keyboard open the collapsed dock is hidden, and the room keeps
+   its message box above the keyboard itself (RoomComposer.tsx). The outlet's
+   clearance for both would only be empty page under the room. Chrome on Android
+   scrolls into it to reveal the focused box, which leaves the box high above
+   the keyboard. */
+.app__main:has(> .chat-dock.is-collapsed[data-keyboard-hidden])
+  > .main-content
+  > .content-view:has(.project-page--room-screen) {
+  padding-bottom: 0;
+  scroll-padding-bottom: 0;
+}
+
 .project-page--room-screen .project-page__layout {
   display: block;
   padding: 0;

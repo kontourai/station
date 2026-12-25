@@ -2207,11 +2207,41 @@ fn converge_service_action(
     }
 }
 
+/// The installed command may be too old to refuse this itself, and what it
+/// starts then deletes what is in the home without asking.
+fn unsettled_start_refusal(
+    home: &std::path::Path,
+    update: &crate::unsettled_update::UnsettledUpdate,
+) -> String {
+    let next = match &update.recover_program {
+        Some(program) => format!(
+            "To choose which data to use, run this in {}\"{}\" service recover --base=\"{}\"",
+            // PowerShell takes a quoted path for text unless it is called.
+            if cfg!(windows) {
+                "PowerShell:\n& "
+            } else {
+                "a terminal:\n"
+            },
+            program.display(),
+            home.display()
+        ),
+        None => "Run the current Station installer. It doesn't switch versions, and it shows how to choose which data to use.".into(),
+    };
+    format!(
+        "Its last update didn't finish, and your earlier data wasn't put back. Starting it now could overwrite data.\n\n{next}"
+    )
+}
+
 fn run_service_action(
     app: &AppHandle,
     action: ServiceAction,
     service: ResolvedLocalService,
 ) -> Result<(), String> {
+    if action == ServiceAction::Start {
+        if let Some(update) = crate::unsettled_update::unsettled_update(&service.base_dir) {
+            return Err(unsettled_start_refusal(&service.base_dir, &update));
+        }
+    }
     let command = service_action(&service.base_dir, &service.manifest, action)?;
     if !service_command_is_trusted(&command) {
         return Err(
@@ -3817,6 +3847,28 @@ mod tests {
             "http://127.0.0.1:3000/connections"
         );
         assert!(station_connections_url(&manifest("https://example.com")).is_err());
+    }
+
+    #[test]
+    fn refuses_to_start_a_service_whose_update_waits_for_a_decision() {
+        use crate::unsettled_update::tests::{fixture, update};
+        let service = |home: &std::path::Path| {
+            crate::unsettled_update::unsettled_update(home)
+                .map(|update| unsettled_start_refusal(home, &update))
+        };
+        let held = fixture(update("needs-operator"));
+        let refusal = service(&held.home).expect("a refusal");
+        assert!(refusal.contains("could overwrite data"));
+        assert!(refusal.contains("current Station installer"));
+        std::fs::write(
+            held.install_root.join("current/bin/station-launcher.mjs"),
+            "run station service recover",
+        )
+        .unwrap();
+        assert!(service(&held.home)
+            .expect("a refusal")
+            .contains("service recover --base="));
+        assert_eq!(service(&fixture(update("rolled-back")).home), None);
     }
 
     #[test]

@@ -46,6 +46,8 @@ let proposedChangesFetchStatus: 'idle' | 'fetching' = 'idle';
 let singleDecisionPending = false;
 let bulkDecisionPending = false;
 const refetchChanges = vi.fn();
+let agentsFailed = false;
+const retryAgents = vi.fn();
 
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -58,8 +60,18 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({
-    data: [{ slug: 'station' }, { slug: 'sol' }, { slug: 'security' }],
+    data: agentsFailed
+      ? undefined
+      : [
+          { slug: 'station', name: 'Station' },
+          { slug: 'sol', name: 'Sol', available: false },
+          { slug: 'security', name: 'Security' },
+        ],
     isLoading: false,
+    isSuccess: !agentsFailed,
+    isError: agentsFailed,
+    isFetching: false,
+    refetch: retryAgents,
   }),
   useApproveProposedChangeMutation: () => ({
     isPending: singleDecisionPending,
@@ -298,6 +310,8 @@ describe('the review layout kind', () => {
     proposedChangesFetchStatus = 'idle';
     singleDecisionPending = false;
     bulkDecisionPending = false;
+    agentsFailed = false;
+    retryAgents.mockReset();
     // React Query marks the read as fetching before `refetch()` returns.
     refetchChanges.mockReset().mockImplementation(() => {
       proposedChangesFetchStatus = 'fetching';
@@ -375,7 +389,7 @@ describe('the review layout kind', () => {
   });
 
   /** The before/after snapshots, and the two single-change decision controls. */
-  test('opens a ?change= deep link on its snapshots and decides it', () => {
+  test('opens a ?change= deep link on its snapshots and decides it', async () => {
     window.history.replaceState(
       {},
       '',
@@ -385,8 +399,12 @@ describe('the review layout kind', () => {
     renderLayout();
 
     const detail = screen.getByTestId('review-queue-detail');
-    expect(within(detail).getByText('const value = 1;')).toBeTruthy();
-    expect(within(detail).getByText('const value = 2;')).toBeTruthy();
+    // Which lines are marked is drawn: see file-comparison.browser.test.
+    await waitFor(() =>
+      expect(detail.querySelector('.diff-stat')?.textContent).toBe(
+        '+1 −1 lines',
+      ),
+    );
 
     // Custom CSS is held off while this decision is on screen.
     expect(mountedDecisionSurfaces()).toContain('proposed-change');
@@ -429,11 +447,64 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(screen.getByRole('status').textContent).toBe(
-      'That review item is no longer pending.',
-    );
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toBe('That review is no longer waiting.');
+    // The first row of the list, not a line above it or over the page.
+    const list = notice.closest('.split-pane__list')!;
+    expect(list.firstElementChild).toBe(notice);
+    expect(within(list as HTMLElement).getByText('src/index.ts')).toBeTruthy();
     expect(screen.queryByTestId('review-queue-detail')).toBeNull();
   });
+
+  test('an empty list says in its own row that the linked review is gone', () => {
+    changes = [];
+    surveyReviews = [];
+    reviewReceipts = [];
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-decided',
+    );
+    renderLayout();
+    expect(
+      screen.getAllByText('That review is no longer waiting.'),
+    ).toHaveLength(1);
+    expect(screen.getByText('Nothing else to review.')).toBeTruthy();
+    expect(screen.queryByText('Nothing to review')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  test.each([
+    ['picks a review', () => fireEvent.click(screen.getByText('src/index.ts'))],
+    [
+      'searches',
+      () =>
+        fireEvent.change(screen.getByPlaceholderText('Search reviews…'), {
+          target: { value: 'index' },
+        }),
+    ],
+    [
+      'closes it',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+    ],
+  ])(
+    'the notice about a gone review leaves when the person %s',
+    (_case, act) => {
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/project-a/layouts/review?change=change-decided',
+      );
+      renderLayout();
+      expect(
+        screen.getByText('That review is no longer waiting.'),
+      ).toBeTruthy();
+      act();
+      expect(
+        screen.queryByText('That review is no longer waiting.'),
+      ).toBeNull();
+    },
+  );
 
   /** Unread is not decided: the source notice is the only thing Station knows. */
   test.each([
@@ -460,9 +531,7 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(
-      screen.queryByText('That review item is no longer pending.'),
-    ).toBeNull();
+    expect(screen.queryByText('That review is no longer waiting.')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain(notice);
     expect(screen.getByText('Select an item')).toBeTruthy();
   });
@@ -721,20 +790,88 @@ describe('the review layout kind', () => {
     );
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByLabelText('Project')).toBeNull();
-    fireEvent.change(within(dialog).getByLabelText('Implementing Agent'), {
-      target: { value: 'station' },
+    fireEvent.click(within(dialog).getByLabelText('Implementing agent'));
+    const agents = within(
+      screen.getByRole('dialog', { name: 'Implementing agent' }),
+    );
+    fireEvent.change(agents.getByLabelText('Filter agents'), {
+      target: { value: 'sec' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Reviewer Agent slugs'), {
-      target: { value: 'sol, security' },
+    expect(agents.queryByRole('button', { name: /Sol/ })).toBeNull();
+    fireEvent.click(agents.getByRole('button', { name: /Security/ }));
+    expect(
+      within(dialog)
+        .getByLabelText('Implementing agent')
+        .getAttribute('aria-label'),
+    ).toBe('Implementing agent, Security');
+    fireEvent.change(within(dialog).getByLabelText('Reviewer agent slugs'), {
+      target: { value: 'sol' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Run review' }));
 
     expect(runReview).toHaveBeenCalledWith(
       expect.objectContaining({
         target: expect.objectContaining({ projectSlug: 'project-b' }),
+        implementerAgentSlug: 'security',
       }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+  });
+
+  test('Back closes only the review form, which keeps what was typed', async () => {
+    // The last test's dialog takes its own step back only after that test.
+    await new Promise((settled) => setTimeout(settled, 50));
+    // Without an item the address belongs to Tasks (`app-shell/routing.ts`).
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-1',
+    );
+    changes = [
+      makeChange(),
+      makeChange({ id: 'change-2', path: 'src/two.ts' }),
+    ];
+    renderLayout();
+    const shown = () =>
+      within(screen.getByTestId('review-queue-detail')).getByRole('heading')
+        .textContent;
+    fireEvent.click(screen.getByText('src/two.ts'));
+    expect(shown()).toBe('src/two.ts');
+    const open = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Run independent review' }),
+      );
+    open();
+    fireEvent.change(screen.getByLabelText('Reviewer agent slugs'), {
+      target: { value: 'sol' },
+    });
+    const address = window.location.href;
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.href).toBe(address);
+    // The address still names the first change; the reader had moved on.
+    expect(shown()).toBe('src/two.ts');
+
+    open();
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Reviewer agent slugs').value,
+    ).toBe('sol');
+  });
+
+  test('says the agent list failed to load and offers to try again', () => {
+    agentsFailed = true;
+    renderLayout();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run independent review' }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Couldn't load agents/)).toBeTruthy();
+    // The form still sends this value, so the field keeps showing it.
+    expect(dialog.getByLabelText('Implementing agent').textContent).toBe(
+      'station',
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Retry' }));
+    expect(retryAgents).toHaveBeenCalledTimes(1);
   });
 
   /** The form scrolls, so an error is only useful at the field that caused it. */
@@ -757,17 +894,18 @@ describe('the review layout kind', () => {
     };
 
     const reviewers = refused(
-      'Reviewer Agent slugs',
+      'Reviewer agent slugs',
       'Add at least one reviewer Agent.',
     );
     fireEvent.change(reviewers, { target: { value: 'sol, sol' } });
     expect(reviewers.getAttribute('aria-invalid')).toBeNull();
     expect(dialog.queryByText('Add at least one reviewer Agent.')).toBeNull();
-    refused('Reviewer Agent slugs', 'Use a distinct Agent for each reviewer.');
+    refused('Reviewer agent slugs', 'Use a distinct Agent for each reviewer.');
     fireEvent.change(reviewers, { target: { value: 'sol' } });
-    fireEvent.change(dialog.getByLabelText('Mode'), {
-      target: { value: 'delta' },
-    });
+    fireEvent.click(dialog.getByLabelText('Mode'));
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Delta review' }),
+    );
     const prior = refused('Prior review ID', 'Add the prior review ID.');
     fireEvent.change(prior, { target: { value: 'c'.repeat(64) } });
     refused('Finding IDs', 'Add the finding IDs to check again.');

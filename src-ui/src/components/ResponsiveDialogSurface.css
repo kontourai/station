@@ -12,11 +12,12 @@
   ) !important;
 }
 
-/* The centered panel already sits inside the phone overlay's safe area. */
+/* The centered panel already sits inside the phone overlay's safe area, so its
+   buttons need the footer's own space below them and no more. */
 .modal-overlay[data-sheet]
   :is(.dialog-prompt, .review-run-modal)
   > .station-dialog__footer.responsive-surface-actions {
-  padding-bottom: max(0px, var(--safe-bottom, 0px));
+  padding-bottom: var(--k-space-4);
 }
 
 /* Keep the scrim full width while the dialog fits the unobstructed side. */

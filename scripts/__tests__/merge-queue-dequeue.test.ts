@@ -22,11 +22,12 @@ type Call = {
   body?: {
     body?: string;
     query?: string;
-    variables?: { id?: string; head?: string };
+    variables?: { id?: string; head?: string; number?: number };
   };
 };
 type Comment = {
   id: number;
+  issue_url?: string;
   node_id?: string;
   user: { login: string };
   body: string;
@@ -295,6 +296,7 @@ async function run(
     payload,
     actionsToken = 'actions-token',
     preload,
+    paused = '',
   }: {
     cwd: string;
     reason?: string;
@@ -303,6 +305,7 @@ async function run(
     payload?: Record<string, unknown>;
     actionsToken?: string;
     preload?: string;
+    paused?: string;
   },
 ) {
   const event = join(cwd, '..', `event-${Math.random()}.json`);
@@ -329,6 +332,7 @@ async function run(
       GH_TOKEN: 'app-token',
       ACTIONS_TOKEN: actionsToken,
       COMMENT_AUTHOR: AUTHOR,
+      REQUEUE_PAUSED: paused,
     },
     windowsHide: true,
   });
@@ -390,6 +394,8 @@ type RetryFixtureOptions = {
   humanRequeuesAfterReservation?: boolean;
   unverifiedReservation?: boolean;
   enqueueResult?: 'error' | 'unconfirmed';
+  /** Age of the removal; the default matches a delivery a minute later. */
+  removedMinutesAgo?: number;
 };
 
 async function retryFixture({
@@ -426,9 +432,21 @@ async function retryFixture({
   humanRequeuesAfterReservation = false,
   unverifiedReservation = false,
   enqueueResult,
+  removedMinutesAgo = 1,
 }: RetryFixtureOptions = {}) {
-  const addedAt = new Date(Date.now() - 20 * 60_000).toISOString();
-  const removedAt = recent();
+  const removedAt = new Date(
+    Date.now() - removedMinutesAgo * 60_000,
+  ).toISOString();
+  const addedAt = new Date(Date.parse(removedAt) - 19 * 60_000).toISOString();
+  /** Mutable, so a test can change GitHub between two deliveries. */
+  const live = {
+    busy,
+    otherConclusion,
+    appEntry,
+    ruleError,
+    /** Events after the removal, newest last. */
+    laterEvents: [] as Array<{ __typename: string; id: string }>,
+  };
   const removal = {
     id: 'RFMQE_current',
     createdAt: removedAt,
@@ -453,10 +471,14 @@ async function retryFixture({
     body: `<!-- station-merge-queue-dequeue failure:old-${index} -->\n<!-- station-ios-requeue ${QUEUED_HEAD} RFMQE_previous_${index} ${new Date(Date.parse(addedAt) + enqueueOffset).toISOString()} -->`,
   }));
   let otherJobReads = 0;
+  /** The pull request last asked about; the merge group belongs to it. */
+  let number = 7;
   const responder = (call: Call) => {
     const { method, body } = call;
     const url = new URL(call.path, 'https://api.github.test');
     const path = url.pathname;
+    number = body?.variables?.number ?? number;
+    const groupBranch = `gh-readonly-queue/main/pr-${number}-${'a'.repeat(40)}`;
     if (path === '/graphql' && retryMutation(call)) {
       if (enqueueResult === 'error') return { status: 503, body: {} };
       if (enqueueResult === 'unconfirmed')
@@ -476,11 +498,29 @@ async function retryFixture({
         },
       };
     }
+    // Pull request 8 only ever leaves the queue by merging.
+    if (path === '/graphql' && body?.variables?.number === 8)
+      return {
+        body: {
+          data: {
+            repository: {
+              pullRequest: {
+                commits: { nodes: [] },
+                timelineItems: {
+                  nodes: [
+                    { id: 'RFMQE_8', createdAt: recent(), reason: 'merge' },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      };
     if (path === '/graphql' && body?.query?.includes('headRefOid')) {
       const reserved = comments.length > attempts;
       const queued =
-        appEntry === 'before-reservation' ||
-        (reserved && appEntry === 'after-reservation');
+        live.appEntry === 'before-reservation' ||
+        (reserved && live.appEntry === 'after-reservation');
       return {
         body: {
           data: {
@@ -546,7 +586,8 @@ async function retryFixture({
                       __typename: 'RemovedFromMergeQueueEvent',
                       id: lastRemovalId,
                     },
-                  ],
+                    ...live.laterEvents,
+                  ].slice(-3),
                 },
                 ...livePr,
               },
@@ -561,7 +602,7 @@ async function retryFixture({
           workflow_runs: [
             {
               id: 501,
-              head_branch: `gh-readonly-queue/main/pr-7-${'a'.repeat(40)}`,
+              head_branch: groupBranch,
               head_sha: GROUP_SHA,
               created_at: addedAt,
             },
@@ -572,7 +613,7 @@ async function retryFixture({
       return {
         body: {
           id: 501,
-          head_branch: `gh-readonly-queue/main/pr-7-${'a'.repeat(40)}`,
+          head_branch: groupBranch,
           head_sha: GROUP_SHA,
           created_at: addedAt,
           path: '.github/workflows/build-ios.yml',
@@ -602,7 +643,7 @@ async function retryFixture({
     if (path === '/actions/workflows/build-ios.yml/runs') {
       const active =
         (otherIos ||
-          busy ||
+          live.busy ||
           (busyAfterReservation && comments.length > attempts)) &&
         url.searchParams.get('status') === 'in_progress';
       return {
@@ -665,7 +706,7 @@ async function retryFixture({
                 failAfterClassification && otherJobReads > 1
                   ? 'failure'
                   : otherStatus === 'completed'
-                    ? otherConclusion
+                    ? live.otherConclusion
                     : null,
               completed_at:
                 otherStatus === 'completed'
@@ -709,7 +750,7 @@ async function retryFixture({
     if (path === '/branches/main')
       return { body: { protection: { enabled: false } } };
     if (path === '/rules/branches/main')
-      return ruleError
+      return live.ruleError
         ? { status: 403, body: {} }
         : {
             body: [
@@ -738,12 +779,21 @@ async function retryFixture({
           ],
         },
       };
+    if (path === '/issues/comments') return { body: comments };
+    if (/^\/issues\/\d+\/comments$/.test(path) && method === 'GET')
+      return {
+        body: comments.filter(
+          ({ issue_url }) =>
+            !issue_url ||
+            path.endsWith(`/${issue_url.split('/').at(-1)}/comments`),
+        ),
+      };
     if (path === '/issues/7/comments') {
-      if (method === 'GET') return { body: comments };
       const id = comments.length + 1;
       const comment = {
         id,
         node_id: `comment_${id}`,
+        issue_url: `https://api.github.test/repos/${repository}/issues/7`,
         body: body?.body ?? '',
         user: { login: AUTHOR },
       };
@@ -752,6 +802,10 @@ async function retryFixture({
         body: unverifiedReservation ? { ...comment, id: 'invalid' } : comment,
       };
     }
+    if (path.startsWith('/issues/comments/') && method === 'GET')
+      return {
+        body: comments.find(({ id }) => path === `/issues/comments/${id}`),
+      };
     if (path.startsWith('/issues/comments/') && method === 'PATCH') {
       if (patchError) return { status: 503, body: {} };
       const comment = comments.find(
@@ -785,7 +839,7 @@ async function retryFixture({
     },
     ...event,
   };
-  return { ...api, payload, comments };
+  return { ...api, payload, comments, live, removal };
 }
 
 it.each([0, 1])(
@@ -942,12 +996,6 @@ it.each([
     reason: 'dequeue-run-mismatch',
   },
   { name: 'the attempt limit', attempts: 2, reason: 'attempt-limit' },
-  { name: 'another iOS run in progress', busy: true, reason: 'ios-busy' },
-  {
-    name: 'another App entry ahead of the retry',
-    appEntry: 'before-reservation' as const,
-    reason: 'app-retry-queued',
-  },
   {
     name: 'an evidence API error',
     ruleError: true,
@@ -1083,6 +1131,28 @@ it.each([
   }
 });
 
+/** Preloaded into the worker: its classifier waits are logged, not slept. */
+function instantClassifierTimer(cwd: string) {
+  const preload = join(cwd, 'classification-timer.mjs');
+  writeFileSync(
+    preload,
+    `
+import timers from 'node:timers/promises';
+import { syncBuiltinESMExports } from 'node:module';
+const original = timers.setTimeout;
+timers.setTimeout = (delay, ...rest) => {
+  if (![30000,60000,90000].includes(delay)) return original(delay, ...rest);
+  console.log('Classifier delay ' + delay);
+  return Promise.resolve();
+};
+syncBuiltinESMExports();
+`,
+  );
+  return preload;
+}
+const classifierDelays = (stdout: string) =>
+  [...stdout.matchAll(/Classifier delay (\d+)/g)].map((m) => Number(m[1]));
+
 it.each([
   { otherIos: 'classifying-then-skipped', result: 'enqueued' },
   { otherIos: 'slow-then-skipped', result: 'enqueued' },
@@ -1098,21 +1168,7 @@ it.each([
   async ({ result, ...options }) => {
     const api = await retryFixture(options);
     const cwd = makeTempDir('station-ios-classifier-');
-    const preload = join(cwd, 'classification-timer.mjs');
-    writeFileSync(
-      preload,
-      `
-import timers from 'node:timers/promises';
-import { syncBuiltinESMExports } from 'node:module';
-const original = timers.setTimeout;
-timers.setTimeout = (delay, ...rest) => {
-  if (![30000,60000,90000].includes(delay)) return original(delay, ...rest);
-  console.log('Classifier delay ' + delay);
-  return Promise.resolve();
-};
-syncBuiltinESMExports();
-`,
-    );
+    const preload = instantClassifierTimer(cwd);
     try {
       const { stdout } = await run(api, { cwd, preload, payload: api.payload });
       const waits =
@@ -1120,11 +1176,7 @@ syncBuiltinESMExports();
         options.otherIos === 'slow-then-skipped'
           ? [30000, 60000, 90000]
           : [30000];
-      expect(
-        [...stdout.matchAll(/Classifier delay (\d+)/g)].map((m) =>
-          Number(m[1]),
-        ),
-      ).toEqual(waits);
+      expect(classifierDelays(stdout)).toEqual(waits);
       const jobReads = api.calls.filter(({ path }) =>
         path.startsWith('/actions/runs/999/jobs?'),
       );
@@ -1137,7 +1189,11 @@ syncBuiltinESMExports();
       const report = api.comments.at(-1)?.body;
       if (result === 'enqueued')
         expect(report).toContain('Automatically re-queued');
-      else expect(report).toContain(`Automatic iOS retry skipped (${result})`);
+      else if (result.startsWith('ios-')) {
+        expect(report).toContain('Waiting to requeue automatically.');
+        expect(report).not.toContain('Automatic iOS retry skipped');
+      } else
+        expect(report).toContain(`Automatic iOS retry skipped (${result})`);
     } finally {
       await api.close();
     }
@@ -1149,11 +1205,6 @@ it.each([
     name: 'a human queues the PR',
     humanRequeuesAfterReservation: true,
     reason: 'already-queued',
-  },
-  {
-    name: 'the app queues another PR',
-    appEntry: 'after-reservation' as const,
-    reason: 'app-retry-queued',
   },
 ])('declines after reserving when $name', async ({ reason, ...options }) => {
   const api = await retryFixture(options);
@@ -1220,7 +1271,7 @@ it('declines without a verified reservation response', async () => {
   }
 });
 
-it('records a busy decline when another iOS run starts after the reservation', async () => {
+it('gives the attempt back and waits when another iOS run starts after the reservation', async () => {
   const api = await retryFixture({ busyAfterReservation: true });
   try {
     const { stdout } = await run(api, {
@@ -1233,9 +1284,263 @@ it('records a busy decline when another iOS run starts after the reservation', a
       'PATCH',
     ]);
     expect(stdout).toContain('requeue declined: ios-busy');
-    expect(api.comments.at(-1)?.body).toContain(
-      'Automatic iOS retry skipped (ios-busy)',
+    const report = api.comments.at(-1)?.body;
+    expect(report).toContain(
+      `<!-- station-ios-wait ${QUEUED_HEAD} RFMQE_current -->`,
     );
+    expect(report).not.toContain('station-ios-requeue');
+  } finally {
+    await api.close();
+  }
+});
+
+const WAITING = 'Waiting to requeue automatically.';
+/** Another pull request merged, which is also a `dequeued` event. */
+const OTHER_MERGED = { number: 8, pull_request: { number: 8 } };
+const deliver = (
+  api: Awaited<ReturnType<typeof retryFixture>>,
+  cwd: string,
+  payload: Record<string, unknown> = OTHER_MERGED,
+) => run(api, { cwd, payload });
+
+/** A removal that found another iOS build active, and is now waiting. */
+async function waitingFixture(options: RetryFixtureOptions = {}) {
+  const api = await retryFixture({ busy: true, ...options });
+  const cwd = makeTempDir('station-ios-wait-');
+  await deliver(api, cwd, api.payload);
+  expect(api.comments.at(-1)?.body).toContain(WAITING);
+  expect(api.calls.filter(retryMutation)).toHaveLength(0);
+  return { api, cwd };
+}
+
+it('waits for another iOS build, then requeues once when it has finished', async () => {
+  const { api, cwd } = await waitingFixture();
+  try {
+    const { stdout: still } = await deliver(api, cwd);
+    expect(still).toContain('resumed #7 waiting');
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(api.comments).toHaveLength(1);
+
+    api.live.busy = false;
+    const { stdout } = await deliver(api, cwd);
+    expect(stdout).toContain('resumed #7 requeued');
+    expect(api.calls.filter(retryMutation)).toHaveLength(1);
+    expect(api.comments).toHaveLength(1);
+    expect(api.comments[0].body).toContain('Automatically re-queued');
+    expect(api.comments[0].body).toContain('Attempt 1 of 2');
+    expect(api.comments[0].body).not.toContain(WAITING);
+
+    // Another finished run finds nothing left to do.
+    expect((await deliver(api, cwd)).stdout).toContain('resumed nothing');
+    expect(api.calls.filter(retryMutation)).toHaveLength(1);
+  } finally {
+    await api.close();
+  }
+});
+
+it.each([
+  {
+    name: 'another check failed meanwhile',
+    change: { otherConclusion: 'failure' },
+    line: 'Another check recorded a failure. Requeue it yourself when ready.',
+  },
+])('gives up with one line when $name', async ({ change, line }) => {
+  const { api, cwd } = await waitingFixture();
+  try {
+    Object.assign(api.live, { busy: false }, change);
+    await deliver(api, cwd);
+    await deliver(api, cwd);
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(api.comments).toHaveLength(2);
+    expect(api.comments[0].body).not.toContain(WAITING);
+    expect(api.comments[0].body).not.toContain('station-ios-wait');
+    expect(api.comments[1].body).toBe(
+      `<!-- station-merge-queue-dequeue gave-up:RFMQE_current -->\nNot put back in the merge queue: ${line}`,
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+it('looks once for each waiting pull request, so the new removal still gets its wait and its report', async () => {
+  const api = await retryFixture({ otherIos: 'classifying' });
+  const cwd = makeTempDir('station-ios-several-');
+  const { createdAt } = api.removal;
+  for (const number of [11, 12, 13])
+    api.comments.push({
+      id: 100 + number,
+      node_id: `comment_${number}`,
+      issue_url: `https://api.github.test/repos/owner/repo/issues/${number}`,
+      user: { login: AUTHOR },
+      body: `<!-- station-merge-queue-dequeue failure:${createdAt} -->\n<!-- station-ios-wait ${QUEUED_HEAD} RFMQE_current -->\n${WAITING}`,
+    });
+  try {
+    const { stdout } = await run(api, {
+      cwd,
+      preload: instantClassifierTimer(cwd),
+      payload: api.payload,
+    });
+    // Each was looked at, up to the other candidate's classification.
+    expect(stdout).toContain('resumed #11 waiting, #12 waiting, #13 waiting');
+    expect(
+      api.calls.filter(({ path }) =>
+        path.startsWith('/actions/runs/999/jobs?'),
+      ),
+    ).toHaveLength(3 + 4);
+    // Only the new removal sleeps: three minutes of the job's ten.
+    expect(classifierDelays(stdout)).toEqual([30_000, 60_000, 90_000]);
+    expect(stdout).not.toMatch(/#1[123]: waiting \d+s/);
+    const report = api.comments.at(-1);
+    expect(report?.issue_url).toMatch(/\/issues\/7$/);
+    expect(report?.body).toContain(
+      `<!-- station-ios-wait ${QUEUED_HEAD} RFMQE_current -->`,
+    );
+    expect(report?.body).toContain(WAITING);
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+  } finally {
+    await api.close();
+  }
+});
+
+it('stops waiting two hours after the removal even when the way is clear', async () => {
+  const { api, cwd } = await waitingFixture({ removedMinutesAgo: 29 });
+  try {
+    api.live.busy = false;
+    const clock = join(cwd, 'clock.mjs');
+    writeFileSync(
+      clock,
+      'const now = Date.now; Date.now = () => now() + 92 * 60_000;\n',
+    );
+    await run(api, {
+      cwd,
+      payload: OTHER_MERGED,
+      preload: clock,
+    });
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(api.comments[1].body).toContain(
+      'The way was not clear within two hours. Requeue it yourself when ready.',
+    );
+  } finally {
+    await api.close();
+  }
+});
+
+it.each([
+  {
+    name: 'a person turned auto-merge off after the removal',
+    laterEvents: [{ __typename: 'AutoMergeDisabledEvent', id: 'AMDE_person' }],
+  },
+  {
+    name: 'a person queued it and took it out again',
+    laterEvents: [
+      { __typename: 'AddedToMergeQueueEvent', id: 'ATMQE_person' },
+      { __typename: 'RemovedFromMergeQueueEvent', id: 'RFMQE_person' },
+    ],
+  },
+  { name: 'the pull request merged', livePr: { state: 'MERGED' } },
+  { name: 'its owner made it a draft', livePr: { isDraft: true } },
+  { name: 'a new head was pushed', livePr: { headRefOid: OTHER_GROUP_SHA } },
+])('stops waiting silently when $name', async ({ livePr, laterEvents }) => {
+  const changed: Record<string, unknown> = {};
+  const { api, cwd } = await waitingFixture({ livePr: changed });
+  try {
+    api.live.busy = false;
+    Object.assign(changed, livePr);
+    api.live.laterEvents = laterEvents ?? [];
+    await deliver(api, cwd);
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(api.comments).toHaveLength(1);
+    expect(api.comments[0].body).toContain('No longer waiting.');
+    expect(api.comments[0].body).not.toContain('station-ios-wait');
+  } finally {
+    await api.close();
+  }
+});
+
+it.each([
+  {
+    name: 'this app has another pull request queued',
+    change: { appEntry: 'before-reservation' as const },
+  },
+  { name: 'GitHub’s API failed', change: { ruleError: true } },
+])('keeps waiting when $name', async ({ change }) => {
+  const { api, cwd } = await waitingFixture();
+  try {
+    Object.assign(api.live, { busy: false }, change);
+    expect((await deliver(api, cwd)).stdout).toContain('resumed #7 waiting');
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(api.comments).toHaveLength(1);
+    expect(api.comments[0].body).toContain(WAITING);
+  } finally {
+    await api.close();
+  }
+});
+
+it('requeues nothing while paused, without using up an attempt', async () => {
+  const api = await retryFixture();
+  const cwd = makeTempDir('station-ios-paused-');
+  try {
+    await run(api, { cwd, payload: api.payload, paused: 'yes' });
+    await run(api, { cwd, payload: OTHER_MERGED, paused: 'yes' });
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
+    expect(api.comments).toHaveLength(1);
+    expect(api.comments[0].body).toContain(
+      `${WAITING} Automatic requeues are paused for the whole repository.`,
+    );
+    expect(api.comments[0].body).toContain('make this pull request a draft');
+    expect(api.comments[0].body).not.toContain('station-ios-requeue');
+
+    expect((await deliver(api, cwd)).stdout).toContain('resumed #7 requeued');
+    expect(api.comments[0].body).toContain('Attempt 1 of 2');
+  } finally {
+    await api.close();
+  }
+});
+
+it('reads the pause from the repository variable', () => {
+  const { jobs } = load(
+    readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../../.github/workflows/landing-automation.yml',
+      ),
+      'utf8',
+    ),
+  ) as { jobs: Record<string, { steps: Array<{ env?: object }> }> };
+  expect(jobs.dequeue.steps.at(-1)?.env).toMatchObject({
+    REQUEUE_PAUSED: '$' + '{{ vars.STATION_RETRY_PAUSED }}',
+  });
+});
+
+it('waits its turn behind this app’s own requeue, then follows it', async () => {
+  const { api, cwd } = await waitingFixture({
+    busy: false,
+    appEntry: 'before-reservation',
+  });
+  try {
+    api.live.appEntry = undefined;
+    expect((await deliver(api, cwd)).stdout).toContain('resumed #7 requeued');
+    expect(api.calls.filter(retryMutation)).toHaveLength(1);
+  } finally {
+    await api.close();
+  }
+});
+
+it('waits when the app queues another PR after the reservation', async () => {
+  const { api } = await waitingFixture({
+    busy: false,
+    appEntry: 'after-reservation',
+  });
+  await api.close();
+});
+
+it("ignores a waiting marker in another account's comment", async () => {
+  const { api, cwd } = await waitingFixture();
+  try {
+    api.live.busy = false;
+    api.comments[0].user.login = 'someone-else';
+    expect((await deliver(api, cwd)).stdout).toContain('resumed nothing');
+    expect(api.calls.filter(retryMutation)).toHaveLength(0);
   } finally {
     await api.close();
   }
@@ -1777,8 +2082,10 @@ describe.runIf(process.platform !== 'win32')(
           expect(result.stdout).toContain('dequeue: ignored');
           expect(git('rev-parse', 'HEAD')).toBe(workflowSha);
         }
-        expect(api.calls.map((call) => call.path)).toEqual([
+        expect(pathsWithoutQuery(api)).toEqual([
+          '/issues/comments',
           '/graphql',
+          '/issues/comments',
           '/graphql',
         ]);
       } finally {
@@ -1887,7 +2194,11 @@ describe.runIf(process.platform !== 'win32')(
         try {
           const { stdout } = await run(api, { cwd });
           expect(stdout).toContain('dequeue: ignored');
-          expect(api.calls.map((call) => call.path)).toEqual(['/graphql']);
+          // The one other read looks for requeues still waiting.
+          expect(pathsWithoutQuery(api)).toEqual([
+            '/issues/comments',
+            '/graphql',
+          ]);
         } finally {
           await api.close();
         }
@@ -1895,6 +2206,9 @@ describe.runIf(process.platform !== 'win32')(
     });
   },
 );
+
+const pathsWithoutQuery = (api: { calls: Array<{ path: string }> }) =>
+  api.calls.map((call) => call.path.split('?')[0]);
 
 function autolandPr(head: string) {
   return {
