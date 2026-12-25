@@ -523,14 +523,14 @@ test.describe
       const taskUrl = page.url();
       await page.getByRole('tab', { name: 'Plan', exact: true }).click();
       await page
-        .getByRole('button', { name: 'Edit brief', exact: true })
+        .getByRole('button', { name: 'Edit plan', exact: true })
         .click();
       const saveBrief = async (text: string) => {
         const saved = page.waitForResponse(
           `**/api/tasks/${encodeURIComponent(taskId)}/room/batches`,
         );
         await page
-          .getByRole('textbox', { name: 'Task brief', exact: true })
+          .getByRole('textbox', { name: 'Plan', exact: true })
           .fill(text);
         const response = await saved;
         expect(response.status()).toBe(200);
@@ -764,13 +764,12 @@ test.describe
           peer.getByRole('tab', { name: 'Plan', exact: true }).click(),
         ]);
         await Promise.all([
-          owner
-            .getByRole('button', { name: 'Edit brief', exact: true })
-            .click(),
-          peer.getByRole('button', { name: 'Edit brief', exact: true }).click(),
+          owner.getByRole('button', { name: 'Edit plan', exact: true }).click(),
+          peer.getByRole('button', { name: 'Edit plan', exact: true }).click(),
         ]);
         const ownerDocument = owner.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
+          exact: true,
         });
         await ownerDocument.fill('Owner and peer share this durable text.');
         const stoppedAfterEdit = await liveFixtureCommand(
@@ -784,7 +783,7 @@ test.describe
         ).toBeUndefined();
 
         await expect(
-          peer.getByRole('textbox', { name: 'Task brief' }),
+          peer.getByRole('textbox', { name: 'Plan', exact: true }),
         ).toHaveValue('Owner and peer share this durable text.');
         await liveFixtureCommand(owner, taskId, {
           command: 'follow',
@@ -799,7 +798,8 @@ test.describe
               .command === 'cursor',
         );
         const peerDocument = peer.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
+          exact: true,
         });
         await peerDocument.click();
         await peerDocument.press('ControlOrMeta+A');
@@ -811,7 +811,7 @@ test.describe
         await expect(
           owner.getByRole('complementary', { name: 'Remote selections' }),
         ).toContainText('selection 0–39');
-        await owner.getByRole('textbox', { name: 'Task brief' }).click();
+        await owner.getByRole('textbox', { name: 'Plan', exact: true }).click();
         const stoppedAfterInput = await liveFixtureCommand(
           owner,
           taskId,
@@ -1009,10 +1009,10 @@ test.describe
           // A protected-tree remount starts the fresh editor in preview mode.
           // Prove the selected view displays the durable text before editing.
           const mode = panel.getByRole('button', {
-            name: /^(Edit|View) brief$/,
+            name: /^(Edit|View) plan$/,
           });
           await expect(mode).toBeVisible();
-          if ((await mode.textContent()) === 'Edit brief') {
+          if ((await mode.textContent()) === 'Edit plan') {
             await expect(
               panel
                 .getByText(agentText, { exact: true })
@@ -1063,7 +1063,7 @@ test.describe
         await peer.getByRole('tab', { name: 'Plan', exact: true }).click();
 
         const peerEditor = peer.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
           exact: true,
           includeHidden: true,
         });
@@ -1161,10 +1161,10 @@ test.describe
         expect(restartedPresence.panes).toEqual([]);
         await owner.getByRole('tab', { name: 'Plan', exact: true }).click();
         await owner
-          .getByRole('button', { name: 'Edit brief', exact: true })
+          .getByRole('button', { name: 'Edit plan', exact: true })
           .click();
         await expect(
-          owner.getByRole('textbox', { name: 'Task brief' }),
+          owner.getByRole('textbox', { name: 'Plan', exact: true }),
         ).toHaveValue(agentText);
         await expect(
           owner.getByRole('complementary', { name: 'Remote selections' }),

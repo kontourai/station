@@ -3262,14 +3262,14 @@ function proposalBriefRefusalResponse(
 ) {
   const created = createdTaskId !== undefined;
   const details = created ? { details: { taskId: createdTaskId } } : {};
-  const prefix = created ? 'Task created, but its brief was not saved. ' : '';
+  const prefix = created ? 'Task created, but its plan was not saved. ' : '';
   return refusal === 'document-full'
     ? c.json(
         {
           success: false,
           code: 'task-document-full',
           ...details,
-          error: `${prefix}This brief is too long for a Task document, which holds about ${TASK_ROOM_DOCUMENT_PLAIN_TEXT_CAPACITY.toLocaleString('en-US')} characters of plain text. Ask the agent for a shorter proposal.`,
+          error: `${prefix}This plan is too long. A Task's plan holds about ${TASK_ROOM_DOCUMENT_PLAIN_TEXT_CAPACITY.toLocaleString('en-US')} characters of plain text. Ask the agent for a shorter proposal.`,
         },
         413,
       )
@@ -3278,7 +3278,7 @@ function proposalBriefRefusalResponse(
           success: false,
           code: 'revision-history-full',
           ...details,
-          error: `${prefix}Station's revision history is full, so it cannot save a Task brief${created ? '' : ', and the Task was not created'}. Retrying will not help until the history has room.`,
+          error: `${prefix}Station's revision history is full, so it cannot save a plan${created ? '' : ', and the Task was not created'}. Retrying will not help until the history has room.`,
         },
         507,
       );

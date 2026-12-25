@@ -413,8 +413,9 @@ test.each([
   },
 );
 
-test('rail parses the description only when the document is empty, with mixed checked and unchecked markers', () => {
+test('rail parses the description only when the document is empty, with mixed checked and unchecked markers', async () => {
   mocks.brief = '';
+  mocks.plan.mockClear();
   mount(
     <TaskRoomRail
       task={{
@@ -428,11 +429,21 @@ test('rail parses the description only when the document is empty, with mixed ch
   expect(screen.getByText('Description goal.')).toBeTruthy();
   const boxes = screen.getAllByRole<HTMLInputElement>('checkbox');
   expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([
-    [true, true],
-    [false, true],
+    [true, false],
+    [false, false],
   ]);
   expect(screen.getByText('Neutral')).toBeTruthy();
   expect(screen.queryByText('Excluded step')).toBeNull();
+  // The first edit makes the whole description the plan.
+  fireEvent.click(boxes[1]!);
+  await waitFor(() =>
+    expect(mocks.plan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        desiredText:
+          '## Goal\nDescription goal.\n## Done when\n1. [X] Complete\n+ [x] Pending\n* Neutral\n## Suggested first step\nExcluded step',
+      }),
+    ),
+  );
 });
 
 test('a heading-only document does not substitute the description or later sections for a goal', () => {

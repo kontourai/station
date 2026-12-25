@@ -604,7 +604,7 @@ export function TaskRoomRail({
     taskPlan(source);
 
   async function toggle(item: (typeof checklist)[number]) {
-    if (!scope?.isCurrent() || !planDocument?.text || editingChecklist) return;
+    if (!scope?.isCurrent() || !planDocument || editingChecklist) return;
     setEditingChecklist(true);
     setChecklistNotice('');
     try {
@@ -682,13 +682,13 @@ export function TaskRoomRail({
         {goal ? (
           <div className="task-room-goal">
             <PlanMarkdown
-              loadingProjection={<SkeletonBlock label="Loading brief" />}
+              loadingProjection={<SkeletonBlock label="Loading plan" />}
             >
               {goal}
             </PlanMarkdown>
           </div>
         ) : document.isLoading ? (
-          <SkeletonBlock label="Loading brief" />
+          <SkeletonBlock label="Loading plan" />
         ) : shownPlan === undefined ? null : (
           <p>Add the goal to the plan.</p>
         )}
@@ -706,9 +706,7 @@ export function TaskRoomRail({
                     <input
                       type="checkbox"
                       checked={item.done}
-                      disabled={
-                        !scope || !planDocument?.text || editingChecklist
-                      }
+                      disabled={!scope || !planDocument || editingChecklist}
                       aria-label={item.text}
                       onChange={() => void toggle(item)}
                     />
@@ -720,7 +718,7 @@ export function TaskRoomRail({
           </ul>
         ) : doneSection?.lines.length ? (
           <PlanMarkdown
-            loadingProjection={<SkeletonBlock label="Loading brief" />}
+            loadingProjection={<SkeletonBlock label="Loading plan" />}
           >
             {doneSection.lines.join('\n')}
           </PlanMarkdown>

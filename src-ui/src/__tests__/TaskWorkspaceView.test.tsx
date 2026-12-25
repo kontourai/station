@@ -1010,23 +1010,23 @@ describe('TaskWorkspaceView', () => {
     ).toBe('true');
     expect(screen.getByRole('tab', { name: 'Overview' }).tabIndex).toBe(0);
     expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(-1);
-    expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Plan' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(screen.getByRole('tab', { name: 'Chat' }).tabIndex).toBe(-1);
     expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
-    const editor = screen.getByRole('textbox', { name: 'Task brief' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
+    const editor = screen.getByRole('textbox', { name: 'Plan' });
     fireEvent.change(editor, { target: { value: '# Goal\nA revised room' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(
       (
         screen.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
         }) as HTMLTextAreaElement
       ).value,
     ).toBe('# Goal\nA revised room');
-    expect(screen.getByRole('textbox', { name: 'Task brief' })).toBe(editor);
+    expect(screen.getByRole('textbox', { name: 'Plan' })).toBe(editor);
     expect(new URLSearchParams(window.location.search).get('taskView')).toBe(
       'plan',
     );
@@ -1036,7 +1036,7 @@ describe('TaskWorkspaceView', () => {
     expect(window.location.pathname).toBe(
       '/projects/project-alpha/tasks/task-alpha',
     );
-    expect(screen.getByRole('textbox', { name: 'Task brief' })).toBe(editor);
+    expect(screen.getByRole('textbox', { name: 'Plan' })).toBe(editor);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     expect(screen.getByRole('heading', { name: 'Activity' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));

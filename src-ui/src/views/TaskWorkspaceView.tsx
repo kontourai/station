@@ -946,6 +946,7 @@ function TaskWorkspaceContent({
         <TaskRoomEditorPane
           taskId={taskId}
           startInPreview
+          description={graph.task.description}
           BriefMarkdown={graph.task.workItemRef ? LazyTaskMarkdown : undefined}
         />
         <TaskMemoryPanel
