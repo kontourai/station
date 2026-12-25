@@ -128,13 +128,24 @@ const chatList = (page: Page, phone: boolean) =>
     : page.getByRole('complementary', { name: 'Chats', exact: true });
 
 /**
+ * Where a chat stands that nobody has touched for days: Earlier, folded from
+ * the start, or Idle where a chat stays open until it is settled.
+ */
+const oldSection = (list: Locator) =>
+  list.getByRole('button', { name: /^(Earlier|Idle)/ });
+
+/**
  * Folds the old chat's section away and finds the chat by its name. The
  * desktop's list opens the section for as long as the search lasts; a phone
  * searches in a window of its own.
  */
 async function findOld(page: Page, list: Locator, phone: boolean) {
   const row = list.getByRole('button', { name: rowOf(OLD.displayTitle) });
-  await list.getByRole('button', { name: /^Idle/, expanded: true }).click();
+  const section = oldSection(list);
+  await expect(section).toBeVisible();
+  if ((await section.getAttribute('aria-expanded')) === 'true')
+    await section.click();
+  await expect(section).toHaveAttribute('aria-expanded', 'false');
   await expect(row).toHaveCount(0);
   if (phone) {
     await page
@@ -189,7 +200,7 @@ for (const width of [1440, 390]) {
       await expect(page).toHaveURL(/\/chats/);
       const list = chatList(page, phone);
       await findOld(page, list, phone);
-      await list.getByRole('button', { name: /^Idle/ }).click();
+      await oldSection(list).click();
       for (const { displayTitle } of [...CHATS, OLD])
         await expect(
           list.getByRole('button', { name: rowOf(displayTitle) }),
