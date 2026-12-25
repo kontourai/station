@@ -924,6 +924,7 @@ export function ProjectTaskRoomConversation({
           readable={readable || connecting || unavailable}
           pending={connecting || history.isLoading}
           failed={unavailable || (readable && history.isError)}
+          unreadable="This chat can't be read right now. Station keeps trying."
           outcome={historyProjection.outcome}
           hasEarlier={
             allVisible.length > historyWindow ||

@@ -200,8 +200,9 @@ function rereadWhileUnavailable({
 }: {
   state: { data?: { kind: string }; error: unknown };
 }): number | false {
-  const refused = error as { status?: number } | null | undefined;
-  return refused?.status === 503 || data?.kind === 'unavailable'
+  const status = (error as { status?: number } | null)?.status;
+  return (error && (status === undefined || status >= 500)) ||
+    data?.kind === 'unavailable'
     ? 10_000
     : false;
 }
@@ -266,6 +267,13 @@ export function useProjectTaskRoomHistoryQuery(
   return useInfiniteQuery({
     // Keep an admitted page visible and let the owner retry the failed page.
     retry: false,
+    // Without any page there is nothing to keep, and nobody has to ask again.
+    refetchInterval: ({ state: { data, error } }) => {
+      const last = data?.pages[data.pages.length - 1];
+      return last && last.kind !== 'unavailable'
+        ? false
+        : rereadWhileUnavailable({ state: { data: last, error } });
+    },
     queryKey: projectTaskRoomQueries.history(taskId).queryKey,
     enabled: taskId.length > 0 && config?.enabled !== false,
     initialPageParam: { cursor: undefined as string | undefined },
