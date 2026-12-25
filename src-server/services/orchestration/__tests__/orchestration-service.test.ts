@@ -203,6 +203,7 @@ import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
+const makeGitFaultDir = trackTempDirs();
 
 // Instrument the actual worker connection in the two SQL-shape tests. The
 // preload reports statement execution on the same message as the result,
@@ -1472,10 +1473,9 @@ describe('OrchestrationService', () => {
         const repo = createGitWorkspace();
         const other = createGitWorkspace();
         const restoreKey = await workspaceKey(other.root);
-        const path = mkdtempSync(join(tmp, 'no-git-'));
-        vi.stubEnv('PATH', standInGitPath(path, fault));
+        vi.stubEnv('PATH', standInGitPath(makeGitFaultDir('git-'), fault));
         try {
-          await startAndSend('plain', mkdtempSync(join(tmp, 'plain-')));
+          await startAndSend('plain', makeGitFaultDir('plain-'));
           await expect(
             service.runWorkspaceRestore(restoreKey, async () => 'restored'),
           ).resolves.toBe('restored');
