@@ -47,6 +47,12 @@ or configuration is a conflict; unknown versions/fields, unavailable stores and
 unverifiable directories are named refusals. A same remote or slug is not
 membership, execution consent, a room locator or a history-merge instruction.
 
+A requested creation keeps a mark until its Project exists. After a stop in
+between, startup finishes that Project under its reserved ID, following the
+repair of interrupted clones, or takes back the empty folder it made
+([service](../../../src-server/services/projects/project-creation-service.ts),
+[answers](../../reference/api.md#durable-project-creation)).
+
 Adding a retained repository to an existing Project is a separate operation.
 `attachRepository` verifies the pinned acquisition, compares the expected
 portable identity and local Project ID, conditionally publishes its binding,
