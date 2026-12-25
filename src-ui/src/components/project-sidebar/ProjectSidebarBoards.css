@@ -9,10 +9,7 @@
 /* Expanded menus stay outside the controls' row so opening one cannot
    shift its trigger onto Rename (#2062). */
 .sidebar__board-row-main {
-  /* With a mouse the name has the whole row and fades out under the button, as
-     a Project's does (`ProjectSidebar.css`, which sets the variables). */
-  display: var(--row-display, grid);
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
 }
 
@@ -46,7 +43,6 @@
 }
 
 .sidebar__board-menu-trigger {
-  grid-area: 1 / 2;
   flex: 0 0 auto;
   margin-right: 6px;
   display: inline-flex;
@@ -82,20 +78,6 @@
     min-height: 44px;
     opacity: 1;
   }
-}
-
-.sidebar__board-row-main:is(:hover, :focus-within):has(
-    .sidebar__board-menu-trigger
-  )
-  :is(.sidebar__project-name, .sidebar__pinned-dot) {
-  mask-image: var(
-    --row-fade,
-    linear-gradient(
-      to left,
-      transparent var(--k-space-5),
-      #000 calc(var(--k-space-5) + var(--k-space-4))
-    )
-  );
 }
 
 .sidebar__board-menu-trigger:hover,
