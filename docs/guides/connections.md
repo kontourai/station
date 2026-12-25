@@ -1154,7 +1154,8 @@ lists an engine only once Station checked it: a verified sign-in (Claude Code, C
 engine with its own sign-in check), or, for Station's own engine, a provider that passed its
 check. An engine that is installed but has no sign-in check is under **Installed, sign-in not
 checked**, so *Ready* never means only that a program was found. **Needs attention** gives the
-observed reason with **Retry check** and **See why**. **Off** holds engines you turned off or your
+observed reason with **See why** and the step that helps: **Sign in** when the engine refuses
+or lacks its sign-in, else **Retry check**. **Sign in** opens the sign-in right there. **Off** holds engines you turned off or your
 organization does not allow. **Found on this computer** lists engines Station detected but you
 have not added, with **Add**. A line under the first group says what new chats start on.
 
@@ -1368,7 +1369,8 @@ same way **Start a chat with** does after Add engine. It sends nothing. An off, 
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled
-**Sign-in** section, and offers **Retry check**,
+**Sign-in** section, and offers **Retry check**. When it only wants a sign-in, both say **Sign in required** and
+offer **Sign in**; it connects by itself afterwards. The page also offers
 **Remove engine** under **Manage**, and, for a custom engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what
 it reported when it connected and the tool servers Station passes to it.
@@ -1429,7 +1431,7 @@ the conversation with a connected engine.
 
 A new Station's Home lists the detected, not-yet-connected local Engine subset, each with
 **Add**. Choosing it explicitly connects the Engine and creates its default
-Agent binding; a detected engine is only a suggestion until then. That
+Agent binding, and opens its sign-in when it needs one; a detected engine is only a suggestion until then. That
 discovery action is separate from the automatic startup adoption above.
 Catalogue engines Station did not find are not listed on Home. The Add engine
 catalogue shows each with its install command and **Check again**.

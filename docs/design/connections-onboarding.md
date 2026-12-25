@@ -669,6 +669,17 @@ a chat is next started on it, after which it applies again.
 **Use** on an engine whose sign-in Station cannot check starts with it
 without a sign-in.
 
+**Who makes the engine usable after a sign-in.** The server, whichever screen
+started the sign-in and whether it is still open: it registers the engine and
+its Agent through the configuration queue, forgets a signed-out answer from before,
+and announces the change. An added engine that refused its first contact for its
+sign-in is contacted again. Until its Agent can start, Home says **Getting … ready…**
+in place of the chips and looks again by itself.
+
+**A refused first contact is a step, not a failure.** The probe names it with the code
+`engine-sign-in-required`, so **Add** opens the sign-in instead of saying the engine
+couldn't be added.
+
 **A row never claims more than Station verified.** **Signed in** appears only
 when the engine's own sign-in check says so (its met `<command>-auth`
 prerequisite). An engine that is ready but has no sign-in check Station can run

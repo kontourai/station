@@ -361,7 +361,7 @@ describe('AttentionCard — a failed session says what happened (#3203)', () => 
     );
     expect(screen.getByText('Claude Code needs a sign-in')).toBeTruthy();
     expect(
-      screen.getByText(/It stopped 3 times, last in “Fix the login redirect”/),
+      screen.getByText(/It stopped 3 times, last in: Fix the login redirect/),
     ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Sign in to Claude Code' }),

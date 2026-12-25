@@ -1101,8 +1101,10 @@ explicit replacement. Only an Agent that can start is remembered or chosen by
 default: a remembered, recent or configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
-first Agent in the fixed order (Claude Code, Codex, other engines by id,
-Station's own) that can start; a default that cannot start or is not offered
+only engine that is ready; with several ready, none is chosen and **Start** opens
+the Agent menu instead, keeping the message. In a Project the remembered Agent is the
+one Station recorded for that person there, after the Project's default, so it is the
+same on every device. A default that cannot start or is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote

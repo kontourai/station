@@ -239,8 +239,8 @@ export function AttentionCard({
           {signInNeeded ? (
             <div className="attention-item__detail">
               {signInNeeded.earlierFailureCount
-                ? `Agents on it can't work. It stopped ${signInNeeded.earlierFailureCount + 1} times, last in “${item.title}”.`
-                : `Agents on it can't work. It stopped “${item.title}”.`}
+                ? `Agents on it can't work. It stopped ${signInNeeded.earlierFailureCount + 1} times, last in: ${item.title}`
+                : `Agents on it can't work. It stopped: ${item.title}`}
             </div>
           ) : item.kind === 'session-failed' ? (
             <SessionFailedDetail
@@ -258,7 +258,7 @@ export function AttentionCard({
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
           )}
-          <InboxContextLine parts={context} />
+          {!signInNeeded && <InboxContextLine parts={context} />}
         </div>
       </header>
       <div className="attention-item__footer">
@@ -1158,7 +1158,6 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
       <>
         <EngineSignInButton
           variant="primary"
-          size="sm"
           engineId={item.engine}
           engineName={signInNeededName(item)}
         />

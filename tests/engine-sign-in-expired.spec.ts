@@ -1,33 +1,10 @@
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import {
-  seedE2EFirstRunDecision,
-  seedE2EUsageTelemetryDisclosure,
-} from '../scripts/run-e2e-suite.mjs';
-import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { apiJson } from './helpers/live-station-task';
 import {
-  allocateLiveStation,
-  apiJson,
-  type LiveStation,
-  prepareLiveStationBuild,
-  startStation,
-  stationRootForLiveHome,
-  stopStation,
-} from './helpers/live-station-task';
-import { pairBrowser } from './live/helpers/station-instance.mjs';
+  type StandInStation,
+  startStandInStation,
+} from './helpers/stand-in-engine';
 
 /**
  * An engine's login ends while a chat uses it. The chat says so, the person
@@ -39,97 +16,25 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 test.describe
   .serial('an engine login that has expired', () => {
     test.setTimeout(240_000);
-    let live: LiveStation;
-    let root = '';
-    const file = (name: string) => join(root, 'bin', 'stand-in', name);
-    const setMode = (mode: 'expired' | 'signed-in') =>
-      writeFileSync(file('mode'), mode);
-    const log = () =>
-      readFileSync(file('log'), 'utf8').split('\n').filter(Boolean);
+    let station: StandInStation;
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
     test.beforeAll(async ({}, testInfo) => {
       testInfo.setTimeout(480_000);
-      // The launcher puts this folder first on the PATH: a real `claude`
-      // there would be started instead of the stand-in.
-      if (existsSync(join(dirname(process.execPath), 'claude')))
-        throw new Error(
-          'A real claude is installed beside this Node. Run this spec with a Node that has none.',
-        );
-      root = mkdtempSync(join(tmpdir(), 'station-sign-in-'));
-      const bin = join(root, 'bin');
-      for (const folder of ['bin/stand-in', 'user', 'claude', 'codex', 'tmp'])
-        mkdirSync(join(root, folder), { recursive: true, mode: 0o700 });
-      copyFileSync(
-        join(process.cwd(), 'tests/fixtures/stand-in-claude.mjs'),
-        join(bin, 'claude'),
-      );
-      chmodSync(join(bin, 'claude'), 0o755);
-      symlinkSync(process.execPath, join(bin, 'node'));
-      // What the engine's own login leaves behind; on a Mac Station reads it
-      // instead of asking the program.
-      writeFileSync(
-        join(root, 'claude', '.credentials.json'),
-        JSON.stringify({ claudeAiOauth: { accessToken: 'stand-in' } }),
-        { mode: 0o600 },
-      );
-      setMode('expired');
-      writeFileSync(file('log'), '');
-
-      live = await allocateLiveStation('station-sign-in-home-', 'sign-in');
-      await prepareLiveStationBuild(live);
-      await startStation(live, false, {
-        logFile: testInfo.outputPath(`${live.instance}.log`),
-        // Nothing of the person running this: no login, keychain or engine.
-        environment: {
-          HOME: join(root, 'user'),
-          USER: 'station-test',
-          LOGNAME: 'station-test',
-          CLAUDE_CONFIG_DIR: join(root, 'claude'),
-          CODEX_HOME: join(root, 'codex'),
-          TMPDIR: join(root, 'tmp'),
-          SHELL: '/bin/sh',
-          LANG: 'en_US.UTF-8',
-          PATH: `${bin}:/usr/bin:/bin`,
-          STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
-          STATION_TELEMETRY_TIER: 'off',
-        },
+      station = await startStandInStation(testInfo, {
+        name: 'sign-in',
+        installed: true,
+        mode: 'expired',
       });
-      const credential = readE2EOperatorCredential(live.home);
-      await seedE2EFirstRunDecision(live.api, credential);
-      await seedE2EUsageTelemetryDisclosure(live.api, credential);
     });
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
     test.afterAll(async ({}, testInfo) => {
       testInfo.setTimeout(120_000);
-      if (live) await stopStation(live);
-      if (testInfo.status !== testInfo.expectedStatus) return;
-      if (live)
-        rmSync(stationRootForLiveHome(live.home), {
-          recursive: true,
-          force: true,
-        });
-      if (root) rmSync(root, { recursive: true, force: true });
+      await station?.stop(testInfo);
     });
 
-    test.beforeEach(async ({ page }) => {
-      await pairBrowser(page, {
-        root: process.cwd(),
-        instance: live.instance,
-        serverPort: live.serverPort,
-        uiOrigin: live.ui,
-      });
-      expect(
-        await apiJson(page, '/api/feature-previews/chat-workspace', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: true }),
-        }),
-      ).toMatchObject({ success: true });
-      // The provider's page is not part of this: only its code is.
-      await page.context().route(/claude\.ai/, (route) => route.abort());
-    });
+    test.beforeEach(({ page }) => station.open(page));
 
     const chat = (page: Page) => page.locator('.chat-dock__body').first();
     const ownMessage = (page: Page, text: string) =>
@@ -143,7 +48,7 @@ test.describe
       ).data.items;
 
     async function startChat(page: Page, message: string) {
-      await page.goto(live.ui);
+      await page.goto(station.live.ui);
       const home = page.getByRole('main');
       const box = home.getByRole('textbox').first();
       await box.fill(message);
@@ -182,8 +87,8 @@ test.describe
         page,
       }) => {
         await page.setViewportSize(viewport);
-        setMode('expired');
-        writeFileSync(file('log'), '');
+        station.setMode('expired');
+        station.clearLog();
         // Its login reads signed in, so Station adds the engine by itself.
         await expect
           .poll(
@@ -207,7 +112,7 @@ test.describe
         await expect(
           chat(page).getByText('Hello from the stand-in.'),
         ).toBeVisible({ timeout: 45_000 });
-        expect(log()).toEqual([
+        expect(station.log()).toEqual([
           'said "What needs doing first?"',
           'refused',
           'signed in',
@@ -220,11 +125,11 @@ test.describe
     test('work cut off halfway goes on, and waiting messages follow in their order', async ({
       page,
     }) => {
-      writeFileSync(file('log'), '');
+      station.clearLog();
       await startChat(page, 'Work until it stops.');
       const box = chat(page).locator('textarea').last();
       await expect
-        .poll(() => log(), { timeout: 45_000 })
+        .poll(() => station.log(), { timeout: 45_000 })
         .toEqual(['said "Work until it stops."']);
       for (const [index, message] of [
         'Then the second.',
@@ -238,7 +143,7 @@ test.describe
           }),
         ).toBeVisible();
       }
-      setMode('expired');
+      station.setMode('expired');
       await expect(
         chat(page).getByText(/The agent stopped halfway/),
       ).toBeVisible({ timeout: 45_000 });
@@ -246,7 +151,7 @@ test.describe
       await expect
         .poll(async () => (await attention(page)).length, { timeout: 15_000 })
         .toBe(1);
-      expect(log()).toEqual(['said "Work until it stops."', 'refused']);
+      expect(station.log()).toEqual(['said "Work until it stops."', 'refused']);
 
       await signInFromChat(page);
       await expect(
@@ -257,7 +162,7 @@ test.describe
         .first()
         .click();
       await expect
-        .poll(() => log().filter((line) => line.startsWith('said')), {
+        .poll(() => station.log().filter((line) => line.startsWith('said')), {
           timeout: 60_000,
         })
         .toEqual([

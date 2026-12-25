@@ -1218,9 +1218,10 @@ dialog says why and offers the next steps (for example **Get Node.js**, **Try
 again** or **Choose another engine**), with what the installer printed under
 them; **Try again** returns to the command and **Install**. When the installer
 finishes, Home looks for the engine again, whether the dialog is open or not,
-and shows it as a found engine; it is not connected yet, so its step is **Add**,
-which goes on to its **Sign in**. This also happens when you open Home after an
-install that finished while Home was closed. If the installer
+adds it, and opens its **Sign in** by itself. **Start** waits until the engine is
+ready, and your message stays in the field. If you open Home after an install
+that finished while Home was closed, the engine is listed with **Add**, which goes
+on to the same sign-in. If the installer
 finishes but Station doesn’t find the engine yet, the dialog and the card say
 so, with **Check again**; if it still isn’t found, restart Station. Station says
 that only when its look found the program missing. If the look could not be made,
@@ -1289,12 +1290,13 @@ and external engines build their own context.
 Opening the composer or changing a chip starts no conversation or engine;
 **Start** opens the conversation and submits the message once. With no
 remembered Agent, the composer uses the project’s **Default agent**, then the
-current layout default, then this Station’s **Default for new chats**. Station
-records that default once: the first engine whose sign-in it has checked, in
-the order Claude Code, Codex, then other engines. An engine signed in later does
-not change it, and the agent menu tags it. On a Station upgraded from an earlier
-release, a new chat with no remembered Agent moves from Station’s assistant to
-that engine. Any of these that
+current layout default, then this Station’s **Default for new chats**. In a
+project, the Agent you last used there comes right after the project’s default,
+on every device. If only one engine is ready, Station uses it and, once it has
+checked its sign-in, records it as the default. If several are ready and nothing says
+which, **Start** asks who should do it. Without a project, your answer becomes the
+default. An engine signed in later does
+not change it, and the agent menu tags it. Any of these that
 is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.

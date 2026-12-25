@@ -73,17 +73,22 @@ export interface FoundEngine {
  * Station has verified this engine connection's sign-in: its login
  * prerequisite (`<command>-auth`, written by the engine's sign-in check) is
  * met. A login Station cannot check is written as errored, never met, and an
- * engine with no such row has no check at all.
+ * engine with no such row has no check at all; there, a sign-in that ended well
+ * in Station is the proof.
  */
 export function engineSignInVerified(
-  connection: Pick<ConnectionConfig, 'prerequisites'> | undefined,
+  connection:
+    | (Pick<ConnectionConfig, 'prerequisites'> &
+        Partial<Pick<ConnectionConfig, 'config'>>)
+    | undefined,
 ): boolean {
   return Boolean(
-    connection?.prerequisites?.some(
-      (prerequisite) =>
-        prerequisite.id.endsWith('-auth') &&
-        prerequisite.status === 'installed',
-    ),
+    connection?.config?.signInWorkingSince ||
+      connection?.prerequisites?.some(
+        (prerequisite) =>
+          prerequisite.id.endsWith('-auth') &&
+          prerequisite.status === 'installed',
+      ),
   );
 }
 
