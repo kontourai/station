@@ -10679,7 +10679,8 @@ endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
 `engine:login`, a verified operator, or, for the default account only, the person
 at the host (a saved profile is refused for the person at the host in the
-handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
+handler, on every method). A saved profile signs in under its own config home,
+without any engine credential Station inherited from its shell. Omit the reference to sign in the default
 account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
 program Station resolves for the engine, under Station's own scrubbed
 environment plus the credential namespace Station derives (the engine's own

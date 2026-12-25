@@ -190,6 +190,13 @@ saved accounts and marks the account currently in use. Picking an account change
 what you view; it does not change the account used by runs. Existing account
 application controls remain under **Advanced**.
 
+If you pick a saved account, Station uses that account, also when an API key is
+set in the shell it was started from. For Claude that covers
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and the
+switches for Bedrock, Vertex and Foundry; for Codex, `CODEX_ACCESS_TOKEN`. A
+value set in the connection's or the account's own `env` still applies. The
+default account uses whatever that shell provides.
+
 Choose **Add account**, name it, and select **Sign in**. A signed-out default
 account of Claude or Codex has its own **Sign in** as well; a device without
 sign-in permission reads "Sign-in access is disabled for this device." for every

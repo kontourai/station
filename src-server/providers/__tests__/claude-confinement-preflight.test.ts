@@ -14,6 +14,7 @@ import { canonicalPath } from '../../security/confinement/seatbelt.js';
 import { claudeConfinedCredentialPreflight } from '../adapters/claude-confinement-preflight.js';
 import { confinedClaudeDecision } from '../adapters/claude-seatbelt.js';
 import { CredentialProfileEnvironmentError } from '../app-home/app-home-profiles.js';
+import { withoutAmbientClaudeLogin } from '../auth/claude-auth.js';
 
 type Env = Record<string, string>;
 
@@ -40,6 +41,23 @@ const CASES: Case[] = [
   {
     name: 'an OAuth token only in the connection environment',
     connectionEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'fixture-token' },
+    expected: 'available',
+  },
+  {
+    name: 'a saved account and only an inherited login token',
+    baseEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'ambient-token' },
+    profile: 'credential-profile-abc',
+    expected: 'unavailable',
+  },
+  {
+    name: 'the default account and an inherited login token',
+    baseEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'ambient-token' },
+    expected: 'available',
+  },
+  {
+    name: 'a saved account and a login token on the connection',
+    connectionEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'fixture-token' },
+    profile: 'credential-profile-abc',
     expected: 'available',
   },
   {
@@ -111,7 +129,13 @@ describe('#4774: the confinement preflight answers what a Claude start decides',
     const decision = confinedClaudeDecision({
       cwd: workspace,
       appHomeEnv,
-      env: { ...c.baseEnv, ...c.connectionEnv, ...appHomeEnv },
+      env: {
+        ...(appHomeEnv
+          ? withoutAmbientClaudeLogin(c.baseEnv ?? {})
+          : c.baseEnv),
+        ...c.connectionEnv,
+        ...appHomeEnv,
+      },
       globalConfigPinned: false,
       stationHome,
       home,

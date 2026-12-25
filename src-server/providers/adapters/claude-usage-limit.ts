@@ -27,6 +27,9 @@ export function observeClaudeRateLimit(
   info: SDKRateLimitInfo | undefined,
 ): void {
   if (!info) return;
+  // #6855: spent extra-usage credits are not a plan window. Their reset can be
+  // days after the plan's, and a plan limit is reported by its own window.
+  if (info.rateLimitType === 'overage') return;
   const window = info.rateLimitType ?? 'unknown';
   // Overage keeps the session running past a rejected window; that is not a
   // stop, and its reset says nothing about when work can continue.

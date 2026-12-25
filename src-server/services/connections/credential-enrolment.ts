@@ -46,6 +46,7 @@ import {
   MUSE_UNATTENDED_LAUNCHER_ENV,
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
+import { savedAccountEnv } from '../../providers/auth/saved-account-env.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
 import {
   layerEnvironment,
@@ -177,14 +178,17 @@ export function enrolmentLauncherEnv(
 /**
  * The environment an enrolment run (sign-in status, device login) starts
  * from for a profile: `base` with the launcher switches and the profile's
- * config home. Muse also loses its ambient API key, which would otherwise
- * stand in for the profile's own sign-in (`withoutAmbientMuseApiKey`).
+ * config home. A saved account also loses the credentials Station inherited,
+ * which would otherwise stand in for its own sign-in (`savedAccountEnv`,
+ * `withoutAmbientMuseApiKey`). The default account keeps them, because its
+ * sessions run on them.
  */
 export function enrolmentChildEnv(
   engine: EnrolmentEngine,
   base: NodeJS.ProcessEnv,
   homeEnv: Record<string, string>,
   platform: NodeJS.Platform = process.platform,
+  savedAccount = false,
 ): NodeJS.ProcessEnv {
   // The shared child-environment scrub, after every overlay: Station's own boot
   // secrets and supervisor markers never reach an engine's status or login
@@ -193,6 +197,9 @@ export function enrolmentChildEnv(
     layerEnvironment(
       base,
       {
+        ...(savedAccount && engine !== 'muse'
+          ? savedAccountEnv(engine, base)
+          : {}),
         ...enrolmentLauncherEnv(engine),
         ...homeEnv,
       },
@@ -371,7 +378,8 @@ export async function verifyEnrolment(
   engine: EnrolmentEngine,
   profileDir: string,
   deps: EnrolmentDeps = defaultEnrolmentDeps(),
-  homeEnv: Record<string, string> = enrolmentHomeEnv(engine, profileDir),
+  /** The default account's config-home variables; absent for a saved one. */
+  homeEnv?: Record<string, string>,
 ): Promise<EnrolmentVerification> {
   // #4515: an engine the managed policy does not allow is never run, not
   // even for its sign-in status (the Accounts and app-home reads).
@@ -388,7 +396,13 @@ export async function verifyEnrolment(
       command as string,
       args as string[],
       {
-        env: enrolmentChildEnv(engine, deps.env, homeEnv),
+        env: enrolmentChildEnv(
+          engine,
+          deps.env,
+          homeEnv ?? enrolmentHomeEnv(engine, profileDir),
+          process.platform,
+          homeEnv === undefined,
+        ),
         timeout: STATUS_TIMEOUT_MS,
         windowsHide: true,
       },

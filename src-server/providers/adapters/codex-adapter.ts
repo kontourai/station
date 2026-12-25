@@ -129,6 +129,7 @@ import {
   defaultCodexGlobalConfigDir,
   detectCodexAuthState,
 } from '../auth/codex-auth.js';
+import { savedAccountEnv } from '../auth/saved-account-env.js';
 import {
   effectiveModelMetadata,
   reportedModelMetadata,
@@ -1402,7 +1403,9 @@ export class CodexAdapter implements ProviderAdapterShape {
     // connection too — it sees the connection env merged under the
     // resolved profile home, same precedence as the session spawn.
     const quotaLaunch = await this.resolveConnectionLaunch();
-    const connectionEnvForQuota = quotaLaunch.env;
+    const connectionEnvForQuota = account?.profileRef
+      ? { ...savedAccountEnv('codex'), ...quotaLaunch.env }
+      : quotaLaunch.env;
     let processHandle: ReturnType<typeof createCodexProcess> | undefined;
     const pending = new Map<
       string,
@@ -2355,16 +2358,16 @@ export class CodexAdapter implements ProviderAdapterShape {
     let appHomeEnv: Record<string, string> | undefined;
     let appHome: 'profile' | 'global' | 'source';
     let resolvedHome: ResolvedAppHome | undefined;
+    let sourceIsSavedAccount = false;
     if (sourceAffinity) {
       const sourceHome = await this.options.resolveSourceHome?.(sourceAffinity);
       if (!boundedFilesystemPath(sourceHome) || !isAbsolute(sourceHome)) {
         throw new Error('Codex source-home affinity is no longer available.');
       }
       // Same precedence as a profile spawn: overlay, then the home key.
-      appHomeEnv = {
-        ...(await this.options.resolveSourceHomeEnv?.(sourceHome)),
-        CODEX_HOME: sourceHome,
-      };
+      const profileEnv = await this.options.resolveSourceHomeEnv?.(sourceHome);
+      sourceIsSavedAccount = profileEnv !== undefined;
+      appHomeEnv = { ...profileEnv, CODEX_HOME: sourceHome };
       appHome = 'source';
     } else {
       resolvedHome = await this.resolveAppHomeEnv(
@@ -2450,7 +2453,10 @@ export class CodexAdapter implements ProviderAdapterShape {
           }
         : undefined,
     );
-    const connectionEnv = connectionLaunch.env;
+    const connectionEnv =
+      resolvedHome?.profileRef || sourceIsSavedAccount
+        ? { ...savedAccountEnv('codex'), ...connectionLaunch.env }
+        : connectionLaunch.env;
     const spawnEnv =
       connectionEnv && appHomeEnv
         ? { ...connectionEnv, ...appHomeEnv }

@@ -11077,6 +11077,93 @@ describe('ClaudeAdapter', () => {
     });
   });
 
+  test('#6858 at shutdown a later stop still gets a second to exit', async () => {
+    const adapter = new ClaudeAdapter();
+    const grace = () =>
+      (
+        adapter as unknown as { stopGraceMs(): number | undefined }
+      ).stopGraceMs();
+    expect(grace()).toBeUndefined();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      adapter.beginShutdown();
+      expect(grace()).toBe(2_500);
+      now.mockReturnValue(1_002_500);
+      adapter.beginShutdown();
+      expect(grace()).toBe(1_000);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  describe('#6857: a login Station inherited', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    async function launched(
+      profileRef: string | null,
+      inherited: Record<string, string>,
+      connectionEnv?: Record<string, string>,
+    ) {
+      for (const [name, value] of Object.entries(inherited))
+        vi.stubEnv(name, value);
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getAppHomeEnv: async () => ({
+          env: { CLAUDE_CONFIG_DIR: '/station/app-homes/claude' },
+          profileRef,
+        }),
+        getConnectionEnv: async () => connectionEnv,
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-inherited-login',
+        cwd: '/workspace/project',
+      });
+      return mockQuery.mock.calls.at(-1)?.[0].options.env;
+    }
+
+    test.each([
+      'ANTHROPIC_API_KEY',
+      'ANTHROPIC_AUTH_TOKEN',
+      'CLAUDE_CODE_OAUTH_TOKEN',
+      'CLAUDE_CODE_USE_BEDROCK',
+    ])(
+      '%s: not used on a saved account, kept on the default one, and one set on the connection counts',
+      async (name) => {
+        expect((await launched('work', { [name]: 'inherited' }))[name]).toBe(
+          '',
+        );
+        expect((await launched(null, { [name]: 'inherited' }))[name]).toBe(
+          'inherited',
+        );
+        expect(
+          (
+            await launched(
+              'work',
+              { [name]: 'inherited' },
+              { [name]: 'configured' },
+            )
+          )[name],
+        ).toBe('configured');
+      },
+    );
+
+    test('a saved login is not sent to the gateway of an inherited key', async () => {
+      const gateway = { ANTHROPIC_BASE_URL: 'https://gateway.example.test' };
+      expect(
+        (await launched('work', { ...gateway, ANTHROPIC_AUTH_TOKEN: 'key' }))
+          .ANTHROPIC_BASE_URL,
+      ).toBe('');
+      vi.unstubAllEnvs();
+      // An address on its own is how this computer reaches Claude.
+      expect((await launched('work', gateway)).ANTHROPIC_BASE_URL).toBe(
+        gateway.ANTHROPIC_BASE_URL,
+      );
+    });
+  });
+
   describe('#896: app-home profile env layering', () => {
     test('startSession passes the app-home env to the SDK query and preserves the process env', async () => {
       mockQuery.mockReturnValue(createMockQuery([]));

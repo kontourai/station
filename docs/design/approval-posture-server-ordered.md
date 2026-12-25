@@ -1268,6 +1268,8 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   non-empty `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or
   `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in its environment,
   or an OAuth credential file in its Station-owned configuration directory.
+  For a selected credential profile only a value in the connection's or the
+  profile's own environment counts, not one Station inherited from its shell.
   That directory is always under `<home>/confined-homes`, which no
   unconfined spawn uses, so a `settings.json` hook planted there never runs
   in an operator's unconfined session: `confined-homes/claude` by default,
