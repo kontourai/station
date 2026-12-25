@@ -1442,7 +1442,8 @@ export function TaskRoomComposer({
           <div className="task-room-send-notice">
             <p role="status">
               {notSent && <AgentRequestNotSent refusal={notSent} />}
-              {checkingSaved && 'Checking whether your request was sent…'}
+              {checkingSaved &&
+                'Station is finding out whether your request was sent.'}
               {(notSent || checkingSaved) && notice && ' '}
               {notice}
             </p>

@@ -1967,16 +1967,11 @@
   position: absolute;
   inset: auto 0 0;
   background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
-  animation: task-room-editor-note 160ms ease-out;
+  animation: task-room-editor-note var(--motion-base) var(--k-ease);
 }
 @keyframes task-room-editor-note {
   from {
     opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .task-room-editor__note > .warning-note {
-    animation: none;
   }
 }
 .task-room-answer .code-block-actions > span {

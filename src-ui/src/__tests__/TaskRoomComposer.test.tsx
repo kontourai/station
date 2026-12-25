@@ -2289,7 +2289,7 @@ test('a request the closing page dropped comes back as text, and keeps its id wh
     render(<TaskRoomComposer {...props} />);
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     // Looked for first; the person is asked nothing.
-    expect(screen.getByText(/Checking whether your request/)).toBeTruthy();
+    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
     expect(
       screen.queryByRole('region', { name: 'Saved Task draft' }),
     ).toBeNull();
@@ -2405,7 +2405,7 @@ test.each(['starting', 'a state of a newer Station'])(
     try {
       comeBack();
       await act(() => vi.advanceTimersByTimeAsync(20_000));
-      expect(screen.getByText(/Checking whether your request/)).toBeTruthy();
+      expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
       await act(() => vi.advanceTimersByTimeAsync(25_000));
       expect(
         screen.getByRole('button', { name: 'Restore saved draft' }),
@@ -2447,7 +2447,9 @@ test('leaving while a file still uploads sends the request with the file', async
   view.unmount();
   // Back again before it went out: no false "not sent", no second one.
   comeBack();
-  expect(await screen.findByText(/Checking whether your request/)).toBeTruthy();
+  expect(
+    await screen.findByText(/finding out whether your request/),
+  ).toBeTruthy();
   expect(screen.queryByText(/wasn’t sent/)).toBeNull();
   await act(async () => uploaded());
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
@@ -2523,7 +2525,7 @@ test('a slow first sending is not called unsent, and goes out once', async () =>
     comeBack();
     // Twelve seconds without a trace of it in Station's list.
     await act(() => vi.advanceTimersByTimeAsync(12_000));
-    expect(screen.getByText(/Checking whether your request/)).toBeTruthy();
+    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
     expect(screen.queryByText(/wasn’t sent/)).toBeNull();
     recorded(input, 'dispatched');
     await act(async () =>
@@ -2537,7 +2539,7 @@ test('a slow first sending is not called unsent, and goes out once', async () =>
   } finally {
     vi.useRealTimers();
   }
-  expect(screen.queryByText(/Checking whether/)).toBeNull();
+  expect(screen.queryByText(/finding out whether/)).toBeNull();
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
     false,
   );
@@ -2616,7 +2618,7 @@ test('a reading that never ends gives the way out after thirty seconds', async (
   try {
     comeBack();
     await act(() => vi.advanceTimersByTimeAsync(1_000));
-    expect(screen.getByText(/Checking whether your request/)).toBeTruthy();
+    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(29_500));
   } finally {
     vi.useRealTimers();
