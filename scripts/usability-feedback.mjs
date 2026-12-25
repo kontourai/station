@@ -24,6 +24,16 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 /** What the semantic image review needs that a CI runner does not have. */
 export const IMAGE_REVIEW_ACCOUNT = 'a funded image-review API credential';
 
+/**
+ * How a full run ends when it says something about main. A cancelled run is
+ * passed over: the next push replaces a waiting run, which is no verdict.
+ */
+const FULL_RUN_VERDICTS = new Map([
+  ['success', 'passed'],
+  ['failure', 'failed'],
+  ['timed_out', 'failed (timed out)'],
+  ['startup_failure', 'failed (could not start)'],
+]);
 /** A full run older than this says nothing about today's main. */
 const FULL_RUN_MAX_AGE_MS = 24 * 60 * 60_000;
 
@@ -43,7 +53,7 @@ export function interfaceTestsCheck(runs, now = Date.now()) {
   const [last] = runs
     .filter(
       (run) =>
-        ['success', 'failure'].includes(run?.conclusion) &&
+        FULL_RUN_VERDICTS.has(run?.conclusion) &&
         Number.isFinite(Date.parse(run.updated_at)),
     )
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
@@ -61,7 +71,7 @@ export function interfaceTestsCheck(runs, now = Date.now()) {
       : hours < 48
         ? `${hours} hour${hours === 1 ? '' : 's'} ago`
         : `${Math.floor(hours / 24)} days ago`;
-  const verdict = last.conclusion === 'success' ? 'passed' : 'failed';
+  const verdict = FULL_RUN_VERDICTS.get(last.conclusion);
   const detail = `Main's last finished full test run ${verdict} on ${String(last.head_sha).slice(0, 10)}, ${ago}: ${last.html_url}`;
   if (age > FULL_RUN_MAX_AGE_MS)
     return {
@@ -69,7 +79,11 @@ export function interfaceTestsCheck(runs, now = Date.now()) {
       status: 'NOT_VERIFIED',
       detail: `${detail}. Older than a day, so it does not count.`,
     };
-  return { name, status: verdict === 'passed' ? 'PASS' : 'FAIL', detail };
+  return {
+    name,
+    status: last.conclusion === 'success' ? 'PASS' : 'FAIL',
+    detail,
+  };
 }
 
 export function summarizeJourneys(walkthrough, journeys) {

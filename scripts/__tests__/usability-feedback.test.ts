@@ -47,6 +47,23 @@ describe("the interface tests' line names main's last full test run", () => {
       ),
     });
   });
+  test.each([
+    ['timed_out', 'failed (timed out)'],
+    ['startup_failure', 'failed (could not start)'],
+  ])('a newer %s run is a failure, not passed over', (conclusion, word) => {
+    expect(
+      interfaceTestsCheck(
+        [
+          run('success', '2026-12-25T09:30:00Z'),
+          run(conclusion, '2026-12-25T11:00:00Z'),
+        ],
+        now,
+      ),
+    ).toMatchObject({
+      status: 'FAIL',
+      detail: expect.stringContaining(`${word} on abcdef0123, 1 hour ago`),
+    });
+  });
   test('an old run, no finished run and an unreadable list are never green', () => {
     const old = interfaceTestsCheck(
       [run('success', '2026-12-22T11:00:00Z')],
