@@ -15,7 +15,7 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   knowledgeStores:
     'Searchable after a Knowledge reindex; applies after a restart. Turning it off later does not remove them.',
   workspaceCheckpoints:
-    'Keep a snapshot of the folder at each step, for 90 days. Uses disk space. Applies after a restart.',
+    'Keep a snapshot of the folder at each step, for 90 days. Uses disk space; applies after a restart.',
   usageLimitAutoResume:
     'Resend a Claude Code or Codex turn stopped by a usage limit once the limit resets. Spends quota while you are away.',
   claudeArtifactsEnabled:
