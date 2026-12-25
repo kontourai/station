@@ -403,7 +403,8 @@ export function shouldIgnoreShortcut(
       targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
       (shortcut.id !== 'dock.openConversation' ||
         !targetElement.closest(
-          '[data-chat-workspace] [data-surface=composer]',
+          // The boxes a message is written in: a chat's, and a page's own.
+          '[data-chat-workspace] [data-surface=composer], .start-composer',
         )),
   );
 }
