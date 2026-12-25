@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   useKeyboardShortcut,
@@ -12,14 +13,29 @@ import {
 import './ChatsSplit.css';
 import { Keycap } from '../Keycap';
 
+/** The list at its width and a chat whose message box shows every control. */
+const LIST_AND_CHAT = 700;
+
 export function ChatsSplit(props: ChatDockInboxPanelProps) {
-  const [open, setOpen] = useState(true);
+  // Beside a side panel in a small window the list gives way to the chat. Asked
+  // for, it takes the chat's place until one is picked.
+  const { workspaceWidth } = useChatWorkspacePreview();
+  const narrow = workspaceWidth > 0 && workspaceWidth < LIST_AND_CHAT;
+  const [choice, setChoice] = useState<{ narrow: boolean; open: boolean }>();
+  const open = choice?.narrow === narrow ? choice.open : !narrow;
+  const active = props.activeChatSessionId;
+  const shownFor = useRef(active);
+  useEffect(() => {
+    if (shownFor.current === active) return;
+    shownFor.current = active;
+    if (narrow) setChoice(undefined);
+  }, [active, narrow]);
   const listRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const toggle = () => {
     const restoreFocus = listRef.current?.contains(document.activeElement);
-    setOpen(!open);
+    setChoice({ narrow, open: !open });
     if (restoreFocus) requestAnimationFrame(() => toggleRef.current?.focus());
   };
 
@@ -90,7 +106,12 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
   const shortcut = useShortcutDisplay('chats.toggleList');
 
   return (
-    <div ref={listRef} className="chats-split" data-open={open || undefined}>
+    <div
+      ref={listRef}
+      className="chats-split"
+      data-open={open || undefined}
+      data-narrow={narrow || undefined}
+    >
       <div className="chats-split__list" hidden={!open}>
         <ChatDockInboxPanel {...props} />
       </div>

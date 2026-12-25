@@ -658,11 +658,9 @@ test('choosing Agents in an empty Right region places it there and renders it', 
   ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents']);
   expect(
     within(list)
-      .getByRole('button', {
-        name: 'Terminal Choose a project for this dock before opening that pane.',
-      })
+      .getByRole('button', { name: /^Terminal Needs a Project/ })
       .getAttribute('aria-disabled'),
-  ).toBe('true');
+  ).toBeNull();
 
   fireEvent.click(within(list).getByRole('button', { name: 'Agents Add' }));
   expect(currentModel().regions.right).toMatchObject({

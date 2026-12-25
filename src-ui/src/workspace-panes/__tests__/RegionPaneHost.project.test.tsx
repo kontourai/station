@@ -23,7 +23,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
@@ -38,6 +46,7 @@ import {
   writeBrowserPreviewPaneState,
 } from '../browserPreviewPaneStateStorage';
 import { writeFilePreviewPaneState } from '../filePreviewPaneStateStorage';
+import { setPageChat, setTerminalProject } from '../page-chat';
 import {
   REGION_HOST_WARM_TIMEOUT_MS,
   warmRegionHostImports,
@@ -153,6 +162,9 @@ beforeEach(() => {
   model = null;
   projectRead.pending = false;
   openProbe.action = null;
+  window.sessionStorage.clear();
+  setPageChat(null);
+  setTerminalProject(null);
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
     value: {
@@ -487,7 +499,7 @@ test('without a project the Device pane renders, bound to nothing', async () => 
   const pane = await screen.findByTestId('coding-pane');
   expect(pane.dataset.descriptor).toBe('pane:builtin:device');
   expect(pane.dataset.project).toBeUndefined();
-  expect(screen.queryByText('Choose a project for this dock')).toBeNull();
+  expect(screen.queryByText(/needs a Project/)).toBeNull();
   expect(currentModel().regions.right).toMatchObject({
     panes: ['device'],
     occupant: 'device',
@@ -498,9 +510,8 @@ test('without a project the Device pane renders, bound to nothing', async () => 
 
 /**
  * D6: no active project. The "+" is Part C's; here the placed pane keeps
- * its tab and its record, throws nothing, and renders "Choose a project for
- * this dock" where the pane would be; binding a project afterwards renders
- * it. Reverting the placeholder (throwing from
+ * its tab and its record, throws nothing, and lets the person choose a Project
+ * where the pane would be; choosing one renders it. Reverting the placeholder (throwing from
  * `createRegionPaneHostDocument` on a null instance) fails at the
  * placeholder find with the boundary's error; reverting the tab (dropping
  * the pane from `panes` on a null instance) fails the `panes` assertion.
@@ -517,10 +528,10 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
     await vi.dynamicImportSettled();
   });
 
-  const placeholder = await screen.findByText('Choose a project for this dock');
+  const placeholder = await screen.findByText('Terminal needs a Project');
   expect(placeholder.closest('.chat-dock')).toBe(shell('right'));
   expect(
-    within(shell('right')).getByText('Open a Project to use Terminal.'),
+    within(shell('right')).getByText('Choose whose folder to use.'),
   ).toBeTruthy();
   expect(
     within(shell('right')).queryByRole('button', { name: 'Remove this pane' }),
@@ -542,11 +553,9 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
   const menu = screen.getByRole('menu', { name: 'Add to Right region' });
   expect(
     within(menu)
-      .getByRole('menuitem', {
-        name: 'Changes Choose a project for this dock before opening that pane.',
-      })
+      .getByRole('menuitem', { name: /^Changes Needs a Project/ })
       .getAttribute('aria-disabled'),
-  ).toBe('true');
+  ).toBeNull();
   expect(
     within(menu)
       .getByRole('menuitem', { name: 'Agents Add' })
@@ -555,13 +564,17 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('menu')).toBeNull();
 
-  act(() => deviceSettingsStore.set('chatDockProjectSlug', 'alpha'));
+  // The choice is made right there.
+  fireEvent.click(
+    within(shell('right')).getByRole('button', { name: /Project/ }),
+  );
+  fireEvent.click(await screen.findByRole('option', { name: /Alpha/ }));
   await act(async () => {
     await vi.dynamicImportSettled();
   });
   const pane = await screen.findByTestId('coding-pane');
   expect(pane.dataset.project).toBe('alpha-id');
-  expect(screen.queryByText('Choose a project for this dock')).toBeNull();
+  expect(screen.queryByText('Terminal needs a Project')).toBeNull();
   await waitFor(() =>
     expect(storedDocument(RIGHT_KEY)?.instances).toMatchObject([
       {
@@ -656,7 +669,7 @@ test('while the dock’s project read is in flight the region waits and writes n
     ).not.toBeNull(),
   );
 
-  expect(screen.queryByText('Choose a project for this dock')).toBeNull();
+  expect(screen.queryByText(/needs a Project/)).toBeNull();
   expect(screen.queryByTestId('coding-pane')).toBeNull();
   expect(
     within(shell('bottom')).getByRole('status', { name: 'Loading pane' }),
@@ -744,7 +757,7 @@ test('a dock binding naming a project that no longer exists falls back to the ro
       within(shell('right')).getByTestId('coding-pane').dataset.project,
     ).toBe('alpha-id'),
   );
-  expect(screen.queryByText('Choose a project for this dock')).toBeNull();
+  expect(screen.queryByText(/needs a Project/)).toBeNull();
   // The binding itself is untouched: the fallback is a read, not a write
   // (clearing it is `useDockShellChrome`'s, and only with Chat on screen).
   expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe(
@@ -909,9 +922,7 @@ test('a file preview from another project keeps its tab and says it is unavailab
       'Header.tsx is not available in this dock',
     ),
   ).toBeTruthy();
-  expect(
-    within(shell('right')).queryByText('Choose a project for this dock'),
-  ).toBeNull();
+  expect(within(shell('right')).queryByText(/needs a Project/)).toBeNull();
   // Review M1: with one pane there is no tab strip and so no close control
   // (`onCloseTab` is gated on `tabs.length > 1`), so the copy must not tell
   // the reader to close the tab. The remedy it names is the one that exists
@@ -1008,4 +1019,90 @@ test('a lone pane that cannot be shown in this dock can be removed from its regi
   expect(currentModel().regions.right.panes).not.toContain(orphan);
   // The per-device record it rendered from goes with it.
   expect(readBrowserPreviewPaneState(window.localStorage, orphan)).toBeNull();
+});
+
+/** Chats and a Chat layout: the page's own chat decides whose tools these are. */
+describe('beside a chat that is the page', () => {
+  const chatOf = (projectSlug: string | null, id = `chat-${projectSlug}`) =>
+    act(() => setPageChat({ id, projectSlug }));
+  const place = async (surface: string) => {
+    act(() => currentModel().placeSurface(surface, 'right'));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+  };
+  const bound = async () =>
+    (await screen.findByTestId('coding-pane')).dataset.project;
+
+  test('Changes follows the open chat, not the Project this device used last', async () => {
+    deviceSettingsStore.set('chatDockProjectSlug', 'beta');
+    chatOf('alpha');
+    renderShells();
+    await awaitChatPane();
+    await place('coding:diff');
+    expect(await bound()).toBe('alpha-id');
+    chatOf('beta');
+    await waitFor(async () => expect(await bound()).toBe('beta-id'));
+    // The page left: the dock's own Project again.
+    deviceSettingsStore.set('chatDockProjectSlug', 'alpha');
+    act(() => setPageChat(null));
+    await waitFor(async () => expect(await bound()).toBe('alpha-id'));
+  });
+
+  test('a terminal stays in its own folder, says so, and moves only when asked', async () => {
+    chatOf('alpha');
+    renderShells();
+    await awaitChatPane();
+    await place('coding:terminal');
+    expect(await bound()).toBe('alpha-id');
+
+    chatOf('beta');
+    expect(
+      await within(shell('right')).findByText('This terminal runs in', {
+        exact: false,
+      }),
+    ).toBeTruthy();
+    expect(await bound()).toBe('alpha-id');
+    expect(currentModel().regions.right.panes).toEqual(['coding:terminal']);
+
+    fireEvent.click(
+      within(shell('right')).getByRole('button', { name: 'Open one in Beta' }),
+    );
+    await waitFor(async () => expect(await bound()).toBe('beta-id'));
+    expect(screen.queryByText(/This terminal runs in/)).toBeNull();
+  });
+
+  test('a chat without a Project asks for one, for this chat alone', async () => {
+    deviceSettingsStore.set('chatDockProjectSlug', 'beta');
+    chatOf(null, 'chat-free');
+    renderShells();
+    await awaitChatPane();
+    await place('coding:file-browser');
+    expect(
+      await screen.findByText(
+        'This chat has none. Choose whose folder to use.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(shell('right')).getByRole('button', { name: /Project/ }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: /Alpha/ }));
+    await waitFor(async () => expect(await bound()).toBe('alpha-id'));
+    expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('beta');
+    chatOf(null, 'chat-other');
+    expect(await screen.findByText(/^This chat has none/)).toBeTruthy();
+  });
+
+  test('a chat on another Station offers no folder of this one', async () => {
+    act(() => setPageChat({ id: 'chat-far', projectSlug: null, remote: true }));
+    renderShells();
+    await awaitChatPane();
+    await place('coding:diff');
+    expect(
+      await screen.findByText(
+        'This chat runs on another Station. Use its tools there.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Project/ })).toBeNull();
+  });
 });

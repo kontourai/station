@@ -10,6 +10,10 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
@@ -131,4 +135,29 @@ test('the footer follows configured shortcuts and hides unbound hints', async ()
   } finally {
     act(() => deviceSettingsStore.set('shortcutOverrides', previous));
   }
+});
+
+test('beside panels in a small window the list gives way, and leaves again once a chat is picked', () => {
+  const at = (workspaceWidth: number) => (
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, workspaceWidth }}
+    >
+      <Workspace />
+    </ChatWorkspacePreviewContext.Provider>
+  );
+  const { rerender } = render(at(1000));
+  const toggle = () =>
+    screen.getByRole('button', { name: /(Show|Hide) chats/ });
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  rerender(at(480));
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(screen.getByText('Idle chat'));
+  expect(screen.getByRole('article', { name: 'Open chat' }).textContent).toBe(
+    'Idle chat',
+  );
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  rerender(at(1000));
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
 });

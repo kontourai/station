@@ -12,6 +12,11 @@
   border-inline-end: 1px solid var(--k-line);
 }
 
+.chats-split[data-open][data-narrow] {
+  flex-basis: 100%;
+  border-inline-end: 0;
+}
+
 .chats-split__list:not([hidden]) {
   display: flex;
   flex: 1;

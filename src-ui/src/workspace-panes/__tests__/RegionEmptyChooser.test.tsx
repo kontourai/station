@@ -188,13 +188,10 @@ test('choosing Agents opens it in this region through the model', () => {
 });
 
 /**
- * A2: a row the dock cannot supply is listed DISABLED with the dock's own
- * refusal sentence in its name, in the tab order; the same row is enabled
- * once the context binds a project. Reverting the `enabled` derivation to
- * `true` reds the `aria-disabled` assertion; hiding the row instead reds
- * the name lookup. Chat, Agents, Agents and Device need no project.
+ * A2: a row whose tool has no Project says so and opens all the same: its tab
+ * lets the person choose one.
  */
-test('a coding row is disabled with the reason without a project, and enabled with one', () => {
+test('a coding row without a project says what it needs, and still opens', () => {
   const { unmount } = render(
     <RegionEmptyChooser
       regionId="right"
@@ -203,19 +200,14 @@ test('a coding row is disabled with the reason without a project, and enabled wi
     />,
   );
   const terminal = screen.getByRole('button', {
-    name: 'Terminal Choose a project for this dock before opening that pane.',
+    name: /^Terminal Needs a Project/,
   });
-  expect(terminal.getAttribute('aria-disabled')).toBe('true');
-  expect(terminal.hasAttribute('disabled')).toBe(false);
+  expect(terminal.getAttribute('aria-disabled')).toBeNull();
   fireEvent.click(terminal);
-  expect(harness.openSurfaceInRegion).not.toHaveBeenCalled();
-  for (const name of ['Changes', 'Files']) {
-    expect(
-      screen
-        .getByRole('button', { name: new RegExp(`^${name} Choose a project`) })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
-  }
+  expect(harness.openSurfaceInRegion).toHaveBeenCalledWith('coding:terminal', {
+    region: 'right',
+  });
+  harness.openSurfaceInRegion.mockClear();
   expect(
     screen
       .getByRole('button', { name: 'Agents Add' })
