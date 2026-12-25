@@ -14,7 +14,7 @@
  * Not supported: one home used by two computers, or by a computer and the
  * virtual machine its containers run in. Both can get the lock there.
  */
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -45,6 +45,8 @@ export function lockHome(
   patienceMs = PATIENCE_MS,
 ): HomeLock | null {
   const path = join(resolve(home), HOME_LOCK_FILE);
+  // A first start holds the home before anybody has made it.
+  mkdirSync(resolve(home), { recursive: true, mode: 0o700 });
   try {
     // Not SQLite's to create: it would be readable by others.
     writeFileSync(path, '', { flag: 'wx', mode: 0o600 });

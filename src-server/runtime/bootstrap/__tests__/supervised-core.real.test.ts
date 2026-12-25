@@ -43,6 +43,10 @@ import {
   stationHomeSchemaNeedsReset,
 } from '@kontourai/station-shared/station-home-schema';
 import {
+  HOME_LOCK_FILE,
+  homeIsLocked,
+} from '@kontourai/station-supervisor/home-lock';
+import {
   resolveControlEndpoint,
   type SupervisorStatus,
 } from '@kontourai/station-supervisor/protocol';
@@ -844,7 +848,8 @@ describe('the supervisor beside a Station home', () => {
     async () => {
       const home = join(makeSourceRoot(), 'home');
       const supervisor = await startSourceSupervisor(home);
-      expect(existsSync(home)).toBe(false);
+      // Its one lock, which the gate takes for nothing.
+      expect(readdirSync(home)).toEqual([HOME_LOCK_FILE]);
       expect(stationHomeSchemaNeedsReset(home)).toBe(false);
       ensureStationHomeSchemaSync(home);
       // Pinned beside the derivation it guards.
@@ -866,10 +871,7 @@ describe('the supervisor beside a Station home', () => {
       writeFileSync(join(home, 'data.json'), '{}');
       const runDir = dirname(supervisor.endpoint.tokenPath);
       const token = readFileSync(supervisor.endpoint.tokenPath, 'utf8');
-      const locks = readdirSync(runDir).filter((name) =>
-        name.startsWith(`instance-${SOURCE_INSTANCE}.lock.`),
-      );
-      expect(locks.length).toBeGreaterThan(0);
+      expect(homeIsLocked(home)).toBe(true);
 
       // A real migration through the gate: copy aside, migrate, replace.
       ensureStationHomeSchemaSync(home, {
@@ -893,8 +895,6 @@ describe('the supervisor beside a Station home', () => {
         supervisor: { pid },
       });
       expect(readFileSync(supervisor.endpoint.tokenPath, 'utf8')).toBe(token);
-      for (const lock of locks)
-        expect(existsSync(join(runDir, lock))).toBe(true);
       // Past a self-check: it still holds its lock and socket, and serves.
       await new Promise((resolveDelay) =>
         setTimeout(resolveDelay, SELF_CHECK_WAIT_MS),
@@ -902,6 +902,8 @@ describe('the supervisor beside a Station home', () => {
       expect(supervisor.child.exitCode).toBeNull();
       expect((await supervisor.status()).state).toBe('serving');
       expect(supervisor.output()).not.toMatch(/re-binding|superseded/);
+      // The file it had locked went with the old home; it holds the new one.
+      expect(homeIsLocked(home)).toBe(true);
     },
     SERVING_TIMEOUT_MS * 2 + SELF_CHECK_WAIT_MS,
   );

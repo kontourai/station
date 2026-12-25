@@ -96,8 +96,13 @@ describe('one data folder, one running Station', () => {
   it('waits a moment for one that is just ending', async () => {
     const home = makeTempDir('home-lock-ending-');
     const { child } = await holder(home);
-    setTimeout(() => child.kill('SIGKILL'), 300);
-    // Blocks this process, as a start may.
+    // Another process ends it: waiting blocks this one, as it may at a start.
+    const killer = spawn(
+      process.execPath,
+      ['-e', `setTimeout(() => process.kill(${child.pid}, 'SIGKILL'), 300)`],
+      { stdio: 'ignore', windowsHide: true },
+    );
+    children.add(killer);
     const mine = lockHome(home);
     expect(mine).not.toBeNull();
     mine?.release();

@@ -4,7 +4,6 @@
  * does, from here on: the entry imports this before anything that opens the
  * home, telemetry included. A second Station ends here and touched nothing.
  */
-import { mkdirSync } from 'node:fs';
 import {
   type HomeLock,
   homeInUse,
@@ -37,7 +36,6 @@ function hold(): (() => void) | undefined {
     console.error(homeInUse(home));
     process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
   };
-  mkdirSync(home, { recursive: true, mode: 0o700 });
   look();
   setInterval(look, LOOK_AGAIN_MS).unref();
   return look;

@@ -1020,8 +1020,13 @@ export class EnvironmentSecurityService {
           rmSync(candidatePath, { force: true });
           throw error;
         }
-        if (this.#soleStation) seen = this.#clearLeftoverLock(seen);
-        else this.#recoverStaleLockIfSafe();
+        try {
+          if (this.#soleStation) seen = this.#clearLeftoverLock(seen);
+          else this.#recoverStaleLockIfSafe();
+        } catch (unreadable) {
+          rmSync(candidatePath, { force: true });
+          throw unreadable;
+        }
         if (this.#now() >= deadline) {
           rmSync(candidatePath, { force: true });
           throw new EnvironmentSecurityRecordError(
