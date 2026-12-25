@@ -142,7 +142,7 @@ export async function api(page, method, path, body) {
  * the pages people will get. `/chats` exists only with `chat-workspace` on.
  * Remove an id when its preview ends; one Station no longer offers is skipped.
  */
-export const RELEASE_PREVIEWS = Object.freeze(['chat-workspace']);
+const RELEASE_PREVIEWS = Object.freeze(['chat-workspace']);
 
 /** Switches the offered ones of `ids` on and returns those it switched. */
 export async function enablePreviews(call, ids = RELEASE_PREVIEWS) {
