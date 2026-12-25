@@ -152,17 +152,31 @@ afterEach(() => {
     activeChatsStore.removeChat(key);
   vi.useRealTimers();
 });
-const connect = () =>
-  releases.push(
-    ensureOrchestrationEventStream(
-      base,
-      undefined,
-      undefined,
-      false,
-      false,
-      station,
-    ),
-  );
+const start = (ensure = ensureOrchestrationEventStream) => {
+  const stop = ensure(base, undefined, undefined, false, false, station);
+  releases.push(stop);
+  return stop;
+};
+/** The feed is there: it loads with the first paired Station. */
+const arrived = async () => {
+  await vi.dynamicImportSettled();
+  await pass(0);
+};
+const connect = async () => {
+  start();
+  await arrived();
+};
+/** A page that has not needed the feed yet. */
+const freshPage = async () => {
+  vi.resetModules();
+  const [stream, views, chats, state] = await Promise.all([
+    import('../ensureOrchestrationEventStream'),
+    import('../relayedChatViews'),
+    import('../../../contexts/active-chats-store'),
+    import('../../../contexts/active-chats-state'),
+  ]);
+  return { ...stream, ...views, ...chats, ...state };
+};
 const look = (key: string) => {
   const leave = viewRelayedChat(base, key);
   releases.push(leave);
@@ -172,7 +186,7 @@ const look = (key: string) => {
 test('a chat on screen has its own stream, and the chat hears that its answer is finished', async () => {
   chat('plan');
   look('plan');
-  connect();
+  await connect();
   await pass(0);
   expect(threads(live())).toEqual(['plan-session']);
   const stream = streamOf('plan-session');
@@ -195,7 +209,7 @@ test('a chat nobody looks at is asked at intervals until its turn has ended, and
   chat('build', { status: 'sending', orchestrationTurnOpen: true });
   chat('idle');
   look('plan');
-  connect();
+  await connect();
   await pass(0);
   answer('plan-session', false);
   // Asked once at the start already.
@@ -219,7 +233,7 @@ test('two chats on screen keep every event, though their numbers arrive mixed', 
   chat('build');
   look('plan');
   look('build');
-  connect();
+  await connect();
   await pass(0);
   answer('plan-session', true);
   expect(phase()).not.toBe('caught-up');
@@ -247,7 +261,7 @@ test('two chats on screen keep every event, though their numbers arrive mixed', 
 test('a chat that moves to a new session is followed there', async () => {
   chat('plan');
   look('plan');
-  connect();
+  await connect();
   await pass(0);
   answer('plan-session', false);
   activeChatsStore.updateChat('plan', { currentSessionId: 'plan-next' });
@@ -262,7 +276,7 @@ test('a chat without a message yet asks nothing, and gets its stream with the fi
     orchestrationSessionStarted: false,
   });
   look('draft');
-  connect();
+  await connect();
   await pass(0);
   expect(live()).toEqual([]);
   expect(phase()).toBe('caught-up');
@@ -272,7 +286,7 @@ test('a chat without a message yet asks nothing, and gets its stream with the fi
 
 test('with no chat on screen it says whether the Station can be reached, and finds out by itself', async () => {
   net.reach.mockImplementation(async () => new Response('', { status: 502 }));
-  connect();
+  await connect();
   await pass(0);
   expect(net.reach).toHaveBeenCalledWith(
     base.replace('/chat-api', '/chat-connection'),
@@ -285,7 +299,7 @@ test('with no chat on screen it says whether the Station can be reached, and fin
 
 test('it asks nothing while the page is hidden, and less often while the Station is away', async () => {
   chat('build', { status: 'sending', orchestrationTurnOpen: true });
-  connect();
+  await connect();
   await pass(0);
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
   answer('build-session', true);
@@ -322,7 +336,7 @@ test('it asks nothing while the page is hidden, and less often while the Station
 test('an interrupted stream shows, and is over when the chat is left', async () => {
   chat('plan');
   const leave = look('plan');
-  connect();
+  await connect();
   await pass(0);
   answer('plan-session', true);
   streamOf('plan-session').options.onError?.(new Error('gone'));
@@ -341,7 +355,7 @@ test('an interrupted stream shows, and is over when the chat is left', async () 
 test('an answer from before the last event changes nothing', async () => {
   chat('plan');
   look('plan');
-  connect();
+  await connect();
   await pass(0);
   const stream = streamOf('plan-session');
   answer('plan-session', false, 20);
@@ -364,11 +378,65 @@ test('an answer from before the last event changes nothing', async () => {
 test('everything ends with its last owner', async () => {
   chat('plan');
   look('plan');
-  connect();
+  await connect();
   await pass(0);
   releases.pop()?.();
   expect(live()).toEqual([]);
   const before = opened.length;
   await pass(60_000);
   expect(opened).toHaveLength(before);
+});
+
+test('an answer that finishes while the feed still loads is not missed', async () => {
+  const page = await freshPage();
+  page.activeChatsStore.initChat('plan', {
+    stationBinding: station.binding,
+    agentSlug: 'assistant',
+    agentName: 'Assistant',
+    title: 'plan',
+    conversationId: 'plan',
+    currentSessionId: 'plan-session',
+    orchestrationSessionStarted: true,
+    status: 'sending',
+    orchestrationTurnOpen: true,
+  } as never);
+  releases.push(page.viewRelayedChat(base, 'plan'));
+  const runs = () =>
+    page.isTurnInFlight(page.activeChatsStore.getSnapshot().plan);
+  start(page.ensureOrchestrationEventStream);
+  expect(opened).toEqual([]);
+  expect(runs()).toBe(true);
+  await arrived();
+  answer('plan-session', false, 9);
+  expect(runs()).toBe(false);
+});
+
+test('a Station left before the feed has arrived is asked nothing', async () => {
+  const page = await freshPage();
+  start(page.ensureOrchestrationEventStream)();
+  await arrived();
+  await pass(30_000);
+  expect(net.reach).not.toHaveBeenCalled();
+  expect(opened).toEqual([]);
+});
+
+test('a feed that could not be loaded is loaded again by itself', async () => {
+  let gone = true;
+  vi.doMock('../relayedChatFeed', async (original) => {
+    if (gone) throw new Error('The part could not be loaded');
+    return original<object>();
+  });
+  try {
+    const page = await freshPage();
+    start(page.ensureOrchestrationEventStream);
+    await arrived();
+    expect(net.reach).not.toHaveBeenCalled();
+    gone = false;
+    await pass(10_000);
+    await arrived();
+    expect(net.reach).toHaveBeenCalled();
+  } finally {
+    vi.doUnmock('../relayedChatFeed');
+    vi.resetModules();
+  }
 });

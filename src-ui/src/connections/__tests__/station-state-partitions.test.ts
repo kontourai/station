@@ -168,6 +168,7 @@ async function setup() {
     });
     // The chat is on screen: a paired Station is asked about it by name.
     releases.push(viewRelayedChat(targetApiBase, `${environmentId}-tab`));
+    await vi.dynamicImportSettled();
     return lease.connection;
   };
   return {

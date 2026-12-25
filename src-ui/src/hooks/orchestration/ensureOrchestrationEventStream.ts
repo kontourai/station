@@ -29,10 +29,7 @@ import {
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
 import { promptSuggestionKey } from './promptSuggestionKey';
-import {
-  openRelayedChatFeed,
-  type RelayedChatMessage,
-} from './relayedChatFeed';
+import type { RelayedChatMessage } from './relayedChatFeed';
 import {
   recordReplayConnection,
   recordReplaySnapshot,
@@ -795,6 +792,32 @@ export function ensureOrchestrationEventStream(
   return release;
 }
 
+let pairedFeed: typeof import('./relayedChatFeed') | undefined;
+let pairedFeedLoad: Promise<void> | undefined;
+const PAIRED_FEED_AGAIN_MS = 10_000;
+
+/**
+ * A paired Station answers for one chat at a time; this feed has each chat's
+ * stream behind it. It loads with the first paired Station, because the start
+ * has none, and then the streams still wanted are opened. Nothing is missed
+ * meanwhile: the feed begins by asking where each chat stands.
+ */
+function loadPairedFeed(): void {
+  pairedFeedLoad ??= import('./relayedChatFeed')
+    .then(
+      (part) => {
+        pairedFeed = part;
+      },
+      // A Station that is away, or a page from before an update.
+      () =>
+        new Promise<void>((again) => setTimeout(again, PAIRED_FEED_AGAIN_MS)),
+    )
+    .then(() => {
+      pairedFeedLoad = undefined;
+      reensureRequestedStreams();
+    });
+}
+
 function connectOrchestrationEventStream(
   apiBase: string,
   authorityKey?: string,
@@ -870,6 +893,11 @@ function connectOrchestrationEventStream(
     return;
   }
   if (existing) activeSources.delete(apiBase);
+  const relay = station?.routeKind === 'relay' ? station : undefined;
+  if (relay && !pairedFeed) {
+    loadPairedFeed();
+    return;
+  }
   // archive#1092: dedup guard against duplicate/overlapping frames on a
   // sequence-cursor resume. Applying a stale duplicate here would
   // reapply deltas (e.g. `content.text-delta`) into already-updated chat
@@ -925,37 +953,8 @@ function connectOrchestrationEventStream(
     }, ORCHESTRATION_STREAM_STALL_TIMEOUT_MS);
   }
   sharedOrchestrationStreamRetrying(apiBase);
-  // A paired Station answers for one chat at a time. Its feed has each chat's
-  // stream behind it, drops what a chat already had, and names the chat.
-  const relay = station?.routeKind === 'relay' ? station : undefined;
   const openStream = relay
-    ? (_url: string, options: Parameters<typeof fetchSSE>[1]) =>
-        openRelayedChatFeed(apiBase, relay, {
-          ...options,
-          onLook: (payload, about) => {
-            if (
-              activeSources.get(apiBase) !== owned ||
-              owned.connection.signal.aborted
-            )
-              return;
-            const client = currentStreamQueryClient(
-              apiBase,
-              relay.requestScope.authorityKey,
-            );
-            applyOrchestrationSnapshot(payload, {
-              apiBase,
-              station: relay,
-              about,
-              queryClient: client,
-            });
-            if (client)
-              for (const { conversationActivity } of payload.sessions)
-                if (conversationActivity)
-                  workObservation(client, relay).streamObserved(
-                    conversationActivity,
-                  );
-          },
-        })
+    ? pairedFeed!.openPairedStationFeed.bind(null, relay)
     : fetchSSE;
   const authenticatedStream = openStream(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,

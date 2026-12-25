@@ -7,15 +7,21 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk';
 import type { FetchSseOptions } from '@kontourai/station-sdk/client';
+import type { StationConnection } from '../../connections/station-connection';
 import {
   chatBelongsToStation,
   type StationStateScope,
 } from '../../connections/station-state';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
-import { onRelayedChatViews, relayedChatsOnScreen } from './relayedChatViews';
+import { workObservation } from '../../contexts/work-observation';
+import { relayedChatViewListeners, relayedChatViews } from './relayedChatViews';
 import { createStreamCursorTracker } from './resumeCursor';
-import type { SnapshotSubject } from './snapshotHandlers';
+import {
+  applyOrchestrationSnapshot,
+  type SnapshotSubject,
+} from './snapshotHandlers';
+import { currentStreamQueryClient } from './streamQueryClientRegistry';
 import type { OrchestrationSnapshotPayload } from './types';
 
 /** How often chats nobody looks at are asked whether their turn has ended. */
@@ -101,7 +107,7 @@ export function openRelayedChatFeed(
     if (signal.aborted) return;
     controller.abort();
     clearTimeout(timer);
-    stopViews();
+    relayedChatViewListeners.delete(sync);
     stopChats();
     globalThis.document?.removeEventListener('visibilitychange', seen);
     for (const chat of kept.values()) chat.connection.close();
@@ -160,7 +166,8 @@ export function openRelayedChatFeed(
   const sync = () => {
     if (signal.aborted || !station.isCurrent()) return;
     const wanted = new Map<string, string>();
-    for (const chatKey of relayedChatsOnScreen(apiBase)) {
+    for (const { apiBase: at, chatKey } of relayedChatViews) {
+      if (at !== apiBase) continue;
       const threadId = threadOf(chatKey);
       if (threadId) wanted.set(chatKey, threadId);
     }
@@ -296,7 +303,7 @@ export function openRelayedChatFeed(
     if (globalThis.document?.hidden === false) look();
   };
   globalThis.document?.addEventListener('visibilitychange', seen);
-  const stopViews = onRelayedChatViews(sync);
+  relayedChatViewListeners.add(sync);
   const stopChats = activeChatsStore.subscribe(sync);
   const each = (act: (connection: FetchSseConnection) => void) => {
     for (const chat of [...kept.values()]) act(chat.connection);
@@ -311,4 +318,34 @@ export function openRelayedChatFeed(
     retry: () => each((connection) => connection.retry()),
     restart: () => each((connection) => connection.restart()),
   };
+}
+
+/** The feed with its answers put where the page keeps what it knows. */
+export function openPairedStationFeed(
+  station: StationConnection,
+  _everything: string,
+  options: Omit<RelayedChatFeedOptions, 'onLook'>,
+): FetchSseConnection {
+  const apiBase = station.targetApiBase;
+  return openRelayedChatFeed(apiBase, station, {
+    ...options,
+    onLook: (payload, about) => {
+      const queryClient = currentStreamQueryClient(
+        apiBase,
+        station.requestScope.authorityKey,
+      );
+      applyOrchestrationSnapshot(payload, {
+        apiBase,
+        station,
+        about,
+        queryClient,
+      });
+      if (queryClient)
+        for (const { conversationActivity } of payload.sessions)
+          if (conversationActivity)
+            workObservation(queryClient, station).streamObserved(
+              conversationActivity,
+            );
+    },
+  });
 }
