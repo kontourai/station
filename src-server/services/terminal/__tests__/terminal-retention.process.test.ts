@@ -703,7 +703,9 @@ describe('terminal retention, restore and reservation with real node-pty', () =>
     // The next shell is still numbered after the user's, not the commands.
     const next = await sessions.open(request(), scope, dimensions);
     expect(next.ordinal).toBe(2);
-  });
+    // Twenty real terminals, one after another: about 26 s on Windows, which
+    // left too little of the usual 30 s on a slower machine.
+  }, 90_000);
 
   test("a restarted shell drops its previous run's end markers, so a later exit by itself is not restored", async () => {
     const shell = await sessions.open(request(), scope, dimensions);
