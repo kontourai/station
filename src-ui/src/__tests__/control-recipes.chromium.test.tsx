@@ -592,7 +592,8 @@ describe.skipIf(!chromiumAvailable)(
             );
             expect(measurement.workspaceHeight).toBeGreaterThanOrEqual(28);
             expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(
-              wideWorkspace ? 160 : 140,
+              // A full press target; the words' own width is checked above.
+              wideWorkspace ? 160 : 44,
             );
             // Agent & model gives its width up before the toolbar takes a
             // row: the name is readable, or the control is its marks and
