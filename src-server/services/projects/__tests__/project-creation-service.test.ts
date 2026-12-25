@@ -323,6 +323,8 @@ test('a Project that was made before Station stopped is found, and deleting it i
   await f.projects.deleteProject('research');
   await restarted.finishInterrupted(never, f.complete);
   expect(f.storage.listProjects()).toHaveLength(0);
+  // Nothing is repaired into the place of a deleted Project.
+  expect(existsSync(join(f.home, 'projects', 'research'))).toBe(false);
   expect((await restarted.create(id, f.request, never)).phase).toBe(
     'unavailable',
   );
@@ -344,6 +346,7 @@ test('a start that cannot finish removes the empty folder it made, and nothing e
     mkdirSync(made, { recursive: true });
     await new ProjectCreationService(f.home, f.storage).finishInterrupted(
       refuse,
+      f.complete,
     );
     expect(existsSync(made)).toBe(false);
     expect(f.service.get(id)).toBeNull();
@@ -355,6 +358,7 @@ test('a start that cannot finish removes the empty folder it made, and nothing e
     writeFileSync(join(made, 'notes.md'), 'mine');
     await new ProjectCreationService(f.home, f.storage).finishInterrupted(
       refuse,
+      f.complete,
     );
     expect(readFileSync(join(made, 'notes.md'), 'utf8')).toBe('mine');
 
@@ -397,7 +401,7 @@ test('a file in place of the saved requests never stops a start', async () => {
   writeFileSync(requests, 'not a folder');
   await f.service.finishInterrupted(async () => {
     throw new Error('must not make it');
-  });
+  }, f.complete);
   expect(readFileSync(requests, 'utf8')).toBe('not a folder');
 });
 
