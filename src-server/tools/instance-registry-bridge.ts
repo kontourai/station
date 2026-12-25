@@ -4,13 +4,16 @@
  * I/O: the shared module owns registry validation, locking, and atomic publish.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type ClaimHostOwnerResult,
   claimHostOwner,
+  entryOwnedByLiveProcess,
+  type HostOwnerSummary,
   type InstanceConfig,
+  readInstanceRegistry,
   reconcileStaleInstances,
   removeOwnedInstance,
 } from '@kontourai/station-shared/instance-registry';
@@ -23,6 +26,7 @@ import {
   StationHomeResetRequiredError,
   StationHomeSchemaDowngradeError,
 } from '@kontourai/station-shared/station-home-schema';
+import { lockHome } from '@kontourai/station-supervisor/home-lock';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -426,7 +430,9 @@ export async function runInstanceRegistryBridge(): Promise<void> {
  * claim. `supervisorPid` is the desktop process (the bridge's parent). A
  * claim records the supervisor itself; a publish records the listening child
  * and must name it. Both refuse while any other live sidecar or service holds
- * the home.
+ * the home. So does any other running Station, however it was started: it holds
+ * the home's one lock. It is reported as Desktop knows it from a service, which
+ * it opens and never starts beside.
  */
 function claimSidecarHost(
   stationHome: string,
@@ -438,6 +444,13 @@ function claimSidecarHost(
   if (partial.type !== 'sidecar') fail('invalid input');
   if (publishesChild && typeof partial.pid !== 'number') fail('invalid input');
   const pid = partial.pid ?? supervisorPid;
+  if (!publishesChild && existsSync(stationHome)) {
+    // Patient: this desktop's own last server may just be ending.
+    const free = lockHome(stationHome);
+    if (!free)
+      return { won: false, reason: 'host-owned', owners: running(stationHome) };
+    free.release();
+  }
   // Resolve the fingerprint before the registry lock: the lookup can spawn
   // `ps`/PowerShell, and the lock is home-wide.
   const birth = lookupProcessBirthFingerprint(pid) ?? undefined;
@@ -448,6 +461,17 @@ function claimSidecarHost(
     ownerPids: [supervisorPid, pid],
     publish: () => instance,
   });
+}
+
+function running(stationHome: string): HostOwnerSummary[] {
+  return Object.entries(readInstanceRegistry(stationHome).instances)
+    .filter(
+      ([, entry]) =>
+        entry.status !== 'stopped' &&
+        entry.type !== 'sidecar' &&
+        entryOwnedByLiveProcess(entry),
+    )
+    .map(([id, { port, pid }]) => ({ id, type: 'service', port, pid }));
 }
 
 /** Path-free claim outcome for the native caller. */

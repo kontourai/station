@@ -14593,9 +14593,9 @@ fn attached_service_status(app: &AppHandle, id: &str, port: u16) -> BundledServe
     let (phase, api_base, message, detail) = (
         "stopped",
         None,
-        "A durable Station service owns this home.".to_string(),
+        "Station is already running with this data.".to_string(),
         Some(format!(
-            "Service {id} is registered on port {port}. Desktop does not attach to it automatically; open it only by user choice."
+            "{id} runs on port {port}. Desktop opens it when you choose it, and starts none beside it."
         )),
     );
     let desktop_log_path = app

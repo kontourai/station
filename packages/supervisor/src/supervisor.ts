@@ -426,7 +426,7 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
   try {
     // What earlier versions kept there instead of one lock.
     for (const name of readdirSync(runDir))
-      if (/^instance-.+\.lock\.\d+/.test(name))
+      if (/^instance-.+\.lock\.\d+$/.test(name))
         rmSync(join(runDir, name), { force: true });
     // Then the socket: only the lock's holder gets here, so only it may replace
     // a stale socket file, and binding still refuses a live listener.

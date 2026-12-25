@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import {
   chmodSync,
   existsSync,
@@ -1939,6 +1940,49 @@ describe('desktop sidecar host claim through the native bridge (#2961)', () => {
     expect(Object.keys(readInstanceRegistry(home).instances)).toEqual([
       'default',
     ]);
+  });
+
+  test('claim refuses beside a Station that `station start` runs, reports it, and writes nothing', async () => {
+    const home = root();
+    upsertInstance(
+      'default',
+      { port: 3242, type: 'inline', ...liveRecord(process.ppid) },
+      home,
+    );
+    const before = readFileSync(join(home, 'instances.json'), 'utf8');
+    const holder = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { lockHome } from ${JSON.stringify(import.meta.resolve('@kontourai/station-supervisor/home-lock'))};
+         const lock = lockHome(process.argv[1]); console.log('holds');
+         setInterval(() => lock?.intact(), 1000);`,
+        home,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
+    );
+    const claim = () =>
+      JSON.parse(
+        bridgeChild('claimSidecar', {
+          home,
+          id: 'desktop-sidecar-1',
+          instance: { type: 'sidecar', status: 'starting', port: 0 },
+        }).stdout,
+      );
+    try {
+      await once(holder.stdout, 'data');
+      expect(claim()).toEqual({
+        ok: true,
+        claimed: false,
+        owners: [{ id: 'default', type: 'service', port: 3242 }],
+      });
+      expect(readFileSync(join(home, 'instances.json'), 'utf8')).toBe(before);
+    } finally {
+      holder.kill('SIGKILL');
+      await once(holder, 'exit');
+    }
+    expect(claim()).toMatchObject({ claimed: true });
   });
 
   test('claim records the desktop itself; only a sidecar type is accepted', () => {

@@ -145,8 +145,17 @@ describe('the supervisor', () => {
     // From an earlier version, naming a process that lives: this one.
     const old = join(supervisorRunDir(home), 'instance-test.lock.7');
     writeFileSync(old, JSON.stringify({ pid: process.pid, nonce: 'x' }));
+    // Nothing else goes, however much it looks like one.
+    const beside = ['instance-test.lock', 'instance-a.lock.7.txt', 'a.lock.7'];
+    for (const name of beside)
+      writeFileSync(join(supervisorRunDir(home), name), name);
     const second = await startSupervisor({ home });
     expect((await second.status()).state).toBe('serving');
     expect(() => readFileSync(old)).toThrow();
+    for (const name of beside)
+      expect(
+        readFileSync(join(supervisorRunDir(home), name), 'utf8'),
+        name,
+      ).toBe(name);
   }, 60_000);
 });

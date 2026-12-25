@@ -967,6 +967,11 @@ describe('EnvironmentSecurityService', () => {
         hostIdentity: 'test-host',
         staleLockAgeMs: 30,
       };
+      // What else lies there stays, however much it looks like a lock.
+      for (const name of ['.environment.lock.mine', 'other.lock', 'notes.txt'])
+        writeFileSync(join(homeDir, 'security', name), name, { mode: 0o600 });
+      const files = () => readdirSync(join(homeDir, 'security')).sort();
+      const before = files();
       await expect(
         new EnvironmentSecurityService({
           ...options,
@@ -981,7 +986,9 @@ describe('EnvironmentSecurityService', () => {
           soleStation: true,
         }).initialize(),
       ).toEqual(initial);
-      expect(existsSync(lockPath)).toBe(false);
+      expect(files()).toEqual(
+        before.filter((name) => name !== '.environment.lock'),
+      );
     },
   );
 
