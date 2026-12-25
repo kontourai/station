@@ -3,9 +3,6 @@ import {
   type WorkspaceIsolationMode,
 } from '@kontourai/station-contracts/workspace-isolation';
 
-/** Said wherever a separate copy could be chosen in a jj repository. */
-export const NO_COPIES_WITH_JJ = 'Separate copies don’t work with jj yet.';
-
 export const workspaceModeCopy = {
   shared: { label: 'Work in the folder', short: 'the folder' },
   worktree: {

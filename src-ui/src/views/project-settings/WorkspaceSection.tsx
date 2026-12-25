@@ -4,9 +4,9 @@ import { EnvironmentPicker } from '../../components/EnvironmentPicker';
 import { PageSection } from '../../components/PageSection';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { useConfig } from '../../contexts/ConfigContext';
+import { NO_COPIES_WITH_JJ } from '../../hooks/startContext';
 import { useGitStatus } from '../../hooks/useGitStatus';
 import {
-  NO_COPIES_WITH_JJ,
   stationWorkspaceModeLabel,
   workspaceModeCopy,
 } from '../../lib/workspace-mode-copy';
