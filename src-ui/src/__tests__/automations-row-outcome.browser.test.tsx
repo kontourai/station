@@ -36,6 +36,7 @@ const standIns: Plugin = {
 const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
+  import {PageSection} from './src-ui/src/components/PageSection';
   import {ScheduleAutomationList} from './src-ui/src/views/schedule/ScheduleAutomationList';
   const job = {
     name: 'daily-digest', displayName: 'Daily repo digest', provider: 'built-in',
@@ -61,12 +62,12 @@ const fixture = `
       ? { ...states[window.__state], ...operation }
       : { state: { kind: 'idle' }, ranFailed: undefined, ...operation };
   createRoot(document.getElementById('root')).render(
-    <ScheduleAutomationList
+    <PageSection title="All automations" className="automations-section"><ScheduleAutomationList
       jobs={[job, other]} agents={[]} projectName={() => undefined} onOpen={() => {}}
       isRunning={() => false} isWaiting={() => false} getMissedCount={() => 0}
       actions={{ onRunStarted() {}, onRunFailed() {}, onPause() {}, onResume() {}, onEdit() {}, onDuplicate() {}, onDelete() {} }}
       now={Date.parse('2026-11-21T12:00:00.000Z')}
-    />,
+    /></PageSection>,
   );
 `;
 

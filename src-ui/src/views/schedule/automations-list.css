@@ -1,6 +1,12 @@
 /* ═══ Automations: Next 7 days, the list, and the empty page ═══
    Each list sits in a PageSection, which draws the card; the lists draw
-   only the rules between their items. */
+   only the rules between their items. The layout goes by the section's own
+   width, not the window's: a sidebar or an open panel takes room, too. */
+
+.automations-section,
+.automations-empty {
+  container: automations / inline-size;
+}
 
 /* A section's heading starts at the edge of the rows below it. */
 .automations-section {
@@ -146,7 +152,7 @@
   border-top: none;
 }
 
-/* The section's title names the strip on a desktop and "Next up" on a phone. */
+/* The section's title names the strip where it fits and "Next up" where not. */
 .automations-title--narrow {
   display: none;
 }
@@ -244,10 +250,11 @@
    status in it: a word ("Active") fits the 6rem floor, and an outcome chip
    with its action ("Couldn't confirm · Check") gets the room it needs instead
    of running under the ⋯ track beside it. Every row's status starts at the
-   same edge; the main column gives up the difference. */
+   same edge; the schedule and the runs give up the difference first, and a
+   name keeps room for its words. */
 .automations-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem) minmax(
+  grid-template-columns: minmax(14rem, 1fr) minmax(12rem, 18rem) minmax(
       11rem,
       14rem
     ) minmax(6rem, max-content) auto;
@@ -397,6 +404,8 @@
 .automations-row__status > .live-status-glyph {
   margin-inline: -4px;
   color: var(--st-accent);
+  /* It stands in the 44px a finger has for the name above it on a phone. */
+  pointer-events: none;
 }
 
 .automations-row__status--running .automations-row__status-dot {
@@ -546,9 +555,11 @@
   flex: 0 0 auto;
 }
 
-/* ── Phone ── */
+/* ── Narrow: a phone, or a page beside a panel ── */
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+/* Under this width the row's columns leave its name no room, and a day of the
+   week no room for a name. */
+@container automations (max-width: 58rem) {
   .automations-week {
     display: none;
   }

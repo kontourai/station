@@ -13,8 +13,8 @@ picks up jobs if the timer is missed.
 
 **Next 7 days** shows what runs from now to the end of the sixth day after
 today, in your time zone. A day lists its first three runs, then how many
-more. Paused automations are left out. On a phone it is **Next up**: the next
-three runs.
+more. Paused automations are left out. On a phone, or where a panel leaves the
+page little room, it is **Next up**: the next three runs.
 
 Below it, **All automations** has one row per automation: its name, the agent
 and where results go, the schedule as a sentence ("Weekdays at 8:00 AM", with
