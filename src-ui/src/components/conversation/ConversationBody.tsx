@@ -316,13 +316,13 @@ const loadSourceQuoteDrafts = () =>
 
 const loadChatVoiceCall = () => import('../voice/ChatVoiceCall');
 
-// #90 D9: a live Browser session an agent in this conversation drives
-// floats over the transcript. Its own chunk, loaded only for a Project chat.
 const loadChatSignIn = () =>
   import('../engine-sign-in/ChatSignIn').then(({ ChatSignIn }) => ({
     default: ChatSignIn,
   }));
 
+// #90 D9: a live Browser session an agent in this conversation drives
+// floats over the transcript. Its own chunk, loaded only for a Project chat.
 const loadFloatOverChat = () => import('../../float-over-chat/FloatOverChat');
 
 // station#3706: lazy because most sessions
