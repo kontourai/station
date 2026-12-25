@@ -1,0 +1,15 @@
+{
+  "revision": "df36d2fa719bb8e239bf7e82d7400aa32f3376b1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Changed with this branch: the global conversation lookup now says whether a conversation is kept as a file or has Sessions. Compared with every answer the handler gives.","inputs":["docs/reference/api.md","src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Changed with this branch: beside an old conversation that never ran in a copy, the tools work in the Project's folder and say so. The other claims about old and new chats hold.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the changed paragraph of the API reference it cites: one more field in the conversation lookup. Nothing about terminals changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Read the changed paragraphs of the API reference it cites: the terminal binding and one field of the conversation lookup. What this page says about shared Tasks holds.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the changed paragraphs of the API reference it cites: the terminal binding and one field of the conversation lookup. The integration steps hold.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}
