@@ -23,10 +23,10 @@ import {
   ensureOrchestrationEventStream,
   resetSessionReadModelRefreshForTests,
 } from '../../hooks/orchestration/ensureOrchestrationEventStream';
-import { viewRelayedChat } from '../../hooks/orchestration/relayedChatViews';
 import { SemanticDeliveryBuffer } from '../../hooks/orchestration/semanticDeliveryBuffer';
 import { applyOrchestrationSnapshot } from '../../hooks/orchestration/snapshotHandlers';
 import { handleTextDeltaEvent } from '../../hooks/orchestration/streamHandlers';
+import { viewRelayedChat } from '../../hooks/orchestration/streamQueryClientRegistry';
 import {
   conversationCapabilitiesFromAuthority,
   type StationConnection,

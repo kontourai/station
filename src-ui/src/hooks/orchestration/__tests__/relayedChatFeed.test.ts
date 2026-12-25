@@ -16,9 +16,9 @@ import type { StationConnection } from '../../../connections/station-connection'
 import { isTurnInFlight } from '../../../contexts/active-chats-state';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { ensureOrchestrationEventStream } from '../ensureOrchestrationEventStream';
-import { viewRelayedChat } from '../relayedChatViews';
 import { readSequencedLiveEvents } from '../sequencedLiveEvents';
 import { getStreamConnectionState } from '../streamConnectionState';
+import { viewRelayedChat } from '../streamQueryClientRegistry';
 
 interface Opened {
   url: string;
@@ -173,7 +173,7 @@ const freshPage = async () => {
   sessionStorage.clear();
   const [stream, views, chats, state] = await Promise.all([
     import('../ensureOrchestrationEventStream'),
-    import('../relayedChatViews'),
+    import('../streamQueryClientRegistry'),
     import('../../../contexts/active-chats-store'),
     import('../../../contexts/active-chats-state'),
   ]);

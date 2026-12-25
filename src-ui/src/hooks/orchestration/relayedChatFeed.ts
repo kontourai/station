@@ -15,13 +15,16 @@ import {
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { workObservation } from '../../contexts/work-observation';
-import { relayedChatViewListeners, relayedChatViews } from './relayedChatViews';
 import { createStreamCursorTracker } from './resumeCursor';
 import {
   applyOrchestrationSnapshot,
   type SnapshotSubject,
 } from './snapshotHandlers';
-import { currentStreamQueryClient } from './streamQueryClientRegistry';
+import {
+  currentStreamQueryClient,
+  relayedChatViewListeners,
+  relayedChatViews,
+} from './streamQueryClientRegistry';
 import type { OrchestrationSnapshotPayload } from './types';
 
 /** How often chats nobody looks at are asked whether their turn has ended. */

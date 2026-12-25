@@ -793,7 +793,7 @@ export function ensureOrchestrationEventStream(
 }
 
 let pairedFeed: typeof import('./relayedChatFeed') | undefined;
-let pairedFeedLoad: Promise<void> | undefined;
+let pairedFeedLoads = false;
 const PAIRED_FEED_AGAIN_MS = 10_000;
 
 /**
@@ -803,7 +803,9 @@ const PAIRED_FEED_AGAIN_MS = 10_000;
  * meanwhile: the feed begins by asking where each chat stands.
  */
 function loadPairedFeed(): void {
-  pairedFeedLoad ??= import('./relayedChatFeed')
+  if (pairedFeedLoads) return;
+  pairedFeedLoads = true;
+  void import('./relayedChatFeed')
     .then(
       (part) => {
         pairedFeed = part;
@@ -813,7 +815,7 @@ function loadPairedFeed(): void {
         new Promise<void>((again) => setTimeout(again, PAIRED_FEED_AGAIN_MS)),
     )
     .then(() => {
-      pairedFeedLoad = undefined;
+      pairedFeedLoads = false;
       reensureRequestedStreams();
     });
 }
@@ -1162,7 +1164,7 @@ function connectOrchestrationEventStream(
             about: raw.about,
             // A chat's own stream opens only once the chat runs, so what it
             // did before that is read again, as after a reconnect.
-            isReconnectFallback: relay ? true : hasReceivedSnapshot,
+            isReconnectFallback: !!relay || hasReceivedSnapshot,
             queryClient: currentStreamQueryClient(
               apiBase,
               station?.requestScope.authorityKey,

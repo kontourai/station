@@ -31,7 +31,7 @@ import { stationMayCall } from '../../../../src-server/security/station-connecti
 import { createConversationTransport } from '../../components/conversation/conversation-transport';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { openRelayedChatFeed } from '../../hooks/orchestration/relayedChatFeed';
-import { viewRelayedChat } from '../../hooks/orchestration/relayedChatViews';
+import { viewRelayedChat } from '../../hooks/orchestration/streamQueryClientRegistry';
 import type { StationConnection } from '../station-connection';
 
 const SOURCE = 'https://source.test';

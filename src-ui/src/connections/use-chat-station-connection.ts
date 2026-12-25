@@ -1,7 +1,7 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { workObservation } from '../contexts/work-observation';
-import { viewRelayedChat } from '../hooks/orchestration/relayedChatViews';
+import { viewRelayedChat } from '../hooks/orchestration/streamQueryClientRegistry';
 import { useStationConnectionsOptional } from './StationConnectionsContext';
 import type { StationConnection } from './station-connection';
 import { chatBelongsToStation, readChatStationBinding } from './station-state';
