@@ -24,7 +24,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { RegionToolbarControls } from '../../components/header/RegionToolbarControls';
 import {
@@ -41,6 +41,7 @@ import { registerDevicePanePromotion } from '../../float-over-chat/floatStore';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
@@ -119,6 +120,7 @@ function installMatchMedia(mobile: boolean) {
   }));
 }
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   shortcutRegistry = null;

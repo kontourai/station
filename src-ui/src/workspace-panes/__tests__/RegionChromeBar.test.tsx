@@ -17,9 +17,18 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { RegionChromeBar, type RegionChromeTab } from '../RegionChromeBar';
+import { warmRegionTabs } from './warmRegionTabs';
 
 const SHORTCUT_DISPLAY: Record<string, string> = {
   'dock.toggle': '⌘D',
@@ -148,6 +157,7 @@ const controlNames = () =>
     (button) => button.getAttribute('aria-label') ?? button.textContent ?? '',
   );
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   handlers.onSelectTab.mockClear();
   handlers.onCloseTab.mockClear();

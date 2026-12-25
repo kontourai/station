@@ -282,6 +282,7 @@ import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMo
 import { Header } from '../components/header/Header';
 import { SidebarAccountControl } from '../components/project-sidebar/SidebarAccountControl';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
+import { warmRegionTabs } from '../workspace-panes/__tests__/warmRegionTabs';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
 /** The chrome a bar needs to render its strip: open, fine pointer, bottom. */
@@ -783,6 +784,7 @@ interface Measured {
   readonly probes: readonly Probe[];
 }
 
+beforeAll(warmRegionTabs, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every dismiss backdrop outranks the chrome its own trigger sits in (#2112)',
   () => {

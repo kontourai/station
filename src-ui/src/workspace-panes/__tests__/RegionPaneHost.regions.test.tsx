@@ -38,6 +38,7 @@ import {
   REGION_HOST_WARM_TIMEOUT_MS,
   warmRegionHostImports,
 } from './warmRegionHostImports';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -102,6 +103,7 @@ function currentModel(): ReturnType<typeof useRegionModel> {
 }
 
 // First-mount import cost is paid here, once, not inside the first test's waits.
+beforeAll(warmRegionTabs, 90_000);
 beforeAll(warmRegionHostImports, REGION_HOST_WARM_TIMEOUT_MS);
 
 beforeEach(() => {

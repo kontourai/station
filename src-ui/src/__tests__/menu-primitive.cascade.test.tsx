@@ -264,6 +264,7 @@ import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
 import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
+import { warmRegionTabs } from '../workspace-panes/__tests__/warmRegionTabs';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -799,6 +800,7 @@ async function measure(
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 
+beforeAll(warmRegionTabs, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every menu in the shell resolves to one spec (#1552 D4)',
   () => {

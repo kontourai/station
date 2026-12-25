@@ -23,7 +23,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
@@ -34,6 +34,7 @@ import {
 } from '../../contexts/RegionModelContext';
 import { openLayoutInRegion } from '../../contexts/useOpenInRegion';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { warmRegionTabs } from './warmRegionTabs';
 
 const LAYOUT = '1d61ce22-7f4b-4282-86f0-019ef1bc223c';
 const OTHER = '2e72df33-8a5c-4393-97a1-12af02cd334d';
@@ -205,6 +206,7 @@ const WAIT = { timeout: 8000 } as const;
 const waitFor: typeof waitForDefault = (callback, options) =>
   waitForDefault(callback, { ...WAIT, ...options });
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   sdk.boards = [
