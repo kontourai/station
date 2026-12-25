@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { DEMO_LAYOUT_PREVIEW } from './fixtures/plugin-preview';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
+import { dispatchPrimaryShortcut } from './helpers/primary-shortcut';
 import {
   fulfillStationShellRead,
   mockShellRecoveryStatus,
@@ -407,19 +408,8 @@ test.describe('Catalogue pages', () => {
       navigation.getByRole('button', { name: 'Registry', exact: true }),
     ).toHaveCount(0);
     const palette = page.getByRole('dialog', { name: 'Command palette' });
-    // The real registered ⌘K shortcut, dispatched on `window` because
-    // Chromium swallows a pressed Meta+K on macOS (see command-palette.spec).
     await expect(async () => {
-      await page.evaluate(() => {
-        window.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key: 'k',
-            metaKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      });
+      await dispatchPrimaryShortcut(page, 'k');
       await expect(palette).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
     await palette

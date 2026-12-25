@@ -1,5 +1,9 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
+import {
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import {
@@ -102,7 +106,14 @@ async function seed(page: Page) {
       },
     },
   });
-  // The Diff pane reads `/api/coding/git/diff` (`fetchCodingDiff`); the
+  // Built-in Coding links redirect to Chat. A declared Project stack still
+  // owns the rail, the drill-ins and their history entries.
+  await seedDeclaredDevStack(page, [
+    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+    WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+    WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+  ]);
+  // The Changes pane reads `/api/coding/git/diff` (`fetchCodingDiff`); the
   // shared seed answers it with an empty patch, so this one change is
   // registered after it and wins.
   await page.route('**/api/coding/git/diff?**', (route) =>
@@ -120,11 +131,6 @@ async function seed(page: Page) {
 }
 
 async function seedFileReview(page: Page) {
-  // Built-in Coding links redirect to Chat. A declared Project stack
-  // still owns a side panel and the history entry that holds it.
-  await seedDeclaredDevStack(page, [
-    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
-  ]);
   await page.route('**/api/coding/files?**', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
@@ -178,7 +184,7 @@ async function openChatFromPalette(page: Page, primary: string) {
 }
 
 async function drillIntoDiff(page: Page) {
-  await openCodingView(page, 'Diff');
+  await openCodingView(page, 'Changes');
   await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
   // The pane is the page: its tools are in the bar, its head, and it draws
   // no row of its own.
@@ -191,7 +197,7 @@ async function drillIntoDiff(page: Page) {
   await expect(crumbs(page).getByRole('listitem')).toHaveText([
     'Chats',
     'Dev Agent Chat',
-    'Diff',
+    'Changes',
   ]);
 }
 
@@ -243,7 +249,7 @@ test.describe('Coding stack — desktop below the wide fold (1180px)', () => {
       ),
     ).toHaveCount(0);
     // The rail lists what is available, with nothing current.
-    await expect(codingViewItem(page, 'Diff')).toBeVisible();
+    await expect(codingViewItem(page, 'Changes')).toBeVisible();
     await expect(codingViewItem(page, 'Files')).toBeVisible();
     await expect(
       codingViewRail(page).locator('[aria-current="page"]'),
@@ -251,7 +257,7 @@ test.describe('Coding stack — desktop below the wide fold (1180px)', () => {
     expect(diffReads).toEqual([]);
 
     await drillIntoDiff(page);
-    await expect(codingViewItem(page, 'Diff')).toHaveAttribute(
+    await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -289,7 +295,7 @@ test.describe('Coding stack — desktop below the wide fold (1180px)', () => {
 
     await page.goForward();
     await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-    await expect(crumbs(page)).toContainText('Diff');
+    await expect(crumbs(page)).toContainText('Changes');
 
     // The conversation's crumb is the same step back.
     await crumbs(page).getByRole('button', { name: 'Dev Agent Chat' }).click();
@@ -319,7 +325,7 @@ test.describe('Coding stack — desktop below the wide fold (1180px)', () => {
     await expect(drillInPage(page)).toHaveAttribute('data-active', 'true', {
       timeout: 20_000,
     });
-    await expect(crumbs(page)).toContainText('Diff');
+    await expect(crumbs(page)).toContainText('Changes');
     await expect(centreChat(page)).toBeHidden();
   });
 
@@ -450,7 +456,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     await expect(page.locator('#chat-dock')).toHaveCount(0);
 
     // Everything that shows Chat goes to the Chat page instead of the dock.
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.keyboard.press(`${primary}+KeyD`);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
@@ -616,15 +622,15 @@ test.describe('Coding stack — phone (390px)', () => {
   }) => {
     await landOnChat(page);
     await expect(page.locator('.coding-workbench__rail')).toHaveCount(0);
-    await selectCodingPane(page, 'Diff');
+    await selectCodingPane(page, 'Changes');
     await expect(
-      page.getByRole('button', { name: 'Switch tool, current: Diff' }),
+      page.getByRole('button', { name: 'Switch tool, current: Changes' }),
     ).toBeVisible();
     const room = drillInPage(page);
     await expect(room).toHaveCSS('transform', 'none');
     expect((await room.boundingBox())!.width).toBe(390);
     await page
-      .getByRole('button', { name: 'Switch tool, current: Diff' })
+      .getByRole('button', { name: 'Switch tool, current: Changes' })
       .click();
     await page
       .getByRole('dialog', { name: 'Tools' })
@@ -660,10 +666,10 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     const length = await historyLength(page);
     await expect(sidePanel(page)).toBeHidden();
 
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(sidePanel(page)).toBeVisible();
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+      sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeVisible();
     await expect(centreChat(page)).toBeVisible();
     // One head: the Diff's counts and its four icon tools sit in the
@@ -707,7 +713,7 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await expect(page).toHaveURL(/[?&]pane=/);
     expect(await historyLength(page)).toBe(length);
-    await expect(codingViewItem(page, 'Diff')).toHaveAttribute(
+    await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -726,7 +732,7 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     // Another item switches; the same item closes. Still no entry.
     await openCodingView(page, 'Files');
     await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
-    await expect(codingViewItem(page, 'Diff')).toHaveAttribute(
+    await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -793,9 +799,9 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     page,
   }) => {
     await landOnChat(page);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     const separator = page.getByRole('separator', {
-      name: 'Resize Diff panel',
+      name: 'Resize Changes panel',
     });
     await expect(separator).toHaveAttribute('aria-orientation', 'vertical');
     const before = Number(await separator.getAttribute('aria-valuenow'));
@@ -813,7 +819,7 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
     await expect(sidePanel(page)).toBeVisible();
     await expect(
-      page.getByRole('separator', { name: 'Resize Diff panel' }),
+      page.getByRole('separator', { name: 'Resize Changes panel' }),
     ).toHaveAttribute('aria-valuenow', String(before + 32));
   });
 
@@ -822,7 +828,7 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
   }) => {
     await landOnChat(page);
     const length = await historyLength(page);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await openCodingView(page, 'Terminal');
     await expect(lowerPanel(page)).toBeVisible();
     // The Diff folded the inbox (the transcript's floor); unfold it by hand
@@ -854,10 +860,10 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
       .click();
     await expect(page).toHaveURL(/chat=conv-1|chat=session-1/);
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+      sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeVisible();
     await expect(lowerPanel(page)).toBeVisible();
-    await expect(codingViewItem(page, 'Diff')).toHaveAttribute(
+    await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -871,13 +877,13 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     await landOnChat(page);
     const composer = centreChat(page).locator('.chat-input textarea');
     await composer.fill('a draft the reader has not sent');
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(centreChat(page)).toBeHidden();
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(centreChat(page)).toBeVisible();
     await expect(sidePanel(page)).toBeVisible();
-    await expect(codingViewItem(page, 'Diff')).toHaveAttribute(
+    await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -885,7 +891,7 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
 
     await page.setViewportSize({ width: 1180, height: 800 });
     await expect(centreChat(page)).toBeHidden();
-    await expect(crumbs(page)).toContainText('Diff');
+    await expect(crumbs(page)).toContainText('Changes');
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(composer).toHaveValue('a draft the reader has not sent');
   });
@@ -952,12 +958,12 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
   }) => {
     await landOnChat(page);
     await expect(inbox(page)).toBeVisible();
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(sidePanel(page)).toBeVisible();
     await expect(inbox(page)).toHaveCount(0);
     const transcript = (await centreChat(page).boundingBox())!;
     expect(transcript.width).toBeGreaterThanOrEqual(640);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(sidePanel(page)).toBeHidden();
     await expect(inbox(page)).toBeVisible();
 
@@ -966,9 +972,9 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     await expect(inbox(page)).toHaveCount(0);
     await page.getByRole('button', { name: /^Show chats/ }).click();
     await expect(inbox(page)).toBeVisible();
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toBeVisible();
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toBeVisible();
     await openCodingView(page, 'Files');
     await expect(inbox(page)).toBeVisible();
@@ -1086,12 +1092,12 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     page,
   }) => {
     await landOnChat(page);
-    const item = codingViewItem(page, 'Diff');
+    const item = codingViewItem(page, 'Changes');
     await item.focus();
     await page.keyboard.press('Enter');
     await expect(sidePanel(page)).toBeVisible();
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+      sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(sidePanel(page)).toBeHidden();
@@ -1128,7 +1134,7 @@ test.describe('Coding stack — wide (1440px): the folded inbox’s edge', () =>
   }) => {
     await landOnChat(page);
     await expect(edge(page)).toHaveCount(0);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toHaveCount(0);
     await expect(edge(page)).toBeVisible();
     const rest = (await edge(page).boundingBox())!;
@@ -1195,9 +1201,9 @@ test.describe('Coding stack — wide (1440px): the folded inbox’s edge', () =>
     await expect(inbox(page)).toBeVisible();
     await expect(edge(page)).toHaveCount(0);
     // The reader's choice: the tool closing and reopening leaves it.
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(sidePanel(page)).toBeHidden();
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toBeVisible();
   });
 
@@ -1206,7 +1212,7 @@ test.describe('Coding stack — wide (1440px): the folded inbox’s edge', () =>
   }) => {
     await page.setViewportSize({ width: 2000, height: 900 });
     await landOnChat(page);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(inbox(page)).toHaveCount(0);
@@ -1280,7 +1286,7 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     );
   }
 
-  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry with Chat workspace off', async ({
+  test('a file link in the transcript opens beside Chat with Changes open, with Files open, and with nothing open — never as a history entry with Chat workspace off', async ({
     page,
   }) => {
     await seedWithTranscriptLink(page);
@@ -1292,9 +1298,9 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     const length = await historyLength(page);
 
     // Diff beside Chat.
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+      sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeVisible();
     await link.click();
     await expect(
@@ -1330,7 +1336,7 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     ).toHaveCount(0);
   });
 
-  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry with Chat workspace on', async ({
+  test('a file link in the transcript opens beside Chat with Changes open, with Files open, and with nothing open — never as a history entry with Chat workspace on', async ({
     page,
   }) => {
     await enableChatWorkspacePreview(page);
@@ -1365,14 +1371,14 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     };
 
     // Diff beside Chat.
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+      sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeVisible();
     await link.click();
     await expectPreviewBesideChat();
     await expect(
-      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+      sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeVisible();
 
     // Files beside Chat: a link is not the pane's own row; the preview that
@@ -1398,26 +1404,26 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
   }) => {
     await seed(page);
     await landOnChat(page);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toHaveCount(0);
 
     await page.reload();
     await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
     await expect(sidePanel(page)).toBeVisible();
     await expect(inbox(page)).toHaveCount(0);
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(sidePanel(page)).toBeHidden();
     await expect(inbox(page)).toBeVisible();
 
     // Leave with the tool open and the inbox folded, return, close the tool.
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     await expect(centreChat(page)).toHaveCount(0);
     await page.goBack();
     await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
     await expect(sidePanel(page)).toBeVisible();
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(inbox(page)).toBeVisible();
   });
 
@@ -1466,17 +1472,17 @@ test.describe('Coding stack — wide touch screen (1440px, coarse pointer)', () 
     expect(
       await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches),
     ).toBe(true);
-    await expect(codingViewItem(page, 'Diff')).toBeVisible({
+    await expect(codingViewItem(page, 'Changes')).toBeVisible({
       timeout: 20_000,
     });
     expect(await codingRailMode(page)).toBe('panels');
 
-    await selectCodingPane(page, 'Diff');
-    await expect(codingViewItem(page, 'Diff')).toHaveAttribute(
+    await selectCodingPane(page, 'Changes');
+    await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await expect(codingViewItem(page, 'Diff')).not.toHaveAttribute(
+    await expect(codingViewItem(page, 'Changes')).not.toHaveAttribute(
       'aria-current',
       /.*/,
     );
@@ -1511,7 +1517,7 @@ test.describe('foldable Coding workspace', () => {
     });
     const workbench = page.locator('.coding-workbench');
     await expect(workbench).toHaveAttribute('data-mode', 'panels');
-    await openCodingView(page, 'Diff');
+    await openCodingView(page, 'Changes');
     await expect(drillInPage(page).locator('.diff-panel')).toBeVisible();
     await expect(draft).toBeVisible();
     await expect(draft).toHaveValue('Review the changed line');

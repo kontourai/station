@@ -176,6 +176,8 @@ export async function assertNoHostSignIn(
       const checks = data?.find(({ id }) => id === name)?.prerequisites ?? [];
       const status = (part) =>
         checks.find(({ id }) => id === `${name}-${part}`)?.status;
+      // A first-start Station does not look at this computer, and says so.
+      if (status('host-discovery') === 'missing') continue;
       if (status('cli') !== 'installed')
         throw new Error(
           `Could not check that this suite's Station reaches no real ${name} sign-in: ${response.ok ? 'it did not see the stand-in' : `HTTP ${response.status}`}.`,

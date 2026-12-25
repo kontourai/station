@@ -68,6 +68,7 @@ async function seedDefaultAgentRoutes(
     failAfterRequests?: number;
     inventorySource?: 'store' | 'runtime';
     initialConversations?: Array<{
+      canRename?: boolean;
       id: string;
       resourceId: string;
       userId: string;
@@ -80,6 +81,7 @@ async function seedDefaultAgentRoutes(
 ) {
   const state = {
     conversations: (options?.initialConversations ?? []) as Array<{
+      canRename?: boolean;
       id: string;
       resourceId: string;
       userId: string;
@@ -676,7 +678,10 @@ test.describe('Default agent workflow', () => {
     await expect(page).toHaveURL(
       (url) => url.pathname === `/usage/${encodeURIComponent(threadId!)}`,
     );
-    const usage = page.getByRole('tabpanel', { name: 'Usage', exact: true });
+    // At this width the chat's inspector lies over the chat, as a dialog.
+    const usage = page
+      .getByRole('dialog', { name: 'This chat', exact: true })
+      .getByRole('region', { name: 'Usage', exact: true });
     await expect(
       usage.getByRole('heading', { name: 'This chat used', exact: true }),
     ).toBeVisible();
@@ -1148,6 +1153,7 @@ test.describe('Default agent workflow', () => {
           resourceId: 'default',
           userId: 'casey',
           title: 'Alpha Chat',
+          canRename: true,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:10Z',
         },
@@ -1156,6 +1162,7 @@ test.describe('Default agent workflow', () => {
           resourceId: 'default',
           userId: 'casey',
           title: 'Beta Chat',
+          canRename: true,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:05Z',
         },

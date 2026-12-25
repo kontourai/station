@@ -191,12 +191,20 @@ async function selectWords(page: Page) {
     .locator('strong')
     .filter({ hasText: 'selected words' })
     .first();
-  const box = (await words.boundingBox())!;
-  await page.mouse.move(box.x + 1, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, {
-    steps: 8,
+  // On a narrow page the words can wrap: drag from the start of their first
+  // line to the end of their last one, not across the middle of both.
+  const { from, to } = await words.evaluate((element) => {
+    const lines = [...element.getClientRects()];
+    const first = lines[0];
+    const last = lines[lines.length - 1];
+    return {
+      from: { x: first.left + 1, y: first.top + first.height / 2 },
+      to: { x: last.right - 1, y: last.top + last.height / 2 },
+    };
   });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
 }
 

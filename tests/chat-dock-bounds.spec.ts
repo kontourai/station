@@ -1,5 +1,6 @@
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page } from '@playwright/test';
-import { codingViewItem } from './helpers/coding-stack';
+import { codingViewItem, seedDeclaredDevStack } from './helpers/coding-stack';
 import { test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
@@ -287,6 +288,9 @@ test.describe('Coding bar and rail (#4401)', () => {
 
   test.beforeEach(async ({ page }) => {
     await seed(page);
+    await seedDeclaredDevStack(page, [
+      WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+    ]);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await expect(page.locator('#chat-workspace-pane')).toBeVisible({
       timeout: 20_000,
