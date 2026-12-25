@@ -296,8 +296,7 @@ describe('FileReviewReceiptStore', () => {
   });
 
   it('does not call a former process with the same pid alive', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'station-review-requests-'));
-    roots.push(root);
+    const root = makeTempDir('station-review-requests-');
     const options = { coordinationDirectory: join(root, 'coordination') };
     const open = () =>
       new FileReviewReceiptStore({ workspace: () => root }, options);

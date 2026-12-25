@@ -61,7 +61,7 @@ describe('after a hard stop where every start has the same pid (a container)', (
     const { runDir, acquire } = setup();
     leftBehind(runDir, {
       pid: process.pid,
-      control: join(runDir, 'gone.sock'),
+      control: '/nowhere/gone.sock',
       startFingerprint,
     });
     expect((await acquire('/a.sock')).epoch).toBe(2);
@@ -75,7 +75,8 @@ describe('after a hard stop where every start has the same pid (a container)', (
     'refuses while another Station answers on the same data folder, under %s',
     async (_what, pid) => {
       const { runDir, acquire } = setup();
-      const control = join(runDir, 'c.sock');
+      // Its own short folder: macOS allows a socket path 104 bytes.
+      const control = join(makeTempDir('s-'), 'c');
       const server = createServer((socket) => socket.destroy());
       await new Promise<void>((resolve) => server.listen(control, resolve));
       try {
