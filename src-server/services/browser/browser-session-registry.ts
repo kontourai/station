@@ -2259,12 +2259,11 @@ export class BrowserSessionRegistry {
     } catch {
       // The in-memory registry stays authoritative for this process; the
       // store decides what the next one starts from.
-      // A stopped registry leaves the file to whoever opens it next.
-      if (!this.stopped) this.persistSoon(PERSIST_RETRY_MS);
       return false;
     }
   }
 
+  /** Throws when the disk refuses; whoever asked, it is tried again. */
   private write(): void {
     if (this.persistTimer) {
       clearTimeout(this.persistTimer);
@@ -2283,11 +2282,17 @@ export class BrowserSessionRegistry {
         ...openerOf(record),
       })),
     };
-    mkdirSync(join(this.options.stationHome, 'browser'), {
-      recursive: true,
-      mode: 0o700,
-    });
-    writeJsonDurably(this.storePath, store);
+    try {
+      mkdirSync(join(this.options.stationHome, 'browser'), {
+        recursive: true,
+        mode: 0o700,
+      });
+      writeJsonDurably(this.storePath, store);
+    } catch (error) {
+      // A stopped registry leaves the file to whoever opens it next.
+      if (!this.stopped) this.persistSoon(PERSIST_RETRY_MS);
+      throw error;
+    }
     this.unsavedChats.clear();
   }
 }

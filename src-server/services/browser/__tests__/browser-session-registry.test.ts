@@ -1382,6 +1382,47 @@ describe('removing a Project', () => {
     ]);
   });
 
+  test('with a chat using the Browser and the disk refusing, the deletion says so, and what else was unsaved is still saved', async () => {
+    const { registry, stationHome } = harness();
+    const used = await open(registry, 'alpha', OPERATOR);
+    const other = await open(registry, 'beta', OPERATOR);
+    registry.setSessionChat(used.browserSessionId, 'conv-1', OPERATOR);
+    registry.setSessionChat(other.browserSessionId, 'conv-2', OPERATOR);
+    const dir = signIn(stationHome, 'alpha', OPERATOR);
+    const file = join(stationHome, 'browser', 'sessions.json');
+    const stored = () =>
+      (
+        JSON.parse(readFileSync(file, 'utf8')) as {
+          sessions: Array<{ browserSessionId: string; threadId?: string }>;
+        }
+      ).sessions.map((s) => [s.browserSessionId, s.threadId]);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // A folder in the file's place: every save fails, whoever runs this.
+      renameSync(file, `${file}.kept`);
+      mkdirSync(join(file, 'in-the-way'), { recursive: true });
+      registry.setSessionChat(other.browserSessionId, null, OPERATOR);
+      expect(registry.chatUnsaved(other.browserSessionId)).toBe(true);
+
+      await expect(registry.removeProjectProfiles('alpha')).rejects.toThrow();
+      expect(existsSync(dir)).toBe(false);
+      expect(registry.getSession(used.browserSessionId)).toBeUndefined();
+
+      rmSync(file, { recursive: true });
+      renameSync(`${file}.kept`, file);
+      await vi.advanceTimersByTimeAsync(5_000);
+      // Nobody asked again: the deleted Project's page is off the disk, and
+      // the other page's chat with it.
+      expect(stored()).toEqual([[other.browserSessionId, undefined]]);
+      expect(registry.chatUnsaved(other.browserSessionId)).toBe(false);
+      await registry.removeProjectProfiles('alpha');
+    } finally {
+      vi.useRealTimers();
+    }
+    await registry.shutdown();
+  });
+
   test('touches no file until the browser process has ended', async () => {
     const { registry, hosts, stationHome } = harness();
     await open(registry, 'alpha', OPERATOR);
