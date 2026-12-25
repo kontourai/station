@@ -76,7 +76,7 @@ export function readKeychainChangedAt(
   });
 }
 
-export function keychainDate(attributes: string): Date | undefined {
+function keychainDate(attributes: string): Date | undefined {
   const at = /"mdat"<timedate>=.*"(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)Z/.exec(
     attributes,
   );
