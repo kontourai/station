@@ -1,0 +1,7 @@
+{
+  "revision": "09d8bb513a16670eceeea83bb735f9ce045a273f",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Creating a Project from a clone now resolves ~ in the named folder before comparing it with the clone. The answers and statuses described for project creation are unchanged.","inputs":["docs/reference/api.md","src-server/services/projects/project-creation-service.ts"]}
+  ]
+}

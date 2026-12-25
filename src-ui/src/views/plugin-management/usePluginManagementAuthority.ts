@@ -9,6 +9,8 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
  * Home paints. `usePluginManagementAuthority.test.tsx` pins the two together.
  */
 const SHELL_RECOVERY_QUERY_KEY = 'shell-recovery';
+/** As many failed answers in a row as the shell waits before it says so. */
+const TELL_AFTER_FAILURES = 5;
 
 type ShellRecovery =
   | { kind: 'unsupported' }
@@ -38,20 +40,24 @@ export function usePluginManagementAuthority(): boolean | undefined {
 }
 
 /**
- * When the shell opened although its check failed (a connection it admitted
- * before), the answer above stays unknown: this re-runs the shell's own
- * check. `undefined` while there is nothing to retry.
+ * When the shell opened without an answer to its check (a connection it
+ * admitted before), the answer above stays unknown while the shell goes on
+ * asking. Once that takes long, this asks at once instead of after the current
+ * pause; `undefined` until then.
  */
-export function usePluginManagementAuthorityRetry(): (() => void) | undefined {
+export function usePluginManagementAuthorityTryNow(): (() => void) | undefined {
   const client = useQueryClient();
   const key = useShellRecoveryKey();
-  const failed = useShellRecoveryCache(
+  const takesLong = useShellRecoveryCache(
     (cache, current) =>
-      cache.getQueryState(current)?.status === 'error' &&
-      cache.getQueryData(current) === undefined,
+      (cache.getQueryState(current)?.fetchFailureCount ?? 0) >=
+        TELL_AFTER_FAILURES && cache.getQueryData(current) === undefined,
   );
-  return failed
-    ? () => void client.refetchQueries({ queryKey: key, exact: true })
+  return takesLong
+    ? () =>
+        void client
+          .cancelQueries({ queryKey: key, exact: true })
+          .then(() => client.refetchQueries({ queryKey: key, exact: true }))
     : undefined;
 }
 
