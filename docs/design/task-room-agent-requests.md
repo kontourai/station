@@ -539,15 +539,16 @@ files back, with who has the folder when this window heard it; an unclear end
 (`indeterminate`) clears the copy and says so. Station lists every request it
 has, so one that this window no longer sends and that is missing in six looks
 over about fifteen seconds was dropped with its page; text and uploaded files
-come back. After thirty seconds the person can restore or discard the copy,
-also while no reading ends, so no box stays locked. Either choice also stops
-what the page that was left still prepares or waits with, for example for the
-connection, so nothing goes out later by itself. One case is left: a request
-that was already handed over and arrives after that, when the person has changed
-the text meanwhile, runs beside the new one. Concurrent views compare their last saved snapshot before a
-write or removal, so a stale composer cannot overwrite newer uncertain intent.
-Discard says that a request already sent may still run: it
-removes the local copy and ends the sending, not work Station has. Cancel keeps the saved copy.
+come back. After thirty seconds the person can restore or discard the copy, also
+while no reading ends, so no box stays locked. Either choice also stops what the
+page that was left still prepares or waits with, for example for the connection,
+so nothing goes out later by itself. One case is left: a request that was
+already handed over and arrives after that, when the person has changed the text
+meanwhile, runs beside the new one. Concurrent views compare their last saved
+snapshot before a write or removal, so a stale composer cannot overwrite newer
+uncertain intent. Discard says that a request already sent may still run: it
+removes the local copy and ends the sending, not work Station has. Cancel keeps
+the saved copy.
 
 Recovery partitions include the saved Station connection, API origin, current
 authorization generation, Project, Task ID and Task creation time, plus applicable
