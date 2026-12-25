@@ -220,7 +220,8 @@ records the admission and its residual risks.
 - **Server-resolved programs.** Socket `open` takes a launch profile name
   (`shell`, or an `agent` connection and live mode) that the server resolves
   from saved configuration, a `legacyTerminalId` for the one-time history
-  import, and nothing else. A missing PTY backend reports `pty-unavailable`
+  import, and nothing else. A missing PTY backend, or a host without any
+  shell Station looks for, reports `pty-unavailable`
   with the server's reason, so Coding falls back to `POST /api/coding/exec`.
   A `cwd` operation (operate authority) feeds Send to chat.
 - **Legacy consumers re-pointed.** Engine sign-in starts a server-owned
