@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
+import { untilHere } from '../components/LazyBoundary';
 import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import {
@@ -29,9 +30,11 @@ import {
 import { useShellRecovery } from './useShellRecovery';
 
 const SafeModeView = lazy(() =>
-  import('../views/SafeModeView').then(({ SafeModeView }) => ({
-    default: SafeModeView,
-  })),
+  untilHere(() =>
+    import('../views/SafeModeView').then(({ SafeModeView }) => ({
+      default: SafeModeView,
+    })),
+  ),
 );
 
 // A verified Station can keep its boot decision across credential refreshes,
@@ -41,13 +44,15 @@ let admittedConnection: string | undefined;
 async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
   // Check the actual module imports before admitting plugins, so the recovery
   // screen can still open in a document that has never run a plugin bundle.
+  // A file that did not arrive is the connection's doing, not a broken slot:
+  // it is waited for, and only code that is here and wrong opens Safe mode.
   const defaults = await Promise.allSettled([
-    loadBuiltinHome().then(
+    untilHere(loadBuiltinHome).then(
       (module) =>
         typeof module.HomeView === 'function' &&
         module.isBuiltinHomeSelected(false),
     ),
-    loadBuiltinChat().then(
+    untilHere(loadBuiltinChat).then(
       (module) => typeof module.ChatWorkspacePane === 'function',
     ),
   ]);

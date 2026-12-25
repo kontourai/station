@@ -65,6 +65,10 @@ export async function recoverLazyBoundaries(): Promise<void> {
     } catch (error) {
       failedAgain.add(load);
       if (pass !== latest) return;
+      if (boundary.props.start && (error as { stuck?: boolean }).stuck) {
+        retry();
+        continue;
+      }
       const waiting = [...failedLazyBoundaries].filter(
         (part) => part.props.load === load,
       );

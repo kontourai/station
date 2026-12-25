@@ -5,7 +5,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
-import { LazyBoundary } from './components/LazyBoundary';
+import { LazyBoundary, untilHere } from './components/LazyBoundary';
 import { BrowserAccessRecovery } from './components/LocalUiSessionGate';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
@@ -178,9 +178,11 @@ const loadPluginRegistryBootstrap = () =>
   }));
 
 const loadShellBootBoundary = () =>
-  import('./app-shell/ShellBootBoundary').then((module) => ({
-    default: module.ShellBootBoundary,
-  }));
+  untilHere(() =>
+    import('./app-shell/ShellBootBoundary').then((module) => ({
+      default: module.ShellBootBoundary,
+    })),
+  );
 
 function ShellRecovery({ children }: { children: React.ReactNode }) {
   return (

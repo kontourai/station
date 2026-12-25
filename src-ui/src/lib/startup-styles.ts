@@ -22,7 +22,7 @@ async function restore(link: HTMLLinkElement): Promise<void> {
       missing = next as HTMLLinkElement;
     }
   }
-  throw new Error(`Couldn't load ${link.href}`);
+  throw Object.assign(new Error(`Couldn't load ${link.href}`), { lost: true });
 }
 
 /**

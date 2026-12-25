@@ -14,7 +14,8 @@ export const PAUSES_MS = [250, 1_000, 3_000];
  *   file is gone, usually after an update: it is final at once. No answer
  *   means the connection failed, and is asked again.
  * - A piece that stays away rejects without an import, so a later try, by hand
- *   or when the connection is back, starts clean.
+ *   or when the connection is back, starts clean. Its error is marked: `gone`
+ *   for a file that no longer exists, `lost` for one that did not arrive.
  *
  * @param {readonly number[]} pauses
  */
@@ -39,22 +40,33 @@ export function stationParts(pauses) {
       try {
         return await ask();
       } catch (error) {
-        if (error.gone) throw error;
+        const arrives =
+          error.lost ||
+          /fetch|importing a module script|load failed/i.test(error);
+        if (error.gone || !arrives) throw error;
         await pause(ms);
       }
     }
     return ask();
   };
 
+  const failed = (url, mark) =>
+    Object.assign(
+      new TypeError(`Failed to fetch dynamically imported module: ${url}`),
+      mark,
+    );
+
   const script = async (url) => {
-    const response = await fetch(url, { credentials: 'same-origin' });
-    if (!response.ok)
-      throw Object.assign(
-        new TypeError(`Failed to fetch dynamically imported module: ${url}`),
-        { gone: true },
-      );
-    // Read to the end: a connection can break inside a file.
-    await response.arrayBuffer();
+    let answered = false;
+    try {
+      const response = await fetch(url, { credentials: 'same-origin' });
+      answered = response.status === 404 || response.status === 410;
+      if (!response.ok) throw response;
+      // Read to the end: a connection can break inside a file.
+      await response.arrayBuffer();
+    } catch {
+      throw failed(url, answered ? { gone: true } : { lost: true });
+    }
   };
 
   const stylesheet = (url, nonce) =>
@@ -67,7 +79,7 @@ export function stationParts(pauses) {
       link.addEventListener('load', () => resolve(undefined));
       link.addEventListener('error', () => {
         link.remove();
-        reject(new Error(`Unable to preload CSS for ${url}`));
+        reject(failed(url, { lost: true }));
       });
       document.head.appendChild(link);
     });
@@ -85,13 +97,31 @@ export function stationParts(pauses) {
         );
       const asked = here
         ? Promise.resolve()
-        : repeated(() => (style ? stylesheet(url, nonce) : script(url)));
+        : repeated(() =>
+            style
+              ? // A link does not say why it failed; asking for the file does.
+                stylesheet(url, nonce).catch(() =>
+                  script(url).then(() => stylesheet(url, nonce)),
+                )
+              : script(url),
+          );
       arriving.set(url, asked);
       // Only a piece that is here is remembered.
       asked.catch(() => arriving.delete(url));
       return asked;
     },
-    /** A part without other pieces has nothing to fetch first. */
-    module: (base, alone) => (alone ? repeated(base) : base()),
+    /**
+     * The import itself, once its pieces are here. It can still fail when the
+     * browser fetches a file anew. `stuck` tells that every piece was here:
+     * a module loader that keeps the failure then needs a new document.
+     */
+    module: (base, alone) =>
+      repeated(base).catch((error) => {
+        // The loader's own words for a file that did not arrive; an error of
+        // the file's code stays what it is.
+        if (/fetch|importing a module script|load failed/i.test(error))
+          Object.assign(error, { lost: true, stuck: !alone });
+        throw error;
+      }),
   };
 }

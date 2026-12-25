@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { useOwnFailure } from '../hooks/useOwnFailure';
+import { reloadForStart } from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
@@ -42,7 +43,12 @@ const sharedLazy = new WeakMap<AnyLoad, AnyLazy>();
  * serves it again once it is back, so `recoverLazyBoundaries` retries these.
  */
 export const failedLazyBoundaries = new Set<{
-  readonly props: { load: LazyBoundaryLoad; retry: () => void };
+  readonly props: {
+    load: LazyBoundaryLoad;
+    retry: () => void;
+    /** The start waits for it (`untilHere`), which can load the page anew. */
+    start?: true;
+  };
 }>();
 
 /**
@@ -94,7 +100,7 @@ globalThis.document?.addEventListener('visibilitychange', recoverNow);
 
 /** Remembers a part whose code did not arrive, and asks for it again. */
 export function addFailedPart(
-  part: { props: { load: LazyBoundaryLoad; retry: () => void } },
+  part: Parameters<(typeof failedLazyBoundaries)['add']>[0],
   error: unknown,
 ) {
   if (isGone(error)) return;
@@ -106,6 +112,35 @@ export function addFailedPart(
   }
   failedLazyBoundaries.add(part);
   planRecovery();
+}
+
+/**
+ * For code Station cannot start without: a file that did not arrive is waited
+ * for, on the shared clock, and never reported as a failure. Where only a new
+ * document helps, the start loads itself anew. Code that arrived and failed
+ * rejects as before.
+ */
+export async function untilHere<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    if (await reloadForStart(error)) return new Promise(() => {});
+    if ((error as { lost?: boolean }).lost !== true) throw error;
+    await new Promise<void>((resolve) => {
+      const part = {
+        props: {
+          load: load as LazyBoundaryLoad,
+          start: true as const,
+          retry: () => {
+            failedLazyBoundaries.delete(part);
+            resolve();
+          },
+        },
+      };
+      addFailedPart(part, error);
+    });
+    return untilHere(load);
+  }
 }
 
 interface FailedImport {

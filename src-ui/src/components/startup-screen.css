@@ -109,3 +109,11 @@
   outline: 2px solid var(--k-focus);
   outline-offset: var(--k-space-1);
 }
+
+/* The one sentence a start says while its files are not here yet. */
+.station-startup [data-startup-waiting] {
+  margin: var(--k-space-4) var(--k-space-6) 0;
+  color: var(--k-text-muted);
+  font: var(--k-text-md) / 1.4 var(--k-font-ui);
+  text-align: center;
+}
