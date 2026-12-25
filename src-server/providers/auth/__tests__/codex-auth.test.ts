@@ -1,8 +1,9 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
+  codexLoginChangedAt,
   defaultCodexGlobalConfigDir,
   detectCodexAuthState,
 } from '../codex-auth.js';
@@ -58,4 +59,13 @@ describe('detectCodexAuthState', () => {
     await writeFile(join(dir, 'auth.json'), '{');
     await expect(detectCodexAuthState(dir)).resolves.toBe('unknown');
   });
+});
+
+test('codexLoginChangedAt reads when auth.json was written', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'station-codex-auth-'));
+  expect(await codexLoginChangedAt(dir)).toBeUndefined();
+  await writeFile(join(dir, 'auth.json'), '{}');
+  const at = new Date('2026-12-24T19:30:00.000Z');
+  await utimes(join(dir, 'auth.json'), at, at);
+  expect(await codexLoginChangedAt(dir)).toEqual(at);
 });

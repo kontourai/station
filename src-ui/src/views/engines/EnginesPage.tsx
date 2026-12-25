@@ -12,6 +12,8 @@ import {
 import { useId, useMemo } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
+import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
+import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
@@ -253,6 +255,7 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const signIn = row.connection ? asksForSignIn(row.connection) : false;
   return (
     <PageRow
       {...(found ? {} : { to: engineRoute(row.id) })}
@@ -304,7 +307,14 @@ function EngineRow({
           </Button>
         ) : (
           <span className="engines-page__fixes">
-            {row.attention?.fix && (
+            {signIn && (
+              <EngineSignInButton
+                size="sm"
+                engineId={row.id}
+                engineName={row.name}
+              />
+            )}
+            {!signIn && row.attention?.fix && (
               <InlineLink
                 to={row.attention.fix.to}
                 className="engines-page__why"
@@ -313,7 +323,7 @@ function EngineRow({
                 {row.attention.fix.label}
               </InlineLink>
             )}
-            {retry && (
+            {!signIn && retry && (
               <Button
                 size="sm"
                 disabled={pending || !scope}

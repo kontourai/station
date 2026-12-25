@@ -554,7 +554,7 @@ export class AttentionProjectionService {
       ...foldSupersededFailures(
         lifecycle.map((item) => this.afterSignIn(item, sessionsById)),
         sessionsById,
-      ),
+      ).map((item) => (viewer?.isOperator ? withSignInNeeded(item) : item)),
       ...gateItems,
       ...proposedChangeItems,
       ...pluginProposalItems,
@@ -2023,6 +2023,15 @@ function foldSignInRefusals(
     ]);
     visible.splice(visible.indexOf(item), 1);
   }
+}
+
+/** No agent can work on this engine until the person signs it in again. */
+function withSignInNeeded(item: AttentionItem): AttentionItem {
+  return item.kind === 'session-failed' &&
+    item.engine !== undefined &&
+    item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE
+    ? { ...item, signInNeeded: true }
+    : item;
 }
 
 /**

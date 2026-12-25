@@ -78,6 +78,16 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => feedbackScope,
 }));
 
+vi.mock('../../../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigationActions: () => ({ navigate }),
+}));
+vi.mock('../../engine-sign-in/ChatSignIn', () => ({
+  ChatSignIn: ({ engineId }: { engineId: string }) => (
+    <div role="dialog" aria-label={`Signing in to ${engineId}`} />
+  ),
+}));
+
 const feedbackSdk = vi.hoisted(() => ({
   sendAgain: vi.fn(async () => undefined),
   turnOff: vi.fn(async () => undefined),
@@ -338,6 +348,28 @@ describe('AttentionCard — a failed session says what happened (#3203)', () => 
     expect(screen.getByTestId('attention-identity').textContent).toBe(
       'Claude Code · reviewer',
     );
+  });
+
+  test('an engine that needs a sign-in names itself and signs in from the card', async () => {
+    renderCard(
+      baseFailure({
+        engine: 'claude',
+        failureCode: 'engine-sign-in-required',
+        signInNeeded: true,
+        earlierFailureCount: 2,
+      }),
+    );
+    expect(screen.getByText('Claude Code needs a sign-in')).toBeTruthy();
+    expect(
+      screen.getByText(/It stopped 3 times, last in “Fix the login redirect”/),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sign in to Claude Code' }),
+    );
+    await screen.findByRole('dialog', { name: 'Signing in to claude' });
+    // Looking at the chat does not settle it.
+    fireEvent.click(screen.getByRole('link', { name: 'Open chat' }));
+    expect(acknowledgeAsync).not.toHaveBeenCalled();
   });
 
   test('a chat that failed in earlier Sessions says how many times on the page card too', () => {

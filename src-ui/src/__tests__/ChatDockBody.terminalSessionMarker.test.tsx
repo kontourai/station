@@ -453,7 +453,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
           contentParts: [
             {
               type: 'text',
-              content: '**Claude Code needed a sign-in**',
+              content: '**A new sign-in was needed**',
               failureText: true,
             },
           ],

@@ -42,3 +42,19 @@ test.each(categories)(
     }
   },
 );
+
+test('a turn stopped by an expired sign-in has no row of its own', () => {
+  const notice: Notification = {
+    id: 'failed',
+    title: 'Your agent needs a new sign-in',
+    createdAt: '2026-12-24T09:00:00Z',
+    updatedAt: '2026-12-24T09:00:00Z',
+    category: 'turn-failed',
+    source: 'turn-completion',
+    status: 'delivered',
+    priority: 'high',
+    metadata: { failureCode: 'engine-sign-in-required' },
+  };
+  expect(inboxNotices([notice])).toEqual([]);
+  expect(inboxNotices([{ ...notice, metadata: {} }])).toHaveLength(1);
+});

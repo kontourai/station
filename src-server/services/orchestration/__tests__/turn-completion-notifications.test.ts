@@ -754,6 +754,25 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
     });
   });
 
+  test('a refused sign-in is told apart from other failures', async () => {
+    await emit('orchestration:event', {
+      event: baseEvent({
+        method: 'runtime.error',
+        severity: 'error',
+        code: 'engine-sign-in-required',
+        message: 'OAuth session has expired',
+      }),
+    });
+    expect(await notificationService.list()).toMatchObject([
+      {
+        category: 'turn-failed',
+        title: 'Your agent needs a new sign-in',
+        body: expect.stringContaining('to sign in and go on'),
+        metadata: { failureCode: 'engine-sign-in-required' },
+      },
+    ]);
+  });
+
   test('station#3442 round 2 (HIGH-1): a codex runtime.error with retriable=true schedules NO notification — the high-priority alarm this fix was blocking', async () => {
     await emit('orchestration:event', {
       event: baseEvent({

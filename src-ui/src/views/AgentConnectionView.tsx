@@ -54,6 +54,8 @@ import { DisclosureToggle } from '../components/DisclosureToggle';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
+import { asksForSignIn } from '../components/engine-sign-in/account-sign-in-engine';
+import { EngineSignInButton } from '../components/engine-sign-in/EngineSignInButton';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import { InlineLink } from '../components/InlineLink';
@@ -781,7 +783,13 @@ function EngineConnectionPage({
           <PageFrameActions>
             <ActionRow
               primary={
-                offersRetryCheck && selectedAcpConnectionId ? (
+                asksForSignIn(form) ? (
+                  <EngineSignInButton
+                    variant="primary"
+                    engineId={form.id}
+                    engineName={form.name}
+                  />
+                ) : offersRetryCheck && selectedAcpConnectionId ? (
                   <Button
                     onClick={() => retryEngineCheck(selectedAcpConnectionId)}
                     pending={

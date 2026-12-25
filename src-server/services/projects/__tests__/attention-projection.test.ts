@@ -1761,6 +1761,12 @@ describe('AttentionProjectionService', () => {
         earlierFailureCount: 2,
         earlierFailureThreadIds: ['chat', 'first-run'],
       });
+
+      // It needs the person who runs the Station, once for each engine.
+      const needing = async (isOperator: boolean) =>
+        (await service.list(undefined, { isOperator })).needsYouCount;
+      expect(await needing(true)).toBe(2);
+      expect(await needing(false)).toBe(0);
     });
 
     test('once signed in again, only work that stopped halfway still needs a person', async () => {

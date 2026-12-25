@@ -5,15 +5,18 @@ import { hostLabel } from '../host-action/host-action-copy';
 import type { AccountSignInEngine } from './account-sign-in-engine';
 import { EngineAccountSignInSheet } from './EngineAccountSignInSheet';
 
-/** Signing in to a chat's engine where the engine refused the message. */
+/** Signing in to an engine right where it was refused: a chat, the Inbox, a list. */
 export function ChatSignIn({
   engineId,
   engineName,
+  messageKept = true,
   onClose,
   onSignedIn,
 }: {
   engineId: AccountSignInEngine;
   engineName: string;
+  /** A message waits in the chat this was opened from. */
+  messageKept?: boolean;
   onClose: () => void;
   onSignedIn: () => void;
 }) {
@@ -24,7 +27,7 @@ export function ChatSignIn({
       engineName={engineName}
       command={SIGN_IN_COMMANDS[engineId]}
       hostName={hostLabel(useDevicePresentation())}
-      messageKept
+      messageKept={messageKept}
       onClose={onClose}
       // A saved account is signed in on the engine's page, where it is chosen.
       onNamedAccount={() => {

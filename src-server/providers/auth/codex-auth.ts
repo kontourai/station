@@ -3,7 +3,12 @@ import { readFile, realpath } from 'node:fs/promises';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
-import { readKeychainSignIn } from './claude-auth.js';
+import {
+  fileChangedAt,
+  latest,
+  readKeychainChangedAt,
+  readKeychainSignIn,
+} from './claude-auth.js';
 import type { CliAuthState } from './cli-auth.js';
 
 type CodexCredentials = {
@@ -60,6 +65,40 @@ async function codexMacCredentialStore(
   }
 }
 
+/** Codex scopes the generic password account to the canonical CODEX_HOME. */
+async function codexKeychainEntry(configDir: string) {
+  const hash = createHash('sha256')
+    .update(await realpath(configDir))
+    .digest('hex')
+    .slice(0, 16);
+  return { service: 'Codex Auth', account: `cli|${hash}` };
+}
+
+/** When Codex's own login was last written, by a sign-in or a renewal. */
+export async function codexLoginChangedAt(
+  configDir: string = defaultCodexGlobalConfigDir(),
+): Promise<Date | undefined> {
+  if (!engineAllowedByManagedPolicy('codex')) return undefined;
+  try {
+    const store =
+      platform() === 'darwin'
+        ? await codexMacCredentialStore(configDir)
+        : 'file';
+    const entry =
+      store === 'keyring' || store === 'auto'
+        ? await codexKeychainEntry(configDir)
+        : undefined;
+    return latest(
+      await Promise.all([
+        entry && readKeychainChangedAt(entry.service, entry.account),
+        fileChangedAt(codexCredentialPath(configDir)),
+      ]),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads Codex's local sign-in without starting Codex. */
 export async function detectCodexAuthState(
   configDir: string,
@@ -71,14 +110,10 @@ export async function detectCodexAuthState(
       const store = await codexMacCredentialStore(configDir);
       if (store === 'ephemeral') return 'unauthenticated';
       if (store === 'keyring' || store === 'auto') {
-        // Codex scopes the generic password account to the canonical CODEX_HOME.
-        const hash = createHash('sha256')
-          .update(await realpath(configDir))
-          .digest('hex')
-          .slice(0, 16);
+        const { service, account } = await codexKeychainEntry(configDir);
         const keychain = await readKeychainSignIn(
-          'Codex Auth',
-          `cli|${hash}`,
+          service,
+          account,
           hasCodexCredential,
         );
         if (keychain !== undefined) return keychain;
