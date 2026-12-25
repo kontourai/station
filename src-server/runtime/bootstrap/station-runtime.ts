@@ -7934,11 +7934,10 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    if (this.runtimeSearch) {
-      const retirement = await this.runtimeSearch.close();
-      if (retirement.state !== 'closed')
-        failures.push(new Error('Task search reader shutdown pending'));
-    }
+    // Ends beside the teardown below and is joined after all of it: it only
+    // reads the Task file and answers nobody any more, so neither the stores
+    // nor the home lease wait for a reader that is slow to end.
+    const searchRetirement = this.runtimeSearch?.close();
     try {
       await this.browserService?.shutdown();
       this.browserService = undefined;
@@ -8168,6 +8167,8 @@ export class StationRuntime {
         }
       }
     }
+    if (searchRetirement && (await searchRetirement).state !== 'closed')
+      failures.push(new Error('Task search reader shutdown pending'));
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1) {
       throw new AggregateError(

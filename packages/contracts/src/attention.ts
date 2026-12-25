@@ -321,7 +321,7 @@ export interface GateAttentionSource {
  * `routeBackDecision` returned `status: 'route-back'`, including the
  * recovery-step-escalation case). Copy uses verdict vocabulary — "route
  * back" — never "approval": a gate evaluates evidence, it does not allow an
- * action (root CONTEXT.md ~624).
+ * action (docs/glossary.md, Evidence, reviews and gates).
  */
 export interface GateRouteBackAttentionItem extends AttentionItemBase {
   kind: 'gate-route-back';

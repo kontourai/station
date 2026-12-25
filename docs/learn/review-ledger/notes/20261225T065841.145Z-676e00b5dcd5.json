@@ -1,0 +1,7 @@
+{
+  "revision": "e30e9e0511af53d9821863edea46f993b4ed330c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Two words in the extension route became more precise; the index entries and links that cite the guide are unchanged.","inputs":["docs/architecture/modules/plugins.md"]}
+  ]
+}

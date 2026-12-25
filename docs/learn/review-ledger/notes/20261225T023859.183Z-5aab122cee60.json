@@ -1,0 +1,7 @@
+{
+  "revision": "baa439427a3d5b0750719e44f3b39b42a1f4e88c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The runner examples now name an existing spec and one of its tests; the commands and the sentence about unknown arguments match scripts/lib/e2e-runner-options.mjs.","inputs":["docs/guides/testing.md"]}
+  ]
+}

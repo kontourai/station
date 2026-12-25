@@ -15,6 +15,43 @@
 | [ProductTelemetryReceiver](#producttelemetryreceiver) | Commit and query disclosed product observations with scoped source credentials and explicit delivery coverage. | `packages/telemetry-broker/src/store.ts` |
 | [PluginTelemetryPublisher](#plugintelemetrypublisher) | Validate signed public publisher declarations and deliver kernel-owned, per-publisher counts under notice/consent policy. | `src-server/services/plugin-telemetry-service.ts` |
 
+## Find the owner of background work
+
+Knowledge, automations, notifications, voice, telemetry and verification each
+have their own owner. The [glossary](../../glossary.md#knowledge-automations-alerts-and-checks)
+defines the words.
+
+| Responsibility | Owner | Reading |
+| --- | --- | --- |
+| Knowledge storage, retrieval, and context | [KnowledgeService](../../../src-server/services/knowledge/knowledge-service.ts) | [Knowledge](../../guides/knowledge.md) |
+| Observe-only GitHub intake and delivery history | [GitHub poller](../../../src-server/services/automation/github-poll.ts) | [Automation preview](../../design/automations.md#observe-only-github-preview); no Task dispatch or model invocation |
+| Bounded GitHub Task actions | [Automation actions runtime](../../../src-server/runtime/automation-actions-runtime.ts) | [Bounded Task actions](../../design/automations.md#bounded-task-actions); separate preview and source grant, no automatic publication |
+| Isolated GitHub repair proposals and draft publication | [Isolated repair controller](../../../src-server/services/automation/repair-controller.ts) | [Operator setup/review/grants](../../guides/agent-efficiency.md#run-an-isolated-github-repair); separate execution, exact operator review and one publication grant, never automatic merge |
+| Job ownership and run accounting | [SchedulerService](../../../src-server/services/scheduling/scheduler-service.ts) | [Monitoring](../../guides/monitoring.md) and [Starter Work](../../guides/starter-work.md) |
+| Targeted automation runs | [ScheduledConversationRuns](../../../src-server/services/scheduling/scheduled-conversation-runs.ts) | [Automations](../../user/automations.md) and [the decision](../../decisions/automations-unify-schedules.md) |
+| Stored notifications and source actions | [NotificationService](../../../src-server/services/notifications/notification-service.ts) | [Notification delivery design](../../design/notification-delivery.md), with its stated implementation limits |
+| Desktop alert delivery | [Native feed consumer](../../../src-desktop/src/notification_feed.rs) | [Desktop alerts](../../guides/desktop-tray.md#desktop-alerts-while-the-window-is-hidden); OS results and user attention remain distinct |
+| Voice session lifecycle | [VoiceSession](../../../src-server/voice/voice-session.ts) | [Voice examples](../../../examples/README.md) |
+| Disclosed product observations and local delivery health | [UsageTelemetryService](../../../src-server/services/usage-telemetry-service.ts) | [Usage telemetry](../../reference/usage-telemetry.md) |
+| Durable product ingestion and received-observation trends | [Product receiver](../../../packages/telemetry-broker/src/store.ts) | [Receiver operation and qualification limits](../../../packages/telemetry-broker/README.md) |
+| Principal-owned source grants, sync and saved Personal views | [Analytics route composition](../../../src-server/runtime/routes/runtime-routes.ts) | [Enrollment, private usage and recovery boundaries](../../guides/monitoring.md#source-enrollment-proposals) |
+| Product incident cohorts and local issue references | [Incident query](../../../packages/telemetry-broker/src/product-incidents.ts) and [Core link owner](../../../src-server/services/telemetry-incident-links.ts) | [Incident handoff and limits](../../guides/monitoring.md#review-an-incident-draft) |
+| Verification selection and completion | [Lane registry](../../../scripts/verification-lanes.mjs) | [Testing](../../guides/testing.md) |
+
+- Knowledge namespaces shape agent context inside projects.
+- Automations produce scheduled runs, job logs, notifications, and receipts; a targeted run also produces a turn in its conversation.
+- Check-backs and targeted automations hand their turn to the same conversation inbox.
+- Terminal processes can support agent work but are not evidence unless captured as command evidence.
+- Telemetry describes operations; verification lanes check their declared scope.
+- Generated artifacts may support receipts but usually should not be edited like source.
+
+Knowledge documents and their retrieval indexes have separate owners. A local
+default doesn't mean that every configured embedding or vector service is local.
+
+Storage, dispatch, and physical delivery have different evidence. A queued
+notification is not proof a phone displayed it; an executed check is not proof
+its findings passed a gate.
+
 ## ExtensionNotificationBindings
 
 **Purpose.** Vendor extension notifications remain opaque until Station has an
@@ -1169,6 +1206,15 @@ immutable publication, privacy, publisher isolation, stale credentials and
 independent erasure during a blocked dimension.
 Neither establishes persistent deployment,
 actual Station execution, final-source backup/restore or native acceptance.
+
+Disclosed Full product observations are a separate optional path with their own
+inventory, destination, source credential and commit receipt. Identifier-free
+built-in Lite daily aggregates use independent per-publisher sinks and send only after a confirmed choice. Plugin publishers default Off and require opt-in; plugin-chosen counts can encode identifiers, so plugin Lite is not identifier-free;
+the bounded local ledger is diagnostic accounting, not a receiver commit receipt. They do not
+become a person's usage accounting; that uses canonical usage receipts.
+Current-process delivery health and content-free connection checks describe
+their declared boundary, not complete downstream collection. See
+[Usage telemetry](../../reference/usage-telemetry.md) for the contract.
 
 ## PluginTelemetryPublisher
 

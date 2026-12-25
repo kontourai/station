@@ -291,6 +291,48 @@ export function isPassingFastChecksStatus(status) {
   return FAST_CHECKS_PASSING_STATUSES.includes(status);
 }
 
+/**
+ * How much of a slice has a result. A group counts only when its Vitest child
+ * ended and reported every planned file; `reason` says what the others lack.
+ *
+ * @param {readonly { resourceGroup: string, files: readonly string[] }[]} groups
+ * @param {readonly { resourceGroup: string, infrastructureError?: boolean, error?: string }[]} [executions]
+ * @returns {{ filesRun: number, groupsNotRun: { resourceGroup: string, files: number, reason: 'not started' | 'no complete result' }[] }}
+ */
+export function fastChecksCoverage(groups, executions = []) {
+  let filesRun = 0;
+  const groupsNotRun = [];
+  for (const { resourceGroup, files } of groups) {
+    const execution = executions.find(
+      (candidate) => candidate.resourceGroup === resourceGroup,
+    );
+    if (execution && !execution.infrastructureError && !execution.error)
+      filesRun += files.length;
+    else
+      groupsNotRun.push({
+        resourceGroup,
+        files: files.length,
+        reason: execution ? 'no complete result' : 'not started',
+      });
+  }
+  return { filesRun, groupsNotRun };
+}
+
+/** `594 file(s)`, or `550 of 594 file(s) (not run: process-heavy, …)`. */
+export function describeFastChecksFiles(receipt) {
+  const planned = receipt.files.length;
+  // A receipt written before these fields existed says only what was planned.
+  if (receipt.filesRun === undefined) return `${planned} planned file(s)`;
+  if (receipt.filesRun === planned) return `${planned} file(s)`;
+  const missing = (receipt.groupsNotRun ?? [])
+    .map(
+      (group) =>
+        `${group.resourceGroup}, ${group.files} file(s), ${group.reason}`,
+    )
+    .join('; ');
+  return `${receipt.filesRun} of ${planned} file(s) (not run: ${missing})`;
+}
+
 export function validateFastChecksReceipt(receipt) {
   const errors = [];
   if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt))
@@ -321,6 +363,15 @@ export function validateFastChecksReceipt(receipt) {
     receipt.files.some((file) => !isSafeTestPath(file))
   )
     errors.push('receipt files must be a list of test paths');
+  else if (receipt.filesRun !== undefined) {
+    if (
+      !isNonNegativeInteger(receipt.filesRun) ||
+      receipt.filesRun > receipt.files.length
+    )
+      errors.push('receipt filesRun must be at most its planned files');
+    else if (receipt.passed && receipt.filesRun !== receipt.files.length)
+      errors.push('a passing shard must have run every planned file');
+  }
   const counts = receipt.counts;
   if (
     !counts ||
@@ -488,7 +539,7 @@ export function verifyFastChecks({
       findings.push(`shard ${shard} ran ${receipt.headSha}`);
     if (!sameList(receipt.files, expected.files))
       findings.push(
-        `shard ${shard} ran ${receipt.files.length} file(s), not its ${expected.files.length}-file slice of the plan`,
+        `shard ${shard} was given ${receipt.files.length} file(s), not its ${expected.files.length}-file slice of the plan`,
       );
     if ((receipt.status === 'empty') !== (expected.files.length === 0))
       findings.push(
@@ -505,7 +556,7 @@ export function verifyFastChecks({
       );
     covered.push(...receipt.files);
     notes.push(
-      `shard ${shard}: ${receipt.status}, ${receipt.files.length} file(s), ${receipt.counts.executed} test(s) executed (attempt ${receipt.runAttempt})`,
+      `shard ${shard}: ${receipt.status}, ${describeFastChecksFiles(receipt)}, ${receipt.counts.executed} test(s) executed (attempt ${receipt.runAttempt})`,
     );
   }
   const planned = plan.groups.flatMap((group) => group.files);

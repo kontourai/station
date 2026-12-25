@@ -3154,7 +3154,7 @@ Elapsed displays share `src-ui/src/utils/relativeTime.ts` and use `45s`,
 
 ## Third-party history
 
-A Station owner can browse the host's provider transcripts on a personal
+A Station operator can browse the host's provider transcripts on a personal
 Station while the **Third-party history** setting is on and the provider is
 consented ([Settings](../user/settings.md#third-party-history)). Hosted
 Stations mount none of these routes. Every route needs owner standing: the
