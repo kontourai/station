@@ -1,6 +1,6 @@
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
 import { LazyBoundary, type LazyBoundaryProps } from './LazyBoundary';
-import { AttachedNotice } from './state';
+import { AttachedNotice, type AttachedNoticeMessage } from './state';
 
 /**
  * `React.lazy` for a part inside something people are using: a menu, a button,
@@ -26,7 +26,7 @@ export function latePart<T extends ComponentType<any>>(
     missing = nothing,
   }: {
     pending?: (props: ComponentProps<T>) => ReactNode;
-    missing?: (props: ComponentProps<T>) => ReactNode;
+    missing?: (props: ComponentProps<T>, gone: boolean) => ReactNode;
   } = {},
 ): ComponentType<ComponentProps<T>> {
   return (props: ComponentProps<T>) => (
@@ -35,15 +35,33 @@ export function latePart<T extends ComponentType<any>>(
       componentProps={props}
       shareAcrossMounts
       pending={pending(props)}
-      unavailable={() => missing(props)}
+      unavailable={(_retry, gone) => missing(props, gone)}
     />
   );
 }
 
 const nothing = () => null;
 
-/** What a press gets while the code it needs is missing. */
-export const PRESSED_PART_MISSING = "Couldn't load this. Trying again.";
+/** What a press gets while the code it needs is missing, or gone for good. */
+export const pressedPartNotice = (
+  gone: boolean,
+  onDismiss?: () => void,
+): AttachedNoticeMessage =>
+  gone
+    ? {
+        tone: 'info',
+        text: 'Station was updated since you opened it.',
+        action: {
+          label: 'Reload Station',
+          onClick: () => window.location.reload(),
+        },
+        onDismiss,
+      }
+    : {
+        tone: 'warning',
+        text: "Couldn't load this. Trying again.",
+        onDismiss,
+      };
 
 /**
  * The wait for a part somebody opened. A part
@@ -66,17 +84,16 @@ export function PressedPartPending() {
  * itself when it is here. Closing it, or going on elsewhere, ends the wait. It
  * hangs below what stands before it and takes no room of its own.
  */
-export function PressedPartMissing({ onClose }: { onClose?: () => void }) {
+export function PressedPartMissing({
+  gone,
+  onClose,
+}: {
+  gone: boolean;
+  onClose?: () => void;
+}) {
   return (
     <div className="late-part-missing">
-      <AttachedNotice
-        place="over"
-        notice={{
-          tone: 'warning',
-          text: PRESSED_PART_MISSING,
-          onDismiss: onClose,
-        }}
-      />
+      <AttachedNotice place="over" notice={pressedPartNotice(gone, onClose)} />
     </div>
   );
 }

@@ -1,5 +1,10 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { startStartupAnimation } from '../lib/startup-animation';
+import {
+  isWaitingForFiles,
+  onWaitingForFiles,
+  WAITING_FOR_FILES,
+} from '../lib/startup-wait';
 // The splash's own rules (`startup-screen.css`) load from index.html, before
 // any script, so this shares them rather than bundling a second copy.
 import './StationPreparingSurface.css';
@@ -18,7 +23,7 @@ import './StationPreparingSurface.css';
 export function StationPreparingSurface({
   title,
   host,
-  message,
+  message: step,
   busy = true,
   children,
 }: {
@@ -30,6 +35,9 @@ export function StationPreparingSurface({
   /** Actions and errors shown below the status line. */
   children?: ReactNode;
 }) {
+  // A file the app needs next is missing: that, not the step, is the wait.
+  const waiting = useSyncExternalStore(onWaitingForFiles, isWaitingForFiles);
+  const message = waiting ? WAITING_FOR_FILES : step;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;

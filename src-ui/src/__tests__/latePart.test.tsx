@@ -69,7 +69,9 @@ describe('a part inside something people are using', () => {
   test('answers a press at once, and opens by itself when it is here', async () => {
     const { state, load } = menu();
     const Menu = latePart(load, {
-      missing: ({ onClose }) => <PressedPartMissing onClose={onClose} />,
+      missing: ({ onClose }, gone) => (
+        <PressedPartMissing gone={gone} onClose={onClose} />
+      ),
     });
     render(<Menu name="Models" onClose={() => {}} />);
     expect(
@@ -85,7 +87,9 @@ describe('a part inside something people are using', () => {
     const { state, load } = menu();
     const close = vi.fn();
     const Menu = latePart(load, {
-      missing: ({ onClose }) => <PressedPartMissing onClose={onClose} />,
+      missing: ({ onClose }, gone) => (
+        <PressedPartMissing gone={gone} onClose={onClose} />
+      ),
     });
     const view = render(<Menu name="Models" onClose={close} />);
     await screen.findByText("Couldn't load this. Trying again.");
@@ -97,5 +101,21 @@ describe('a part inside something people are using', () => {
     await wait(120_000);
     expect(load).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('says that Station was updated when the file is gone for good', async () => {
+    const load = vi.fn(async (): Promise<{ default: () => null }> => {
+      throw Object.assign(new TypeError('Failed to fetch'), { gone: true });
+    });
+    const Menu = latePart(load, {
+      missing: (_props, gone) => <PressedPartMissing gone={gone} />,
+    });
+    render(<Menu />);
+    expect(
+      await screen.findByText('Station was updated since you opened it.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+    await wait(120_000);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

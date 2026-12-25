@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 import { useOwnFailure } from '../hooks/useOwnFailure';
-import { reloadForStart } from '../lib/startup-wait';
+import { reloadForStart, sayWaiting } from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
@@ -121,25 +121,32 @@ export function addFailedPart(
  * rejects as before.
  */
 export async function untilHere<T>(load: () => Promise<T>): Promise<T> {
+  let arrived: (() => void) | undefined;
   try {
-    return await load();
-  } catch (error) {
-    if (await reloadForStart(error)) return new Promise(() => {});
-    if ((error as { lost?: boolean }).lost !== true) throw error;
-    await new Promise<void>((resolve) => {
-      const part = {
-        props: {
-          load: load as LazyBoundaryLoad,
-          start: true as const,
-          retry: () => {
-            failedLazyBoundaries.delete(part);
-            resolve();
-          },
-        },
-      };
-      addFailedPart(part, error);
-    });
-    return untilHere(load);
+    for (;;) {
+      try {
+        return await load();
+      } catch (error) {
+        if (await reloadForStart(error)) return new Promise(() => {});
+        if ((error as { lost?: boolean }).lost !== true) throw error;
+        arrived ??= sayWaiting();
+        await new Promise<void>((resolve) => {
+          const part = {
+            props: {
+              load: load as LazyBoundaryLoad,
+              start: true as const,
+              retry: () => {
+                failedLazyBoundaries.delete(part);
+                resolve();
+              },
+            },
+          };
+          addFailedPart(part, error);
+        });
+      }
+    }
+  } finally {
+    arrived?.();
   }
 }
 
@@ -397,8 +404,11 @@ export interface LazyBoundaryProps<Props extends object> {
    * alternate implementations it does not allow.)
    */
   pending: ReactNode;
-  /** Rendered when the import rejects, with a retry that re-runs it. */
-  unavailable?: (onRetry: () => void) => ReactNode;
+  /**
+   * Rendered when the import rejects, with a retry that re-runs it. `gone`
+   * tells that the file belongs to an older version: only a reload helps.
+   */
+  unavailable?: (onRetry: () => void, gone: boolean) => ReactNode;
   /**
    * Share one lazy component with every boundary on the same (module-level)
    * `load`, so a mount after the chunk has loaded renders in the same commit.
@@ -439,7 +449,7 @@ export function LazyBoundary<Props extends object>({
       onError={() => forgetLazy(load, component)}
       renderError={(gone) =>
         unavailable ? (
-          unavailable(retry)
+          unavailable(retry, gone)
         ) : (
           <LazyBoundaryError onRetry={retry} surface={surface} gone={gone} />
         )

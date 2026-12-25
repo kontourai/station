@@ -133,7 +133,7 @@ import {
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
-import { latePart, PRESSED_PART_MISSING } from '../latePart';
+import { latePart, pressedPartNotice } from '../latePart';
 import { AttachedNotice, SkeletonBlock, SkeletonList } from '../state';
 
 type ModelPickerFrame = Pick<
@@ -178,12 +178,10 @@ const AgentModelPicker = latePart(
         props,
         <SkeletonList count={3} withIcon={false} label="Loading models" />,
       ),
-    missing: (props) =>
+    missing: (props, gone) =>
       modelPickerFrame(
         props,
-        <AttachedNotice
-          notice={{ tone: 'warning', text: PRESSED_PART_MISSING }}
-        />,
+        <AttachedNotice notice={pressedPartNotice(gone)} />,
       ),
   },
 );

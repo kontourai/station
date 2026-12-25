@@ -1,14 +1,51 @@
 /** How long to wait before each try for the start; the last repeats. */
 const WAITS_MS = [2_000, 5_000, 15_000, 30_000] as const;
 
-function sayWaiting() {
-  const root = document.getElementById('root');
-  if (!root || root.querySelector('[data-startup-waiting]')) return;
+/** What every start screen says while a file it needs has not arrived. */
+export const WAITING_FOR_FILES =
+  'Waiting for the connection. Station opens by itself.';
+
+let waits = 0;
+const listeners = new Set<() => void>();
+
+/**
+ * The sentence replaces the step on whichever start screen is up: the launch
+ * splash, which is plain elements and gets it here, and the screens React
+ * draws after it, which read it (`StationPreparingSurface`).
+ */
+function show() {
+  for (const listener of listeners) listener();
+  document.querySelector('[data-startup-waiting]')?.remove();
+  const splash = document.querySelector(
+    '.station-startup:not(.station-preparing)',
+  );
+  if (!waits || !splash) return;
   const line = document.createElement('p');
   line.dataset.startupWaiting = '';
   line.setAttribute('role', 'status');
-  line.textContent = 'Waiting for the connection. Station opens by itself.';
-  (root.querySelector('.station-startup') ?? root).append(line);
+  line.textContent = WAITING_FOR_FILES;
+  splash.append(line);
+}
+
+/** Says it until the returned function is called, once per missing file. */
+export function sayWaiting(): () => void {
+  waits += 1;
+  if (waits === 1) show();
+  let over = false;
+  return () => {
+    if (over) return;
+    over = true;
+    waits -= 1;
+    if (waits === 0) show();
+  };
+}
+
+export const isWaitingForFiles = () => waits > 0;
+export function onWaitingForFiles(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** The next try: after its wait, or at once when the network is back. */
@@ -33,18 +70,20 @@ function nextTry(ms: number): Promise<void> {
 export async function untilStartFilesAreHere<T>(
   open: () => Promise<T>,
 ): Promise<T> {
-  for (let tries = 0; ; tries += 1) {
-    try {
-      const opened = await open();
-      document.querySelector('[data-startup-waiting]')?.remove();
-      return opened;
-    } catch (error) {
-      if (await reloadForStart(error)) return new Promise(() => {});
-      const { lost } = error as { lost?: boolean };
-      if (!lost) throw error;
-      sayWaiting();
-      await nextTry(WAITS_MS[Math.min(tries, WAITS_MS.length - 1)]!);
+  let arrived: (() => void) | undefined;
+  try {
+    for (let tries = 0; ; tries += 1) {
+      try {
+        return await open();
+      } catch (error) {
+        if (await reloadForStart(error)) return new Promise(() => {});
+        if (!(error as { lost?: boolean }).lost) throw error;
+        arrived ??= sayWaiting();
+        await nextTry(WAITS_MS[Math.min(tries, WAITS_MS.length - 1)]!);
+      }
     }
+  } finally {
+    arrived?.();
   }
 }
 

@@ -84,8 +84,8 @@ const StartPickerMenus = latePart(
     })),
   {
     pending: () => <PressedPartPending />,
-    missing: ({ setMenu }) => (
-      <PressedPartMissing onClose={() => setMenu(null)} />
+    missing: ({ setMenu }, gone) => (
+      <PressedPartMissing gone={gone} onClose={() => setMenu(null)} />
     ),
   },
 );
