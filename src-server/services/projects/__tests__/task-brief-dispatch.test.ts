@@ -564,7 +564,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       expect(first.input).toContain(
         '> How many rows should we test?\nAnswer:\n> Test exactly 10,001 rows.',
       );
-      expect(first.input).toContain('Task document revision: rev-7');
+      expect(first.input).toContain('Plan revision: rev-7');
       // Memory comes from the store; the document is shown as written.
       expect(first.input).toContain(
         `## Task summary (revision 1, by session session-a at `,
@@ -577,7 +577,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
         '- `tracker-reread` (asked by session session-a):\n> Should get_task_brief re-read the tracker?',
       );
       expect(first.input).toContain(
-        '## Task document\nQuoted, written by agents and people on this Task:\n> # Ship the brief\n> Seeded from the issue',
+        '## Plan\nQuoted, written by agents and people on this Task:\n> # Ship the brief\n> Seeded from the issue',
       );
       expect(first.input).toContain('`task_summary_update`');
       expect(first.input).toContain('`task_record`');

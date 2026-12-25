@@ -322,7 +322,10 @@ import {
   ProjectRoomAttachments,
   TaskRoomAttachments,
 } from '../../services/projects/task-room-attachments.js';
-import { createTaskRoomContext } from '../../services/projects/task-room-context.js';
+import {
+  createTaskRoomContext,
+  taskDescriptionBeforePlan,
+} from '../../services/projects/task-room-context.js';
 import { TaskRoomConversationModule } from '../../services/projects/task-room-conversation-module.js';
 import { PullRequestReferenceReads } from '../../services/pull-requests/pull-request-reference-reads.js';
 import { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
@@ -2350,7 +2353,7 @@ export function configureRuntimeRoutes(
       },
       {
         title,
-        description,
+        description: taskDescriptionBeforePlan(description, document.text),
         documentRevision: document.revision,
         text: document.text,
       },

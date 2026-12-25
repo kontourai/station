@@ -157,6 +157,13 @@ function briefAtEveryCap(documentText: string) {
         sourceProvider: 'github',
         workItemRef: ref,
         workItemProvenance: 'project-board',
+        resumes: Array.from({ length: 3 }, (_, i) => ({
+          resumeId: `resume-${i}`,
+          resumedAt: '2026-10-22T00:00:00.000Z',
+          resumedBy: 'P'.repeat(128),
+          endedAt: '2026-10-21T00:00:00.000Z',
+          reason: 'w'.repeat(500),
+        })),
       },
       observation: {
         status: 'observed',
@@ -204,6 +211,33 @@ function briefAtEveryCap(documentText: string) {
 }
 
 describe('buildTaskBrief', () => {
+  test('once the Plan has text it speaks alone, and the description is not sent beside it', () => {
+    const task = { ...TASK, description: 'Sort the boats by length.' };
+    const begun = buildTaskBrief(input({ task, text: ' \n' }));
+    expect(begun.text).toContain('> Goal: Sort the boats by length.');
+    const planned = buildTaskBrief(
+      input({ task, text: 'Sort the boats by draught.' }),
+    );
+    expect(planned.text).toContain('## Plan\n');
+    expect(planned.text).toContain('> Sort the boats by draught.');
+    expect(planned.text).not.toContain('by length');
+    // What the agent does not read is no reason to tell it again.
+    expect(
+      buildTaskBrief(
+        input({
+          task: { ...task, description: 'Something else.' },
+          text: 'Sort the boats by draught.',
+        }),
+      ).digest,
+    ).toBe(planned.digest);
+    // A Plan nobody could read is not an empty one: what is known stays.
+    expect(
+      buildTaskBrief(
+        input({ task, document: { kind: 'unavailable', reason: 'closed' } }),
+      ).text,
+    ).toContain('> Goal: Sort the boats by length.');
+  });
+
   test('reviewed Project context shares the hard brief budget without hiding the newest standing Task decision', () => {
     const workingContext = {
       state: 'reviewed' as const,
@@ -264,7 +298,7 @@ describe('buildTaskBrief', () => {
     expect(headings(brief.text)).toEqual([
       '# Station Task brief',
       '## Linked work item',
-      '## Task document',
+      '## Plan',
       '## Task summary',
       '## Standing decisions',
       '## Open questions for a person',
@@ -289,7 +323,7 @@ describe('buildTaskBrief', () => {
     );
     // The Task's own words and the tracker's are quoted, each under who wrote them.
     expect(brief.text).toContain(
-      'Quoted, written by agents and people on this Task:\n> Title: Ship the brief\n> Goal: Dispatched Sessions start with context.\n',
+      'Quoted, written by agents and people on this Task:\n> Title: Ship the brief\n',
     );
     expect(brief.text).toContain(
       'Quoted, written by people outside Station (public tracker content):\n> Title: Issue\n> Labels: bug\nNewer comments, newest first:\n> commenter-1 (2026-10-20T01:00:00Z): newer 1 ',
@@ -490,18 +524,18 @@ describe('buildTaskBrief', () => {
       '(cut: quoted, this summary is longer than the brief allows;',
     );
     expect(brief.text).toContain(
-      '(left out to fit this brief; the Task document has it)',
+      '(left out to fit this brief; the Plan has it)',
     );
   });
 
   test('a document shorter than its share gives up what it shows before the summary does (review round 3, F3)', () => {
-    // About 180 characters: well under the 800 a document may show beside
+    // About 180 characters: well under the 1,800 a document may show beside
     // a summary, and less than the shortfall.
     const brief = briefAtEveryCap('doc line\n'.repeat(20));
     expect(brief.text.length).toBeLessThanOrEqual(TASK_BRIEF_MAX_CHARS);
     expect(brief.text).toContain(`> newest ${'r'.repeat(993)}`);
     expect(brief.text).toContain(
-      '## Task document\nQuoted, written by agents and people on this Task; a Task started from a tracker item is seeded with public tracker content:\n(left out to fit this brief; the Task document has it)\n',
+      '## Plan\nQuoted, written by agents and people on this Task; a Task started from a tracker item is seeded with public tracker content:\n(left out to fit this brief; the Plan has it)\n',
     );
   });
 
@@ -510,9 +544,9 @@ describe('buildTaskBrief', () => {
     expect(brief.text.length).toBeLessThanOrEqual(TASK_BRIEF_MAX_CHARS);
     expect(brief.text).toContain(`> newest ${'r'.repeat(993)}`);
     expect(brief.text).toContain(
-      '## Task document\nQuoted, written by agents and people on this Task; a Task started from a tracker item is seeded with public tracker content:\n> abc\n',
+      '## Plan\nQuoted, written by agents and people on this Task; a Task started from a tracker item is seeded with public tracker content:\n> abc\n',
     );
-    expect(brief.text).not.toContain('the Task document has');
+    expect(brief.text).not.toContain('the Plan has');
   });
 
   test("a Session's active claims follow its line, on one bounded line", () => {
@@ -602,7 +636,7 @@ describe('buildTaskBrief', () => {
       }),
     );
     expect(brief.text).toContain(
-      '## Task document\nQuoted, written by agents and people on this Task:\n> The person-authored brief.\n>\n> ## Decisions\n> - a heading a person typed\n',
+      '## Plan\nQuoted, written by agents and people on this Task:\n> The person-authored brief.\n>\n> ## Decisions\n> - a heading a person typed\n',
     );
     expect(brief.text).toContain('## Standing decisions (newest first)\nNone.');
     expect(brief.text).toContain(
@@ -691,7 +725,7 @@ describe('buildTaskBrief', () => {
     );
     expect(noDocument.documentRevision).toBeNull();
     expect(noDocument.text).toContain(
-      'Task document revision: unavailable (room closed)',
+      'Plan revision: unavailable (room closed)',
     );
     expect(noDocument.text).toContain('still shown');
     const noMemory = buildTaskBrief(
