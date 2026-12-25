@@ -19,6 +19,11 @@ export type GitStatusResult =
       } | null;
       ahead: number;
       behind: number;
+      /**
+       * Commits still to be pushed: `ahead`, or for a branch that follows
+       * none yet, what no remote has.
+       */
+      unpushed?: number;
       /** Distance to the Project repository's recorded origin default branch. */
       projectBase?: { ref: string; ahead: number; behind: number } | null;
       /**

@@ -1710,6 +1710,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Task binding mounts the real renderer over a public diff route and real Git fixture.
   'src-ui/src/__tests__/TaskWorkspaceView.test.tsx',
   'src-server/services/projects/__tests__/workspace-diff-service.test.ts',
+  // Commits chosen files in real repositories and reads each commit with plain git.
+  'src-server/services/projects/__tests__/commit-choice.test.ts',
   // Capture primitives exercise real Git repositories, including storage exclusion.
   'src-server/routes/__tests__/browser-agent-capture.test.ts',
   'src-server/routes/__tests__/device-agent-capture.test.ts',
@@ -1818,6 +1820,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
+  // A second process keeps replacing the identity record while this one reads.
+  'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',

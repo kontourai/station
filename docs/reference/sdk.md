@@ -3308,7 +3308,8 @@ workspace checks when an Agent starts. See [repository acquisition](api.md#repos
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the
-UUID at `/api/projects/creation-requests/:id` after an uncertain response.
+UUID at `/api/projects/creation-requests/:id` after an uncertain response. A 404
+there means that nothing was made, and the same UUID can be sent again.
 `applyProjectLayout(apiBase, slug, layoutId, opts?)` accepts
 `opts.creationRequestId` and optional `opts.retryUncertain` alongside the
 captured request scope. These fields are sent as apply input; the server still
@@ -3439,7 +3440,9 @@ currently becomes `null`, so that value is not proof of a clean repository.
 The status endpoint accepts `compareProjectBase=1` for an optional
 `projectBase` comparison to the Project repository's locally recorded
 `origin` default branch. The response identifies the exact ref and reports
-ahead and behind separately from the upstream counts. An unresolved comparison
+ahead and behind separately from the upstream counts. `unpushed` is what is
+still to be pushed: the same as `ahead`, or for a branch that follows none yet,
+the commits no remote has. An unresolved comparison
 returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
@@ -3518,14 +3521,30 @@ the message names the folder. Nothing is switched.
 
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits staged and unstaged changes, including staged
-renames and deletions, and adds non-ignored untracked files. Station skips
-nested repositories.
-If the index has unresolved conflicts, `/api/coding/git/commit` returns
-`409 unresolved-conflicts` before staging anything. Resolve and stage those
-files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
-The server resolves the Project's own folder from `projectSlug`.
-`workingDir` selects a repository inside it.
+`mutate({ message, revision, paths })` commits the chosen files as the folder
+holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
+from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
+nested?, undrawn?, revision, patchError? }` compared with the last commit.
+`nested` lists repositories a commit leaves out. `undrawn` lists new files the
+patch does not contain: a possible secret, a link, or one that is too large.
+Say so beside the patch. `fetchCodingDiff` returns only a string, so it fails
+instead. When Station knows the files but cannot draw the patch, `patchError`
+says why, and the files can still be committed. Each file has its `path`,
+`change` (`new`, `changed` or `deleted`), whether any of it is `staged`, and a
+`concern` when a new file looks like a secret.
+
+If the folder no longer matches `revision`, nothing is committed and the route
+returns `409 changes-moved`. A file left out keeps its change, and stays staged
+if it was. During a merge, cherry-pick or revert Git records everything or
+nothing, so leaving a file out returns `409 partial-merge`. `409 detached-head`
+and `409 no-author` name what to set up first. A `409 secrets` names the files
+in `error.details.files`. Station skips nested repositories. If the index has
+unresolved conflicts, `/api/coding/git/commit` returns `409
+unresolved-conflicts` before staging anything. Resolve and stage those files in
+Git before retrying. Success resolves to `GitCommitResult` (`{ sha,
+changedByHook? }`); the second lists files a Git hook changed. The server
+resolves the Project's own folder from `projectSlug`. `workingDir` selects a
+repository inside it.
 
 ### `useGitPushMutation(location)`
 
@@ -3534,15 +3553,18 @@ The server resolves the Project's own folder from `projectSlug`.
 `remote` is optional: Stations released before SDK 0.8.0 answer with `output`
 alone.
 
-Commit and push are the Station operator's act: the server answers any other
-caller with `403`, and the SDK grants nothing of its own. A write whose
+Commit and push act in the Project's folder, a repository inside it, or one of
+its own worktrees (a chat's separate copy), on that folder's branch. They are
+the Station operator's act: the server answers any other caller with `403`,
+and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
 when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
 reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
-so an open pane refreshes, and a closed pane refreshes when it reopens.
+so an open pane refreshes, and a closed pane refreshes when it reopens. A refused
+commit invalidates them too, because the folder may no longer be what was shown.
 
 ### `useProviderCommandsQuery(provider, config?)`
 
