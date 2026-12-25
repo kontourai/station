@@ -1,0 +1,7 @@
+{
+  "revision": "14c1bfdfc6cfa5faa12954951d0ee63ae533e017",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"ComposerActionsMenu: only the fallback name of the Coding entry changed to Open in Chats (callers always pass their own name); the page makes no claim about it.","inputs":["src-ui/src/components/chat-dock/ComposerActionsMenu.tsx"]}
+  ]
+}

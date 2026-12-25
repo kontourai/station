@@ -1,0 +1,29 @@
+{
+  "revision": "5fad98392b32ad8de0c0f6962857d28f70687578",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock: only a comment changed (Open in Chats, once Open in Coding); no page claim changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
