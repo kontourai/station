@@ -1,0 +1,23 @@
+{
+  "revision": "589b8ff7a30e0f29346567363bc4609e53010d63",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a dependency an effect no longer used was removed since the last review; what this page says about a new chat is as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a dependency an effect no longer used was removed since the last review; what this page says about a new chat is as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only a dependency an effect no longer used was removed since the last review; what this page says about a new chat is as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Only a dependency an effect no longer used was removed since the last review; what this page says about a new chat is as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Only a dependency an effect no longer used was removed since the last review; what this page says about a new chat is as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a dependency an effect no longer used was removed since the last review; what this page says about a new chat is as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}
