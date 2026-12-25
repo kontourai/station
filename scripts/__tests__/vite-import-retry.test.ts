@@ -44,8 +44,8 @@ describe('the pieces of a late part', () => {
   type Answer = 'ok' | 'cut' | 404;
   /**
    * A browser that answers each request, by link or by `fetch`, in turn; the
-   * last answer repeats. With `keepsFailedLinks`, a link for a file that
-   * failed once fails again without asking, as in Chromium.
+   * last answer repeats. With `keepsFailedLinks`, the next link for a file
+   * that failed gets that failure without asking, as in Chromium.
    */
   function parts(answers: Answer[], { keepsFailedLinks = false } = {}) {
     vi.useFakeTimers();
@@ -65,9 +65,9 @@ describe('the pieces of a late part', () => {
           onload(): void;
           onerror(): void;
         }) {
-          const refused = keepsFailedLinks && failed.has(link.href);
+          const refused = keepsFailedLinks && failed.delete(link.href);
           const ok = !refused && next(link.rel) === 'ok';
-          if (!ok) failed.add(link.href);
+          if (!ok && !refused) failed.add(link.href);
           queueMicrotask(() => (ok ? link.onload() : link.onerror()));
         },
       },
@@ -101,14 +101,17 @@ describe('the pieces of a late part', () => {
     expect(asked).toEqual(['preload', 'fetch', 'preload', 'fetch', 'preload']);
   });
 
-  it('goes on to the loader where the browser keeps a failed preload', async () => {
+  it('takes a failed preload away where the browser keeps it, before the loader asks', async () => {
     const { asked, pieces } = parts(['cut', 'ok'], { keepsFailedLinks: true });
     await expect(pieces.piece(url)).resolves.toBeUndefined();
-    expect(asked).toEqual(['preload', 'fetch']);
+    expect(asked).toEqual(['preload', 'fetch', 'modulepreload']);
   });
 
   it('never goes on without a stylesheet', async () => {
-    const { pieces } = parts(['cut', 'ok'], { keepsFailedLinks: true });
+    const tries = PAUSES_MS.length + 1;
+    const { pieces } = parts(
+      Array<Answer[]>(tries).fill(['cut', 'ok', 'cut']).flat(),
+    );
     const style = expect(
       pieces.piece('http://station.test/assets/page.css'),
     ).rejects.toMatchObject({ lost: true });

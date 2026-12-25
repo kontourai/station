@@ -58,12 +58,12 @@ export function stationParts(pauses) {
       throw failed(url, { [response?.status === 404 ? 'gone' : 'lost']: true });
   };
 
-  const link = (url) =>
+  const link = (url, rel = 'preload') =>
     new Promise((resolve, reject) => {
       const element = document.createElement('link');
       if (url.endsWith('.css')) element.rel = 'stylesheet';
       else {
-        element.rel = 'preload';
+        element.rel = rel;
         element.as = 'script';
       }
       element.crossOrigin = '';
@@ -90,12 +90,15 @@ export function stationParts(pauses) {
         : repeated(() =>
             link(url).catch(async () => {
               await reason(url);
-              // Chromium keeps a failed preload, where its module loader asks
-              // anew; WebKit is the other way round. The file has answered, so
-              // a script may go on to the loader either way.
-              await link(url).catch((error) => {
-                if (url.endsWith('.css')) throw error;
-              });
+              if (url.endsWith('.css')) return link(url);
+              // Chromium hands a failed preload to the next one who asks, once
+              // for each; a `modulepreload` takes it away and then loads the
+              // file. WebKit is content with a second preload.
+              const again = () => link(url, 'modulepreload');
+              await link(url)
+                .catch(again)
+                .catch(again)
+                .catch(() => {});
             }),
           );
       arriving.set(url, asked);

@@ -211,39 +211,71 @@ test('the sidebar collapses and expands without intermediate widths', async ({
 });
 
 // A file that does not arrive must never leave an empty page or end the start:
-// one sentence, and Station opens by itself. The build's import helper marks
-// such a file, so this runs against a build.
-for (const [part, file] of [
-  ['the first files', /\/assets\/main-[^/]*\.js(\?|$)/],
-  ['Home', /\/assets\/HomeView-[^/]*\.js(\?|$)/],
-] as const) {
-  test.describe(`a start without ${part}`, () => {
-    test.use({ serviceWorkers: 'block' });
-    test('waits with one sentence and then opens by itself', async ({
+// Station opens by itself. The build's import helper marks such a file, so this
+// runs against a build.
+test.describe('a start whose files are late', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('says so in one sentence when nothing at all arrives, and then opens', async ({
+    page,
+  }) => {
+    await mockTaskFirstHome(page, { historyCount: 2 });
+    await installMockOrchestrationSse(page);
+    let away = true;
+    let lost = 0;
+    await page.route(/\/assets\/main-[^/]*\.js(\?|$)/, async (route) => {
+      if (!away) return route.continue();
+      lost += 1;
+      await route.abort('connectionfailed');
+    });
+    await page.goto('/');
+    const waiting = page
+      .getByText('Waiting for the connection. Station opens by itself.')
+      .first();
+    await expect(waiting).toBeVisible({ timeout: 30_000 });
+    expect(lost).toBeGreaterThan(0);
+    away = false;
+    await expect(page.locator('.home-view__start')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(waiting).toHaveCount(0);
+  });
+
+  // The boot checks Home's and Chat's own code before it admits plugins. A
+  // network that changes in that moment is no broken part and no plugin's
+  // doing, so it must never end in Safe mode.
+  for (const part of ['HomeView', 'ChatDock']) {
+    test(`two seconds without a network as ${part} loads never open Safe mode`, async ({
       page,
     }) => {
       await mockTaskFirstHome(page, { historyCount: 2 });
       await installMockOrchestrationSse(page);
-      let away = true;
-      let lost = 0;
-      await page.route(file, async (route) => {
-        if (!away) return route.continue();
-        lost += 1;
-        await route.abort('connectionfailed');
+      let backAt: number | undefined;
+      await page.route('**/assets/**', async (route) => {
+        if (new URL(route.request().url()).pathname.includes(`/${part}-`))
+          backAt ??= Date.now() + 2_000;
+        if (backAt !== undefined && Date.now() < backAt)
+          await route.abort('connectionreset');
+        else await route.continue();
+      });
+      await page.addInitScript(() => {
+        const seen = window as unknown as { __safeMode?: boolean };
+        new MutationObserver(() => {
+          if (document.body?.textContent?.includes('Safe mode'))
+            seen.__safeMode = true;
+        }).observe(document, { childList: true, subtree: true });
       });
       await page.goto('/');
-      const waiting = page
-        .getByText('Waiting for the connection. Station opens by itself.')
-        .first();
-      await expect(waiting).toBeVisible({ timeout: 30_000 });
-      expect(lost).toBeGreaterThan(0);
-      await expect(page.getByText('Safe mode')).toHaveCount(0);
-      away = false;
       await expect(page.locator('.home-view__start')).toBeVisible({
         timeout: 30_000,
       });
-      await expect(waiting).toHaveCount(0);
-      await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
+      expect(backAt, `${part} was asked for`).toBeDefined();
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { __safeMode?: boolean }).__safeMode,
+        ),
+      ).toBeUndefined();
+      await expect(page.getByText(/couldn't load/i)).toHaveCount(0);
     });
-  });
-}
+  }
+});
