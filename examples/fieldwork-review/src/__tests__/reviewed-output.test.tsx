@@ -203,24 +203,35 @@ test('one outcome shows at a time, and a refused read gives its reason', async (
   fireEvent.click(screen.getByRole('button', { name: 'Start review' }));
   await tick();
   await tick();
-  expect(screen.getByText('Review created. Open it when ready.')).toBeTruthy();
+  // Each card keeps one line for what it has to say; none comes or goes.
+  const lines = () => document.querySelectorAll('.fieldwork-review__message');
+  expect(lines()).toHaveLength(3);
+  const reviewCard = screen
+    .getByRole('button', { name: 'Open review' })
+    .closest('section');
+  const line = () => reviewCard?.querySelector('[role="status"]');
+  const first = line();
+  expect(first?.textContent).toBe('✓Review created. Open it when ready.');
 
   fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
   await tick();
-  expect(screen.getByRole('alert').textContent).toBe(newer);
+  // The same lasting region says it, so a screen reader hears the change.
+  expect(line()?.textContent).toBe(`!${newer}`);
+  expect(line()).toBe(first);
   expect(screen.queryByText(/^Review created/)).toBeNull();
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Check reviewed output' }),
   );
   await tick();
-  expect(screen.getByRole('status').textContent).toBe(newer);
+  expect(line()?.textContent).toBe(`!${newer}`);
 
   refuse = false;
   fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
   await tick();
-  expect(screen.getByText('Review opened.')).toBeTruthy();
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
+  expect(line()?.textContent).toBe('Reviewed output has not been checked.');
+  expect(lines()).toHaveLength(3);
   client.clear();
 });
 

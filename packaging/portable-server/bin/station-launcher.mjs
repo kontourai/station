@@ -57,6 +57,12 @@ const LAUNCHER_ENV = 'STATION_SERVICE_LAUNCHER';
 const SERVICE_STATE_FILE = 'service-state.json';
 const SERVICE_STATE_LOCK = 'service-state.lock';
 const VERSION_SENTINEL = '.station-install-complete';
+/** `service update-home reserve` when something else has the home. */
+const HOME_IN_USE_EXIT_CODE = 75;
+/** `station-home-progress.ts`: a version's sign that a home copy goes on. */
+const HOME_PROGRESS_LINE = 'station-home-progress';
+/** Runs this file as the process that waits for a version's command. */
+const WAIT_FOR_COMMAND = '--wait-for-command';
 
 /**
  * Production timings. `service run` gives its detached server and UI 60 s to
@@ -72,6 +78,7 @@ export const DEFAULT_TIMINGS = Object.freeze({
   ownStopTimeoutMs: 60_000,
   handoffAckMs: 15_000,
   preparedTimeoutMs: 240_000,
+  /** Without progress, not in all (`waitForCommand`). */
   homeSnapshotTimeoutMs: 30 * 60_000,
   // Self-supervision (see selfSupervised): the first relaunch waits what
   // systemd's RestartSec=5 does, each further one twice as long up to a
@@ -80,6 +87,8 @@ export const DEFAULT_TIMINGS = Object.freeze({
   relaunchMaxDelayMs: 60_000,
   relaunchResetMs: 10 * 60_000,
   parentPollMs: 1_000,
+  // While something else has the home, a restarted launcher asks this often.
+  homeInUseRetryMs: 15_000,
 });
 // Exported for service-launcher.test.ts, which pins the production values.
 // fallow-ignore-next-line unused-export
@@ -835,6 +844,20 @@ function waitForExit(child, timeoutMs) {
   });
 }
 
+/** Pasteable: PowerShell calls a quoted path only after `&`. */
+function recoverCommand(installRoot, home) {
+  const windows = process.platform === 'win32';
+  const word = (value) =>
+    windows ? `"${value}"` : `'${value.replaceAll("'", `'\\''`)}'`;
+  const program = join(
+    installRoot,
+    'current',
+    'bin',
+    windows ? 'station.cmd' : 'station',
+  );
+  return `${windows ? '& ' : ''}${word(program)} service recover --base=${word(home)}`;
+}
+
 class Launcher {
   constructor({ installRoot, childArgs }) {
     this.installRoot = installRoot;
@@ -974,13 +997,25 @@ class Launcher {
 
   runVersionCommand(version, args) {
     const paths = versionPaths(this.installRoot, version);
-    const result = spawnSync(paths.node, [paths.entry, ...args], {
-      cwd: paths.dir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
-      timeout: this.timings.homeSnapshotTimeoutMs,
-      windowsHide: true,
-    });
+    // Synchronous on purpose: nothing else, a stop included, may come between
+    // the steps of an update. So another process watches for progress.
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.url),
+        WAIT_FOR_COMMAND,
+        String(this.timings.homeSnapshotTimeoutMs),
+        paths.node,
+        paths.entry,
+        ...args,
+      ],
+      {
+        cwd: paths.dir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        windowsHide: true,
+      },
+    );
     if (result.status !== 0) {
       const detail = (
         result.stderr ||
@@ -988,10 +1023,59 @@ class Launcher {
         result.error?.message ||
         ''
       ).trim();
-      throw new Error(
-        `${version} ${args.slice(0, 2).join(' ')} failed: ${detail.split('\n').at(-1) ?? ''}`,
+      throw Object.assign(
+        new Error(
+          `${version} ${args.slice(0, 2).join(' ')} failed: ${detail.split('\n').at(-1) ?? ''}`,
+        ),
+        { exitCode: result.status },
       );
     }
+  }
+
+  /**
+   * Holds the home for this launcher, as the version that accepted the update
+   * did for the launcher before it: until the update is settled nothing else
+   * may open the home, or its work would be lost to the restore. While
+   * something else has it (a desktop app from before it checked for this),
+   * waits, and touches nothing. False when stopped meanwhile.
+   */
+  async reserveHome(version) {
+    let waiting = false;
+    while (!this.stopping) {
+      try {
+        this.runVersionCommand(version, [
+          'service',
+          'update-home',
+          'reserve',
+          `--launcher-pid=${process.pid}`,
+          `--instance=${this.instance}`,
+          `--base=${this.home}`,
+        ]);
+        return true;
+      } catch (error) {
+        if (error.exitCode !== HOME_IN_USE_EXIT_CODE) {
+          // The restore itself still refuses a home that is in use or was
+          // used since, so a failed reservation does not have to stop it.
+          log(`could not reserve ${this.home}: ${error.message}`);
+          return true;
+        }
+      }
+      if (!waiting)
+        log(
+          `${this.home} is in use; waiting to finish its update until it is not`,
+        );
+      waiting = true;
+      await new Promise((resolve) => {
+        const wake = () => {
+          clearTimeout(timer);
+          this.stopWaiters.delete(wake);
+          resolve();
+        };
+        const timer = setTimeout(wake, this.timings.homeInUseRetryMs);
+        this.stopWaiters.add(wake);
+      });
+    }
+    return false;
   }
 
   startChild(version, role, update) {
@@ -1046,8 +1130,27 @@ class Launcher {
 
   async recover() {
     recoverCurrent(this.installRoot);
-    let state = readServiceState(this.installRoot);
+    let state;
+    try {
+      state = readServiceState(this.installRoot);
+    } catch (error) {
+      // A person's choice that was cut off (protocol 0), or a record that no
+      // longer says what the copy that is there is for.
+      const settling = /"protocol":\s*0\b/.test(
+        readFileSync(statePaths(this.installRoot).state, 'utf8'),
+      );
+      if (!settling && this.completedBackups().length === 0) throw error;
+      throw new Error(
+        `${error.message}, and nothing was started or deleted. To see which copies of your data there are and settle it, run: ${recoverCommand(this.installRoot, this.home)}`,
+      );
+    }
     if (!state) {
+      // Its record is gone, so nothing says whether the home holds what a
+      // trial or half a restore left. A person decides.
+      if (this.completedBackups().length > 0)
+        throw new Error(
+          `${statePaths(this.installRoot).backups} holds a copy of ${this.home} from before an update, and no record says how that update ended. Nothing was started or deleted. To choose which data to use, run: ${recoverCommand(this.installRoot, this.home)}`,
+        );
       state = {
         protocol: LAUNCHER_PROTOCOL,
         activeVersion: versionFromCurrent(this.installRoot),
@@ -1056,11 +1159,12 @@ class Launcher {
     }
     this.state = state;
     const update = state.update;
-    this.sweepBackups(
-      update?.status === 'pending' || update?.status === 'needs-operator'
-        ? update.id
-        : null,
-    );
+    this.sweepStagedBackups();
+    for (const name of this.completedBackups())
+      if (name !== update?.id)
+        log(
+          `left ${join(statePaths(this.installRoot).backups, name)} alone: no record says what it is`,
+        );
     if (update?.status === 'needs-operator') {
       // Each start is one more try: the operator's way to retry once the
       // cause is fixed, and also any restart the operator did not ask for (a
@@ -1068,6 +1172,7 @@ class Launcher {
       // restore is retried after the last attempt.
       this.ownStop(update.fromVersion);
       this.ownStop(update.targetVersion);
+      if (!(await this.reserveHome(update.fromVersion))) return;
       const { finishedAt: _finishedAt, ...unfinished } = update;
       await this.rollBack(
         {
@@ -1087,6 +1192,7 @@ class Launcher {
       this.ownStop(update.fromVersion);
       if (update.phase === 'trial' || update.phase === 'restoring')
         this.ownStop(update.targetVersion);
+      if (!(await this.reserveHome(update.fromVersion))) return;
       await this.continueUpdate(update);
       return;
     }
@@ -1102,24 +1208,29 @@ class Launcher {
     return join(statePaths(this.installRoot).backups, update.id);
   }
 
-  /**
-   * Removes everything in update-backups but the unfinished update's backup
-   * (#2675 D review F6): a backup's staging copy
-   * (`.<id>.<pid>.<uuid>.tmp`) that a killed launcher or a service manager's
-   * SIGKILL left mid-copy, and backups no update names any more. Only the
-   * launcher, which holds the lock, and its update-home child write there,
-   * and neither runs yet.
-   */
-  sweepBackups(keep) {
-    const { backups } = statePaths(this.installRoot);
-    let names;
+  backupNames() {
     try {
-      names = readdirSync(backups);
+      return readdirSync(statePaths(this.installRoot).backups);
     } catch {
-      return;
+      return [];
     }
-    for (const name of names) {
-      if (name === keep) continue;
+  }
+
+  completedBackups() {
+    return this.backupNames().filter((name) => /^[0-9a-f-]{36}$/.test(name));
+  }
+
+  /**
+   * Removes the staging copy of a backup (`.<id>.<pid>.<uuid>.tmp`) that a
+   * killed launcher or a service manager's SIGKILL left mid-copy (#2675 D
+   * review F6). Only the launcher, which holds the lock, and its update-home
+   * child write there, and neither runs yet. A completed backup may be the
+   * only good copy of the home, so only the update that made it removes it.
+   */
+  sweepStagedBackups() {
+    const { backups } = statePaths(this.installRoot);
+    for (const name of this.backupNames()) {
+      if (!name.startsWith('.')) continue;
       try {
         rmSync(join(backups, name), { recursive: true, force: true });
       } catch (error) {
@@ -1428,7 +1539,9 @@ class Launcher {
    * Restores keep failing: the launcher stops retrying and waits, running no
    * version, so its service manager does not restart it in a loop and no
    * Station starts on a half-restored home. The backup is kept. Recovery:
-   * fix the cause, then stop and start the service, and it tries once more.
+   * a person chooses which data to use (`station service recover`, or the
+   * desktop app). A start of the service tries once more; that restore stops
+   * by itself when the home was used since.
    */
   needsOperator(update, reason, restoreAttempts) {
     const next = {
@@ -1448,10 +1561,9 @@ class Launcher {
     log(
       `could not restore ${this.home} after ${restoreAttempts} attempts to roll back the update to ${update.targetVersion} (${reason}); ` +
         `its backup is kept at ${this.backupDir(update)}. Station stays stopped. ` +
-        // The home is named: a service installed with --base finds its
-        // manifest only there (#3851 review round 3; this frozen copy only
-        // reaches services installed or reinstalled after the change).
-        `Fix the cause shown above, then retry the restore with: station service stop --instance=${this.instance} --base="${this.home}" && station service start --instance=${this.instance} --base="${this.home}"`,
+        // Not stop and start: that restores without asking, and the home may
+        // have been used since. `recover` shows both copies first.
+        `To choose which data to use, run: ${recoverCommand(this.installRoot, this.home)}`,
     );
   }
 
@@ -1551,6 +1663,60 @@ async function superviseRuns(installRoot, childArgs) {
   }
 }
 
+/**
+ * Runs a command and ends it only when it says nothing for `quietMs`: a home
+ * can be of any size, so its backup or restore has no total limit. A version
+ * from before progress was reported says nothing, and so gets `quietMs` in
+ * all, as it always did. Passes on what the command says, without the
+ * progress, and its exit code.
+ */
+function waitForCommand([quietMs, program, ...args]) {
+  return new Promise((resolve) => {
+    const child = spawn(program, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    let timer;
+    let pending = '';
+    let quiet = false;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        quiet = true;
+        child.kill('SIGKILL');
+      }, Number(quietMs));
+    };
+    wait();
+    child.stdout.on('data', (chunk) => {
+      wait();
+      process.stdout.write(chunk);
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      wait();
+      const lines = (pending + chunk).split('\n');
+      pending = lines.pop();
+      for (const line of lines)
+        if (line !== HOME_PROGRESS_LINE) process.stderr.write(`${line}\n`);
+    });
+    const finish = (code, problem) => {
+      clearTimeout(timer);
+      if (pending) process.stderr.write(`${pending}\n`);
+      if (problem) process.stderr.write(`${problem}\n`);
+      // Not process.exit, which would drop what is still being written.
+      process.exitCode = code;
+      resolve(code);
+    };
+    child.once('error', (error) => finish(1, String(error)));
+    child.once('close', (code) =>
+      finish(
+        code ?? 1,
+        quiet ? `stopped after ${Number(quietMs)} ms without progress` : '',
+      ),
+    );
+  });
+}
+
 async function main(argv = process.argv.slice(2)) {
   const launcherPath = fileURLToPath(import.meta.url);
   const installRoot = dirname(dirname(launcherPath));
@@ -1580,7 +1746,9 @@ function isEntryPoint() {
   }
 }
 
-if (isEntryPoint()) {
+if (isEntryPoint() && process.argv[2] === WAIT_FOR_COMMAND) {
+  await waitForCommand(process.argv.slice(3));
+} else if (isEntryPoint()) {
   main().then(
     (code) => process.exit(code ?? 0),
     (error) => {
