@@ -1,0 +1,53 @@
+{
+  "revision": "23ac18bebf8761b04539504f30cf30250b79ecb8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive; the Task list checks access and Project of each chat from its lineage and metadata instead of opening it, with the same rule for who may read it; a refused Task request no longer makes the page read the Task lists again. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","packages/sdk/src/query-domains/taskRoomWork.ts","src-server/runtime/routes/task-relationship-authority.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Read the passage on this against the code and its tests, and corrected it. What changed: the Task list checks access and Project of each chat from its lineage and metadata instead of opening it, with the same rule for who may read it.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/runtime/routes/__tests__/task-relationship-authority.test.ts","src-server/runtime/routes/task-relationship-authority.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"What changed in the cited files: a refused Task request no longer makes the page read the Task lists again. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx","packages/sdk/src/query-domains/taskRoomWork.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"What changed in the cited files: the Task list checks access and Project of each chat from its lineage and metadata instead of opening it, with the same rule for who may read it. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/task-relationship-authority.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"What changed in the cited files: a refused Task request no longer makes the page read the Task lists again. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"What changed in the cited files: the order of two steps in a browser test. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/plans/multiplayer-validation.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive; the Task list checks access and Project of each chat from its lineage and metadata instead of opening it, with the same rule for who may read it. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/reference/api.md","src-server/runtime/routes/task-relationship-authority.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"What changed in the cited files: the order of two steps in a browser test. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the passage on this against the code and its tests, and corrected it. What changed: a refused Task request no longer makes the page read the Task lists again.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx","packages/sdk/src/query-domains/taskRoomWork.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"What changed in the cited files: the shipped copy of a page. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"What changed in the cited files: the Task list checks access and Project of each chat from its lineage and metadata instead of opening it, with the same rule for who may read it. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/task-relationship-authority.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"What changed in the cited files: one small question to the store, whether a chat is in the archive. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"What changed in the cited files: a refused Task request no longer makes the page read the Task lists again. Searched the page for Task lists, reading chats and the archive; no sentence of it is affected.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
