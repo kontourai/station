@@ -98,7 +98,7 @@ function AgentPickerRow({
   const description =
     agent.description ||
     (isStationAgentIdentity(agent.slug)
-      ? 'Knows Station and can set things up'
+      ? 'Can set up Station for you'
       : undefined);
   const chipEngine = engineQualifiedBy(engine, agent.name);
   const repeatsAgent =

@@ -1239,7 +1239,10 @@ export function HomeStartComposer({
   return (
     <>
       {firstHeading && !projectSlug && dockHoldsComposer && (
-        <h1>{firstHeading}</h1>
+        // The box is in the dock; the heading keeps the look it has above it.
+        <div className="start-composer__destination">
+          <h1>{firstHeading}</h1>
+        </div>
       )}
       {renderProjectLayout
         ? renderProjectLayout(startSurface, loading ? undefined : selection)
