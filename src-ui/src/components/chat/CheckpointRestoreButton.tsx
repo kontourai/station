@@ -27,7 +27,7 @@ function restoreFailureMessage(cause: unknown): string {
     return "git could not read this repository's configuration, so Station did not restore it. No files were changed.";
   if (
     typeof refusal?.reason === 'string' &&
-    /^(?:workspace_(?:changed|has_active_turn)|preview_invalid|checkpoint_(?:missing|pruned|identity_mismatch)|authorization_changed)$/u.test(
+    /^(?:workspace_(?:changed|has_active_turn|of_active_turn_unknown)|preview_invalid|checkpoint_(?:missing|pruned|identity_mismatch)|authorization_changed)$/u.test(
       refusal.reason,
     )
   ) {
@@ -36,13 +36,15 @@ function restoreFailureMessage(cause: unknown): string {
         ? 'The workspace changed after the preview. Review a new preview.'
         : refusal.reason === 'workspace_has_active_turn'
           ? 'Wait for work in this folder to finish, then review a new preview.'
-          : refusal.reason === 'checkpoint_missing' ||
-              refusal.reason === 'checkpoint_pruned'
-            ? 'That checkpoint is no longer available. Choose another checkpoint.'
-            : refusal.reason === 'authorization_changed' ||
-                refusal.reason === 'preview_invalid'
-              ? 'The preview expired or its authority changed. Review a new preview.'
-              : 'The checkpoint identity changed. Review a new preview.';
+          : refusal.reason === 'workspace_of_active_turn_unknown'
+            ? 'Another chat is working, and Station can’t tell in which folder. Wait until it has finished, then review a new preview.'
+            : refusal.reason === 'checkpoint_missing' ||
+                refusal.reason === 'checkpoint_pruned'
+              ? 'That checkpoint is no longer available. Choose another checkpoint.'
+              : refusal.reason === 'authorization_changed' ||
+                  refusal.reason === 'preview_invalid'
+                ? 'The preview expired or its authority changed. Review a new preview.'
+                : 'The checkpoint identity changed. Review a new preview.';
     return `${action} No files were changed.`;
   }
   const detail = userFacingErrorMessage(cause).replace(/\.$/u, '');
