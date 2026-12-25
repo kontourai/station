@@ -1700,7 +1700,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
     activeSessionId,
-    readSessionGit: chatWorkspace,
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
@@ -7483,7 +7482,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               session: activeSession,
                               gitStatus,
                               link: markdownLinkContext,
-                              readsSessionDirectory: chatWorkspace,
                               onClose: () => setActiveWorkPanel(null),
                               onOpenProjectContext: () =>
                                 setProject(activeSession.projectSlug!),
@@ -8149,7 +8147,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     session: activeSession,
                     gitStatus,
                     link: markdownLinkContext,
-                    readsSessionDirectory: chatWorkspace,
                     returnFocusTarget: mobileChatActionsTrigger(
                       activeWorkPanelTriggerRef.current ??
                         composerMenuTriggerRef.current,

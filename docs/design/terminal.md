@@ -745,9 +745,11 @@ starts a plain child process. Owner-run sessions keep working as before.
 Every session has a server-generated `terminalId` that is unique across the
 instance; today's ids are unique only within a project and are replaced. The
 session also records `(projectId, bindingKey)`, its authorization scope, where
-`bindingKey` is a thread, a worktree, or the project itself. The server
-resolves the working directory from the binding: thread worktree, else the
-configured project working directory. A client may request a subdirectory,
+`bindingKey` is a thread, a conversation, a worktree, or the project itself.
+The server resolves the working directory from the binding: thread worktree, the
+folder a conversation's current Session works in, else the configured project
+working directory. A Terminal beside a chat with a separate copy uses that
+chat's conversation binding, and offers the Project's running shells beside it. A client may request a subdirectory,
 which is accepted only if it resolves inside that root. Every operation
 authorizes the caller's principal against the session's project, so a socket
 can never act on a session it was not granted.

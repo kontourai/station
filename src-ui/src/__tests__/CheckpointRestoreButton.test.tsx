@@ -41,13 +41,12 @@ import { ConversationConnectionContext } from '../components/conversation/Conver
 
 function mount() {
   const client = new QueryClient();
-  const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
     <QueryClientProvider client={client}>
       <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
     </QueryClientProvider>,
   );
-  return invalidate;
+  return { client };
 }
 
 function holdConfirmation() {
@@ -214,27 +213,29 @@ test('an unconfirmed validation refusal reads as its reason, not its field key',
   );
 });
 
-test('refreshes only captured workspace query families after confirmed success', async () => {
-  const invalidate = mount();
+test('refreshes every view of the restored folder, and only of that one, after confirmed success', async () => {
+  const { client } = mount();
+  const reads = (folder: string) => [
+    ['git-status', folder, 'harbor'],
+    ['git-log', folder, 5],
+    ['git-branches', folder],
+    ['coding-diff', folder, 'harbor', ''],
+    ['coding-files', folder, 'harbor', ''],
+  ];
+  const restored = reads('/repo');
+  const others = [...reads('/repo-old'), ['projects']];
+  for (const key of [...restored, ...others]) client.setQueryData(key, 'read');
+  const stale = (keys: unknown[][]) =>
+    keys.map((key) => client.getQueryState(key)?.isInvalidated);
   fireEvent.click(
     screen.getByRole('button', { name: 'Restore workspace to here…' }),
   );
   await screen.findByRole('alertdialog');
+  expect(stale(restored)).toEqual(restored.map(() => false));
   fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['coding-files', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['coding-diff', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['git-status', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['git-log', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledTimes(4);
+  expect(stale(restored)).toEqual(restored.map(() => true));
+  expect(stale(others)).toEqual(others.map(() => false));
 });
 
 test.each([

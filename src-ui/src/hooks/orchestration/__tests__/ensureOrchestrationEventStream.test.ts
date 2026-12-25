@@ -115,6 +115,87 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
     }
   });
 
+  describe('views of a folder', () => {
+    const apiBase = 'https://folders.example.test';
+    const folderViews = () => {
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      client.setQueryData(
+        ['orchestration-sessions', apiBase, 'current'],
+        [{ threadId: 'chat', cwd: '/work/harbor' }],
+      );
+      const status = vi.fn(async () => 'read');
+      const stop = new QueryObserver(client, {
+        queryKey: ['git-status', '/work/harbor', 'harbor'],
+        queryFn: status,
+        staleTime: Number.POSITIVE_INFINITY,
+      }).subscribe(() => {});
+      const release = ensureOrchestrationEventStream(
+        apiBase,
+        client,
+        'current',
+      );
+      return {
+        status,
+        end: () => {
+          stop();
+          release();
+          client.clear();
+        },
+      };
+    };
+    const snapshot = (id: string) =>
+      capturedOnMessage()({
+        event: 'orchestration:snapshot',
+        data: JSON.stringify({ sessions: [] }),
+        id,
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      return () => vi.useRealTimers();
+    });
+
+    test("an agent's edit on the stream reads its folder again", async () => {
+      const { status, end } = folderViews();
+      try {
+        snapshot('1');
+        await vi.advanceTimersByTimeAsync(3_000);
+        status.mockClear();
+        capturedOnMessage()({
+          event: SERVER_EVENTS.ORCHESTRATION_EVENT,
+          data: JSON.stringify({
+            event: {
+              method: 'tool.completed',
+              threadId: 'chat',
+              toolName: 'Edit',
+            },
+          }),
+          id: '2',
+        });
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(status).toHaveBeenCalledTimes(1);
+      } finally {
+        end();
+      }
+    });
+
+    test('a snapshot after a gap asks once', async () => {
+      const { status, end } = folderViews();
+      try {
+        snapshot('10');
+        await vi.advanceTimersByTimeAsync(3_000);
+        status.mockClear();
+        snapshot('20');
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(status).toHaveBeenCalledTimes(1);
+      } finally {
+        end();
+      }
+    });
+  });
+
   test('replacement snapshots invalidate session lists and every inbox only for their authority', () => {
     const apiBase = 'https://snapshot-invalidation.example.test';
     const client = new QueryClient();
@@ -525,6 +606,7 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
 
   test('an epoch change clears stale activity and admits new low sequence events', () => {
     mocks.clearConversationActivity.mockClear();
+    handleOrchestrationEvent.mockClear();
     const apiBase = 'http://api-epoch-change';
     ensureOrchestrationEventStream(apiBase);
     capturedOnMessage()({

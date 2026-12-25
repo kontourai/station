@@ -29,11 +29,14 @@ type DiffPaneView = 'changes' | 'pulls';
 export function CodingDiffPaneBody({
   projectSlug,
   workingDir,
+  thread,
   onFolderMissing,
   onOpenLinkedAsPane,
 }: {
   projectSlug: string;
   workingDir: string;
+  /** The Session whose separate copy `workingDir` is, if it is one. */
+  thread?: string;
   /** Station answered that `workingDir` is not on the disk. */
   onFolderMissing?: () => void;
   onOpenLinkedAsPane?: (
@@ -91,6 +94,7 @@ export function CodingDiffPaneBody({
           <CurrentBranchPullRequestLine
             projectSlug={projectSlug}
             activeRepoRoot={repoRoot}
+            thread={thread}
             onOpen={(pullRequest) => {
               setJump(pullRequest);
               setView('pulls');
@@ -108,6 +112,7 @@ export function CodingDiffPaneBody({
             }
             projectSlug={projectSlug}
             activeRepoRoot={repoRoot}
+            thread={thread}
             onOpenLinkedAsPane={onOpenLinkedAsPane}
             initialSelected={jump}
           />

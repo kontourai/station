@@ -64,6 +64,7 @@ import {
   useTaskGraphQuery,
 } from '@kontourai/station-sdk';
 import {
+  Fragment,
   lazy,
   type ReactNode,
   Suspense,
@@ -82,7 +83,7 @@ import {
   TrustInspectorContent,
   WorkflowPlanInspectorContent,
 } from '../components/coding-layout/CodingInspectorPanel';
-import { CodingTerminalPane } from '../components/coding-layout/CodingTerminalPane';
+import { DockedTerminalPane } from '../components/coding-layout/DockedTerminalPane';
 import { FileTreePanel } from '../components/coding-layout/FileTreePanel';
 import { selectWorkflowPlanSession } from '../components/coding-layout/planSession';
 import { FlowRunConsole } from '../components/flow/FlowRunConsole';
@@ -115,6 +116,7 @@ import {
   isCanonicalBuiltinCodingOccurrence,
   isCanonicalBuiltinWorkspacePaneDescriptor,
 } from './builtinWorkspacePaneCanonical';
+import { ChatFolderUnknown, GoneCopy } from './ChatFolderStates';
 import { CodingChatPane } from './CodingChatPane';
 import {
   createFilePreviewPaneInstance,
@@ -126,9 +128,12 @@ import {
   subscribeFilePreviewPaneState,
 } from './filePreviewPaneStateStorage';
 import type { OpenFilePreviewIntent } from './openFilePreviewIntent';
+import { isSeparateCopy, PlacedTool } from './PanelPlace';
 import { ProjectTaskRoomConversation } from './ProjectTaskRoomConversation';
 import { FencedRelatedPane, RelatedPaneStrip } from './RelatedPaneStrip';
 import { TaskRoomEditorPane } from './TaskRoomEditorPane';
+import { usePanelFolder } from './usePanelFolder';
+import { usePanelThread } from './usePanelThread';
 import { useWorkspacePaneBoundIdentity } from './useWorkspacePaneBoundIdentity';
 import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailable';
 import { useWorkspacePaneHostOpenAction } from './WorkspacePaneHostOpenContext';
@@ -405,17 +410,16 @@ function CodingFileBrowserPane({
     route,
   ]);
   const openPreviewInRegion = useOpenRelatedFilePreview(opener);
-  // Up remounts a docked tree. Restore only its own Project file, never a
-  // thread's working tree or a layout that can use a different directory.
+  // Up remounts a docked tree. Restore only its own Project's file, and only
+  // beside the folder it was opened from.
   const relations = usePaneRelations();
   const target =
     !layoutSlug && opener ? relations.transientFor(opener)?.target : undefined;
-  const relatedPath =
+  const related =
     target?.kind === 'file' &&
     target.projectId === projectId &&
-    target.projectSlug === projectSlug &&
-    target.thread === null
-      ? target.path
+    target.projectSlug === projectSlug
+      ? { path: target.path, thread: target.thread }
       : null;
   const { openFilePreviewIntent, setLayout } = useNavigation();
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -428,7 +432,7 @@ function CodingFileBrowserPane({
       setSelectedPath(openFilePreviewIntent.path);
   }, [openFilePreviewIntent, projectSlug]);
   const openFile = useCallback(
-    (intent: OpenFilePreviewIntent) => {
+    (intent: OpenFilePreviewIntent, thread: string | null) => {
       setSelectedPath(intent.path);
       // Docked Files and a direct Files route both lack a layout host
       // for the preview. Keep the current route intact.
@@ -438,6 +442,7 @@ function CodingFileBrowserPane({
           projectSlug: intent.projectSlug,
           path: intent.path,
           ...(intent.lineRange ? { lineRange: intent.lineRange } : {}),
+          ...(thread ? { thread } : {}),
         }).then((outcome) => {
           // A refused open says why; Cancel on an unsaved-changes guard is
           // the user's own answer and needs no notice.
@@ -475,6 +480,7 @@ function CodingFileBrowserPane({
             projectSlug: intent.projectSlug,
             path: intent.path,
             ...(intent.lineRange ? { lineRange: intent.lineRange } : {}),
+            ...(thread ? { thread } : {}),
             wrap: true,
           },
         ),
@@ -516,13 +522,27 @@ function CodingFileBrowserPane({
       />
     );
   }
-  return (
+  const files = (
+    folder: string,
+    { thread = null, onFolderMissing }: Partial<ToolPlacement> = {},
+  ) => (
     <FileTreePanel
       projectSlug={projectSlug}
-      workingDir={workingDir}
-      selectedPath={selectedPath ?? relatedPath}
-      onFileSelect={openFile}
+      workingDir={folder}
+      onFolderMissing={onFolderMissing}
+      {...(thread ? { thread } : {})}
+      selectedPath={
+        selectedPath ??
+        // The same path in another folder is another file.
+        (related?.thread === thread ? related.path : null)
+      }
+      onFileSelect={(intent) => openFile(intent, thread)}
     />
+  );
+  return (
+    <DockedTool projectSlug={projectSlug} projectFolder={workingDir}>
+      {files}
+    </DockedTool>
   );
 }
 
@@ -609,12 +629,90 @@ function CodingDiffPane({ instance }: BuiltinWorkspacePaneProps) {
       />
     );
   }
-  return (
+  const changes = (
+    folder: string,
+    { thread, onFolderMissing }: Partial<ToolPlacement> = {},
+  ) => (
     <CodingDiffPaneBody
       projectSlug={projectSlug}
-      workingDir={workingDir}
+      workingDir={folder}
+      {...(thread ? { thread } : {})}
+      onFolderMissing={onFolderMissing}
       onOpenLinkedAsPane={openLinkedAsPane}
     />
+  );
+  return (
+    <DockedTool projectSlug={projectSlug} projectFolder={workingDir}>
+      {changes}
+    </DockedTool>
+  );
+}
+
+interface ToolPlacement {
+  /** The chat's Session, when it works outside the Project's own folder. */
+  thread: string | null;
+  /** Its folder is no longer on the disk. */
+  onFolderMissing: (() => void) | undefined;
+}
+
+interface DockedToolProps {
+  projectSlug: string;
+  projectFolder: string;
+  children: (folder: string, placement?: ToolPlacement) => ReactNode;
+}
+
+/**
+ * Files or Changes: they work where the open chat beside them works, and in
+ * the Project's folder when there is none (`usePanelThread`).
+ */
+function DockedTool(props: DockedToolProps) {
+  const thread = usePanelThread();
+  if (thread?.pending)
+    return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
+  if (thread?.unknown) return <ChatFolderUnknown {...thread.unknown} />;
+  if (thread && thread.projectSlug === props.projectSlug)
+    return <ChatTool conversationId={thread.conversationId} {...props} />;
+  const { children, ...place } = props;
+  return (
+    <PlacedTool {...place} folder={place.projectFolder}>
+      {children(place.projectFolder)}
+    </PlacedTool>
+  );
+}
+
+function ChatTool({
+  conversationId,
+  children,
+  ...project
+}: DockedToolProps & { conversationId: string }) {
+  const place = usePanelFolder(conversationId, project.projectFolder);
+  const [missing, setMissing] = useState<string | null>(null);
+  if (place.state === 'pending')
+    return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
+  if (place.state === 'failed')
+    return <ChatFolderUnknown error={place.error} retry={place.retry} />;
+  const { folder, thread, chatTitle } = place;
+  const copy = isSeparateCopy(folder, project.projectFolder);
+  return (
+    <PlacedTool {...project} folder={folder} chatTitle={chatTitle}>
+      {copy && missing === folder ? (
+        <GoneCopy
+          projectSlug={project.projectSlug}
+          folder={folder}
+          onBack={() => setMissing(null)}
+        />
+      ) : (
+        // One instance for each folder: a tool remembers what was chosen in
+        // it, and that must not carry over to another chat's copy.
+        <Fragment key={folder}>
+          {children(folder, {
+            thread,
+            // The tools explain a missing Project folder themselves.
+            onFolderMissing: copy ? () => setMissing(folder) : undefined,
+          })}
+        </Fragment>
+      )}
+    </PlacedTool>
   );
 }
 
@@ -664,11 +762,7 @@ function CodingTerminalWorkspacePane({ instance }: BuiltinWorkspacePaneProps) {
     );
   }
   return (
-    <CodingTerminalPane
-      presentation="pane"
-      projectSlug={projectSlug}
-      workingDir={workingDir}
-    />
+    <DockedTerminalPane projectSlug={projectSlug} workingDir={workingDir} />
   );
 }
 

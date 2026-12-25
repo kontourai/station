@@ -29,10 +29,12 @@ import {
   useGitBranchesQuery,
   useGitCheckoutMutation,
   useGitCommitMutation,
+  useGitLogQuery,
   useGitPushMutation,
   useGitStatusQuery,
   useReposQuery,
 } from '@kontourai/station-sdk';
+import { refreshFolderReads } from '@kontourai/station-sdk/folder-reads';
 import {
   defaultScheduler,
   notifyManager,
@@ -183,6 +185,63 @@ afterEach(async () => {
     setClientCredentialResolver(undefined);
     vi.unstubAllGlobals();
   }
+});
+
+test.each([
+  [
+    'a removed folder is told apart',
+    409,
+    'folder-missing',
+    {
+      isRepo: false,
+      folderMissing: true,
+    },
+  ],
+  ['any other refusal stays unknown', 403, 'outside-project', null],
+] as const)('git status: %s', async (_name, status, code, expected) => {
+  stubFetch(() => json(status, { success: false, error: 'no', code }));
+  const { result } = renderHook(
+    () => useGitStatusQuery({ projectSlug: 'acme', workingDir: '/gone' }),
+    { wrapper: wrapperFor(client()) },
+  );
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toEqual(expected);
+});
+
+describe('a folder that changed while its view was closed', () => {
+  const location = { projectSlug: 'acme', workingDir: API_REPO.root };
+  test.each<[string, () => unknown]>([
+    ['status', () => useGitStatusQuery(location)],
+    ['branches', () => useGitBranchesQuery(location)],
+    ['log', () => useGitLogQuery(location)],
+    ['repositories', () => useReposQuery(location)],
+    ['changes', () => useCodingChangesQuery(location)],
+  ])(
+    '%s is read again when the view opens, not shown as it was',
+    async (_name, useRead) => {
+      const fetchMock = stubFetch(() => json(200, { success: true, data: [] }));
+      // The app's own rule: opening a view does not read again by itself.
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnMount: false } },
+      });
+      clients.push(queryClient);
+      const open = () =>
+        renderHook(useRead, { wrapper: wrapperFor(queryClient) });
+      const first = open();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      first.unmount();
+      // Nothing changed: the answer is still good.
+      open().unmount();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await refreshFolderReads(queryClient, API_REPO.root);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      open();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    },
+  );
 });
 
 describe('useReposQuery', () => {

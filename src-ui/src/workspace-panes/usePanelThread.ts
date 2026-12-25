@@ -1,0 +1,130 @@
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { useConversationPointRead } from '../components/chat-dock/useSideChatRelation';
+import { useNavigation } from '../contexts/NavigationContext';
+import { conversationWorkplace } from './usePanelFolder';
+
+/**
+ * Whether a host's panes stand beside a chat: docked in a region, or in Coding
+ * around its chat. Panes on a page of their own are the Project's.
+ */
+export const PanesBesideChatContext = createContext(false);
+
+export interface OpenChat {
+  conversationId: string;
+  /** Null until Station has listed the chat, or when it has no Project. */
+  projectSlug: string | null;
+  /** Where the chat works; null until it has worked anywhere. */
+  folder: string | null;
+  /** Not known yet what this chat is: nothing may act for it. */
+  pending: boolean;
+  /**
+   * An old conversation kept as a file, or a fork nobody has continued:
+   * Station knows it, and it never worked in a folder of its own.
+   */
+  kept: boolean;
+  /**
+   * Still not known, and worth saying: the chats could not be read, or this
+   * one isn't among them. `error` is null for the second.
+   */
+  unknown: { error: unknown; retry: () => void } | null;
+}
+
+/** A chat that has just started is missing from the list for a moment. */
+const LATE_MS = 5_000;
+
+function usePassed(conversationId: string | null, waiting: boolean): boolean {
+  const [passed, setPassed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waiting) {
+      setPassed(null);
+      return;
+    }
+    const timer = setTimeout(() => setPassed(conversationId), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [conversationId, waiting]);
+  return waiting && passed === conversationId;
+}
+
+/** Asking again clears the error meanwhile; what is said stays until an answer. */
+function useKept(error: unknown, answered: boolean): unknown {
+  const [kept, setKept] = useState<unknown>(null);
+  useEffect(() => {
+    if (answered) setKept(null);
+    else if (error) setKept(error);
+  }, [answered, error]);
+  return answered ? null : (error ?? kept);
+}
+
+/**
+ * The chat a person has open, also while the dock is folded: folding must not
+ * change where a tool that stays on the screen acts. Null once no chat is open
+ * (closed, or only the list is shown).
+ */
+export function useOpenChat(): OpenChat | null {
+  const conversationId = useNavigation((state) => state.activeChat);
+  const select = useCallback(
+    (sessions: OrchestrationSessionSummary[]) => {
+      if (!conversationId) return null;
+      const own = sessions.filter(
+        (session) =>
+          session.conversationId === conversationId ||
+          session.threadId === conversationId,
+      );
+      return {
+        listed: own.length > 0,
+        projectSlug: own.find((session) => session.projectSlug)?.projectSlug,
+        folder: conversationWorkplace(own, conversationId)?.folder,
+      };
+    },
+    [conversationId],
+  );
+  const { data, error, refetch } = useOrchestrationSessionsQuery({
+    select,
+    enabled: conversationId !== null,
+  });
+  // "Not in the list" is not "has no copy". Station can say that a chat never
+  // had a Session; any other is one it hasn't listed yet, and until then
+  // nobody can say where it works.
+  const listed = data?.listed === true;
+  const lookup = useConversationPointRead({
+    enabled: data?.listed === false,
+    apiBase: undefined,
+    conversationId: conversationId ?? undefined,
+  });
+  const kept = data?.listed === false && lookup.data?.source === 'store';
+  const missing = usePassed(conversationId, data?.listed === false);
+  const failure = useKept(error, data !== undefined);
+  const unknown = !listed && !kept && (failure !== null || missing);
+  return conversationId
+    ? {
+        conversationId,
+        projectSlug: data?.projectSlug ?? lookup.data?.projectSlug ?? null,
+        folder: data?.folder ?? null,
+        pending: !listed && !kept && !unknown,
+        kept,
+        unknown: unknown
+          ? {
+              error: failure,
+              retry: () => {
+                void refetch();
+                if (missing) void lookup.refetch();
+              },
+            }
+          : null,
+      }
+    : null;
+}
+
+/** THE chat a tool works for, or null when it works for the Project. */
+export function usePanelThread(): OpenChat | null {
+  const chat = useOpenChat();
+  return useContext(PanesBesideChatContext) ? chat : null;
+}

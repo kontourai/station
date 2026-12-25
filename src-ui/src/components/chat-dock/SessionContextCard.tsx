@@ -548,6 +548,16 @@ export function SessionContextRows({
           ) : null}
         </Row>
       ) : null}
+      {gitStatus?.isRepo === false && gitStatus.folderMissing ? (
+        <Row
+          label="Branch"
+          icon={<BranchGlyph className="session-context-card__glyph" />}
+        >
+          <span className="session-context-card__primary">
+            This chat’s folder is gone
+          </span>
+        </Row>
+      ) : null}
       {gitStatus?.isRepo ? (
         <Row
           label="Branch"

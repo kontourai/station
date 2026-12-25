@@ -63,7 +63,7 @@ const fixture = `
         />
         {panel && (
           <ActiveWorkContextFrame
-            panel="files" isMobile session={session} gitStatus={gitStatus} link={{projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: noop}} readsSessionDirectory={false}
+            panel="files" isMobile session={session} gitStatus={gitStatus} link={{projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: noop}}
             returnFocusTarget={mobileChatActionsTrigger(null)}
             onClose={() => setPanel(null)} onOpenProjectContext={noop}
           />

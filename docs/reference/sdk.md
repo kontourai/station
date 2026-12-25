@@ -159,8 +159,8 @@ server's reason), `connection-lost` and `protocol`. A refused ticket
 
 `list` records carry `ordinal`, a shell's stable "Shell N" within its binding,
 and `restoredAt` when the shell was reopened after its host restarted.
-`openOrAdoptProjectShell(apiBase, projectSlug, {cols, rows})` answers with the
-Project binding's running shell or opens one; concurrent callers share one
+`openOrAdoptProjectShell(apiBase, projectSlug, {cols, rows, bindingKey?})` answers
+with the running shell of a binding (the Project's by default) or opens one; concurrent callers share one
 shell, and it returns null on a host that predates it. Terminal history usage
 and clearing (#3994) are `fetchTerminalHistory`, `clearTerminalHistory(projectId?)`,
 `useTerminalHistoryQuery` and `useClearTerminalHistoryMutation`; an older or
@@ -170,9 +170,9 @@ A `list` record's `launch` also names a command session's program:
 `{kind: 'script', name}` for a package script or `{kind: 'run', command}` for an
 agent's approved command; such records carry `kind: 'command'` and, once
 ended, `exitCode`. The script runner (#3994) is
-`listProjectTerminalScripts(apiBase, projectSlug)` (`{packageManager,
+`listProjectTerminalScripts(apiBase, projectSlug, opts?, bindingKey?)` (`{packageManager,
 scripts: [{name, command}]}`, or null on a host without it) and
-`runProjectTerminalScript(apiBase, projectSlug, name)` (`{terminalId}`);
+`runProjectTerminalScript(apiBase, projectSlug, name, opts?, bindingKey?)` (`{terminalId}`);
 a script restarts through its session's `restart()`.
 `closeProjectTerminalSession(apiBase, projectSlug, terminalId, bindingKey)`
 ends a session in any binding the caller may operate.
@@ -3430,8 +3430,9 @@ Bulk-deletes knowledge documents.
 
 Accepts `{ projectSlug, workingDir }`, not a bare path. Disabled unless both
 fields are nonempty. The request carries both to `/api/coding/git/status`;
-the server owns Project/path admission. A response with `success: false`
-currently becomes `null`, so that value is not proof of a clean repository.
+the server owns Project/path admission. A folder that is not there answers
+`{ isRepo: false, folderMissing: true }`. Any other response with `success: false`
+becomes `null`, so that value is not proof of a clean repository.
 The status endpoint accepts `compareProjectBase=1` for an optional
 `projectBase` comparison to the Project repository's locally recorded
 `origin` default branch. The response identifies the exact ref and reports
@@ -3514,7 +3515,7 @@ creates the branch from HEAD.
 A branch that another folder has open returns `409 branch-open-elsewhere`, and
 the message names the folder. Nothing is switched.
 
-### `useGitCommitMutation(location)`
+### `useGitCommitMutation(location, config?)`
 
 `mutate({ message, revision, paths })` commits the chosen files as the folder
 holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
@@ -3555,11 +3556,26 @@ and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
-when available, otherwise the server's `error` sentence. A successful write invalidates that
-folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
-reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
-so an open pane refreshes, and a closed pane refreshes when it reopens. A refused
-commit invalidates them too, because the folder may no longer be what was shown.
+when available, otherwise the server's `error` sentence. A successful write calls
+`refreshFolderReads` for that folder. A refused commit does too, because the
+folder may no longer be what was shown.
+
+### `refreshFolderReads(client, folder, options?)`
+
+`@kontourai/station-sdk/folder-reads` is the one place that knows which cached
+reads say what a folder holds: Git status, branches and log, the changes and
+their patch, repositories, the file tree and file contents. It invalidates
+those reads for one folder, and for its parents and children, because they show
+the same files. A separate copy beside the folder is left alone. A view on
+screen reads again at once, and a closed one when it opens.
+`refreshAllFolderReads(client, options?)` does the same for every folder. Pass
+`{ refetchType: 'none' }` to only mark the answers as old.
+
+Station's window calls these by itself: when an agent's step that may write
+files ends, when a run ends, after missed events, and when the window is in
+front again. Several steps in a row are read together, at most once every two
+seconds per folder. A change made outside Station while the window stays in
+front shows after the next of these.
 
 ### `useProviderCommandsQuery(provider, config?)`
 
