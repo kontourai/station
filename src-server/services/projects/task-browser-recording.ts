@@ -16,7 +16,10 @@ import {
   BROWSER_RECORD_MAX_DURATION_MS,
   BROWSER_RECORD_MAX_ENCODED_BYTES,
 } from '../../tools/station-browser-policy.js';
-import type { BrowserAgentAuthority } from '../browser/browser-agent-authority.js';
+import {
+  type BrowserAgentAuthority,
+  browserAgentMayUse,
+} from '../browser/browser-agent-authority.js';
 import type { BrowserSessionRecord } from '../browser/browser-session-registry.js';
 import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type { LiveSurfaceRegistry } from '../live-surface/registry.js';
@@ -353,7 +356,7 @@ export class TaskBrowserRecording {
     },
   ) {
     const allowed = (session: BrowserSessionRecord) =>
-      session.principalKey === authority.profileKey;
+      browserAgentMayUse(authority, session);
     return this.recordSource(
       access,
       { ...input, admissionKey: authority.principalId },

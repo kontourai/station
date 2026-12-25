@@ -215,6 +215,13 @@ export function browserPaneApi(apiBase: string, fetcher: BrowserFetch) {
           body: generation === undefined ? { scheme } : { scheme, generation },
         },
       ),
+    /** Let one chat's agents use the session, or take it back with null. */
+    setChat: (browserSessionId: string, conversationId: string | null) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/chat`,
+        { method: 'PUT', body: { conversationId } },
+      ),
     /** A person's answer to the dialog the page holds for them. */
     answerDialog: (
       browserSessionId: string,

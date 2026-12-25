@@ -97,8 +97,9 @@ export type BrowserSessionActionKind =
   | 'scrolled'
   | 'inspected'
   | 'script-evaluated'
-  // An agent moved a session it opened into the conversation it acts in.
-  | 'thread-adopted'
+  // A person let a chat's agents use the session, or took it back.
+  | 'chat-allowed'
+  | 'chat-removed'
   // A browser tool call Station refused (detail: the reason code). Recorded
   // so the history shows what an agent TRIED, never counted as driving.
   | 'agent-refused'
@@ -119,7 +120,6 @@ const BROWSER_AGENT_ACTION_KINDS: ReadonlySet<BrowserSessionActionKind> =
     'scrolled',
     'inspected',
     'script-evaluated',
-    'thread-adopted',
   ]);
 
 export interface BrowserSessionAction {
@@ -157,6 +157,8 @@ export interface BrowserSessionAction {
 const NON_DRIVING_KINDS: ReadonlySet<BrowserSessionActionKind> = new Set([
   'agent-refused',
   'control-released',
+  'chat-allowed',
+  'chat-removed',
 ]);
 
 /** An agent's successful input or navigation: what "an agent is driving" means. */
@@ -274,14 +276,16 @@ export const BROWSER_SESSION_PAGE_NOISE_LIMIT = 50;
 /**
  * Bound on an agent's refused calls (review M1). They have their own bound
  * and fold, so an agent retrying against a person's control can never evict
- * what people and agents actually did — `created` included, which
- * `adoptThread` reads.
+ * what people and agents actually did — `created` included, which an agent's
+ * close reads.
  */
 const BROWSER_SESSION_REFUSAL_LIMIT = 20;
 /** A repeat of the same page-originated entry inside this window folds. */
 const PAGE_NOISE_FOLD_MS = 10_000;
 /** Page-originated entries are written to disk at most this often. */
 const PAGE_NOISE_PERSIST_MS = 1_000;
+/** How soon a save the disk refused is tried again, until one succeeds. */
+const PERSIST_RETRY_MS = 5_000;
 const BROWSER_SESSION_SUMMARY_ACTIONS = 5;
 
 const PAGE_NOISE_KINDS: ReadonlySet<BrowserSessionActionKind> = new Set([
@@ -641,6 +645,8 @@ export class BrowserSessionRegistry {
   >();
   private stopped = false;
   private persistTimer: NodeJS.Timeout | undefined;
+  /** Sessions whose chat was decided but not stored yet. */
+  private readonly unsavedChats = new Set<string>();
   /** Raised above every stored value when the store was unreadable. */
   private generationFloor = 0;
   private readonly storePath: string;
@@ -855,11 +861,19 @@ export class BrowserSessionRegistry {
     };
   }
 
-  /** Back, forward, reload or stop, within the session's own target. */
+  /**
+   * Back, forward, reload or stop, within the session's own target. `guard`
+   * throws when the caller may no longer act; back and forward ask it again
+   * once they have read the history.
+   */
   async navigateHistory(
     browserSessionId: string,
     direction: BrowserHistoryDirection,
-    options: { generation?: number; actor: BrowserSessionActor },
+    options: {
+      generation?: number;
+      actor: BrowserSessionActor;
+      guard?: () => void;
+    },
   ): Promise<BrowserSessionRecord> {
     this.assertRunning();
     const record = this.requireLive(browserSessionId, options.generation);
@@ -912,6 +926,7 @@ export class BrowserSessionRegistry {
         `There is no page to go ${direction} to.`,
       );
     }
+    options.guard?.();
     // The host refuses an entry whose URL is out of scope. Marked in flight
     // so the page's own commit of it is not recorded a second time.
     await this.whileNavigating(browserSessionId, entry.url, () =>
@@ -932,7 +947,11 @@ export class BrowserSessionRegistry {
   async setViewport(
     browserSessionId: string,
     viewport: BrowserViewport,
-    options: { generation?: number; actor: BrowserSessionActor },
+    options: {
+      generation?: number;
+      actor: BrowserSessionActor;
+      guard?: () => void;
+    },
   ): Promise<BrowserSessionRecord> {
     this.assertRunning();
     if (!isValidBrowserViewport(viewport)) {
@@ -962,6 +981,7 @@ export class BrowserSessionRegistry {
         cdp,
         session,
         browserEffectiveViewport(viewport, zoom),
+        options.guard,
       );
     } catch (error) {
       // All or nothing: a half-applied emulation (new size, old touch mode)
@@ -1217,15 +1237,56 @@ export class BrowserSessionRegistry {
   }
 
   /**
-   * Bind a session to the conversation acting in it (an agent opening or
-   * reusing it), so the chat that asked can find and float it. The caller
-   * supplies a verified id; this never reads one from a request.
+   * Say which chat a session belongs to: the only one whose agents may use
+   * it, or none. The pages it led to that share its chat go with it, so that
+   * one press decides for all of them. When it had no chat, only this page
+   * joins: other tabs a person has open stay theirs. A page opened later joins
+   * its opener's chat. A person's decision; the caller has checked that they
+   * may use both.
    */
-  setSessionThread(browserSessionId: string, threadId: string): void {
-    const record = this.sessions.get(browserSessionId);
-    if (!record || record.threadId === threadId) return;
-    record.threadId = threadId;
-    this.touch(record);
+  setSessionChat(
+    browserSessionId: string,
+    threadId: string | null,
+    actor: BrowserSessionActor,
+  ): BrowserSessionRecord {
+    const record = this.require(browserSessionId);
+    const before = record.threadId;
+    if ((before ?? null) === threadId) return structuredClone(record);
+    // Every page this one led to, also through one that has closed since. A
+    // Set is walked as it grows.
+    const family = new Set([record]);
+    if (before !== undefined)
+      for (const opener of family)
+        for (const opened of this.sessions.values())
+          if (opened.openerBrowserSessionId === opener.browserSessionId)
+            family.add(opened);
+    const moving = [...family].filter(
+      (page) =>
+        page === record ||
+        (page.threadId === before && page.state !== 'closed'),
+    );
+    // All of them first: whoever hears of one change must find the rest done.
+    for (const moved of moving)
+      if (threadId === null) delete moved.threadId;
+      else moved.threadId = threadId;
+    for (const moved of moving)
+      this.record(
+        moved,
+        threadId === null ? 'chat-removed' : 'chat-allowed',
+        actor,
+      );
+    if (!this.persist())
+      for (const moved of moving) this.unsavedChats.add(moved.browserSessionId);
+    return structuredClone(record);
+  }
+
+  /**
+   * Whether the decision of `setSessionChat` holds only until Station stops:
+   * it is in force, but the disk has refused it so far. Saving is tried again
+   * by itself.
+   */
+  chatUnsaved(browserSessionId: string): boolean {
+    return this.unsavedChats.has(browserSessionId);
   }
 
   /** The screencast producer answered a JavaScript dialog (D6). */
@@ -2107,12 +2168,12 @@ export class BrowserSessionRegistry {
     return entry;
   }
 
-  private persistSoon(): void {
+  private persistSoon(delay = PAGE_NOISE_PERSIST_MS): void {
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => {
       this.persistTimer = undefined;
       this.persist();
-    }, PAGE_NOISE_PERSIST_MS);
+    }, delay);
     this.persistTimer.unref?.();
   }
 
@@ -2134,6 +2195,7 @@ export class BrowserSessionRegistry {
         this.generations.set(key, generation);
     }
     const nowMs = this.now().getTime();
+    const dropped: BrowserSessionRecord[] = [];
     for (const record of parsed.sessions ?? []) {
       if (!record || typeof record.browserSessionId !== 'string') continue;
       if (!isValidBrowserProjectId(record.projectId)) continue;
@@ -2146,8 +2208,10 @@ export class BrowserSessionRegistry {
       if (
         record.state === 'closed' &&
         nowMs - Date.parse(record.updatedAt) > CLOSED_RETENTION_MS
-      )
+      ) {
+        dropped.push(record);
         continue;
+      }
       // Records from before #90 D13 ran on this Station.
       if (typeof record.hostId !== 'string')
         record.hostId = LOCAL_BROWSER_HOST_ID;
@@ -2182,36 +2246,81 @@ export class BrowserSessionRegistry {
       }
       this.sessions.set(record.browserSessionId, record);
     }
+    const openerOf = openersPast(dropped);
+    for (const record of this.sessions.values())
+      Object.assign(record, openerOf(record));
   }
 
-  private persist(): void {
+  /** Whether the disk took it; if not, it is tried again. */
+  private persist(): boolean {
     try {
       this.write();
+      return true;
     } catch {
-      // Persistence is advisory for restart display; the in-memory registry
-      // stays authoritative for this process.
+      // The in-memory registry stays authoritative for this process; the
+      // store decides what the next one starts from.
+      return false;
     }
   }
 
+  /** Throws when the disk refuses; whoever asked, it is tried again. */
   private write(): void {
     if (this.persistTimer) {
       clearTimeout(this.persistTimer);
       this.persistTimer = undefined;
     }
-    const sessions = [...this.sessions.values()]
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, MAX_STORED_SESSIONS);
+    const newest = [...this.sessions.values()].sort((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt),
+    );
+    const sessions = newest.slice(0, MAX_STORED_SESSIONS);
+    const openerOf = openersPast(newest.slice(MAX_STORED_SESSIONS));
     const store: StoreShape = {
       version: STORE_VERSION,
       generations: Object.fromEntries(this.generations),
-      sessions: sessions.map(({ favicon: _favicon, ...record }) => record),
+      sessions: sessions.map(({ favicon: _favicon, ...record }) => ({
+        ...record,
+        ...openerOf(record),
+      })),
     };
-    mkdirSync(join(this.options.stationHome, 'browser'), {
-      recursive: true,
-      mode: 0o700,
-    });
-    writeJsonDurably(this.storePath, store);
+    try {
+      mkdirSync(join(this.options.stationHome, 'browser'), {
+        recursive: true,
+        mode: 0o700,
+      });
+      writeJsonDurably(this.storePath, store);
+    } catch (error) {
+      // A stopped registry leaves the file to whoever opens it next.
+      if (!this.stopped) this.persistSoon(PERSIST_RETRY_MS);
+      throw error;
+    }
+    this.unsavedChats.clear();
   }
+}
+
+/**
+ * Records leave the store with age. What a dropped page opened is then linked
+ * to the page before it, so a page still leads to all it led to.
+ */
+function openersPast(dropped: readonly BrowserSessionRecord[]) {
+  const gone = new Map(
+    dropped.map((page) => [page.browserSessionId, page.openerBrowserSessionId]),
+  );
+  return ({
+    openerBrowserSessionId,
+  }: BrowserSessionRecord): Pick<
+    BrowserSessionRecord,
+    'openerBrowserSessionId'
+  > => {
+    let opener = openerBrowserSessionId;
+    const passed = new Set<string>();
+    while (opener !== undefined && gone.has(opener) && !passed.has(opener)) {
+      passed.add(opener);
+      opener = gone.get(opener);
+    }
+    return opener === openerBrowserSessionId
+      ? {}
+      : { openerBrowserSessionId: opener };
+  };
 }
 
 function isPageNoise(entry: BrowserSessionAction): boolean {

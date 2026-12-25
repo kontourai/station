@@ -214,7 +214,7 @@ async function callBrowser(
 export function registerBrowserTools(registry: StationControlToolRegistry) {
   registry.tool(
     'browser_status',
-    'List Browser pane sessions you may drive in this Project, newest first (URL, viewport, controller, live viewers), and JavaScript evaluation permission. A null nextCursor ends the list.',
+    'List the Browser pane sessions this chat may use, newest first (URL, viewport, controller, live viewers), and JavaScript evaluation permission. A null nextCursor ends the list.',
     {
       limit: z
         .number()
@@ -273,7 +273,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_close',
-    'Close a browser session you opened in this conversation. Refused for a session a person opened, one from another conversation, or one a person or another agent is driving right now.',
+    'Close a browser session you opened in this conversation. Refused for a session a person opened, or one a person or another agent is driving right now.',
     { browserSessionId: sessionId },
     async (args) =>
       callBrowser('close', { browserSessionId: args.browserSessionId }),

@@ -163,11 +163,32 @@ export interface BrowserAgentAuthority {
   readonly profileKey: string;
   /**
    * The conversation the agent is acting in (its verified conversation,
-   * else its session): the thread a session it opens or reuses belongs to,
-   * so the chat that asked can float it. Never from tool arguments.
+   * else its session): the chat a session it opens belongs to, and the only
+   * one whose sessions it may use. Never from tool arguments.
    */
   readonly threadId?: string;
   readonly grant: BrowserAgentGrant;
+}
+
+/**
+ * The one answer to "may this agent use this browser session": it runs in
+ * the profile the agent acts in, and it belongs to the agent's own chat. A
+ * session that belongs to no chat, as one a person opened does until they let
+ * a chat use it, is no agent's.
+ */
+export function browserAgentMayUse(
+  authority: Pick<
+    BrowserAgentAuthority,
+    'projectId' | 'profileKey' | 'threadId'
+  >,
+  record: Pick<BrowserSessionRecord, 'projectId' | 'principalKey' | 'threadId'>,
+): boolean {
+  return (
+    record.projectId === authority.projectId &&
+    record.principalKey === authority.profileKey &&
+    authority.threadId !== undefined &&
+    record.threadId === authority.threadId
+  );
 }
 
 export type BrowserAgentAuthorityRefusal =

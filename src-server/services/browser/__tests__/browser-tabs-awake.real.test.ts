@@ -89,6 +89,13 @@ drop.ondrop = () => { dropped = true; };
 (function tick() { frames_++; document.body.style.background = 'hsl(' + frames_ % 360 + ' 60% 90%)'; requestAnimationFrame(tick); })();
 </script>`;
 
+/** The agent's chat. A tab somebody opened is no agent's until they let it. */
+const CHAT = 'conv-1';
+
+/** It went through; a refusal is shown with its reason. */
+const worked = (result: { ok: boolean }, who = '') =>
+  expect(result.ok, `${who} ${JSON.stringify(result)}`).toBe(true);
+
 describe('several tabs in one real Chromium', () => {
   let fixture: Server;
   let base = '';
@@ -185,13 +192,15 @@ describe('several tabs in one real Chromium', () => {
       { kind: 'pointer', type: 'down', x, y, button: 'left', clickCount: 1 },
       { kind: 'pointer', type: 'up', x, y, button: 'left', clickCount: 1 },
     ]);
-  const open = async (path: string) => {
+  /** With `letAgent`, the person lets the agent's chat use the tab. */
+  const open = async (path: string, letAgent = false) => {
     const { browserSessionId: id } = await sessions.createSession({
       projectId: 'alpha',
       projectSlug: 'alpha',
       url: base + path,
       actor: { kind: 'operator' },
     });
+    if (letAgent) sessions.setSessionChat(id, CHAT, { kind: 'operator' });
     await vi.waitFor(
       async () =>
         expect(await read(id, 'document.readyState + frames_ % 1')).toBe(
@@ -258,6 +267,7 @@ describe('several tabs in one real Chromium', () => {
     const decision = await authorizeBrowserAgentCaller(
       {
         sessionId: 'run-1',
+        conversationId: CHAT,
         assurance: 'bound',
         principal: { id: OPERATOR, elevationEligible: true },
         localProjectId: 'alpha',
@@ -294,9 +304,9 @@ describe('several tabs in one real Chromium', () => {
     const onPhone = watch(second, 'phone');
     await drawsOn(onPhone);
     await drawsOn(onDesk);
-    expect(await click(first, 'desk')).toMatchObject({ ok: true });
-    expect(await click(second, 'phone')).toMatchObject({ ok: true });
-    expect(await click(first, 'desk')).toMatchObject({ ok: true });
+    worked(await click(first, 'desk'));
+    worked(await click(second, 'phone'));
+    worked(await click(first, 'desk'));
     expect(await read(first, 'clicks')).toBe(2);
     expect(await read(second, 'clicks')).toBe(1);
   }, 60_000);
@@ -306,7 +316,7 @@ describe('several tabs in one real Chromium', () => {
     const first = await open('/first');
     const seen = watch(first, 'desk');
     await drawsOn(seen);
-    expect(await click(first, 'desk', 60, 150)).toMatchObject({ ok: true });
+    worked(await click(first, 'desk', 60, 150));
     const linked = await vi.waitFor(() => {
       const found = sessions
         .listSessions()
@@ -315,7 +325,7 @@ describe('several tabs in one real Chromium', () => {
       return found!.browserSessionId;
     }, 10_000);
     await drawsOn(seen);
-    expect(await click(first, 'desk')).toMatchObject({ ok: true });
+    worked(await click(first, 'desk'));
     expect(await read(first, 'clicks')).toBe(1);
     await drawsOn(watch(linked, 'desk'));
   }, 60_000);
@@ -333,7 +343,7 @@ describe('several tabs in one real Chromium', () => {
     expect(await read(first, 'playing')).toBe(false);
     expect(await read(second, 'playing')).toBe(true);
     const back = watch(first, 'desk');
-    expect(await click(first, 'desk')).toMatchObject({ ok: true });
+    worked(await click(first, 'desk'));
     expect(await read(first, 'clicks')).toBe(1);
     await drawsOn(back);
     expect(await read(first, 'playing')).toBe(true);
@@ -341,7 +351,7 @@ describe('several tabs in one real Chromium', () => {
 
   test('an agent works in one tab nobody watches while a person uses another', async (ctx) => {
     if (!executablePath) return ctx.skip(SKIP_REASON);
-    const theirs = await open('/agent');
+    const theirs = await open('/agent', true);
     const mine = await open('/person');
     const seen = watch(mine, 'desk');
     await drawsOn(seen);
@@ -351,8 +361,8 @@ describe('several tabs in one real Chromium', () => {
       click(mine, 'desk'),
       click(mine, 'desk'),
     ]);
-    expect(clicked).toMatchObject({ ok: true });
-    for (const result of own) expect(result).toMatchObject({ ok: true });
+    worked(clicked);
+    for (const result of own) worked(result);
     expect(await read(theirs, 'clicks')).toBe(1);
     expect(await read(mine, 'clicks')).toBe(2);
     await drawsOn(seen);
@@ -364,7 +374,7 @@ describe('several tabs in one real Chromium', () => {
 
   /** A page that is asleep, in a state where it cannot be woken. */
   const stuck = async (expression: string) => {
-    const id = await open('/stuck');
+    const id = await open('/stuck', true);
     const other = await open('/other');
     const seen = watch(other, 'desk');
     await drawsOn(seen);
@@ -410,7 +420,7 @@ describe('several tabs in one real Chromium', () => {
       ),
     ).toMatchObject({ ok: true });
     await drawsOn(back);
-    expect(await click(id, 'desk')).toMatchObject({ ok: true });
+    worked(await click(id, 'desk'));
     expect(await read(id, 'clicks')).toBe(1);
   }, 60_000);
 
@@ -418,7 +428,10 @@ describe('several tabs in one real Chromium', () => {
     if (!executablePath) return ctx.skip(SKIP_REASON);
     const { id, seen } = await stuck('while (true) {}');
     const started = Date.now();
-    expect(await automation.snapshot(agent, id)).toMatchObject({ ok: false });
+    const answer = await automation.snapshot(agent, id);
+    expect(answer).toMatchObject({ ok: false });
+    // The page's own fault, not the agent being kept out of the tab.
+    expect(answer).not.toMatchObject({ code: 'session-not-found' });
     expect(Date.now() - started).toBeLessThan(30_000);
     await lookAndLeave(id);
     await drawsOn(seen);
@@ -441,15 +454,15 @@ describe('several tabs in one real Chromium', () => {
       ],
     } as const;
     for (const who of ['person', 'agent']) {
-      const id = await open(`/${who}`);
+      const id = await open(`/${who}`, who === 'agent');
       watch(id, 'desk');
       const pull = async ([from, to]: (typeof at)[keyof typeof at]) =>
-        expect(
+        worked(
           who === 'person'
             ? await drag(id, from, to)
             : await automation.drag(agent, id, from, to),
           who,
-        ).toMatchObject({ ok: true });
+        );
       await pull(at.slider);
       expect(await read<number>(id, '+slider.value'), who).toBeGreaterThan(70);
       await pull(at.text);

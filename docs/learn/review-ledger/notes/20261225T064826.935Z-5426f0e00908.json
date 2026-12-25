@@ -1,0 +1,37 @@
+{
+  "revision": "98aaf06b1ff71b2fff148f119e3ba2782e7416a2",
+
+  "notes": [
+    {"path":"docs/README.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"A refused write of the session store is tried again whoever asked for it, also a Project's deletion. The pages describe what is stored, who may use a page and what a deletion removes; none of that changed.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Adds the case of a Project deleted while a chat uses its Browser and the disk refuses. What the citing pages take from the file is unchanged.","inputs":["src-server/services/browser/__tests__/browser-session-registry.test.ts"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Adds the case of a Project deleted while a chat uses its Browser and the disk refuses. What the citing pages take from the file is unchanged.","inputs":["src-server/services/browser/__tests__/browser-session-registry.test.ts"]}
+  ]
+}
