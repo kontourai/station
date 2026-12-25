@@ -1,0 +1,79 @@
+{
+  "revision": "9ecbd4a35a0ed7783531d9aa0069ced064441293",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Describes the choice of a bar for the closed bottom panel, what its button says instead, and where the choice doesn't exist. Read against useDockShellChrome.ts, panel-marks.ts, CoveredChatWork.tsx and RegionToolbarControls.tsx.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/DockShell.tsx","src-ui/src/components/header/RegionToolbarControls.tsx","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx","src-ui/src/hooks/useDockShellChrome.ts","src-ui/src/workspace-panes/RegionChromeBar.tsx","src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Added the row for the closed panel's bar.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Says which buttons show and hide the panels and where the closed panel's bar is switched. Checked in a running Station.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"It only links the shortcuts guide, whose new sentence on the chat palette changes nothing here.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The chat tells its tab when it needs the person. Checked the citing pages: composer, commands, telemetry, related panes and first steps do not describe the tab's mark; placement.md does and is reviewed on its own.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Settings → Chat has one more switch, on a computer with Chat workspace on. Checked the citing pages for lists or counts of settings: none is affected.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Its catalog row carries the chat-workspace condition. Checked the citing pages: the triage table has the row, the others name no complete list.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Its catalog row carries the chat-workspace condition. Checked the citing pages: the triage table has the row, the others name no complete list.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Its catalog row carries the chat-workspace condition. Checked the citing pages: the triage table has the row, the others name no complete list.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Its catalog row carries the chat-workspace condition. Checked the citing pages: the triage table has the row, the others name no complete list.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). It is a preference, so Restore device defaults brings the bar back. Checked the citing pages: storage, migration and the split between chosen and incidental values are described as before.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). It is a preference, so Restore device defaults brings the bar back. Checked the citing pages: storage, migration and the split between chosen and incidental values are described as before.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). It is a preference, so Restore device defaults brings the bar back. Checked the citing pages: storage, migration and the split between chosen and incidental values are described as before.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). It is a preference, so Restore device defaults brings the bar back. Checked the citing pages: storage, migration and the split between chosen and incidental values are described as before.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). It is a preference, so Restore device defaults brings the bar back. Checked the citing pages: storage, migration and the split between chosen and incidental values are described as before.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The host reports how many chats work and whether one needs the person. Checked the citing pages: which region holds each tab and how previews open are unchanged.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The host reports how many chats work and whether one needs the person. Checked the citing pages: which region holds each tab and how previews open are unchanged.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The host reports how many chats work and whether one needs the person. Checked the citing pages: which region holds each tab and how previews open are unchanged.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"New: a closed bottom panel's bar is a choice per device (closedPanelBar). Regenerated; the deep links page names no count.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Adds the mark on a panel's toolbar button and the notice under it. Checked responsive-ui.md: who owns these styles is unchanged.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}
