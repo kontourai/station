@@ -493,6 +493,12 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
       await settle();
       read.mockClear();
       const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+      // The page has only just loaded: there is nothing it could have missed.
+      window.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: false }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(read).not.toHaveBeenCalled();
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('focus'));
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
