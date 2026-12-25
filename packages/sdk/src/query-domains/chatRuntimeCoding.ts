@@ -7,8 +7,10 @@ import {
   useApiQuery,
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
-import { readCodingWriteResponse } from './coding-write-response';
-import { refreshFolderReads } from './folderReads';
+import {
+  readCodingWriteResponse,
+  refreshWrittenFolder,
+} from './coding-write-response';
 
 /**
  * Where a coding request acts (#2412): the Project it belongs to and the
@@ -680,7 +682,7 @@ function requireCodingLocation(
 function useInvalidateCodingFiles(workingDir: string | undefined) {
   const queryClient = useQueryClient();
   return () =>
-    workingDir ? refreshFolderReads(queryClient, workingDir) : undefined;
+    workingDir ? refreshWrittenFolder(queryClient, workingDir) : undefined;
 }
 
 export function useCreateCodingFileMutation(

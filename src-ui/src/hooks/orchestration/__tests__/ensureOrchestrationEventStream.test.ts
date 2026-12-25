@@ -22,15 +22,26 @@ vi.mock('../eventHandlers', () => ({
   settleSemanticDeliveryBuffer: vi.fn(),
 }));
 
-const mocks = vi.hoisted(() => ({
-  clearConversationActivity: vi.fn(),
-  applyConversationActivity: vi.fn(),
-  capturedOnMessage: undefined as
-    | ((raw: { event: string; data: string; id?: string }) => void)
-    | undefined,
-  capturedOnError: undefined as ((error: unknown) => void) | undefined,
-  fetchSSE: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  let arrive = () => {};
+  const folderPart = new Promise<void>((resolve) => (arrive = resolve));
+  return {
+    folderPart,
+    folderPartArrives: () => arrive(),
+    clearConversationActivity: vi.fn(),
+    applyConversationActivity: vi.fn(),
+    capturedOnMessage: undefined as
+      | ((raw: { event: string; data: string; id?: string }) => void)
+      | undefined,
+    capturedOnError: undefined as ((error: unknown) => void) | undefined,
+    fetchSSE: vi.fn(),
+  };
+});
+// Arrives when a test says so, as it does over a slow connection.
+vi.mock('../folderChanges', async (original) => {
+  await mocks.folderPart;
+  return original<typeof import('../folderChanges')>();
+});
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   fetchSSE: mocks.fetchSSE,
@@ -157,23 +168,47 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
       return () => vi.useRealTimers();
     });
 
+    const edit = (id: string) =>
+      capturedOnMessage()({
+        event: SERVER_EVENTS.ORCHESTRATION_EVENT,
+        data: JSON.stringify({
+          event: {
+            method: 'tool.completed',
+            threadId: 'chat',
+            toolName: 'Edit',
+          },
+        }),
+        id,
+      });
+
+    // First here: the part loads once for the whole file.
+    test('an edit that comes in while the part still loads is read once it is there', async () => {
+      const { status, end } = folderViews();
+      try {
+        snapshot('1');
+        await vi.advanceTimersByTimeAsync(3_000);
+        status.mockClear();
+        edit('2');
+        edit('3');
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(status).not.toHaveBeenCalled();
+
+        mocks.folderPartArrives();
+        await vi.dynamicImportSettled();
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(status).toHaveBeenCalledTimes(1);
+      } finally {
+        end();
+      }
+    });
+
     test("an agent's edit on the stream reads its folder again", async () => {
       const { status, end } = folderViews();
       try {
         snapshot('1');
         await vi.advanceTimersByTimeAsync(3_000);
         status.mockClear();
-        capturedOnMessage()({
-          event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-          data: JSON.stringify({
-            event: {
-              method: 'tool.completed',
-              threadId: 'chat',
-              toolName: 'Edit',
-            },
-          }),
-          id: '2',
-        });
+        edit('2');
         await vi.advanceTimersByTimeAsync(3_000);
         expect(status).toHaveBeenCalledTimes(1);
       } finally {

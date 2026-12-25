@@ -26,8 +26,10 @@ import {
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
 import { knowledgeQueries } from '../queryFactories';
-import { readCodingWriteResponse } from './coding-write-response';
-import { refreshFolderReads } from './folderReads';
+import {
+  readCodingWriteResponse,
+  refreshWrittenFolder,
+} from './coding-write-response';
 
 import {
   type GitReadLocation,
@@ -293,7 +295,7 @@ function useRefreshGitReads(location: GitReadLocation | null | undefined) {
   const queryClient = useQueryClient();
   return () => {
     if (location?.workingDir)
-      void refreshFolderReads(queryClient, location.workingDir);
+      void refreshWrittenFolder(queryClient, location.workingDir);
   };
 }
 
