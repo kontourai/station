@@ -182,9 +182,9 @@ function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
     case 'context':
       return 'The Task brief changed, so nothing was sent. Refresh the brief, then send again.';
     case 'page-left':
-      return 'Your request wasn’t sent when you left the page. You can send it now.';
+      return 'This wasn’t sent when you left. Send it now?';
     case 'page-left-files':
-      return 'Your request wasn’t sent when you left the page. Choose your files again, then send it.';
+      return 'This wasn’t sent when you left. Choose your files again, then send it.';
     case 'no-answer':
       return 'Station didn’t answer, so nothing was sent. You can send again.';
     case 'unclear':

@@ -2346,9 +2346,7 @@ test('a request the closing page dropped comes back as text, and keeps its id wh
   } finally {
     vi.useRealTimers();
   }
-  expect(
-    await screen.findByText(/wasn’t sent when you left the page/),
-  ).toBeTruthy();
+  expect(await screen.findByText(/wasn’t sent when you left/)).toBeTruthy();
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
     '@researcher Check the crane times',
   );
