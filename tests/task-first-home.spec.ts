@@ -887,10 +887,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       page.getByRole('button', { name: 'Expand workspace map' }),
     ).toBeVisible();
-    // The quiet sidebar keeps every row on the rail as an icon: Automations,
-    // Customize and Settings are rows of their own, with no utilities button.
+    // The quiet sidebar keeps every row on the rail as an icon: Chats,
+    // Automations, Customize and Settings are rows of their own, with no utilities button.
     const rail = page.getByRole('navigation', { name: 'Primary navigation' });
     for (const name of [
+      /^Chats/,
       /^Automations$/,
       /^Customize(, needs attention)?$/,
       /^Settings$/,
@@ -2224,7 +2225,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     });
 
     // #2059 (design record D3), as the quiet sidebar draws it (#5412): the
-    // mobile drawer lists PLACES (New chat, Home, Automations), and the
+    // mobile drawer lists PLACES (New chat, Home, Chats, Automations), and the
     // configuration destinations it used to group under `Customize`/`System`
     // are the labelled Customize and Settings rows at its foot, with the
     // account menu beside Settings. This is the same accessibility contract as
@@ -2244,12 +2245,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
         navigation.getByRole('button', { name: 'Advanced' }),
       ).toHaveCount(0);
 
-      // The panel's places: New chat, Home and Automations (the old drawer
+      // The panel's places: New chat, Home, Chats and Automations (the old drawer
       // listed Activity and Schedule, which the quiet sidebar no longer has
       // as rows; Automations is Schedule's current name), all at the touch
       // floor. `exact` because the drawer header's own control is "Station
       // home", which a substring match also resolves.
-      for (const label of ['New chat', 'Home', 'Automations']) {
+      for (const label of ['New chat', 'Home', /^Chats/, 'Automations']) {
         const item = navigation.getByRole('button', {
           name: label,
           exact: true,
