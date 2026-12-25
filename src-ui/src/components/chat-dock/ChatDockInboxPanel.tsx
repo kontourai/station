@@ -32,16 +32,27 @@ import {
 } from './ChatDockInboxSlot';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
+import {
+  InboxFilterSelect,
+  InboxPullRequestFilter,
+  InboxScopeFilter,
+} from './InboxScopeFilter';
 import {
   INBOX_REFRESH_WARNING,
   type InboxFailedRead,
   inboxRefreshFingerprint,
 } from './inboxRetry';
 import {
+  INBOX_STATUS_LABELS,
+  INBOX_STATUSES,
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
+
+const STATUS_OPTIONS = INBOX_STATUSES.map((value) => ({
+  value,
+  label: INBOX_STATUS_LABELS[value],
+}));
 
 export interface ChatDockInboxPanelProps {
   items: HomeWorkItem[];
@@ -51,6 +62,8 @@ export interface ChatDockInboxPanelProps {
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
+  /** The saved status filter, offered on the Chats page. The dock's list omits it. */
+  status?: InboxPanelControllerOptions['status'];
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
@@ -124,6 +137,7 @@ function ChatDockInboxPanelImpl({
   onOpenSession,
   agentsLoaded,
   authority,
+  status,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -187,6 +201,7 @@ function ChatDockInboxPanelImpl({
     items,
     open: !exiting,
     authority,
+    status,
     panelRef,
     openChatSessionIds,
     workFacts,
@@ -258,6 +273,15 @@ function ChatDockInboxPanelImpl({
             />
           )}
         </div>
+        {status && (
+          <InboxFilterSelect
+            className="chat-dock-inbox__pr-filter"
+            label="Status"
+            options={STATUS_OPTIONS}
+            value={controller.statusFilter}
+            onChange={controller.setStatusFilter}
+          />
+        )}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"
@@ -289,8 +313,14 @@ function ChatDockInboxPanelImpl({
         ) : (
           !hasAnyItems && (
             <InboxEmpty
-              filtered={scope.effectiveValue !== 'all'}
-              onShowAll={() => scope.onChange('all')}
+              filtered={
+                scope.effectiveValue !== 'all' ||
+                controller.statusFilter !== 'All statuses'
+              }
+              onShowAll={() => {
+                scope.onChange('all');
+                controller.setStatusFilter('All statuses');
+              }}
             />
           )
         )}
@@ -311,6 +341,7 @@ function ChatDockInboxPanelImpl({
             chrome={coarsePointer ? 'touch' : 'hover'}
             actionsInDetails={coarsePointer}
             collapsible={collapsible}
+            searching={controller.searching}
             {...controller.rowActions}
           />
         )}

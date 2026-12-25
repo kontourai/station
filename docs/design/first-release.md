@@ -25,7 +25,7 @@ Counts and quoted text under each area's "What is wrong today" were observed on 
 
 ### Getting around
 
-- A quiet sidebar: New chat, Home, Automations, Projects, Apps, then Customize and Settings.
+- A quiet sidebar: New chat, Home, Chats, Automations, Projects, Apps, then Customize and Settings.
 - **Customize** is a page with six items in three plain groups: Agents and Skills; Engines and Providers; Tools and Knowledge. A dot on its row shows when something inside needs you, and any item can be pinned to the sidebar.
 - The header's Station chip opens one **Station** page for devices with access, people and other Stations.
 - After [connecting to Station](../user/getting-started.md), the first visit starts on Home without a wizard, tour or "Finish setup" card.

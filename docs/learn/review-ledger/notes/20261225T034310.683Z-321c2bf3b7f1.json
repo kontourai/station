@@ -1,0 +1,205 @@
+{
+  "revision": "c05c8cfd32c18b1f44773e8ff9c8323b01fb5484",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the sections that name the destination registry, the sidebar and the inbox controller. The change moves two rows between existing modules and removes the sidebar's chat slots; module ownership and callers are as described.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/destination-registry.ts","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Read the changed sentence against ChatWorkspaceLists.tsx: it now draws only the chat palette, with the same controller, activation and close-on-success.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the changed paragraph against destination-registry.ts, ProjectSidebar.tsx, ProjectSidebarNav.tsx, open-dock-chats.ts and chat-placement.ts: the Chats entry always has a row, its page needs the preview, and without it the dock opens at its list.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx","src-ui/src/app-shell/__tests__/destination-registry.test.ts","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/decisions/first-release-ui.md","note":"Added Chats to the sidebar's order and that it lists no chats, as the owner decided on 2026-12-22. Checked against ProjectSidebar.tsx and the destination registry.","inputs":["docs/decisions/first-release-ui.md","docs/design/first-release.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Chat workspace section against ChatDockInboxPanel.tsx (scope and status filters), ProjectRowMenu.tsx (New chat in project) and ChatPalette.tsx (Ctrl+O). The composer itself is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Read the change in src-ui/src/App.tsx and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Read the change in docs/architecture/modules/orchestration.md and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/first-release-navigation.md","note":"Read the changed bullets against ProjectSidebar.tsx, ProjectSidebarNav.tsx and open-dock-chats.ts: order, count of chats that need the person, and what the row opens with the preview on and off.","inputs":["docs/design/first-release-navigation.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Read the changed sentences against ProjectSidebarRow.tsx: an open Project shows its views and channels, no chats.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Read the changed sidebar bullet against ProjectSidebar.tsx, and the two linked design pages' changes.","inputs":["docs/design/first-release.md","docs/design/first-release-navigation.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/motion.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Read the change in src-ui/src/app-shell/destination-registry.ts and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Read the changed sentence against ProjectSidebar.tsx and QuietSidebar.tsx: Chats and Automations stand above Projects, the footer is unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the changed passages against destination-registry.ts, open-dock-chats.ts and ProjectSidebarRow.tsx: where Chats stands and what it opens. Region placement itself is unchanged.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/app-shell/destination-registry.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Read the amended note and the quiet sidebar section against ProjectSidebar.tsx and ProjectSidebarRow.tsx: Home, Chats and Automations above Projects. Boards and pinned rows are unchanged apart from the place of their buttons under the mouse.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Read the change in src-ui/src/components/chat-dock/useInboxPanelController.ts and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/glossary.md","note":"Read the entries for the sidebar, Apps and the inbox headings: none says that the sidebar lists chats, and the default headings are unchanged.","inputs":["docs/glossary.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/guides/connections.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The new spec left-panel is in the product suite's Shell surface; no row of this page makes a claim about chats in the sidebar. The two changed specs keep what the page says they cover.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs","tests/mobile-chat-composer.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The registry's Chats entry no longer hides its row with the preview; the Chat workspace preview itself, its number and the rules on this page are unchanged.","inputs":["docs/guides/feature-previews.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/plugins.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the responsive action list: the ChatWorkspaceLists line now names the palette only. Touch targets of the panel's rows stay at 44 pixels (ProjectSidebarReorder.coarseGeometry.test.tsx).","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.css","src-ui/src/components/project-sidebar/ProjectSidebarBoards.css","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the change in tests/task-first-home.spec.ts and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/guides/testing.md","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them. Read the change in docs/ui/responsive-action-surfaces.txt and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Read the change in tests/mobile-chat-composer.spec.ts and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Read the change in src-ui/src/App.tsx and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them. Read the change in docs/ui/responsive-action-surfaces.txt and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them. Read the change in docs/ui/responsive-action-surfaces.txt and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/index.css"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Read the change in docs/design/first-release-navigation.md, docs/design/first-release-projects.md and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-navigation.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Read the change in tests/e2e-manifest.mjs and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the change in src-ui/src/app-shell/destination-registry.ts, tests/e2e-manifest.mjs and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/destination-registry.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/api.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only the generated content of the shipped topics changed; the page's description of how topics are generated and served holds.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"The sidebar lost its chats and gained the Chats row; what this page describes or records about it is unchanged.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The sidebar lost its chats and gained the Chats row; what this page describes or records about it is unchanged.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The sidebar lost its chats and gained the Chats row; what this page describes or records about it is unchanged. Read the change in src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx, src-ui/src/__tests__/ProjectSidebarReorder.coarseGeometry.test.tsx and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/__tests__/ProjectSidebarReorder.coarseGeometry.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Read the change in scripts/__tests__/e2e-manifest.test.ts, tests/e2e-manifest.mjs and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/user/concepts.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the changed passages against the built page at 1440 and 390 pixels with invented chats: the Chats row and its count, the filters on the Chats page, Ctrl+O, and a search that opens folded shelves (tests/left-panel.spec.ts).","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/InboxGroupList.tsx","src-ui/src/components/chat-dock/InboxScopeFilter.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/index.css","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"In ChatDock only the wiring of the chat list changed: a phone's request for the list and where the status filter is passed. What this page says about chats holds. The sidebar lost its chats and gained the Chats row; what this page describes or records about it is unchanged.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Read the Chat workspace row: 'open Chats from the sidebar' holds. QuietSidebar only lost its Automations part, which ProjectSidebarNav draws now.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"The sidebar lost its chats and gained the Chats row; what this page describes or records about it is unchanged.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read the change in src-ui/src/components/chat-dock/useInboxPanelController.ts and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["src-ui/AGENTS.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Read the change in tests/e2e-manifest.mjs and searched this page for what it says about the sidebar, chat lists, their search and filters: no statement is affected.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Three class names no component, app or built script uses were removed (chat-dock__project-filter, chat-dock__filter-pill, empty-state__cta); nothing this page shows or describes uses them.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}
