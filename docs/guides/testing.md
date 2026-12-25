@@ -2973,7 +2973,7 @@ reported separately from test failures.
 Use `npm run test:prepush:repeat` to measure 20 consecutive attempts. This tier
 is diagnostic and does not replace the final `npm run full:regression` receipt.
 
-### Host typecheck slots and incremental compiles
+### Host typecheck slots
 
 On Linux, `ci:fast`, the full `typecheck` aggregate and managed dependency
 installs refuse admission inside an unisolated live `station-<instance>.service`
@@ -2990,13 +2990,10 @@ package declaration builds. `typescript-api` is an alias for TypeScript 5.9.3,
 retained only for policy scanners and tests using its JavaScript AST API;
 TypeScript 7's package does not expose that API. Do not use the alias to compile
 Station. Package build/watch scripts retain their standalone `tsc` entry point, backed
-by TypeScript 7. Package builds do not enable incremental reuse; typecheck lanes
-keep their caches.
+by TypeScript 7.
 
 Every `typecheck:*` lane compiles through `scripts/tsc-slot.mjs`, which holds
-one of N host-wide slots for the life of the compiler and adds `--incremental`
-with a per-project build info file under the ignored
-`node_modules/.cache/station-tsbuildinfo/`. The slots are lock files in
+one of N host-wide slots for the life of the compiler. The slots are lock files in
 `/tmp/station-typecheck-slots-<uid>` on macOS and Linux (a fixed path independent
 of `$TMPDIR`, private to the user and refused if another user owns it) and in the
 per-user temp directory on Windows. A Linux `PrivateTmp` mount gives callers
@@ -3014,11 +3011,14 @@ the compiler to the runner and settles before releasing the slot; a killed
 holder's record is reclaimed from its dead pid.
 
 Overrides: `STATION_TYPECHECK_SLOTS` (count), `STATION_TYPECHECK_SLOT_WAIT_MS`
-(bounded wait, default 45 minutes, then the lane fails naming the holders),
-`STATION_TYPECHECK_SLOT_DIR` (set it identically for every caller), and
-`STATION_TYPECHECK_INCREMENTAL=0` for a cold compile. A warm run reports the
-same diagnostics as a cold one: TypeScript checks every input's content hash
-and replays stored errors for unchanged files.
+(bounded wait, default 45 minutes, then the lane fails naming the holders) and
+`STATION_TYPECHECK_SLOT_DIR` (set it identically for every caller).
+
+Every check starts from scratch, on every compiler. The runner used to keep
+`--incremental` build info per project, and a run with it could pass although a
+run without it reported an error in a file that had not changed itself. Do not
+add `--incremental` to a check whose result you rely on, and delete an old
+`node_modules/.cache/station-tsbuildinfo/` folder; nothing reads it any more.
 
 #### Choosing the compiler
 
@@ -3027,7 +3027,7 @@ and replays stored errors for unchanged files.
 | Name | Compiler | Notes |
 | --- | --- | --- |
 | `tsc` | TypeScript 7.0.2 | The reference compiler. |
-| `tsc-ts` | [tsc-ts](https://github.com/vercel-labs/tsc-ts), an experimental TypeScript 7.0.2 port | Same flags and incremental mode as `tsc`, with faster cold and edit-after-change checks. Diagnostics matched `tsc` on Station's projects but are not guaranteed to (for example, `--target es5` reports differently). |
+| `tsc-ts` | [tsc-ts](https://github.com/vercel-labs/tsc-ts), an experimental TypeScript 7.0.2 port | Same flags as `tsc`, with faster checks. Diagnostics matched `tsc` on Station's projects but are not guaranteed to (for example, `--target es5` reports differently). |
 | `bun` | Bun's checker | Cold project checks only; see below. |
 
 The `DEFAULT_COMPILERS` constant in that file sets the default: currently
@@ -3042,8 +3042,7 @@ node scripts/tsc-slot.mjs --compiler=tsc-ts -p src-ui/tsconfig.json --noEmit
 
 An explicit choice that cannot run fails. A default that cannot run here
 (tsc-ts has no build for the platform or is not installed, or Bun does not
-accept the arguments) quietly uses `tsc`. Each non-`tsc` compiler keeps its
-own build info file. If `tsc-ts` and `tsc` disagree, treat `tsc` as
+accept the arguments) quietly uses `tsc`. If `tsc-ts` and `tsc` disagree, treat `tsc` as
 authoritative and report the difference upstream. A test fails when the
 installed `tsc-ts` and `typescript` report different versions, so update them
 together. The port stays at `tsc-ts` 0.0.10 while the reference compiler is
