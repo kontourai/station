@@ -51,7 +51,7 @@ export function useStartStationChoice({
   const name =
     nameFor(selectedId) ??
     (environmentId ? 'the selected Station' : 'the Project default');
-  const label = `Runs on ${name}`;
+  const label = `Runs on ${name === 'This Station' ? 'this Station' : name}`;
   // An unlisted current choice stays changeable, so a Station this caller
   // lost access to can always be replaced by one it still has.
   const choosable =

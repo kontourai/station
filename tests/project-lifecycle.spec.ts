@@ -143,6 +143,13 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
+    // The rest of the health check: without it the Station counts as offline,
+    // and on a phone the header then gives the page's name up for that word.
+    if (path === '/api/system/identity') {
+      await route.fulfill(json({ bootId: 'project-lifecycle-fixture' }));
+      return;
+    }
+
     if (path === '/api/system/capabilities') {
       await route.fulfill(
         json({

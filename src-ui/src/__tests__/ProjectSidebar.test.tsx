@@ -880,7 +880,14 @@ describe('ProjectSidebar panel order (#2059)', () => {
     // The header is above the body and is its own control, so it anchors the
     // order rather than joining the row list.
     expect(screen.getByRole('button', { name: 'Station home' })).toBeTruthy();
-    expect(panelRowLabels()).toEqual(['Home', 'Station', 'Ferry']);
+    // The last two are the footer's, here before the rest of it loads.
+    expect(panelRowLabels()).toEqual([
+      'Home',
+      'Station',
+      'Ferry',
+      'Customize',
+      'Settings',
+    ]);
   });
 
   test('keeps individual customization destinations out of the panel', () => {
@@ -898,7 +905,6 @@ describe('ProjectSidebar panel order (#2059)', () => {
       'Plugins',
       'Developer',
       'Notifications',
-      'Settings',
       'System',
     ]) {
       expect(
@@ -1286,7 +1292,7 @@ test('retiring a Project Delete dialog at a closed drawer returns focus to Toggl
     fireEvent.click(screen.getByRole('button', { name: 'Demo actions' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Delete Project',
+      name: 'Delete “Demo”?',
     });
     expect(document.activeElement).toBe(
       within(dialog).getByRole('button', { name: 'Cancel' }),

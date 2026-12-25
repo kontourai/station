@@ -1,0 +1,35 @@
+{
+  "revision": "33cd49cfb3181160255f65a268bd8838c43f53a5",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page cites the guide for promotion lanes and verification selection, so nothing here changes.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page links to its Gallery, transfer, heavy-check, host-pressure and what-counts sections, so nothing here changes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page cites it for the verification schedule and the fixture commands, so nothing here changes.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page cites it for what runs and when, so nothing here changes.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page cites it for test effectiveness, so nothing here changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page links to its test-effectiveness, combined-preview and Gallery measurement sections, so nothing here changes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Compared the testing guide's edit with every reference this page makes to it. The edit says a page whose own code failed to download is retried like any other part. This page cites it for general guidance and fixture fidelity, so nothing here changes.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the lazy-surface section against LazyBoundary.tsx, route-lazy.ts and RouteViewBoundary.tsx. Added that a page's own failed download is retried the same way and that Station does not reload the app for it. The Gallery still finds the page failure by its catalog title.","inputs":["docs/guides/testing.md","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Connections row with connect-reconnect-banner.spec.ts. Two cases were added: closing a failed header menu, and a page that opens once the connection returns. Both fall under 'connection repair' and 'phone-sized dialogs'.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The command still runs connect-reconnect-banner.spec.ts under the same name and suite. Two cases were added and none was renamed or removed. The testing guide's edit does not touch the qualification steps.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Help controller paragraph against HeaderActions.tsx. The new Close button belongs to the Inbox, Station and overflow failure panel. Help keeps its own surface and Retry.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the Station menu passages against HeaderActions.tsx. Only the panel shown when a header menu's code cannot download gained a Close button, which the guide does not describe.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"This is a dated record of the Stations manager at fixed revisions. A Close button on a failed header menu does not alter those observations.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Read the entry for the route error boundary against RouteViewBoundary.tsx. Troubleshoot still stands beside Retry for a view failure and in More actions for an authority failure. A failed download has its own Retry and Reload Station and still offers no Troubleshoot.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/app-shell/RouteViewBoundary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the page with AppViewContent.tsx. The route views load through routeLazy instead of React.lazy. No module moved and no boundary between modules changed.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/AppViewContent.tsx"]}
+  ]
+}
