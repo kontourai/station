@@ -2363,7 +2363,9 @@ deliberately choose the folder.
 
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
-fragments are refused. An absolute local mirror path is also supported.
+fragments are refused. An absolute local mirror path is also supported, except
+for a repository added to an existing Project: the Project names it by an
+address other Stations can reach, so a path is refused before it is copied.
 If Station refuses the source or the clone fails, the form stays open beside
 the URL with **Try again**, **Use a folder instead** (only where a folder can be
 chosen) and **Details** (the operation id and the server's record), and the

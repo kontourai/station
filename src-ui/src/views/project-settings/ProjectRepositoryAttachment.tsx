@@ -148,6 +148,7 @@ export function ProjectRepositoryAttachment({
       ) : (
         <NewProjectRepositorySource
           expanded
+          remoteOnly
           onBusyChange={setBusy}
           onUseCheckout={(path, _name, acquisitionId) => {
             if (!identity.data || attach.isPending) return;

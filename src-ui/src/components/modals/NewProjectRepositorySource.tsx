@@ -1,5 +1,6 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { RepositoryAcquisition } from '@kontourai/station-contracts/project';
+import { isLocalCloneSource } from '@kontourai/station-contracts/project-identity';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
@@ -9,8 +10,20 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
 
+/** The address without its scheme and user, as Station compares it. */
+const isOnThisStation = (address: string) =>
+  isLocalCloneSource(
+    address.trim().replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?/i, ''),
+  );
+
 interface Props {
   expanded?: boolean;
+  /**
+   * The repository becomes part of the Project, which names it by an address
+   * that works on other Stations too. A path is refused before anything is
+   * copied.
+   */
+  remoteOnly?: boolean;
   onUseCheckout: (path: string, name: string, acquisitionId: string) => void;
   onBusyChange: (busy: boolean) => void;
 }
@@ -35,6 +48,7 @@ function RepositorySourceControls({
   onBusyChange,
   stationName,
   expanded,
+  remoteOnly,
 }: Props & {
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   stationName: string;
@@ -100,6 +114,12 @@ function RepositorySourceControls({
   }, [sourceFailure, requestId]);
 
   function begin() {
+    if (remoteOnly && isOnThisStation(sourceUrl)) {
+      setSourceFailure(
+        `That address only works on ${stationName}. Use one others can reach too, such as https://github.com/owner/repository.git.`,
+      );
+      return;
+    }
     beginAcquisition({ sourceUrl, sourceRef, subdirectory });
   }
   const controls = (
@@ -171,8 +191,8 @@ function RepositorySourceControls({
             />
           </div>
           <p className="editor-hint">
-            Use an HTTPS or SSH address without a password in it. A path to a
-            copy on {stationName} works too.
+            Use an HTTPS or SSH address without a password in it.
+            {!remoteOnly && ` A path to a copy on ${stationName} works too.`}
           </p>
           <Button
             type="button"

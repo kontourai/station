@@ -60,7 +60,7 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount(onUseCheckout = vi.fn()) {
+function mount(onUseCheckout = vi.fn(), remoteOnly = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -69,6 +69,7 @@ function mount(onUseCheckout = vi.fn()) {
   const view = render(
     <QueryClientProvider client={client}>
       <NewProjectRepositorySource
+        remoteOnly={remoteOnly}
         onUseCheckout={onUseCheckout}
         onBusyChange={onBusyChange}
       />
@@ -86,6 +87,39 @@ function enterSource() {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
 }
+
+test.each([
+  '/Users/alice/dev/research',
+  '~/dev/research',
+  'file:///Users/alice/dev/research',
+  'http://localhost:4000/research.git',
+])(
+  'a Project repository needs an address others can reach: %s is refused before anything is copied',
+  async (path) => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ success: true, data: [] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    mount(vi.fn(), true);
+    expect(screen.queryByText(/A path to a copy/)).toBeNull();
+    const address = screen.getByLabelText('Address of the repository');
+    fireEvent.change(address, { target: { value: path } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "That address only works on Kontour Station. Use one others can reach too, such as https://github.com/owner/repository.git.",
+    );
+    expect(address.getAttribute('aria-invalid')).toBe('true');
+    const sent = fetchMock.mock.calls as unknown as Array<
+      [unknown, RequestInit?]
+    >;
+    expect(sent.filter(([, init]) => init?.method === 'POST')).toEqual([]);
+    // Correcting it takes the refusal away.
+    fireEvent.change(address, {
+      target: { value: 'git@github.com:org/research.git' },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  },
+);
 
 test('missing provider CLI offers setup and can retry in the same picker', async () => {
   const fetch = vi.fn(async (url: string) => {
@@ -342,9 +376,7 @@ test('a refused source keeps the form with the reason beside the URL and never r
   expect(field.getAttribute('aria-invalid')).toBe('true');
   expect(field.getAttribute('aria-describedby')).toBe(alert.id);
   expect(screen.queryByText(/Operation:/)).toBeNull();
-  expect(
-    screen.queryByRole('button', { name: 'See how it went' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'See how it went' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Add repository' })).toBeTruthy();
   // Nothing was recorded, so nothing is retained to reopen or poll.
   await new Promise((resolve) => setTimeout(resolve, 50));
