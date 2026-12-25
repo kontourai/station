@@ -417,13 +417,6 @@ describe('RegionToolbarControls', () => {
    * region"), says whether it is on (`aria-pressed`), and says what it holds
    * (the tooltip) — the three things the five rectangles lacked.
    */
-  test('a page that mounts no panels shows no toggle, and keeps the chord', () => {
-    render(<RegionToolbarControls panelsMounted={false} />);
-
-    expect(toggleStates()).toEqual([]);
-    expect(harness.shortcuts.has('dock.toggle')).toBe(true);
-  });
-
   test('a fine pointer renders one toggle per dock region, pressed where the region is visible', () => {
     render(<RegionToolbarControls />);
 

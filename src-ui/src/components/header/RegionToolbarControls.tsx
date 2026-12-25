@@ -7,7 +7,7 @@ import {
 } from 'react';
 import {
   requestCenterChatPage,
-  useLayoutChatPlacement,
+  usePageOwnsChat,
 } from '../../app-shell/chat-placement';
 import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -346,11 +346,7 @@ function RegionToggleButton({
   );
 }
 
-function ConnectedRegionToolbarControls({
-  panelsMounted,
-}: {
-  panelsMounted: boolean;
-}) {
+function ConnectedRegionToolbarControls() {
   const {
     bottomOnly,
     commandsInOverflowMenu,
@@ -408,7 +404,7 @@ function ConnectedRegionToolbarControls({
   // toggle: the dock does not hold Chat on this route (`RegionShells`
   // suspends it). It goes to the centre's Chat page and focuses its composer
   // instead, and leaves every region as it was.
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = usePageOwnsChat();
   const shortcuts = surfaceList.flatMap((surface) =>
     surface.shortcut ? (
       <RegionShortcut
@@ -493,7 +489,7 @@ function ConnectedRegionToolbarControls({
     <fieldset className="app-toolbar__regions">
       <legend>Regions</legend>
       {shortcuts}
-      {(panelsMounted ? regionToggles : []).map((toggle) => (
+      {regionToggles.map((toggle) => (
         <RegionToggleButton
           key={toggle.region}
           toggle={toggle}
@@ -548,15 +544,7 @@ function ConnectedRegionToolbarControls({
   );
 }
 
-export function RegionToolbarControls({
-  panelsMounted = true,
-}: {
-  /**
-   * False on a page that mounts no panels: a toggle there would change the
-   * saved arrangement and show nothing. The chords stay registered.
-   */
-  panelsMounted?: boolean;
-} = {}) {
+export function RegionToolbarControls() {
   const model = useRegionModelOptional();
   if (!model) return null;
   // The toggles report what the region shells render: with Chat suspended
@@ -564,7 +552,7 @@ export function RegionToolbarControls({
   // empty, not "open: Chat"; a source-hidden preview is not "open" either.
   return (
     <ShellSurfaceSuspension>
-      <ConnectedRegionToolbarControls panelsMounted={panelsMounted} />
+      <ConnectedRegionToolbarControls />
     </ShellSurfaceSuspension>
   );
 }

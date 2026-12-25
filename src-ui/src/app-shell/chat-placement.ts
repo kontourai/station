@@ -19,6 +19,14 @@ export function useLayoutChatPlacement(): LayoutChatPlacement {
 }
 
 /**
+ * Whether the page shows Chat itself, in its middle or as the whole page. The
+ * panels then hold every other tab.
+ */
+export function usePageOwnsChat(): boolean {
+  return useLayoutChatPlacement() !== 'none';
+}
+
+/**
  * What the Coding layout's centre suspends while it owns Chat. One constant
  * so the suspension's identity — a memo input of every reader below it — is
  * stable wherever it is applied (the region shells and the toolbar).

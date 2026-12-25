@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { usePageOwnsChat } from '../../app-shell/chat-placement';
 import { useRegionModel } from '../../contexts/RegionModelContext';
 import {
   availablePlacements,
@@ -198,6 +199,8 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
   const available = availablePlacements(useDockSlotDevice());
   const isMobile = useIsMobile();
   const bottomOnly = available.length === 1;
+  // Where the page shows Chat, the panels hold none to show or hide.
+  const pageOwnsChat = usePageOwnsChat();
 
   const toggleSurface = useCallback(
     (surface: RegisteredSurface) => model.toggleSurface(surface.id),
@@ -251,6 +254,7 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
         const surface = resolveRegionSurface(paneId);
         if (!surface) continue;
         placed.add(paneId);
+        if (paneId === 'chat' && pageOwnsChat) continue;
         // Shown only when this IS the folded region's selected pane — the
         // one visible dock a coarse device has — not merely when its region
         // is marked visible, nor when the region shows another pane's tab.
@@ -271,6 +275,7 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
     }
     for (const surface of surfaceList) {
       if (placed.has(surface.id)) continue;
+      if (surface.id === 'chat' && pageOwnsChat) continue;
       // A surface occupying `main` is not a dock toggle: "Show" would reveal
       // it where it already is (nothing happens) and "Hide" has no meaning
       // for the always-visible primary area. Its row names what the toggle

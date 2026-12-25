@@ -22,7 +22,7 @@ import {
   resolveRegionSurface,
 } from '../regions/region-model';
 import { loadBuiltinChat } from './builtinViewLoaders';
-import { useLayoutChatPlacement } from './chat-placement';
+import { usePageOwnsChat } from './chat-placement';
 import { ShellSurfaceSuspension } from './ShellSurfaceSuspension';
 
 interface AmbientChatPaneProps {
@@ -205,7 +205,7 @@ export function RegionShells() {
   // same frame that mounts the centre's Chat drops the dock's. Previews a
   // source change hid are suspended by the same owner
   // (`ShellSurfaceSuspension`).
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = usePageOwnsChat();
   return (
     <ShellSurfaceSuspension>
       <RegionShellHosts centerOwnsChat={centerOwnsChat} />

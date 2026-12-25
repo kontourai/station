@@ -19,6 +19,7 @@ import { CodingTerminalPanel } from './CodingTerminalPanel';
 import { useProjectShellRequest } from './terminalShellRequest';
 import './CodingLayout.css';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { releaseTerminalProject } from '../../workspace-panes/page-chat';
 import { NewTerminalModal } from './NewTerminalModal';
 import { useTerminalSessionStore } from './terminalSessionStore';
 import type { TerminalTab } from './types';
@@ -588,6 +589,7 @@ export function CodingTerminalPane({
     if (remaining.length === 0) {
       setActiveTabId('');
       writeClosedLastTerminal(projectSlug, true);
+      releaseTerminalProject(projectSlug);
     } else if (tab.id === shownTabId) {
       setActiveTabId(remaining[Math.max(0, index - 1)]!.id);
     }

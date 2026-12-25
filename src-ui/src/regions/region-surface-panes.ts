@@ -150,6 +150,16 @@ export interface RegionPaneContext {
    * host claimed to have derived (#2049).
    */
   projectSlug: string | null;
+  /** A tab that stays in its own Project while the rest follow the chat. */
+  held?: ReadonlyMap<string, { projectId: string; projectSlug: string }>;
+}
+
+/** The Project one tab binds. */
+export function tabContext(
+  context: RegionPaneContext,
+  surfaceId: string,
+): RegionPaneContext {
+  return context.held?.get(surfaceId) ?? context;
 }
 
 export interface RegionSurfacePane {

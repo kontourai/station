@@ -1,6 +1,9 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
-import { requestCenterChatPage } from '../../app-shell/chat-placement';
+import {
+  requestCenterChatPage,
+  useLayoutChatPlacement,
+} from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import {
@@ -23,6 +26,7 @@ import {
   describeFailedAction,
   describeStationFailure,
 } from '../../utils/stationFailure';
+import { setPageChat } from '../../workspace-panes/page-chat';
 import { panelTabMark } from '../../workspace-panes/RegionChromeSlots';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
@@ -4603,6 +4607,54 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !showNewChatModal &&
     !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
+  // Where this chat is the page, the panels beside it work for it.
+  const isPageChat =
+    useLayoutChatPlacement() === 'viewport'
+      ? isFullscreenPlacement
+      : inChatsRoute;
+  const pageChatId =
+    !isPageChat || showNewChatModal
+      ? null
+      : (importedSessionId ??
+        requestedChat ??
+        activeSession?.conversationId ??
+        activeSession?.id ??
+        null);
+  const pageChatPending = coveringStaleChat && !importedSessionId;
+  const pageChatProject = importedSessionId
+    ? importedSession?.projectSlug
+    : (activeSession?.projectSlug ?? scopedProjectSlug);
+  const pageChatRemote = Boolean(
+    taskStation ||
+      activeSession?.stationBinding ||
+      activeSession?.stationBindingInvalid,
+  );
+  useLayoutEffect(() => {
+    if (!isPageChat) return;
+    setPageChat(
+      pageChatId === null
+        ? null
+        : {
+            id: pageChatId,
+            projectSlug:
+              pageChatPending || pageChatRemote
+                ? null
+                : (pageChatProject ?? null),
+            ...(pageChatPending ? { pending: true } : {}),
+            ...(pageChatRemote && !pageChatPending ? { remote: true } : {}),
+          },
+    );
+  }, [
+    isPageChat,
+    pageChatId,
+    pageChatPending,
+    pageChatProject,
+    pageChatRemote,
+  ]);
+  useLayoutEffect(
+    () => (isPageChat ? () => setPageChat(null) : undefined),
+    [isPageChat],
+  );
   // What the pane holds, for the bar's New chat, size control and menu
   // (`dockChromeActions`). The phone's Chats list is the bar's own to know.
   const dockShowing = showNewChatModal

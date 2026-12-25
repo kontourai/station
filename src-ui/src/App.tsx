@@ -239,6 +239,14 @@ function App({
     ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
     enabled: chatWorkspaceEnabled,
   };
+  // A page folds its own columns by the room the side panels leave it.
+  const pageWorkspace = useMemo(
+    () => ({
+      ...chatWorkspace,
+      workspaceWidth: chatWorkspace.pageWidth ?? chatWorkspace.workspaceWidth,
+    }),
+    [chatWorkspace],
+  );
   const {
     available: availableDockSlotPlacements,
     effective: effectiveDockSlotPlacement,
@@ -577,13 +585,18 @@ function App({
   // not lost; the answer that mounts a layout's own Chat removes it in the same
   // commit. A phone folds its dock with the page and waits as before.
   const dockHeldChat = useRef(false);
+  // Every page has its panels. Where the page shows Chat itself (Chats, Usage,
+  // a Chat layout) they hold everything but Chat. A device with one panel at a
+  // time keeps those pages to themselves, as before.
+  const pageOwnsChat =
+    displayCurrentView.type === 'chats' || isChatWorkspaceLayout;
   const showAmbientChatDock =
     !isPanePopOut &&
-    displayCurrentView.type !== 'chats' &&
     (displayCurrentView.type !== 'layout' ||
-      (selectedLayoutUnknown
-        ? dockHeldChat.current && !isMobileViewport
-        : !isChatWorkspaceLayout));
+      !selectedLayoutUnknown ||
+      (dockHeldChat.current && !isMobileViewport)) &&
+    (!pageOwnsChat ||
+      (chatWorkspace.enabled && availableDockSlotPlacements.length > 1));
   useEffect(() => {
     dockHeldChat.current =
       showAmbientChatDock && layoutChatPlacement === 'none';
@@ -862,10 +875,6 @@ function App({
                       currentView={displayCurrentView}
                       onNavigate={navigateToView}
                       showNavigationHistory={showNavigationHistory}
-                      panelsMounted={
-                        displayCurrentView.type !== 'chats' &&
-                        !isChatWorkspaceLayout
-                      }
                     />
                   )}
                   <ConnectionBannerSource />
@@ -929,7 +938,11 @@ function App({
                           renderHome={renderHomeRoute}
                         />
                       ) : (
-                        routedView
+                        <ChatWorkspacePreviewContext.Provider
+                          value={pageWorkspace}
+                        >
+                          {routedView}
+                        </ChatWorkspacePreviewContext.Provider>
                       )}
                     </div>
                   </main>

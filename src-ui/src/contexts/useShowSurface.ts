@@ -43,7 +43,10 @@ export function useShowSurface(): (
 ) => void {
   const { canRenderRegionSurfaces, showSurface, deliverSurfaceIntent } =
     useRegionModel();
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const placement = useLayoutChatPlacement();
+  const centerOwnsChat = placement === 'center';
+  // A Chat layout is one chat, full page: a chat shown over it leaves for `/`.
+  const viewportOwnsChat = placement === 'viewport';
   return useCallback(
     (
       surfaceId: string,
@@ -62,7 +65,10 @@ export function useShowSurface(): (
         if (intent) deliverSurfaceIntent(surfaceId, intent);
         return;
       }
-      if (canRenderRegionSurfaces) {
+      if (
+        canRenderRegionSurfaces &&
+        !(surfaceId === 'chat' && viewportOwnsChat)
+      ) {
         showSurface(surfaceId, intent, options);
         return;
       }
@@ -83,6 +89,7 @@ export function useShowSurface(): (
       centerOwnsChat,
       deliverSurfaceIntent,
       showSurface,
+      viewportOwnsChat,
     ],
   );
 }

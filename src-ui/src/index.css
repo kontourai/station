@@ -1632,6 +1632,8 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   z-index: auto;
   height: 100%;
   min-height: 0;
+  /* The bar over it draws the divider between them. */
+  border-top: 0;
   box-shadow: none;
 }
 

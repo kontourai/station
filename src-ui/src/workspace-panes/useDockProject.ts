@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { useProject } from '../contexts/ProjectsContext';
 import { useActiveProject } from '../hooks/useActiveProject';
+import { useChosenProject, usePageChat } from './page-chat';
 
 /**
  * The project a dock region binds its panes to (#2047 D3/D5): the dock's own
@@ -59,10 +60,17 @@ export function useDockProject(): {
 } {
   const { chatDockProjectSlug } = useDeviceSettings();
   const { projectSlug: activeProjectSlug } = useActiveProject();
-  const boundSlug = chatDockProjectSlug ?? activeProjectSlug ?? '';
+  // Beside a chat that is the page, the tools are that chat's.
+  const chat = usePageChat();
+  const chosen = useChosenProject(chat?.id);
+  const chatSlug = chat?.remote ? null : (chat?.projectSlug ?? chosen);
+  const boundSlug = chat
+    ? (chatSlug ?? '')
+    : (chatDockProjectSlug ?? activeProjectSlug ?? '');
   const { project: boundProject, isLoading: boundPending } =
     useProject(boundSlug);
   const staleBinding =
+    !chat &&
     !boundPending &&
     !boundProject &&
     activeProjectSlug !== null &&
@@ -71,7 +79,8 @@ export function useDockProject(): {
     staleBinding ? activeProjectSlug : '',
   );
   const project = boundProject ?? (staleBinding ? fallbackProject : undefined);
-  const pending = boundPending || (staleBinding && fallbackPending);
+  const pending =
+    Boolean(chat?.pending) || boundPending || (staleBinding && fallbackPending);
   const id = project?.id ?? null;
   const resolvedSlug = project?.slug ?? null;
   return useMemo(
