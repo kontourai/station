@@ -292,7 +292,9 @@ test('it asks nothing while the page is hidden, and less often while the Station
   await pass(120_000);
   expect(opened).toHaveLength(1);
   hidden.mockRestore();
-  await pass(10_000);
+  // Whoever comes back doesn't wait for the next turn of the clock.
+  document.dispatchEvent(new Event('visibilitychange'));
+  await pass(0);
   expect(opened).toHaveLength(2);
   const away = () => {
     const stream = streamOf('build-session');

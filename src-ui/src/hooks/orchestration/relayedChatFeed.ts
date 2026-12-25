@@ -103,6 +103,7 @@ export function openRelayedChatFeed(
     clearTimeout(timer);
     stopViews();
     stopChats();
+    globalThis.document?.removeEventListener('visibilitychange', seen);
     for (const chat of kept.values()) chat.connection.close();
     kept.clear();
     if (error === undefined) finish();
@@ -290,6 +291,11 @@ export function openRelayedChatFeed(
     })();
   };
 
+  /** Whoever comes back to the page sees at once what has finished. */
+  const seen = () => {
+    if (globalThis.document?.hidden === false) look();
+  };
+  globalThis.document?.addEventListener('visibilitychange', seen);
   const stopViews = onRelayedChatViews(sync);
   const stopChats = activeChatsStore.subscribe(sync);
   const each = (act: (connection: FetchSseConnection) => void) => {
