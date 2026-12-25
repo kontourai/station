@@ -1,9 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
 import {
   messageSearchExcerpt,
@@ -15,18 +14,16 @@ const AT = '2026-12-01T10:00:00.000Z';
 const FIRST = 'I worked out the climb from the map.';
 const LAST = 'Distances are rounded to one decimal place.';
 
-let dir: string;
+const makeTempDir = trackTempDirs();
 let path: string;
 let store: EventStore;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'station-whole-replies-'));
-  path = join(dir, 'events.sqlite');
+  path = join(makeTempDir('station-whole-replies-'), 'events.sqlite');
   store = new EventStore(path);
 });
 afterEach(() => {
   store.close();
-  rmSync(dir, { recursive: true, force: true });
 });
 
 type Provider = CanonicalRuntimeEvent['provider'];
