@@ -12,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
   PAIRING_SCOPE_ORCHESTRATION_READ,
   pairingScopeIncludes,
@@ -729,6 +729,18 @@ describe('a session no project claims is followed under No project (#3386)', () 
       // The control: the same chat in a Project that says nothing.
       expect(await copied([copies('quiet', session.cwd)])).toBe(true);
       expect(summarize().projectSlug).toBe('quiet');
+    });
+
+    test('it holds for a folder the Project stores with ~', async () => {
+      vi.stubEnv('HOME', dirname(session.cwd));
+      try {
+        const stored = `~/${basename(session.cwd)}`;
+        expect(await copied([keepsOut('quiet', stored)])).toBe(false);
+        expect(await copied([copies('quiet', stored)])).toBe(true);
+        expect(summarize().projectSlug).toBe('quiet');
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     test('it holds for a worktree outside the Project folder', async () => {
