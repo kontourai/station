@@ -1,0 +1,29 @@
+{
+  "revision": "26a4a089d4a8e36debd58c9c320cd3b2382a3f5e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock: the chat details card names a plugin layout by its own name, as the composer menu does, and neither offers Open in Chats without the chat's id (the card then offers the project). Pages describing the entry already say a plugin layout keeps its own Open in entry; the others make no claim about it.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
