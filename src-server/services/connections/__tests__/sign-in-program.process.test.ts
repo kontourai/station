@@ -80,7 +80,7 @@ test('asks for the sign-in through the program that was found', async () => {
 
 test("starts Claude Code's sign-in through the program that was found", async () => {
   const logins = new BrowserCodeLoginManager();
-  await logins.start(temp('station-profile-'));
+  await logins.start(temp('station-profile-'), () => true);
   await vi.waitFor(() =>
     expect(calls()).toContain('claude auth login --claudeai'),
   );
