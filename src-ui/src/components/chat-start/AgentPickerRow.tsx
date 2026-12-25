@@ -20,6 +20,7 @@ import { engineChipLabel } from '../badges/EngineChip';
 import { normalizedDisplayLabel } from '../chat/message-bubble/MessageAttribution';
 import { AgentIcon } from '../icons/AgentIcon';
 import { resolveNewChatAgentUnavailability } from '../modals/new-chat-modal-utils';
+import { Tag } from '../Tag';
 import { contextGlyph } from './ContextPickerOptions';
 import './AgentPickerRow.css';
 
@@ -171,7 +172,7 @@ function AgentPickerRow({
           {/* What runs it, as the quiet engine pill, right after the name. */}
           {engineLabel && (
             <span className="new-chat-modal__agent-engine" title={engineLabel}>
-              <span className="engine-chip__pill">{engineLabel}</span>
+              <Tag className="engine-chip__pill">{engineLabel}</Tag>
             </span>
           )}
           {/* A state only when nothing else on the row says it. "Ready" is

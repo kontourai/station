@@ -35,6 +35,7 @@
 .new-chat-modal__agent-engine > .engine-chip__pill {
   display: block;
   overflow: hidden;
+  line-height: 18px;
   text-overflow: ellipsis;
 }
 /* The default for new chats: an outlined tag on the purpose line under the
