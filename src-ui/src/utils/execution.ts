@@ -13,6 +13,7 @@ import {
 import {
   type AgentConnectionView,
   type ConnectionConfig,
+  connectionMayTryAgain,
   EXECUTION_MODE,
   type ExecutionMode,
   type ModelOption,
@@ -903,7 +904,7 @@ export function isAgentConnectionSelectable(
     connection.kind === 'agent' &&
     connection.enabled &&
     connection.capabilities.includes('agent-runtime') &&
-    connection.status === 'ready'
+    (connection.status === 'ready' || connectionMayTryAgain(connection))
   );
 }
 

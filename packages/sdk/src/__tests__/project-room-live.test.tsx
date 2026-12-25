@@ -95,6 +95,8 @@ let holdOnlyAfter: number | undefined;
 /** What every room read and connection answers: a clear no, or an outage. */
 let roomAnswer: 200 | 401 | 403 | 503;
 let refusals: number;
+/** A browser approved for reading only cannot say it is here. */
+let presenceRefused: boolean;
 /** Connections still to be refused while the room itself stays readable. */
 let streamRefusals: number;
 
@@ -118,6 +120,7 @@ beforeEach(async () => {
   holdOnlyAfter = undefined;
   roomAnswer = 200;
   refusals = 0;
+  presenceRefused = false;
   streamRefusals = 0;
   server = createServer(async (request, response) => {
     const url = new URL(request.url!, apiBase);
@@ -149,6 +152,11 @@ beforeEach(async () => {
     }
     if (url.pathname.endsWith('/presence')) {
       for await (const _ of request);
+      if (presenceRefused) {
+        response.writeHead(403, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ error: { code: 'insufficient_scope' } }));
+        return;
+      }
       ok([]);
       return;
     }
@@ -856,5 +864,27 @@ test('a refused reconnection is tried once more when the room turns out to be re
   await new Promise((resolve) => setTimeout(resolve, 1_500));
   expect(refusals).toBe(2);
   expect(hook.result.current.stopped).toBe(false);
+  hook.unmount();
+}, 20_000);
+
+test('a browser that may only read still opens the room, and loses it only when reading is refused', async () => {
+  seed(3);
+  presenceRefused = true;
+  const hook = await openRoom();
+  // real-time: a negative assertion, past the refused presence.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(hook.result.current.stopped).toBe(false);
+  await waitFor(() => expect(seqs(hook)).toEqual([1, 2, 3]));
+  append('Still arriving');
+  push('append', {
+    key: roomId,
+    message: store.history(scope, 3, 1).messages[0]!,
+  });
+  await waitFor(() => expect(seqs(hook)).toEqual([1, 2, 3, 4]));
+  roomAnswer = 403;
+  connections[connections.length - 1]!.response.end();
+  await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
+    timeout: 5_000,
+  });
   hook.unmount();
 }, 20_000);

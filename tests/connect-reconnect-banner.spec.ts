@@ -1934,7 +1934,7 @@ test.describe('compatibility-aware reconnect', () => {
               }),
             );
             await page.route(
-              '**/api/connections/agent/codex/accounts?fields=sign-in',
+              '**/api/connections/agent/codex/accounts?fields=sign-in&expired',
               (route) =>
                 route.request().method() === 'GET'
                   ? route.fulfill({

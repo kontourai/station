@@ -4284,7 +4284,8 @@
     },
     "src-ui/src/workspace-panes/TaskRoomEditorPane.tsx": {
       "literal-alert:p": 2,
-      "loose-message:p": 1
+      "loose-message:p": 1,
+      "inserted-notice:WarningNote": 2
     },
     "src-ui/src/workspace-panes/TaskTeamInvitation.tsx": {
       "loose-message:p": 3

@@ -766,6 +766,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'walks examples/; its examples/** edge selects it',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':
     TEMP_VIA_FIXTURE,
+  // Its one readdir lists the request files beside f.workFile, which
+  // fixture() puts into its own makeTempDir root.
+  'src-server/services/projects/__tests__/task-room-conversation-module.test.ts':
+    TEMP_VIA_FIXTURE,
   // The sole ls-files call is f.git(...): fixture() passes a tracked temp
   // directory to codingDiffFixture, whose git closure fixes cwd to that root.
   // Its index reads and filesystem race controls also use only owned temp roots.

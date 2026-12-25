@@ -566,7 +566,7 @@ export function useAgentsViewModel({
     dirty,
     undefined,
     (destination) =>
-      destination.type === 'agent-edit' &&
+      destination?.type === 'agent-edit' &&
       destination.slug === selectedSlug &&
       (authority?.isCurrent() ?? true),
   );
