@@ -210,6 +210,12 @@ interface ProjectTaskRoomRuntimeDeps {
     'readTaskView'
   > &
     Partial<Pick<TaskGraphService, 'transferRoom' | 'taskStamp'>>;
+  /** See `EventStore.projectTaskRoomMark`; without one every look is a full one. */
+  readonly roomMark?: (scope: {
+    projectId: string;
+    taskId: string;
+    documentId: string;
+  }) => string | undefined;
   readonly projectForId: (
     projectId: string,
   ) => { readonly id: string; readonly slug: string } | undefined;
@@ -339,7 +345,12 @@ interface RoomSubscriber {
   ready: boolean;
   pending: unknown[];
   /** What this page has: only a difference is worth sending again. */
-  readonly seen: { document?: string; history?: string; task?: string };
+  readonly seen: {
+    document?: string;
+    history?: string;
+    task?: string;
+    mark?: string;
+  };
 }
 interface LiveRoomEntry {
   readonly generation: string;
@@ -5019,8 +5030,9 @@ export class ProjectTaskRoomRuntime {
 
   /**
    * The watch wakes up for every write to the database, also one of an agent
-   * in an unrelated chat. So look at the open Tasks one round at a time, and
-   * send a page only what is new to it.
+   * in an unrelated chat. So look at the open Tasks one round at a time, begin
+   * with a mark that costs next to nothing, and send a page only what is new
+   * to it. Lost access ends a page at its own cadence, not here.
    */
   async #publishWorkingChanges() {
     if (this.#publishingWorking) {
@@ -5046,6 +5058,16 @@ export class ProjectTaskRoomRuntime {
         taskId: taskId!,
         documentId: documentId!,
       };
+      // Read before what it stands for, so a change in between is seen next time.
+      const mark = this.#deps.roomMark?.(scope);
+      const task = this.#taskStamp(scope.taskId);
+      if (
+        mark !== undefined &&
+        [...subscribers].every(
+          ({ seen }) => seen.mark === mark && seen.task === task,
+        )
+      )
+        continue;
       const projection = await this.#deps.working.read({ scope });
       const document = JSON.stringify(projection);
       for (const subscriber of [...subscribers]) {
@@ -5064,6 +5086,7 @@ export class ProjectTaskRoomRuntime {
       // history append even when its document projection is unchanged. Replay
       // the bounded history through the normal authority seam in that case.
       await this.#publishHistory(scope, true);
+      for (const { seen } of subscribers) seen.mark = mark;
       if (!subscribers.size) this.#subscribers.delete(key);
     }
     if (!this.#subscribers.size) {

@@ -448,6 +448,7 @@ import {
   type ProjectTaskRoomHistory,
   type ProjectTaskRoomLinkAuthority,
   type ProjectTaskRoomWriteAdmissionPort,
+  projectTaskRoomChannelId,
 } from './project-task-room-history.js';
 import {
   bindRoomWithContentionRetry,
@@ -4427,6 +4428,39 @@ export class EventStore extends SessionListingReader {
   }
 
   /** Immutable server-owned scope for provider admission; never inferred from metadata. */
+  /**
+   * Differs whenever the messages or the brief of a Task's room do, for the
+   * price of two rows. `undefined`: there is no room on this Station yet.
+   */
+  projectTaskRoomMark(scope: {
+    projectId: string;
+    taskId: string;
+    documentId: string;
+  }): string | undefined {
+    try {
+      return JSON.stringify(
+        this.db
+          .prepare(
+            `SELECT
+              (SELECT head_seq || ' ' || head_envelope_digest
+                 FROM project_task_room_heads WHERE channel_id = ?) AS messages,
+              (SELECT revision || ' ' || updated_at
+                 FROM project_task_room_working_states
+                 WHERE project_id = ? AND task_id = ? AND document_id = ?) AS brief`,
+          )
+          .get(
+            projectTaskRoomChannelId({ ...scope, projectSlug: '' }),
+            scope.projectId,
+            scope.taskId,
+            scope.documentId,
+          ),
+      );
+    } catch {
+      // The room's workers create their tables with the first room.
+      return undefined;
+    }
+  }
+
   readProjectTaskRoomExecutionBinding(
     sessionId: string,
   ): { projectId: string; taskId: string } | undefined {

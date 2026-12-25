@@ -73,10 +73,13 @@ export function createTaskRelationshipAuthority(deps: {
       // Capture each visible target's own admission before asynchronous reader
       // preparation. A shared parent never confers visibility on its children.
       access.canReadTask(task);
-      deps.graph.listTaskChildren(
-        { taskId, taskCreatedAt: task.createdAt },
-        access,
-      );
+      // A list asks for the chats of each Task by name; children are no part of
+      // it, and looking for them once per Task made long lists slow.
+      if (!target)
+        deps.graph.listTaskChildren(
+          { taskId, taskCreatedAt: task.createdAt },
+          access,
+        );
       const candidates = new Set<string>(target?.conversationIds);
       if (conversationId) candidates.add(conversationId);
       else if (

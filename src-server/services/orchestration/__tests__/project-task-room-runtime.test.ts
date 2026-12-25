@@ -320,6 +320,7 @@ function runtimeComposition(
           }
         : {}),
     },
+    roomMark: (scope) => store.projectTaskRoomMark(scope),
     projectForId: (id) =>
       id === task.projectId || (options.sharedTurns && id === 'project')
         ? { id, slug: 'project' }
@@ -671,9 +672,21 @@ describe('ProjectTaskRoomRuntime', () => {
       join(makeTempDir('station-room-watch-'), 'orchestration.sqlite'),
     );
     let wrote!: () => void;
+    let checks = 0;
     const currentTask: TaskRecord = { ...task, createdBy: 'operator-1' };
     const { runtime } = runtimeComposition(store, {
       taskRecord: currentTask,
+      requestAuthority: {
+        resolve: async () => {
+          checks += 1;
+          return {
+            kind: 'granted',
+            operatorId: 'operator-1',
+            deviceId: 'device-1',
+            policyRevision: 'pairing-v1',
+          };
+        },
+      },
       onWatch: (listener) => {
         wrote = listener;
       },
@@ -693,21 +706,20 @@ describe('ProjectTaskRoomRuntime', () => {
       // The first look tells the page where it stands.
       await vi.waitFor(() => expect(heard).toEqual(['document', 'history']));
 
-      // Agents at work in other chats.
-      const reads = vi.spyOn(runtime, 'history');
+      // Resolves once nothing happens any more.
       const looked = async (times: number) => {
-        reads.mockClear();
         for (let n = 0; n < times; n += 1) wrote();
-        await vi.waitFor(() => expect(reads).toHaveBeenCalled());
-        // One round at a time: whatever came meanwhile shares the next one.
         await vi.waitFor(async () => {
-          const before = reads.mock.calls.length;
-          await new Promise((resolve) => setTimeout(resolve, 60));
-          expect(reads.mock.calls.length).toBe(before);
-        });
-        return reads.mock.calls.length;
+          const before = checks;
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          expect(checks).toBe(before);
+        }, 5_000);
       };
-      expect(await looked(20)).toBeLessThanOrEqual(2);
+      await looked(0);
+      // Agents at work in other chats: nobody's access is even looked at.
+      checks = 0;
+      await looked(20);
+      expect(checks).toBe(0);
       expect(heard).toEqual(['document', 'history']);
 
       // The page reads its Task again when the history arrives.

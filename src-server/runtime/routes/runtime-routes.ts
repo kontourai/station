@@ -7966,6 +7966,8 @@ export function configureRuntimeRoutes(
           taskOutputs.validateFeedbackTarget(scope, target),
       },
       taskGraph: context.taskGraphService,
+      roomMark: (scope) =>
+        context.orchestrationEventStore?.projectTaskRoomMark(scope),
       projectForId: (id) => {
         const project = context.projectService
           .listProjects()
