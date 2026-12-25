@@ -6535,8 +6535,8 @@ interface PackagedInstallState {
   stationHome: string;
   stationRoot: string;
   /**
-   * Schema 4: the signed public manifest this install came from, or null for
-   * the authenticated GitHub-release path. Schema 3 predates it.
+   * Schema 4: the signed public manifest this install came from. Null or
+   * absent only in an install from before installers read nothing else.
    */
   manifestUrl?: string | null;
 }
@@ -6611,10 +6611,10 @@ function assertSafePackagedDirectory(path: string, description: string): void {
  * installer-owned state before it may touch the network; falling through to
  * Git would turn old or copied release files into an unsigned update path.
  *
- * Both installer layouts put the active release two levels below the install
- * root: `<root>/releases/<sha>` (a source release) and
- * `<root>/versions/<version>` (a prebuilt archive, #2675 B2). Either one
- * carries the install.sh that installed it, and the upgrade re-runs it.
+ * The active release is two levels below the install root:
+ * `<root>/versions/<version>` (#2675 B2), or `<root>/releases/<sha>` in an
+ * install from before #2960, which built it from source. Either one carries
+ * the install.sh that installed it, and the upgrade re-runs it.
  */
 function delegatePackagedUpgradeIfPresent(
   beforeInstall: (stationHome: string, installRoot: string) => void,

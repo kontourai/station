@@ -177,21 +177,20 @@ Three things that look like wins and are not, all measured rather than assumed:
   @modelcontextprotocol/sdk` installs **24.5 MB** — it pulls express and hono —
   against 644 kB inlined. 38× worse for the number users feel.
 
-## Relationship to the portable tarball
+## Relationship to the installed server
 
-`scripts/package-portable-release.sh` + `install.sh` already produce a
-distributable Station: a `.git`-less source checkout plus `npm ci`, installed
-under `$STATION_ROOT/installs/<channel>/releases/<checksum>` (default
-`~/.station/installs/<channel>/releases/<checksum>`; a prebuilt per-platform
-archive installs under `.../versions/<version>` instead, see
-[Release channel ports](../guides/release-channel-ports.md#prebuilt-archives)). It preserves every
-checkout-required verb *by construction*, and it is how `station upgrade` works
+[`install.sh`](../../install.sh) and [`install.ps1`](../../install.ps1) install a
+prebuilt server archive for the computer under
+`$STATION_ROOT/installs/<channel>/versions/<version>` (default
+`~/.station/installs/<channel>/versions/<version>`; see
+[Release channel ports](../guides/release-channel-ports.md#prebuilt-archives)). It
+carries its own Node.js and lifecycle CLI, and it is how `station upgrade` works
 for non-git installs (`upgrade()` in `commands/lifecycle.ts`).
 
 These are complementary, not competing, and the doc states the split explicitly:
 
-- **Portable tarball** = "run a Station host on this machine." Heavy (~1 GB),
-  currently gated on `gh auth` because the repo is private.
+- **Installed server** = "run a Station host on this machine." Heavy, signed,
+  public, no account.
 - **npm CLI** = "drive Station hosts from this machine." Small, public, no auth.
 
 A published `station start` would eventually collapse the distinction. That is
