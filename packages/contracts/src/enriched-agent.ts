@@ -165,6 +165,12 @@ export interface EnrichedAgentProjection {
     target?: string;
   };
   /**
+   * The engine refused the last message on this login. The Agent stays
+   * available: only another message can tell whether the person has signed in
+   * since, here or anywhere else (`connectionMayTryAgain`).
+   */
+  signInExpired?: { engineConnectionId: string; reason: string };
+  /**
    * Machine-readable enable signal (station#3027). Present exactly when this
    * row is an engine-default alias refused only for lacking an authored
    * Agent spec AND its bound engine connection exists. The UI keys the

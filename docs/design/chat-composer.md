@@ -1359,7 +1359,12 @@ caller. A failed turn's error card also offers **Troubleshoot this**, outside a
 replay, to a caller who may start a chat: it opens a new Station Assistant
 conversation seeded with the error and this conversation's ids
 ([troubleshoot with an agent](troubleshoot-in-app.md)), and sends nothing to
-this one. After a reload, or on another device, the newest turn's error card
+this one. An engine's expired sign-in offers **Sign in** instead, in the chat
+for Claude Code and Codex, or says who can where this device may not. Once
+Station knows that it works again, the same card offers Send again, or
+**Continue** when the turn had already done something: a fixed prompt that asks
+the agent to check its work first, under one send key per refused turn. The
+transcript shows that prompt as "Continued after signing in". After a reload, or on another device, the newest turn's error card
 is rebuilt from its stored failure with the same actions; an older failure the
 person has moved past shows its message without Send again. Send again resends
 only the failed turn's own message: a turn the engine opened has no message of

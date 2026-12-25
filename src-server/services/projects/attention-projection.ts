@@ -38,6 +38,7 @@ import {
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type SessionAwaitingVia,
@@ -211,6 +212,31 @@ export class AttentionProjectionService {
   };
 
   /**
+   * Once the sign-in works again, a chat it had stopped needs nobody: the
+   * person writes on. One that stopped in the middle of a job does, or that
+   * job is lost quietly.
+   */
+  private afterSignIn(
+    item: AttentionItem | null,
+    sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  ): AttentionItem | null {
+    if (
+      item?.kind !== 'session-failed' ||
+      item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE
+    )
+      return item;
+    const session = sessionsById.get(item.source.threadId);
+    const since = session && this.sources.signInWorkingSince?.(session);
+    if (!since || since < item.updatedAt) return item;
+    if (!this.sources.errorCutOffWork?.(session.threadId)) return null;
+    const { failureCode: _signIn, ...rest } = item;
+    return {
+      ...rest,
+      body: 'It stopped halfway when the sign-in expired. Open the chat to go on.',
+    };
+  }
+
+  /**
    * When the CURRENT setup requirement was first observed (#1536 review M2).
    * Reset when the requirement resolves or changes, so "since when" is a fact
    * about this requirement and not about this process's uptime.
@@ -336,6 +362,13 @@ export class AttentionProjectionService {
       pullRequestFeedback?: {
         attentionSources(): readonly PullRequestFeedbackAttentionSource[];
       };
+      /** Since when the sign-in a chat runs on works again after a refusal. */
+      signInWorkingSince?: (chat: {
+        provider: EngineId;
+        threadId: string;
+      }) => string | undefined;
+      /** Whether the turn a chat's latest error ended had used a tool. */
+      errorCutOffWork?: (threadId: string) => boolean;
     } = {},
   ) {}
 
@@ -517,7 +550,10 @@ export class AttentionProjectionService {
 
     const undecorated = [
       ...approvals,
-      ...foldSupersededFailures(lifecycle, sessionsById),
+      ...foldSupersededFailures(
+        lifecycle.map((item) => this.afterSignIn(item, sessionsById)),
+        sessionsById,
+      ),
       ...gateItems,
       ...proposedChangeItems,
       ...pluginProposalItems,
@@ -1956,6 +1992,39 @@ export function buildSessionFailedItem(
 }
 
 /**
+ * One expired sign-in stops every chat and every automation run on that
+ * engine, and one sign-in repairs them all: the newest row stands for them.
+ */
+function foldSignInRefusals(
+  visible: AttentionItem[],
+  earlier: Map<string, string[]>,
+): void {
+  const newest = new Map<string, SessionFailedAttentionItem>();
+  const refusals = visible.filter(
+    (item): item is SessionFailedAttentionItem =>
+      item.kind === 'session-failed' &&
+      item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
+      item.engine !== undefined,
+  );
+  for (const item of refusals) {
+    const known = newest.get(item.engine!);
+    if (!known || item.updatedAt > known.updatedAt)
+      newest.set(item.engine!, item);
+  }
+  for (const item of refusals) {
+    const row = newest.get(item.engine!)!;
+    if (row === item) continue;
+    const { threadId } = item.source;
+    earlier.set(row.source.threadId, [
+      ...(earlier.get(row.source.threadId) ?? []),
+      threadId,
+      ...(earlier.get(threadId) ?? []),
+    ]);
+    visible.splice(visible.indexOf(item), 1);
+  }
+}
+
+/**
  * Only a readable current Session can supersede a failure. If it recovered,
  * the old failure leaves attention. If it failed too, its row also represents
  * the earlier threads' stored notifications. Keep the current id and version
@@ -1981,6 +2050,7 @@ function foldSupersededFailures(
     }
     visible.push(item);
   }
+  foldSignInRefusals(visible, earlier);
   return visible.map((item) => {
     if (item.kind !== 'session-failed') return item;
     const ids = earlier.get(item.source.threadId);

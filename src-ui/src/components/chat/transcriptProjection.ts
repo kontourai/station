@@ -14,6 +14,18 @@ interface TranscriptMessageRow {
 
 export type TranscriptRow = TranscriptMessageRow;
 
+/**
+ * What tells a turn's rows without an id apart. A failed turn's card is stored
+ * as a user row beside the person's own message, and two rows under one key
+ * leave a stale copy of the first on screen.
+ */
+export function turnRowPart(message: ChatMessage): string {
+  return message.role === 'user' &&
+    message.content?.startsWith('[SYSTEM_EVENT]')
+    ? 'event'
+    : message.role;
+}
+
 function messageIdentity(sessionId: string, message: ChatMessage): string {
   const explicitId = (message as ChatMessage & { id?: unknown }).id;
   if (typeof explicitId === 'string' && explicitId.length > 0) {
@@ -21,7 +33,7 @@ function messageIdentity(sessionId: string, message: ChatMessage): string {
   }
   if (message.traceId) return `${sessionId}:trace:${message.traceId}`;
   if (message.turnId)
-    return `${sessionId}:turn:${message.turnId}:${message.role}`;
+    return `${sessionId}:turn:${message.turnId}:${turnRowPart(message)}`;
   // Server rows normally carry an id, trace id, or turn id. Keep the final
   // key content-derived rather than position-derived so prepending cannot
   // remount an already-rendered persisted row.

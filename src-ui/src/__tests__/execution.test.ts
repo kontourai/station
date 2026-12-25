@@ -651,6 +651,32 @@ describe('execution utils', () => {
     ).toBe(false);
   });
 
+  test('an engine that refused its sign-in may be tried again', () => {
+    const engine = (config: Record<string, unknown>, enabled = true) => [
+      {
+        id: 'claude',
+        kind: 'agent' as const,
+        type: 'claude',
+        name: 'Claude Code',
+        enabled,
+        status: 'missing_prerequisites' as const,
+        capabilities: ['agent-runtime' as const],
+        config,
+        prerequisites: [],
+      },
+    ];
+    const agent = {
+      execution: { agentConnectionId: engineConnectionId('claude') },
+    };
+    expect(canAgentStartChat(agent, engine({ signInRefused: true }))).toBe(
+      true,
+    );
+    expect(canAgentStartChat(agent, engine({}))).toBe(false);
+    expect(
+      canAgentStartChat(agent, engine({ signInRefused: true }, false)),
+    ).toBe(false);
+  });
+
   test('an Agent with no engine binding runs on Station and can start a chat (#3662)', () => {
     // This assertion used to read `false`, and that is the whole defect: the
     // seeded Station Agent has no resolvable engine connection (the registry
