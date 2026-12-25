@@ -9,6 +9,7 @@ import {
   type ReactNode,
   Suspense,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -18,6 +19,7 @@ import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
 import { CloseGlyph, WarningGlyph } from './icons/Glyph';
+import { SkeletonList } from './Skeleton';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -483,18 +485,25 @@ export const pressedPartNotice = (
         onDismiss,
       };
 
+/** Time for a part that is nearly here to open without a wait before it. */
+export const NEARLY_HERE_MS = 400;
+
 /**
- * The wait for a part somebody opened. A part
- * that is nearly here draws nothing (LazyBoundary.css holds it back a moment);
- * one that is slow says so, because its first tries can take seconds.
+ * The wait for a part somebody opened. A part that is nearly here draws
+ * nothing; one that is slow says so, because its first tries can take seconds.
  */
 export function PressedPartPending() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), NEARLY_HERE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!shown) return null;
   return (
-    <div className="late-part-missing late-part-missing--pending">
-      <AttachedNotice
-        place="over"
-        notice={{ tone: 'info', text: 'Loading…' }}
-      />
+    <div className="late-part-missing">
+      <div className="late-part-wait">
+        <SkeletonList count={2} withIcon={false} label="Loading" />
+      </div>
     </div>
   );
 }

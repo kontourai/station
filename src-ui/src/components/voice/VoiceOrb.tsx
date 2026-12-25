@@ -14,12 +14,16 @@ import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { Dialog } from '../Dialog';
 import { CloseGlyph, MicGlyph, TalkGlyph } from '../icons/Glyph';
-import { LazyBoundary, pressedPartNotice } from '../LazyBoundary';
+import {
+  LazyBoundary,
+  NEARLY_HERE_MS,
+  pressedPartNotice,
+} from '../LazyBoundary';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { AttachedNotice } from '../state';
+import { AttachedNotice, SkeletonList } from '../state';
 import {
   microphoneNeedsSecureConnection,
   SecureConnectionGate,
@@ -77,9 +81,6 @@ function GuidedOrb(props: VoiceOrbProps) {
   );
 }
 
-/** Time for setup that is nearly here to open without a window before it. */
-const NEARLY_HERE_MS = 400;
-
 /** Setup's own window from the press on, while its contents are on the way. */
 function SetupWindow({
   onClose,
@@ -103,11 +104,11 @@ function SetupWindow({
       size="sm"
       onClose={onClose}
     >
-      <AttachedNotice
-        notice={
-          loading ? { tone: 'info', text: 'Loading…' } : pressedPartNotice(gone)
-        }
-      />
+      {loading ? (
+        <SkeletonList count={2} withIcon={false} label="Loading" />
+      ) : (
+        <AttachedNotice notice={pressedPartNotice(gone)} />
+      )}
     </Dialog>
   );
 }

@@ -98,12 +98,13 @@
   height: 0;
 }
 
-.late-part-missing--pending {
-  animation: late-part-pending 0s 400ms both;
-}
-
-@keyframes late-part-pending {
-  from {
-    visibility: hidden;
-  }
+.late-part-wait {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  padding: var(--k-space-3);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
 }
