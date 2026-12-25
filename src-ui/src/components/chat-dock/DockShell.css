@@ -170,3 +170,8 @@
 .panel-header-pending {
   background: var(--k-panel);
 }
+
+/* Closed, and without a bar by choice: still mounted, like a side panel. */
+.app__main > .chat-dock.is-collapsed[data-no-bar] {
+  display: none;
+}

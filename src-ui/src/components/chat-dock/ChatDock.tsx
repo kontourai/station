@@ -23,6 +23,7 @@ import {
   describeFailedAction,
   describeStationFailure,
 } from '../../utils/stationFailure';
+import { panelTabMark } from '../../workspace-panes/RegionChromeSlots';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
   projectAgentScopeAllows,
@@ -7126,6 +7127,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     onNewChat={openNewChatDirect}
                     chatActions={chatActions}
                     actions={previewActions}
+                    // A working chat already says so in the list and the row.
+                    mark={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      panelTabMark(statusTone) === 'needs-you'
+                        ? 'needs-you'
+                        : null
+                    }
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
                 ) : isMobile ? (

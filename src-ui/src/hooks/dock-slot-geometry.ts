@@ -24,19 +24,24 @@ function readCollapsedDockSlotSize(root = document.documentElement) {
 export function deriveDockSlotGeometry({
   placement,
   isOpen,
+  hasClosedBar = true,
   height,
   width,
   liveDragHeight = null,
 }: {
   placement: DockMode;
   isOpen: boolean;
+  /** False where a closed bottom panel leaves no bar, so it takes no room. */
+  hasClosedBar?: boolean;
   height: number;
   width: number;
   liveDragHeight?: number | null;
 }): DockSlotGeometry {
   if (placement !== 'bottom') return { size: 0, width };
   return {
-    size: liveDragHeight ?? (isOpen ? height : readCollapsedDockSlotSize()),
+    size:
+      liveDragHeight ??
+      (isOpen ? height : hasClosedBar ? readCollapsedDockSlotSize() : 0),
     width: null,
   };
 }

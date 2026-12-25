@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
+import type { PanelWork } from '../regions/panel-marks';
 
 /**
  * The region's own commands (move the shown pane, add a pane, maximize), as
@@ -68,6 +69,8 @@ export interface PanelHeaderSlot {
   onMenu: (shown: boolean) => void;
   /** The pane's state for its tab and the toolbar's panel toggle. */
   onMark: (mark: PanelTabMark | null) => void;
+  /** The chats behind a closed panel, for the toolbar's panel toggle. */
+  onWork: (work: PanelWork | null) => void;
 }
 
 export const RegionChromeSlotsContext = createContext<RegionChromeSlots | null>(

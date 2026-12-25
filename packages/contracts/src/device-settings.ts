@@ -416,6 +416,8 @@ export interface DeviceSettings {
   sttProvider: string;
   ttsProvider: string;
   chatDockAutoHide: boolean;
+  /** A closed bottom panel keeps its tabs in a bar; false leaves none. */
+  closedPanelBar: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
   chatInboxWidth: number;
@@ -1276,6 +1278,16 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 'bottom',
   }),
   defineDeviceSetting({
+    key: 'closedPanelBar',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Bar for the closed bottom panel',
+    help: 'On this device, a closed bottom panel keeps its tabs in a bar at the bottom of the window.',
+    description:
+      'Keep a bar with its tabs for a closed bottom panel on a computer. Off, the toolbar button opens it.',
+    defaultValue: true,
+  }),
+  defineDeviceSetting({
     key: 'showReleaseNotesAfterUpdate',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1583,6 +1595,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'sttProvider',
   'ttsProvider',
   'chatDockAutoHide',
+  'closedPanelBar',
   'diffStyle',
   'diffWrap',
   'inboxStatus',

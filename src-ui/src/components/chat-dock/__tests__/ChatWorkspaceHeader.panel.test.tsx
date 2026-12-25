@@ -28,6 +28,8 @@ function showInPanel(rowWidth: number, props: object = {}, open = true) {
   row.append(start);
   const onTitle = vi.fn();
   const onMenu = vi.fn();
+  const onMark = vi.fn();
+  const onWork = vi.fn();
   document.body.append(row);
   const { unmount } = render(
     <RegionChromeSlotsContext.Provider
@@ -35,7 +37,7 @@ function showInPanel(rowWidth: number, props: object = {}, open = true) {
         start,
         leading: row,
         trailing: null,
-        panel: { onTitle, onMenu, onMark: vi.fn() },
+        panel: { onTitle, onMenu, onMark, onWork },
       }}
     >
       <ChatWorkspaceHeader
@@ -59,7 +61,7 @@ function showInPanel(rowWidth: number, props: object = {}, open = true) {
       />
     </RegionChromeSlotsContext.Provider>,
   );
-  return { start, onMenu, onTitle, unmount };
+  return { start, onMark, onMenu, onTitle, onWork, unmount };
 }
 
 afterEach(() => {
@@ -147,4 +149,26 @@ test('what leaves this chat is in the menu, once each, and still works', () => {
     fireEvent.click(screen.getByRole('menuitem', { name }));
     expect(action).toHaveBeenCalledTimes(1);
   }
+});
+
+test('a closed panel says what its button has to say without a bar', () => {
+  const { onMark, onWork, unmount } = showInPanel(
+    1200,
+    { inbox: inbox({ needsYou: 1 }) },
+    false,
+  );
+  expect(onWork).toHaveBeenLastCalledWith({ needsYou: true, working: 2 });
+  // Its bar says the same: another chat needs the person.
+  expect(onMark).toHaveBeenLastCalledWith('needs-you');
+  unmount();
+  expect(onWork).toHaveBeenLastCalledWith(null);
+  expect(onMark).toHaveBeenLastCalledWith(null);
+});
+
+test('an open panel speaks only for the chat it shows', () => {
+  const { onMark, onWork } = showInPanel(1200, {
+    inbox: inbox({ needsYou: 1 }),
+  });
+  expect(onWork.mock.calls.every(([work]) => work === null)).toBe(true);
+  expect(onMark).toHaveBeenLastCalledWith(null);
 });

@@ -333,6 +333,57 @@ test.describe('Dock Mode Preference', () => {
     await expect(fullSize).toHaveCount(0);
   });
 
+  test("the closed bottom panel's bar goes from its own menu and comes back in Settings", async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open');
+    const dock = page.locator('#chat-dock');
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    const bar = dock.locator('.panel-header');
+    await expect(bar).toBeVisible({ timeout: 20_000 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar).toBeVisible();
+    const content = page.locator('.main-content');
+    const withBar = (await content.boundingBox())!.height;
+
+    await dock.getByRole('tab').click({ button: 'right' });
+    await page
+      .getByRole('menuitem', {
+        name: 'Hide this bar when the panel is closed',
+        exact: true,
+      })
+      .click();
+    await expect(dock).toBeHidden();
+    // The page takes the room, and the button says where the panel is now.
+    expect((await content.boundingBox())!.height).toBeGreaterThan(withBar + 20);
+    await expect(page.getByText(/^The bottom panel opens here/)).toBeVisible();
+
+    await page.reload();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(dock).toBeHidden();
+    await expect(page.getByText(/^The bottom panel opens here/)).toHaveCount(0);
+    await toggle.click();
+    await expect(bar).toBeVisible();
+    await toggle.click();
+    await expect(dock).toBeHidden();
+
+    await page.goto('/settings?view=chat');
+    const setting = page.getByRole('switch', {
+      name: 'Show a bar for the closed bottom panel',
+      exact: true,
+    });
+    await expect(setting).toHaveAttribute('aria-checked', 'false');
+    await setting.click();
+    await expect(setting).toHaveAttribute('aria-checked', 'true');
+    await expect(bar).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
   // The current inbox toggle contract unmounts the panel when closed and
   // restores the same landmark when reopened from the tab bar.
   test('bottom-mode inbox collapses without widening and opens again', async ({

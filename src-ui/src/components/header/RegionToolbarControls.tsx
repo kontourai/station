@@ -10,6 +10,7 @@ import {
   useLayoutChatPlacement,
 } from '../../app-shell/chat-placement';
 import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import {
@@ -18,7 +19,7 @@ import {
 } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { panelHasFocus } from '../../regions/leave-panel';
-import { usePanelMarks } from '../../regions/panel-marks';
+import { usePanelBarHidden, usePanelWork } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
@@ -39,6 +40,10 @@ import {
  */
 const loadRegionChooserPanel = () =>
   import('../../workspace-panes/RegionChooserPanel');
+const loadPanelBarNotice = () =>
+  import('./PanelBarNotice').then((module) => ({
+    default: module.PanelBarNotice,
+  }));
 
 /**
  * `RegisteredSurface.icon` → a glyph from the one factory, so every icon in this
@@ -265,11 +270,14 @@ function FoldedRegionMenu({
 function RegionToggleButton({
   toggle,
   needsYou,
+  working,
   onOpenChooser,
 }: {
   toggle: RegionToggle;
   /** Something inside is waiting for the person. */
   needsYou: boolean;
+  /** Chats working in it, where the closed panel has no bar to say so. */
+  working: number;
   onOpenChooser: (trigger: HTMLElement) => void;
 }) {
   const label = `${toggle.label} region`;
@@ -293,7 +301,9 @@ function RegionToggleButton({
     act,
     `panel.toggle${toggle.label}`,
     useShortcutDisplayLookup(),
-  )}${needsYou ? '\nNeeds you' : ''}\nHold or right-click to choose what goes here`;
+  )}${needsYou ? '\nNeeds you' : ''}${
+    working ? `\n${working} ${working === 1 ? 'chat' : 'chats'} working` : ''
+  }\nHold or right-click to choose what goes here`;
   // A press takes the keyboard before the click arrives, so where it was is
   // read as the press begins. From the keyboard itself there is no press.
   const pressedFromPanel = useRef(false);
@@ -322,8 +332,14 @@ function RegionToggleButton({
         region={toggle.region}
         fill={toggle.visible ? 'filled' : holds ? 'outlined' : 'none'}
       />
-      {needsYou && (
-        <span className="app-toolbar__region-mark" aria-hidden="true" />
+      {(needsYou || working > 0) && (
+        <span
+          className="app-toolbar__region-mark"
+          data-needs-you={needsYou || undefined}
+          aria-hidden="true"
+        >
+          {working || null}
+        </span>
       )}
     </button>
   );
@@ -356,7 +372,15 @@ function ConnectedRegionToolbarControls({
     anchor: { right: number; top: number; bottom: number };
   } | null>(null);
   const closeChooser = useCallback(() => setChooser(null), []);
-  const marks = usePanelMarks();
+  const panelWork = usePanelWork();
+  const withoutBar = useDeviceSettings().closedPanelBar === false;
+  const barHidden = usePanelBarHidden();
+  const [barNoticeSeen, setBarNoticeSeen] = useState(barHidden);
+  const barNoticeDone = useCallback(
+    () => setBarNoticeSeen(barHidden),
+    [barHidden],
+  );
+  const shortcutOf = useShortcutDisplayLookup();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the layout owners are this effect's trigger, not values it reads — it exists to fire when they change.
   useEffect(() => {
     // Close whenever the branch that OWNS the panel changes, not only when the
@@ -472,7 +496,12 @@ function ConnectedRegionToolbarControls({
         <RegionToggleButton
           key={toggle.region}
           toggle={toggle}
-          needsYou={marks.has(toggle.region)}
+          needsYou={panelWork.get(toggle.region)?.needsYou ?? false}
+          working={
+            toggle.region === 'bottom' && !toggle.visible && withoutBar
+              ? (panelWork.get('bottom')?.working ?? 0)
+              : 0
+          }
           onOpenChooser={(trigger) => {
             const box = trigger.getBoundingClientRect();
             setChooser({
@@ -482,6 +511,21 @@ function ConnectedRegionToolbarControls({
           }}
         />
       ))}
+      {barHidden !== barNoticeSeen && withoutBar ? (
+        <LazyBoundary
+          key={barHidden}
+          load={loadPanelBarNotice}
+          componentProps={{
+            text: withShortcutHint(
+              'The bottom panel opens here',
+              'panel.toggleBottom',
+              shortcutOf,
+            ),
+            onDone: barNoticeDone,
+          }}
+          pending={null}
+        />
+      ) : null}
       {chooser ? (
         // `pending={null}`: the chunk is small and the panel is the response
         // to a gesture the user just completed, so a skeleton hanging under

@@ -405,6 +405,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     // Settings row, so the in-chat gear was the only place to change them.
     showEstimatedCosts,
     chatDockAutoHide,
+    closedPanelBar,
     dockSlotPlacement,
     diffStyle,
     diffWrap,
@@ -630,6 +631,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       !highlight ||
       !entry ||
       (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
+      (entry.id === 'closed-panel-bar' && isMobile) ||
       (entry.conditional === 'project-sharing-setting' &&
         !projectSharingSetting)
     ) {
@@ -1974,6 +1976,21 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </Select>
                 }
               />
+              {chatWorkspace && !isMobile && (
+                <PageRow
+                  {...settingsRow('closed-panel-bar')}
+                  description="Its tabs stay in reach at the bottom of the window. Without the bar, the button at the top right opens the panel."
+                  control={
+                    <Toggle
+                      checked={closedPanelBar}
+                      onChange={(checked) =>
+                        setDeviceSetting('closedPanelBar', checked)
+                      }
+                      label={settingsRow('closed-panel-bar').title}
+                    />
+                  }
+                />
+              )}
               <PageRow
                 {...settingsRow('chat-dock-auto-hide')}
                 description="Collapse the idle chat dock after five seconds."

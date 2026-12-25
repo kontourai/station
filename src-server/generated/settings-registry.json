@@ -836,6 +836,15 @@
       "configKey": "dockSlotPlacement"
     },
     {
+      "id": "closed-panel-bar",
+      "label": "Show a bar for the closed bottom panel",
+      "help": "On this device, a closed bottom panel keeps its tabs in a bar at the bottom of the window.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=closed-panel-bar",
+      "configKey": "closedPanelBar"
+    },
+    {
       "id": "chat-dock-auto-hide",
       "label": "Auto-hide chat dock",
       "help": "An idle, open chat dock collapses to its bar after five seconds in your interface.",

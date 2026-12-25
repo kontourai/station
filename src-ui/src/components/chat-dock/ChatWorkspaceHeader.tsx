@@ -191,7 +191,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     ...(
       slots?.regionMenu?.actions.filter((action) =>
         panel
-          ? action.key.startsWith('region-move-')
+          ? /^region-(move-|closed-bar)/.test(action.key)
           : action.key.startsWith('add-'),
       ) ?? []
     ).map((action) => ({
@@ -277,11 +277,23 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       ? chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread)
       : undefined;
   const title = compactInboxOpen ? 'Chats' : props.title;
-  const mark = props.mark ?? null;
-  const onMark = model.panel?.onMark;
-  useLayoutEffect(() => onMark?.(mark), [mark, onMark]);
   // A hidden panel's row: its tabs, how many chats work, and New chat.
   const folded = model.panel !== undefined && !chrome.isDockOpen;
+  const othersNeedYou = folded && (inbox?.needsYou ?? 0) > 0;
+  const mark = othersNeedYou ? 'needs-you' : (props.mark ?? null);
+  const onMark = model.panel?.onMark;
+  // Covered by another tab it can no longer speak, so it takes its mark along.
+  useLayoutEffect(() => {
+    onMark?.(mark);
+    return () => onMark?.(null);
+  }, [mark, onMark]);
+  // The toolbar's button says the same where the hidden panel has no bar.
+  const working = folded ? (inbox?.working ?? 0) : 0;
+  const onWork = model.panel?.onWork;
+  useLayoutEffect(() => {
+    onWork?.(folded ? { needsYou: othersNeedYou, working } : null);
+    return () => onWork?.(null);
+  }, [folded, onWork, othersNeedYou, working]);
   // The tab is plain Chat until there is a chat, or a list, to name.
   const named = compactInboxOpen
     ? !folded
@@ -409,8 +421,8 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     >
       {isMobile && !compactInboxOpen && hostLeading}
       {!model.panel && chatsToggle}
-      {folded && inbox && inbox.working > 0 && (
-        <span className="panel-header__count">{inbox.working} working</span>
+      {working > 0 && (
+        <span className="panel-header__count">{working} working</span>
       )}
       {props.parentChat && !compactInboxOpen && (
         <div className="chat-workspace-header__leading">

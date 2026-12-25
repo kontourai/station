@@ -15,10 +15,15 @@ import { AnchoredMenu } from '../components/AnchoredMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import {
+  useDeviceSettings,
+  useDeviceSettingsActions,
+} from '../contexts/DeviceSettingsContext';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
+import { announcePanelBarHidden } from '../regions/panel-marks';
 import {
   type DockRegionId,
   type RegionId,
@@ -27,7 +32,11 @@ import {
 } from '../regions/region-model';
 import type { DockMode } from '../types';
 import { nextTabIndex } from '../utils/tab-navigation';
-import { moveToPanelLabel } from './panelTabActions';
+import {
+  type ClosedBarChoice,
+  closedBarAction,
+  moveToPanelLabel,
+} from './panelTabActions';
 import {
   type PanelHeaderSlot,
   type PanelTabMark,
@@ -74,6 +83,22 @@ export function useOwnsPanelHeader(
     !overChat &&
     chrome.availableDockSlotPlacements.length > 1
   );
+}
+
+/** The bottom panel's choice; the others leave no bar when they close. */
+function useClosedBarChoice(
+  chrome: DockShellChrome,
+): ClosedBarChoice | undefined {
+  const { closedPanelBar } = useDeviceSettings();
+  const { setDeviceSetting } = useDeviceSettingsActions();
+  if (chrome.effectiveDockSlotPlacement !== 'bottom') return undefined;
+  return {
+    shown: closedPanelBar,
+    onChange: (shown) => {
+      setDeviceSetting('closedPanelBar', shown);
+      if (!shown) announcePanelBarHidden();
+    },
+  };
 }
 
 /**
@@ -321,6 +346,7 @@ function useRegionMenuActions({
   /** The region has the panel header, whose tabs say where they go in full. */
   panel: boolean;
 }): OverflowAction[] {
+  const closedBar = useClosedBarChoice(chrome);
   const shortcut = useShortcutDisplay('dock.maximize');
   const selectedTab = tabs.find((tab) => tab.surfaceId === selectedSurfaceId);
   const targets =
@@ -348,6 +374,7 @@ function useRegionMenuActions({
         ]
       : []),
   ];
+  if (panel && closedBar) rows.push(closedBarAction(closedBar));
   if (chrome.canMaximize && !previewChat) {
     rows.push({
       key: 'region-maximize',
@@ -750,6 +777,7 @@ export function RegionChromeBar({
   marks?: ReadonlyMap<string, PanelTabMark>;
 }) {
   const panel = useOwnsPanelHeader(chrome, onBackToChat !== undefined);
+  const closedBar = useClosedBarChoice(chrome);
   const onCloseTab = tabs.length > 1 ? onCloseLastTab : undefined;
   const barRef = useRef<HTMLDivElement | null>(null);
   // The panel header arrives after this bar has mounted, so its element is
@@ -920,6 +948,7 @@ export function RegionChromeBar({
           addOpen: addPaneOpen,
           chatTitle,
           chatHasMenu,
+          closedBar,
           startSlotRef,
           toolbarSlotRef: leadingSlotRef,
           onDragPointerDown,

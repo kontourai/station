@@ -984,8 +984,17 @@ same for every tool:
   tooltip names the shortcut when there is one. Hiding a panel that held the
   keyboard's focus sends it to the page's message box, or to the page
   ([`leave-panel.ts`](../../src-ui/src/regions/leave-panel.ts)).
-- A hidden panel with tabs keeps a bar with only its tabs. For Chat it adds how
-  many chats are working and New chat. Pressing a tab shows the panel again.
+- A hidden bottom panel keeps a bar with only its tabs. For Chat it adds how
+  many chats are working and New chat. Pressing a tab shows the panel again. A
+  hidden side panel has no bar.
+- The bar is a choice per device, on by default (`closedPanelBar`): **Hide this
+  bar when the panel is closed** in the row's menus, or **Show a bar for the
+  closed bottom panel** in Settings → Chat. Without it the panel takes no room.
+  Its toolbar button then carries the number of working chats and the mark for a
+  chat that needs the person, also while another tab covers Chat
+  ([`panel-marks.ts`](../../src-ui/src/regions/panel-marks.ts)), and says once
+  where the panel opens now. Phones, tablets and windows with a single panel
+  have no such choice.
 - Every tab shows its name while all names fit; then the others become icons,
   and at the narrowest the row keeps the open tab and lists the rest behind one
   button.

@@ -20,7 +20,7 @@ import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
 import { type RegionId, regionLabel } from '../regions/region-model';
 import { nextTabIndex } from '../utils/tab-navigation';
-import { panelTabActions } from './panelTabActions';
+import { type ClosedBarChoice, panelTabActions } from './panelTabActions';
 import type { RegionChromeTab } from './RegionChromeBar';
 import type { PanelTabMark } from './RegionChromeSlots';
 import {
@@ -65,6 +65,7 @@ export function PanelHeader({
   addOpen,
   chatTitle,
   chatHasMenu,
+  closedBar,
   startSlotRef,
   toolbarSlotRef,
   onDragPointerDown,
@@ -86,6 +87,7 @@ export function PanelHeader({
   chatTitle?: string | null;
   /** Chat's own menu is in the row now; without it the tab's stands there. */
   chatHasMenu: boolean;
+  closedBar?: ClosedBarChoice;
   /** Before the tabs: the way back to the open tab's list. */
   startSlotRef?: (element: HTMLElement | null) => void;
   toolbarSlotRef: (element: HTMLElement | null) => void;
@@ -137,6 +139,7 @@ export function PanelHeader({
       moveTargets: moveTargets(tab.surfaceId),
       onMove,
       onClose: closeTab,
+      closedBar,
     });
   const choose = (surfaceId: string) => {
     onSelect(surfaceId);
@@ -229,6 +232,22 @@ export function PanelHeader({
       data-dock-drag-surface=""
       onPointerDown={onDragPointerDown}
       onClickCapture={chrome.onHeaderDragClickCapture}
+      // Beside the tabs the row answers for the open one.
+      onContextMenu={(event) => {
+        const row = event.currentTarget;
+        if (
+          event.defaultPrevented ||
+          !selectedTab ||
+          !row.contains(event.target as Node)
+        )
+          return;
+        event.preventDefault();
+        setMenu({
+          tab: selectedTab,
+          origin: row,
+          at: { x: event.clientX, y: event.clientY },
+        });
+      }}
     >
       <span className="panel-header__start" ref={startSlotRef} />
       {tabs.length === 0 && (

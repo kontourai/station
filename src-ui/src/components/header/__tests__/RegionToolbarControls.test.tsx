@@ -59,6 +59,7 @@ const harness = vi.hoisted(() => ({
   // The `⋯` overflow button only exists under the mobile media query, so a
   // coarse device is not automatically one whose commands can move there.
   isMobile: false,
+  closedPanelBar: true,
   /** The dock's project read, in flight for one test (#2155 review M3). */
   projectPending: false,
   shortcuts: new Map<
@@ -113,7 +114,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
-  useDeviceSettings: () => ({ chatDockProjectSlug: null }),
+  useDeviceSettings: () => ({
+    chatDockProjectSlug: null,
+    closedPanelBar: harness.closedPanelBar,
+  }),
 }));
 
 vi.mock('../../../contexts/ProjectsContext', () => ({
@@ -166,6 +170,10 @@ import {
   LayoutChatPlacementContext,
   subscribeCenterChatPageRequests,
 } from '../../../app-shell/chat-placement';
+import {
+  announcePanelBarHidden,
+  reportPanelWork,
+} from '../../../regions/panel-marks';
 import { REGION_SURFACE_REGISTRY } from '../../../regions/region-model';
 import { ArrowDownGlyph } from '../../icons/Glyph';
 import { RegionToolbarControls } from '../RegionToolbarControls';
@@ -1539,6 +1547,54 @@ describe('RegionToolbarControls', () => {
     expect(screen.queryByRole('menu')).not.toBeNull();
     fireEvent.click(backdrop);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('the bottom button of a closed panel without a bar', () => {
+  const button = () => screen.getByRole('button', { name: 'Bottom region' });
+  const mark = () => button().querySelector('.app-toolbar__region-mark');
+
+  beforeEach(() => {
+    harness.regions.bottom.visible = false;
+    harness.closedPanelBar = false;
+    act(() => reportPanelWork('bottom', { needsYou: true, working: 2 }));
+  });
+  afterEach(() => {
+    harness.regions.bottom.visible = true;
+    harness.closedPanelBar = true;
+    act(() => reportPanelWork('bottom', null));
+  });
+
+  test('says how many chats work and that one needs the person', () => {
+    render(<RegionToolbarControls />);
+    expect(mark()?.textContent).toBe('2');
+    expect(mark()?.hasAttribute('data-needs-you')).toBe(true);
+    expect(button().title).toContain('Needs you');
+    expect(button().title).toContain('2 chats working');
+    act(() => reportPanelWork('bottom', { needsYou: false, working: 1 }));
+    expect(mark()?.hasAttribute('data-needs-you')).toBe(false);
+    expect(button().title).toContain('1 chat working');
+    act(() => reportPanelWork('bottom', { needsYou: false, working: 0 }));
+    expect(mark()).toBeNull();
+  });
+
+  test('leaves the count to the bar while there is one, or the panel is open', () => {
+    harness.closedPanelBar = true;
+    const { rerender } = render(<RegionToolbarControls />);
+    expect(mark()?.textContent).toBe('');
+    harness.closedPanelBar = false;
+    harness.regions.bottom.visible = true;
+    rerender(<RegionToolbarControls />);
+    expect(mark()?.textContent).toBe('');
+  });
+
+  test('says once where the panel opens, when its bar was hidden from its menu', async () => {
+    render(<RegionToolbarControls />);
+    expect(screen.queryByText(/The bottom panel opens here/)).toBeNull();
+    act(() => announcePanelBarHidden());
+    expect(await screen.findByText('The bottom panel opens here')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Dismiss/ }));
+    expect(screen.queryByText('The bottom panel opens here')).toBeNull();
   });
 });
 

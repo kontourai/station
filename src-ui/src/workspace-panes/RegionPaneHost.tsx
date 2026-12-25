@@ -26,7 +26,7 @@ import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import { promoteClosedDevicePane } from '../float-over-chat/floatStore';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
-import { reportPanelMark } from '../regions/panel-marks';
+import { type PanelWork, reportPanelWork } from '../regions/panel-marks';
 import { reportRegionClearance } from '../regions/region-clearance';
 import {
   type DockRegionId,
@@ -326,6 +326,12 @@ export type RenderChatPane = (
 const loadRegionBuiltinPane = () =>
   import('./RegionBuiltinPane').then((module) => ({
     default: module.RegionBuiltinPane,
+  }));
+
+/** Only a closed panel without a bar, with Chat behind another tab, needs it. */
+const loadCoveredChatWork = () =>
+  import('./CoveredChatWork').then((module) => ({
+    default: module.CoveredChatWork,
   }));
 
 /**
@@ -699,17 +705,21 @@ export function RegionPaneHost({
     () => new Map([...marks].filter(([id]) => panes.includes(id))),
     [marks, panes],
   );
-  const needsYou = [...heldMarks.values()].includes('needs-you');
+  const [chatWork, setChatWork] = useState<PanelWork | null>(null);
+  const needsYou =
+    chatWork?.needsYou || [...heldMarks.values()].includes('needs-you');
+  const working = chatWork?.working ?? 0;
   useEffect(() => {
     if (!regionId) return;
-    reportPanelMark(regionId, needsYou);
-    return () => reportPanelMark(regionId, false);
-  }, [needsYou, regionId]);
+    reportPanelWork(regionId, { needsYou, working });
+    return () => reportPanelWork(regionId, null);
+  }, [needsYou, regionId, working]);
   const panelSlot = useMemo<PanelHeaderSlot>(
     () => ({
       onTitle: setChatTitle,
       onMenu: setChatHasMenu,
       onMark: markSelected,
+      onWork: setChatWork,
     }),
     [markSelected],
   );
@@ -763,6 +773,16 @@ export function RegionPaneHost({
             }
             backLabel={layerBackLabel}
           />
+          {shellChrome.isClosedWithoutBar &&
+          selected !== 'chat' &&
+          panes.includes('chat') ? (
+            <LazyBoundary
+              load={loadCoveredChatWork}
+              componentProps={{ onWork: setChatWork }}
+              pending={null}
+              unavailable={() => null}
+            />
+          ) : null}
           {chooserAnchor && chooserRegion ? (
             <RegionEmptyChooser
               regionId={chooserRegion}

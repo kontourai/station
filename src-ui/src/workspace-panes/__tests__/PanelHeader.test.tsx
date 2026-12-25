@@ -11,7 +11,7 @@ import { createRef } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { PanelHeader } from '../PanelHeader';
-import { panelTabActions } from '../panelTabActions';
+import { type ClosedBarChoice, panelTabActions } from '../panelTabActions';
 import type { RegionChromeTab } from '../RegionChromeBar';
 
 vi.mock('../../hooks/useKeyboardShortcut', () => ({
@@ -62,6 +62,7 @@ function show({
   marks,
   chatTitle,
   chatHasMenu = selected === 'chat',
+  closedBar,
 }: {
   selected?: string;
   tabs?: readonly RegionChromeTab[];
@@ -69,6 +70,7 @@ function show({
   marks?: ReadonlyMap<string, 'running' | 'needs-you'>;
   chatTitle?: string | null;
   chatHasMenu?: boolean;
+  closedBar?: ClosedBarChoice;
 } = {}) {
   render(
     <PanelHeader
@@ -87,6 +89,7 @@ function show({
       onAdd={on.add}
       addOpen={false}
       chatHasMenu={chatHasMenu}
+      closedBar={closedBar}
       toolbarSlotRef={() => {}}
       onDragPointerDown={() => {}}
     />,
@@ -236,4 +239,39 @@ test('closing others keeps the tab it was asked from', () => {
   });
   actions.find((action) => action.key === 'close-others')?.onSelect();
   expect(closed).toEqual(['chat', 'coding:diff']);
+});
+
+test('the row itself, a tab and the menu all offer to hide the closed bar', () => {
+  const onChange = vi.fn();
+  const name = 'Hide this bar when the panel is closed';
+  show({ closedBar: { shown: true, onChange } });
+  const row = document.querySelector('.panel-header__space')!;
+  for (const open of [
+    () => fireEvent.contextMenu(row),
+    () => fireEvent.contextMenu(screen.getByRole('tab', { name: 'Changes' })),
+    () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More for Terminal' }),
+      ),
+  ]) {
+    open();
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+  }
+  expect(onChange.mock.calls).toEqual([[false], [false], [false]]);
+});
+
+test('the same place brings the bar back, and other panels have no such choice', () => {
+  const onChange = vi.fn();
+  show({ closedBar: { shown: false, onChange } });
+  fireEvent.contextMenu(screen.getByRole('tab', { name: 'Terminal' }));
+  fireEvent.click(
+    screen.getByRole('menuitem', {
+      name: 'Show this bar when the panel is closed',
+    }),
+  );
+  expect(onChange).toHaveBeenCalledWith(true);
+  cleanup();
+  show();
+  fireEvent.contextMenu(screen.getByRole('tab', { name: 'Terminal' }));
+  expect(screen.queryByRole('menuitem', { name: /this bar/ })).toBeNull();
 });

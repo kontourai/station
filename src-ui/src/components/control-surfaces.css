@@ -77,6 +77,7 @@
      widths where that happened, `.app-toolbar__lockup` is the shrinking member
      (index.css `.app-toolbar__lockup`). */
   flex-shrink: 0;
+  position: relative;
   margin: 0;
   padding: 0;
   border: 0;
@@ -164,6 +165,46 @@
    changes, and what the region holds is the tooltip's. */
 .app-toolbar__region-toggle.is-holding {
   color: var(--text-primary);
+}
+
+/* What a closed panel holds: a dot for a chat that needs the person, a number
+   for chats that work, and the number in the dot's colour for both. */
+.app-toolbar__region-mark {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  box-sizing: border-box;
+  min-inline-size: 8px;
+  min-block-size: 8px;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-panel);
+  color: var(--k-text);
+  outline: 1px solid var(--k-line-strong);
+}
+
+.app-toolbar__region-mark[data-needs-you] {
+  background: var(--k-caution);
+  color: var(--k-bg);
+  outline-color: var(--k-bg);
+}
+
+.app-toolbar__region-mark:not(:empty) {
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  min-inline-size: 16px;
+  padding-inline: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Under the bottom panel's button, which stands before the right one's. */
+.app-toolbar__region-notice.attached-notice--over {
+  inset-block-start: calc(100% + var(--k-space-1));
+  inset-inline: auto 36px;
+  inline-size: max-content;
+  max-inline-size: 320px;
 }
 
 /* #1552 D2's per-surface placement picker (`.region-placement*`) was retired

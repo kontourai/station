@@ -1062,6 +1062,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['dockSlotPlacement'],
   },
   {
+    id: 'closed-panel-bar',
+    title: 'Show a bar for the closed bottom panel',
+    section: 'chat',
+    keywords: ['chat layout', 'layout and panes', 'hide bar', 'tabs', 'dock'],
+    configKeys: ['closedPanelBar'],
+    conditional: 'chat-workspace',
+  },
+  {
     id: 'chat-dock-auto-hide',
     title: 'Auto-hide chat dock',
     section: 'chat',

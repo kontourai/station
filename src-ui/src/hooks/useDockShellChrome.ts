@@ -47,6 +47,7 @@ import {
   deriveDockSlotGeometry,
 } from './dock-slot-geometry';
 import { useChatDockVerticalDrag } from './useChatDockVerticalDrag';
+import { useCoarsePointer } from './useCoarsePointer';
 import { useDragResize } from './useDragResize';
 import { useDockSlotPlacement, useIsMobile } from './useIsMobile';
 import { useKeyboardShortcut } from './useKeyboardShortcut';
@@ -129,6 +130,8 @@ export interface DockShellChrome {
    * computations that could disagree mid-render.
    */
   isCollapsedDragPreview: boolean;
+  /** Closed, and the person chose no bar for it (`closedPanelBar`). */
+  isClosedWithoutBar: boolean;
   toolbarHeight: number;
   collapsedHeight: number;
   isMobile: boolean;
@@ -556,6 +559,18 @@ export function useDockShellChrome({
   });
   const [liveDragHeight, setLiveDragHeight] = useState<number | null>(null);
   const isCollapsedDragPreview = !readerIsDockOpen && liveDragHeight !== null;
+  // Only where the toolbar has a button to open it: a phone, a tablet and a
+  // window with one panel always keep the bar.
+  const coarse = useCoarsePointer();
+  const isClosedWithoutBar =
+    settings.closedPanelBar === false &&
+    preview.enabled &&
+    !coarse &&
+    !isMobile &&
+    availableDockSlotPlacements.length > 1 &&
+    effectiveDockSlotPlacement === 'bottom' &&
+    !readerIsDockOpen &&
+    !isCollapsedDragPreview;
 
   // The toolbar's height is not a mount-time constant: it can be hidden or not
   // yet laid out when the dock mounts (a full-screen mobile chat, a route that
@@ -913,6 +928,7 @@ export function useDockShellChrome({
     const geometry = deriveDockSlotGeometry({
       placement: effectiveDockSlotPlacement,
       isOpen: readerIsDockOpen,
+      hasClosedBar: !isClosedWithoutBar,
       height: renderedDockHeight,
       width: renderedDockWidth,
       liveDragHeight,
@@ -925,6 +941,7 @@ export function useDockShellChrome({
     effectiveDockSlotPlacement,
     renderedDockWidth,
     readerIsDockOpen,
+    isClosedWithoutBar,
     renderedDockHeight,
     liveDragHeight,
     publishesDockSlotClearance,
@@ -1014,6 +1031,7 @@ export function useDockShellChrome({
     liveDragHeight,
     setLiveDragHeight,
     isCollapsedDragPreview,
+    isClosedWithoutBar,
     toolbarHeight,
     collapsedHeight,
     isMobile,
