@@ -13,7 +13,6 @@ import {
   useState,
 } from 'react';
 import { useOwnFailure } from '../hooks/useOwnFailure';
-import { reloadForStart, sayWaiting } from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
@@ -51,8 +50,6 @@ export const failedLazyBoundaries = new Set<{
   readonly props: {
     load: LazyBoundaryLoad;
     retry: () => void;
-    /** The start waits for it (`untilHere`), which can load the page anew. */
-    start?: true;
   };
 }>();
 
@@ -117,42 +114,6 @@ export function addFailedPart(
   }
   failedLazyBoundaries.add(part);
   planRecovery();
-}
-
-/**
- * For code Station cannot start without: a file that did not arrive is waited
- * for, on the shared clock, and never reported as a failure. Where only a new
- * document helps, the start loads itself anew. Code that arrived and failed
- * rejects as before.
- */
-export async function untilHere<T>(load: () => Promise<T>): Promise<T> {
-  let arrived: (() => void) | undefined;
-  try {
-    for (;;) {
-      try {
-        return await load();
-      } catch (error) {
-        if (await reloadForStart(error)) return new Promise(() => {});
-        if ((error as { lost?: boolean }).lost !== true) throw error;
-        arrived ??= sayWaiting();
-        await new Promise<void>((resolve) => {
-          const part = {
-            props: {
-              load: load as LazyBoundaryLoad,
-              start: true as const,
-              retry: () => {
-                failedLazyBoundaries.delete(part);
-                resolve();
-              },
-            },
-          };
-          addFailedPart(part, error);
-        });
-      }
-    }
-  } finally {
-    arrived?.();
-  }
 }
 
 interface FailedImport {

@@ -57,18 +57,18 @@ describe('the pieces of a late part', () => {
     const failed = new Set<string>();
     vi.stubGlobal('document', {
       querySelectorAll: () => [],
-      createElement: () => {
-        const link = new EventTarget();
-        return Object.assign(link, { remove() {}, setAttribute() {} });
-      },
+      createElement: () => ({ remove() {} }),
       head: {
-        appendChild(link: EventTarget & { href: string; rel: string }) {
+        appendChild(link: {
+          href: string;
+          rel: string;
+          onload(): void;
+          onerror(): void;
+        }) {
           const refused = keepsFailedLinks && failed.has(link.href);
           const ok = !refused && next(link.rel) === 'ok';
           if (!ok) failed.add(link.href);
-          queueMicrotask(() =>
-            link.dispatchEvent(new Event(ok ? 'load' : 'error')),
-          );
+          queueMicrotask(() => (ok ? link.onload() : link.onerror()));
         },
       },
     });

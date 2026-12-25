@@ -19,9 +19,10 @@ describe("the document's own stylesheets", () => {
     for (const link of links()) link.remove();
   });
 
-  test('nothing waits when all of them are here', () => {
-    startLink('/assets/index-a.css', true);
-    expect(restoreStartupStyles()).toBeUndefined();
+  test('nothing is asked for when all of them are here', async () => {
+    const link = startLink('/assets/index-a.css', true);
+    await restoreStartupStyles();
+    expect(links()).toEqual([link]);
   });
 
   test('one that was lost is asked for again in its own place, once a try', async () => {

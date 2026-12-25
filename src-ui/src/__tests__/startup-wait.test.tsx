@@ -60,18 +60,15 @@ function late(error: () => Error = lost) {
   return { state, load };
 }
 
-describe.each([
-  ['the first files', () => start.untilStartFilesAreHere],
-  ['the shell, Home and Chat', () => boundary.untilHere],
-] as const)('%s', (_name, find) => {
-  const wait = <T,>(load: () => Promise<T>) => find()(load);
+describe('a file the start needs', () => {
+  const wait = <T,>(load: () => Promise<T>) => start.untilHere(load);
 
-  test('are waited for with one sentence, which goes when they are here', async () => {
+  test('is waited for with one sentence, which goes when it is here', async () => {
     const { state, load } = late();
     const opened = wait(load);
     await pass(600);
     expect(splash()).toBe(SENTENCE);
-    await pass(boundary.RECOVERY_WAITS_MS[0] + 100);
+    await pass(5_000);
     expect(load.mock.calls.length).toBeGreaterThan(1);
     expect(splash()).toBe(SENTENCE);
     state.up = true;
@@ -81,7 +78,7 @@ describe.each([
     expect(reload).not.toHaveBeenCalled();
   });
 
-  test('come at once when the network is back', async () => {
+  test('comes at once when the network is back', async () => {
     const { state, load } = late();
     const opened = wait(load);
     await pass(0);
@@ -91,14 +88,14 @@ describe.each([
     await expect(opened).resolves.toBe('here');
   });
 
-  test('load the page anew when they belong to an older version', async () => {
+  test('loads the page anew when it belongs to an older version', async () => {
     void wait(late(gone).load);
     await pass(0);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(splash()).toBe('');
   });
 
-  test('report code that arrived and failed, without a wait', async () => {
+  test('that arrived and failed is reported without a wait', async () => {
     const load = vi.fn(async () => {
       throw new Error('broken code');
     });

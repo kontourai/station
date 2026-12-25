@@ -23,7 +23,7 @@ export const PAUSES_MS = [250, 1_000, 3_000];
  * @param {readonly number[]} pauses
  */
 export function stationParts(pauses) {
-  /** @type {Map<string, Promise<void>>} */
+  /** @type {Map<string, Promise<unknown>>} */
   const arriving = new Map();
 
   /** Tries again only for a file that did not arrive. */
@@ -45,21 +45,20 @@ export function stationParts(pauses) {
       mark,
     );
 
-  /** Rejects with the reason a file did not arrive. */
+  /** Rejects with the reason a file did not arrive, read to its end. */
   const reason = async (url) => {
-    let answered = false;
-    try {
-      const response = await fetch(url);
-      answered = response.status === 404 || response.status === 410;
-      if (!response.ok) throw response;
-      // Read to the end: a connection can break inside a file.
-      await response.arrayBuffer();
-    } catch {
-      throw failed(url, answered ? { gone: true } : { lost: true });
-    }
+    const response = await fetch(url).catch(() => {});
+    const here =
+      response?.ok &&
+      (await response.arrayBuffer().then(
+        () => true,
+        () => false,
+      ));
+    if (!here)
+      throw failed(url, { [response?.status === 404 ? 'gone' : 'lost']: true });
   };
 
-  const link = (url, nonce) =>
+  const link = (url) =>
     new Promise((resolve, reject) => {
       const element = document.createElement('link');
       if (url.endsWith('.css')) element.rel = 'stylesheet';
@@ -69,18 +68,17 @@ export function stationParts(pauses) {
       }
       element.crossOrigin = '';
       element.href = url;
-      if (nonce) element.setAttribute('nonce', nonce);
-      element.addEventListener('load', () => resolve(undefined));
-      element.addEventListener('error', () => {
+      element.onload = resolve;
+      element.onerror = () => {
         element.remove();
         reject(failed(url, { lost: true }));
-      });
+      };
       document.head.appendChild(element);
     });
 
   return {
     /** One piece; several parts that need it wait for the same request. */
-    piece(url, nonce) {
+    piece(url) {
       const known = arriving.get(url);
       if (known) return known;
       // The page's own entry script and styles; the entry is running this.
@@ -90,12 +88,12 @@ export function stationParts(pauses) {
       const asked = here
         ? Promise.resolve()
         : repeated(() =>
-            link(url, nonce).catch(async () => {
+            link(url).catch(async () => {
               await reason(url);
               // Chromium keeps a failed preload, where its module loader asks
               // anew; WebKit is the other way round. The file has answered, so
               // a script may go on to the loader either way.
-              await link(url, nonce).catch((error) => {
+              await link(url).catch((error) => {
                 if (url.endsWith('.css')) throw error;
               });
             }),

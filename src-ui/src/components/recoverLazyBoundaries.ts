@@ -66,15 +66,14 @@ export async function recoverLazyBoundaries(): Promise<void> {
     } catch (error) {
       failedAgain.add(load);
       if (pass !== latest) return;
-      if ((error as { stuck?: boolean }).stuck) {
-        if (boundary.props.start) {
-          retry();
-          continue;
-        }
-        // Only a new document helps. It costs nothing while nobody has
-        // touched this one; after that the card offers the reload.
-        if (!pageWasTouched() && (await reloadForStart(error))) return;
-      }
+      // Where only a new document helps, it costs nothing while nobody has
+      // touched this one; after that the card offers the reload.
+      if (
+        (error as { stuck?: boolean }).stuck &&
+        !pageWasTouched() &&
+        (await reloadForStart(error))
+      )
+        return;
       const waiting = [...failedLazyBoundaries].filter(
         (part) => part.props.load === load,
       );

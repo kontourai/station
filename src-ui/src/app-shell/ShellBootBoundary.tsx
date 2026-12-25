@@ -12,7 +12,6 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
-import { untilHere } from '../components/LazyBoundary';
 import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import {
@@ -20,6 +19,7 @@ import {
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { initialStartupIsActive } from '../lib/startup-presentation';
+import { untilHere } from '../lib/startup-wait';
 import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
 import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {

@@ -62,14 +62,13 @@ function nextTry(ms: number): Promise<void> {
 }
 
 /**
- * The app's first files, which nothing can go on without. One that did not
- * arrive is waited for, with one sentence on the start screen. A file that is
- * gone belongs to an older version, so the page is loaded anew, once. Anything
- * else is a failure of the app, and the caller's to show.
+ * For code Station cannot start without: its first files, the shell, Home and
+ * Chat. One that did not arrive is waited for, with one sentence on the start
+ * screen, and never reported as a failure. Where only a new document helps,
+ * the page loads itself anew. Code that arrived and failed rejects, and is the
+ * caller's to show.
  */
-export async function untilStartFilesAreHere<T>(
-  open: () => Promise<T>,
-): Promise<T> {
+export async function untilHere<T>(open: () => Promise<T>): Promise<T> {
   let arrived: (() => void) | undefined;
   try {
     for (let tries = 0; ; tries += 1) {

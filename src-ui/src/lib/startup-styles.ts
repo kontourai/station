@@ -13,12 +13,12 @@ const askAgain = (link: HTMLLinkElement) =>
 /**
  * The document's own stylesheets are plain links, which a browser asks for
  * once. The entry script runs after they have settled, so one without a sheet
- * is missing, and is asked for once more; `untilStartFilesAreHere` repeats
- * that. `undefined` when all are here: nothing waits then.
+ * is missing, and is asked for once more; `untilHere` repeats
+ * that.
  */
-export function restoreStartupStyles(): Promise<unknown> | undefined {
+export function restoreStartupStyles(): Promise<unknown> {
   const missing = [
     ...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
   ].filter((link) => !link.sheet);
-  return missing.length ? Promise.all(missing.map(askAgain)) : undefined;
+  return Promise.all(missing.map(askAgain));
 }

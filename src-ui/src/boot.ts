@@ -1,6 +1,6 @@
 import { dismissInitialStartup } from './lib/startup-presentation';
 import { restoreStartupStyles } from './lib/startup-styles';
-import { untilStartFilesAreHere } from './lib/startup-wait';
+import { untilHere } from './lib/startup-wait';
 import { observeInitialStartupVisibility } from './platform/native/startupPresentation';
 
 observeInitialStartupVisibility();
@@ -10,11 +10,8 @@ observeInitialStartupVisibility();
 // From here on this file says what is missing; see `watchEntryFile`.
 window.dispatchEvent(new Event('stationEntryRuns'));
 
-const openApp = () => {
-  const styles = restoreStartupStyles();
-  return styles ? styles.then(() => import('./main')) : import('./main');
-};
-void untilStartFilesAreHere(openApp)
+const openApp = () => restoreStartupStyles().then(() => import('./main'));
+void untilHere(openApp)
   .then((main) => main.rendered)
   .catch(() => {
     dismissInitialStartup();

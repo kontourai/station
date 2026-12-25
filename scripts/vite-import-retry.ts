@@ -3,9 +3,11 @@ import type { Plugin } from 'vite';
 
 const HELPER = 'vite/preload-helper';
 
-/** The two lines of Vite's import helper this plugin takes over. */
-const PRELOAD = 'promise = allSettled(';
-const ASK = 'return baseModule().catch(handlePreloadError);';
+/** How Vite's helper resolves a file's address: kept, `base` included. */
+const ADDRESS = 'const assetsURL = ';
+/** Where the function begins that this plugin replaces. */
+const PRELOAD =
+  'export const __vitePreload = function preload(baseModule, deps, importerUrl)';
 
 /** As text: a transpiler may add names that do not exist in the page. */
 const PARTS = readFileSync(
@@ -26,7 +28,7 @@ export function importRetry(): Plugin {
     apply: 'build',
     transform(code, id) {
       if (!id.includes(HELPER)) return;
-      for (const line of [PRELOAD, ASK])
+      for (const line of [ADDRESS, PRELOAD])
         if (!code.includes(line))
           this.error(`Vite's import helper has changed: expected "${line}"`);
       patched = true;
@@ -42,15 +44,16 @@ export function importRetry(): Plugin {
   };
 }
 
-/** Vite's helper, with its pieces and its import asked for by `stationParts`. */
+/** Vite's helper, with `stationParts` in place of its own preloads. */
 export function withParts(code: string): string {
-  return `${PARTS}\nconst stationPieces = stationParts(PAUSES_MS);\n${code
-    .replace(
-      PRELOAD,
-      `promise = allSettled(deps.map((dep) => stationPieces.piece(new URL(assetsURL(dep, importerUrl), document.baseURI).href, cspNonce)));\n\t\tif (false) allSettled(`,
-    )
-    .replace(
-      ASK,
-      'return stationPieces.module(baseModule, !(deps && deps.length)).catch(handlePreloadError);',
-    )}`;
+  return `${PARTS}
+const stationPieces = stationParts(PAUSES_MS);
+${code.slice(0, code.indexOf(PRELOAD))}
+export const __vitePreload = (baseModule, deps, importerUrl) =>
+  Promise.all(
+    (deps ?? []).map((dep) =>
+      stationPieces.piece(new URL(assetsURL(dep, importerUrl), document.baseURI).href),
+    ),
+  ).then(() => stationPieces.module(baseModule, !deps?.length));
+`;
 }
