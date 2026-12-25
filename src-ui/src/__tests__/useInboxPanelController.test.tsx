@@ -438,7 +438,7 @@ test('a resolved side chat follows its parent in the palette', async () => {
       },
     ],
   ]);
-  const view = (provenance: WorkspaceSideChatInventory) => (
+  const view = (provenance?: WorkspaceSideChatInventory) => (
     <QueryClientProvider client={client}>
       <AuthorityPersistenceContext.Provider
         value={{
@@ -501,6 +501,14 @@ test('a resolved side chat follows its parent in the palette', async () => {
       name: /Side question.*side chat of Main question/i,
     }),
   ]);
+
+  // With side chats off nothing says whose it is: a chat like any other.
+  rendered.rerender(view(undefined));
+
+  expect(palette.getAllByRole('option')[0]).toBe(
+    palette.getByRole('option', { name: /Side question/i }),
+  );
+  expect(palette.queryByRole('option', { name: /side chat of/i })).toBeNull();
 });
 
 test('mobile search focuses when mounted and never steals a later keyboard selection', async () => {
