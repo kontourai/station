@@ -104,6 +104,11 @@ in the `station-data` volume. Run one Station per data volume. After a crash or
 a power cut the container starts again by itself. A second container on the same
 volume and host refuses to start while the first one answers.
 
+While Station starts, its address says "Station is starting" and opens Station
+by itself when it is ready. After three failed starts in a row the page also
+says at which step they ended; the log and `station doctor` say the same. The
+container keeps trying, with longer pauses, and leaves your data as it is.
+
 ```bash
 docker compose pull
 docker compose up -d

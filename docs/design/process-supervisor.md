@@ -204,7 +204,9 @@ product decisions.
   loads its code cold, often on a busy host, and there is no serving
   generation to fall back on. A generation that misses its park or readiness
   deadline is logged by name (`did not park within …ms (park deadline)`)
-  before it is ended, and counts as a failure. After five failures within
+  before it is ended, and counts as a failure. While a start reports
+  progress its readiness deadline begins again (see
+  [Progress of a start](#progress-of-a-start-protocol-15)). After five failures within
   five minutes, or five in a row with no generation serving between them, the
   supervisor gives up and exits nonzero, so its launcher's restart policy
   takes over. The second rule keeps a core that never parks from retrying
@@ -886,6 +888,30 @@ verification, and fault injection.
   marker appears exactly once. Stopping the supervisor ends the shell. The
   journey does not boot the whole core server or its authenticated
   terminal routes.
+
+## Progress of a start (protocol 1.5)
+
+A start with much to restore can take longer than the readiness deadline and
+be healthy, and one that hangs should be ended soon. So the core names what it
+does with `boot.progress` (`step`, and `done` and `total` where it counts), and
+the readiness deadline begins again on a new step or a higher count, never on a
+repeated message or a timer. A step that can't count, such as a large database
+update, names its own limit (`limitMs`, at most 30 minutes). A core that reports
+nothing keeps the single deadline.
+
+A start that fails is written to `start-<instance>.json` beside the start lock:
+how it ended, its step and count, the number of failed starts in a row and the
+times. It holds no paths and none of the core's messages. A start that comes to
+serve removes it, so the reason outlives the supervisor and its container. The
+same sentence stands in the log, on the page (from the third failure),
+in `station doctor`, in `station service status` and in the commands that wait
+for a start.
+
+From the third failure in a row a service or container pauses before its
+next try: 15 seconds, then twice as long each time, up to 15 minutes. It never
+stops trying. The wait for a start is judged only here: `station start` waits
+for as long as the supervisor lets a start go on, and stops after three
+failures of its own; under `station service run` it does not stop.
 
 ## Bounded setup commands (protocol 1.4)
 

@@ -3390,7 +3390,9 @@ origins on an `origins` line.
 | No service manager (container, or Linux without a systemd user session) | foreground `service run` with an atomic home claim | when invoked after winning the claim; waits while another live owner holds the home | supervisor stdout/stderr and `<STATION_HOME>/logs/<instance>.log` |
 
 `service status` reports the OS unit, lifecycle instance/processes, and both
-server/UI identity endpoints. `--json` emits the same data for automation. An
+server/UI identity endpoints. After a failed start a `last starts` line says how
+many failed in a row and at which step the last one ended. `--json` emits the
+same data for automation, with `failedStarts` for the last. An
 installed but inactive or unreachable service exits non-zero.
 
 `--features` was removed (#3909); the [`runtime` setting](config.md) is the
@@ -3816,7 +3818,9 @@ station environment peers remove <environment-id>
 - `environment show` prints the schema version, stable environment ID, and the
   non-secret marker `"credential":"configured"`. It only reads, as does
   `environment credential show`: a Station that has never started has no
-  identity yet, and both commands then say to start it first.
+  identity yet, and both commands then say to start it first. While a Station
+  is starting on this home they wait for it, at most 90 seconds, and say so on
+  stderr.
 - `environment credential show` prints the raw
   credential so it can be entered in Station Connect's masked field. Do not
   redirect, log, screenshot, or paste this output into a URL.
@@ -4495,6 +4499,10 @@ confinement, and Station's own artifact verification. Do not substitute
 `npm rebuild node-pty`: it executes the package's lifecycle scripts directly,
 skipping every one of those checks. Agent execution does not use
 `node-pty` and is unaffected either way.
+
+`Last starts` appears as a fail-level check when Station's last start on this
+home failed: how many times in a row, the step it ended at and when. The next
+start that succeeds removes it.
 
 For each running instance, `Terminal shell host (<instance>)` passes when its
 supervisor granted the core `workloads` (read from the supervisor's status),
