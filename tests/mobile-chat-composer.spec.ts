@@ -4039,10 +4039,16 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   const dock = page.locator('#chat-dock');
   const more = dock.getByRole('button', { name: 'More', exact: true });
 
-  await dock.getByRole('button', { name: 'Hide chat', exact: true }).click();
+  // The top bar hides the panel; its bar keeps only the tabs and New chat,
+  // and pressing a tab shows it again.
+  await page
+    .getByRole('button', { name: 'Bottom region', exact: true })
+    .click();
   await expect(dock).toHaveClass(/is-collapsed/);
-  await more.press('Enter');
+  await expect(more).toHaveCount(0);
+  await dock.getByRole('tab').press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
+  await more.press('Enter');
   await expect(
     page.getByRole('menuitem', { name: 'Chat settings' }),
   ).toHaveCount(0);
@@ -4058,8 +4064,10 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
     name: 'Resize chats column',
   });
   await expect(columnResize).toBeVisible();
-  await dock.getByRole('button', { name: 'Move the dock' }).click();
-  await page.getByRole('menuitemradio', { name: 'Right' }).click();
+  await more.click();
+  await page
+    .getByRole('menuitem', { name: 'Move to the right panel', exact: true })
+    .click();
   await expect(dock).toHaveClass(/chat-dock--right/);
   const dockResize = dock.getByRole('separator', { name: 'Resize chat dock' });
   await expect(dockResize).toBeVisible();
@@ -4179,7 +4187,9 @@ for (const preview of [false, true]) {
     await expect(popup).toBeHidden();
     await expect(composer).toBeFocused();
 
-    await dock.getByRole('button', { name: 'Hide chat', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Bottom region', exact: true })
+      .click();
     await expect(dock).toHaveClass(/is-collapsed/);
     await page.keyboard.press('ControlOrMeta+o');
     await search.fill('Stored pricing review');

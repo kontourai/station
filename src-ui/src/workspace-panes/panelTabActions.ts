@@ -2,6 +2,12 @@ import type { ContextMenuAction } from '../components/ContextMenu';
 import { type RegionId, regionLabel } from '../regions/region-model';
 import type { RegionChromeTab } from './RegionChromeBar';
 
+/** Where a tab goes, in the words of every panel menu, Chat's own included. */
+export const moveToPanelLabel = (region: RegionId) =>
+  region === 'main'
+    ? 'Move to the main area'
+    : `Move to the ${regionLabel(region).toLowerCase()} panel`;
+
 /**
  * Every rare thing a person can do to a panel tab. The tab's right-click menu
  * and the header's "…" both draw this list, so they cannot differ.
@@ -29,10 +35,7 @@ export function panelTabActions({
     ...(onMove
       ? moveTargets.map((region) => ({
           key: `move-${region}`,
-          label:
-            region === 'main'
-              ? 'Move to the main area'
-              : `Move to the ${regionLabel(region).toLowerCase()} panel`,
+          label: moveToPanelLabel(region),
           onSelect: () => onMove(tab.surfaceId, region),
         }))
       : []),

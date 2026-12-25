@@ -293,33 +293,44 @@ test.describe('Dock Mode Preference', () => {
       Math.max(...legacyHeights) - Math.min(...legacyHeights),
     ).toBeLessThanOrEqual(1);
 
-    // The preview's bar draws New chat itself; its menu does not repeat it.
+    // With Chat workspace on, an open panel's row ends in its menu and full
+    // size. New chat is in that menu; hidden, the bar draws it, once.
     await enableChatWorkspacePreview(page);
     await page.goto('/?dock=open&chat=conv-1');
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
-    const more = dock.getByRole('button', { name: 'More', exact: true });
-    const hide = dock.getByRole('button', { name: 'Hide chat', exact: true });
-    const barNew = dock.getByRole('button', { name: 'New chat', exact: true });
+    const bar = dock.locator('.panel-header');
+    const more = bar.getByRole('button', { name: 'More', exact: true });
+    const fullSize = bar.getByRole('button', { name: 'Maximize', exact: true });
+    const barNew = bar.getByRole('button', { name: 'New chat', exact: true });
     await expect(more).toBeVisible();
-    await expect(hide).toBeVisible();
-    await expect(barNew).toHaveCount(1);
-    await expect(barNew).toBeVisible();
+    await expect(fullSize).toBeVisible();
+    await expect(bar.getByRole('button', { name: /^Hide/ })).toHaveCount(0);
+    await expect(barNew).toHaveCount(0);
 
     const boxes = await Promise.all(
-      [barNew, more, hide].map((button) => button.boundingBox()),
+      [more, fullSize].map((button) => button.boundingBox()),
     );
     for (const box of boxes) {
       expect(box!.width).toBeGreaterThanOrEqual(28);
       expect(box!.height).toBeGreaterThanOrEqual(28);
       expect(box!.height).toBeLessThanOrEqual(32);
     }
-    const heights = boxes.map((box) => box!.height);
-    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes[0]!.height - boxes[1]!.height)).toBeLessThanOrEqual(
+      1,
+    );
     await more.click();
-    await expect(page.getByRole('menuitem').first()).toBeVisible();
     await expect(
       page.getByRole('menuitem', { name: 'New chat', exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await page
+      .getByRole('button', { name: 'Bottom region', exact: true })
+      .click();
+    await expect(barNew).toHaveCount(1);
+    await expect(barNew).toBeVisible();
+    await expect(more).toHaveCount(0);
+    await expect(fullSize).toHaveCount(0);
   });
 
   // The current inbox toggle contract unmounts the panel when closed and

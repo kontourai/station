@@ -27,6 +27,7 @@ import {
 } from '../regions/region-model';
 import type { DockMode } from '../types';
 import { nextTabIndex } from '../utils/tab-navigation';
+import { moveToPanelLabel } from './panelTabActions';
 import {
   type PanelHeaderSlot,
   type PanelTabMark,
@@ -309,6 +310,7 @@ function useRegionMenuActions({
   onMoveTab,
   onAddPane,
   previewChat,
+  panel,
 }: {
   chrome: DockShellChrome;
   tabs: readonly RegionChromeTab[];
@@ -316,6 +318,8 @@ function useRegionMenuActions({
   onMoveTab?: (surfaceId: string, region: RegionId) => void;
   onAddPane?: (trigger: HTMLButtonElement) => void;
   previewChat: boolean;
+  /** The region has the panel header, whose tabs say where they go in full. */
+  panel: boolean;
 }): OverflowAction[] {
   const shortcut = useShortcutDisplay('dock.maximize');
   const selectedTab = tabs.find((tab) => tab.surfaceId === selectedSurfaceId);
@@ -326,7 +330,9 @@ function useRegionMenuActions({
   const rows: OverflowAction[] = [
     ...targets.map((region) => ({
       key: `region-move-${region}`,
-      label: `Move to ${regionLabel(region)}`,
+      label: panel
+        ? moveToPanelLabel(region)
+        : `Move to ${regionLabel(region)}`,
       onSelect: () => {
         if (selectedTab && onMoveTab) onMoveTab(selectedTab.surfaceId, region);
       },
@@ -395,6 +401,7 @@ export function RegionChromeSlotsProvider({
       useChatWorkspacePreview().enabled &&
       !chrome.isMobile &&
       selectedSurfaceId === 'chat',
+    panel: panel !== undefined,
   });
   // Rows are rebuilt each render; the context changes only when what they
   // say does, so a pane reading it does not re-render on every drag frame.

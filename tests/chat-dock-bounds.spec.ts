@@ -227,10 +227,11 @@ test.describe('Dock bar bounds (#4401)', () => {
         .getByText(LONG_TITLE, { exact: true })
         .and(dock.locator('.chat-workspace-header__title > span'));
       await expect(title).toBeVisible();
-      await dock.getByRole('button', { name: 'Move the dock' }).click();
+      await dock.getByRole('button', { name: 'More', exact: true }).click();
       await page
-        .getByRole('menuitemradio', {
-          name: region === 'right' ? 'Right' : 'Left',
+        .getByRole('menuitem', {
+          name: `Move to the ${region} panel`,
+          exact: true,
         })
         .click();
       await expect(dock).toHaveAttribute('data-region', region);
