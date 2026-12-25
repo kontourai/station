@@ -1,0 +1,7 @@
+{
+  "revision": "585bc4e863ea5469f6796d43ea555759c6946940",
+
+  "notes": [
+    {"path":"docs/decisions/project-room-realtime.md","note":"The cited test file gained one case, a browser that may only read. The decision about the stream, typing and ephemeral presence is unchanged and matches it.","inputs":["docs/decisions/project-room-realtime.md","packages/sdk/src/__tests__/project-room-live.test.tsx"]}
+  ]
+}
