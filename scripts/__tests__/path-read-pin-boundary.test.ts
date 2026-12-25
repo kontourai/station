@@ -112,6 +112,8 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // Walks src-server for every place that stores something of a Project (a
   // repo scan in REPO_SCAN_SUITES); no single pin could stand for it.
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
+  // The same for every place that knows a Project by its short name.
+  'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
