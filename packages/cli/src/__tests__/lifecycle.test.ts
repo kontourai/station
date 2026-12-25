@@ -3665,6 +3665,66 @@ describe('lifecycle instance state', () => {
     }
   });
 
+  it('refuses a folder that an older Station uses, which holds no lock, and starts once that one is gone', async () => {
+    ensureDir(TEST_CWD);
+    ensureBuildOutputs('second');
+    ensureOwnerControlledStationHome(TEST_ALT_HOME);
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const older = spawn(
+      process.execPath,
+      ['-e', 'setInterval(() => {}, 1000)'],
+      { stdio: 'ignore', windowsHide: true },
+    );
+    const { lookupProcessBirthFingerprint } = await vi.importActual<
+      typeof import('@kontourai/station-shared/process-identity')
+    >('@kontourai/station-shared/process-identity');
+    // The name every Station has unless told otherwise.
+    upsertInstance(
+      'second',
+      {
+        port: 40_301,
+        uiPort: 40_311,
+        type: 'inline',
+        status: 'running',
+        pid: older.pid,
+        birth: lookupProcessBirthFingerprint(older.pid!) ?? undefined,
+      },
+      TEST_ALT_HOME,
+    );
+    const spawnChild = vi.fn(() => {
+      throw new Error('it starts');
+    });
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: { execSync: vi.fn(() => ''), spawn: spawnChild },
+    });
+    const files = () =>
+      readdirSync(TEST_ALT_HOME)
+        .sort()
+        .map((name) => [name, statSync(join(TEST_ALT_HOME, name)).mtimeMs]);
+    const before = files();
+    const base = await reserveFreePortBase();
+    const start = () =>
+      lifecycle.start({
+        baseDir: TEST_ALT_HOME,
+        homeSource: '--home',
+        instanceName: 'second',
+        serverPort: base,
+        uiPort: base + 10,
+      });
+    try {
+      await expect(start()).rejects.toThrow(
+        /^Station is already running with this data .+\nOpen it: .+\(http:\/\/localhost:40311\)/,
+      );
+      expect(spawnChild).not.toHaveBeenCalled();
+      expect(files()).toEqual(before);
+    } finally {
+      const gone = new Promise((done) => older.once('exit', done));
+      older.kill('SIGKILL');
+      await gone;
+    }
+    await expect(start()).rejects.toThrow('it starts');
+  });
+
   it('keeps startup when aggregate status hangs but authenticated identity becomes ready', async () => {
     ensureDir(TEST_CWD);
     ensureBuildOutputs('smoke-b');

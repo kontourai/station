@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as setNodeTimeout } from 'node:timers';
-import type { ClaimHostOwnerResult } from '@kontourai/station-shared/instance-registry';
+import {
+  type ClaimHostOwnerResult,
+  stationRunningOn,
+} from '@kontourai/station-shared/instance-registry';
 import { resolveOwnProcessIdentity } from '@kontourai/station-shared/process-identity';
 import {
   homeInUse,
@@ -295,7 +298,10 @@ export async function superviseService(
     dependencies.serviceHostIsOwned ??
     (() => serviceHostIsOwned(livenessTarget));
   const homeLocked =
-    dependencies.homeIsLocked ?? (() => homeIsLocked(lifecycle.baseDir));
+    dependencies.homeIsLocked ??
+    (() =>
+      homeIsLocked(lifecycle.baseDir) ||
+      stationRunningOn(lifecycle.baseDir) !== undefined);
   const handOffServiceLiveness =
     dependencies.handOffServiceLiveness ??
     ((launcherPid: number) =>

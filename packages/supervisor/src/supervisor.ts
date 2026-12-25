@@ -3,7 +3,7 @@
  * processes into one supervisor process.
  */
 import { type ChildProcess, fork, type SendHandle } from 'node:child_process';
-import { readdirSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import type { Socket } from 'node:net';
 import { dirname, join } from 'node:path';
 import packageJson from '../package.json' with { type: 'json' };
@@ -19,6 +19,7 @@ import {
 } from './generation-manager.ts';
 import {
   GenerationRegistry,
+  processFingerprint,
   reapStaleGenerations,
 } from './generation-registry.ts';
 import { type HomeLock, homeInUse, lockHome } from './home-lock.ts';
@@ -117,6 +118,21 @@ function catchesConnections(): boolean {
 }
 
 /** Signals a generation and, on POSIX, every process in its group. */
+/** An earlier version's lock file, whose very process is still running. */
+async function heldByEarlierVersion(file: string): Promise<boolean> {
+  try {
+    const { pid, startFingerprint, releasedAt } = JSON.parse(
+      readFileSync(file, 'utf8'),
+    );
+    if (releasedAt !== undefined || !startFingerprint) return false;
+    const now = await processFingerprint(pid);
+    return now.status === 'ok' && now.value === startFingerprint;
+  } catch {
+    // Empty, half-written or gone: nobody can be proven by it.
+    return false;
+  }
+}
+
 function killTree(child: ChildProcess, signal: 'SIGTERM' | 'SIGKILL'): void {
   if (process.platform !== 'win32' && child.pid !== undefined) {
     try {
@@ -449,10 +465,15 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
   lock = lockHome(options.home);
   if (!lock) throw new SupervisorStartError(homeInUse(options.home));
   try {
-    // What earlier versions kept there instead of one lock.
-    for (const name of readdirSync(runDir))
-      if (/^instance-.+\.lock\.\d+$/.test(name))
-        rmSync(join(runDir, name), { force: true });
+    // What earlier versions kept there instead of one lock. Its owner may
+    // still run: the new lock says nothing about a Station that has none.
+    const older = readdirSync(runDir)
+      .filter((name) => /^instance-.+\.lock\.\d+$/.test(name))
+      .map((name) => join(runDir, name));
+    for (const file of older)
+      if (await heldByEarlierVersion(file))
+        throw new SupervisorStartError(homeInUse(options.home));
+    for (const file of older) rmSync(file, { force: true });
     // Then the socket: only the lock's holder gets here, so only it may replace
     // a stale socket file, and binding still refuses a live listener.
     await control.listen();

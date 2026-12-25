@@ -1,12 +1,9 @@
 /** What a person is told, and gets, when a Station already runs. */
 import { existsSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve, sep } from 'node:path';
-import {
-  type InstanceConfig,
-  readInstanceRegistry,
-} from '@kontourai/station-shared/instance-registry';
+import { stationRunningOn } from '@kontourai/station-shared/instance-registry';
 import { homeInUse } from '@kontourai/station-supervisor/home-lock';
 import { CWD, DEFAULT_SERVER_PORT, DEFAULT_UI_PORT } from './helpers.js';
 
@@ -15,7 +12,8 @@ function shellPath(path: string): string {
   const home = homedir();
   const inHome = path.startsWith(home + sep);
   const rest = inHome ? path.slice(home.length + 1) : path;
-  if (process.platform === 'win32') return `"${path}"`;
+  if (process.platform === 'win32')
+    return /^[\w.:\\~-]+$/.test(path) ? path : `"${path}"`;
   const quoted = /^[\w./@%+=:,-]+$/.test(rest)
     ? rest
     : `'${rest.replaceAll("'", "'\\''")}'`;
@@ -24,29 +22,26 @@ function shellPath(path: string): string {
 
 /** How this command is called here: from the PATH, or out of a checkout. */
 function stationCommand(): string {
-  const names =
-    process.platform === 'win32'
-      ? ['station.exe', 'station.cmd', 'station.ps1']
-      : ['station'];
+  const windows = process.platform === 'win32';
+  const names = windows
+    ? ['station.exe', 'station.cmd', 'station.ps1']
+    : ['station'];
   const onPath = (process.env.PATH ?? '')
     .split(delimiter)
     .some((folder) => folder && names.some((n) => existsSync(join(folder, n))));
   if (onPath) return 'station';
+  if (windows) {
+    const own = [CWD, join(CWD, 'bin')]
+      .flatMap((folder) => names.map((name) => join(folder, name)))
+      .find((path) => existsSync(path));
+    const path = own ? shellPath(own) : 'station';
+    // PowerShell only prints a quoted path; `&` runs it.
+    return path.startsWith('"') ? `& ${path}` : path;
+  }
   const from = process.env.STATION_INVOKED_CWD ?? process.cwd();
   return existsSync(join(from, 'station')) && resolve(from) === resolve(CWD)
     ? './station'
     : shellPath(join(CWD, 'station'));
-}
-
-function running(home: string): InstanceConfig | undefined {
-  try {
-    return Object.values(readInstanceRegistry(home).instances).find(
-      (entry) => entry.status !== 'stopped' && typeof entry.pid === 'number',
-    );
-  } catch {
-    // Only the address is missing then.
-    return undefined;
-  }
 }
 
 /** Both commands work exactly as they are written here. */
@@ -60,7 +55,7 @@ export function describeHomeInUse(
     process.platform === 'win32'
       ? `${command} --home=${shellPath(folder)}`
       : `STATION_HOME=${shellPath(folder)} ${command}`;
-  const it = running(path);
+  const it = stationRunningOn(path);
   const address =
     it?.uiPort && it.type !== 'sidecar'
       ? `  (http://localhost:${it.uiPort})`
@@ -81,7 +76,33 @@ export function describeHomeInUse(
   ].join('\n');
 }
 
-const isFree = (port: number) =>
+/** A listener on this computer answers at once. */
+const ANSWER_MS = 300;
+
+const answers = (port: number, host: string) =>
+  new Promise<boolean>((done) => {
+    const socket = connect({ port, host });
+    const say = (yes: boolean) => {
+      socket.destroy();
+      done(yes);
+    };
+    socket.setTimeout(ANSWER_MS, () => say(false));
+    socket.once('connect', () => say(true));
+    socket.once('error', () => say(false));
+  });
+
+/**
+ * macOS lets a second program listen on 127.0.0.1 beside one that listens on
+ * all addresses, and gives it that one's local visitors. So the port must be
+ * silent, too.
+ */
+const isFree = async (port: number) =>
+  (await canListen(port)) &&
+  !(await Promise.all(['127.0.0.1', '::1'].map((host) => answers(port, host))))
+    // Nobody at either of the addresses that localhost stands for.
+    .some(Boolean);
+
+const canListen = (port: number) =>
   new Promise<boolean>((done) => {
     const server = createServer();
     server.once('error', () => done(false));

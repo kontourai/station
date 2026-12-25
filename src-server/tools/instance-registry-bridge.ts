@@ -606,9 +606,11 @@ function claimSidecarHost(
   if (!publishesChild && existsSync(stationHome)) {
     // Patient: this desktop's own last server may just be ending.
     const free = lockHome(stationHome);
-    if (!free)
-      return { won: false, reason: 'host-owned', owners: running(stationHome) };
-    free.release();
+    free?.release();
+    // One from before the lock holds none.
+    const owners = running(stationHome);
+    if (!free || owners.length > 0)
+      return { won: false, reason: 'host-owned', owners };
   }
   // Resolve the fingerprint before the registry lock: the lookup can spawn
   // `ps`/PowerShell, and the lock is home-wide.

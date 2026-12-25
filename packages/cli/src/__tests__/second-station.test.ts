@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
@@ -51,6 +52,26 @@ describe.skipIf(process.platform === 'win32')(
       expect(open).toContain('(http://localhost:40111)');
     });
 
+    test('what a hard stop left behind gives no address', () => {
+      const home = makeTempDir('second-station-gone-');
+      ensureStationHomeSchemaSync(home);
+      const { pid } = spawnSync(process.execPath, ['-e', '']);
+      upsertInstance(
+        'default',
+        {
+          port: 40_401,
+          uiPort: 40_411,
+          type: 'inline',
+          status: 'running',
+          pid,
+        },
+        home,
+      );
+      expect(describeHomeInUse(home, false, './station')).not.toContain(
+        'localhost',
+      );
+    });
+
     test('Desktop holds it: no command, and no address of its own', () => {
       const home = makeTempDir('second-station-desktop-');
       ensureStationHomeSchemaSync(home);
@@ -69,6 +90,28 @@ describe.skipIf(process.platform === 'win32')(
         'Open it:            the Station app',
       );
     });
+  },
+);
+
+// macOS lets 127.0.0.1 be taken beside such a program, and takes its visitors.
+test.each(['0.0.0.0', '::'])(
+  'a port that another program serves on all addresses (%s) is not free',
+  async (address) => {
+    const other = createServer();
+    const port = await new Promise<number>((resolve) =>
+      other.listen(0, address, () =>
+        resolve((other.address() as { port: number }).port),
+      ),
+    );
+    try {
+      const got = await freeStationPorts({
+        serverPort: port,
+        uiPort: port + 5,
+      });
+      expect(got.serverPort).toBeGreaterThan(port);
+    } finally {
+      other.close();
+    }
   },
 );
 

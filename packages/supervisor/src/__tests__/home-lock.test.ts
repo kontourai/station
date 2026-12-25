@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
+import { processFingerprint } from '../generation-registry.ts';
 import { HOME_LOCK_FILE, homeIsLocked, lockHome } from '../home-lock.ts';
 import { supervisorRunDir } from '../protocol.ts';
 import { makeShortHome, startSupervisor } from './harness.ts';
@@ -141,6 +142,27 @@ describe('the supervisor', () => {
       `station-supervisor: Station is already running with this data (${home}).`,
     );
     expect((await first.status()).state).toBe('serving');
+  }, 60_000);
+
+  it('starts nothing while the owner of an earlier version’s lock file runs', async () => {
+    const home = makeShortHome();
+    const first = await startSupervisor({ home });
+    await kill(first.child);
+    await first.exited;
+    const now = await processFingerprint(process.pid);
+    const old = join(supervisorRunDir(home), 'instance-test.lock.7');
+    writeFileSync(
+      old,
+      JSON.stringify({
+        pid: process.pid,
+        nonce: 'x',
+        startFingerprint: now.status === 'ok' ? now.value : '',
+      }),
+    );
+    const refused = await startSupervisor({ home, waitForServing: false });
+    expect(await refused.exited).toMatchObject({ code: 1 });
+    expect(refused.output()).toContain('Station is already running');
+    expect(readFileSync(old, 'utf8')).toContain('"nonce":"x"');
   }, 60_000);
 
   it('starts at once after a hard stop, over whatever lock files lie there', async () => {

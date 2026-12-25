@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   readInstanceRegistry,
+  removeInstance,
   resolveInstanceRegistryPath,
   upsertInstance,
 } from '@kontourai/station-shared/instance-registry';
@@ -2144,6 +2145,10 @@ describe('desktop sidecar host claim through the native bridge (#2961)', () => {
       holder.kill('SIGKILL');
       await once(holder, 'exit');
     }
+    // One from before the lock holds none, and is there all the same.
+    expect(claim()).toMatchObject({ claimed: false });
+    expect(readFileSync(join(home, 'instances.json'), 'utf8')).toBe(before);
+    removeInstance('default', home);
     expect(claim()).toMatchObject({ claimed: true });
   });
 

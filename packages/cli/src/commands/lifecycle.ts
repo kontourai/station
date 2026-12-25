@@ -73,6 +73,7 @@ import {
   reconcileStaleInstance,
   removeOwnedInstance,
   resolveInstanceRegistryPath,
+  stationRunningOn,
 } from '@kontourai/station-shared/instance-registry';
 import {
   acquireFileMutationLock,
@@ -4843,9 +4844,12 @@ export async function start(requested: StartOptions = {}): Promise<void> {
     stopRecord(runningMatch, false, 'recovery');
     runningMatch = null;
   }
-  // One data folder, one running Station. The supervisor
-  // takes the lock and has the last word.
-  if (!runningMatch && homeIsLocked(projectHome))
+  // One data folder, one running Station. The supervisor takes the lock and
+  // has the last word; a Station from before that lock is in the registry.
+  if (
+    !runningMatch &&
+    (homeIsLocked(projectHome) || stationRunningOn(projectHome))
+  )
     throw new Error(describeHomeInUse(projectHome, homeSource === 'default'));
 
   // The home schema gate runs below, before the log directory and the
