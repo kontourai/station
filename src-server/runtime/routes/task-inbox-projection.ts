@@ -5,13 +5,13 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import type { TaskRelationshipRouteAdapters } from '../../routes/orchestration/task-relationships.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import { TaskRelationshipError } from '../../services/projects/task-relationship-state.js';
 import type { TaskRoomWorkModule } from '../../services/projects/task-room-work-module.js';
 
 /** Batches discovery, then prepares and rechecks each exact relationship's reader. */
 export function createTaskInboxProjection(deps: {
-  graph: TaskGraphService;
+  graph: AuthoredTaskGraph;
   projects(): readonly Pick<ProjectConfig, 'id' | 'slug' | 'createdAt'>[];
   relationships: TaskRelationshipRouteAdapters;
   work: TaskRoomWorkModule;
