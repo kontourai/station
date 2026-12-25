@@ -1,0 +1,13 @@
+{
+  "revision": "3d4cd9c722a154e4557b99feea32f3482aeba5d1",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"One line went: ChatWorkspaceLists.tsx has no action trigger any more, because it draws only the chat palette. The page names the list and its check, which hold; responsive-surface-ratchet passes.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"One line went: ChatWorkspaceLists.tsx has no action trigger any more, because it draws only the chat palette. The page names the list and its check, which hold; responsive-surface-ratchet passes.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"One line went: ChatWorkspaceLists.tsx has no action trigger any more, because it draws only the chat palette. The page names the list and its check, which hold; responsive-surface-ratchet passes.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"One line went: ChatWorkspaceLists.tsx has no action trigger any more, because it draws only the chat palette. The page names the list and its check, which hold; responsive-surface-ratchet passes.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
