@@ -1363,8 +1363,9 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'boolean' },
     label: 'Flow delivery preview',
-    help: 'Opt in to experimental Flow delivery plans and setup tools in Coding.',
-    description: 'Track delivery plans, gates, and evidence in Coding.',
+    help: 'Opt in to experimental Flow delivery plans and setup tools, under Add a pane in a Project’s Files.',
+    description:
+      'Track delivery plans and gates, under Add a pane in a Project’s Files.',
     defaultValue: false,
   }),
   defineDeviceSetting({
@@ -1372,8 +1373,9 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'boolean' },
     label: 'Veritas readiness preview',
-    help: 'Opt in to experimental Veritas readiness and setup tools in Coding.',
-    description: 'Show workspace readiness checks and setup tools in Coding.',
+    help: 'Opt in to experimental Veritas readiness and setup tools, under Add a pane in a Project’s Files.',
+    description:
+      'Check merge readiness, under Add a pane in a Project’s Files.',
     defaultValue: false,
   }),
   defineDeviceSetting({

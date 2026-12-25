@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { type AddressInfo, createServer } from 'node:net';
 import { hostname } from 'node:os';
 import {
   engineConnectionId,
@@ -7,6 +9,7 @@ import { HEALTH_PROBE_TIMEOUT_MS } from '@kontourai/station-contracts/http';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { startWebSocketListener } from '../../../runtime/bootstrap/websocket-listener.js';
 import { markAddedAddressRequest } from '../../../security/station-browser-origins.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
@@ -2625,6 +2628,31 @@ describe('System Routes', () => {
     const body = await json(await app.request('/voice-port'));
     expect(body.success).toBe(true);
     expect(body.port).toBe(3143);
+  });
+
+  test('GET /voice-port says that another program has the port', async () => {
+    const other = createServer();
+    other.listen(0, '127.0.0.1');
+    await once(other, 'listening');
+    const { port } = other.address() as AddressInfo;
+    const voice = startWebSocketListener(
+      'voice',
+      { port, host: '127.0.0.1' },
+      {},
+    );
+    const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+    try {
+      await vi.waitFor(async () =>
+        expect(await json(await app.request('/voice-port'))).toEqual({
+          success: true,
+          voice: false,
+          unavailable: { port, portInUse: true },
+        }),
+      );
+    } finally {
+      voice.close();
+      other.close();
+    }
   });
 
   test('GET /voice-port tells a page on an added address that voice is closed to it, with no port', async () => {

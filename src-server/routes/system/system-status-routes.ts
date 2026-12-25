@@ -32,6 +32,7 @@ import {
   getAllPrerequisites,
   getProviderAdapters,
 } from '../../providers/registries/registry.js';
+import { webSocketListenerState } from '../../runtime/bootstrap/websocket-listener.js';
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
@@ -1561,6 +1562,15 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     // refused upgrade a browser will not describe.
     if (isAddedAddressRequest(c.req.raw))
       return c.json({ success: true, voice: false });
+    // Another program has the port, or it could not be opened. `voice: false`
+    // also keeps an app from before this answer away from that program.
+    const listener = webSocketListenerState('voice');
+    if (listener?.status === 'unavailable')
+      return c.json({
+        success: true,
+        voice: false,
+        unavailable: { port: listener.port, portInUse: listener.portInUse },
+      });
     const port = deps.port ?? 0;
     return c.json({ success: true, port: port + 2 });
   });

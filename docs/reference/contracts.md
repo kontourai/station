@@ -1503,7 +1503,9 @@ non-retryable.
 | `adoption_continuation_in_progress` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
+| `attachment_disk_low` | `conflict` | `false` |
 | `attachment_input_unsupported` | `input_unsupported` | `false` |
+| `attachment_limit_reached` | `conflict` | `false` |
 | `authentication_rate_limited` | `rate_limited` | `true` |
 | `client_protocol_invalid` | `input_unsupported` | `false` |
 | `client_protocol_unsupported` | `input_unsupported` | `false` |
@@ -1620,7 +1622,9 @@ running, `parallel_writer_workspace` records a workspace decision on an
 affected Session, and person/native-title control codes do not represent
 turn execution or session startup. The knowledge index's
 `no_embedding_provider` code refuses a request when no embedding provider is
-configured, so it is a request refusal, not a turn or start failure. Class-field exclusions separately name application
+configured, so it is a request refusal, not a turn or start failure. So is
+`settings_file_changed`, which refuses a settings save when the file was edited
+meanwhile. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
@@ -3388,6 +3392,9 @@ edit or delete by anyone but the message's person author.
 `PROJECT_ROOM_FILES_UNAVAILABLE_CODE` (`project_room_files_unavailable`, an
 `unavailable` failure a later retry can clear) is the 503 refusal of a new
 attachment while the room's file store cannot read every file record.
+`PROJECT_ROOM_DISK_LOW_CODE` (`project_room_disk_low`, a `conflict` failure) is
+the 409 refusal of a new attachment while the computer Station runs on is almost
+full.
 `PROJECT_ROOM_LIMITS` bounds reactions
 (`reactionEmojiPerMessage` 20, `reactionsPerMessage` 100, `reactionEmojiBytes`
 32) and revisions (`revisionsPerMessage` 50). `projectRoomReactionEmojiProblem`

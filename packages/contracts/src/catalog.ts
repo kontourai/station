@@ -770,6 +770,9 @@ export type SkillWriteRefusalReason =
    */
   | 'unresolvable-name';
 
+/** A skill save refused because someone else's save came first. */
+export const SKILL_CHANGED_CODE = 'skill-changed';
+
 /** The server's refusal to write a skill package, with its own sentence about it. */
 export interface SkillWriteRefusal {
   reason: SkillWriteRefusalReason;

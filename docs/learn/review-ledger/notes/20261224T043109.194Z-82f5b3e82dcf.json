@@ -1,0 +1,19 @@
+{
+  "revision": "408602ba54c723d877d87a5fdf37204b2947fdfe",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The map places device automation and the device tools with the live surfaces. Both files keep their place and their callers; the change adds one injected read, so no line moves.","inputs":["docs/architecture/module-map.md","src-server/services/devices/device-automation.ts","src-server/tools/station-control-device-tools.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Added the rule that a device stays with the chat that last used it, and who is refused. Checked the lease, grant and input-batch statements around it against the code: unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/decisions/device-agent-control.md","note":"Added why the lease alone was not enough and what now stands beside it, with the times from the code. The statements on fences, takeover and an idle agent's lease still hold; tests cover five and thirty minutes, close, delete, two chats at once and a person taking over.","inputs":["docs/decisions/device-agent-control.md","src-server/routes/__tests__/device-agent-capture.test.ts","src-server/routes/__tests__/device-agent.routes.test.ts","src-server/services/devices/device-automation.ts"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"It cites the device decision for coordinate-based input and the shared lease. Neither changed; a replay would meet the same refusal as any other chat's agent.","inputs":["docs/design/verified-action-replay.md","docs/decisions/device-agent-control.md","docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Added that agents of other chats wait, for how long, that a person can take over, and that the next user sees what was left open. Times match the code and the tests.","inputs":["docs/guides/mobile-device-workspace.md","src-server/services/devices/device-automation.ts","src-server/tools/station-control-device-tools.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Added the device-in-use refusal with its fields, the list mark and the limits of the rule. Field names and times checked against device-automation.ts and the route tests.","inputs":["docs/reference/browser-and-devices.md","src-server/routes/__tests__/device-agent-capture.test.ts","src-server/routes/__tests__/device-agent.routes.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The generated corpus was rebuilt from the changed pages; how it is built, bounded and served is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

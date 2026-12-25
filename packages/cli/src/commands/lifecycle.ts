@@ -4800,10 +4800,33 @@ async function fetchConsentAvailability(
   }
 }
 
+/** Why the started server has no voice, or null when it has, or cannot say. */
+async function fetchVoiceProblem(
+  url: string,
+  headers: Record<string, string>,
+): Promise<string | null> {
+  try {
+    const response = await fetch(url, {
+      headers: { ...headers, Accept: 'application/json' },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) return null;
+    const { unavailable } = (await response.json()) as {
+      unavailable?: { port?: unknown; portInUse?: unknown };
+    };
+    if (typeof unavailable?.port !== 'number') return null;
+    return unavailable.portInUse === true
+      ? `Voice isn't available: another program uses port ${unavailable.port}. Station keeps trying, so closing that program is enough.`
+      : `Voice isn't available: port ${unavailable.port} could not be opened. Station keeps trying.`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Runs `start()`'s readiness waits together, and ends the others as soon as
  * one fails (#2805): a server that exited during startup must fail `start`
- * now, not after every sibling wait (the TCP probes, the UI identity) has run
+ * now, not after every sibling wait (the UI identity, say) has run
  * out its own deadline and kept the CLI's event loop alive meanwhile.
  */
 export async function awaitReadiness(
@@ -4817,32 +4840,6 @@ export async function awaitReadiness(
   } finally {
     readiness.abort();
   }
-}
-
-/**
- * A connect failure as text. Connecting to `localhost` tries every address it
- * resolves to (Node's happy-eyeballs), and when all of them refuse the error
- * is an AggregateError whose own message is empty — which printed as `()`
- * (#4382). Name the inner failures, or at least the code, instead.
- */
-export function describeSocketError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error) || 'connection failed';
-  if (error.message) return error.message;
-  if (error instanceof AggregateError) {
-    const inner = [
-      ...new Set(
-        error.errors
-          .map((cause) =>
-            cause instanceof Error
-              ? cause.message || (cause as NodeJS.ErrnoException).code
-              : String(cause),
-          )
-          .filter(Boolean),
-      ),
-    ];
-    if (inner.length > 0) return inner.join('; ');
-  }
-  return (error as NodeJS.ErrnoException).code ?? 'connection failed';
 }
 
 /** How much of a server log's end `lastFatalServerLogLine` reads. */
@@ -4926,84 +4923,6 @@ export function serverStartFailureContext(logFile: string): string[] {
     ...(fatal ? [`Last server error: ${fatal}`] : []),
     `Server log: ${logFile}`,
   ];
-}
-
-/**
- * Waits for a TCP listener the managed server opens beside its API port (the
- * voice socket). With `childAlive` it takes the same bounded
- * slow-boot extension as `waitForIdentity` (#2964): while the server is alive
- * and its identity wait is still legitimately extending, a flat 90 s here
- * failed the start first ("Timed out waiting for TCP listener") on loaded
- * hosts. It also stops at once when the child has exited.
- */
-export async function waitForTcpOk(
-  host: string,
-  port: number,
-  timeoutMs = STARTUP_READINESS_TIMEOUT_MS,
-  options?: Pick<
-    IdentityWaitOptions,
-    'childAlive' | 'extensionMs' | 'maxExtensions' | 'log' | 'signal'
-  >,
-): Promise<void> {
-  const probeHost =
-    host === '0.0.0.0' ? 'localhost' : host === '::' ? '::1' : host;
-  const extensionMs = options?.extensionMs ?? IDENTITY_WAIT_EXTENSION_MS;
-  const maxExtensions = options?.maxExtensions ?? IDENTITY_WAIT_MAX_EXTENSIONS;
-  const log = options?.log ?? console.log;
-  let deadline = Date.now() + timeoutMs;
-  let extensionsUsed = 0;
-  let lastFailure = 'No connection established';
-
-  while (true) {
-    throwIfReadinessAborted(options?.signal);
-    if (Date.now() >= deadline) {
-      if (
-        !options?.childAlive ||
-        extensionsUsed >= maxExtensions ||
-        !options.childAlive()
-      ) {
-        break;
-      }
-      extensionsUsed += 1;
-      deadline = Date.now() + extensionMs;
-      log(
-        `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for TCP listener ${probeHost}:${port}: child process alive, last failure "${lastFailure}" — slow boot under load`,
-      );
-    }
-    const outcome = await new Promise<{ ok: boolean; failure?: string }>(
-      (resolve) => {
-        const socket = createConnection({ host: probeHost, port });
-        let settled = false;
-        const finish = (result: { ok: boolean; failure?: string }) => {
-          if (settled) return;
-          settled = true;
-          socket.destroy();
-          resolve(result);
-        };
-        socket.setTimeout(Math.min(1_000, Math.max(1, deadline - Date.now())));
-        socket.once('connect', () => finish({ ok: true }));
-        socket.once('timeout', () => finish({ ok: false, failure: 'timeout' }));
-        socket.once('error', (error) =>
-          finish({ ok: false, failure: describeSocketError(error) }),
-        );
-      },
-    );
-    if (outcome.ok) return;
-    lastFailure = outcome.failure ?? lastFailure;
-    // Not listening yet and the child is gone: it never will be.
-    if (options?.childAlive && !options.childAlive()) {
-      throw new Error(
-        `Managed server exited before TCP listener ${probeHost}:${port} was ready (${lastFailure})`,
-      );
-    }
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.min(200, Math.max(0, deadline - Date.now()))),
-    );
-  }
-
-  throw new Error(
-    `Timed out waiting for TCP listener ${probeHost}:${port} (${lastFailure})`,
-  );
 }
 
 export async function start(opts: StartOptions = {}): Promise<void> {
@@ -5687,11 +5606,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
               : {}),
           },
         ),
-      (signal) =>
-        waitForTcpOk(host, serverPort + 2, STARTUP_READINESS_TIMEOUT_MS, {
-          childAlive: childAliveProbe(serverProc.pid),
-          signal,
-        }),
       // station#1177 (review MED): the UI wait must validate the SAME boot
       // identity as the server wait — a competing instance's UI answering
       // 200 here let a lost port race look like a successful start. The
@@ -5711,6 +5625,10 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
     ]);
+    // Answering once is not staying up: a server that ended since would be
+    // reported as started.
+    if (!childAliveProbe(serverProc.pid)())
+      throw new Error('Station started, but its server ended right away.');
     if (
       installedPolicy?.summary.limits.telemetry !== false &&
       ['', '0', undefined].includes(serverEnv.DO_NOT_TRACK) &&
@@ -5820,6 +5738,15 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         `  ✗ Consent listener unavailable (expected port ${consentPort}) — approvals are unavailable until it binds.`,
       );
     }
+    // From the server's own answer, as above: whatever has the port may accept
+    // a connection too.
+    const voiceProblem = hostedProbeAuthority
+      ? null
+      : await fetchVoiceProblem(
+          `${activeLocalApiBase(host, serverPort)}/api/system/voice-port`,
+          readinessHeaders,
+        );
+    if (voiceProblem) console.log(`  ✗ ${voiceProblem}`);
     // Unconditional: the home is the one fact a start banner can carry that
     // tells an operator whether this instance is isolated, and it was printed
     // only for `--temp-home` — so the boot that silently used the real

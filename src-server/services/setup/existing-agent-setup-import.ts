@@ -41,7 +41,10 @@ import {
   readGuardedUtf8,
   revalidateGuardedDirectories,
 } from './guarded-setup-import-filesystem.js';
-import { SetupImportReceiptStore } from './setup-import-receipt-store.js';
+import {
+  SetupImportReceiptStore,
+  SetupImportStoreChangedError,
+} from './setup-import-receipt-store.js';
 
 const MAX_FILES = SETUP_IMPORT_MAX_ITEMS;
 const MAX_ENUMERATION_ENTRIES = 128;
@@ -64,6 +67,8 @@ type SetupImportErrorCode =
   | 'RECEIPT_NOT_FOUND'
   | 'RECEIPT_CONFLICT'
   | 'TOO_MANY_FILES';
+
+const STORE_CHANGE_ATTEMPTS = 3;
 
 export class SetupImportError extends Error {
   constructor(readonly code: SetupImportErrorCode) {
@@ -1340,8 +1345,8 @@ export class ExistingAgentSetupImportModule {
   private async mutateStore<T>(update: (store: Persisted) => T): Promise<T> {
     let result: T;
     let updateError: unknown;
-    try {
-      await this.receiptStore().mutate<Persisted>((current) => {
+    const apply = () =>
+      this.receiptStore().mutate<Persisted>((current) => {
         try {
           const store = this.normalizeStore(current);
           result = update(store);
@@ -1356,6 +1361,20 @@ export class ExistingAgentSetupImportModule {
           throw error;
         }
       });
+    try {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await apply();
+          break;
+        } catch (error) {
+          // Nothing was saved, so apply this change on top of the outside edit.
+          if (
+            !(error instanceof SetupImportStoreChangedError) ||
+            attempt === STORE_CHANGE_ATTEMPTS
+          )
+            throw error;
+        }
+      }
     } catch {
       if (updateError instanceof SetupImportError) throw updateError;
       throw new SetupImportError('STORE_UNAVAILABLE');

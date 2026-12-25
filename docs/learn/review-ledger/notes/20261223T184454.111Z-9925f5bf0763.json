@@ -1,0 +1,7 @@
+{
+  "revision": "89732cbf4bf54db124aab78cdfa818c2bcdb21b1",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"DiffPanel.tsx and its test changed how a drawn file is identified: by its contents, so a file is never shown under the name of one just committed. Checked the Worktree diff and Commit chooser entries; still accurate.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/DiffPanel.test.tsx","src-ui/src/components/coding-layout/DiffPanel.tsx","src-ui/src/components/coding-layout/diff-files.ts"]}
+  ]
+}
