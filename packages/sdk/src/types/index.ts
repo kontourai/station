@@ -83,6 +83,7 @@ export interface AgentSummary {
   tools?: import('@kontourai/station-contracts/agent').AgentTools;
   ui?: import('@kontourai/station-contracts/agent').AgentUIConfig;
   unavailableFix?: import('@kontourai/station-contracts/enriched-agent').EnrichedAgentProjection['unavailableFix'];
+  signInExpired?: import('@kontourai/station-contracts/enriched-agent').EnrichedAgentProjection['signInExpired'];
   /** The installed plugin that contributed this Agent; absent for any other. */
   plugin?: string;
 }

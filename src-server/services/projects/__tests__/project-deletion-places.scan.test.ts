@@ -26,6 +26,7 @@ const CHATS = 'chats stay, and so does what belongs to one';
 const STAYS: Record<string, string> = {
   'services/projects/task-graph-service.ts': TASKS,
   'services/projects/task-output-module.ts': TASKS,
+  'services/projects/task-room-request-store.ts': TASKS,
   'services/projects/task-room-work-module.ts': TASKS,
   'services/evidence/answer-narrative-binding-module.ts': TASKS,
   'services/orchestration/project-task-room-activation.ts': TASKS,

@@ -1976,8 +1976,9 @@ describe('ConnectionService', () => {
       config: {
         readinessState: 'missing_prerequisites',
         readinessReason: expect.stringContaining(
-          'Sign in again, then run Check connection on this engine to prove recovery.',
+          "'s sign-in has expired. Sign in again to use it.",
         ),
+        signInRefused: true,
       },
       capabilityInventory: {
         status: 'warning',

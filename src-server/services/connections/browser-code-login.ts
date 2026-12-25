@@ -21,6 +21,7 @@ import {
   type LoginPin,
   LoginRefusedError,
   loginAttempts,
+  type SignInAgain,
 } from './login-attempts.js';
 
 const logger = createLogger({ name: 'browser-code-login' });
@@ -262,6 +263,10 @@ export class BrowserCodeLoginManager {
    * `homeEnv` replaces the account's own config-home override. The default
    * account passes the environment its sessions run under (nothing, when it has
    * no override), so Claude signs in where a chat will look for the credential.
+   *
+   * `again`: Claude itself refused a message on this account for its sign-in.
+   * Its status still answers "signed in" then, so that answer protects
+   * nothing any more and doesn't stop the sign-in.
    */
   async start(
     dir: string,
@@ -269,6 +274,7 @@ export class BrowserCodeLoginManager {
     homeEnv?: Record<string, string>,
     attemptId?: string,
     pin?: LoginPin,
+    again?: SignInAgain,
   ) {
     const key = this.keyFor(dir, homeEnv);
     if (this.attempts.isCancelled(attemptId, key))
@@ -311,7 +317,10 @@ export class BrowserCodeLoginManager {
           'This Claude installation does not offer browser sign-in.',
         );
       const auth = await this.deps.verify('claude', dir, undefined, homeEnv);
-      if (auth.state !== 'unauthenticated')
+      if (
+        auth.state !== 'unauthenticated' &&
+        !(again && auth.state === 'authenticated')
+      )
         throw new LoginRefusedError(
           auth.state === 'authenticated'
             ? 'This account is already signed in.'
@@ -433,6 +442,8 @@ export class BrowserCodeLoginManager {
             undefined,
             homeEnv,
           );
+          if (code === 0 && verified.state === 'authenticated')
+            again?.onSignedIn();
           this.finish(
             session,
             code === 0 && verified.state === 'authenticated'

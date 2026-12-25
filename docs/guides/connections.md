@@ -203,6 +203,16 @@ confirms authentication. **Cancel** stops a pending login. Returning to the
 account resumes status checks. Login capabilities come from the installed CLI;
 unsupported or unreadable installations remain unavailable.
 
+A login can also expire while the engine still reports the account signed in. The
+engine then refuses the next message. The chat says **Claude Code’s sign-in has
+expired** with **Sign in** right there, Engines and the Agent say the same, and
+the Inbox shows one row for the engine however many chats and automations met it.
+After signing in, the refused message is one press away (**Send again**), or
+**Continue** when the Agent had already begun. Messages that were waiting stay
+in their order and go out after it, unless the chat has moved to another Agent,
+engine or folder. Signing in anywhere else works too: just send a message, and
+the engine's answer clears it.
+
 If Station cannot confirm that a device-code sign-in process stopped, it keeps
 the host slot reserved. Ask the Station host operator to verify that the
 launcher and all its descendants have stopped before restarting Station. If the
@@ -235,7 +245,8 @@ approval.
 Relayed login signs in saved credential profiles from this page, and the default
 account of Claude Code and Codex, here and from Home's first run (the
 account-login routes with no profile reference). Station starts the engine's own
-login only when the engine reports the account signed out. It runs the program
+login only when the engine reports the account signed out, or when it refused a
+message on that account because its login has expired. It runs the program
 Station resolves for the engine under Station's own scrubbed environment plus
 the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
@@ -549,10 +560,10 @@ or for sending work, then choose **Return to New Chat** to resume a draft
 you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
-Station's name and a chevron on a desktop; the dot and chevron on a phone), or
-press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
+Station's name and a chevron on a desktop; the dot and chevron on a phone,
+where only **Offline** and a lasting **Busy** are also said in words), or press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
 state word follows the name only while the Station is not connected:
-**Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
+**Reconnecting…**, **Busy**, **Offline**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
 answers as a different Station). The chip says a state, never a verb: it opens
 the menu. A small **!** beside the dot means the Station has notices. The
@@ -576,7 +587,7 @@ switches to the first match. Stations that do not match fold into one line,
 opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
-place of how it is reached, or **Can't connect · This phone’s access:
+place of how it is reached, or **Offline · This phone’s access:
 Standard** while it cannot connect, and there is no **Connect a device**. The
 menu offers **Connect a device** only once the Station has confirmed, since the
 menu opened, that this browser may invite another device (the operator, or the
@@ -600,7 +611,7 @@ history, so Back can return to one of them on the Station you switched to.
 
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
-chip red (**Can't connect**). Pairing and identity problems show their remedy
+chip red (**Offline**). Pairing and identity problems show their remedy
 as soon as Station detects them.
 
 Opening the menu checks each other Station's public handshake, from this
@@ -665,7 +676,7 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
+**Offline**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
 The page checks saved Stations when it opens and keeps the current Station's
 status up to date. In the dialog, inactive rows show **Not checked** until

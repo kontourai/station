@@ -54,6 +54,8 @@ interface StationMessageSearchSource {
   ):
     | readonly AuthorizedMessageSearchMatch[]
     | Promise<readonly AuthorizedMessageSearchMatch[]>;
+  /** Older answers are still being added: one can be missing. */
+  olderRepliesPending?(): boolean;
 }
 
 type StationMessageSearchAuthority =
@@ -276,7 +278,8 @@ export function createStationMessageSearchProvider(input: {
           reason: 'source-unavailable',
         };
       }
-      const partial = matches.length > request.limit;
+      const filling = input.source.olderRepliesPending?.() === true;
+      const partial = filling || matches.length > request.limit;
       const results = matches.slice(0, request.limit).map((match) => ({
         id: JSON.stringify([
           match.conversationId,
@@ -312,7 +315,10 @@ export function createStationMessageSearchProvider(input: {
         version: UNIFIED_SEARCH_V1,
         state: partial ? 'partial' : 'available',
         results,
-        ...(partial ? { reason: 'result-window' } : {}),
+        // Nobody can guess that answers are missing; more results they can.
+        ...(partial
+          ? { reason: filling ? 'source-partial' : 'result-window' }
+          : {}),
       };
     },
   };

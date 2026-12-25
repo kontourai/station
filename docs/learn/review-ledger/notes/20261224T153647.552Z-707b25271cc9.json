@@ -1,0 +1,7 @@
+{
+  "revision": "cefc2b5e8a8304d0e9e65f554f0a94e7bb7dd570",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Only the sidebar test's way of waiting for the account button changed. The footer order this page gives is still what the test checks.","inputs":["docs/design/pane-relationships.md","src-ui/src/__tests__/QuietSidebar.test.tsx"]}
+  ]
+}

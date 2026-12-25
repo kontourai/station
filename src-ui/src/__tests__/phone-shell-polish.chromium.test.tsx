@@ -224,8 +224,8 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
             <div class="start-composer__box">
               <textarea class="start-composer__input"></textarea>
               <div class="start-composer__actions"><button class="start-composer__start">Start</button></div>
+              <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest"><div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div></div></div>
             </div>
-            <div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div>
           </form>
         </div>`);
       const dock = page.locator('.new-chat-modal');
