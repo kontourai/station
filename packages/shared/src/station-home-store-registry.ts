@@ -121,6 +121,7 @@ export const STATION_HOME_ROOTS: Readonly<
   plugins: 'state',
   pricing: 'state',
   'project-creation-requests': 'state',
+  'project-library': 'state',
   'project-resource-shadow.json': 'state',
   // Private source selections and AWS profile names; credentials stay with AWS.
   'project-s3-sources.json': 'state',
@@ -149,6 +150,7 @@ export const STATION_HOME_ROOTS: Readonly<
   'station-home-recovery.json': 'state',
   'task-benchmark-runs.json': 'state',
   'task-captures': 'state',
+  'task-recordings': 'state',
   // #4508: recorded GitHub follow-ups and their cursors, per Task.
   'task-follow-ups': 'state',
   'task-graph.json': 'state',

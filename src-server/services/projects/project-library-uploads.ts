@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, realpath } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as settle } from 'node:timers/promises';
@@ -871,6 +872,25 @@ export class ProjectLibraryUploads {
         this.retiringNow.delete(retiring);
       }
     });
+  }
+
+  /**
+   * The Project is gone: removes what is still here of it, also after a stop.
+   * `false` while something is left.
+   */
+  async clearDeletedProject(projectId: string): Promise<boolean> {
+    if (!existsSync(this.root)) return true;
+    await this.removeProject(projectId, async () => {});
+    return this.withRoot(
+      async (root) =>
+        !(await root.entries()).some(
+          (name) =>
+            name === projectId ||
+            RETIRING_FOLDER.exec(name)?.[1] === projectId ||
+            // These no longer say whose they were.
+            DELETED_FOLDER.test(name),
+        ),
+    );
   }
 
   /** Move the Project folder aside in the held root; undefined when absent. */
