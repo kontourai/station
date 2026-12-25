@@ -265,7 +265,7 @@ describe('published CLI bundle', () => {
     // it cannot be bundled; it is loaded only on Windows.
     expect(manifest.dependencies ?? {}).toEqual({
       '@napi-rs/keyring': '2.1.3',
-      koffi: '3.5.0',
+      koffi: '3.5.1',
       qrcode: '^1.5.4',
     });
     expect(optionalPeers).toContain('esbuild');
