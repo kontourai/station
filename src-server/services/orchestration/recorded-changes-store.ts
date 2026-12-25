@@ -95,6 +95,12 @@ export interface RecordedChange {
   readonly aboutInvitation?: string;
 }
 
+export interface HistoryRow extends RecordedChange {
+  /** Neither saved nor not saved: Station stopped, and has not looked yet. */
+  readonly open: boolean;
+  readonly textsRemoved?: RecordedChange;
+}
+
 export interface RecordedChangesStore {
   begin(stationId: string, drafts: readonly ChangeDraft[]): readonly string[];
   finish(ids: readonly string[]): void;
@@ -111,6 +117,15 @@ export interface RecordedChangesStore {
   ): RecordedChange[];
   /** Only the changes of the Task's state, oldest first. */
   states(task: ChangedTask): RecordedChange[];
+  /** What happened, newest first: one row for each change, without its ending. */
+  history(
+    task: ChangedTask,
+    page: { readonly limit: number; readonly before?: number },
+  ): { rows: HistoryRow[]; total: number; begins: boolean };
+  /** The number of a signed-in id that appeared here before. */
+  person(principalId: string): string | undefined;
+  /** Whether the list of people still says whose number this is. */
+  knows(person: string): boolean;
   texts(id: string): ChangeText[];
   /**
    * Takes the old and new text of one change away for good, and the same text
@@ -125,6 +140,12 @@ type Row = Record<string, string | number | null>;
 
 /** One answer's worth. More is read page by page. */
 const MAX_PAGE = 500;
+
+/** Rows of `r` that are a change of their own: no endings, and none that failed. */
+const HAPPENED = `(r.event IN ('restored', 'gap')
+  OR (r.event = 'done' AND r.author_kind IS NOT NULL)
+  OR (r.event = 'begun' AND NOT EXISTS (SELECT 1 FROM recorded_changes AS f
+    WHERE f.change_id = r.change_id AND f.event = 'not_done')))`;
 
 const taskChain = (task: ChangedTask) => `task:${task.createdAt}:${task.id}`;
 const projectChain = (projectId: string) => `project:${projectId}`;
@@ -425,11 +446,62 @@ export function createSqliteRecordedChangesStore(
         ) as Row[];
       return rows.reverse().map(parse);
     },
+    history(task, { limit, before = Number.MAX_SAFE_INTEGER }) {
+      const chain = taskChain(task);
+      const rows = db
+        .prepare(
+          `SELECT * FROM recorded_changes AS r WHERE chain = ? AND seq < ? AND ${HAPPENED} ORDER BY seq DESC LIMIT ?`,
+        )
+        .all(chain, before, Math.min(limit, MAX_PAGE)) as Row[];
+      const counted = db
+        .prepare(
+          `SELECT COUNT(*) AS total, MIN(seq) AS first FROM recorded_changes AS r WHERE chain = ? AND ${HAPPENED}`,
+        )
+        .get(chain) as { total: number; first: number | null };
+      const also = db.prepare(
+        "SELECT * FROM recorded_changes WHERE change_id = ? AND event IN ('done', 'text_removed')",
+      );
+      const first =
+        counted.first === null
+          ? undefined
+          : (db
+              .prepare('SELECT what FROM recorded_changes WHERE seq = ?')
+              .get(counted.first) as { what: string });
+      return {
+        total: counted.total,
+        begins:
+          !!first && (JSON.parse(first.what) as string[]).includes('created'),
+        rows: rows.map((row) => {
+          const change = parse(row);
+          const others = (also.all(change.id) as Row[]).map(parse);
+          const textsRemoved = others.find(
+            ({ event }) => event === 'text_removed',
+          );
+          return {
+            ...change,
+            open:
+              change.event === 'begun' &&
+              !others.some(({ event }) => event === 'done'),
+            ...(textsRemoved ? { textsRemoved } : {}),
+          };
+        }),
+      };
+    },
+    person: (principalId) =>
+      (
+        db
+          .prepare('SELECT number FROM recorded_people WHERE principal_id = ?')
+          .get(principalId) as { number: string } | undefined
+      )?.number,
+    knows: (person) =>
+      db
+        .prepare('SELECT 1 FROM recorded_people WHERE number = ?')
+        .get(person) !== undefined,
     states: (task) =>
       (
         db
           .prepare(
-            'SELECT * FROM recorded_changes WHERE chain = ? AND status_after IS NOT NULL ORDER BY seq',
+            `SELECT * FROM recorded_changes AS r WHERE chain = ? AND status_after IS NOT NULL AND ${HAPPENED} ORDER BY seq`,
           )
           .all(taskChain(task)) as Row[]
       ).map(parse),

@@ -1,0 +1,79 @@
+import { type Context, Hono } from 'hono';
+import { z } from 'zod';
+import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
+import { readTaskHistory } from '../../services/projects/task-history.js';
+import type { TaskRelationshipRouteAdapters } from './task-relationships.js';
+
+const PAGE = 100;
+const readInput = z.object({
+  taskCreatedAt: z.string().datetime(),
+  limit: z.coerce.number().int().min(1).max(PAGE).default(PAGE),
+  before: z.coerce.number().int().positive().optional(),
+});
+const removeInput = z.object({ taskCreatedAt: z.string().datetime() }).strict();
+
+/**
+ * Who changed a Task, for whoever may read it: the same check as the Task's
+ * own relationships, and no right of its own. Removing a text takes the right
+ * to edit the Task. No station-control tool names either route.
+ */
+export function createTaskHistoryRoutes(deps: {
+  graph: Pick<AuthoredTaskGraph, 'readTask'>;
+  store: RecordedChangesStore;
+  access: TaskRelationshipRouteAdapters;
+  readerId(request: Request): string;
+  operatorId: string;
+  authorOf(request: Request): ChangeAuthor;
+}) {
+  const app = new Hono();
+  const unavailable = (c: Context) =>
+    c.json({ success: false, error: 'Task history unavailable' }, 404);
+  const open = async (c: Context, taskCreatedAt: string) => {
+    const access = await deps.access.authorityForRequest(c.req.raw);
+    const task = deps.graph.readTask(c.req.param('taskId') ?? '');
+    return access &&
+      deps.access.isCurrent(c.req.raw) &&
+      task?.createdAt === taskCreatedAt &&
+      access.canReadTask(task)
+      ? { access, task }
+      : undefined;
+  };
+
+  app.get('/:taskId/history', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const input = readInput.safeParse(c.req.query());
+    if (!input.success)
+      return c.json({ success: false, error: 'Invalid history request' }, 400);
+    const opened = await open(c, input.data.taskCreatedAt);
+    if (!opened) return unavailable(c);
+    return c.json({
+      success: true,
+      data: readTaskHistory({
+        store: deps.store,
+        task: opened.task,
+        readerId: deps.readerId(c.req.raw),
+        operatorId: deps.operatorId,
+        limit: input.data.limit,
+        before: input.data.before,
+        canRemoveTexts: opened.access.canMutateTask(opened.task),
+      }),
+    });
+  });
+
+  app.post('/:taskId/history/:changeId/remove-texts', async (c) => {
+    const input = removeInput.safeParse(await c.req.json().catch(() => null));
+    if (!input.success)
+      return c.json({ success: false, error: 'Invalid history request' }, 400);
+    const opened = await open(c, input.data.taskCreatedAt);
+    if (!opened?.access.canMutateTask(opened.task)) return unavailable(c);
+    const removed = deps.store.removeTexts(
+      c.req.param('changeId'),
+      opened.task,
+      deps.authorOf(c.req.raw),
+    );
+    return removed ? c.json({ success: true, data: null }) : unavailable(c);
+  });
+  return app;
+}

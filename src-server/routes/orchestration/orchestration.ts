@@ -6228,7 +6228,9 @@ export function createOrchestrationRoutes(
                   {
                     taskId: roomRequest.taskId,
                     taskCreatedAt: scope.taskCreatedAt,
-                    agentId: roomRequest.agentId,
+                    agentId: executionProfileAgentId(
+                      normalizeExecutionTarget(body.target).agent,
+                    ),
                   },
                   c.req.raw,
                 );

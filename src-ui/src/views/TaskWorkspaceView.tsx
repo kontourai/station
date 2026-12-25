@@ -142,6 +142,10 @@ const TASK_VIEWS = {
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
 
+const loadTaskHistory = () =>
+  import('./task-workspace/TaskHistorySection').then(
+    ({ TaskHistorySection }) => ({ default: TaskHistorySection }),
+  );
 const LazyTaskBenchmarkPanel = lazy(() =>
   import('./task-workspace/TaskBenchmarkPanel').then(
     ({ TaskBenchmarkPanel }) => ({
@@ -1084,6 +1088,13 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
+        {requestScope && tab === 'Details' && (
+          <LazyBoundary
+            load={loadTaskHistory}
+            componentProps={{ task: graph.task, scope: requestScope, agents }}
+            pending={<SkeletonList count={3} label="Loading the history" />}
+          />
+        )}
         {tab === 'Details' && (
           <TaskCapabilityPath
             taskId={graph.task.id}

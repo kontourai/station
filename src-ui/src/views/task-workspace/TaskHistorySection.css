@@ -1,0 +1,216 @@
+.task-history {
+  container-type: inline-size;
+}
+
+.task-history__stages {
+  display: flex;
+  gap: var(--k-space-1);
+  margin: var(--k-space-3) 0 var(--k-space-4);
+  padding: 0;
+  list-style: none;
+}
+.task-history__stage {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-panel);
+}
+.task-history__stage:first-child {
+  border-start-start-radius: var(--k-radius-lg);
+  border-end-start-radius: var(--k-radius-lg);
+}
+.task-history__stage:last-child {
+  border-start-end-radius: var(--k-radius-lg);
+  border-end-end-radius: var(--k-radius-lg);
+}
+.task-history__stage[data-look="ahead"] {
+  border-style: dashed;
+  background: none;
+  color: var(--text-muted);
+}
+.task-history__stage[data-look="now"] {
+  --stage-ink: var(--k-active);
+  border-color: var(--stage-ink);
+  background: color-mix(in oklab, var(--stage-ink) 14%, var(--k-panel));
+}
+.task-history__stage[data-look="now"]:is(
+  [data-stage="in_review"],
+  [data-stage="blocked"]
+) {
+  --stage-ink: var(--k-caution);
+}
+.task-history__stage[data-look="now"][data-stage="done"] {
+  --stage-ink: var(--k-positive);
+}
+.task-history__stage-name {
+  font-weight: 600;
+}
+.task-history__stage-time {
+  --room-avatar-size: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-block-start: var(--k-space-1);
+  color: var(--text-muted);
+  font-size: var(--st-meta);
+}
+.task-history__stage[data-look="now"] .task-history__stage-time {
+  color: var(--k-text);
+}
+
+.task-history__day {
+  margin: var(--k-space-3) 0 var(--k-space-2);
+  color: var(--text-muted);
+  font-size: var(--st-meta);
+  font-weight: 600;
+}
+.task-history__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-history__line {
+  --room-avatar-size: 36px;
+  position: relative;
+  display: flex;
+  gap: var(--k-space-3);
+  padding-block-end: var(--k-space-4);
+}
+/* From one face to the next, not beyond the last one of a day. */
+.task-history__line:not(:last-child)::before {
+  position: absolute;
+  inset-block: var(--room-avatar-size) 0;
+  inset-inline-start: calc(var(--room-avatar-size) / 2 - 1px);
+  inline-size: 2px;
+  background: var(--k-line);
+  content: "";
+}
+.task-history__face {
+  position: relative;
+  flex: none;
+  align-self: start;
+}
+.task-history__mark {
+  position: absolute;
+  inset-block-end: -5px;
+  inset-inline-end: -6px;
+  display: grid;
+  inline-size: 20px;
+  block-size: 20px;
+  place-items: center;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: 50%;
+  background: var(--k-panel);
+}
+.task-history__mark svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+.task-history__station svg {
+  inline-size: 70%;
+  block-size: 70%;
+}
+
+.task-history__what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--k-space-2);
+}
+.task-history__said {
+  min-block-size: var(--room-avatar-size);
+  margin: 0;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+.task-history__time {
+  color: var(--text-muted);
+  font-size: var(--st-meta);
+  font-variant-numeric: tabular-nums;
+}
+.task-history__arrow {
+  color: var(--k-active);
+  vertical-align: -0.15em;
+}
+.task-history__to {
+  --room-avatar-size: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.task-history__note,
+.task-history__text {
+  grid-column: 1 / -1;
+}
+.task-history__note,
+.task-history__quiet {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--st-meta);
+}
+.task-history__text {
+  margin-block-start: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  overflow-wrap: anywhere;
+}
+.task-history__text p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.task-history__text :is(ins, del) {
+  padding: 1px 3px;
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.task-history__text ins {
+  background: color-mix(in oklab, var(--diff-addition) 20%, var(--k-panel));
+  text-decoration: none;
+}
+.task-history__text del {
+  background: color-mix(in oklab, var(--diff-deletion) 20%, var(--k-panel));
+}
+.task-history__text summary {
+  min-block-size: var(--touch-target-min, 0px);
+  margin-block-start: var(--k-space-2);
+  align-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--st-meta);
+}
+.task-history__text h5 {
+  margin: var(--k-space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--st-meta);
+  font-weight: 600;
+}
+
+/* On a phone the parts keep their words; who has it is said in the lines. */
+@container (max-width: 34rem) {
+  .task-history__stage {
+    padding: var(--k-space-2) var(--k-space-1);
+  }
+  .task-history__stage-name {
+    font-size: var(--st-meta);
+  }
+  .task-history__stage-time .task-room-avatar {
+    display: none;
+  }
+}
+/* Five or more parts, or a very narrow page: two rows of them. */
+@container (max-width: 24rem) {
+  .task-history__stages {
+    flex-wrap: wrap;
+  }
+  .task-history__stage {
+    flex-basis: calc(50% - var(--k-space-1));
+  }
+}

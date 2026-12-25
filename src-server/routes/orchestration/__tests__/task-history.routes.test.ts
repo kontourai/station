@@ -1,0 +1,151 @@
+import { DatabaseSync } from 'node:sqlite';
+import type { TaskHistory } from '@kontourai/station-contracts/task-graph';
+import { beforeEach, expect, test } from 'vitest';
+import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recorded-changes.js';
+import {
+  createSqliteRecordedChangesStore,
+  type RecordedChangesStore,
+} from '../../../services/orchestration/recorded-changes-store.js';
+import type { ChangeAuthor } from '../../../services/projects/task-change-author.js';
+import { createTaskHistoryRoutes } from '../task-history.js';
+
+const task = {
+  id: 'task-1',
+  projectId: 'harbor',
+  title: 'Berths',
+  createdAt: '2026-12-25T08:00:00.000Z',
+};
+const maya: ChangeAuthor = {
+  kind: 'person',
+  person: { id: 'human:tailscale-serve:maya@example.test', name: 'Maya' },
+};
+const scout: ChangeAuthor = {
+  kind: 'agent',
+  agent: 'scout',
+  sessionId: 'session-1',
+  owner: maya.kind === 'person' ? maya.person : undefined,
+  actingFor: maya.kind === 'person' ? maya.person : undefined,
+};
+
+let store: RecordedChangesStore;
+let may: { read: boolean; edit: boolean };
+let reader: string;
+const change = (
+  author: ChangeAuthor,
+  texts: { field: string; before?: string; after?: string }[],
+  status?: { before?: string; after: string },
+) =>
+  store.finish(
+    store.begin('station-1', [
+      {
+        projectId: 'harbor',
+        task,
+        texts,
+        author,
+        ...(status ? { status } : {}),
+      },
+    ]),
+  );
+const app = () =>
+  createTaskHistoryRoutes({
+    graph: { readTask: (id) => (id === task.id ? (task as never) : null) },
+    store,
+    access: {
+      isCurrent: () => true,
+      authorityForRequest: async () =>
+        ({
+          canReadTask: () => may.read,
+          canMutateTask: () => may.edit,
+        }) as never,
+    },
+    readerId: () => reader,
+    operatorId: 'human:local:operator',
+    authorOf: () => ({ kind: 'person', person: { id: reader } }),
+  });
+const read = async (query = '') => {
+  const response = await app().request(
+    `/task-1/history?taskCreatedAt=${encodeURIComponent(task.createdAt)}${query}`,
+  );
+  return {
+    status: response.status,
+    text: await response.clone().text(),
+    data: ((await response.json()) as { data?: TaskHistory }).data,
+  };
+};
+const removeTexts = (id: string) =>
+  app().request(`/task-1/history/${id}/remove-texts`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ taskCreatedAt: task.createdAt }),
+  });
+
+beforeEach(() => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(RECORDED_CHANGES_MIGRATION);
+  store = createSqliteRecordedChangesStore(db);
+  may = { read: true, edit: true };
+  reader = 'human:local:operator';
+  change(maya, [{ field: 'created' }, { field: 'title', after: 'Boats' }], {
+    after: 'todo',
+  });
+  change(scout, [{ field: 'title', before: 'Boats', after: 'Berths' }]);
+});
+
+test('tells who did what, newest first, without a number or a sign-in', async () => {
+  const { data, text } = await read();
+  expect(data).toMatchObject({
+    total: 2,
+    complete: true,
+    entries: [
+      { by: { kind: 'agent', id: 'scout', for: { name: 'Maya' } } },
+      { by: { kind: 'person', name: 'Maya' }, status: { after: 'todo' } },
+    ],
+    states: [{ status: { after: 'todo' } }],
+  });
+  expect(text).not.toMatch(/tailscale|maya@/);
+  expect(text).not.toContain(
+    store.person('human:tailscale-serve:maya@example.test'),
+  );
+  expect(text).not.toContain('session-1');
+});
+
+test('calls the reader "you"', async () => {
+  reader = 'human:tailscale-serve:maya@example.test';
+  expect((await read()).data?.entries[1]?.by).toEqual({
+    kind: 'person',
+    name: 'Maya',
+    you: true,
+  });
+});
+
+test('goes on where the last page ended', async () => {
+  const first = await read('&limit=1');
+  expect(first.data?.entries).toHaveLength(1);
+  const second = await read(`&limit=1&before=${first.data?.before}`);
+  expect(second.data?.entries[0]?.by.kind).toBe('person');
+  expect(second.data?.before).toBeUndefined();
+});
+
+test('whoever may not read the Task gets nothing, and it looks like no Task', async () => {
+  may.read = false;
+  const { status, text } = await read();
+  expect(status).toBe(404);
+  expect(text).not.toContain('Maya');
+});
+
+test('removing a text takes the right to edit, and leaves the line', async () => {
+  const id = (await read()).data!.entries[0]!.id;
+  may.edit = false;
+  expect((await removeTexts(id)).status).toBe(404);
+  expect((await read()).text).toContain('Boats');
+  may.edit = true;
+  expect((await removeTexts(id)).status).toBe(200);
+  const after = await read();
+  expect(after.text).not.toContain('Boats');
+  expect(after.data?.total).toBe(2);
+  expect(after.data?.entries[0]).toMatchObject({
+    texts: [{ field: 'title', removed: true }],
+    textsRemovedBy: { kind: 'person', you: true },
+  });
+  expect((await removeTexts('unknown')).status).toBe(404);
+});

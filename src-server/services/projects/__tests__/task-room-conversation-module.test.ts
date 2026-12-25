@@ -446,7 +446,7 @@ async function fixture(observe = true) {
       resolveAttachments: (input) => room.resolveAttachments(input),
       authorize,
       resolveContext: async () => brief,
-      onStarted: (task) => conversation.started(task),
+      onStarted: (task, request) => conversation.started(task, request),
       onRecorded: (...args) => conversation.recorded(...args),
       onReply: (...args) => conversation.reply(...args),
       admitReply: (...args) => conversation.admission(...args),

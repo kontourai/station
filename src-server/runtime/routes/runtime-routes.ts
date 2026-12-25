@@ -731,6 +731,7 @@ import { createStandingAgentRoutes } from '../../routes/orchestration/standing-a
 import { createTaskBenchmarkReplayRoutes } from '../../routes/orchestration/task-benchmark-replay-routes.js';
 import { createTaskBenchmarkRoutes } from '../../routes/orchestration/task-benchmark-routes.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
+import { createTaskHistoryRoutes } from '../../routes/orchestration/task-history.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
 import { createTaskOutputRoutes } from '../../routes/orchestration/task-outputs.js';
@@ -7295,6 +7296,19 @@ export function configureRuntimeRoutes(
       taskRelationshipAuthority,
     ),
   );
+  if (context.orchestrationEventStore)
+    context.app.route(
+      '/api/tasks',
+      createTaskHistoryRoutes({
+        graph: context.taskGraphService,
+        store: context.orchestrationEventStore.recordedChangesStore(),
+        access: taskRelationshipAuthority,
+        readerId: (request) =>
+          conversationReadAuthorityForRequest(request).userId,
+        operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        authorOf: changeAuthorOf,
+      }),
+    );
   const taskInboxProjection = context.orchestrationEventStore
     ? createTaskInboxProjection({
         graph: context.taskGraphService,
