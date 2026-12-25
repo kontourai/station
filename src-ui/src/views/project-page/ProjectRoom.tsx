@@ -1,4 +1,5 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from '@kontourai/station-contracts/project-identity';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
@@ -124,6 +125,7 @@ import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
+import { UnfinishedProjectSetup } from './UnfinishedProjectSetup';
 import { useFillPageHeight } from './useFillPageHeight';
 
 /** No answer about the room: the server failed or could not be reached. */
@@ -523,6 +525,10 @@ interface ProjectRoomEdit {
   /** Who the message names; an edit keeps those still written (#4799). */
   people: RoomMentionPerson[];
 }
+const isUnfinishedProject = (error: unknown) =>
+  error instanceof StationHttpError &&
+  error.code === PROJECT_IDENTITY_NOT_PREPARED_CODE;
+
 /** What a refused reaction, edit or delete tells the person. */
 function messageActionFailure(error: unknown, action: string) {
   const code = error instanceof StationHttpError ? error.code : undefined;
@@ -1343,19 +1349,27 @@ function ProjectRoomSession({
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
-        <ErrorState
-          variant="compact"
-          title="Room unavailable. Check your connection and Project access."
-          action={
-            <Button
-              onClick={
-                view ? () => void room.discovery.refetch() : room.recover
-              }
-            >
-              Retry
-            </Button>
-          }
-        />
+        {isUnfinishedProject(room.discovery.error) ? (
+          <UnfinishedProjectSetup
+            scope={requestScope}
+            slug={slug}
+            onFinished={room.recover}
+          />
+        ) : (
+          <ErrorState
+            variant="compact"
+            title="Room unavailable. Check your connection and Project access."
+            action={
+              <Button
+                onClick={
+                  view ? () => void room.discovery.refetch() : room.recover
+                }
+              >
+                Retry
+              </Button>
+            }
+          />
+        )}
         {followControl}
       </section>
     );

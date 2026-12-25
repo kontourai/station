@@ -474,6 +474,31 @@ export class ProjectManifestStore {
   }
 
   /**
+   * A new portable identity for a Project from its folder as it is now.
+   * Writes nothing: a new Project is published together with it.
+   */
+  async deriveIdentity(
+    project: ProjectConfig,
+  ): Promise<
+    | { ok: true; identity: ProjectPortableIdentity }
+    | { ok: false; reason: string }
+  > {
+    const derived = await this.deriveRepos(project);
+    if (!derived.ok) return derived;
+    const now = new Date().toISOString();
+    return {
+      ok: true,
+      identity: parseProjectPortableIdentity({
+        schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION,
+        id: `prj_${randomUUID()}`,
+        repos: derived.repos,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    };
+  }
+
+  /**
    * Backfill (§5 point 4) — see decision 2 for why this is a write-path-only
    * operation and an exclusive, atomic create, and decision 4 for why it
    * writes no binding row.
@@ -484,20 +509,12 @@ export class ProjectManifestStore {
     const existing = this.readRecord(project.slug);
     if (existing) return { outcome: 'existing', record: existing };
 
-    const derived = await this.deriveRepos(project);
+    const derived = await this.deriveIdentity(project);
     if (!derived.ok) {
       projectManifestBackfills.add(1, { outcome: 'unavailable' });
       return { outcome: 'unavailable', reason: derived.reason };
     }
-
-    const now = new Date().toISOString();
-    const candidate = parseProjectPortableIdentity({
-      schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION,
-      id: `prj_${randomUUID()}`,
-      repos: derived.repos,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const candidate = derived.identity;
     const filePath = this.manifestPath(project.slug);
     try {
       writeManifestRecordExclusively(

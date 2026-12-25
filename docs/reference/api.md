@@ -939,6 +939,13 @@ and then the request. It never removes a folder that was there before or that ha
 something in it. The request then reads as absent (404): nothing was made, and
 the same UUID can be sent again.
 
+A Project appears with its portable identity (`manifest.json`) in one step. A
+requested Project without one, left by an earlier Station that was stopped
+between its two files, gets it at the next start. Station doesn't guess: when the
+Project's folder is not there, or a source of it is anchored to a repository, it
+logs why and leaves the Project as it is. `POST /api/projects/:slug/identity/prepare`
+then finishes it.
+
 An `uncertain` request without the mark, saved by an older Station, may name a
 Project that was deleted since, so Station never makes it by itself. It never
 resurrects a deleted Project. Receipts are corruption-checked;
@@ -2119,7 +2126,9 @@ is that channel's room UUID. Messages, the shared note and Agent requests
 belong to one channel. A host that predates channels answers 404 for these paths.
 A Project that is not on this Station answers 404 `project_room_project_not_found`
 on every room and channel path, so clients show "no such Project", not an
-outage; a room the Project never opened answers 404 `project_room_not_found`,
+outage; a Project without a portable identity answers 409
+`project_identity_not_prepared`, because its setup was never finished; a room the
+Project never opened answers 404 `project_room_not_found`,
 and storage that cannot be read answers 503 `project_room_unavailable`.
 
 | Method and path | Input | Result |

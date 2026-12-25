@@ -807,7 +807,9 @@ visible Project catalog and publishes their directory under the existing Project
 mutation lock. A failure before publication exposes neither record; a known
 post-publication failure does not turn the applied creation into a new create.
 Adapters without this atomic creation capability refuse attachment before
-creating an ordinary Project. An occupied directory is preserved.
+creating an ordinary Project. An occupied directory is preserved. An ordinary
+new Project is published the same way whenever its identity can be derived
+beforehand.
 
 The snapshot has a closed field set and uses the existing manifest/resource
 validator. Its optional `executionRoot` carries only a named resource and a

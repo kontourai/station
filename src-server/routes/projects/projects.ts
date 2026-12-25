@@ -962,9 +962,10 @@ export function createProjectRoutes(
    * rather than stating the conclusion (archive#1503 delta review, R3). It is
    * safe only while BOTH hold:
    *
-   *   1. Nothing backfills a manifest sidecar for an EXISTING project.
-   *      `ensureProjectManifest` has exactly one caller today, inside
-   *      `ProjectService.createProject`.
+   *   1. Nothing backfills a manifest sidecar for an EXISTING project that
+   *      has an anchor. `ProjectService.createProject` publishes one with a
+   *      new project, and `ProjectService.completeProject`, for one whose
+   *      creation was cut off, leaves a project with an anchor alone.
    *   2. That caller cannot carry an anchor — `createProject` overwrites
    *      `knowledgeNamespaces` with the built-ins (see R2 at the call site).
    *

@@ -49,7 +49,12 @@ membership, execution consent, a room locator or a history-merge instruction.
 
 A requested creation keeps a mark until its Project exists. After a stop in
 between, startup finishes that Project under its reserved ID, following the
-repair of interrupted clones, or takes back the empty folder it made
+repair of interrupted clones, or takes back the empty folder it made. A new
+Project is published together with its portable identity. One that was requested
+here and lacks it, because an earlier Station was stopped between the two files,
+gets it at the next start, unless its folder is not there or a source is anchored
+to a repository: then startup logs why and the Project's channels answer that its
+setup is unfinished, with **Finish setup** for a person
 ([service](../../../src-server/services/projects/project-creation-service.ts),
 [answers](../../reference/api.md#durable-project-creation)).
 
