@@ -327,7 +327,7 @@ const CREDENTIAL_VARIABLE =
  * credential set. `source` is a seam for tests.
  */
 export function plainEnvironment(source = process.env) {
-  const env = { ...source, STATION_TYPECHECK_INCREMENTAL: '0' };
+  const env = { ...source };
   for (const name of Object.keys(env))
     if (LOADER_VARIABLE.test(name) || CREDENTIAL_VARIABLE.test(name))
       delete env[name];

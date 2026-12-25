@@ -33,6 +33,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -42,6 +43,7 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { STATION_CHANNEL_PORTS_DATA } from '../channel-ports.generated.js';
 import { renamePathSyncRetrying } from '../fs-windows-compat.js';
+import { isObjectRecord } from '../object-record.js';
 import {
   ServiceUpdateAlreadyRequestedError,
   serviceUpdatePaths,
@@ -51,6 +53,10 @@ import {
   assertWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from '../windows-path-trust.js';
+import {
+  windowsPowerShellProgram,
+  windowsSystemUtilityPath,
+} from '../windows-system-utility.mjs';
 import {
   activeVersionDir,
   assertSafeRemoveTarget,
@@ -80,6 +86,7 @@ import {
   removeInstallRoot,
   removeTree,
   resolvePaths,
+  type StageRequest,
   same,
   sealTree,
   versionPaths,
@@ -450,29 +457,119 @@ function serviceUnitState(
 
 /**
  * The launcher's record (`runtime\service-state.json`), checked as install.sh
- * checks it: an update the launcher left unfinished is finished by starting
- * the service, never overwritten from here.
+ * checks it: an update the launcher left unfinished is settled by the person,
+ * never overwritten from here, and never by restarting the service, which
+ * puts the earlier data back over whatever is in the home.
  */
-function assertLauncherStateSettled(paths: Paths): boolean {
-  const file = join(paths.installRoot, 'runtime', 'service-state.json');
-  if (!existsSync(file)) return false;
-  let state: { update?: { status?: unknown } };
-  try {
-    state = JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    return fail(
-      `the Station service launcher state is unreadable: ${file}; nothing was changed`,
-    );
+function readLauncherState(
+  paths: Paths,
+): 'absent' | 'settled' | 'updating' | 'unsettled' | 'nothing-to-restore' {
+  const { state: file, runtime } = serviceUpdatePaths(paths.installRoot);
+  const backups = updateBackupNames(runtime);
+  // Without a record, an earlier copy still waits for a person.
+  if (!existsSync(file)) return backups.length > 0 ? 'unsettled' : 'absent';
+  const state = readJsonOrUndefined(file);
+  const update = isObjectRecord(state) ? state.update : undefined;
+  if (
+    isObjectRecord(update) &&
+    typeof update.id === 'string' &&
+    typeof update.status === 'string'
+  ) {
+    if (update.status !== 'pending' && update.status !== 'needs-operator')
+      return 'settled';
+    if (update.status === 'pending' && launcherIsRunning(runtime))
+      return 'updating';
+    // Protocol 0: a choice was applied, and only has to be closed, which the
+    // new version's `service recover` does.
+    return backups.includes(update.id) ||
+      (isObjectRecord(state) && state.protocol === 0)
+      ? 'unsettled'
+      : 'nothing-to-restore';
   }
-  if (state?.update?.status === 'pending')
-    fail(
-      `a supervised Station update is unfinished in ${paths.installRoot}; start the Station service to let its launcher finish or roll it back, then retry. Nothing was changed`,
+  if (
+    isObjectRecord(state) &&
+    state.update === undefined &&
+    'protocol' in state
+  )
+    return 'settled';
+  // Unreadable: with an earlier copy there, a person can still settle it.
+  return backups.length > 0
+    ? 'unsettled'
+    : fail(
+        `the Station service launcher state is unreadable: ${file}; nothing was changed`,
+      );
+}
+
+function readJsonOrUndefined(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+/** As `updateBackups` in station-home-update-hold.ts, whose rule this is;
+ * the small program embedded in install.ps1 does not carry that module. */
+function updateBackupNames(runtime: string): string[] {
+  try {
+    return readdirSync(join(runtime, 'update-backups')).filter((name) =>
+      /^[0-9a-f-]{36}$/.test(name),
     );
-  if (state?.update?.status === 'needs-operator')
-    fail(
-      `a supervised Station update could not be rolled back in ${paths.installRoot}: the Station service could not restore its home and is stopped (see its log). Fix the cause, then retry the restore with: station service stop --instance=<name> && station service start --instance=<name>; retry this install once the service runs. Nothing was changed`,
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Whether the process the launcher's lock names is still that launcher. After
+ * a restart of the computer its id can belong to anything, and waiting for
+ * that to finish would never end.
+ */
+function launcherIsRunning(runtime: string): boolean {
+  const lock = join(runtime, 'service-state.lock');
+  const holder = readJsonOrUndefined(lock);
+  const pid = isObjectRecord(holder) ? holder.pid : undefined;
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid < 1)
+    return false;
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EPERM') return false;
+  }
+  const startedAt = processStartedAt(pid);
+  // A launcher takes the lock after it started; a minute for clock changes.
+  return startedAt === null || startedAt <= statSync(lock).mtimeMs + 60_000;
+}
+
+/** Null when it cannot be told. */
+function processStartedAt(pid: number): number | null {
+  const [program, args] =
+    process.platform === 'win32'
+      ? [
+          windowsSystemUtilityPath('powershell'),
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            windowsPowerShellProgram(
+              `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
+            ),
+          ],
+        ]
+      : ['/bin/ps', ['-o', 'lstart=', '-p', String(pid)]];
+  try {
+    const started = Date.parse(
+      spawnSync(program, args, {
+        encoding: 'utf8',
+        env: { ...process.env, LC_ALL: 'C' },
+        timeout: 30_000,
+        windowsHide: true,
+      }).stdout.trim(),
     );
-  return true;
+    return Number.isNaN(started) ? null : started;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -786,7 +883,17 @@ export async function installArchive(context: Context): Promise<number> {
       // CLI must do it, once the install has switched with no service.
       `Station service(s) ${legacy.map((service) => service.id).join(' ')} run this install's version directly, not through the service launcher that updates it, and that version cannot install one. Migrate each in this order: 1) ${paths.launcher} service uninstall --instance=<name>; 2) rerun this installer with STATION_INSTALL_NO_START=1; 3) ${paths.launcher} service install --instance=<name> (now the new version's). Nothing was changed`,
     );
-  const launcherState = assertLauncherStateSettled(paths);
+  const launcherState = readLauncherState(paths);
+  if (launcherState === 'updating')
+    fail(
+      `the Station service in ${paths.installRoot} is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed`,
+    );
+  if (launcherState === 'nothing-to-restore')
+    fail(
+      `the last update of the Station service in ${paths.installRoot} did not finish, and left no earlier data to put back. Start the service once so that it can finish, in PowerShell: & "${paths.launcher}" service start --base="${paths.stationHome}" ; then run this installer again. Nothing was changed`,
+    );
+  if (launcherState === 'unsettled')
+    return refuseUnsettledUpdate(context, request, paths);
   const active: string[] = [];
   const registered: string[] = [];
   const running = activeInstalledVersion(paths);
@@ -855,9 +962,31 @@ export async function installArchive(context: Context): Promise<number> {
   if (release.outcome === 'nothing-to-do') return 0;
   switchToRelease(context, paths, ports, release, {
     registered,
-    launcherState,
+    launcherState: launcherState !== 'absent',
   });
   return 0;
+}
+
+/**
+ * The version already installed may be too old to offer the choice, so the
+ * new one is unpacked, without switching to it, and named.
+ */
+async function refuseUnsettledUpdate(
+  context: Context,
+  request: StageRequest,
+  paths: Paths,
+): Promise<never> {
+  const release = await prepareRelease(context, request, paths, 'stage', () => {
+    prepareOwnedInstallRoot(paths.installRoot, context.env);
+    prepareSafeDirectory(paths.versions);
+  });
+  const command =
+    release.outcome === 'nothing-to-do'
+      ? paths.launcher
+      : join(paths.versions, release.payload.version, 'bin', 'station.cmd');
+  return fail(
+    `the last update of the Station service in ${paths.installRoot} did not finish. Nothing was switched. Do not restart the service: that can overwrite data. To see which copies of your data there are and choose one, run in PowerShell: & "${command}" service recover --base="${paths.stationHome}" ; then run this installer again`,
+  );
 }
 
 /**
@@ -1081,18 +1210,32 @@ export async function uninstallArchive(
   args: string[],
 ): Promise<number> {
   const { env, io } = context;
-  if (args.length > 1) fail(`unexpected argument: ${args[1]}`);
-  const option = args[0];
-  if (
-    option !== undefined &&
-    option !== '-PurgeData' &&
-    option !== '--purge-data'
-  )
-    fail(`unknown uninstall option: ${option}`);
-  const purge = option !== undefined;
+  let purge = false;
+  let includeKept = false;
+  for (const option of args) {
+    if (option === '-PurgeData' || option === '--purge-data') purge = true;
+    else if (option === '-IncludeKeptData' || option === '--include-kept-data')
+      includeKept = true;
+    else fail(`unknown uninstall option: ${option}`);
+  }
   const { requested, ring } = readChannel(env);
   const paths = resolvePaths(env, requested, ring);
   const present = (path: string) => existsSync(path) || isLink(path);
+  // Copies of the data from before or during an update that failed.
+  const holdsAny = (directory: string) =>
+    existsSync(directory) && readdirSync(directory).length > 0;
+  const kept = join(paths.stationHome, 'service', 'kept-data');
+  if (purge && !includeKept && holdsAny(kept))
+    fail(
+      `${kept} holds copies of your data kept after a failed update, and -PurgeData would delete them too. To delete them as well, add -IncludeKeptData. Nothing was removed`,
+    );
+  // Those that could not be kept with the data (`setBackupAside` in
+  // station-home-update-restore.ts). They go with the install.
+  const keptBackups = join(paths.installRoot, 'runtime', 'kept-update-backups');
+  if (!includeKept && holdsAny(keptBackups))
+    fail(
+      `${keptBackups} holds copies of your data from before a failed update, and uninstalling would delete them. Move them somewhere else first, or add -IncludeKeptData to delete them too. Nothing was removed`,
+    );
   let trustProblem: string | null = null;
 
   if (present(paths.installRoot)) {

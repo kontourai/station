@@ -296,6 +296,12 @@ interface NewChatModalProps {
   onClose: () => void;
   /** The person navigated away mid-setup: the draft is left, not dismissed. */
   onLeave?: () => void;
+  /**
+   * The person went to another page with the draft on screen. True when the
+   * draft's owner has dealt with it (it stays, or its owner left it); without
+   * it, or on false, the draft is dismissed as Back dismisses it.
+   */
+  onPageChange?: () => boolean;
   /** A remote start's task was accepted on `stationName`. */
   onTaskStarted?: (task: DelegatedTaskHandle, stationName: string) => void;
   onConversationStarted?: (
@@ -352,6 +358,8 @@ interface NewChatModalProps {
    * binding.
    */
   projectBindable?: boolean;
+  /** The person chose this Project for the draft; undefined for none. */
+  onProjectChosen?: (slug: string | undefined) => void;
   /** False while `projects` is the pending, not-yet-loaded list (#3350). */
   projectsLoaded?: boolean;
   /**
@@ -393,6 +401,7 @@ export function NewChatModal({
   onStartAnother,
   onClose,
   onLeave,
+  onPageChange,
   onTaskStarted,
   onConversationStarted,
   draftContext = null,
@@ -411,6 +420,7 @@ export function NewChatModal({
   startRefusal,
   onDraftChange,
   projectBindable = false,
+  onProjectChosen,
   projectsLoaded = true,
   projectAccentBySlug = NO_PROJECT_ACCENTS,
   projectIconBySlug,
@@ -2023,6 +2033,7 @@ export function NewChatModal({
     // switcher does, so the dock's next draft opens on it. Home keeps its own
     // pick and never reads this.
     if (projectBindable) bindProject(value);
+    onProjectChosen?.(value === GLOBAL_CONTEXT ? undefined : value);
   };
   const closeChatRequest = () => {
     if (setupReturn.close()) requestActive.current = false;
@@ -2127,6 +2138,7 @@ export function NewChatModal({
         returnFocusOverride={returnFocusOverride}
         startedRef={startedRef}
         onClose={closeChatRequest}
+        onPageChange={onPageChange}
       >
         <div className="new-chat-modal__body">
           {readError || (selectFeedback && !enableInFlight) ? (
@@ -2262,6 +2274,7 @@ export function NewChatModal({
         submitting ? 'The chat is starting; add files there.' : undefined
       }
       onClose={closeChatRequest}
+      onPageChange={onPageChange}
     >
       {startAnotherOffered && historyActive && shortcutRegistry && (
         <StartAnotherShortcut
@@ -3225,7 +3238,9 @@ export function NewChatModal({
  * mechanism `ResponsiveDialogSurface` uses), so a phone's Back dismisses the
  * draft rather than leaving the page — but only while it is on screen
  * (`historyActive`): a draft a collapsed dock keeps hidden holds no entry,
- * so Back there cannot discard what nobody can see. When it goes, focus
+ * so Back there cannot discard what nobody can see. Going to another page is
+ * not Back: the draft's owner decides (`onPageChange`), and one that stays has
+ * no entry on the new page, so Back there leaves that page. When it goes, focus
  * returns to the control that opened it, else to the chat composer it
  * covered; after a Start the dock focuses the new chat's composer instead.
  *
@@ -3245,6 +3260,7 @@ function NewChatDraftSurface({
   onDropFiles,
   dropRefusal = 'This draft cannot take files.',
   onClose,
+  onPageChange,
 }: {
   children: React.ReactNode;
   ariaLabel: string;
@@ -3259,6 +3275,7 @@ function NewChatDraftSurface({
   /** Why a drop is refused while `onDropFiles` is absent. */
   dropRefusal?: string;
   onClose: () => void;
+  onPageChange?: () => boolean;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
   const [dropError, setDropError] = useState<string | null>(null);
@@ -3285,6 +3302,8 @@ function NewChatDraftSurface({
   }, [acceptsFiles, dropRefusal]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onPageChangeRef = useRef(onPageChange);
+  onPageChangeRef.current = onPageChange;
   const historyId = useId();
   const historyHost = useDialogHistoryHost();
   // Read when the entry's deferred cleanup runs, after the commit that
@@ -3302,7 +3321,14 @@ function NewChatDraftSurface({
         return releasedOutOfView.current || Boolean(historyHost?.removed);
       },
     };
-    return registerDialogHistory(historyId, () => onCloseRef.current(), host);
+    return registerDialogHistory(
+      historyId,
+      (reason) => {
+        if (reason === 'navigation' && onPageChangeRef.current?.()) return;
+        onCloseRef.current();
+      },
+      host,
+    );
   }, [historyActive, historyHost, historyId]);
   // Captured once, before the draft takes focus (layout effects run first).
   // StrictMode replays effects while the draft stays mounted; a second

@@ -1,0 +1,235 @@
+{
+  "revision": "eb64bd4ebafc973c27cfd2d8a6412b3acdb1a154",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Added raw-picker to the list of what lint:component-style fails and checked it against the script.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Added raw-picker to the lint:component-style row and checked it against the script.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Added TimeField and DateField beside the shared lists, and named SearchableChoice; checked against the components: typed time and half hours with a mouse, the system picker with touch.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Read the change: the phone rule that keeps fields at 16px or more now also names date and date-and-time inputs and the time field's face. No page describes that list of input types, and no claim about layout, motion, themes or colour changes. The rule applies to phone widths only, and none of the 25 narrow captures shows a date or time field.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the change: a list, or the Back button of a detail opened by its address, still takes focus, but without a visible outline when no key was pressed. The pages describe the list and detail structure, title ownership and focus targets, which are the same.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the change: the Inbox date filter lost its own padding and colour scheme because the shared date field has them. No page or capture shows or describes the filter's look.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Read the change: the Inbox date filter lost its own padding and colour scheme because the shared date field has them. No page or capture shows or describes the filter's look.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Read the change: the Inbox date filter lost its own padding and colour scheme because the shared date field has them. No page or capture shows or describes the filter's look.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the change: the Inbox date filter lost its own padding and colour scheme because the shared date field has them. No page or capture shows or describes the filter's look.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the change: the Inbox date filter lost its own padding and colour scheme because the shared date field has them. No page or capture shows or describes the filter's look.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the change: the help of the Flow and Readiness previews now says they are under Add a pane in a Project's Files instead of \"in Coding\". Keys, defaults and the pages' claims about them are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Read the change: the help of the Flow and Readiness previews now says they are under Add a pane in a Project's Files instead of \"in Coding\". Keys, defaults and the pages' claims about them are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Read the change: the help of the Flow and Readiness previews now says they are under Add a pane in a Project's Files instead of \"in Coding\". Keys, defaults and the pages' claims about them are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the change: the help of the Flow and Readiness previews now says they are under Add a pane in a Project's Files instead of \"in Coding\". Keys, defaults and the pages' claims about them are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read the change: the help of the Flow and Readiness previews now says they are under Add a pane in a Project's Files instead of \"in Coding\". Keys, defaults and the pages' claims about them are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the change: a link to an item that is no longer pending is said in a toast, rows name the kind of change, and Back out of the review form keeps the reader's place. The pages name this file as the Review layout's owner and make no claim about those.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Read the change: a link to an item that is no longer pending is said in a toast, rows name the kind of change, and Back out of the review form keeps the reader's place. The pages name this file as the Review layout's owner and make no claim about those.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read the change: a link to an item that is no longer pending is said in a toast, rows name the kind of change, and Back out of the review form keeps the reader's place. The pages name this file as the Review layout's owner and make no claim about those.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the change: linking a chat uses the shared searchable list instead of a native select. The described creation request, retry, unsaved-changes guard and access checks are the same.","inputs":["src-ui/src/views/task-workspace/TaskRelationships.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the change: linking a chat uses the shared searchable list instead of a native select. The described creation request, retry, unsaved-changes guard and access checks are the same.","inputs":["src-ui/src/views/task-workspace/TaskRelationships.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the change: the tests choose a chat through the shared searchable list. The behaviours the pages cite are still asserted.","inputs":["src-ui/src/views/task-workspace/TaskRelationships.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the change: the tests choose a chat through the shared searchable list. The behaviours the pages cite are still asserted.","inputs":["src-ui/src/views/task-workspace/TaskRelationships.test.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Read the change: the chat is chosen in the shared searchable list instead of a native select. What the page reads and shows is the same.","inputs":["src-ui/src/views/monitoring/ContextDiagnostics.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the change: the chat is chosen in the shared searchable list instead of a native select. What the page reads and shows is the same.","inputs":["src-ui/src/views/monitoring/ContextDiagnostics.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Read the change: one new kind, raw-picker, for a time or date input outside TimeField and DateField. Both pages list it.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Read the change: one new kind, raw-picker, for a time or date input outside TimeField and DateField. Both pages list it.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the change: one selector follows the renamed trigger of the shared list. The journey and its coverage are the same.","inputs":["tests/schedule.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read the change: the test types a time into the shared time field. The described flow is the same.","inputs":["src-ui/src/views/standing-agents/__tests__/PutInOrbit.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Read the change: the time is entered in the shared time field. The steps in the guide are the same.","inputs":["src-ui/src/views/standing-agents/PutInOrbit.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Read the change: the date and time filters use the shared date field. The described refresh and filters are the same.","inputs":["src-ui/src/views/developer/LogsTab.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the change: styles of the old agent list and time row moved to the shared list and time field. The guide describes the steps, not these styles.","inputs":["src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/user/settings.md","note":"Read the change: the custom period uses the shared date field. The described periods and saved views are the same.","inputs":["src-ui/src/pages/UsageLayout.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Read the change: the clock wording moved to a shared helper with the same output. The described sentences are the same.","inputs":["src-ui/src/lib/scheduleSentence.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Read the change: the time is entered in the shared time field under the label Time. The presets and time zone text are the same.","inputs":["src-ui/src/components/scheduler/SchedulePresets.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the change: fixed periods use the shared date field. The described data and periods are the same.","inputs":["src-ui/src/components/monitoring/PersonalInsights.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the change: the wider-screen copy of the 16px field rule names the same date inputs and the time field's face. The described floors are the same.","inputs":["src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Read the change: three existing helpers are exported so a proposed change is drawn with the same theme. The Diff pane is the same.","inputs":["src-ui/src/components/coding-layout/DiffPanel.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the change: the two date filters use the shared date field. The described activity data is the same.","inputs":["src-ui/src/components/ActivityTimeline.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the change: only the type of the trigger's attributes is wider. The described menu behaviour is the same.","inputs":["src-ui/src/components/ActionOverflowMenu.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Read the change: the stand-in media query has the two listener functions a browser has. The settings catalogue checks are the same.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Read the change: the tests choose a speech service through the shared menu. The described choices are the same.","inputs":["src-ui/src/__tests__/VoiceFeaturesSection.test.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Read the change: regenerated for the reworded help of two previews. No key or link changes.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Read the change: entries for converted fields are gone. The guide's description of the baseline still holds.","inputs":["scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Read the change: each card shows its own message, and a new action clears the last failed check. The README describes boundaries and setup, which are the same.","inputs":["examples/fieldwork-review/src/index.tsx"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Read the change: the query key of the reviewed output has a name so it can be reset. Requests and routes are the same.","inputs":["examples/fieldwork-review/src/hooks.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Read the change: one lasting message line per card. The README makes no claim about messages.","inputs":["examples/fieldwork-review/src/components.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read the change: the table row for lint:component-style names raw-picker. The citing page's summary of that check still holds.","inputs":["docs/guides/ui-copy.md"]},
+
+    {"path":"scripts/README.md","note":"Read the change: the list of what lint:component-style fails names raw-picker. The citing page links the guide and repeats no list.","inputs":["docs/guides/code-hygiene.md"]}
+  ]
+}

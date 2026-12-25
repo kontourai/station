@@ -2099,7 +2099,7 @@ describe('persistent runner policy', () => {
       file,
       jobId: 'budget',
       message:
-        'agent-context-budget must keep its exact no-checkout topology: one shell step, no actions, no secrets, contents: read, hosted ubuntu-22.04',
+        'agent-context-budget must keep its exact no-checkout topology: one shell step, no actions, no secrets, contents: read, hosted ubuntu-24.04',
     });
   });
 
