@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
+import { zstdCompressSync } from 'node:zlib';
 import type { ProviderSessionSourceAffinity } from '@kontourai/station-contracts/provider';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -66,28 +67,38 @@ const tempRoots: string[] = [];
 
 function sourceHomeWithRollout(
   id: string,
-  options: { sourceId?: string; marker?: string; home?: string } = {},
+  options: {
+    sourceId?: string;
+    marker?: string;
+    home?: string;
+    /** As Codex leaves an idle session: `.jsonl.zst`, no plain file. */
+    compressed?: boolean;
+    /** The tool schemas and instructions Codex writes into this record. */
+    instructions?: string;
+  } = {},
 ): { home: string; path: string } {
   const home =
     options.home ?? mkdtempSync(join(tmpdir(), 'station-codex-adoption-'));
   if (!options.home) tempRoots.push(home);
   const directory = join(home, 'sessions', '2026', '09', '06');
   mkdirSync(directory, { recursive: true });
-  const path = join(directory, `rollout-${id}.jsonl`);
-  writeFileSync(
-    path,
-    `${JSON.stringify({
-      timestamp: '2026-09-06T12:00:01.000Z',
-      type: 'session_meta',
-      payload: {
-        id,
-        session_id: id,
-        cwd: '/workspace',
-        forked_from_id: options.sourceId ?? SOURCE_ID,
-        thread_source: options.marker ?? MARKER,
-      },
-    })}\n`,
+  const path = join(
+    directory,
+    `rollout-${id}.jsonl${options.compressed ? '.zst' : ''}`,
   );
+  const text = `${JSON.stringify({
+    timestamp: '2026-09-06T12:00:01.000Z',
+    type: 'session_meta',
+    payload: {
+      id,
+      session_id: id,
+      cwd: '/workspace',
+      forked_from_id: options.sourceId ?? SOURCE_ID,
+      thread_source: options.marker ?? MARKER,
+      base_instructions: options.instructions,
+    },
+  })}\n`;
+  writeFileSync(path, options.compressed ? zstdCompressSync(text) : text);
   return { home, path };
 }
 
@@ -1020,55 +1031,72 @@ describe('Codex native attached-session adoption', () => {
     expect(processFactory).not.toHaveBeenCalled();
   });
 
-  test('reconciles an unknown child through a bounded list and source-home rollout header', async () => {
-    const process = new FakeCodexProcess();
-    const child = sourceHomeWithRollout(CHILD_ID);
-    const unrelated = sourceHomeWithRollout(OTHER_CHILD_ID, {
-      home: child.home,
-      sourceId: 'other-source',
-      marker: 'other-marker',
-    });
-    const adapter = new CodexAdapter({
-      processFactory: () => process,
-      resolveSourceHome: () => child.home,
-    });
-    const discard = adapter.discardSession(TARGET_ID, recovery());
-    await initialize(process);
-    const list = await waitForCall(process, 'thread/list');
-    respond(process, list, {
-      data: [
-        {
-          id: CHILD_ID,
-          path: child.path,
-          cwd: '/workspace',
-          createdAt: '2026-09-06T12:00:01.000Z',
-          threadSource: null,
-          forkedFromId: null,
-        },
-        {
-          id: OTHER_CHILD_ID,
-          path: unrelated.path,
-          cwd: '/workspace',
-          createdAt: '2026-09-06T12:00:01.000Z',
-          threadSource: null,
-          forkedFromId: null,
-        },
-      ],
-      nextCursor: null,
-    });
-    const deletion = await waitForCall(process, 'thread/delete');
-    expect(deletion.params).toEqual({ threadId: CHILD_ID });
-    respond(process, deletion, {});
+  test.each([
+    ['a plain', {}],
+    ['a compressed (#6854)', { compressed: true }],
+    [
+      'a since compressed (#6854)',
+      { compressed: true },
+      (path: string) => path.replace(/\.zst$/, ''),
+    ],
+    ['a since restored (#6854)', {}, (path: string) => `${path}.zst`],
+    [
+      'a compressed (#6854), long',
+      { compressed: true, instructions: 'tool schema '.repeat(20_000) },
+    ],
+  ])(
+    'reconciles an unknown child through a bounded list and %s source-home rollout header',
+    async (_form, stored, listedAs = (path: string) => path) => {
+      const process = new FakeCodexProcess();
+      const child = sourceHomeWithRollout(CHILD_ID, stored);
+      const unrelated = sourceHomeWithRollout(OTHER_CHILD_ID, {
+        ...stored,
+        home: child.home,
+        sourceId: 'other-source',
+        marker: 'other-marker',
+      });
+      const adapter = new CodexAdapter({
+        processFactory: () => process,
+        resolveSourceHome: () => child.home,
+      });
+      const discard = adapter.discardSession(TARGET_ID, recovery());
+      await initialize(process);
+      const list = await waitForCall(process, 'thread/list');
+      respond(process, list, {
+        data: [
+          {
+            id: CHILD_ID,
+            path: listedAs(child.path),
+            cwd: '/workspace',
+            createdAt: '2026-09-06T12:00:01.000Z',
+            threadSource: null,
+            forkedFromId: null,
+          },
+          {
+            id: OTHER_CHILD_ID,
+            path: unrelated.path,
+            cwd: '/workspace',
+            createdAt: '2026-09-06T12:00:01.000Z',
+            threadSource: null,
+            forkedFromId: null,
+          },
+        ],
+        nextCursor: null,
+      });
+      const deletion = await waitForCall(process, 'thread/delete');
+      expect(deletion.params).toEqual({ threadId: CHILD_ID });
+      respond(process, deletion, {});
 
-    await expect(discard).resolves.toBeUndefined();
-    expect(
-      calls(process).filter((call) => call.method === 'thread/fork'),
-    ).toHaveLength(0);
-    expect(
-      calls(process).filter((call) => call.method === 'thread/read'),
-    ).toHaveLength(0);
-    expect(process.killed).toBe(true);
-  });
+      await expect(discard).resolves.toBeUndefined();
+      expect(
+        calls(process).filter((call) => call.method === 'thread/fork'),
+      ).toHaveLength(0);
+      expect(
+        calls(process).filter((call) => call.method === 'thread/read'),
+      ).toHaveLength(0);
+      expect(process.killed).toBe(true);
+    },
+  );
 
   test.each([
     ['zero matches', []],
@@ -1149,8 +1177,11 @@ describe('Codex native attached-session adoption', () => {
     const outside = sourceHomeWithRollout(OUTSIDE_CHILD_ID);
     const symlinkPath = join(sessions, 'rollout-symlink.jsonl');
     symlinkSync(outside.path, symlinkPath);
-    const oversizedPath = join(sessions, 'rollout-oversized.jsonl');
-    writeFileSync(oversizedPath, `${'x'.repeat(128 * 1024 + 1)}\n`);
+    // It would match, were its first record not past the 4 MiB limit.
+    const { path: oversizedPath } = sourceHomeWithRollout(OVERSIZED_CHILD_ID, {
+      home,
+      instructions: 'x'.repeat(4 * 1024 * 1024),
+    });
     const adapter = new CodexAdapter({
       processFactory: () => process,
       resolveSourceHome: () => home,
