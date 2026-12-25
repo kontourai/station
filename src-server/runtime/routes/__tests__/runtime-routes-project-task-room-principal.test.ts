@@ -69,6 +69,8 @@ async function configureRuntimeRoutes(
 ) {
   const result = configureRuntimeRoutesProduction(context);
   await result.kitLifecycleReady;
+  // Station answers now; the runtime says so as the last step of a start.
+  result.beginWaitingWork();
   return result;
 }
 
