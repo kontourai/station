@@ -922,6 +922,8 @@ export function createSystemUpdateRoutes(
     // whatever the env says by the time the response is written.
     const serverIdentity: SystemRuntimeIdentity | null =
       readSystemRuntimeIdentity();
+    // However this Station was installed: somebody has to be told.
+    const keptHomeData = keptHomeDataSummary(c.req.raw, resolveHomeDir());
     const provenance = provenanceOfThisServer();
     const provenanceIssue: UpdateProvenanceIssue | null =
       provenance.installKind === 'unknown' ? provenance.reason : null;
@@ -933,6 +935,7 @@ export function createSystemUpdateRoutes(
         updateAvailable: false,
         message: `${managed.sentence}.`,
         managedPolicyCode: managed.code,
+        keptHomeData: await keptHomeData,
         serverIdentity,
         provenanceIssue,
         technicalDetail: null,
@@ -945,7 +948,7 @@ export function createSystemUpdateRoutes(
       const status = await desktopBundleUpdateStatus(provenance);
       return c.json({
         ...status,
-        keptHomeData: await keptHomeDataSummary(c.req.raw, resolveHomeDir()),
+        keptHomeData: await keptHomeData,
         serverIdentity,
         provenanceIssue,
       });
@@ -968,7 +971,7 @@ export function createSystemUpdateRoutes(
       }
       return c.json({
         ...status,
-        keptHomeData: await keptHomeDataSummary(c.req.raw, resolveHomeDir()),
+        keptHomeData: await keptHomeData,
         serverIdentity,
         provenanceIssue,
       });
@@ -979,6 +982,7 @@ export function createSystemUpdateRoutes(
         installKind: 'unknown',
         updateAvailable: false,
         message: unknownProvenanceMessage(provenance),
+        keptHomeData: await keptHomeData,
         serverIdentity,
         provenanceIssue,
         // Filesystem paths live here, not in user-facing copy.
@@ -1042,6 +1046,7 @@ export function createSystemUpdateRoutes(
           ahead: 0,
           updateAvailable: false,
           noUpstream: true,
+          keptHomeData: await keptHomeData,
           serverIdentity,
           provenanceIssue,
           technicalDetail: null,
@@ -1092,6 +1097,7 @@ export function createSystemUpdateRoutes(
         behind,
         ahead,
         updateAvailable: behind > 0,
+        keptHomeData: await keptHomeData,
         serverIdentity,
         provenanceIssue,
         technicalDetail: null,
@@ -1102,6 +1108,7 @@ export function createSystemUpdateRoutes(
       return c.json({
         updateAvailable: false,
         error: errorMessage(error),
+        keptHomeData: await keptHomeData,
         serverIdentity,
         provenanceIssue,
         // The caught comparison diagnostic; the `error` message above stays
