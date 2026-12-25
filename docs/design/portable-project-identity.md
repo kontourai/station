@@ -797,7 +797,8 @@ layer carries the value.
 returns a closed `ProjectPortableIdentity` snapshot and an explicit local
 association without writing. `POST /api/projects/:slug/identity/prepare` derives
 a missing identity under the current Project revision; it never reassigns an
-existing identity. `POST /api/projects/attach` creates a new local Project with
+existing identity, and it refuses with `project_setup_unfinished` where it would
+have to guess ([answers](../reference/api.md#durable-project-creation)). `POST /api/projects/attach` creates a new local Project with
 the supplied portable identity and an optional verified local working directory.
 The local slug is explicit. An unchanged existing attachment is returned on
 retry; a different identity or configuration at that slug is a conflict.

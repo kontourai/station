@@ -663,6 +663,98 @@ describe('portable Project attachment', () => {
     ).toBe(501);
   });
 
+  test('HTTP preparation refuses to guess, says why, and writes nothing', async () => {
+    const anchored = (repoId: string) => ({
+      knowledgeNamespaces: [
+        {
+          id: 'runbooks',
+          label: 'Runbooks',
+          behavior: 'rag' as const,
+          repoRoot: { repoId, path: 'docs' },
+        },
+      ],
+    });
+    const remotes =
+      (...names: string[]): CheckoutRemoteReader =>
+      async () => ({
+        ok: true,
+        remotes: names.map((name) => ({
+          name,
+          url: `https://git.example/${name}/repo.git`,
+        })),
+      });
+    const folder = directory();
+    const cases: [
+      string,
+      Partial<ProjectConfig>,
+      CheckoutRemoteReader,
+      string | undefined,
+    ][] = [
+      [
+        'its folder is away',
+        { workingDirectory: join(folder, 'away') },
+        remotes('origin'),
+        'folder_missing',
+      ],
+      [
+        'a source belongs to another repository',
+        { workingDirectory: folder, ...anchored('git.example/other/repo') },
+        remotes('origin'),
+        'source_repository_missing',
+      ],
+      [
+        'a source belongs to a repository, and there is no folder',
+        anchored('git.example/origin/repo'),
+        remotes('origin'),
+        'source_repository_missing',
+      ],
+      [
+        'several remotes and none is origin',
+        { workingDirectory: folder },
+        remotes('mine', 'theirs'),
+        'origin_unclear',
+      ],
+      [
+        'Git gives no answer',
+        { workingDirectory: folder },
+        async () => ({ ok: false, reason: `git failed in ${folder}` }),
+        'repository_unreadable',
+      ],
+      [
+        'the source belongs to the repository in the folder',
+        { workingDirectory: folder, ...anchored('git.example/origin/repo') },
+        remotes('origin'),
+        undefined,
+      ],
+    ];
+    for (const [name, config, reader, obstacle] of cases) {
+      const { service, storage, home, manifests } = harness({ reader });
+      await storage.createProject({ ...project(), ...config });
+      const response = await withOperatorPrincipal(
+        createProjectIdentityRoutes(service),
+      ).request('/local/identity/prepare', { method: 'POST' });
+      const body = await response.text();
+      expect
+        .soft(existsSync(projectManifestPath(home, 'local')), name)
+        .toBe(obstacle === undefined);
+      expect.soft(response.status, name).toBe(obstacle ? 409 : 200);
+      if (!obstacle) {
+        // The whole Project can be read with the identity that was written.
+        expect(manifests.readProjectManifest('local')?.knowledge).toHaveLength(
+          1,
+        );
+        continue;
+      }
+      expect.soft(JSON.parse(body), name).toMatchObject({
+        success: false,
+        code: 'project_setup_unfinished',
+        details: { obstacle },
+      });
+      // Whoever asks may not be allowed to know where the folder is.
+      expect.soft(body, name).not.toContain(folder);
+    }
+  });
+
   test('HTTP identity read discriminates not-prepared from a removed Project', async () => {
     const { service, storage } = harness();
     const app = withOperatorPrincipal(createProjectIdentityRoutes(service));

@@ -385,7 +385,10 @@ export class ProjectService {
       Partial<
         Pick<
           ProjectManifestStore,
-          'readRecord' | 'manifestPath' | 'deriveIdentity'
+          | 'readRecord'
+          | 'manifestPath'
+          | 'deriveIdentity'
+          | 'completeProjectManifest'
         >
       >,
     private stationDefaultWorkspaceIsolation?: () => Promise<
@@ -572,8 +575,8 @@ export class ProjectService {
   }
 
   /**
-   * Gives a Project the identity it was cut off from, only where nothing has
-   * to be guessed. Answers why not, for whoever has to finish it by hand.
+   * Gives a Project the identity it was cut off from. Answers why not, for
+   * whoever has to finish it by hand.
    */
   async completeProject(
     slug: string,
@@ -581,21 +584,10 @@ export class ProjectService {
     | { state: 'complete' | 'completed' }
     | { state: 'incomplete'; reason: string }
   > {
-    const manifests = this.manifests;
-    if (!manifests?.readRecord) return { state: 'complete' };
-    if (manifests.readRecord(slug)) return { state: 'complete' };
-    const project = this.storageAdapter.getProject(slug);
-    // An identity that doesn't name what a source is anchored to would make
-    // the whole Project unreadable.
-    if (project.knowledgeNamespaces?.some((namespace) => namespace.repoRoot))
-      return {
-        state: 'incomplete',
-        reason: 'One of its sources belongs to a repository it does not name.',
-      };
-    const folder = project.workingDirectory?.trim();
-    if (folder && !existsSync(resolve(expandTilde(folder))))
-      return { state: 'incomplete', reason: 'Its folder is not there now.' };
-    const result = await manifests.ensureProjectManifest(project);
+    const result = await this.manifests?.completeProjectManifest?.(
+      this.storageAdapter.getProject(slug),
+    );
+    if (!result || result.outcome === 'existing') return { state: 'complete' };
     return result.outcome === 'unavailable'
       ? { state: 'incomplete', reason: result.reason }
       : { state: 'completed' };

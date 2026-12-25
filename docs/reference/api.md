@@ -941,10 +941,22 @@ the same UUID can be sent again.
 
 A Project appears with its portable identity (`manifest.json`) in one step. A
 requested Project without one, left by an earlier Station that was stopped
-between its two files, gets it at the next start. Station doesn't guess: when the
-Project's folder is not there, or a source of it is anchored to a repository, it
-logs why and leaves the Project as it is. `POST /api/projects/:slug/identity/prepare`
-then finishes it.
+between its two files, gets it at the next start.
+`POST /api/projects/:slug/identity/prepare` does the same on request.
+
+An identity is written once and for good, so Station doesn't guess it. At a
+start it logs why and leaves the Project as it is. `prepare`, and turning on
+sharing, answer 409 with code `project_setup_unfinished`, write nothing, and
+name what is in the way in `details.obstacle`:
+
+| `obstacle` | What it means | What a person can do |
+| --- | --- | --- |
+| `folder_missing` | The Project's folder is not there | Put it back, or choose another folder in the Project's settings |
+| `source_repository_missing` | A source is anchored to a repository other than the one in the Project's folder | Choose the folder with that repository |
+| `origin_unclear` | The repository has several remotes and none is called `origin` | Rename the one to use to `origin` |
+| `repository_unreadable` | Git gave no answer for the folder | Make Git work there |
+
+The answer names no path of this computer; the log has the details.
 
 An `uncertain` request without the mark, saved by an older Station, may name a
 Project that was deleted since, so Station never makes it by itself. It never
