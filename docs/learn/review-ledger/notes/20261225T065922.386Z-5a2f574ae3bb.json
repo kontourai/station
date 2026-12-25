@@ -1,0 +1,7 @@
+{
+  "revision": "e30e9e0511af53d9821863edea46f993b4ed330c",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated from the plugin guide after two words became more precise; the manual's own topics are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -89,6 +89,10 @@ needs approval, review it on the Task’s **Overview** or in **Inbox**. Return t
 **Chat** to read the answer or reply in the same thread. **Linked chats** on
 **Overview** lists the conversations attached to the Task.
 
+Agents asked in Tasks share the Project's folder, so only one of them works in
+it at a time. If another agent is busy there, Station names its Task, sends
+nothing and keeps your text. Send again when that agent has finished.
+
 ### 6. Answer from your phone
 
 Open the Station menu (the Station name at the top of the computer’s window)
@@ -754,7 +758,7 @@ start, Station tells you where to find the message.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
-**Runs on <Station>** sits below the message box.
+**Runs on <Station>** is the last line of the message box.
 
 To add your first destination, turn on **Station Fleet** in **Settings →
 Advanced → Feature previews**. For a local desktop or launcher sign-in,
@@ -1775,7 +1779,9 @@ or use a screen reader, for its words):
 
 When something needs your attention instead, the bubble opens one short line:
 
-- **Sends when connected**: kept on this device until Station can be reached
+- **Sends when connected**: kept on this device until Station can be reached.
+  Home can't start a new chat then: the text stays in its box, whose last line
+  says so and offers **Try again**
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
   sent once only if it never arrived

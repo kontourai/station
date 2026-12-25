@@ -547,7 +547,7 @@ test('what moved to the Station page is not in the menu: Forget, Details and the
   openMenu([station, down, ...extras], {
     onConnectDevice: vi.fn(),
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
   });
   await screen.findAllByRole('menuitem', { name: /Unreachable/ });
   for (const name of [
@@ -565,11 +565,11 @@ test('what moved to the Station page is not in the menu: Forget, Details and the
   expect(screen.queryByText('Forget on this device?')).toBeNull();
 });
 
-test('with Can’t connect the menu leads with Retry above Switch to', () => {
+test('with Offline the menu leads with Retry above Switch to', () => {
   const retry = vi.fn();
   openMenu([station, laptop], {
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
     onRetry: retry,
   });
   const button = screen.getByRole('button', { name: 'Retry' });
@@ -589,7 +589,7 @@ test('a connected Station offers no Retry', () => {
 test('opening on a failed Station focuses Retry first, even beside a filter', () => {
   openMenu([station, laptop, ...extras], {
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
     onRetry: vi.fn(),
   });
   expect(
@@ -606,7 +606,7 @@ test('a touch screen opening on a failed Station also starts on Retry', () => {
   recordStationUse('one');
   openMenu([station, laptop], {
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
     onRetry: vi.fn(),
   });
   expect(document.activeElement).toBe(
@@ -617,7 +617,7 @@ test('a touch screen opening on a failed Station also starts on Retry', () => {
 describe('Copy diagnostics', () => {
   const failed = {
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
     onRetry: vi.fn(),
     activeReason: 'unreachable',
     activeCheckedAt: Date.UTC(2026, 11, 4, 12, 0, 0),
@@ -696,7 +696,7 @@ test('a failed Station’s Retry is the one inside the menu surface, not any Ret
   const onRetry = vi.fn();
   openMenu([station, laptop], {
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
     onRetry,
   });
   expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
@@ -807,11 +807,11 @@ test('a paired phone that cannot connect still says so, then its access', async 
   access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
   openMenu([station, laptop], {
     activeStatus: 'error',
-    activeStatusLabel: "Can't connect",
+    activeStatusLabel: 'Offline',
     onRetry: vi.fn(),
   });
   expect(
-    await screen.findByText("Can't connect · This phone’s access: Standard"),
+    await screen.findByText('Offline · This phone’s access: Standard'),
   ).toBeTruthy();
 });
 

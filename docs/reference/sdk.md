@@ -1556,7 +1556,9 @@ The server also checks the expected Task incarnation.
 `@kontourai/station-sdk/project-task-rooms` exports
 `useTaskRoomAgentOptionsQuery(projectSlug, scope, enabled?)`,
 `useTaskRoomAgentRequestsQuery(taskId, taskCreatedAt, scope, enabled?)` and
-`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope)`.
+`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope, signalOf?)`.
+`signalOf(input)` returns the signal that ends that one sending. Offline, the
+mutation fails at once instead of going out when the connection returns.
 The captured scope requires `apiBase`, `authorityKey` and `isCurrent()`; absent
 or stale scope never falls back to the ambient connection. Request caches
 include connection authority, Task identity and incarnation. Request cards
@@ -1575,8 +1577,11 @@ a retry itself was not sent.
 After the create starts, an error can mean the execution already exists.
 Retain the exact operation and intent for an explicit retry or inspection;
 never generate a replacement operation automatically. A retry preflight failure
-proves only that retry was not sent; it does not resolve a prior unknown create. Server non-success
-envelopes throw HTTP errors rather than returning every refusal union arm.
+proves only that retry was not sent; it does not resolve a prior unknown create.
+A `409` that proves the agent was never reached returns `kind: 'refused'` with
+`folder-busy` (and the busy `task`, when readable), `own-copy`, `not-started`,
+`capacity` or `input`. That request can be sent again under a new operation.
+Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or
 customer acceptance.
 
@@ -2638,6 +2643,11 @@ exposes the same scoped key for explicit invalidation. The default sources are
 personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
+`station.messages` finds what a person asked and everything the agent wrote in
+its answer. After an update, Station adds the missing parts of older answers in the
+background. Until then this source answers `partial` with the reason
+`source-partial`, beside its results.
+
 Include `session` in `filters.kinds` to search for chats by linked pull request.
 The `station.linked-pull-requests` source requires **Pull request agent feedback**
 on a personal Station. It checks up to 500 recent history rows and returns up
@@ -3337,6 +3347,11 @@ Pauses, resumes, archives or unarchives a Project
 
 What deleting the Project removes, stops and keeps
 (`GET /api/projects/:slug/deletion-preview`), as `ProjectDeletionPreview`.
+A count that could not be read is `null`, not 0. `describeProjectDeletion`
+from `@kontourai/station-contracts/project-deletion` turns the preview into
+the lines the app and the command line show, and `projectDeletionRefusal` says
+why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
+with `false`, Station keeps clearing the rest by itself.
 
 ### `useProjectSchedulesCapability()`
 
@@ -8297,7 +8312,7 @@ The hook polls every 30 seconds while enabled and refreshes stale data on mount/
 HTTP 401/403 stops polling; explicit retry can reauthorize the read. A consumer
 must hide cached data on an error or lost authority, as the Profile operator
 panel does. A query key is not an operator grant. The server requires the bound
-Station owner (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
+Station operator (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
 workers are refused. Ordinary usage/rescan responses omit the person breakdown.
 
 The [monitoring guide](../guides/monitoring.md#operator-view-of-this-instance)

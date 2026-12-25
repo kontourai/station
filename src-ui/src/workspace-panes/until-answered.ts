@@ -1,5 +1,5 @@
 /** After this long without an answer, nothing goes out by itself any more. */
-const GIVE_UP_AFTER_MS = 10 * 60_000;
+export const GIVE_UP_AFTER_MS = 10 * 60_000;
 /** Waits between the tries; the last one repeats. */
 const TRY_AGAIN_AFTER_MS = [1_000, 3_000, 8_000, 20_000, 30_000];
 
@@ -9,7 +9,7 @@ export type Answered<T> =
   | { kind: 'refused'; error: unknown; first: boolean }
   | { kind: 'unanswered' };
 
-const pause = (ms: number, stop: AbortSignal) =>
+export const pause = (ms: number, stop: AbortSignal) =>
   new Promise<void>((resolve) => {
     const done = () => {
       window.clearTimeout(timer);
@@ -37,6 +37,7 @@ export async function untilAnswered<T>({
   stillMeant,
   stop,
   answerWithinMs,
+  since = Date.now(),
 }: {
   send: () => Promise<T>;
   /** `first`: nothing went out before the try this error belongs to. */
@@ -45,8 +46,9 @@ export async function untilAnswered<T>({
   stop: AbortSignal;
   /** How long one try may take before the next one starts. */
   answerWithinMs: number;
+  /** The press on Send, when something else had to be done before. */
+  since?: number;
 }): Promise<Answered<T>> {
-  const since = Date.now();
   const inTime = () => Date.now() - since < GIVE_UP_AFTER_MS;
   let sent = 0;
   for (let round = 0; !stop.aborted && stillMeant() && inTime(); round += 1) {

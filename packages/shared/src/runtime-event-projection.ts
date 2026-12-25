@@ -171,6 +171,10 @@ export const TURN_INTERRUPTED_CONTINUE_PROMPT =
 export const TURN_ENGINE_ENDED_CONTINUE_PROMPT =
   "Your engine process ended while your last turn was starting, so that turn may not have run, or may have run only in part. Before you continue, check what already happened: run `git status` and `git log` in the working directory, check the state of the Task's pull request and issue if this work has them, and look for background processes you started. Do not repeat a push, a pull request, a comment or any other action outside this working directory until you have confirmed it did not already happen. Then continue from where you stopped.";
 
+/** The Continue prompt after a login that expired in the middle of a turn. */
+export const SIGNED_IN_AGAIN_CONTINUE_PROMPT =
+  'Your sign-in expired in the middle of your last turn, and it works again now. Before you continue, check what that turn already did: run `git status` and `git log` in the working directory, and look for a push, a pull request, a comment or any other action outside it, so that nothing is done twice. Then continue from where you stopped.';
+
 /**
  * The Continue prompt for an interruption notice, chosen by the notice's
  * reason (the text after `[SYSTEM_EVENT] [TURN_INTERRUPTED]`): an exact

@@ -174,6 +174,8 @@ export function createRuntimeServiceBundle(
     ? undefined
     : new RuntimeAuthHealthMonitor(context.eventBus, {
         persistPath: join(context.projectHomeDir, 'runtime-auth-health.json'),
+        accountKeyOf: (threadId) =>
+          context.orchestrationEventStore.readSessionAccountKey(threadId),
       });
   const getEngineReadiness = async (engineConnectionId: string) => {
     if (engineConnectionId === 'default') {

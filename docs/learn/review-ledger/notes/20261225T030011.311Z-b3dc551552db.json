@@ -1,0 +1,9 @@
+{
+  "revision": "ed1c9ded4e2d601e867eedfbbc23226e2b79f7c2",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Only a type annotation was added to Home's model; what Home shows and when is unchanged, so this page still holds.","inputs":["docs/user/concepts.md","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a type annotation was added to Home's model; what Home shows and when is unchanged, so this page still holds.","inputs":["docs/user/getting-started.md","src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}

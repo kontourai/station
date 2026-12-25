@@ -27,7 +27,10 @@ import {
 } from '@kontourai/station-contracts/tool';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { ConfigLoader } from '../../domain/config-loader.js';
-import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
+import {
+  IntegrationNotFoundError,
+  readIntegrationInstanceId,
+} from '../../domain/config-loader-storage.js';
 import {
   publishJsonFileWithOwnedLock,
   readTextFileBounded,
@@ -54,7 +57,7 @@ const SECRET_BINDING_METRIC_OPERATIONS = new Set([
 
 /** Stable, non-Datum conflict copy shared by the operator route. */
 export const SECRET_BINDING_CONFLICT_MESSAGE =
-  'The secret binding changed before this operation could commit.';
+  'The secret binding has changed since you read it. Read it again, then repeat this with its current revision.';
 
 export class SecretBindingConflictError extends Error {
   constructor() {
@@ -107,6 +110,54 @@ export class SecretBindingPersonCreateError extends Error {
   constructor() {
     super(SECRET_BINDING_PERSON_CREATE_MESSAGE);
     this.name = 'SecretBindingPersonCreateError';
+  }
+}
+
+/**
+ * Why a request was refused, in words that are safe to print anywhere: fixed
+ * here, never built from the request, a store or an integration.
+ */
+export const SECRET_BINDING_REFUSALS = {
+  id_invalid:
+    'A secret binding id starts with a lowercase letter and has only lowercase letters, numbers and hyphens, up to 64.',
+  id_taken:
+    'This secret binding id is in use, or belonged to one that was withdrawn. Choose another.',
+  name_invalid:
+    'name must be text of 1 to 120 characters, without spaces at either end.',
+  auth_ref_invalid:
+    'authRef says where to find the secret, never the secret itself: {"env":"VARIABLE_NAME"}, {"keychain":{…}} or {"op":"op://vault/item/field"}. If you typed the secret, treat it as exposed and replace it.',
+  revision_invalid:
+    'expectedRevision must be the whole number in "revision" from station secret-bindings get <binding-id>.',
+  integration_invalid: 'integrationId must be the id of a saved tool server.',
+  integration_unknown:
+    'No saved tool server has this integrationId. See station integrations list.',
+  integration_not_local:
+    'Only a tool server that starts a command can take a secret as an environment variable.',
+  integration_not_remote:
+    'Only a remote tool server can use an OAuth client secret.',
+  integration_built_in: "Station's own tool servers can't take secrets.",
+  env_name_invalid: 'envName must be the name of an environment variable.',
+  env_name_undeclared:
+    'The tool server does not list this environment variable. Add the variable to the tool server first.',
+  bound_elsewhere:
+    'This place is connected to a different secret binding. Unbind that one first.',
+  issuer_missing:
+    "Add the authorization server to the tool server's OAuth client before connecting its secret.",
+  revoked: "This secret binding was withdrawn and can't be used again.",
+  already_granted: 'This secret binding is already connected there.',
+  not_granted: 'This secret binding is not connected there.',
+  too_many_bindings:
+    'This Station holds as many secret bindings as it can. Withdrawn ones count too.',
+  too_many_grants:
+    'This secret binding is connected to as many places as it can be.',
+} as const;
+
+export type SecretBindingRefusal = keyof typeof SECRET_BINDING_REFUSALS;
+
+export class SecretBindingRefusedError extends Error {
+  constructor(readonly reason: SecretBindingRefusal) {
+    super(SECRET_BINDING_REFUSALS[reason]);
+    this.name = 'SecretBindingRefusedError';
   }
 }
 
@@ -366,9 +417,7 @@ export class SecretBindingIntegrationService
     const issuer = def.oauthClient?.issuer;
     const resource = toolServerOAuthResourceIdentity(def);
     if (!issuer || !resource)
-      throw new Error(
-        "Declare the client's authorization server before binding its secret.",
-      );
+      throw new SecretBindingRefusedError('issuer_missing');
     const grant: McpIntegrationOAuthClientGrant = {
       kind: 'mcp-integration-oauth-client',
       integrationId: input.integrationId,
@@ -382,9 +431,7 @@ export class SecretBindingIntegrationService
     };
     const configured = def.oauthClient?.clientSecretRef;
     if (configured && configured !== input.id)
-      throw new Error(
-        'The OAuth client secret is already bound to a different secret binding.',
-      );
+      throw new SecretBindingRefusedError('bound_elsewhere');
     const current = await this.requiredBindingAtRevision(
       input.id,
       input.expectedRevision,
@@ -425,9 +472,7 @@ export class SecretBindingIntegrationService
     const def = await this.assertOAuthClientConsumer(input.integrationId);
     const configured = def.oauthClient?.clientSecretRef;
     if (configured && configured !== input.id)
-      throw new Error(
-        'The OAuth client secret is bound to a different secret binding.',
-      );
+      throw new SecretBindingRefusedError('bound_elsewhere');
     const current = await this.requiredBindingAtRevision(
       input.id,
       input.expectedRevision,
@@ -437,9 +482,7 @@ export class SecretBindingIntegrationService
     await this.updateIntegration(input.integrationId, (latest) => {
       const ref = latest.oauthClient?.clientSecretRef;
       if (ref && ref !== input.id)
-        throw new Error(
-          'The OAuth client secret is bound to a different secret binding.',
-        );
+        throw new SecretBindingRefusedError('bound_elsewhere');
       if (!ref || !latest.oauthClient) return latest;
       const { clientSecretRef: _removed, ...client } = latest.oauthClient;
       const next: ToolDef = { ...latest, oauthClient: client };
@@ -474,18 +517,26 @@ export class SecretBindingIntegrationService
     }
   }
 
+  private async savedIntegration(integrationId: string): Promise<ToolDef> {
+    try {
+      return await this.configLoader.loadIntegration(integrationId);
+    } catch (error) {
+      if (error instanceof IntegrationNotFoundError)
+        throw new SecretBindingRefusedError('integration_unknown');
+      throw error;
+    }
+  }
+
   private async assertOAuthClientConsumer(integrationId: string) {
     assertIntegrationId(integrationId);
-    const def = await this.configLoader.loadIntegration(integrationId);
+    const def = await this.savedIntegration(integrationId);
     if (
       def.kind !== 'mcp' ||
       (def.transport !== 'sse' && def.transport !== 'streamable-http') ||
       def.builtinPolicy ||
       this.configLoader.isBuiltinIntegration(integrationId)
     )
-      throw new Error(
-        'Only remote MCP integrations can use an OAuth client secret.',
-      );
+      throw new SecretBindingRefusedError('integration_not_remote');
     return def;
   }
 
@@ -516,13 +567,7 @@ export class SecretBindingIntegrationService
   private async bindInternal(
     input: SecretBindingConsumerInput,
   ): Promise<SecretBindingIntegrationOutcome> {
-    const def = await this.assertConsumer(input.integrationId, input.envName);
-    const configured = def.secretEnvRefs?.[input.envName];
-    if (configured && configured !== input.id) {
-      throw new Error(
-        'The integration environment is already bound to a different secret binding.',
-      );
-    }
+    await this.assertConsumer(input);
     const current = await this.requiredBindingAtRevision(
       input.id,
       input.expectedRevision,
@@ -587,13 +632,7 @@ export class SecretBindingIntegrationService
   private async unbindInternal(
     input: SecretBindingConsumerInput,
   ): Promise<SecretBindingIntegrationOutcome> {
-    const def = await this.assertConsumer(input.integrationId, input.envName);
-    const configured = def.secretEnvRefs?.[input.envName];
-    if (configured && configured !== input.id) {
-      throw new Error(
-        'The integration environment is bound to a different secret binding.',
-      );
-    }
+    await this.assertConsumer(input);
     const current = await this.requiredBindingAtRevision(
       input.id,
       input.expectedRevision,
@@ -605,9 +644,7 @@ export class SecretBindingIntegrationService
     await this.updateIntegration(input.integrationId, (current) => {
       const refs = { ...(current.secretEnvRefs ?? {}) };
       if (refs[input.envName] && refs[input.envName] !== input.id)
-        throw new Error(
-          'The integration environment is bound to a different secret binding.',
-        );
+        throw new SecretBindingRefusedError('bound_elsewhere');
       // Missing is an intentional retry state after config-first partial.
       if (!refs[input.envName]) return current;
       delete refs[input.envName];
@@ -661,15 +698,18 @@ export class SecretBindingIntegrationService
     }
   }
 
-  private async assertConsumer(integrationId: string, envName: string) {
+  /** The variable exists there, and no other secret binding fills it. */
+  private async assertConsumer({
+    id,
+    integrationId,
+    envName,
+  }: SecretBindingConsumerInput): Promise<void> {
     assertIntegrationId(integrationId);
     assertEnvName(envName);
-    const def = await this.configLoader.loadIntegration(integrationId);
+    const def = await this.savedIntegration(integrationId);
     const transport = def.transport ?? (def.command ? 'stdio' : undefined);
     if (def.kind !== 'mcp' || transport !== 'stdio') {
-      throw new Error(
-        'Only stdio MCP integrations can consume secret bindings.',
-      );
+      throw new SecretBindingRefusedError('integration_not_local');
     }
     // Built-ins retain a runtime-owned spawn identity. The ConfigLoader gate
     // rejects refs too, but diagnosing before the grant keeps this operation
@@ -678,7 +718,7 @@ export class SecretBindingIntegrationService
       def.builtinPolicy ||
       this.configLoader.isBuiltinIntegration(integrationId)
     ) {
-      throw new Error('Built-in integrations cannot consume secret bindings.');
+      throw new SecretBindingRefusedError('integration_built_in');
     }
     const declared = new Set([
       ...Object.keys(def.env ?? {}),
@@ -686,11 +726,11 @@ export class SecretBindingIntegrationService
       ...Object.keys(def.secretEnvRefs ?? {}),
     ]);
     if (!declared.has(envName)) {
-      throw new Error(
-        'The integration does not declare this environment name.',
-      );
+      throw new SecretBindingRefusedError('env_name_undeclared');
     }
-    return def;
+    const configured = def.secretEnvRefs?.[envName];
+    if (configured && configured !== id)
+      throw new SecretBindingRefusedError('bound_elsewhere');
   }
 
   private async requiredVisibleBinding(
@@ -708,9 +748,10 @@ export class SecretBindingIntegrationService
     viewer: SecretBindingViewer | undefined,
     options: { allowRevoked?: boolean } = {},
   ): Promise<SecretBindingView> {
+    assertRevision(expectedRevision);
     const binding = await this.requiredVisibleBinding(id, viewer);
     if (binding.revokedAt && !options.allowRevoked)
-      throw new Error('Secret binding is revoked.');
+      throw new SecretBindingRefusedError('revoked');
     if (binding.revision !== expectedRevision)
       throw new SecretBindingConflictError();
     return binding;
@@ -911,15 +952,15 @@ export class FileSecretBindingAdministration
     return this.#adminOperation('create', { bindingId: input.id }, async () => {
       assertBindingId(input.id);
       const name = validName(input.name);
-      const authRef = parseAuthRef(input.authRef);
+      const authRef = requestedAuthRef(input.authRef);
       // Only `instance` (or no owner) is accepted; see the error's comment.
       if (parseOwner(input.owner)) throw new SecretBindingPersonCreateError();
       const created = await this.#store.mutate((document) => {
         if (document.bindings[input.id]) {
-          throw new Error('A secret binding with this id already exists.');
+          throw new SecretBindingRefusedError('id_taken');
         }
         if (Object.keys(document.bindings).length >= MAX_BINDINGS) {
-          throw new Error('The secret binding limit has been reached.');
+          throw new SecretBindingRefusedError('too_many_bindings');
         }
         const timestamp = this.#now().toISOString();
         const binding: SecretBinding = {
@@ -957,7 +998,7 @@ export class FileSecretBindingAdministration
         assertBindingId(input.id);
         assertRevision(input.expectedRevision);
         const name = validName(input.name);
-        const authRef = parseAuthRef(input.authRef);
+        const authRef = requestedAuthRef(input.authRef);
         const replaced = await this.#store.mutate((document) => {
           const current = requiredActiveBinding(
             document,
@@ -1015,7 +1056,7 @@ export class FileSecretBindingAdministration
             throw new SecretBindingPersonGrantError();
           const alreadyGranted = secretBindingHasGrant(current, input.grant);
           if (alreadyGranted)
-            throw new Error('The integration environment is already granted.');
+            throw new SecretBindingRefusedError('already_granted');
           if (
             current.grants.length +
               (current.acpProviderHeaderGrants?.length ?? 0) +
@@ -1023,7 +1064,7 @@ export class FileSecretBindingAdministration
               (current.oauthClientGrants?.length ?? 0) >=
             MAX_GRANTS_PER_BINDING
           ) {
-            throw new Error('The secret binding grant limit has been reached.');
+            throw new SecretBindingRefusedError('too_many_grants');
           }
           const next: SecretBinding = {
             ...current,
@@ -1094,7 +1135,7 @@ export class FileSecretBindingAdministration
             input.viewer,
           );
           if (!secretBindingHasGrant(current, input.grant))
-            throw new Error('The secret binding grant does not exist.');
+            throw new SecretBindingRefusedError('not_granted');
           const next: SecretBinding = {
             ...current,
             ...(input.grant.kind === 'mcp-integration-env'
@@ -1919,7 +1960,7 @@ function requiredActiveBinding(
   // Another person's binding is indistinguishable from a missing one.
   if (!binding || !secretBindingVisibleTo(binding, viewer))
     throw new SecretBindingNotFoundError();
-  if (binding.revokedAt) throw new Error('Secret binding is revoked.');
+  if (binding.revokedAt) throw new SecretBindingRefusedError('revoked');
   if (binding.revision !== expectedRevision)
     throw new SecretBindingConflictError();
   return binding;
@@ -1972,7 +2013,15 @@ function safeAuditIdentifiers(
 
 function assertBindingId(value: string): asserts value is SecretBindingId {
   if (typeof value !== 'string' || !BINDING_ID.test(value))
-    throw new Error('Invalid secret binding id.');
+    throw new SecretBindingRefusedError('id_invalid');
+}
+/** Datum's own message can repeat what was typed, so it is never passed on. */
+function requestedAuthRef(value: unknown): ReturnType<typeof parseAuthRef> {
+  try {
+    return parseAuthRef(value);
+  } catch {
+    throw new SecretBindingRefusedError('auth_ref_invalid');
+  }
 }
 function validName(value: string): string {
   if (
@@ -1981,7 +2030,7 @@ function validName(value: string): string {
     value.length > 120 ||
     value.trim() !== value
   )
-    throw new Error('Invalid secret binding name.');
+    throw new SecretBindingRefusedError('name_invalid');
   return value;
 }
 function assertIntegrationId(value: string): void {
@@ -1990,11 +2039,11 @@ function assertIntegrationId(value: string): void {
     !isSafeToolServerId(value) ||
     value.length > 128
   )
-    throw new Error('Invalid integration id.');
+    throw new SecretBindingRefusedError('integration_invalid');
 }
 function assertEnvName(value: string): void {
   if (typeof value !== 'string' || !ENV_NAME.test(value))
-    throw new Error('Invalid integration environment name.');
+    throw new SecretBindingRefusedError('env_name_invalid');
 }
 function assertProviderIdentifier(value: string, label: string): void {
   if (
@@ -2070,7 +2119,7 @@ function assertExactGrant(grant: unknown): asserts grant is SecretBindingGrant {
 }
 function assertRevision(value: number): void {
   if (!Number.isSafeInteger(value) || value < 1)
-    throw new Error('Invalid secret binding revision.');
+    throw new SecretBindingRefusedError('revision_invalid');
 }
 function assertTimestamp(value: string): void {
   if (!Number.isFinite(Date.parse(value)))

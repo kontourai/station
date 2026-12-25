@@ -1,0 +1,7 @@
+{
+  "revision": "f563866b918692f3a56d7e99961bf6933bb4df04",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Two words made precise, no claim changed: installing records consent, and a policy of require leaves the decision to the server. The section no longer outranks tool servers when somebody searches the shipped docs for approval.","inputs":["docs/architecture/modules/plugins.md"]}
+  ]
+}

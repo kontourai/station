@@ -1511,10 +1511,19 @@ npm run screenshot:baseline       # write tests/screenshots.baseline.json from a
 npm run screenshot:diff           # compare a completed gallery run against the committed baseline
 npm run verify:e2e:full           # public coordinated E2E escalation across all buckets plus Android
 npm run sync:e2e:latest            # install newest compatible Tool: CI extended E2E projection locally
-npm run test:e2e:product -- --spec=tests/foo.spec.ts          # focused spec with the canonical lifecycle
-npm run test:e2e:product -- --spec=tests/foo.spec.ts --grep='delegated work'  # focused test name
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts  # focused spec with the canonical lifecycle
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts --grep='Escape or Back'  # focused test name
 npm run test:connected-agents         # focused connected-agents server suite
 ```
+
+A browser spec in a suite is not yet a spec that runs. Every spec needs a
+workflow that starts by itself; one started only by hand does not count.
+`e2e-runner-callers.scan.test.ts` refuses any other spec unless
+[`e2e-not-run-by-a-workflow.json`](../../tests/e2e-not-run-by-a-workflow.json)
+lists it with a reason and an owner. Its `before` list holds the specs nothing
+ran when the check was added and may only become shorter. The runner refuses an
+argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
+`--spec=` runs nothing.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -1945,9 +1954,15 @@ Missing credentials, missing artifacts, invalid output, incomplete responses,
 and unexercised journeys are `NOT_VERIFIED`. Exit 0 means all reported checks
 passed; 1 means a failure or candidate visual finding; 2 means incomplete
 coverage. `DISABLED` is the one exception to exit 2 (next section): it is
-listed, never counted as a pass, and does not move the exit code. Local
-callers must provide `UI_SWEEP_RESULT=success` only after actually running the
-UI sweep.
+listed, never counted as a pass, and does not move the exit code.
+
+This suite does not run the interface tests again: main's full test run
+(`main-qualification.yml`) runs every one of them. The report names its newest
+finished run, with commit and age, from `main-full-runs.json` in the input
+folder, which the workflow downloads. A run older than a day, or none, is
+`NOT_VERIFIED`. The walkthrough switches on the previews that are part of the
+coming release (`RELEASE_PREVIEWS` in `tests/live/helpers/station-instance.mjs`),
+so it opens the pages people will get.
 
 #### Engines installed on the computer that runs a suite
 
@@ -2414,6 +2429,17 @@ expected-failing cases cannot qualify. Add a new critical outcome to the
 journey list with its spec path and exact title. Use the full command to
 verify selection and execution.
 
+Every check of the weekly workflow runs even when an earlier one is red; any red
+one still fails its job. The screenshots and traces of failed specs are kept for
+14 days as `daily-driver-failures-*` and `ui-journeys-failures-*`. Those artifacts
+are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
+leaves out specs about connections, sign-in, devices, approvals and similar areas
+and says only that they are red.
+[`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
+log: a check that may include such a spec prints counts and names, not its output.
+Reproduce such a failure locally and take it to
+the area's owner, not to an issue.
+
 To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
 
@@ -2583,7 +2609,9 @@ When the Station answers again after an outage or a restart, each failed import
 is requested once more, one at a time
 ([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
 The failure row stays until its import succeeds, and one that fails again keeps
-Retry. A surface that loaded and then threw is not retried. The build asks for
+Retry. A page whose own code failed ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts))
+is retried the same way, and Station never reloads the app for it. A surface
+that loaded and then threw is not retried. The build asks for
 a stylesheet only once, so every retry, by hand or automatic, first fetches the
 ones that failed. The
 [reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
@@ -4273,7 +4301,12 @@ Without that handshake, a new planner retains four shards for the old base
 workflow. Older candidates that emit no adaptive outputs also retain four shards.
 Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
-receipt); `fast-checks-statics` runs `ci:fast` with
+receipt). A failing test does not end the slice: the resource groups after it
+still run, so one run names every failure. A killed or unstarted Vitest child
+and the budget do end it. The receipt's `files` is the plan; `filesRun` counts
+the files of groups with a complete result, and `groupsNotRun` and the summary
+line name the others. (`npm run test:changed` on a developer's machine still
+stops at the first failing group.) Meanwhile, `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
 entry CSS budget, enforced by the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures

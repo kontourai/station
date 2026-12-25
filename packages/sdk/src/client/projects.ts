@@ -23,6 +23,10 @@ import {
   PROJECT_CHECKOUT_FRESHNESS_VERSION,
   type ProjectCheckoutFreshness,
 } from '@kontourai/station-contracts/project-checkout-freshness';
+import type {
+  ProjectDeleted,
+  ProjectDeletionPreview,
+} from '@kontourai/station-contracts/project-deletion';
 import {
   isWellFormedProjectResolutionView,
   isWellFormedProjectResourceBindOutcome,
@@ -30,7 +34,6 @@ import {
   type ProjectResourceBindOutcome,
 } from '@kontourai/station-contracts/project-identity';
 import type {
-  ProjectDeletionPreview,
   ProjectLifecycleAction,
   ProjectLifecycleResult,
 } from '@kontourai/station-contracts/project-lifecycle';
@@ -508,7 +511,7 @@ export async function deleteProject(
   apiBase: string,
   slug: string,
   opts?: ClientRequestOptions,
-): Promise<any> {
+): Promise<ProjectDeleted | undefined> {
   const response = await mutateJson(
     `${apiBase}/api/projects/${encodeURIComponent(slug)}`,
     'DELETE',

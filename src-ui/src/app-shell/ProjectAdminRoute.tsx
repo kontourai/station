@@ -1,5 +1,5 @@
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
-import { lazy, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { navigationStore } from '../contexts/navigation-store';
 import {
   dropReturnIntent,
@@ -8,13 +8,14 @@ import {
   peekOpener,
 } from '../hooks/sectionFocusIntent';
 import type { NavigationView } from '../types';
+import { routeLazy } from './route-lazy';
 
-const NewProjectModal = lazy(() =>
+const NewProjectModal = routeLazy(() =>
   import('../components/modals/NewProjectModal').then((module) => ({
     default: module.NewProjectModal,
   })),
 );
-const ProjectSettingsView = lazy(() =>
+const ProjectSettingsView = routeLazy(() =>
   import('../views/ProjectSettingsView').then((module) => ({
     default: module.ProjectSettingsView,
   })),

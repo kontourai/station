@@ -378,6 +378,14 @@ resolves in this order — first match wins:
 | 6 | Active local Station | owner-safe local service record |
 | 7 | Loopback default target | the selected channel's runtime-resolver server port (or `STATION_PORT`) |
 
+`--home`, `--base` and `--instance` belong to the commands that run a Station,
+such as `start`, `stop`, `open` and `service`. A command that talks to a
+Station refuses them and names the options above, so it never asks another
+Station than the one you meant. The commands that work on a Station's files
+(`export`, `config --offline`, `doctor`, `environment show`, `environment
+credential` and `environment reset`) refuse them too: set
+`STATION_HOME=<directory>` for those.
+
 Saved Stations live in the versioned, secret-free
 `~/.station/config/profiles.json` store shared with native Desktop. The file
 name is a persisted internal detail, not the user-facing noun.
@@ -1074,6 +1082,30 @@ station export --format=agents-md
 station export --format=claude-desktop --output=~/claude_desktop_config.json
 ```
 
+### `secret-bindings create`, `replace` and `revoke`
+
+A secret binding says where to find a secret; Station never takes, stores or
+prints the secret itself. Send the fields as JSON with `--data=<json>`,
+`--file=<path>` or piped stdin. `expectedRevision` is the `revision` that
+`station secret-bindings get <binding-id>` prints.
+
+| Action | Fields |
+| --- | --- |
+| `create` | `{"id","name","authRef"}` |
+| `replace <binding-id>` | `{"name","authRef","expectedRevision"}` |
+| `revoke <binding-id>` | `{"expectedRevision"}`. It can't be undone, and the id can't be used again |
+
+`authRef` is one of `{"env":"VARIABLE_NAME"}`,
+`{"keychain":{"service":"…","account":"…"}}` and
+`{"op":"op://vault/item/field"}`. A field Station doesn't know is refused, so a
+secret sent by mistake never looks stored; replace that secret all the same,
+because it is in your shell's history.
+
+```bash
+station secret-bindings create --data='{"id":"github-token","name":"GitHub token","authRef":{"env":"GITHUB_TOKEN"}}'
+station secret-bindings bind github-token --data='{"integrationId":"github","envName":"GITHUB_TOKEN","expectedRevision":1}'
+```
+
 ### `secret-bindings migrate-stored-env`
 
 Migrate stored legacy credentials for one saved MCP integration only after its
@@ -1083,7 +1115,8 @@ id**, never a binding id. New clients use
 previous unqualified route remains a compatibility alias.
 
 ```bash
-station secret-bindings migrate-stored-env github --data='{"bindings":{"GITHUB_TOKEN":{"bindingId":"github-token","expectedRevision":2}}}'
+station integrations get github # prints executionReview
+station secret-bindings migrate-stored-env github --data='{"executionReview":"<from the line above>","bindings":{"GITHUB_TOKEN":{"bindingId":"github-token","expectedRevision":2}}}'
 ```
 
 ### `secret-bindings unbind`
@@ -2549,7 +2582,7 @@ station projects list [--api-base=<url>]
 station projects get <slug> [--api-base=<url>]
 station projects create (--data=<json>|--file=<path>) [--station=<name>|--api-base=<url>]
 station projects update <slug> --data=<json> [--api-base=<url>]
-station projects delete <slug> [--api-base=<url>]
+station projects delete <slug> [--yes] [--api-base=<url>]
 station projects layouts available [--api-base=<url>]
 station projects layouts list <project> [--api-base=<url>]
 station projects layouts get <project> <layout> [--api-base=<url>]
@@ -2558,6 +2591,11 @@ station projects layouts update <project> <layout> --data=<json> [--api-base=<ur
 station projects layouts delete <project> <layout> [--api-base=<url>]
 station projects layouts from-plugin <project> <plugin> [--api-base=<url>]
 ```
+
+`station projects delete` lists what is gone for good, what stays and what
+stops, as the app does, and asks before it deletes. `--yes` deletes without
+the question. Without a terminal and without `--yes`, it refuses and changes
+nothing.
 
 Example:
 

@@ -269,7 +269,11 @@ describe('model picker persistence projection', () => {
             capabilities: ['agent-runtime'],
             status: 'ready',
             prerequisites: [],
-            config: { engineId: 'codex', secret: 'drop-me' },
+            config: {
+              engineId: 'codex',
+              signInRefused: true,
+              secret: 'drop-me',
+            },
             setup: {
               state: 'ready',
               detected: true,
@@ -325,7 +329,7 @@ describe('model picker persistence projection', () => {
           capabilities: ['agent-runtime'],
           status: 'ready',
           prerequisites: [],
-          config: { engineId: 'codex' },
+          config: { engineId: 'codex', signInRefused: true },
           setup: { state: 'ready', detected: true, configured: true },
           runtimeCatalog: {
             source: 'live',

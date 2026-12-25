@@ -1,0 +1,7 @@
+{
+  "revision": "da28dcc16eaba86eacc5e8c98da50dd1fa3f29e8",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Names `project-lifecycle` once, for the state that Pause and Archive set; that module still owns it. The Delete routes are described without naming a module. The cited sources changed only where they import Delete's shapes from: `project-deletion`.","inputs":["docs/reference/api.md"]}
+  ]
+}

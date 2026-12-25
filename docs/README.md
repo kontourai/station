@@ -65,9 +65,9 @@ links, diagrams, READMEs, and code comments. The
 repository-wide review scope and its remaining work.
 
 - [glossary.md](glossary.md) owns canonical Station vocabulary.
-- [CONTEXT.md](../CONTEXT.md) owns product and domain context.
-- The [functional domain map](../CONTEXT-MAP.md#functional-domains) connects user
-  journeys to contexts, implementation entry points and representative tests.
+- The [domain map](../CONTEXT-MAP.md#functional-domains) says which domain owns
+  an outcome, and connects user journeys to guides, implementation entry points
+  and representative tests.
 - [architecture/module-map.md](architecture/module-map.md) routes contributor
   implementation work.
 - GitHub issues and pull requests own live work state. Strategy and phase
@@ -124,8 +124,6 @@ clearly mark the stale document.
   checked by Corpus; new decisions go here.
 - **[ADRs](adr/)** — numbered architecture decision records, frozen as history;
   supersession is recorded inside the record or by a named successor.
-- **[Contexts](contexts/)** — per-area `CONTEXT.md` files routed from
-  [../CONTEXT-MAP.md](../CONTEXT-MAP.md).
 - **[Conformance](conformance/)** — external-contract conformance notes.
 - **[Security](security/)** — security design notes; disclosure policy lives
   in [../SECURITY.md](../SECURITY.md).

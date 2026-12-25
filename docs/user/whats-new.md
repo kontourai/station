@@ -4,6 +4,37 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-25
 
+Nightly npm package `0.13.0-nightly.20261225.51794216854`
+
+[`43011ab`](https://github.com/kontourai/station/commit/43011ab6411959fbc61b7677fa07f269c6f9d46d)
+
+This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
+
+## 2026-12-25
+
+Nightly npm package `0.13.0-nightly.20261225.51775184807`
+
+[`c1acc8c`](https://github.com/kontourai/station/commit/c1acc8cf7969611899cb15feb0e91078cb046567)
+
+### Features
+
+- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
+- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
+- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
+
+### Fixes
+
+- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
+- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
+- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
+- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
+- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
+- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
+- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
+- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
+
+## 2026-12-25
+
 Nightly desktop `0.2.0-nightly.20261224.2`
 
 [`6b1e2de`](https://github.com/kontourai/station/commit/6b1e2de72b4390d07dd4e423e3960857cfda899a)
@@ -377,51 +408,3 @@ Nightly for Android `0.2.0-nightly.20261223.3`
 - [#6751](https://github.com/kontourai/station/pull/6751) fix(coding): protect unresolved merges and keep checkout review accurate
 - [#6766](https://github.com/kontourai/station/pull/6766) fix(runtime): publish the matching durable cancellation after Stop closes the relay
 - [#6783](https://github.com/kontourai/station/pull/6783) fix(chat): restore access to running tasks and Station Agent cache details
-
-## 2026-12-23
-
-Nightly npm package `0.13.0-nightly.20261223.51464121655`
-
-[`f306278`](https://github.com/kontourai/station/commit/f30627821e03c451c6e297438bbc915643e5bca5)
-
-### Features
-
-- [#6822](https://github.com/kontourai/station/pull/6822) feat(ui): use Station's menu in more forms and set one rule for messages that appear
-
-### Fixes
-
-- [#6998](https://github.com/kontourai/station/pull/6998) fix(tasks): bring Task plans back after a slow moment, and never show an unread plan as empty
-- [#6849](https://github.com/kontourai/station/pull/6849) fix(ui): rework the Coding header, show a chat's Station tools, and steady scenes, calls and notices
-- [#6996](https://github.com/kontourai/station/pull/6996) fix(ui): keep loaded parts on screen when another part lost its styles
-- [#6993](https://github.com/kontourai/station/pull/6993) fix(chat): keep the chat page and top bar in place over the iPhone keyboard
-- [#6995](https://github.com/kontourai/station/pull/6995) fix(room): keep the message box in view above notices and the iPhone keyboard
-- [#6978](https://github.com/kontourai/station/pull/6978) fix(windows): run Station's own PowerShell programs with Windows' modules
-- [#6994](https://github.com/kontourai/station/pull/6994) fix(storage): release a file lock even when the first attempt fails
-- [#6990](https://github.com/kontourai/station/pull/6990) fix(fieldwork-review): follow Station's theme and give reviews room on a phone
-- [#6987](https://github.com/kontourai/station/pull/6987) fix(ui): say a turned-off pane is turned off
-- [#6989](https://github.com/kontourai/station/pull/6989) fix(ci): publish the server Nightly when no Mac was available
-
-## 2026-12-23
-
-Nightly npm package `0.13.0-nightly.20261223.51403784955`
-
-[`3fef22e`](https://github.com/kontourai/station/commit/3fef22e0808f2de9fc6040c399e19ed91ab80d03)
-
-### Features
-
-- [#6976](https://github.com/kontourai/station/pull/6976) feat(chat): say when a chat's model isn't the one you picked
-- [#6846](https://github.com/kontourai/station/pull/6846) feat(ui): preview settings and bring checkout actions and CI into Chat Details
-- [#6947](https://github.com/kontourai/station/pull/6947) feat(fleet): show how each machine is coping, and share it with consent
-
-### Fixes
-
-- [#6982](https://github.com/kontourai/station/pull/6982) fix(agents): say why an agent can't take shared requests and what to do
-- [#6981](https://github.com/kontourai/station/pull/6981) fix(tools): start Station and apply settings while a tool server is silent
-- [#6974](https://github.com/kontourai/station/pull/6974) fix(tasks): name review chats after the Task and show who has a sent comment
-- [#6980](https://github.com/kontourai/station/pull/6980) fix(chat): keep the running answer whole when an earlier turn ends late
-- [#6975](https://github.com/kontourai/station/pull/6975) fix(deps): show readable Survey and Fieldwork review labels
-- [#6977](https://github.com/kontourai/station/pull/6977) fix(ui): bring failed parts back, with their styles, once Station returns
-- [#6918](https://github.com/kontourai/station/pull/6918) fix(usage): explain what Detailed sends and keep amounts and receipts readable
-- [#6979](https://github.com/kontourai/station/pull/6979) fix(chat): make phone chat selection boxes clear and easy to see
-- [#6970](https://github.com/kontourai/station/pull/6970) fix(terminal): keep and scroll back at least 5,000 lines
-- [#6971](https://github.com/kontourai/station/pull/6971) fix(chat): let a chat go on after its new engine refused to start

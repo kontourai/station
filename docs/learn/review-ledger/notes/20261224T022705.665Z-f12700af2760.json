@@ -1,0 +1,13 @@
+{
+  "revision": "c208c3c2f7010b11b69580d41cad62f4bf6fb420",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The composer spec no longer closes an outage notice first, because the Station button alone says the outage. The Discard target, the three docks and the Queue dialog this page lists are unchanged in the spec.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Added that up to 480px a state said in words takes the place of the logo and the page's name. Compared with control-surfaces.css and measured on Home, a Project page and a pane header at 390, 375, 360, 320 and 300px: every button stays on screen.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx","src-ui/src/components/control-surfaces.css","tests/toolbar-reachability.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Only the step that closed an outage notice left the composer spec. Nothing this page says about pictures or attachments depends on it.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the step that closed an outage notice left the composer spec. The passages on queued messages and Discard still match what the spec checks.","inputs":["docs/user/getting-started.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}
