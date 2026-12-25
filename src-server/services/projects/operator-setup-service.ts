@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { mkdir, open, opendir, realpath } from 'node:fs/promises';
+import { constants, existsSync } from 'node:fs';
+import {
+  mkdir,
+  open,
+  opendir,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+} from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { OperatorSetupReceipt } from '@kontourai/station-contracts/project';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
@@ -54,6 +62,23 @@ const receiptSchema = z
       .optional(),
   })
   .strict();
+
+/** The Project is gone, and with it the setup commands run for it. */
+export async function forgetProjectSetups(
+  home: string,
+  projectId: string,
+): Promise<void> {
+  const directory = join(home, 'operator-setup');
+  if (!existsSync(directory)) return;
+  const named = JSON.stringify(projectId);
+  for (const name of await readdir(directory)) {
+    // Also the version a durable write kept before the last one.
+    if (!/\.json(\.previous)?$/.test(name)) continue;
+    const path = join(directory, name);
+    if ((await readFile(path, 'utf8')).includes(named))
+      await rm(path, { force: true });
+  }
+}
 
 const operatorSetupRefusalMessages = {
   preview_too_large:

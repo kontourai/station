@@ -25,6 +25,17 @@ const fixtures = {
     },
     key: 'notice:notice',
   },
+  // One per automation: a later run that stops the same way is the same request.
+  'automation-stopped': {
+    item: {
+      ...row,
+      id: 'automation-stopped:job-1',
+      kind: 'automation-stopped',
+      source: { jobName: 'digest', jobId: 'job-1' },
+      openHref: '/automations?job=digest&run=run-1',
+    },
+    key: 'automation-stopped:job-1',
+  },
   review_pending: {
     item: {
       ...row,

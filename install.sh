@@ -1227,10 +1227,27 @@ fail_with_rollback() {
 
 uninstall_station() {
   purge_data=false
-  if [ "${1:-}" = "--purge-data" ]; then
-    purge_data=true
-  elif [ -n "${1:-}" ]; then
-    fail "unknown uninstall option: $1"
+  include_kept_data=false
+  for uninstall_option in "${1:-}" "${2:-}"; do
+    case "$uninstall_option" in
+      '') ;;
+      --purge-data) purge_data=true ;;
+      --include-kept-data) include_kept_data=true ;;
+      *) fail "unknown uninstall option: $uninstall_option" ;;
+    esac
+  done
+  if [ "$include_kept_data" = false ]; then
+    # Copies of the data from before or during an update that failed.
+    kept_data="$station_home/service/kept-data"
+    if [ "$purge_data" = true ] && [ -d "$kept_data" ] && [ -n "$(ls -A "$kept_data")" ]; then
+      fail "$kept_data holds copies of your data kept after a failed update, and --purge-data would delete them too. To delete them as well, run: uninstall --purge-data --include-kept-data. Nothing was removed"
+    fi
+    # Those that could not be kept with the data (setBackupAside in
+    # station-home-update-restore.ts). They go with the install.
+    kept_backups="$install_root/runtime/kept-update-backups"
+    if [ -d "$kept_backups" ] && [ -n "$(ls -A "$kept_backups")" ]; then
+      fail "$kept_backups holds copies of your data from before a failed update, and uninstalling would delete them. Move them somewhere else first, or add --include-kept-data to delete them too. Nothing was removed"
+    fi
   fi
 
   if [ -e "$install_root" ] || [ -L "$install_root" ]; then
@@ -1274,10 +1291,10 @@ case "${1:-install}" in
   install) ;;
   uninstall)
     shift
-    uninstall_station "${1:-}"
+    uninstall_station "${1:-}" "${2:-}"
     exit 0
     ;;
-  *) fail "usage: install.sh [install|uninstall [--purge-data]]" ;;
+  *) fail "usage: install.sh [install|uninstall [--purge-data] [--include-kept-data]]" ;;
 esac
 
 public_manifest_url="${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}"
@@ -2249,6 +2266,15 @@ hand_off_to_launcher() {
   exit "$handoff_status"
 }
 
+# One word a person can paste into a POSIX shell.
+shell_word() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./:@%+,-]*)
+      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 # After this install switched `current` for a launcher-run service that is
 # not running, its launcher state must name the same version, or the next
 # start would move `current` back (#2675 slice D). Written by the service's
@@ -2299,26 +2325,58 @@ fi
 # runs, and the launcher trials a new version and rolls it back on failure.
 # So this install only stages the version, queues an update request for the
 # running service, and waits for the launcher's verdict. An update the
-# launcher left unfinished (it was killed mid-update and the service is down)
-# is finished by starting the service, never overwritten from here.
+# launcher left unfinished is settled by the person, never overwritten from
+# here, and never by restarting the service: that puts the earlier data back
+# over whatever is in the home. The version already installed may be too old to
+# offer the choice, so this one is unpacked, without switching to it, and named.
 launcher_state="$install_root/runtime/service-state.json"
 launcher_handoff=false
-if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher_state" ]; then
+unsettled_update=false
+if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && \
+  { [ -f "$launcher_state" ] || [ -d "$install_root/runtime/update-backups" ]; }; then
   node -e '
     const fs = require("node:fs");
-    let state;
-    try { state = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch { process.exit(1); }
-    if (state?.update?.status === "pending") process.exit(2);
-    if (state?.update?.status === "needs-operator") process.exit(3);
+    const path = require("node:path");
+    const runtime = path.dirname(process.argv[1]);
+    const read = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return undefined; } };
+    let backups = [];
+    try { backups = fs.readdirSync(path.join(runtime, "update-backups")).filter((name) => /^[0-9a-f-]{36}$/.test(name)); } catch {}
+    // Without a record, an earlier copy still waits for a person.
+    if (!fs.existsSync(process.argv[1]) && backups.length === 0) process.exit(0);
+    const state = read(process.argv[1]);
+    // Unreadable: with an earlier copy there, a person can still settle it.
+    // (The rule is readStationHomeUpdateHold in station-home-update-hold.ts.)
+    const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+    const update = object(state) ? state.update : undefined;
+    if (!object(update) || typeof update.id !== "string" || typeof update.status !== "string") {
+      if (object(state) && update === undefined && "protocol" in state) process.exit(0);
+      process.exit(backups.length > 0 ? 3 : 1);
+    }
+    if (update.status !== "pending" && update.status !== "needs-operator") process.exit(0);
+    if (update.status === "pending") {
+      const lock = path.join(runtime, "service-state.lock");
+      const pid = read(lock)?.pid;
+      let running = false;
+      if (Number.isInteger(pid) && pid > 0) try { process.kill(pid, 0); running = true; } catch (error) { running = error?.code === "EPERM"; }
+      if (running) {
+        // After a restart of the computer the id can belong to anything.
+        const started = Date.parse(require("node:child_process").spawnSync("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }).stdout ?? "");
+        if (Number.isNaN(started) || started <= fs.statSync(lock).mtimeMs + 60000) process.exit(2);
+      }
+    }
+    // Protocol 0: a choice was applied, and only has to be closed, which
+    // `service recover` of the version unpacked below does.
+    process.exit(backups.includes(update.id) || state.protocol === 0 ? 3 : 4);
   ' "$launcher_state" || {
     launcher_state_status=$?
-    [ "$launcher_state_status" = 2 ] && \
-      fail "a supervised Station update is unfinished in $install_root; start the Station service to let its launcher finish or roll it back, then retry. Nothing was changed"
-    [ "$launcher_state_status" = 3 ] && \
-      fail "a supervised Station update could not be rolled back in $install_root: the Station service could not restore its home and is stopped (see its log). Fix the cause, then retry the restore with: station service stop --instance=<name> && station service start --instance=<name>; retry this install once the service runs. Nothing was changed"
-    fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed"
+    case "$launcher_state_status" in
+      2) fail "the Station service in $install_root is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed" ;;
+      3) unsettled_update=true ;;
+      4) fail "the last update of the Station service in $install_root did not finish, and left no earlier data to put back. Start the service once so that it can finish: $(shell_word "$launcher") service start --base=$(shell_word "$station_home") ; then run this installer again. Nothing was changed" ;;
+      *) fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed" ;;
+    esac
   }
-  if [ -n "$active_services" ]; then
+  if [ -n "$active_services" ] && [ "$unsettled_update" = false ] && [ -f "$launcher_state" ]; then
     launcher_handoff=true
   fi
 fi
@@ -2458,7 +2516,7 @@ else
   printf 'Station release already installed; reusing verified files.\n'
 fi
 
-if [ "$stage_only" = true ] || [ "$launcher_handoff" = true ]; then
+if [ "$stage_only" = true ] || [ "$launcher_handoff" = true ] || [ "$unsettled_update" = true ]; then
   # The running version stays where it is: the launcher moves off it only
   # after a trial of the staged one.
   [ "$replace_active_version" = false ] || \
@@ -2467,6 +2525,9 @@ fi
 if [ "$stage_only" = true ]; then
   printf 'STATION_STAGED_VERSION=%s\n' "$release_version"
   exit 0
+fi
+if [ "$unsettled_update" = true ]; then
+  fail "the last update of the Station service in $install_root did not finish. Station $release_tag was unpacked, but nothing was switched. Do not restart the service: that can overwrite data. To see which copies of your data there are and choose one, run: $(shell_word "$release_dir/bin/station") service recover --base=$(shell_word "$station_home") ; then run this installer again"
 fi
 if [ "$launcher_handoff" = true ]; then
   hand_off_to_launcher

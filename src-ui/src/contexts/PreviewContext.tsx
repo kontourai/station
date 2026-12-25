@@ -1,4 +1,4 @@
-import '../components/ImageInspector.css';
+import '../components/image-preview-frame.css';
 import {
   createContext,
   type ReactNode,

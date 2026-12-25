@@ -1,0 +1,19 @@
+{
+  "revision": "4382a93d736cd8104ba3df5d72711eb82642089f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the import of the attached notice changed: it comes from the shared state components now. What the start box shows and says, and its pictures, are the same.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

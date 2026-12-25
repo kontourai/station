@@ -21,7 +21,7 @@ import {
   useTaskWorkChatsQuery,
 } from '@kontourai/station-sdk/task-relationships';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Input, Select } from '@kontourai/ui/react';
+import { Field, Input } from '@kontourai/ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -34,6 +34,7 @@ import {
 } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { SearchableChoice } from '../../components/SearchableChoice';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -488,23 +489,23 @@ function WorkChats({
         }}
       >
         <Field htmlFor={chatId} label="Link a chat">
-          <Select
+          <SearchableChoice
             id={chatId}
+            label="Link a chat"
+            noun="chats"
             value={selected}
-            disabled={!candidates.length || !!request || preparing}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            <option value="">
-              {readsReady && !candidates.length
+            placeholder={
+              readsReady && !candidates.length
                 ? 'No other recent chats'
-                : 'Choose a chat'}
-            </option>
-            {candidates.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title || 'Untitled chat'}
-              </option>
-            ))}
-          </Select>
+                : 'Choose a chat'
+            }
+            disabled={!candidates.length || !!request || preparing}
+            options={candidates.map((item) => ({
+              id: item.id,
+              label: item.title || 'Untitled chat',
+            }))}
+            onChange={setSelected}
+          />
         </Field>
         <Button
           disabled={!canLink}

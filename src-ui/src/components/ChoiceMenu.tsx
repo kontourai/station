@@ -49,11 +49,21 @@ export function ChoiceMenu<T extends string>({
   fieldId,
   placeholder,
   disabled = false,
+  describedBy,
+  testId,
   onChange,
 }: {
   label: string;
   value: T;
-  options: readonly { id: T; label: string; icon?: ReactNode }[];
+  options: readonly {
+    id: T;
+    label: string;
+    icon?: ReactNode;
+    /** Rows that name the same group stand together under it. */
+    group?: string;
+    /** Why this row can't be chosen now. It stays in the list. */
+    unavailable?: string;
+  }[];
   icon?: ReactNode;
   showLabel?: boolean;
   /** In a form `Field`: the id its label points at. Looks like its inputs. */
@@ -61,6 +71,8 @@ export function ChoiceMenu<T extends string>({
   /** Shown while no option is chosen. */
   placeholder?: string;
   disabled?: boolean;
+  describedBy?: string;
+  testId?: string;
   onChange: (value: T) => void;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
@@ -76,6 +88,8 @@ export function ChoiceMenu<T extends string>({
       closeOnBack={fieldId !== undefined}
       triggerProps={{
         id: fieldId,
+        'aria-describedby': describedBy,
+        'data-testid': testId,
         onKeyDown: (event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
           event.preventDefault();
@@ -92,9 +106,14 @@ export function ChoiceMenu<T extends string>({
         </>
       }
       triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
-      actions={options.map((option) => ({
+      actions={options.map((option, index) => ({
         key: option.id,
         label: option.label,
+        ...(option.group && option.group !== options[index - 1]?.group
+          ? { heading: option.group, separatorBefore: true }
+          : {}),
+        disabled: option.unavailable !== undefined,
+        disabledReason: option.unavailable,
         glyph: option.icon,
         exclusive: true,
         checked: option.id === value,

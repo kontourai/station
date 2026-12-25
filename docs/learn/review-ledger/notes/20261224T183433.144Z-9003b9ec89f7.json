@@ -1,0 +1,7 @@
+{
+  "revision": "aee3518465018c29a9b81a2edbc1184bef8a60d0",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Only the setup of one test changed (who may edit). The guide's words about a run that stops at a tool were read with the change before it and still hold.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx"]}
+  ]
+}

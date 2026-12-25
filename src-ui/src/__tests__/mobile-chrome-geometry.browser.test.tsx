@@ -16,8 +16,9 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  *   fit "Muse Code" and "Model" in that composer's 372px row on a 390px
  *   phone instead of cutting them to "Muse Co…" and "Model & eff…".
  * - A Station chip on a phone is the dot and the chevron at the 44px floor:
- *   the name and the state word stay out of the row (they are in its
- *   accessible name), so no Station name can widen the header.
+ *   the name stays out of the row (it is in the accessible name), so no
+ *   Station name can widen the header. Only a state a phone says in words
+ *   ("Offline", "Busy") shows its word.
  * - The app toolbar stays at the top of the visible area when it starts
  *   below the layout viewport's top, as when iOS scrolls the page to the
  *   field the software keyboard types into (`visualViewport.offsetTop`).
@@ -66,7 +67,10 @@ createRoot(document.getElementById('root')).render(<>
       <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span>
     </button>
     <button type="button" data-testid="conn-alert" className="app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--error">
-      <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state">Can't connect</span>
+      <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state">Needs access</span>
+    </button>
+    <button type="button" data-testid="conn-said" className="app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--error">
+      <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state app-toolbar__conn-state--said">Offline</span>
     </button>
   </div>
 </>);
@@ -135,20 +139,34 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
       };
     });
     expect(label).toEqual({ nameDrawn: false, height: 44, atLeastFloor: true });
-    // A state that needs action stays the 44px dot: its remedy is in the
-    // accessible name and the chooser.
-    const alert = await page.getByTestId('conn-alert').evaluate((button) => {
-      const drawn = (selector: string) => {
-        const part = button.querySelector(selector);
-        return Boolean(part && part.getClientRects().length > 0);
-      };
-      return {
-        width: button.getBoundingClientRect().width,
-        nameDrawn: drawn('.app-toolbar__conn-label'),
-        stateDrawn: drawn('.app-toolbar__conn-state'),
-      };
+    // A state a phone does not say stays the 44px dot: its remedy is in the
+    // accessible name and the chooser. One it says shows the whole word.
+    const chip = (testId: string) =>
+      page.getByTestId(testId).evaluate((button) => {
+        const drawn = (selector: string) => {
+          const part = button.querySelector(selector);
+          return Boolean(part && part.getClientRects().length > 0);
+        };
+        const state = button.querySelector('.app-toolbar__conn-state');
+        return {
+          atFloor: button.getBoundingClientRect().width === 44,
+          nameDrawn: drawn('.app-toolbar__conn-label'),
+          stateDrawn: drawn('.app-toolbar__conn-state'),
+          cut: Boolean(state && state.scrollWidth > state.clientWidth),
+        };
+      });
+    expect(await chip('conn-alert')).toEqual({
+      atFloor: true,
+      nameDrawn: false,
+      stateDrawn: false,
+      cut: false,
     });
-    expect(alert).toEqual({ width: 44, nameDrawn: false, stateDrawn: false });
+    expect(await chip('conn-said')).toEqual({
+      atFloor: false,
+      nameDrawn: false,
+      stateDrawn: true,
+      cut: false,
+    });
 
     // iOS with the keyboard open: the visible area starts 396px down the
     // layout viewport, which the sticky toolbar is placed against. The

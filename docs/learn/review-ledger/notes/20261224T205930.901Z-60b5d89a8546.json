@@ -1,0 +1,7 @@
+{
+  "revision": "241f7981558462488a78044586cc4ab0e7dc5b44",
+
+  "notes": [
+    {"path":"packages/monument/README.md","note":"The page describes the packed-tarball smoke test; only a variable the type-check runner no longer reads was removed from its environment, so the described steps are the same.","inputs":["packages/monument/README.md","scripts/__tests__/monument-pack-smoke.test.ts","scripts/monument-pack-smoke.mjs"]}
+  ]
+}

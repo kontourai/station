@@ -1174,7 +1174,7 @@ describe('CI verification workflow contracts', () => {
       containerSmoke.indexOf('  classify:'),
       containerSmoke.indexOf('  smoke:'),
     );
-    expect(containerClassify).toContain('runs-on: ubuntu-22.04');
+    expect(containerClassify).toContain('runs-on: ubuntu-24.04');
     expect(containerClassify).not.toContain('self-hosted');
     // The head sha is part of the group identity, not decoration: without it
     // two runs for the same PR at different heads collide and
@@ -3331,7 +3331,7 @@ describe('CI verification workflow contracts', () => {
     expect(ci.step.run).toContain('node scripts/classify-ci-change.mjs');
     expect(smoke.job.name).toBe(ci.job.name);
     expect(smoke.job['runs-on']).toBe(ci.job['runs-on']);
-    expect(smoke.job['runs-on']).toBe('ubuntu-22.04');
+    expect(smoke.job['runs-on']).toBe('ubuntu-24.04');
 
     // The part that is allowed to differ, and only in one direction: a
     // classify job handles merge_group in its BEFORE/AFTER expressions if

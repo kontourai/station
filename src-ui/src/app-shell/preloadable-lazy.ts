@@ -1,9 +1,11 @@
-import { type ComponentType, type LazyExoticComponent, lazy } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
+import { renewableLazy } from '../components/LazyBoundary';
 
 type Module<T> = { default: T };
 
-export type PreloadableLazy<T extends ComponentType<any>> =
-  LazyExoticComponent<T> & { preload: () => Promise<unknown> };
+export type PreloadableLazy<T extends ComponentType<any>> = ComponentType<
+  ComponentProps<T>
+> & { preload: () => Promise<unknown> };
 
 /**
  * `React.lazy` that a navigation can warm ahead of its first render.
@@ -18,7 +20,7 @@ export type PreloadableLazy<T extends ComponentType<any>> =
  * same commit, as a return visit does.
  *
  * A failed preload is forgotten, so the first render imports again and the
- * route's boundary owns that failure.
+ * route's boundary owns that failure and can ask again.
  */
 export function preloadableLazy<T extends ComponentType<any>>(
   load: () => Promise<Module<T>>,
@@ -35,15 +37,13 @@ export function preloadableLazy<T extends ComponentType<any>>(
     );
     return pending;
   };
-  return Object.assign(
-    lazy(() => {
-      const module = loaded;
-      if (!module) return preload();
-      return {
-        // biome-ignore lint/suspicious/noThenProperty: a thenable that settles synchronously is the point; see above.
-        then: (resolve: (value: Module<T>) => void) => resolve(module),
-      } as Promise<Module<T>>;
-    }),
-    { preload },
-  );
+  const page = renewableLazy<T>(preload, () => {
+    const module = loaded;
+    if (!module) return undefined;
+    return {
+      // biome-ignore lint/suspicious/noThenProperty: a thenable that settles synchronously is the point; see above.
+      then: (resolve: (value: Module<T>) => void) => resolve(module),
+    } as Promise<Module<T>>;
+  });
+  return Object.assign(page, { preload });
 }

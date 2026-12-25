@@ -209,7 +209,9 @@ export class RoomAttachments {
         mkdirSync(staging, { recursive: true });
         publishThroughOwnedFile(
           join(staging, `${attachment.id}.json`),
-          JSON.stringify({ attachment, blobRef }),
+          // The directory's name is a digest. This says whose file it is, so
+          // that a Project's files are found without knowing every person.
+          JSON.stringify({ attachment, blobRef, binding }),
           (pending) =>
             renameSync(pending, join(directory, `${attachment.id}.json`)),
         );
@@ -245,6 +247,32 @@ export class RoomAttachments {
       bytes,
       dataUrl: `data:${attachment.mimeType};base64,${bytes.toString('base64')}`,
     };
+  }
+  /** The bindings with files that begin with `prefix`, as their records say. */
+  bindingsUnder(prefix: readonly string[]): string[][] {
+    const top = join(this.root, 'bindings');
+    if (storeDirectory(top) !== 'directory') return [];
+    return readdirSync(top).flatMap((key) => {
+      const directory = join(top, key);
+      if (storeDirectory(directory) !== 'directory') return [];
+      for (const name of readdirSync(directory)) {
+        let binding: unknown;
+        try {
+          ({ binding } = JSON.parse(
+            readFileSync(join(directory, name), 'utf8'),
+          ));
+        } catch {
+          // Damaged: the release that follows reports it and removes nothing.
+          continue;
+        }
+        // A record from before they said so: the next one may.
+        if (!Array.isArray(binding)) continue;
+        return prefix.every((part, index) => binding[index] === part)
+          ? [binding as string[]]
+          : [];
+      }
+      return [];
+    });
   }
   /**
    * Every record's blob references, read before anything changes. A record
@@ -325,17 +353,35 @@ export class RoomAttachments {
     /** Released records kept because their bytes could not be deleted. */
     kept: number;
   } {
-    // Nothing to give up: nothing to prove, and no scan (an upload's sweep
-    // usually finds nothing stale).
-    if (!ids.length) return { scanned: false, unknown: [], kept: 0 };
-    const { byRecord, unknown } = this.scanReferences();
-    if (unknown.length) return { scanned: true, unknown, kept: 0 };
     const directory = this.directory(binding);
-    const released = new Set(
+    return this.reclaimRecords(
       ids
         .filter((id) => /^[0-9a-f-]{36}$/.test(id))
         .map((id) => join(directory, `${id}.json`)),
     );
+  }
+  /** As `reclaim`, for every file of all these bindings, with one scan. */
+  reclaimAll(bindings: readonly (readonly string[])[]) {
+    return this.reclaimRecords(
+      bindings.flatMap((binding) => {
+        const directory = this.directory(binding);
+        return existsSync(directory)
+          ? readdirSync(directory)
+              .filter((name) => name.endsWith('.json'))
+              .map((name) => join(directory, name))
+          : [];
+      }),
+    );
+  }
+  private reclaimRecords(
+    records: readonly string[],
+  ): ReturnType<RoomAttachments['reclaim']> {
+    // Nothing to give up: nothing to prove, and no scan (an upload's sweep
+    // usually finds nothing stale).
+    if (!records.length) return { scanned: false, unknown: [], kept: 0 };
+    const { byRecord, unknown } = this.scanReferences();
+    if (unknown.length) return { scanned: true, unknown, kept: 0 };
+    const released = new Set(records);
     const candidates = new Set<string>();
     const named = new Set<string>();
     for (const [path, refs] of byRecord)
@@ -565,6 +611,19 @@ export class ProjectRoomAttachments {
   release(binding: readonly string[], ids: readonly string[]): ReclaimOutcome {
     this.held();
     return this.settle(this.files.reclaim(binding, ids));
+  }
+  /**
+   * Gives up every file whose binding begins with `prefix`, sent or not.
+   * `named` are bindings whose files may be older than the note in them.
+   */
+  clearUnder(
+    prefix: readonly string[],
+    named: readonly (readonly string[])[],
+  ): ReclaimOutcome {
+    this.held();
+    return this.settle(
+      this.files.reclaimAll([...named, ...this.files.bindingsUnder(prefix)]),
+    );
   }
   /** Releases the files no standing message needs (see `RoomAttachments.stale`). */
   sweep(

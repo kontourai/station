@@ -1,0 +1,7 @@
+{
+  "revision": "b9017947b8643b20d9f9224231ce5c2ec26bea88",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Open in Coding is now Open in Chats without the Chat workspace preview (opens this chat on the Chats page for its Project) and is not offered with it; a plugin layout's own entry is unchanged. Checked against ChatDock's codingLayoutAction and the context card action.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

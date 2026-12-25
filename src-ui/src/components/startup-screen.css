@@ -1,5 +1,5 @@
 @import url("@kontourai/ui/fonts.css");
-@import url("@kontourai/ui/tokens");
+@import url("@kontourai/ui/tokens.css");
 /* The selected color theme's surfaces, so the splash paints in it. */
 @import url("../color-themes.startup.generated.css");
 

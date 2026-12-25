@@ -500,6 +500,7 @@ describe('BuiltinScheduler', () => {
     expect(schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({ body: reason }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -594,9 +595,10 @@ describe('BuiltinScheduler', () => {
       expect.objectContaining({
         category: 'job-failure',
         // Read when the recovered run is announced: the name people read.
-        title: 'Job "Abandoned check" failed',
+        title: 'Abandoned check',
         body: 'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -717,8 +719,9 @@ describe('BuiltinScheduler', () => {
       'scheduler',
       expect.objectContaining({
         category: 'job-failure',
-        title: 'Job "crashed-before-announcing" failed',
+        title: 'crashed-before-announcing',
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 

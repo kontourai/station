@@ -1,0 +1,27 @@
+{
+  "revision": "4ec60b3a77e91699641c38892642d30f139c65d9",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Only the GitHub image of 17 short helper jobs changed, from ubuntu-22.04 to ubuntu-24.04, with the gate pins that describe it. Names, conditions, rights and steps are the same, and no statement here names the image of these jobs.","inputs":["scripts/actionlint-gate.mjs"]}
+  ]
+}
