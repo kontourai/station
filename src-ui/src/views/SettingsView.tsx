@@ -1648,14 +1648,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('diagnostics-bundle')}
                 description={`Includes health, configuration and any recent logs. ${DIAGNOSTICS_SHARING_WARNING}`}
                 control={
-                  <button
-                    type="button"
-                    className="settings__secondary-btn settings__diagnostics-download"
+                  <Button
+                    variant="secondary"
                     disabled={diagnosticsBundle.isPending}
                     onClick={() => diagnosticsBundle.mutate(undefined)}
                   >
                     Download diagnostics bundle
-                  </button>
+                  </Button>
                 }
               />
               {diagnosticsBundle.isPending && (
@@ -1674,13 +1673,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   title="Diagnostics bundle failed"
                   description="Station could not prepare the diagnostics bundle."
                   action={
-                    <button
-                      type="button"
-                      className="settings__secondary-btn"
+                    <Button
+                      variant="secondary"
                       onClick={() => diagnosticsBundle.mutate(undefined)}
                     >
                       Retry download
-                    </button>
+                    </Button>
                   }
                 />
               )}
@@ -1693,9 +1691,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('diagnostics-troubleshoot')}
                 description="Investigate a problem with the Station Assistant, then fix it, file it, or both."
                 control={
-                  <button
-                    type="button"
-                    className="settings__secondary-btn"
+                  <Button
+                    variant="secondary"
                     onClick={() =>
                       window.dispatchEvent(
                         new CustomEvent('station:open-troubleshoot'),
@@ -1703,7 +1700,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     }
                   >
                     Troubleshoot
-                  </button>
+                  </Button>
                 }
               />
             </Section>
