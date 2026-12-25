@@ -33,6 +33,17 @@ import {
 } from '@kontourai/station-contracts/project-room';
 import { parseProjectRoomNote } from '@kontourai/station-contracts/project-room-browser';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import type { ChannelHead } from './project-member-joins.js';
+import {
+  factsRecorded,
+  insertAnswerFacts,
+  insertAudience,
+  isForProject,
+  PROJECT_ROOM_FACTS,
+  type RoomAnswerFacts,
+  readAnswerFacts,
+  recordMissingFacts,
+} from './project-room-facts.js';
 import {
   PROJECT_ROOM_REPLICAS,
   ProjectRoomReplicas,
@@ -63,6 +74,7 @@ import {
   recordRoomCommit,
 } from './project-room-writer.js';
 
+export type { RoomAnswerFacts } from './project-room-facts.js';
 export type { ProjectRoomReplicaTransfer } from './project-room-replica.js';
 export {
   type ProjectRoomAssertCurrent,
@@ -180,6 +192,8 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
           SELECT room_id,0,0 FROM project_room_channels`);
       }
       if (previousVersion < 4) this.db.exec(PROJECT_ROOM_REPLICAS);
+      // Beside the versions: an older Station opens the file as before.
+      this.db.exec(PROJECT_ROOM_FACTS);
       // Every open, not only from version 0: a room an older Station created
       // after a downgrade is adopted on the next upgrade.
       for (const row of this.pending()) {
@@ -205,6 +219,7 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
           name: PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
         });
       }
+      recordMissingFacts(this.db, storedRequest);
       this.db.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
     });
   }
@@ -224,7 +239,9 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
           .prepare(
             "SELECT 1 FROM sqlite_schema WHERE type='index' AND name='project_room_request_session'",
           )
-          .get() && this.pending().length === 0
+          .get() &&
+        this.pending().length === 0 &&
+        factsRecorded(this.db)
       );
     } catch {
       return false; // A missing table is repaired under the writer lock.
@@ -244,6 +261,7 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
         'INSERT INTO project_room_writers(room_id,epoch,revision) VALUES (?,0,0)',
       )
       .run(channel.channelId);
+    insertAudience(this.db, channel.channelId);
   }
   protected transaction<T>(run: () => T, readOnly = false): T {
     if (this.inReplicaOperation()) return this.runReplicaMutation(run);
@@ -293,7 +311,8 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
       .get(key(scope));
     if (!row) return null;
     const room = storedRoom(row);
-    if (key(room.scope) !== key(scope)) corrupt();
+    if (key(room.scope) !== key(scope) || !isForProject(this.db, room.roomId))
+      corrupt();
     return { roomId: room.roomId, scope: { ...scope } };
   }
   private room(
@@ -333,7 +352,7 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
         'SELECT * FROM project_room_channels WHERE room_id=? AND scope_key=?',
       )
       .get(channelId, key(scope));
-    return row ? storedChannel(row) : null;
+    return row && isForProject(this.db, channelId) ? storedChannel(row) : null;
   }
   private publicChannel(
     channel: StoredChannel,
@@ -341,6 +360,24 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
   ): ProjectRoomChannel {
     const { scope: _, ...value } = channel;
     return { ...value, isDefault: value.channelId === defaultRoomId };
+  }
+  /** Every channel of the Project, whoever it is for, with its last message. */
+  channelHeads(scope: ProjectMembershipScope): ChannelHead[] {
+    scopeValue(scope);
+    return this.transaction(
+      () =>
+        this.db
+          .prepare(
+            `SELECT c.room_id, (SELECT COALESCE(MAX(m.seq),0) FROM project_room_messages m WHERE m.room_id=c.room_id) AS seq
+             FROM project_room_channels c WHERE c.scope_key=? ORDER BY c.room_id`,
+          )
+          .all(key(scope))
+          .map((row) => ({
+            roomId: String(row.room_id),
+            lastSeq: Number(row.seq),
+          })),
+      true,
+    );
   }
   /** The Project's channels, default first, then by name; empty before the room opens. */
   listChannels(scope: ProjectMembershipScope): ProjectRoomChannel[] {
@@ -354,9 +391,10 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
         )
         .all(key(scope), LIMITS.channelsPerProject + 1);
       if (rows.length > LIMITS.channelsPerProject) corrupt();
-      const channels = rows.map((row) =>
-        this.publicChannel(storedChannel(row), defaultRoomId),
-      );
+      const channels = rows
+        .map(storedChannel)
+        .filter((channel) => isForProject(this.db, channel.channelId))
+        .map((channel) => this.publicChannel(channel, defaultRoomId));
       if (!channels.some((channel) => channel.isDefault)) corrupt();
       return [
         ...channels.filter((channel) => channel.isDefault),
@@ -608,6 +646,50 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomMessage {
+    return this.insertMessage(scope, actor, input, assertCurrent, channelId);
+  }
+  /**
+   * An Agent's answer with who asked, who wrote the question and whose Agent
+   * it is. Both are saved, or neither.
+   */
+  appendAnswer(
+    scope: ProjectMembershipScope,
+    actor: ProjectRoomActor,
+    input: ProjectRoomAppendInput,
+    facts: RoomAnswerFacts,
+    assertCurrent: ProjectRoomAssertCurrent,
+    channelId?: string,
+  ): ProjectRoomMessage {
+    if (actor.kind !== 'agent') throw new ProjectRoomRefusal('invalid');
+    return this.insertMessage(
+      scope,
+      actor,
+      input,
+      assertCurrent,
+      channelId,
+      facts,
+    );
+  }
+  /** What is recorded about these answers, for those that have a record. */
+  answerFacts(
+    scope: ProjectMembershipScope,
+    answerIds: readonly string[],
+    channelId?: string,
+  ): Map<string, RoomAnswerFacts> {
+    return this.transaction(
+      () =>
+        readAnswerFacts(this.db, this.room(scope, channelId).roomId, answerIds),
+      true,
+    );
+  }
+  private insertMessage(
+    scope: ProjectMembershipScope,
+    actor: ProjectRoomActor,
+    input: ProjectRoomAppendInput,
+    assertCurrent: ProjectRoomAssertCurrent,
+    channelId?: string,
+    facts?: RoomAnswerFacts,
+  ): ProjectRoomMessage {
     assertActor(actor);
     const value = parseProjectRoomAppendInput(input);
     return this.transaction(() => {
@@ -661,6 +743,7 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
         this.db
           .prepare('INSERT INTO project_room_attachments VALUES (?, ?, ?)')
           .run(attachment.id, roomId, result.messageId);
+      if (facts) insertAnswerFacts(this.db, roomId, result.messageId, facts);
       this.pendingRoom = roomId;
       return result;
     });
@@ -1278,7 +1361,12 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
     const channel = this.db
       .prepare('SELECT * FROM project_room_channels WHERE room_id=?')
       .get(request.roomId);
-    if (!channel || request.sessionId !== sessionId) return corrupt();
+    if (
+      !channel ||
+      request.sessionId !== sessionId ||
+      !isForProject(this.db, request.roomId)
+    )
+      return corrupt();
     return storedChannel(channel).scope.localProjectId;
   }
 

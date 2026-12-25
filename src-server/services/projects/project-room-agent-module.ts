@@ -19,6 +19,7 @@ import {
   sameRoomTaskScope,
 } from './project-room-agent-task-context.js';
 import type { ProjectRoomCoordinator } from './project-room-coordinator.js';
+import { roomAnswerFacts } from './project-room-facts.js';
 import { ProjectRoomRefusal, ProjectRoomStore } from './project-room-store.js';
 
 export interface ProjectRoomAgentAuthority {
@@ -148,6 +149,8 @@ export class ProjectRoomAgentModule {
       ProjectRoomCoordinator,
       'enabled' | 'frame' | 'prepare'
     >,
+    /** Whose Agents run here: this Station's owner, when it has one. */
+    private readonly owner?: () => { id: string },
   ) {
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
@@ -700,7 +703,7 @@ export class ProjectRoomAgentModule {
         return this.inspect(authority, id);
       }
       await this.withEvidence(authority, capture, () => {
-        const message = this.store.append(
+        const message = this.store.appendAnswer(
           authority.scope,
           {
             kind: 'agent',
@@ -712,6 +715,14 @@ export class ProjectRoomAgentModule {
             text,
             ...(request.replyTo ? { replyTo: request.replyTo } : {}),
           },
+          roomAnswerFacts(
+            {
+              scope: authority.scope,
+              requester: request.actor,
+              requestId: request.requestId,
+            },
+            this.owner?.(),
+          ),
           current,
           authority.channelId,
         );
@@ -767,6 +778,7 @@ export function createProjectRoomAgentRuntime(
   store: ProjectRoomStore,
   execution: ProjectRoomAgentExecution,
   coordinator?: ConstructorParameters<typeof ProjectRoomAgentModule>[3],
+  owner?: ConstructorParameters<typeof ProjectRoomAgentModule>[4],
 ) {
   const db = openPrivateSqlite(
     join(home, 'security', 'project-room-agent.sqlite'),
@@ -774,7 +786,13 @@ export function createProjectRoomAgentRuntime(
   );
   try {
     return {
-      module: new ProjectRoomAgentModule(db, store, execution, coordinator),
+      module: new ProjectRoomAgentModule(
+        db,
+        store,
+        execution,
+        coordinator,
+        owner,
+      ),
       close: () => db.close(),
     };
   } catch (error) {
