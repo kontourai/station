@@ -1511,8 +1511,8 @@ npm run screenshot:baseline       # write tests/screenshots.baseline.json from a
 npm run screenshot:diff           # compare a completed gallery run against the committed baseline
 npm run verify:e2e:full           # public coordinated E2E escalation across all buckets plus Android
 npm run sync:e2e:latest            # install newest compatible Tool: CI extended E2E projection locally
-npm run test:e2e:product -- --spec=tests/foo.spec.ts          # focused spec with the canonical lifecycle
-npm run test:e2e:product -- --spec=tests/foo.spec.ts --grep='delegated work'  # focused test name
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts  # focused spec with the canonical lifecycle
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts --grep='Escape or Back'  # focused test name
 npm run test:connected-agents         # focused connected-agents server suite
 ```
 
@@ -1522,7 +1522,8 @@ workflow that starts by itself; one started only by hand does not count.
 [`e2e-not-run-by-a-workflow.json`](../../tests/e2e-not-run-by-a-workflow.json)
 lists it with a reason and an owner. Its `before` list holds the specs nothing
 ran when the check was added and may only become shorter. The runner refuses an
-argument it does not know, so `tests/foo.spec.ts` without `--spec=` runs nothing.
+argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
+`--spec=` runs nothing.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
