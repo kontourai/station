@@ -1044,6 +1044,11 @@ describe('runCli', () => {
       expect(parseLifecycleArgs(['--home=/tmp/second']).chooseFreePorts).toBe(
         false,
       );
+      // Out of a checkout, the launcher set them.
+      vi.stubEnv('STATION_PORTS_DERIVED', '1');
+      expect(parseLifecycleArgs(['--home=/tmp/second']).chooseFreePorts).toBe(
+        true,
+      );
     } finally {
       vi.unstubAllEnvs();
     }

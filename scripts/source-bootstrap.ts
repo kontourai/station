@@ -60,6 +60,7 @@ export function initializeSourceBootstrap({
   let instanceId = env.STATION_INSTANCE_ID?.trim() || channel;
   let serverPort = explicitPort(env.STATION_SERVER_PORT ?? env.STATION_PORT);
   let uiPort = explicitPort(env.STATION_UI_PORT);
+  const portsNamed = serverPort !== undefined || uiPort !== undefined;
   const explicitConsentPort = explicitPort(env.STATION_CONSENT_PORT);
   let consentPort = explicitConsentPort;
 
@@ -119,6 +120,9 @@ export function initializeSourceBootstrap({
   env.STATION_SERVER_PORT = String(serverPort);
   env.STATION_PORT = String(serverPort);
   env.STATION_UI_PORT = String(uiPort);
+  // Set by this checkout, not by a person: `station start` may take others.
+  if (!portsNamed && explicitConsentPort === undefined)
+    env.STATION_PORTS_DERIVED = '1';
   if (explicitConsentPort !== undefined)
     env.STATION_CONSENT_PORT = String(consentPort);
   else delete env.STATION_CONSENT_PORT;

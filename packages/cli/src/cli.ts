@@ -189,11 +189,12 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
     : undefined;
   const portNamed =
     args.some((arg) => /^--(ui-|consent-)?port=/.test(arg)) ||
-    Boolean(
-      process.env.STATION_SERVER_PORT ||
-        process.env.STATION_UI_PORT ||
-        process.env.STATION_CONSENT_PORT,
-    );
+    (process.env.STATION_PORTS_DERIVED !== '1' &&
+      Boolean(
+        process.env.STATION_SERVER_PORT ||
+          process.env.STATION_UI_PORT ||
+          process.env.STATION_CONSENT_PORT,
+      ));
   let logFile: string | undefined;
   let buildFlag = false;
   let baseDir: string | undefined;

@@ -3568,7 +3568,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--port=<n>` | worktree-derived development port (or explicit release channel port) | API server port |
+| `--port=<n>` | worktree-derived development port (or explicit release channel port); with another folder and no port named, the next free one | API server port |
 | `--ui-port=<n>` | worktree-derived development port (or explicit release channel port) | UI static file server port |
 | `--host=<address>` | existing lifecycle default (`127.0.0.1` under a managed policy without `remote` clients) | Bind address for API, voice, UI, and consent. Terminal upgrades use the API listener. A concrete API bind also exposes the same API on `127.0.0.1` at the same port for local control and the UI proxy, without accepting local-only credentials from LAN peers. Dogfood uses `127.0.0.1`. Under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients, a non-loopback address is refused, and so is a non-loopback `STATION_HOST` in the environment. |
 | `--clean` | — | Clean the selected Station home before starting |
@@ -5297,6 +5297,7 @@ recorded in the pre-registry `<home>/service/*.json` manifest on first install.
 | Variable | Used by | Description |
 |----------|---------|-------------|
 | `STATION_SERVER_PORT` | lifecycle | Server port override read by the lifecycle parser; `--port=<n>` takes precedence. |
+| `STATION_PORTS_DERIVED` | lifecycle | Set to `1` by a checkout's launcher when it derived the ports itself. `station start` in another folder may then take the next free ones. Not an operator setting. |
 | `STATION_UI_PORT` | lifecycle | UI port override read by the lifecycle parser; `--ui-port=<n>` takes precedence. |
 | `STATION_ROOT` | shared app data | App-owned root for saved-Station metadata, cache, channel installs, and runtime containers. Defaults to `~/.station`; never a runtime cleanup target. |
 | `STATION_DIRECT_LAUNCH` | lifecycle | `1` starts the server directly instead of under the process supervisor; see [`start`](#start). |
