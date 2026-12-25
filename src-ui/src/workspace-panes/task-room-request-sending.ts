@@ -6,18 +6,23 @@ type Refusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
 /** Why a sending ended that nobody stopped. */
 export const TOO_LATE = 'too late';
 
-let closing = false;
-window.addEventListener('pagehide', () => {
-  closing = true;
+/** The next page may answer slowly; until then this one is still there. */
+const CLOSES_WITHIN_MS = 60_000;
+let closingUntil = 0;
+// The browser ends the requests of a page that closes before it says
+// `pagehide`, so the announcement counts. The person can still stay: after a
+// while failures mean something again.
+window.addEventListener('beforeunload', () => {
+  closingUntil = Date.now() + CLOSES_WITHIN_MS;
 });
 window.addEventListener('pageshow', () => {
-  closing = false;
+  closingUntil = 0;
 });
 /**
- * The browser ends every request of a page that closes. What fails then says
- * nothing about Station, and must not change what the next page finds.
+ * Whether what fails now may only have been cut off by the page closing. It
+ * then says nothing about Station, and must not change what the next page finds.
  */
-export const pageIsClosing = () => closing;
+export const pageIsClosing = () => Date.now() < closingUntil;
 
 /** Discarded or taken back, so there is nothing to report about it. */
 export const stoppedByPerson = (stop: AbortSignal) =>

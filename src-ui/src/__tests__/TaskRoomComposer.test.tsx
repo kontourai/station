@@ -2873,8 +2873,10 @@ test('readings that a reload cuts off do not hide that a request was on its way'
   render(<TaskRoomComposer {...props} />);
   askInWords();
   await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
-  window.dispatchEvent(new Event('pagehide'));
+  // In this order: a browser cuts them off before it says `pagehide`.
+  window.dispatchEvent(new Event('beforeunload'));
   await act(async () => cutOff());
+  window.dispatchEvent(new Event('pagehide'));
   cleanup();
   // The next page: it knows of no sending, and the event is over.
   window.dispatchEvent(new Event('pageshow'));
