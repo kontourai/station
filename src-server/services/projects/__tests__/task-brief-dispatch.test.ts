@@ -26,6 +26,7 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { TaskRecordWrite } from '@kontourai/station-contracts/task-memory';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterShape,
@@ -371,6 +372,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       agentId: FIXTURE_TASK_AGENT,
       ownerUserId: options.ownerUserId ?? 'human:local:operator',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       runtimeConfig: { provider, cwd: tmp },
     });
     expect(outcome).toMatchObject({ kind: 'dispatched' });

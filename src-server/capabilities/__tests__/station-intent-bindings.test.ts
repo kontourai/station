@@ -738,6 +738,7 @@ describe('createStationHostIntentBindings', () => {
     const { taskGraphService, taskGraphPath } =
       createUnsupportedTaskGraphService();
     const bindingsDeps = {
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {

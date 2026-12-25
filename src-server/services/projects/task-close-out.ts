@@ -18,7 +18,8 @@
 import type { TaskKeptDeclaredPullRequest } from '@kontourai/station-contracts';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import { readMergedPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
-import type { AuthoredTaskGraph } from './task-graph-service.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import type { AuthoredTaskGraph, TaskChanges } from './task-graph-service.js';
 
 /** More kept pull requests than this are not reconciled: the Task stays open. */
 const MAX_KEPT_PULL_REQUESTS = 20;
@@ -77,8 +78,8 @@ export function sameKeptPullRequest(
 export function createTaskCloseOut(deps: {
   taskGraph: Pick<
     AuthoredTaskGraph,
-    'by' | 'readCloseOutPlan' | 'listKeptDeclaredPullRequestsForSessions'
-  >;
+    'readCloseOutPlan' | 'listKeptDeclaredPullRequestsForSessions'
+  > & { by(author: ChangeAuthor): Pick<TaskChanges, 'completeTaskOnMerge'> };
   providers: () => IPullRequestProvider[];
   onError?: (error: unknown) => void;
 }): TaskCloseOut {

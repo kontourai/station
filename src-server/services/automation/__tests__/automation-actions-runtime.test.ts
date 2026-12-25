@@ -21,6 +21,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import type {
@@ -1136,6 +1137,7 @@ test('Task dispatch reports retryable unavailable instead of waiting for engine 
   const dispatch = w.dispatcher.dispatch(task.id, {
     ownerUserId: 'test-owner',
     fullAccessGrant: null,
+    author: TEST_AUTHOR,
     agentId: FIXTURE_TASK_AGENT,
     provider: 'claude',
   });

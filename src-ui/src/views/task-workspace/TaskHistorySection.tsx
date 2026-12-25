@@ -256,7 +256,6 @@ function Line({ line, onRemove }: { line: HistoryLine; onRemove(): void }) {
         {line.removable && (
           <ActionOverflowMenu
             label={`More about: ${line.who.name} ${line.did}`}
-            triggerVariant="ghost"
             actions={[
               { key: 'remove', label: 'Remove this text…', onSelect: onRemove },
             ]}

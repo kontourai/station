@@ -19,7 +19,17 @@ import { forAnyAuthor } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { GitHubPullRequestProvider } from '../../pull-requests/github-pull-request-provider.js';
 import { createTaskCloseOut } from '../task-close-out.js';
-import { TaskGraphService } from '../task-graph-service.js';
+import {
+  type AuthoredTaskGraph,
+  type TaskChanges,
+  TaskGraphService,
+} from '../task-graph-service.js';
+
+type CloseOutStore = Pick<
+  AuthoredTaskGraph,
+  'readCloseOutPlan' | 'listKeptDeclaredPullRequestsForSessions'
+> &
+  Pick<TaskChanges, 'completeTaskOnMerge'>;
 
 const makeTempDir = trackTempDirs();
 
@@ -572,7 +582,7 @@ describe('Task close-out riding a refresh that observed a merge', () => {
       let failing = true;
       const onError = vi.fn();
       const closeOut = createTaskCloseOut({
-        taskGraph: forAnyAuthor({
+        taskGraph: forAnyAuthor<CloseOutStore>({
           readCloseOutPlan: (id) => f.graph.readCloseOutPlan(id),
           listKeptDeclaredPullRequestsForSessions: (ids) =>
             f.graph.listKeptDeclaredPullRequestsForSessions(ids),
@@ -602,7 +612,7 @@ describe('Task close-out riding a refresh that observed a merge', () => {
   test('never throws and never waits, even when the store cannot be read', () => {
     const onError = vi.fn();
     const closeOut = createTaskCloseOut({
-      taskGraph: forAnyAuthor({
+      taskGraph: forAnyAuthor<CloseOutStore>({
         readCloseOutPlan: () => undefined,
         completeTaskOnMerge: async () => false,
         listKeptDeclaredPullRequestsForSessions: () => {

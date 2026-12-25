@@ -256,8 +256,7 @@ function answerLine(reference: AvailableReference): string {
 }
 
 function answeredAt({ answer }: AvailableReference): string | undefined {
-  const at = answer.timestamp ?? answer.metadata?.timestamp;
-  return at ? formatDateTime(at) : undefined;
+  return answer.timestamp ? formatDateTime(answer.timestamp) : undefined;
 }
 
 /** Exact reopening copy: a persisted boundary says what reached this answer. */

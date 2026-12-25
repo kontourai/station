@@ -17,6 +17,7 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import { isSharedResultRef } from '@kontourai/station-contracts/task-room-work';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   DEFAULT_LIVE_WORK_BOUNDS,
@@ -25,7 +26,10 @@ import {
 } from '../../../domain/live-work-session.js';
 import { SharedWorkingState } from '../../../domain/shared-working-state.js';
 import type { Logger } from '../../../utils/logger.js';
-import { TaskGraphService } from '../../projects/task-graph-service.js';
+import {
+  type TaskChanges,
+  TaskGraphService,
+} from '../../projects/task-graph-service.js';
 import { TaskRoomWorkModule } from '../../projects/task-room-work-module.js';
 import { EventStore } from '../event-store.js';
 import { projectTaskRoomDocumentId } from '../project-task-room-document-id.js';
@@ -319,11 +323,15 @@ function runtimeComposition(
       readTaskView: (id) => (id === taskRecord.id ? taskRecord : null),
       ...(options.transferOutcome
         ? {
-            transferRoom: (_input, transfer) =>
-              transfer({ taskCreatedAt: '', taskDigest: '' }),
+            by: () =>
+              ({
+                transferRoom: (_input, transfer) =>
+                  transfer({ taskCreatedAt: '', taskDigest: '' }),
+              }) as Pick<TaskChanges, 'transferRoom'> as TaskChanges,
           }
         : {}),
     },
+    authorOf: () => TEST_AUTHOR,
     projectForId: (id) =>
       id === task.projectId || (options.sharedTurns && id === 'project')
         ? { id, slug: 'project' }

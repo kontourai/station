@@ -6603,6 +6603,10 @@ export class StationRuntime {
           provider: 'task-dispatch',
           sourceSurface: 'e2e-task-room-control',
           fullAccessGrant: null,
+          author: {
+            kind: 'person',
+            person: { id: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
           ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
         });
         if (dispatched.kind !== 'dispatched')
