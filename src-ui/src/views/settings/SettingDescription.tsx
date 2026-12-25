@@ -1,4 +1,5 @@
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
+import { SettingDetails } from './SettingDetails';
 
 const SUMMARIES: Readonly<Record<string, string>> = {
   approvalGuardian:
@@ -8,13 +9,23 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   defaultMaxOutputTokens:
     'Maximum tokens per response. Leave empty to use the model’s limit.',
   defaultWorkspaceIsolation:
-    'Start chats in the shared checkout or a separate Git worktree. Worktrees require a Git repository.',
+    'New chats work in the Project’s folder, or each in a separate copy. Copies need Git.',
+  noProjectChatFolder:
+    'Each new chat gets a private folder of its own, or works in your home folder.',
   knowledgeStores:
     'Searchable after a Knowledge reindex; applies after a restart. Turning it off later does not remove them.',
   workspaceCheckpoints:
-    'Keep Git snapshots of each turn for 90 days. Uses disk space; changes apply after restarting Station.',
+    'Keep a snapshot of the folder at each step, for 90 days. Uses disk space. Applies after a restart.',
   usageLimitAutoResume:
     'Resend a Claude Code or Codex turn stopped by a usage limit once the limit resets. Spends quota while you are away.',
+  claudeArtifactsEnabled:
+    'Let Claude Code publish pages to claude.ai. Needs a Claude subscription.',
+  chatHostImages: 'Show the pictures an agent names in its reply.',
+  reviewGuidesEnabled:
+    'Let AI write a guide through a pull request. This sends the change to the model below.',
+  reviewGuideModel: 'Empty: Station’s model for structured answers.',
+  reviewGuideInstructions:
+    'Your wishes for the guide. Which files it covers stays the same.',
   defaultModel:
     'Fallback model for managed turns after the agent, Project, and provider defaults.',
   distributionProfile:
@@ -59,10 +70,9 @@ export function SettingDescription({
   return (
     <>
       {summary}
-      <details className="settings__help-details">
-        <summary>Details</summary>
+      <SettingDetails>
         <p>{definition.description}</p>
-      </details>
+      </SettingDetails>
     </>
   );
 }

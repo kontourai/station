@@ -14,7 +14,7 @@ class TimezoneContextProvider
   readonly id = 'timezone';
   readonly name = 'Timezone';
   readonly description =
-    'Tells the model your IANA timezone (e.g. America/Denver) so it can give time-aware answers.';
+    'Tells the model your time zone, so it knows what time it is for you.';
 
   private _enabled = true;
 

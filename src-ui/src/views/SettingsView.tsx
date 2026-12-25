@@ -1441,7 +1441,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {isOperator && (
                 <PageRow
                   label="Safe mode"
-                  description="Restart this window with plugin browser code paused."
+                  description="Restart this window without the code of installed apps."
                   control={
                     <Button
                       onClick={() =>

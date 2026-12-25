@@ -100,26 +100,47 @@ export const computerAccessKeys = {
     ['computer-access', apiBase, 'windows'] as const,
 };
 
-/** What each host blocker means and the next step, in plain words. */
-export const COMPUTER_BLOCKER_COPY: Record<ComputerHostBlocker, string> = {
-  'unsupported-platform': 'This works on macOS, Windows and Linux (X11) only.',
-  'wayland-unsupported':
-    'This Linux desktop uses Wayland. Sign in to an X11 (Xorg) session instead.',
-  'no-display':
-    'Station cannot reach an X11 display. Start Station from your signed-in desktop session.',
-  'not-interactive':
-    'Station is running as a background service or over SSH. Start it from your signed-in desktop session.',
-  'hosted-runtime': 'This is only available on a personal Station.',
-  'driver-missing':
-    'Install `cua-driver` on Station’s PATH, then restart Station.',
-  'driver-path-invalid':
-    'The `cua-driver` path is not a local executable file. Check STATION_CUA_DRIVER_PATH or your PATH.',
-  'driver-path-unsafe':
-    'Other users can change `cua-driver` or its folder. Install it where only you or the system can write.',
-  'driver-version-unsupported':
-    'This `cua-driver` is too old or reports no version. Update it to 0.79.3 or later.',
-  'os-permission-missing':
-    'In macOS privacy settings, allow accessibility and screen recording for the app that runs Station, then restart it.',
+/** What each host blocker means and the next step; `details` is for experts. */
+export const COMPUTER_BLOCKER_COPY: Record<
+  ComputerHostBlocker,
+  { text: string; details?: string }
+> = {
+  'unsupported-platform': {
+    text: 'This works on macOS, Windows and Linux (X11) only.',
+  },
+  'wayland-unsupported': {
+    text: 'This Linux desktop uses Wayland. Sign in to an X11 (Xorg) session instead.',
+  },
+  'no-display': {
+    text: 'Station can’t reach the screen. Start Station from your signed-in desktop session.',
+    details: 'No X11 display answered.',
+  },
+  'not-interactive': {
+    text: 'Station is running as a background service or over SSH. Start it from your signed-in desktop session.',
+  },
+  'hosted-runtime': { text: 'This is only available on a personal Station.' },
+  'driver-missing': {
+    text: 'A helper program is missing.',
+    details:
+      'Install cua-driver where Station finds it (on its PATH), then restart Station.',
+  },
+  'driver-path-invalid': {
+    text: 'Station can’t start the helper program.',
+    details:
+      'The cua-driver path is not a local executable file. Check STATION_CUA_DRIVER_PATH or your PATH.',
+  },
+  'driver-path-unsafe': {
+    text: 'Other users of this computer can change the helper program. Install it where only you or the system can write.',
+    details: 'This is about cua-driver or its folder.',
+  },
+  'driver-version-unsupported': {
+    text: 'The helper program is too old.',
+    details:
+      'cua-driver has to report version 0.79.3 or later. This one is older or reports none.',
+  },
+  'os-permission-missing': {
+    text: 'In macOS privacy settings, allow accessibility and screen recording for the app that runs Station, then restart it.',
+  },
 };
 
 export function describeComputerFailure(error: unknown): string {

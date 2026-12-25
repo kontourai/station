@@ -1208,6 +1208,17 @@
 .settings__help-details p {
   margin: var(--k-space-2) 0 0;
 }
+.settings__copy-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-2);
+}
+.settings__copy-value > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .settings__project-scope select {
   width: auto;
   max-width: 100%;

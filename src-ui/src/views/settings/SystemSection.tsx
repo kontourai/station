@@ -24,6 +24,7 @@ import {
 import { ConnectedServerUpdates } from './ConnectedServerUpdates';
 import { DesktopUpdateCheck } from './DesktopUpdateCheck';
 import { DownloadPolicyOptions } from './DownloadPolicyOptions';
+import { CopyValue, SettingDetails } from './SettingDetails';
 import { ManagedFieldset, ManagedSettingBadge } from './SettingRowStatus';
 import { SettingsSection } from './SettingsSection';
 import { StationNameControl } from './StationNameControl';
@@ -236,11 +237,16 @@ export function SystemSection({
           />
         </div>
         <span className="settings__field-hint">
-          Export or import Station and device settings JSON. Account preferences
-          stay with your account. This does not include projects, sessions, or
-          credentials. For a full offline backup, stop Station and run{' '}
-          <code>station home backup</code>.
+          Save the settings of this Station and this device to a file, or load
+          them. Projects, chats and sign-ins are not in it.
         </span>
+        <SettingDetails>
+          <p>
+            Your account preferences stay with your account. For a full backup,
+            stop Station and run this command:
+          </p>
+          <CopyValue label="backup command" value="station home backup" />
+        </SettingDetails>
       </div>
 
       {/* #2144 slice 6 item F. Its own control beside the Station reset,

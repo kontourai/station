@@ -536,7 +536,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Review guides',
     help: 'Allow AI-written tours of pull requests on this server.',
     description:
-      'Enable shared, head-bound pull request guides. Generation sends the change to the configured model.',
+      'The guide is shared: everybody who opens the pull request in Station sees the same one. It belongs to the commit it was written for. After a new commit it shows without its line notes until it is written again.',
     defaultValue: false,
   }),
   defineSetting({
@@ -545,7 +545,8 @@ export const APP_SETTINGS_REGISTRY = [
     descriptor: { kind: 'string', maxLength: 255 },
     label: 'Review guide model',
     help: 'Choose the model that writes pull request guides.',
-    description: 'Uses the structure model when empty.',
+    description:
+      'Without a model here, Station uses the one set as the structure model, which also answers requests for structured output.',
   }),
   defineSetting({
     key: 'reviewGuideInstructions',
@@ -554,7 +555,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Review guide instructions',
     help: 'Change the emphasis and reading order of generated guides.',
     description:
-      'Preferences cannot change file coverage, excerpt validation, or the guide format.',
+      'They change the emphasis and the order of reading. The files covered, the check of quoted lines and the format stay the same.',
   }),
   defineSetting({
     key: 'approvalGuardian',
@@ -787,7 +788,11 @@ export const APP_SETTINGS_REGISTRY = [
   defineSetting({
     key: 'defaultWorkspaceIsolation',
     scope: 'station',
-    descriptor: { kind: 'enum', values: ['shared', 'worktree'] },
+    descriptor: {
+      kind: 'enum',
+      values: ['shared', 'worktree'],
+      labels: { shared: 'The folder', worktree: 'Separate copy' },
+    },
     label: 'New chat workspace',
     help: 'New chats in a project that names no workspace of its own run in this one.',
     // Station scope, not `defaults`: `defaults`'s own registry test pins an
@@ -797,7 +802,7 @@ export const APP_SETTINGS_REGISTRY = [
     // controls. Resolution order and the reason it is shared:
     // `resolveWorkspaceIsolationMode` in `workspace-isolation.ts`.
     description:
-      'Shared runs every chat in the project’s own checkout. Worktree gives each chat its own git worktree, which needs the project’s working directory to be a git repository — a chat that cannot get one fails to start rather than quietly sharing.',
+      'The folder runs every chat in the project’s own folder. Separate copy gives each chat its own git worktree, which needs the project’s folder to be a git repository. A chat that cannot get one fails to start rather than quietly sharing.',
     // Confirmed against execution-target-resolver.ts and
     // workspace-pane-host-admission.ts: both fall through to 'shared'.
     defaultValue: 'shared',
