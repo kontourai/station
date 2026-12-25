@@ -257,7 +257,7 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'Keep this computer awake while agents work',
-    help: 'Counts chats that are replying, their background tasks, automations and installs. A chat that waits for you does not count.',
+    help: 'Counts chats that are replying, their background tasks and automations, but not a chat that waits for you.',
     description:
       'Your screen can still turn off. Closing the lid still puts it to sleep. On battery, only above 20%.',
     defaultValue: true,
