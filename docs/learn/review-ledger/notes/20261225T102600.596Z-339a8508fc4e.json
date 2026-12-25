@@ -1,0 +1,15 @@
+{
+  "revision": "ce867a2d8a16da055b47eb0c7eaf91a77824c684",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"The Flow row now says that the public start command accepts no definition; checked against the start command's contract, which has no such field. The rest of the page came from main unchanged.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Added that no chat or Task can start with a Flow, and where stopped runs are found and who is shown them; checked against stopped-flow-runs.ts, the Inbox projection and their tests.","inputs":["docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"It links the Session query module of the orchestration guide, which did not change; only the Flow row of that guide did.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"It links the evidence, reviews and gates section for ownership. The new lines name where stopped runs are found; what this page says about run state and exceptions holds.","inputs":["docs/strategy/kontour-integration-surface.md","docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Searched it for Flow starts, stopped runs, exceptions and the Inbox; it makes no claim about them, so the two additions to the evidence guide change nothing here.","inputs":["docs/strategy/station-delivery-retirement.md","docs/architecture/modules/verification-and-evidence.md"]}
+  ]
+}
