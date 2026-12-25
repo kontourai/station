@@ -179,6 +179,94 @@ test.each([
   },
 );
 
+const olderFixture = (initial: number) => `
+import React, {useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {RoomConversation} from './src-ui/src/components/room/RoomConversation';
+const row = (index) => ({
+  id: 'm' + index,
+  kind: 'message',
+  author: {id: index % 3 ? 'ana' : 'scout', label: index % 3 ? 'Ana Ruiz' : 'Scout', agent: !(index % 3)},
+  at: new Date(Date.UTC(2026, 10, 3, 9, 0) + index * 7 * 60000).toISOString(),
+  text: 'Message ' + index,
+});
+function Harness() {
+  const [first, setFirst] = useState(1000);
+  const [last, setLast] = useState(1000 + ${initial} - 1);
+  const [loading, setLoading] = useState(false);
+  window.room = {append: (count) => setLast((value) => value + count)};
+  const rows = [];
+  for (let index = first; index <= last; index += 1) rows.push(row(index));
+  return <div style={{height: 600, display: 'flex', flexDirection: 'column'}}>
+    <RoomConversation label="Conversation" rows={rows} hasOlder loadingOlder={loading} onLoadOlder={() => {
+      setLoading(true);
+      setTimeout(() => { setFirst((value) => value - 50); setLoading(false); }, 100);
+    }} />
+  </div>;
+}
+createRoot(document.getElementById('root')).render(<Harness />);
+`;
+const older = (page: Page) =>
+  page.getByRole('button', { name: 'Load earlier messages', exact: true });
+const loaded = (page: Page, id: string) =>
+  scroller(page).evaluate(
+    (element, key) =>
+      element.querySelector(`[data-chat-message-key="${key}"]`) !== null,
+    id,
+  );
+
+// A screen reader moves the focus, or presses, without a key or pointer event
+// in the list. That is still a reader who left the newest message.
+test.each([
+  { mode: 'every row rendered', initial: 40, how: 'focus' },
+  { mode: 'virtualized', initial: 200, how: 'focus' },
+  { mode: 'every row rendered', initial: 40, how: 'press' },
+  { mode: 'virtualized', initial: 200, how: 'press' },
+])(
+  'loading earlier messages without a key keeps the reader there ($mode, $how)',
+  async ({ initial, how }) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      olderFixture(initial),
+    );
+    try {
+      await scroller(page).waitFor();
+      await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+      if (how === 'focus') {
+        await older(page).focus();
+        // Longer than the list remembers a key or pointer press.
+        await page.waitForTimeout(1000);
+        expect(await loaded(page, 'm1000')).toBe(true);
+        expect(await distanceFromEnd(page)).toBeGreaterThan(400);
+      }
+      await older(page).evaluate((button: HTMLElement) => {
+        button.scrollIntoView();
+        button.click();
+      });
+      await expect.poll(() => loaded(page, 'm999')).toBe(true);
+      await settle(page);
+      expect((await readerRow(page))!.id).toMatch(/^m9\d\d$/);
+      expect(await distanceFromEnd(page)).toBeGreaterThan(400);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test('a short room keeps following the newest message when the focus passes the button', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(olderFixture(3));
+  try {
+    await scroller(page).waitFor();
+    await older(page).focus();
+    await call(page, 'append', 30);
+    await settle(page);
+    await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 // #4799: a notification opens the room at one message. The list brings it
 // into view and keeps it there while the room keeps changing (live arrivals,
 // a reconciling re-read), instead of following the newest message.
