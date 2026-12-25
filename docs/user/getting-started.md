@@ -82,7 +82,8 @@ does, and what it leaves to you.
 ### 5. Ask an agent inside the Task
 
 Open **Chat** in the Task. Choose **Ask an agent**, pick the Agent
-you want to do the work and write your request.
+you want to do the work and write your request. Agents that can't answer now
+come last in the list, with the reason.
 Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent

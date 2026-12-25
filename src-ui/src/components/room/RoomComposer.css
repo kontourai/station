@@ -221,6 +221,25 @@
   white-space: nowrap;
 }
 
+/* One that can't answer stays readable: the reason is what it is there for. */
+.room-mention-picker__option[aria-disabled="true"] {
+  .task-room-avatar,
+  .room-mention-picker__name {
+    opacity: 0.6;
+  }
+  .room-mention-picker__description {
+    white-space: normal;
+  }
+}
+/* Chosen all the same: the reason stands out, and nothing moves. */
+.room-mention-picker .room-mention-picker__option[data-refused] {
+  background: color-mix(in oklab, var(--st-warning) 12%, transparent);
+  box-shadow: inset 0 0 0 var(--k-border-thin) var(--st-warning-line);
+  .room-mention-picker__description {
+    color: var(--st-on-soft);
+  }
+}
+
 /* Phone layout: `useIsMobile` (MOBILE_MEDIA_QUERY) sets the class. */
 .room-composer--compact .room-mention-picker {
   /* On a phone the list rides in the composer's flow, above the field, so it

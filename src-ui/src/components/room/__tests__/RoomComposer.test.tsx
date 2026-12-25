@@ -68,6 +68,13 @@ function Rooms({ onSend }: { onSend: (text: string) => void }) {
 }
 
 const PICKER_CANDIDATES: RoomMentionCandidate[] = [
+  {
+    id: 'station',
+    name: 'Station Assistant',
+    agent: true,
+    ready: false,
+    unavailableReason: 'No provider is set up.',
+  },
   { id: 'scout', name: 'Scout', agent: true, ready: true },
 ];
 function Picker({
@@ -182,5 +189,29 @@ describe('RoomComposer', () => {
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(onPick).toHaveBeenCalledOnce();
+  });
+
+  test('Enter picks the first who can answer, and on one who can’t it says why', () => {
+    const onPick = vi.fn();
+    render(<Picker onPick={onPick} onSend={vi.fn()} />);
+    fireEvent.change(field(), { target: { value: '@' } });
+    const [first, last] = screen.getAllByRole('option');
+    expect(first.textContent).toContain('Scout');
+    expect(first.getAttribute('aria-selected')).toBe('true');
+    expect(last.textContent).toContain('No provider is set up.');
+    const said = () => screen.getByRole('status').textContent;
+    expect(said()).toBe('');
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(said()).toBe('Station Assistant: No provider is set up.');
+    fireEvent.keyDown(field(), { key: 'ArrowUp' });
+    expect(said()).toBe('');
+    fireEvent.click(last);
+    expect(said()).toBe('Station Assistant: No provider is set up.');
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.keyDown(field(), { key: 'ArrowUp' });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(onPick).toHaveBeenCalledOnce();
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({ id: 'scout' });
   });
 });

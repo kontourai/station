@@ -490,6 +490,8 @@ be delivered before claiming the complete team journey.
 Typing `@` filters Project-scoped delegation choices by name, identifier and
 role description. Arrow keys, Enter, Escape, pointer selection and IME
 composition are supported. An **Ask an agent** action provides the same picker.
+Whoever can answer comes first and is preselected. One that can't stays in the
+list after them with the reason; choosing it says that reason.
 Selection creates one exact removable recipient and removes the typed lookup
 fragment; entering text or picking a recipient starts no execution. Each
 request currently names one agent; multiple agent requests retain independent
