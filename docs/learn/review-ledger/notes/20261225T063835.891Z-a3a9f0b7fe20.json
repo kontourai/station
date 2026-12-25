@@ -1,0 +1,9 @@
+{
+  "revision": "4c0e1bb4b919ef84e076890633f16c7ece556244",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test file moved within the sorted list of tests that read workflow files, in the manifest and in the test's own list. The guide describes how a changed workflow selects its readers and names neither the list nor its order.","inputs":["docs/guides/testing.md","scripts/__tests__/changed-verification.test.ts","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"The expected list in changed-verification.test.ts got one entry in sorted order. This page describes the fixtures and the time limit of the whole-fixture test, both unchanged.","inputs":["scripts/__tests__/fixtures/changed-verification/README.md","scripts/__tests__/changed-verification.test.ts"]}
+  ]
+}
