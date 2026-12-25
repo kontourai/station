@@ -11,8 +11,13 @@
    chips (its bottom margin would lift it off their centre line). */
 .repository-provider-picker > .repository-provider-picker__label {
   margin-block-end: 0;
-  margin-inline-end: auto;
   white-space: nowrap;
+}
+
+/* The choices stay together: beside the question, or all of them below it. */
+.repository-provider-picker__choices {
+  display: flex;
+  gap: var(--k-space-2);
 }
 
 .repository-provider-picker .button {

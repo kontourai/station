@@ -74,28 +74,30 @@ export function RepositoryProviderPicker({
         >
           Where is the repository?
         </span>
-        {hosts.map(({ id, label }) => (
+        <span className="repository-provider-picker__choices">
+          {hosts.map(({ id, label }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="secondary"
+              aria-pressed={provider === id}
+              onClick={() => {
+                setProvider(id);
+                setPage(1);
+              }}
+            >
+              <ForgeMark forge={id} /> {label}
+            </Button>
+          ))}
           <Button
-            key={id}
             type="button"
             variant="secondary"
-            aria-pressed={provider === id}
-            onClick={() => {
-              setProvider(id);
-              setPage(1);
-            }}
+            aria-pressed={!provider}
+            onClick={() => setProvider(undefined)}
           >
-            <ForgeMark forge={id} /> {label}
+            <LinkGlyph /> URL
           </Button>
-        ))}
-        <Button
-          type="button"
-          variant="secondary"
-          aria-pressed={!provider}
-          onClick={() => setProvider(undefined)}
-        >
-          <LinkGlyph /> URL
-        </Button>
+        </span>
       </div>
       {provider && (
         <>
