@@ -1,6 +1,5 @@
 import { BUILTIN_REVIEW_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
-import { lazy } from 'react';
 import { InlineLink } from '../components/InlineLink';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { useScopedProjectPageViewQuery } from '../contexts/ProjectsContext';
@@ -13,39 +12,40 @@ import {
 } from '../views/project-page/ProjectLoadState';
 import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneHostActions';
 import '../views/ProjectPage.css';
+import { routeLazy } from './route-lazy';
 
-const ChatsRoute = lazy(() => import('./ChatsRoute'));
-const ProjectPage = lazy(() =>
+const ChatsRoute = routeLazy(() => import('./ChatsRoute'));
+const ProjectPage = routeLazy(() =>
   import('../views/ProjectPage').then(({ ProjectPage }) => ({
     default: ProjectPage,
   })),
 );
-const ProjectAdminRoute = lazy(() =>
+const ProjectAdminRoute = routeLazy(() =>
   import('./ProjectAdminRoute').then(({ ProjectAdminRoute }) => ({
     default: ProjectAdminRoute,
   })),
 );
-const ProjectLayoutRenderer = lazy(() =>
+const ProjectLayoutRenderer = routeLazy(() =>
   import('./ProjectLayoutRenderer').then(({ ProjectLayoutRenderer }) => ({
     default: ProjectLayoutRenderer,
   })),
 );
-const WorkspacePaneRouteView = lazy(() =>
+const WorkspacePaneRouteView = routeLazy(() =>
   import('../workspace-panes/WorkspacePaneRouteView').then(
     ({ WorkspacePaneRouteView }) => ({ default: WorkspacePaneRouteView }),
   ),
 );
-const ProjectFlowConsoleView = lazy(() =>
+const ProjectFlowConsoleView = routeLazy(() =>
   import('../views/ProjectFlowConsoleView').then(
     ({ ProjectFlowConsoleView }) => ({ default: ProjectFlowConsoleView }),
   ),
 );
-const ConsoleBoardView = lazy(() =>
+const ConsoleBoardView = routeLazy(() =>
   import('../views/ConsoleBoardView').then(({ ConsoleBoardView }) => ({
     default: ConsoleBoardView,
   })),
 );
-const ReviewLayout = lazy(() =>
+const ReviewLayout = routeLazy(() =>
   import('../components/review/ReviewLayout').then(({ ReviewLayout }) => ({
     default: ReviewLayout,
   })),

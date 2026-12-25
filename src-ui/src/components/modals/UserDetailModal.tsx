@@ -5,6 +5,7 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty, SkeletonBlock } from '../state';
+import './UserDetailModal.css';
 
 function getInitials(name: string): string {
   return (

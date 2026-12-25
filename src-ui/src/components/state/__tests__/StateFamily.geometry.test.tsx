@@ -8,8 +8,9 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { HeldReadNote } from '../AttachedNotice';
 import { ErrorState } from '../ErrorState';
-import { HeldReadNote, ReadFailure } from '../ReadFailure';
+import { ReadFailure } from '../ReadFailure';
 
 /**
  * What jsdom cannot compute, measured in Chromium with the real stylesheets:

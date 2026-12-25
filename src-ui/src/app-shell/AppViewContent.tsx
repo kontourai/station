@@ -1,4 +1,4 @@
-import { lazy, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 // Deep import, not the barrel: this file is in the eager shell chunk, and
 // the barrel also reaches `PageEyebrowTrail`, which only lazy route views use.
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -19,6 +19,7 @@ import {
 } from './destination-registry';
 import { preloadableLazy } from './preloadable-lazy';
 import { RouteViewBoundary } from './RouteViewBoundary';
+import { routeLazy } from './route-lazy';
 import { isApplyingRouteTransition } from './route-view-transition';
 import './view-transitions.css';
 
@@ -28,23 +29,23 @@ import './view-transitions.css';
 const loadUnpinHeaderAction = () =>
   import('../views/customize/UnpinHeaderAction');
 
-const ProjectAdminRoute = lazy(() =>
+const ProjectAdminRoute = routeLazy(() =>
   import('./ProjectAdminRoute').then((module) => ({
     default: module.ProjectAdminRoute,
   })),
 );
 
-const AgentConnectionView = lazy(() =>
+const AgentConnectionView = routeLazy(() =>
   import('../views/AgentConnectionView').then((module) => ({
     default: module.AgentConnectionView,
   })),
 );
-const EnginesPage = lazy(() =>
+const EnginesPage = routeLazy(() =>
   import('../views/engines/EnginesPage').then((module) => ({
     default: module.EnginesPage,
   })),
 );
-const AgentsView = lazy(() =>
+const AgentsView = routeLazy(() =>
   import('../views/AgentsView').then((module) => ({
     default: module.AgentsView,
   })),
@@ -54,87 +55,87 @@ const CustomizeLanding = preloadableLazy(() =>
     default: module.CustomizeLanding,
   })),
 );
-const CustomizeSectionFrame = lazy(() =>
+const CustomizeSectionFrame = routeLazy(() =>
   import('../views/CustomizeSectionFrame').then((module) => ({
     default: module.CustomizeSectionFrame,
   })),
 );
-const ComputersPage = lazy(() =>
+const ComputersPage = routeLazy(() =>
   import('../views/connections-hub/ComputersPage').then((module) => ({
     default: module.ComputersPage,
   })),
 );
-const SubscriptionPage = lazy(() =>
+const SubscriptionPage = routeLazy(() =>
   import('../views/providers/SubscriptionPage').then((module) => ({
     default: module.SubscriptionPage,
   })),
 );
-const StationPage = lazy(() =>
+const StationPage = routeLazy(() =>
   import('../views/station/StationPage').then((module) => ({
     default: module.StationPage,
   })),
 );
-const HomeView = lazy(() =>
+const HomeView = routeLazy(() =>
   loadBuiltinHome().then((module) => ({
     default: module.HomeView,
   })),
 );
-const IntegrationsView = lazy(() =>
+const IntegrationsView = routeLazy(() =>
   import('../views/IntegrationsView').then((module) => ({
     default: module.IntegrationsView,
   })),
 );
-const KnowledgeConnectionView = lazy(() =>
+const KnowledgeConnectionView = routeLazy(() =>
   import('../views/KnowledgeConnectionView').then((module) => ({
     default: module.KnowledgeConnectionView,
   })),
 );
-const DeveloperView = lazy(() =>
+const DeveloperView = routeLazy(() =>
   import('../views/DeveloperView').then((module) => ({
     default: module.DeveloperView,
   })),
 );
-const AppearancePage = lazy(() =>
+const AppearancePage = routeLazy(() =>
   import('../pages/AppearancePage').then((module) => ({
     default: module.AppearancePage,
   })),
 );
-const NotificationsPage = lazy(() =>
+const NotificationsPage = routeLazy(() =>
   import('../pages/NotificationsPage').then((module) => ({
     default: module.NotificationsPage,
   })),
 );
-const SkillsPage = lazy(() =>
+const SkillsPage = routeLazy(() =>
   import('../views/SkillsPage').then((module) => ({
     default: module.SkillsPage,
   })),
 );
-const AppsView = lazy(() =>
+const AppsView = routeLazy(() =>
   import('../views/apps/AppsView').then((module) => ({
     default: module.AppsView,
   })),
 );
-const ProfilePage = lazy(() =>
+const ProfilePage = routeLazy(() =>
   import('../pages/ProfilePage').then((module) => ({
     default: module.ProfilePage,
   })),
 );
-const WorkspaceProjectRoute = lazy(() =>
+const WorkspaceProjectRoute = routeLazy(() =>
   import('./WorkspaceProjectRoute').then((module) => ({
     default: module.WorkspaceProjectRoute,
   })),
 );
-const ProviderSettingsView = lazy(() =>
+const ProviderSettingsView = routeLazy(() =>
   import('../views/ProviderSettingsView').then((module) => ({
     default: module.ProviderSettingsView,
   })),
 );
-const RegistryView = lazy(() =>
+const RegistryView = routeLazy(() =>
   import('../views/RegistryView').then((module) => ({
     default: module.RegistryView,
   })),
 );
-const StandingAgentsView = lazy(() =>
+const StandingAgentsView = routeLazy(() =>
   import('../views/standing-agents/StandingAgentsView').then((module) => ({
     default: module.StandingAgentsView,
   })),
@@ -144,7 +145,7 @@ const ScheduleView = preloadableLazy(() =>
     default: module.ScheduleView,
   })),
 );
-const AutomationPage = lazy(() =>
+const AutomationPage = routeLazy(() =>
   import('../views/schedule/AutomationPage').then((module) => ({
     default: module.AutomationPage,
   })),
@@ -154,12 +155,12 @@ const SettingsView = preloadableLazy(() =>
     default: module.SettingsView,
   })),
 );
-const TaskWorkspaceView = lazy(() =>
+const TaskWorkspaceView = routeLazy(() =>
   import('../views/TaskWorkspaceView').then((module) => ({
     default: module.TaskWorkspaceView,
   })),
 );
-const BoardView = lazy(() =>
+const BoardView = routeLazy(() =>
   import('../views/BoardView').then((module) => ({
     default: module.BoardView,
   })),
@@ -167,7 +168,7 @@ const BoardView = lazy(() =>
 // #2062. Lazy for the same reason every other view here is: a Board's host
 // pulls in the layout renderer, and the panel's Boards section must not put
 // that in the entry bundle for a Station where nobody opens one.
-const PersonalBoardView = lazy(() =>
+const PersonalBoardView = routeLazy(() =>
   import('../views/PersonalBoardView').then((module) => ({
     default: module.PersonalBoardView,
   })),

@@ -1,0 +1,47 @@
+{
+  "revision": "1a9f0f5ef5d6a3cabb4b0aa89249ab783c5a3c8c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": it quotes only the message box's sentence, which is unchanged in useKeptStart.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The indicator's word is now Offline, as in HeaderActions and connectionIndicator; the rest of the paragraph is unchanged.","inputs":["docs/design/connections-onboarding.md"]},
+
+    {"path":"docs/design/first-release-station.md","note":"station-13 and station-14 now name Offline, as decided on 2026-12-24 and as HeaderActions and the menu header say it.","inputs":["docs/design/first-release-station.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": it names the Station chip and page only, not the state.","inputs":["docs/design/first-release.md","docs/design/first-release-station.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": it cites the Connections guide for other parts.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": only a comment changed in the cited types file; the SSH transport facts hold.","inputs":["docs/design/ssh-launched-environments.md","packages/connect/src/core/types.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": only the word on a saved Station row changed in the cited list; the page's settings are unaffected.","inputs":["docs/guides/agent-configuration.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Replaced the state word in the chip, menu header, health check and access request passages; compared with HeaderActions, StationSwitcherMenu's tests and ConnectionListPanel.","inputs":["docs/guides/connections.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": the two specs changed the word they wait for; what they cover is as listed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": it cites the Connections guide for relationships, which did not change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Replaced the word and measured it: Offline is whole at 390, 360 and 320px with a 9+ on the Inbox, and every button stays on screen at 300px.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx","src-ui/src/components/control-surfaces.css","tests/toolbar-reachability.spec.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": only the word on a saved Station row changed in the cited list.","inputs":["docs/guides/self-configuring-agent.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": the composer spec changed only the word it waits for.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": its offline passages are about this device's network and stay as they are.","inputs":["docs/guides/web-push-notifications.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/app-shell/after-home-paint.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": only a comment changed in the cited health test.","inputs":["docs/patterns/frontend.md","src-ui/src/__tests__/serverHealth.test.ts"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": its slice list points at station-13 and station-14 by number only.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-station.md"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": it names no visible word for this state; the exported functions and types are unchanged.","inputs":["docs/reference/connect.md","packages/connect/src/core/connectionIndicator.ts","packages/connect/src/core/types.ts","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/__tests__/serverHealth.test.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": this dated review speaks about focus, which did not change.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": the reconnect spec changed only the word it waits for.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": it does not quote the state; the Station page's line changed from the old word to Offline.","inputs":["docs/user/getting-started.md","src-ui/src/views/station/StationIdentityLine.tsx","src-ui/src/views/station/__tests__/StationOverview.test.tsx","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for the state word that changed from \"Can't connect\" to \"Offline\": only the word on a saved Station row changed in the cited list.","inputs":["examples/self-configuring-agent/README.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]}
+  ]
+}

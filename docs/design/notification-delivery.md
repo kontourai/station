@@ -58,13 +58,15 @@ space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)
-loads on the first live notice. If the download fails, **Retry** keeps the
-current page and its draft open. It requests a fresh copy of the failed
-Station module, including its styles, and draws notices still waiting in
-memory. **Reload** restarts the entire page. Save any pending edits first.
-When a lost Station connection returns, Station retries a failed download once
-without a press. If the Inbox menu also failed to load, this message moves to its
-own row above the header so both **Retry** buttons stay reachable.
+loads on the first live notice. If the download fails while Station cannot be
+reached, nothing more is said: the connection state already covers it. The stack
+downloads by itself when Station returns, and draws the notices still waiting in
+memory. If it stays failed with Station in reach, "Couldn't load notifications."
+appears where a notice would. It stands over the page and never moves it.
+**Close** puts it away until someone asks for the approval queue. **Retry** keeps
+the current page and its draft open and requests a fresh copy of the failed
+module, including its styles. **Reload Station** restarts the entire page. Save
+any pending edits first.
 
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the

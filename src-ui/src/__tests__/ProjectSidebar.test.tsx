@@ -880,7 +880,14 @@ describe('ProjectSidebar panel order (#2059)', () => {
     // The header is above the body and is its own control, so it anchors the
     // order rather than joining the row list.
     expect(screen.getByRole('button', { name: 'Station home' })).toBeTruthy();
-    expect(panelRowLabels()).toEqual(['Home', 'Station', 'Ferry']);
+    // The last two are the footer's, here before the rest of it loads.
+    expect(panelRowLabels()).toEqual([
+      'Home',
+      'Station',
+      'Ferry',
+      'Customize',
+      'Settings',
+    ]);
   });
 
   test('keeps individual customization destinations out of the panel', () => {
@@ -898,7 +905,6 @@ describe('ProjectSidebar panel order (#2059)', () => {
       'Plugins',
       'Developer',
       'Notifications',
-      'Settings',
       'System',
     ]) {
       expect(
