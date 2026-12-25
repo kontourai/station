@@ -367,12 +367,14 @@ test('a Terminal placed beside Chat is the dock project’s: rendered, persisted
 test('a host re-render keeps the mounted coding pane element connected', async () => {
   deviceSettingsStore.set('chatDockProjectSlug', 'alpha');
   const { pane } = await renderWithChatAndTerminal();
+  act(() => deviceSettingsStore.set('closedPanelBar', false));
+  expect(screen.getByTestId('coding-pane')).toBe(pane);
+  // Another Project is another terminal: its shells and tabs are its own.
   act(() => deviceSettingsStore.set('chatDockProjectSlug', 'beta'));
   await waitFor(() =>
     expect(screen.getByTestId('coding-pane').dataset.project).toBe('beta-id'),
   );
-  expect(pane.isConnected).toBe(true);
-  expect(screen.getByTestId('coding-pane')).toBe(pane);
+  expect(pane.isConnected).toBe(false);
 });
 
 /**
@@ -564,9 +566,7 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
   });
   // The region's bar names the pane it holds; nothing was written for a
   // document the region could not derive; and the "+" IS offered (#2154
-  // A6): the chooser lists the rows a projectless dock can supply enabled
-  // and the coding rows disabled with the reason, so it is never a control
-  // whose every choice fails.
+  // A6): its coding rows say they need a Project and open all the same.
   expect(within(shell('right')).getByLabelText('Hide Terminal')).toBeTruthy();
   expect(window.localStorage.getItem(RIGHT_KEY)).toBeNull();
   fireEvent.click(within(shell('right')).getByLabelText('Add pane to Right'));
@@ -588,7 +588,7 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
   fireEvent.click(
     within(shell('right')).getByRole('button', { name: /Project/ }),
   );
-  fireEvent.click(await screen.findByRole('option', { name: /Alpha/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Alpha/ }));
   await act(async () => {
     await vi.dynamicImportSettled();
   });
@@ -1118,7 +1118,7 @@ describe('beside a chat that is the page', () => {
     fireEvent.click(
       within(shell('right')).getByRole('button', { name: /Project/ }),
     );
-    fireEvent.click(await screen.findByRole('option', { name: /Alpha/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Alpha/ }));
     await waitFor(async () => expect(await bound()).toBe('alpha-id'));
     expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('beta');
     chatOf(null, 'chat-other');

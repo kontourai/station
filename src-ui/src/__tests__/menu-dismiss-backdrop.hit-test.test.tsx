@@ -166,6 +166,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: () => {},
   useShortcutDisplay: () => '⌘,',
+  useShortcutDisplayLookup: () => () => '⌘,',
 }));
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));

@@ -281,7 +281,7 @@ test('the chooser distinguishes visible panes from those in the rail and can rev
     within(menu)
       .getAllByRole('menuitem')
       .map((row) => row.getAttribute('aria-disabled')),
-  ).toEqual(['true', 'true', 'true', null, null]);
+  ).toEqual([null, null, null, null, null]);
 });
 
 /**
@@ -331,7 +331,7 @@ test('the panel variant is a menu that closes on a choice, on Escape and on its 
   expect(screen.queryByRole('list')).toBeNull();
   // Focus enters the menu's first row (`useMenuFocus`).
   expect(document.activeElement).toBe(
-    within(menu).getByRole('menuitem', { name: /^Files Choose a project/ }),
+    within(menu).getByRole('menuitem', { name: /^Files Needs a Project/ }),
   );
   fireEvent.click(within(menu).getByRole('menuitem', { name: 'Agents Add' }));
   expect(harness.openSurfaceInRegion).toHaveBeenCalledWith('workspace-agents', {

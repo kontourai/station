@@ -86,7 +86,6 @@ test('a wide panel keeps the changed-file count in its header', () => {
   expect(said()).toMatchObject({
     region: 'bottom',
     title: 'A chat',
-    menu: true,
   });
   expect(screen.queryByText('A chat')).toBeNull();
   unmount();

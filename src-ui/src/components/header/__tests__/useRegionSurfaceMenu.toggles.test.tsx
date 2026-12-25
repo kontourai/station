@@ -303,6 +303,8 @@ describe('hiding a panel the keyboard was in', () => {
     result.current.regionToggles
       .find((toggle) => toggle.region === region)
       ?.onToggle(fromPanel);
+    // Where focus goes is loaded with the press.
+    await vi.dynamicImportSettled();
     await new Promise((resolve) => requestAnimationFrame(resolve));
     return document.activeElement?.id;
   };
