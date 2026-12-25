@@ -166,7 +166,11 @@ beforeAll(async () => {
   };
   server = createServer((req, res) => {
     const url = new URL(req.url!, 'http://localhost');
-    if (url.pathname === '/' && navigationFailure) {
+    if (
+      navigationFailure &&
+      !path.extname(url.pathname) &&
+      !url.pathname.startsWith('/api/')
+    ) {
       if (navigationFailure === 'disconnect') req.socket.destroy();
       else {
         res.writeHead(503, { 'Content-Type': 'application/json' });
@@ -920,8 +924,15 @@ test.each(['disconnect', 'unavailable'] as const)(
       ).toContain('button--primary');
       await page.getByText('Chat route-offline', { exact: true }).click();
       await page.getByText('Route offline copy', { exact: true }).waitFor();
+      // A chat being read stays open when the Station returns.
       navigationFailure = undefined;
-      await page.getByRole('button', { name: 'Reconnect' }).click();
+      await page
+        .getByRole('heading', { name: 'Station is back' })
+        .waitFor({ timeout: 20_000 });
+      expect(
+        await page.getByText('Route offline copy', { exact: true }).isVisible(),
+      ).toBe(true);
+      await page.getByRole('button', { name: 'Open Station' }).click();
       await page.getByRole('heading', { name: 'Live app' }).waitFor();
       expect(
         await page.getByText('Route offline copy', { exact: true }).count(),
@@ -932,3 +943,30 @@ test.each(['disconnect', 'unavailable'] as const)(
     }
   },
 );
+
+test('a page reloaded during an outage opens the wanted address by itself', async () => {
+  const context = await browser.newContext();
+  context.setDefaultTimeout(20_000);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    navigationFailure = 'unavailable';
+    await page.goto(`${origin}/projects/garden?tab=files#notes`);
+    await page.getByRole('heading', { name: 'Station is offline' }).waitFor();
+    let loads = 0;
+    page.on('framenavigated', () => {
+      loads += 1;
+    });
+    // Still away: it asks, and leaves the page alone.
+    await page.waitForResponse((response) => response.status() === 503);
+    expect(loads).toBe(0);
+    navigationFailure = undefined;
+    await page.getByRole('heading', { name: 'Live app' }).waitFor();
+    expect(page.url()).toBe(`${origin}/projects/garden?tab=files#notes`);
+    expect(loads).toBe(1);
+  } finally {
+    navigationFailure = undefined;
+    await context.close();
+  }
+}, 60_000);

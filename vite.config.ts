@@ -11,6 +11,7 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
+import { importRetry } from './scripts/vite-import-retry';
 import { managedPolicyHost } from './scripts/vite-managed-host';
 import { offlineShell } from './scripts/vite-offline-shell';
 import { thirdPartyLicenses } from './scripts/vite-third-party-licenses';
@@ -360,6 +361,7 @@ export default defineConfig(({ command, mode }) => {
             }),
           ]),
       thirdPartyLicenses(),
+      importRetry(),
       uiAssetDelivery({ precompress: mode !== 'native' }),
       tailwindcss(),
       react(),
