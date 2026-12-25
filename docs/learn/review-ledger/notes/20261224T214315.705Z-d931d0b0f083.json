@@ -1,0 +1,11 @@
+{
+  "revision": "7e74545d7fbb58765a3564924aa2db5f605d8af6",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test was entered: browser-project-deletion.test.ts starts an idle process, so it runs in the process-heavy group. The groups, their worker numbers and the rules this page describes are the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test was entered: browser-project-deletion.test.ts starts an idle process, so it runs in the process-heavy group. The groups, their worker numbers and the rules this page describes are the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test was entered: browser-project-deletion.test.ts starts an idle process, so it runs in the process-heavy group. The groups, their worker numbers and the rules this page describes are the same.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

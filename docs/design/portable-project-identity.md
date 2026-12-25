@@ -1327,9 +1327,10 @@ Three consequences, each checkable:
 1. **Nothing in §4 is visible to a single-user, single-machine Station.** No
    "members" list, no "contribution" settings section, no manifest UI, no
    backing view. A local user's Station shows projects and chats, exactly as
-   today. This is constitution non-negotiable #5, *Local-first, user owns their
-   data* (`docs/strategy/constitution.md:48-50`: "No cloud account required")
-   applied to vocabulary as well as to data — a local-first product that makes
+   today. This is rule 2 of the
+   [constitution](../strategy/constitution.md#rules), *Your data is yours*
+   ("it needs no cloud account and no hosted service"), together with its first
+   question for every feature — a local-first product that makes
    you learn a membership model before you can use it is local-first in storage
    only. #593 R7 states the same invariant from the fleet side ("Local-only
    Station continues to work without a hosted service"), and its acceptance

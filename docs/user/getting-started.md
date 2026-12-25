@@ -1301,7 +1301,9 @@ visible with its setup action.
 
 On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.
-In the dock, Escape folds the empty dock back to its toolbar.
+In the dock, Escape folds the empty dock back to its toolbar. Going to another
+page keeps it open, with your text and files, for the Project you wrote them for.
+Choose another Project in the box to move it there.
 
 If you opened a draft yourself, Escape or Back closes it. On a computer, the
 dock folds again if New chat opened it. Opening another chat leaves the draft, and collapsing the dock keeps it. On a phone the
@@ -1883,10 +1885,13 @@ text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
-(**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves
-the chat into the project's coding layout; **Delegate…**), and change the
+(**Open terminal** opens a shell in the bottom dock; **Open in Chats** opens
+the chat on the Chats page, filtered to its project, where its panels sit
+beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
-unavailable row says why. **Changed files** and **Task context** are in the
+unavailable row says why. With the Chat workspace preview on, the chat and its
+panels already sit side by side, so **Open in Chats** is not offered. A plugin
+layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
 

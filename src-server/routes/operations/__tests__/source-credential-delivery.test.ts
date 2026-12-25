@@ -10,9 +10,9 @@ import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
   restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
 } from '@kontourai/station-shared/station-home-archive';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { z } from 'zod/v3';

@@ -3336,6 +3336,11 @@ Pauses, resumes, archives or unarchives a Project
 
 What deleting the Project removes, stops and keeps
 (`GET /api/projects/:slug/deletion-preview`), as `ProjectDeletionPreview`.
+A count that could not be read is `null`, not 0. `describeProjectDeletion`
+from `@kontourai/station-contracts/project-deletion` turns the preview into
+the lines the app and the command line show, and `projectDeletionRefusal` says
+why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
+with `false`, Station keeps clearing the rest by itself.
 
 ### `useProjectSchedulesCapability()`
 
@@ -6505,7 +6510,9 @@ await confirmCheckpointRestore(
 
 The server consumes a preview once and refuses stale authority, expiry,
 session/turn mismatch, workspace changes after preview, or a workspace with an
-active or starting local turn. Restore changes repository files only; it does
+active or starting local turn. It also refuses while git cannot say which
+repository an active turn works in (`workspace_of_active_turn_unknown`).
+Restore changes repository files only; it does
 not rewind conversation history or external tool effects. Treat an
 indeterminate response as possible effect and inspect the workspace before
 retrying. Previews are held in server memory, so a restart requires a new one.

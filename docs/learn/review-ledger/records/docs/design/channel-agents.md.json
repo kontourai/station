@@ -1,0 +1,17 @@
+{
+  "path": "docs/design/channel-agents.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Proposal: how asking somebody else's agent in a channel should feel, step by step. The constitution owns the rules.",
+
+  "limits": "Nothing on the page is built. It makes no claim about current behavior and points to the README for that.",
+
+  "sources": [
+    "docs/strategy/constitution.md"
+  ],
+
+  "checks": []
+}

@@ -314,6 +314,19 @@ describe('ProjectKnowledgeSection', () => {
     ).toBe(false);
   });
 
+  test('a document whose text was lost says so, and what to do', async () => {
+    renderSection({ docs: [{ ...other, textLost: true }] });
+    const open = button('Open other.md');
+    expect(open.textContent).toContain('Text lost');
+    expect(open.textContent).not.toContain('chunk');
+    fireEvent.click(open);
+    expect(
+      await screen.findByText(/Remove it from the list, then add it again\./),
+    ).toBeTruthy();
+    expect(screen.queryByText('This document is empty.')).toBeNull();
+    expect(calls()).toEqual([]);
+  });
+
   test('opening a document again hides the prior body on denial and offers a fresh read', async () => {
     request
       .mockResolvedValueOnce(reply({ content: 'Private initial body' }))

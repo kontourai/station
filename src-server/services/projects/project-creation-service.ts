@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { opendir, rmdir } from 'node:fs/promises';
+import { opendir, readdir, rmdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
@@ -37,6 +37,8 @@ const recordSchema = z
     projectId: z.string().uuid(),
     request: z.record(z.unknown()),
     phase: z.enum(['creating', 'created']),
+    /** The Project was deleted. What was asked for is gone from here too. */
+    deleted: z.literal(true).optional(),
     starter: z
       .object({
         catalogId: z.string().min(1),
@@ -437,6 +439,35 @@ export class ProjectCreationService {
     }
   }
 
+  /**
+   * The Project is gone, and with it what was asked for when it was made. The
+   * bare receipt stays: a late repeat of the request must not make the Project
+   * again.
+   */
+  async forgetProject(projectId: string): Promise<void> {
+    if (!existsSync(this.root)) return;
+    for (const id of await readdir(this.root)) {
+      if (!z.string().uuid().safeParse(id).success) continue;
+      if (this.read(id)?.projectId !== projectId) continue;
+      const release = await acquireFileMutationLockAsync(
+        join(this.root, id, 'operation.mutation'),
+      );
+      try {
+        this.store(id).writeForGood({
+          requestId: id,
+          projectId,
+          request: { slug: 'deleted' },
+          phase: 'created',
+          deleted: true,
+        });
+        // It can name the Project's folder.
+        rmSync(this.attemptPath(id), { force: true });
+      } finally {
+        await release();
+      }
+    }
+  }
+
   get(id: string): ProjectCreationRequest | null {
     const record = this.read(id);
     return record ? this.observe(record) : null;
@@ -472,6 +503,7 @@ export class ProjectCreationService {
     try {
       const prior = this.read(id);
       if (prior) {
+        if (prior.deleted) return this.observe(prior);
         if (!isDeepStrictEqual(prior.request, request)) {
           throw new ProjectCreationConflict(
             'This creation request already names different Project inputs.',

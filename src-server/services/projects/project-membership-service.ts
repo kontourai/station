@@ -94,6 +94,36 @@ export class ProjectMembershipService {
     }
   }
 
+  /** Everybody who ever was a member, for cleaning up after a deletion. */
+  everMembers(localProjectId: string): string[] {
+    return this.members.everMembers(localProjectId);
+  }
+
+  /**
+   * Forgets who could see a Project that is gone. The last step of a deletion:
+   * what comes before it still needs to know the members. Safe to run again.
+   *
+   * It refuses while that Project exists, whoever asks: this would take away
+   * everybody's access to a living one.
+   */
+  deleteProject(localProjectId: string): boolean {
+    // By id among all of them, since a slug can be used again. A Project whose
+    // record can't be read makes this throw: unreadable is not gone.
+    if (this.storage.listProjects().some(({ id }) => id === localProjectId))
+      throw new ProjectMembershipRefusal('conflict');
+    const people = this.members.everMembers(localProjectId);
+    const complete = this.members.deleteProject(localProjectId);
+    // Whoever is still connected is asked again, and finds nothing.
+    for (const principalId of people)
+      this.emitChange(localProjectId, principalId, Number.MAX_SAFE_INTEGER);
+    return complete;
+  }
+
+  /** For the question before Delete, which only the operator is asked. */
+  countMembers(localProjectId: string, ownerId: string): number {
+    return this.members.countMembers(localProjectId, ownerId);
+  }
+
   async enable(
     slug: string,
     expectedLocalId: string,

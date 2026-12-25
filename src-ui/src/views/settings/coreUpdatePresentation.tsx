@@ -402,6 +402,14 @@ function stagingLine(
   return 'Downloading and verifying the release…';
 }
 
+/** Station deletes none of these itself, so it says what they take up. */
+export function keptHomeDataLine({
+  path,
+  bytes,
+}: NonNullable<CoreUpdateStatus['keptHomeData']>): string {
+  return `Copies of your data from failed updates take up ${formatBytes(bytes)}. When you no longer need them, delete ${path} on the computer running Station.`;
+}
+
 /**
  * One line for the service launcher's update progress (#2675 D3): what the
  * runtime files say, in the tone of the outcome. Finished outcomes carry
@@ -409,8 +417,6 @@ function stagingLine(
  */
 export function serviceUpdateProgressLine(
   progress: ServiceUpdateProgress,
-  /** The service's instance, for the recovery command; the answering server's. */
-  instance?: string,
 ): { tone: ComparisonTone; text: string } | null {
   switch (progress.state) {
     case 'idle':
@@ -474,13 +480,11 @@ export function serviceUpdateProgressLine(
         tone: 'error',
         text: `The update to ${progress.targetVersion} failed: ${serviceUpdateReason(progress.reason)}. The server runs ${progress.fromVersion} (${finishedTime(progress.finishedAt)}).`,
       };
-    case 'needs-operator': {
-      const name = instance ?? '<instance>';
+    case 'needs-operator':
       return {
         tone: 'error',
-        text: `The update to ${progress.targetVersion} could not be rolled back after ${progress.restoreAttempts} attempts (${serviceUpdateReason(progress.reason)}). Station stays stopped and its backup is kept. Fix the cause in the service log, then run on the computer running Station: station service stop --instance=${name} && station service start --instance=${name}`,
+        text: `The update to ${progress.targetVersion} didn’t finish (${serviceUpdateReason(progress.reason)}), and your earlier data wasn’t put back. Don’t restart Station: that can overwrite data. On its computer, open the full Station app or run the current installer to choose which data to use.`,
       };
-    }
     case 'up-to-date':
       return {
         tone: 'success',
