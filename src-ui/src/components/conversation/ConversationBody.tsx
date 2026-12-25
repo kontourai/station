@@ -1853,7 +1853,7 @@ function LiveConversationBody({
         };
       const upToRefusal = renderedSession.messages.slice(0, index + 1);
       const refusedTurn =
-        upToRefusal.findLast(({ turnId }) => turnId)?.turnId ??
+        upToRefusal.filter(({ turnId }) => turnId).at(-1)?.turnId ??
         upToRefusal.at(-1)?.timestamp;
       return {
         label: 'Continue',
