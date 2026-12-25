@@ -292,7 +292,6 @@ describe.skipIf(!chromiumAvailable)('the left panel, in a real engine', () => {
         const markup = await panelMarkup(narrow);
         await page.setContent(
           `<html data-theme="${theme}"><style>${css}
-          
           .sidebar { width: ${width}px !important; min-width: 0 !important; max-width: none !important; }</style>
           <div style="display:flex;height:900px">${markup}</div></html>`,
         );

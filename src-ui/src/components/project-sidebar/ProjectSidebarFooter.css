@@ -52,7 +52,7 @@
 }
 /* As wide as the rows above it, so everything stands on one centre line. */
 .sidebar--collapsed .sidebar__footer {
-  padding-inline: 2px;
+  padding-inline: calc(var(--k-space-1) / 2);
 }
 .sidebar--collapsed .sidebar__update,
 .sidebar--collapsed .sidebar__update .updates-control {
