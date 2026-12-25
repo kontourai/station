@@ -209,7 +209,7 @@ interface ProjectTaskRoomRuntimeDeps {
     { readTaskView(taskId: string): TaskRecord | null },
     'readTaskView'
   > &
-    Partial<Pick<TaskGraphService, 'transferRoom'>>;
+    Partial<Pick<TaskGraphService, 'transferRoom' | 'taskStamp'>>;
   readonly projectForId: (
     projectId: string,
   ) => { readonly id: string; readonly slug: string } | undefined;
@@ -338,6 +338,8 @@ interface RoomSubscriber {
   unsubscribeMembership?: () => void;
   ready: boolean;
   pending: unknown[];
+  /** What this page has: only a difference is worth sending again. */
+  readonly seen: { document?: string; history?: string; task?: string };
 }
 interface LiveRoomEntry {
   readonly generation: string;
@@ -473,6 +475,8 @@ export class ProjectTaskRoomRuntime {
   readonly #documentNotificationChains = new Map<string, Promise<void>>();
   readonly #notificationChains = new Map<string, Promise<void>>();
   #unwatchWorking: (() => void) | undefined;
+  #publishingWorking = false;
+  #workingChangedAgain = false;
   readonly #sessionRuns = new Map<string, string>();
   readonly #agentNames = new Map<string, string>();
   readonly #displayNames = new Map<string, string>();
@@ -3364,6 +3368,7 @@ export class ProjectTaskRoomRuntime {
       principal,
       ready: false,
       pending: [],
+      seen: { task: this.#taskStamp(input.taskId) },
     };
     subscribers.add(subscriber);
     this.#subscribers.set(key, subscribers);
@@ -4595,11 +4600,15 @@ export class ProjectTaskRoomRuntime {
         samePrincipal(current.principal, subscriber.principal),
     );
   }
-  async #publishHistory(document: {
-    projectId: string;
-    taskId: string;
-    documentId: string;
-  }) {
+  /**
+   * Sends the newest messages to every open page. `onlyNew` leaves out a page
+   * that has them and knows the Task as it is: a page reads its Task again when
+   * the history arrives, and has no other sign that the Task changed.
+   */
+  async #publishHistory(
+    document: { projectId: string; taskId: string; documentId: string },
+    onlyNew = false,
+  ) {
     const subscribers = this.#subscribers.get(documentKey(document));
     if (!subscribers) return;
     for (const subscriber of [...subscribers]) {
@@ -4617,8 +4626,16 @@ export class ProjectTaskRoomRuntime {
       if (result.kind === 'not-found') {
         this.#deliver(subscriber, { type: 'terminal' });
         this.#removeSubscriber(document, subscriber);
-      } else if (result.kind !== 'unavailable')
+      } else if (result.kind !== 'unavailable') {
+        const history = JSON.stringify(result);
+        const task = this.#taskStamp(document.taskId);
+        const known =
+          subscriber.seen.history === history && subscriber.seen.task === task;
+        subscriber.seen.history = history;
+        subscriber.seen.task = task;
+        if (onlyNew && known) continue;
         this.#deliver(subscriber, { type: 'history', ...result });
+      }
     }
   }
 
@@ -4989,7 +5006,35 @@ export class ProjectTaskRoomRuntime {
     }
   }
 
+  #taskStamp(taskId: string): string {
+    return (
+      this.#deps.taskGraph.taskStamp?.(taskId) ??
+      JSON.stringify(this.#deps.taskGraph.readTaskView(taskId))
+    );
+  }
+
+  /**
+   * The watch wakes up for every write to the database, also one of an agent
+   * in an unrelated chat. So look at the open Tasks one round at a time, and
+   * send a page only what is new to it.
+   */
   async #publishWorkingChanges() {
+    if (this.#publishingWorking) {
+      this.#workingChangedAgain = true;
+      return;
+    }
+    this.#publishingWorking = true;
+    try {
+      do {
+        this.#workingChangedAgain = false;
+        await this.#publishWorkingRound();
+      } while (this.#workingChangedAgain && !this.#closed);
+    } finally {
+      this.#publishingWorking = false;
+    }
+  }
+
+  async #publishWorkingRound() {
     for (const [key, subscribers] of this.#subscribers) {
       const [projectId, taskId, documentId] = key.split('\u0000');
       const scope = {
@@ -4998,6 +5043,7 @@ export class ProjectTaskRoomRuntime {
         documentId: documentId!,
       };
       const projection = await this.#deps.working.read({ scope });
+      const document = JSON.stringify(projection);
       for (const subscriber of [...subscribers]) {
         // Every externally-observed update is reauthorized at delivery time.
         if (!(await this.#subscriberAuthorized(scope, subscriber))) {
@@ -5005,13 +5051,15 @@ export class ProjectTaskRoomRuntime {
           this.#removeSubscriber(scope, subscriber);
           continue;
         }
+        if (subscriber.seen.document === document) continue;
+        subscriber.seen.document = document;
         this.#deliver(subscriber, { type: 'document', ...projection });
       }
       // The working-state watch samples SQLite data_version. A remote
       // EventStore process can therefore wake this worker for a durable room
       // history append even when its document projection is unchanged. Replay
       // the bounded history through the normal authority seam in that case.
-      await this.#publishHistory(scope);
+      await this.#publishHistory(scope, true);
       if (!subscribers.size) this.#subscribers.delete(key);
     }
     if (!this.#subscribers.size) {

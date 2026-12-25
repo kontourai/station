@@ -292,6 +292,8 @@ function runtimeComposition(
     >;
     /** What moving this Task's room answers, instead of moving it. */
     transferOutcome?: ReplicaOutcome;
+    /** Takes the watch's place: call it for "something wrote to the database". */
+    onWatch?: (wrote: () => void) => void;
   } = {},
 ) {
   const taskRecord = options.taskRecord ?? task;
@@ -383,9 +385,16 @@ function runtimeComposition(
       };
     },
     // Isolate explicit delivery from unrelated SQLite file-watch events.
-    working: options.sharedTurns
-      ? { ...working, watch: () => () => {} }
-      : working,
+    working:
+      options.sharedTurns || options.onWatch
+        ? {
+            ...working,
+            watch: (wrote) => {
+              options.onWatch?.(wrote);
+              return () => {};
+            },
+          }
+        : working,
     outputFeedbackTargets: options.outputFeedbackTargets,
     requestAuthority: options.requestAuthority ?? {
       resolve: async () => ({
@@ -656,6 +665,73 @@ describe('ProjectTaskRoomRuntime', () => {
       }
     },
   );
+
+  test('an open Task hears of its own changes, and nothing when others write to the database', async () => {
+    const store = new EventStore(
+      join(makeTempDir('station-room-watch-'), 'orchestration.sqlite'),
+    );
+    let wrote!: () => void;
+    const currentTask: TaskRecord = { ...task, createdBy: 'operator-1' };
+    const { runtime } = runtimeComposition(store, {
+      taskRecord: currentTask,
+      onWatch: (listener) => {
+        wrote = listener;
+      },
+    });
+    const request = new Request('http://station');
+    const heard: string[] = [];
+    try {
+      await runtime.discover({ taskId: task.id, request });
+      const opened = await runtime.subscribe({
+        taskId: task.id,
+        request,
+        emit: (event) => heard.push((event as { type: string }).type),
+      });
+      if (opened.kind !== 'subscribed') throw new Error('Expected a page');
+      opened.activate();
+      wrote();
+      // The first look tells the page where it stands.
+      await vi.waitFor(() => expect(heard).toEqual(['document', 'history']));
+
+      // Agents at work in other chats.
+      const reads = vi.spyOn(runtime, 'history');
+      const looked = async (times: number) => {
+        reads.mockClear();
+        for (let n = 0; n < times; n += 1) wrote();
+        await vi.waitFor(() => expect(reads).toHaveBeenCalled());
+        // One round at a time: whatever came meanwhile shares the next one.
+        await vi.waitFor(async () => {
+          const before = reads.mock.calls.length;
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          expect(reads.mock.calls.length).toBe(before);
+        });
+        return reads.mock.calls.length;
+      };
+      expect(await looked(20)).toBeLessThanOrEqual(2);
+      expect(heard).toEqual(['document', 'history']);
+
+      // The page reads its Task again when the history arrives.
+      currentTask.status = 'done';
+      await looked(1);
+      expect(heard).toEqual(['document', 'history', 'history']);
+      await looked(1);
+      expect(heard).toHaveLength(3);
+
+      const sent = await runtime.message({
+        taskId: task.id,
+        request,
+        proposalId: 'message-1',
+        text: 'High water is at noon',
+      });
+      expect(sent.kind).toBe('committed');
+      await vi.waitFor(() => expect(heard).toHaveLength(4));
+      await looked(1);
+      expect(heard).toHaveLength(4);
+    } finally {
+      await runtime.close();
+      store.close();
+    }
+  });
 
   test('a human message bound to an earlier Task incarnation never appends to its replacement', async () => {
     const directory = makeTempDir('station-room-message-incarnation-');

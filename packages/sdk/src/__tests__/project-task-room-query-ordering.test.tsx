@@ -711,7 +711,7 @@ test('a burst of events reads the Task and its history once more, after the read
   const answer = async (value: string) =>
     act(async () => {
       for (const kind of ['graph', 'history'] as const)
-        waiting[kind].at(-1)!(value);
+        waiting[kind][waiting[kind].length - 1](value);
     });
   try {
     await waitFor(() => expect(callbacks).toBeDefined());

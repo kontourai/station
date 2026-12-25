@@ -2540,6 +2540,21 @@ export class TaskGraphService {
     );
   }
 
+  /** Differs whenever something stored about this Task does. */
+  taskStamp(taskId: string): string {
+    const data = this.readStore();
+    return JSON.stringify([
+      data.tasks.find((task) => task.id === taskId),
+      data.links.filter(
+        (link) =>
+          (link.sourceType === 'task' && link.sourceId === taskId) ||
+          (link.targetType === 'task' && link.targetId === taskId),
+      ),
+      data.workChats.filter((chat) => chat.task.taskId === taskId),
+      data.dispatches.filter((dispatch) => dispatch.taskId === taskId),
+    ]);
+  }
+
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
     const stored = this.readStore().tasks.find((item) => item.id === taskId);
     if (!stored) return null;
