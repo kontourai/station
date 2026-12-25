@@ -118,8 +118,14 @@ function ProjectDocRow({
       >
         <span className="project-page__doc-name">{doc.filename}</span>
         <span id={countId} className="project-page__doc-count">
-          <Count value={doc.chunkCount} />{' '}
-          {doc.chunkCount === 1 ? 'chunk' : 'chunks'}
+          {doc.textLost ? (
+            <span className="project-page__doc-lost">Text lost</span>
+          ) : (
+            <>
+              <Count value={doc.chunkCount} />{' '}
+              {doc.chunkCount === 1 ? 'chunk' : 'chunks'}
+            </>
+          )}
         </span>
       </button>
       <button

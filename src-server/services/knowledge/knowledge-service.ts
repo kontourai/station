@@ -1,3 +1,4 @@
+import { join, resolve, sep } from 'node:path';
 import {
   KnowledgeDocumentMeta,
   KnowledgeNamespaceConfig,
@@ -18,6 +19,8 @@ import {
 import {
   deleteKnowledgeDocument,
   getKnowledgeDocumentContent,
+  lostKnowledgeDocuments,
+  restoreMissingText,
   updateKnowledgeDocument,
   uploadKnowledgeDocument,
 } from './knowledge-documents.js';
@@ -35,9 +38,15 @@ import {
   resolveKnowledgeStorageDir,
   updateKnowledgeNamespace,
 } from './knowledge-namespaces.js';
-import { observeKnowledgeOperation } from './knowledge-observability.js';
+import {
+  observeKnowledgeDerivedFailure,
+  observeKnowledgeOperation,
+} from './knowledge-observability.js';
 import { searchKnowledgeDocuments } from './knowledge-search.js';
-import { DEFAULT_KNOWLEDGE_NAMESPACE } from './knowledge-storage.js';
+import {
+  DEFAULT_KNOWLEDGE_NAMESPACE,
+  knowledgeVectorNamespace,
+} from './knowledge-storage.js';
 
 const DEFAULT_NS = DEFAULT_KNOWLEDGE_NAMESPACE;
 /** The built-in `rules` namespace (`project-rules.md`), superseded by the Project brief. */
@@ -50,6 +59,12 @@ const DEFAULT_SCAN_NAMESPACE: KnowledgeNamespaceConfig = {
 };
 
 // ── Service ────────────────────────────────────────────────────────
+
+/** One search index of a Project, with its documents and their pieces. */
+export interface ProjectIndex {
+  name: string;
+  documents: [id: string, pieces: number][];
+}
 
 export class KnowledgeService {
   constructor(
@@ -165,6 +180,14 @@ export class KnowledgeService {
     topK = 5,
     namespace?: string,
   ) {
+    await Promise.all(
+      (namespace
+        ? [namespace]
+        : this.listNamespaces(projectSlug)
+            .filter(({ behavior }) => behavior === 'rag')
+            .map(({ id }) => id)
+      ).map((id) => this.restoreMissingTextOnce(projectSlug, id)),
+    );
     const allResults = await searchKnowledgeDocuments({
       projectSlug,
       query,
@@ -185,6 +208,39 @@ export class KnowledgeService {
     return allResults;
   }
 
+  private readonly restored = new Map<string, Promise<void>>();
+
+  /**
+   * Before the first search in each run of Station. One that failed is tried
+   * again, but not at every search: each would wait for it.
+   */
+  private restoreMissingTextOnce(slug: string, id: string): Promise<void> {
+    const key = JSON.stringify([slug, id]);
+    let restoring = this.restored.get(key);
+    if (!restoring) {
+      restoring = restoreMissingText(
+        {
+          vectorDb: this.resolveVectorDb(),
+          embeddingProvider: this.resolveEmbedding(),
+          dataDir: this.dataDir,
+          resolveStorageDir: (project, namespace) =>
+            this.resolveStorageDir(project, namespace),
+          getNamespaceConfig: (project, namespace) =>
+            this.getNamespaceConfig(project, namespace),
+          findDocNamespace: (project, docId) =>
+            this.findDocNamespace(project, docId),
+        },
+        slug,
+        id,
+      ).catch((error) => {
+        setTimeout(() => this.restored.delete(key), 60_000).unref();
+        observeKnowledgeDerivedFailure('restore-document-vectors', error);
+      });
+      this.restored.set(key, restoring);
+    }
+    return restoring;
+  }
+
   async listDocuments(
     projectSlug: string,
     namespace?: string,
@@ -199,6 +255,102 @@ export class KnowledgeService {
       resolveStorageDir: (slug, targetNamespace) =>
         this.resolveStorageDir(slug, targetNamespace),
     });
+  }
+
+  /** As `listDocuments`, and says which of them no search can find any more. */
+  async listDocumentsForPeople(
+    projectSlug: string,
+    namespace?: string,
+    filter?: KnowledgeSearchFilter,
+  ): Promise<KnowledgeDocumentMeta[]> {
+    const docs = await this.listDocuments(projectSlug, namespace, filter);
+    // The others are kept as files, and come back by themselves.
+    const categories = new Set(
+      docs.flatMap((doc) => ('storagePath' in doc ? [] : [doc.namespace])),
+    );
+    const lost = new Set<string>();
+    for (const id of categories)
+      for (const docId of await lostKnowledgeDocuments(
+        {
+          vectorDb: this.resolveVectorDb(),
+          dataDir: this.dataDir,
+          resolveStorageDir: (slug, target) =>
+            this.resolveStorageDir(slug, target),
+        },
+        projectSlug,
+        id,
+      ))
+        lost.add(docId);
+    return docs.map((doc) =>
+      lost.has(doc.id) ? { ...doc, textLost: true } : doc,
+    );
+  }
+
+  /**
+   * The documents that go when their Project does. A category kept in a
+   * repository or another folder stays there, except for the documents that
+   * have no file: their only text is in the search index, which goes.
+   */
+  async countDocumentsInProject(projectSlug: string): Promise<number> {
+    const project = join(resolve(this.dataDir), 'projects', projectSlug, sep);
+    let count = 0;
+    for (const { id } of this.listNamespaces(projectSlug)) {
+      const docs = await this.listDocuments(projectSlug, id);
+      const goes = resolve(this.resolveStorageDir(projectSlug, id)).startsWith(
+        project,
+      );
+      count += goes
+        ? docs.length
+        : docs.filter((doc) => !('storagePath' in doc)).length;
+    }
+    return count;
+  }
+
+  /**
+   * What the search index holds of a Project. Read before Delete: afterwards
+   * its categories and documents are unknown.
+   */
+  async indexesOf(projectSlug: string): Promise<ProjectIndex[]> {
+    if (!this.resolveVectorDb()) return [];
+    const indexes: ProjectIndex[] = [];
+    for (const { id } of this.listNamespaces(projectSlug))
+      indexes.push({
+        name: knowledgeVectorNamespace(projectSlug, id),
+        // A folder that can't be read now: the index goes as a whole or, where
+        // others use it too, keeps what can't be told apart.
+        documents: await this.listDocuments(projectSlug, id).then(
+          (docs) => docs.map((doc) => [doc.id, doc.chunkCount]),
+          () => [],
+        ),
+      });
+    return indexes;
+  }
+
+  /**
+   * Clears a deleted Project's index, which holds its documents' words.
+   * `nameInUse`: a new Project has the same name, and so the same indexes.
+   */
+  async removeIndexes(
+    indexes: readonly ProjectIndex[],
+    nameInUse: boolean,
+  ): Promise<void> {
+    if (!indexes.length) return;
+    const vectorDb = this.resolveVectorDb();
+    if (!vectorDb) throw new Error('No search index is set up now');
+    for (const { name, documents } of indexes) {
+      if (!(await vectorDb.namespaceExists(name))) continue;
+      if (!nameInUse && !vectorDb.shared) {
+        await vectorDb.deleteNamespace(name);
+        continue;
+      }
+      await vectorDb.recover?.(name);
+      await vectorDb.deleteDocuments(
+        name,
+        documents.flatMap(([id, pieces]) =>
+          Array.from({ length: pieces }, (_, index) => `${id}:${index}`),
+        ),
+      );
+    }
   }
 
   async deleteDocument(

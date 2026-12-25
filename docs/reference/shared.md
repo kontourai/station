@@ -662,6 +662,7 @@ interface KnowledgeDocumentMeta {
   source: 'upload' | 'directory-scan' | 'sync';
   chunkCount: number;
   contentHash?: string;
+  textLost?: true;
   sourceHash?: string;
   createdAt: string;
   updatedAt?: string;

@@ -141,7 +141,7 @@ export function ProjectKnowledgeSection({
   );
   const viewing = useKnowledgeDocContentQuery(
     slug,
-    viewingDoc?.id ?? null,
+    viewingDoc && !viewingDoc.textLost ? viewingDoc.id : null,
     viewingDoc?.namespace,
     { staleTime: 0, retry: false },
   );

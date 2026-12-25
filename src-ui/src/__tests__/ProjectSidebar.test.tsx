@@ -1286,7 +1286,7 @@ test('retiring a Project Delete dialog at a closed drawer returns focus to Toggl
     fireEvent.click(screen.getByRole('button', { name: 'Demo actions' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Delete Project',
+      name: 'Delete “Demo”?',
     });
     expect(document.activeElement).toBe(
       within(dialog).getByRole('button', { name: 'Cancel' }),

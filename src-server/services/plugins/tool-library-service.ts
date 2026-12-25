@@ -475,6 +475,24 @@ export class ToolLibraryService {
       return next;
     });
   }
+  /**
+   * The Project is gone, with the tools chosen for it and who asked for more.
+   * Its Agents stay, and still say where they come from.
+   */
+  async forgetProject(projectId: string): Promise<void> {
+    if (!this.store.holds(JSON.stringify(projectId))) return;
+    const release = await acquireFileMutationLockAsync(`${this.file}.lock`);
+    try {
+      const state = this.read();
+      delete state.policies[projectId];
+      state.requests = state.requests.filter(
+        (request) => request.projectId !== projectId,
+      );
+      this.store.writeForGood(stateSchema.parse(state));
+    } finally {
+      release();
+    }
+  }
   requests(): ToolAccessRequest[] {
     return this.read().requests;
   }

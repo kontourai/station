@@ -126,22 +126,66 @@ test('Pause banner, Schedules and Delete counts fit and stay usable in both them
           .getByRole('button', { name: 'Delete…', exact: true })
           .click();
         const dialog = page.getByRole('alertdialog', {
-          name: 'Delete Project',
+          name: 'Delete “Atlas”?',
         });
-        await dialog.getByText('27 Tasks').waitFor();
+        await dialog.getByText('Tasks', { exact: false }).first().waitFor();
         await settled(page);
         if (width === 390) {
           const box = await dialog.boundingBox();
           if (!box) throw new Error('Delete Project sheet did not open');
           expect(Math.round(box.y + box.height)).toBe(1000);
         }
-        expect(await dialog.textContent()).toContain(
-          'Project settings, saved views, 14 knowledge documents, 2 schedules',
-        );
+        expect(
+          await dialog
+            .getByRole('region', { name: 'Gone for good' })
+            .getByRole('listitem')
+            .allInnerTexts()
+            .then((lines) => lines.map((line) => line.replace(/\s+/g, ' '))),
+        ).toEqual([
+          '14 knowledge documents',
+          '2 schedules',
+          '2 saved views',
+          'Project settings Such as tools, agent teams and invitations',
+        ]);
+        // The two lists stand side by side on a computer, one below the other
+        // on a phone, and every number ends at one edge.
+        const place = async (name: string) =>
+          (await dialog.getByRole('region', { name }).boundingBox())!;
+        const [gone, stays] = [
+          await place('Gone for good'),
+          await place('Stays'),
+        ];
+        if (width === 390)
+          expect(stays.y).toBeGreaterThanOrEqual(gone.y + gone.height);
+        else {
+          expect(stays.y).toBe(gone.y);
+          expect(stays.x).toBeGreaterThanOrEqual(gone.x + gone.width);
+        }
+        const edges = await dialog
+          .getByRole('region', { name: 'Gone for good' })
+          .locator('.project-deletion__count')
+          .evaluateAll((all) =>
+            all.map((item) => item.getBoundingClientRect().right),
+          );
+        expect(new Set(edges).size).toBe(1);
         await page.screenshot({
           path: `${output}/${width}-${theme}-delete.png`,
           fullPage: true,
         });
+        const confirm = dialog.getByRole('button', {
+          name: 'Delete Project',
+          exact: true,
+        });
+        expect(await confirm.isDisabled()).toBe(true);
+        const accept = dialog.getByRole('checkbox');
+        if (width === 390)
+          expect(
+            (await accept.boundingBox())?.height ?? 0,
+          ).toBeGreaterThanOrEqual(44);
+        // By keyboard: tick, then on to the button that is now ready.
+        await accept.focus();
+        await page.keyboard.press('Space');
+        expect(await confirm.isEnabled()).toBe(true);
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await dialog.waitFor({ state: 'detached' });
       }

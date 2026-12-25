@@ -10,6 +10,7 @@ export interface DocMeta {
   /** Every origin the knowledge contract names, `sync` included. */
   source?: KnowledgeDocumentMeta['source'];
   chunkCount: number;
+  textLost?: KnowledgeDocumentMeta['textLost'];
   createdAt: string;
 }
 

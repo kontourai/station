@@ -92,6 +92,7 @@ let signInFails: boolean;
 let signInInvalid: boolean;
 let joinFails: boolean;
 let previewFails: boolean;
+let previewCode: string | undefined;
 let offeredRole: 'viewer' | 'admin';
 let provider: unknown;
 let pairingMode: 'none' | 'approve' | 'deny' | 'personal';
@@ -121,6 +122,7 @@ beforeEach(() => {
   signInInvalid = false;
   joinFails = false;
   previewFails = false;
+  previewCode = undefined;
   offeredRole = 'viewer';
   provider = descriptor;
   pairingMode = 'none';
@@ -150,7 +152,11 @@ beforeEach(() => {
       if (path.endsWith('/invitation-preview'))
         return previewFails
           ? Response.json(
-              { error: { message: 'Invitation unavailable.' } },
+              {
+                error: previewCode
+                  ? { code: previewCode }
+                  : { message: 'Invitation unavailable.' },
+              },
               { status: 409 },
             )
           : reply({
@@ -584,6 +590,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       screen.queryByRole('button', { name: 'Accept invitation' }),
     ).toBeNull();
+  });
+  test('a link to a deleted Project says that it is gone, without its name or a retry', async () => {
+    previewFails = true;
+    previewCode = 'project_access_project_gone';
+    mount();
+    await screen.findByText('This Project no longer exists');
+    expect(screen.queryByText(/Example Project/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Open shared Projects' }),
+    ).toBeTruthy();
   });
   test.each([
     { signedInAlready: true, approved: true, malformed: false },

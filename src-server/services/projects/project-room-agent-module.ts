@@ -10,6 +10,7 @@ import {
   parseProjectRoomAgentRequestInput,
 } from '@kontourai/station-contracts/project-room';
 import { z } from 'zod/v3';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import {
   type ProjectRoomTaskContext,
@@ -138,6 +139,15 @@ function capturedFrame(capture: ProjectRoomAgentCapture): {
     return {};
   }
 }
+/**
+ * Every table of this file, all keyed by request. `forget` clears them when a
+ * Project is deleted; a test fails when a table isn't here.
+ */
+export const REQUEST_TABLES: readonly string[] = [
+  'project_room_agent_captures',
+  'project_room_agent_failures',
+];
+
 export class ProjectRoomAgentModule {
   constructor(
     private readonly db: DatabaseSync,
@@ -149,12 +159,25 @@ export class ProjectRoomAgentModule {
       'enabled' | 'frame' | 'prepare'
     >,
   ) {
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
     );
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_failures (request_id TEXT PRIMARY KEY, code TEXT NOT NULL) STRICT',
     );
+  }
+  /** Forgets what these requests sent to an Agent: it holds the discussion. */
+  forget(requestIds: readonly string[]): boolean {
+    return eraseRows(this.db, () => {
+      for (const table of REQUEST_TABLES) {
+        const remove = this.db.prepare(
+          `DELETE FROM ${table} WHERE request_id=?`,
+        );
+        for (const id of requestIds) remove.run(id);
+      }
+    });
   }
   /** Use only the public answer and its request. A status post has no such pair. */
   publishedAnswer(

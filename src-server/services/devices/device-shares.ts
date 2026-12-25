@@ -28,6 +28,7 @@ import {
   isMobileDeviceHostId,
   type MobileDevicePlatform,
 } from '@kontourai/station-contracts/mobile-device';
+import { forgetProjectEntry } from '../../utils/forget-project-entry.js';
 import type {
   BrowserOperatorAuthorizer,
   BrowserProjectAuthorizer,
@@ -192,6 +193,12 @@ export class DeviceShareStore {
     return removed;
   }
 
+  /** The Project is gone: also what only the file still says about it. */
+  forgetProject(projectId: string): void {
+    this.#projects.delete(projectId);
+    forgetProjectEntry(this.#path, projectId);
+  }
+
   #load(): void {
     if (!existsSync(this.#path)) return;
     try {
@@ -224,11 +231,11 @@ export class DeviceShareStore {
   }
 
   #save(): void {
-    mkdirSync(join(this.#path, '..'), { recursive: true });
     const shape: StoreShape = {
       version: 1,
       projects: Object.fromEntries(this.#projects),
     };
+    mkdirSync(join(this.#path, '..'), { recursive: true });
     const temp = `${this.#path}.${process.pid}.tmp`;
     writeFileSync(temp, `${JSON.stringify(shape, null, 2)}\n`);
     renameSync(temp, this.#path);

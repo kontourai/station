@@ -755,9 +755,9 @@ can never act on a session it was not granted.
 Restart and cwd changes are explicit operations. They end the shell and open
 a new journal segment; earlier segments stay readable.
 
-Deleting a Project ends its running sessions in every binding (#3994); their
-records and history stay until retention expires them, and they are never
-restored. In a dock region, a related terminal pane renders only under the
+Deleting a Project ends its running sessions in every binding (#3994), then
+deletes their records and history. A session that will not end keeps its own
+until a later attempt. In a dock region, a related terminal pane renders only under the
 dock's own Project, so the region already holds a deleted Project's pane
 back; the pane also resolves its Project by id and shows "That Project is
 gone" rather than attaching. The

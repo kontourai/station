@@ -131,6 +131,11 @@ function safeDocumentPath(storageDir: string, filePath: string): string {
 
 export interface KnowledgeDocumentFileTransaction {
   metadata(): KnowledgeDocumentMeta[];
+  /**
+   * As `metadata`, but `undefined` without a list. Its folder may be missing
+   * for a while, so an unknown list must never be taken for an empty one.
+   */
+  knownMetadata(): KnowledgeDocumentMeta[] | undefined;
   replaceMetadata(docs: KnowledgeDocumentMeta[]): void;
   readDocument(filePath: string): string | null;
   writeDocument(filePath: string, content: string): void;
@@ -151,17 +156,22 @@ function documentTransaction(
   files: ProjectDocumentFiles,
   { storageDir, dataDir, projectSlug, namespace }: KnowledgeDocumentRoot,
 ): KnowledgeDocumentFileTransaction {
+  const knownMetadata = () => {
+    const metadataPath = join(storageDir, 'metadata.json');
+    const current = files.readText(metadataPath);
+    if (current !== null)
+      return parseMetadata(current, metadataPath, namespace);
+    const legacy = loadLegacyKnowledgeMeta(
+      dataDir,
+      projectSlug,
+      namespace,
+      (path) => files.readExternalText(path),
+    );
+    return legacy.length ? legacy : undefined;
+  };
   return {
-    metadata: () => {
-      const metadataPath = join(storageDir, 'metadata.json');
-      const current = files.readText(metadataPath);
-      if (current !== null) {
-        return parseMetadata(current, metadataPath, namespace);
-      }
-      return loadLegacyKnowledgeMeta(dataDir, projectSlug, namespace, (path) =>
-        files.readExternalText(path),
-      );
-    },
+    metadata: () => knownMetadata() ?? [],
+    knownMetadata,
     replaceMetadata: (docs) => {
       validateDocumentMeta(docs, join(storageDir, 'metadata.json'), namespace);
       files.writeText(

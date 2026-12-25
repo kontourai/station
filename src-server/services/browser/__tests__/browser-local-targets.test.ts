@@ -6,7 +6,8 @@ import {
   LocalTargetStore,
   normalizeLocalTargetHost,
 } from '../browser-local-targets.js';
-import { egressPolicyFor } from '../browser-service.js';
+import { BrowserProjectSettingsStore } from '../browser-project-settings.js';
+import { createBrowserService, egressPolicyFor } from '../browser-service.js';
 import { decideEgress } from '../egress-policy.js';
 import { deriveStationListeners } from '../station-listeners.js';
 
@@ -176,4 +177,36 @@ describe('LocalTargetStore', () => {
     targets.remove('p-1', added.id);
     expect(decideEgress('127.0.0.1', 5173, policy)).toBe('non-public-address');
   });
+});
+
+test('removing a Project drops its local addresses and settings, and no other Project’s', async () => {
+  const { home } = store();
+  const service = createBrowserService({
+    stationHome: home,
+    serverPort: 4100,
+    configuredOrigins: [],
+  });
+  for (const [id, port] of [
+    ['gone', 5173],
+    ['kept', 5174],
+  ] as const) {
+    service.localTargets.add(
+      id,
+      { host: 'localhost', port, label: 'Dev server' },
+      'operator',
+      listeners,
+    );
+    service.projectSettings.setBrowserEvaluate(id, true, 'operator');
+  }
+
+  await service.removeProject('gone');
+  await service.shutdown();
+
+  // From disk, as after a restart.
+  const targets = new LocalTargetStore(home);
+  const settings = new BrowserProjectSettingsStore(home);
+  expect(targets.list('gone')).toEqual([]);
+  expect(targets.list('kept').map(({ port }) => port)).toEqual([5174]);
+  expect(settings.get('gone')).toEqual({ browserEvaluate: false });
+  expect(settings.evaluateAllowed('kept')).toBe(true);
 });

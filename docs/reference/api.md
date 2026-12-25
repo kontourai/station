@@ -676,9 +676,22 @@ Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
-`DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
-uploads, the Project's schedules), the running chats it stops, and what it
-keeps (Tasks, chats). The Task count includes records saved with the Project's
+`DELETE /api/projects/:slug` removes: Layouts, knowledge documents, memory
+notes, recordings, Project skills, app data, Library uploads, the Project's
+schedules, whether its Browser keeps logins and visited pages and its
+terminals what was typed and shown, a knowledge library stored inside the Project's folder, and any
+other file there. It also counts the running chats Delete stops and what it
+keeps: Tasks, chats, agents, automations, and the names of registered
+knowledge libraries. `channels` counts the channel messages Delete removes, how
+many of them other people wrote, the chats that began when an agent was asked
+in a channel (they stay, and are part of the chat count), and the people who
+lose access. It names copies on other Stations, which can't be deleted from
+here. `workRecords` says whether there are reviews, proposed changes or Factory
+runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+something else inside the Project's own. Documents of a category kept in a
+repository or a chosen folder stay and are not counted, unless their only text is
+in the search index, which goes. A count that can't be
+read is `null`, never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
@@ -689,10 +702,19 @@ deleting jobs or Library uploads. If the Project's Library folder changes while
 Delete moves it aside, Delete returns 409 and deletes nothing. A host that cannot
 resolve Library folders safely, or a folder Station may not move, returns 503
 and deletes nothing. After removal, Station attempts to clear the retired
-Library folder, remove each listed job by its recorded ID and end the Project's
-terminals. A Library cleanup failure does not skip the other steps: it is logged
-and an unfinished removal finishes in a later cleanup. A folder that changed
-identity is left untouched.
+Library folder, clear the search index of its knowledge documents, remove each
+listed job by its recorded ID and end the Project's terminals. A Library cleanup
+failure does not skip the other steps: it is logged and an unfinished removal
+finishes in a later cleanup. A folder that changed identity is left untouched.
+Delete answers 409 and changes nothing while this Station holds the safety copy
+of the Project's channels (`blocked: 'standby'`), while the channels are being
+moved (`'moving'`), while the last messages haven't reached the safety copy
+(`'unconfirmed'`), and when they can't be read. It also answers 409 while `guests`
+isn't empty, and while another Delete of the same Project runs. It answers
+`{ cleaned }`: `false` when something couldn't be removed yet. Before it removes
+anything, Delete writes down the Project. Mentions in notifications, channels with their
+files, and members with their invitations are removed after the Project itself,
+and again after a while and at the next start until nothing is left.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -10155,9 +10177,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   installed, is refused with 409 and the reason.
 
 Deleting a Project (`DELETE /api/projects/:slug`) ends its running terminal
-sessions in every binding, keeping their records and journals until retention
-expires them. A session that will not end is logged and does not fail the
-delete.
+sessions in every binding, then deletes their records and journals. A session
+that will not end is logged and does not fail the delete; Station tries again
+later.
 
 Ingress explicitly requires `terminal:observe` for GET/HEAD list and journal
 reads, and `terminal:operate` for POST/DELETE operations. Operate also satisfies

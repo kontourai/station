@@ -979,9 +979,8 @@ export class TerminalSessions<Principal> {
   }
 
   /**
-   * Ends every running session of a deleted Project, in every binding. Their
-   * records and history stay, like any ended terminal's, until retention
-   * expires them; a deleted Project's shells are never restored.
+   * Ends every running session of a deleted Project, in every binding.
+   * `deleteProject` then removes what was typed and shown in them.
    */
   endProject(projectId: string) {
     return this.serialize(async () => {
@@ -998,6 +997,33 @@ export class TerminalSessions<Principal> {
       }
       if (records.length) await this.persist();
       return records.length;
+    });
+  }
+
+  /** Whether anything typed or shown in this Project's terminals is kept. */
+  async hasHistory(projectId: string): Promise<boolean> {
+    await this.ready;
+    return [...this.records.values()].some(
+      (record) => record.projectId === projectId,
+    );
+  }
+
+  /**
+   * The Project is gone: ends its terminals and removes what was typed and
+   * shown in them, whoever used them. `false` when one could not be ended.
+   */
+  async deleteProject(projectId: string): Promise<boolean> {
+    await this.endProject(projectId);
+    return this.serialize(async () => {
+      let complete = true;
+      for (const record of [...this.records.values()]) {
+        if (record.projectId !== projectId) continue;
+        const { terminalId } = record;
+        if (this.live.has(terminalId) || this.stopping.has(terminalId))
+          complete = false;
+        else await this.retire(record);
+      }
+      return complete;
     });
   }
 

@@ -1017,6 +1017,9 @@ adapter are not implemented by naming them in the contract.
 records, browser generations and bounded action history. Profiles are keyed by
 canonical Project ID and principal under `browser/profiles/`, with separate
 cookie jars/processes for the operator and each Project admin.
+`BrowserService.removeProject` ends those processes, then deletes the profiles,
+session records, local addresses and settings; `projectExists` keeps a deleted
+Project's agents from opening a new one.
 `browser-access.ts` admits the operator or active Project admins/owners for drive, and the operator’s own current paired Device for scoped view;
 `actorOwnsSessionProfile` lets the operator see all profiles and restricts other
 callers to their own. The personal-host gate is necessary, not authority by

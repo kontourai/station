@@ -4,6 +4,7 @@ import {
   getProjectInvitationPreview,
   runAccountOperation,
 } from '@kontourai/station-sdk/account-authentication';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   QueryClient,
   QueryClientProvider,
@@ -180,6 +181,9 @@ export function AccountEntryView({
     refetchOnWindowFocus: true,
   });
   const invitationView = preview.isSuccess ? preview.data : undefined;
+  const projectGone =
+    preview.error instanceof StationHttpError &&
+    preview.error.code === 'project_access_project_gone';
   const mutation = useMutation({
     gcTime: 0,
     mutationFn: (input: {
@@ -604,11 +608,19 @@ export function AccountEntryView({
             <ErrorState
               className="account-entry__recovery"
               variant="compact"
-              title="Invitation unavailable"
-              description="If you already joined, open Shared Projects. Otherwise, ask the sender for a new link."
+              title={
+                projectGone
+                  ? 'This Project no longer exists'
+                  : 'Invitation unavailable'
+              }
+              description={
+                projectGone
+                  ? 'It was deleted after you were invited. Ask the person who sent you the link.'
+                  : 'If you already joined, open Shared Projects. Otherwise, ask the sender for a new link.'
+              }
               action={
                 <div className="account-entry__actions">
-                  {invitation && (
+                  {invitation && !projectGone && (
                     <Button
                       variant="ghost"
                       tone="link"

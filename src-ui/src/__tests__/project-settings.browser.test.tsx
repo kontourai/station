@@ -921,7 +921,7 @@ test('project settings remain usable above the dock at phone and desktop widths 
         await remove.scrollIntoViewIfNeeded();
         await remove.click();
         const confirmation = page.getByRole('alertdialog', {
-          name: 'Delete Project',
+          name: /^Delete “/,
         });
         await confirmation.waitFor();
         const narrow = width !== 390;

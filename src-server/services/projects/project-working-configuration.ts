@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, opendir, realpath, stat } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  open,
+  opendir,
+  realpath,
+  rm,
+  stat,
+} from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   PROJECT_WORKING_CONFIGURATION_VERSION,
@@ -120,6 +128,19 @@ const emptyDraft = (): ProjectWorkingDraft => ({
   evidencePointers: [],
 });
 
+const configurationPath = (home: string, projectId: string) =>
+  join(home, 'project-working-configuration', `${digest(projectId)}.json`);
+
+/** The Project is gone, and with it the instructions reviewed for it. */
+export async function forgetProjectWorkingConfiguration(
+  home: string,
+  projectId: string,
+): Promise<void> {
+  const path = configurationPath(home, projectId);
+  await rm(`${path}.previous`, { force: true });
+  await rm(path, { force: true });
+}
+
 /** Bounded file reads only: no model, shell, install, or repository setup runs. */
 export class ProjectWorkingConfigurationService {
   constructor(
@@ -129,11 +150,7 @@ export class ProjectWorkingConfigurationService {
 
   private store(projectId: string) {
     return new JsonFileStore<ProjectWorkingConfiguration | null>(
-      join(
-        this.home,
-        'project-working-configuration',
-        `${digest(projectId)}.json`,
-      ),
+      configurationPath(this.home, projectId),
       null,
       {
         durableAtomicWrite: true,

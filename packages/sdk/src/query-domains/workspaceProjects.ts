@@ -986,7 +986,7 @@ export function useReorderProjectsMutation<
 export function useProjectDeletionPreviewQuery(
   slug: string,
   config?: QueryConfig<
-    import('@kontourai/station-contracts/project-lifecycle').ProjectDeletionPreview
+    import('@kontourai/station-contracts/project-deletion').ProjectDeletionPreview
   >,
 ) {
   return useApiQuery(

@@ -139,6 +139,30 @@ export function isPrincipalToolServerCredentialBucketFor(
   );
 }
 
+/**
+ * Removes what these people signed in to for one Project only. A bucket holds
+ * no names, so it is found by who may have made it.
+ */
+export async function removeProjectToolServerCredentials(
+  homeDir: string,
+  projectSlug: string,
+  principalIds: Iterable<string>,
+): Promise<void> {
+  if (!existsSync(join(homeDir, 'security', PRINCIPAL_FILE))) return;
+  const digests = new Set(
+    [...principalIds].map((principalId) =>
+      principalToolServerCredentialBucket('any', {
+        kind: 'principal-project',
+        principalId,
+        projectSlug,
+      }).slice(0, 32),
+    ),
+  );
+  const its = (bucketId: string) => digests.has(bucketId.slice(0, 32));
+  const store = new ToolServerCredentialStore(homeDir, 'principal');
+  if (store.bucketIds().some(its)) await store.removeServers(its);
+}
+
 /** Removes every person's credentials for one server; a no-op without a document. */
 export async function removePrincipalToolServerCredentials(
   homeDir: string,

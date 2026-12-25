@@ -92,6 +92,30 @@ test('publication before a lost response is recovered without recreating, and de
     ).phase,
   ).toBe('unavailable');
   expect(f.storage.listProjects()).toHaveLength(0);
+  // Once the deletion is cleaned up, the receipt no longer says what was
+  // asked for, and still doesn't make the Project again.
+  // An attempt that could not be closed names the folder, and must not make
+  // the Project again at the next start either.
+  const attempt = files(f, id).attempt;
+  writeFileSync(attempt, JSON.stringify({ makesFolder: '/work/research' }));
+  await restarted.forgetProject(recovered.projectId);
+  expect(existsSync(attempt)).toBe(false);
+  await restarted.finishInterrupted(async (projectId) => {
+    publications += 1;
+    return f.projects.createProject(f.request, projectId);
+  });
+  expect(publications).toBe(1);
+  const receipt = join(f.home, 'project-creation-requests', id);
+  for (const name of ['operation.json', 'operation.json.previous'])
+    expect(readFileSync(join(receipt, name), 'utf8')).not.toContain('research');
+  expect(restarted.get(id)?.phase).toBe('unavailable');
+  expect(
+    (
+      await restarted.create(id, f.request, async () => {
+        throw new Error('must not resurrect');
+      })
+    ).phase,
+  ).toBe('unavailable');
 });
 
 const files = (f: ReturnType<typeof fixture>, id: string) => {

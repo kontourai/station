@@ -344,6 +344,37 @@ export class SchedulerService {
       : p.removeJob(target);
   }
 
+  /**
+   * Removes these jobs of a deleted Project if they are still there, and then
+   * what they left: history, what their runs gave back, their instructions.
+   * So does what jobs left that somebody had removed from it before.
+   * `false` while a run of one is going.
+   */
+  async forgetJobs(
+    projectId: string,
+    jobIds: readonly string[],
+  ): Promise<boolean> {
+    const wanted = new Set([...jobIds, ...this.builtin.removedJobs(projectId)]);
+    const failures: unknown[] = [];
+    for (const job of await this.builtin.listJobs()) {
+      const id = job.unattendedPrincipal?.jobId;
+      if (!id || !wanted.has(id)) continue;
+      // Somebody gave it another Project meanwhile: it lives, with its history.
+      if (job.projectId !== projectId) wanted.delete(id);
+      else
+        await this.builtin.removeJob(job.name, id).catch((error: unknown) => {
+          // The others still go before this one is reported.
+          failures.push(error);
+          wanted.delete(id);
+        });
+    }
+    const complete = [...wanted]
+      .map((id) => this.builtin.forgetJob(id))
+      .every(Boolean);
+    if (failures.length) throw failures[0];
+    return complete;
+  }
+
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
