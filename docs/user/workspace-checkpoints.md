@@ -53,6 +53,10 @@ changes no files. Wait for work in the folder to finish, close the dialog and
 open a fresh preview. If Station cannot confirm the outcome, inspect the
 workspace before trying again.
 
+Chats work without git. While git is missing or fails, Station can't tell which
+chats share a repository. It then refuses a restore beside any chat that works in
+one, and says so.
+
 Capture is queued from turn-start and turn-terminal events. It does not block
 engine execution while taking a snapshot, so the phase name is not a guarantee
 of the exact filesystem state immediately before or after the turn. Review the
