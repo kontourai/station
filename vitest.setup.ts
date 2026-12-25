@@ -70,6 +70,11 @@ installNodeHttpCompatibility();
 const patchedMatchMedia = new WeakSet<object>();
 const pointerCaptureByElement = new WeakMap<Element, Set<number>>();
 
+// Vitest deletes every window key it copied, in strict mode. A test that
+// defines `matchMedia` without `configurable: true` leaves a property that
+// delete cannot remove, and the worker exits after the tests have passed.
+installDeletableMatchMediaDefines();
+
 if (typeof document !== 'undefined') {
   const { configure } = await import('@testing-library/dom');
   configure({ asyncUtilTimeout: 10_000 });
@@ -97,10 +102,110 @@ if (typeof document !== 'undefined') {
 function installJsdom31TestDefaults(): void {
   installDarkColorSchemeDefault();
   installBestEffortPointerCapture();
+  installFakeTimerFrameBridge();
+}
+
+function jsdomWindow(): Window | undefined {
+  const holder = globalThis as { jsdom?: { window?: Window } };
+  return holder.jsdom?.window;
+}
+
+/**
+ * jsdom 31 drives animation frames from one `setTimeout`. `vi.useFakeTimers`
+ * replaces that timer, and restoring real timers drops it while the scheduler
+ * still believes a frame is queued, so later frames never run. Tests also fake
+ * `setTimeout` and then await a real frame. Drive frames from the timers
+ * captured here, which fake timers do not replace.
+ */
+function installFakeTimerFrameBridge(): void {
+  const win = jsdomWindow() as
+    | (Window & {
+        _document?: {
+          _getInclusiveDescendantDocuments?: () => RenderingDocument[];
+        };
+        _renderingScheduler?: unknown;
+      })
+    | undefined;
+  const root = win?._document;
+  if (!win || !root) return;
+
+  const nativeSetTimeout = globalThis.setTimeout;
+  const nativeClearTimeout = globalThis.clearTimeout;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pendingFrame = false;
+  let stylePending = false;
+
+  const documents = (): RenderingDocument[] =>
+    root._getInclusiveDescendantDocuments?.() ?? [root as RenderingDocument];
+
+  const update = () => {
+    timer = null;
+    const now = performance.now();
+    const docs = documents();
+    if (stylePending) {
+      stylePending = false;
+      for (const doc of docs) doc._runResizeSteps?.();
+      for (const doc of docs) doc._evaluateMediaQueriesAndReportChanges?.();
+    }
+    if (pendingFrame) {
+      pendingFrame = false;
+      for (const doc of docs) doc._defaultView?._finishRenderingUpdate?.(now);
+    }
+  };
+
+  const schedule = () => {
+    if (timer === null) timer = nativeSetTimeout(update, 1000 / 60);
+  };
+
+  win._renderingScheduler = {
+    requestFrame() {
+      pendingFrame = true;
+      schedule();
+    },
+    cancelFrame() {
+      pendingFrame = false;
+      if (!stylePending && timer !== null) {
+        nativeClearTimeout(timer);
+        timer = null;
+      }
+    },
+    requestStyleUpdate() {
+      stylePending = true;
+      schedule();
+    },
+  };
+}
+
+type RenderingDocument = {
+  _defaultView?: { _finishRenderingUpdate?: (now: number) => void };
+  _runResizeSteps?: () => void;
+  _evaluateMediaQueriesAndReportChanges?: () => void;
+};
+
+/**
+ * Vitest's jsdom environment copies `matchMedia` onto the worker global and
+ * deletes that copy during teardown. Tests replace it with
+ * `Object.defineProperty`, whose descriptor defaults to non-configurable, and
+ * the teardown `delete` then throws. Keep every later definition deletable.
+ */
+function installDeletableMatchMediaDefines(): void {
+  const nativeDefine = Object.defineProperty;
+  Object.defineProperty = (target, property, descriptor) => {
+    if (
+      property === 'matchMedia' &&
+      descriptor &&
+      typeof descriptor === 'object' &&
+      descriptor.configurable !== true
+    ) {
+      descriptor = { ...descriptor, configurable: true };
+    }
+    return nativeDefine(target, property, descriptor);
+  };
 }
 
 function installDarkColorSchemeDefault(): void {
-  const native = window.matchMedia;
+  const owner = jsdomWindow() ?? window;
+  const native = owner.matchMedia;
   if (typeof native !== 'function' || patchedMatchMedia.has(native)) return;
 
   function matchMedia(this: Window, query: string): MediaQueryList {
@@ -123,16 +228,23 @@ function installDarkColorSchemeDefault(): void {
     ) {
       return staticMediaQueryList('not all', false);
     }
-    return native.call(this, query);
+    // `this` is Vitest's worker global, not the jsdom Window. jsdom rejects
+    // the call unless it receives its own window.
+    return native.call(jsdomWindow() ?? this, query);
   }
 
   patchedMatchMedia.add(matchMedia);
   Reflect.deleteProperty(window, 'matchMedia');
-  Object.defineProperty(Object.getPrototypeOf(window), 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: matchMedia,
-  });
+  const prototype = Object.getPrototypeOf(window);
+  Object.defineProperty(
+    prototype && prototype !== Object.prototype ? prototype : window,
+    'matchMedia',
+    {
+      configurable: true,
+      writable: true,
+      value: matchMedia,
+    },
+  );
 }
 
 function staticMediaQueryList(media: string, matches: boolean): MediaQueryList {
