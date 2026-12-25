@@ -596,7 +596,6 @@ import {
 import { PromptSuggestions } from '../../services/orchestration/prompt-suggestions.js';
 import { disposeAllPluginPublicServerModules } from '../../services/plugins/plugin-public-server.js';
 import type { TaskBrowserRecording } from '../../services/projects/task-browser-recording.js';
-import { closeSearchReader } from '../../services/search/owned-search-read-worker.js';
 import {
   createRuntimeSearch,
   type RuntimeSearch,
@@ -7935,9 +7934,11 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    // Ends beside the steps below, which don't use it.
-    const taskSearchClosed =
-      this.runtimeSearch && closeSearchReader(this.runtimeSearch);
+    if (this.runtimeSearch) {
+      const retirement = await this.runtimeSearch.close();
+      if (retirement.state !== 'closed')
+        failures.push(new Error('Task search reader shutdown pending'));
+    }
     try {
       await this.browserService?.shutdown();
       this.browserService = undefined;
@@ -8138,8 +8139,6 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    if (taskSearchClosed && (await taskSearchClosed).state !== 'closed')
-      failures.push(new Error('Task search reader shutdown pending'));
     // LAST, and only here (station#1815). Everything above is teardown the
     // adoption window cannot affect and which must happen whether or not the
     // window settles — `station stop` SIGKILLs 5 s after SIGTERM, and while

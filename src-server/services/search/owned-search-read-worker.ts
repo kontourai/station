@@ -49,28 +49,6 @@ export interface OwnedSearchReadWorker {
   close(): Promise<{ state: 'closed' | 'winding-down' | 'incomplete' }>;
 }
 
-/** How long a shutdown goes on asking whether a reader has ended. */
-const SEARCH_READER_SHUTDOWN_BUDGET_MS = 2_000;
-
-/**
- * Closes a reader for good. One `close()` answers within 100 ms, and ending a
- * thread takes longer than that on a busy computer, so a shutdown that asked
- * once reported a failure for a reader that ended a moment later. Asking again
- * joins the same cleanup; only a reader still there at the end is a failure.
- */
-export async function closeSearchReader(
-  reader: Pick<OwnedSearchReadWorker, 'close'>,
-  budgetMs = SEARCH_READER_SHUTDOWN_BUDGET_MS,
-): Promise<Awaited<ReturnType<OwnedSearchReadWorker['close']>>> {
-  const deadline = performance.now() + budgetMs;
-  for (;;) {
-    const result = await reader.close();
-    if (result.state === 'closed' || performance.now() >= deadline)
-      return result;
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-}
-
 /** Implementation-only fault seams. Not a runtime/plugin module selection API. */
 export interface OwnedSearchReadWorkerTestOptions {
   workerSourceUrl?: URL;
