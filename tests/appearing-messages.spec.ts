@@ -29,24 +29,30 @@ async function refuseWrites(page: Page) {
   );
 }
 
-/** Late reads move a page too; they are not what these cases are about. */
+/**
+ * Late reads move a page too; they are not what these cases are about. One that
+ * was refused is tried again seconds later, so the page has to stay still for
+ * longer than that, with no placeholder left on it.
+ */
 async function settled(page: Page) {
   await page.waitForLoadState('load');
   let last = -1;
+  let still = 0;
   await expect
     .poll(
       async () => {
-        const height = await page.evaluate(() =>
+        const [height, loading] = await page.evaluate(() => [
           [...document.querySelectorAll('body *')].reduce(
             (sum, element) => sum + element.getBoundingClientRect().top,
             0,
           ),
-        );
-        const same = Math.abs(height - last) < 1;
+          document.querySelectorAll('.skeleton-block, .skeleton-list').length,
+        ]);
+        still = !loading && Math.abs(height - last) < 1 ? still + 1 : 0;
         last = height;
-        return same;
+        return still >= 5;
       },
-      { intervals: [700], timeout: 20_000 },
+      { intervals: [700], timeout: 30_000 },
     )
     .toBe(true);
 }
