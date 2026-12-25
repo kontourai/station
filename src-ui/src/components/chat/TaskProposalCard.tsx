@@ -188,7 +188,8 @@ export function TaskProposalCard({
         </p>
         <Button
           ref={next}
-          variant="ghost"
+          variant="secondary"
+          size="sm"
           onClick={() => navigate(`/tasks/${encodeURIComponent(taskId)}`)}
         >
           Open Task
