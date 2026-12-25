@@ -11906,11 +11906,11 @@ fn request_native_cover(
 #[cfg(target_os = "macos")]
 const NATIVE_STARTUP_COVER_WAITING_TEXT: &str = "Starting Station";
 #[cfg(target_os = "macos")]
-const NATIVE_STARTUP_COVER_OVERDUE_TEXT: &str = "Station is taking longer than usual to start.";
+const NATIVE_STARTUP_COVER_OVERDUE_TEXT: &str = "Station is still starting";
 /// Overdue detail: no action is required, and the usual cause.
 #[cfg(target_os = "macos")]
 const NATIVE_STARTUP_COVER_OVERDUE_DETAIL: &str =
-    "It opens on its own when ready. A one-time upgrade after an update can take a few minutes.";
+    "This can take a while on a slow computer or after an update. It opens by itself when it's ready.";
 
 /// An sRGB colour with alpha, each component 0-1.
 #[cfg(target_os = "macos")]
@@ -13742,8 +13742,8 @@ impl StartupRecoveryHost for AppStartupRecoveryHost<'_> {
         let app = self.app.clone();
         self.app
             .dialog()
-            .message("Station will open automatically when it is ready. Restart tries the start again; Quit closes Station.")
-            .title("Station is taking longer than usual to start")
+            .message("This can take a while on a slow computer or after an update. It opens by itself when it's ready. Restart begins the start again; Quit closes Station.")
+            .title("Station is still starting")
             .kind(MessageDialogKind::Warning)
             .buttons(MessageDialogButtons::YesNoCancelCustom(
                 SLOW_START_DIALOG_RESTART.into(),

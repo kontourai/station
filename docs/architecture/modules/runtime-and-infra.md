@@ -92,8 +92,8 @@ the in-app recovery UI, so it releases the loader at once for a terminal
 sidecar, or after that budget for a progressing one, and then stops polling.
 Because the mount commit sits outside `PlatformBootstrap`, identity commit plus
 renderer mount can reveal the window while the bootstrap is still authorizing. On macOS the cover switches
-in place to a "taking longer than usual" message, a line naming the usual cause
-(a one-time upgrade after an update), **Restart** (the default button) and
+in place to a "still starting" message, a line naming the usual causes (a slow
+computer, or an update), **Restart** (the default button) and
 **Quit**; a background (tray-only) launch defers it until
 activation. Hosts without a cover (Windows, Linux, a macOS cover dispatcher
 that did not start, or an overdue cover task that failed) show a native dialog
