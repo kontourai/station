@@ -339,6 +339,11 @@ describe('Station connection registry', () => {
     expect(lease.connection.capabilities.liveEvents.state).toBe('allowed');
     expect(lease.connection.capabilities.folderSelect.state).toBe('denied');
     expect(lease.connection.capabilities.fullAccess.state).toBe('denied');
+    expect(lease.connection.capabilities.checkpointRead.state).toBe('allowed');
+    expect(lease.connection.capabilities.checkpointRestore).toEqual({
+      state: 'denied',
+      reason: 'direct-connection-required',
+    });
     const binding = lease.connection.binding;
     lineage = 'receiver-principal-two';
     const recovered = await resolveStationConnection({

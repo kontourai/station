@@ -1,0 +1,53 @@
+{
+  "revision": "074d08af96451e303bd3ec378762174a91b6eb37",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/attachment-blob-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/services/orchestration/attachment-blob-store.ts"]},
+
+    {"path":"docs/decisions/project-room-realtime.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-server/routes/projects/project-room-routes.test.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only how a refused file is reported changed: its code now survives the dispatch, for a full disk, a set limit and one chat's limit. Searched the citing pages for claims about it; config.md and session-api.md already say so.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]}
+  ]
+}

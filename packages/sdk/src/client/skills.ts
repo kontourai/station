@@ -209,7 +209,10 @@ export interface LocalSkillInput {
 }
 
 /** A partial rewrite of a local skill (`localSkillUpdateSchema`). */
-export type LocalSkillUpdate = Partial<Omit<LocalSkillInput, 'name'>>;
+export type LocalSkillUpdate = Partial<Omit<LocalSkillInput, 'name'>> & {
+  /** The detail read's `revision`; a save over a newer version is refused. */
+  expectedRevision?: string;
+};
 
 /**
  * `POST /api/skills/local` — write a new local skill. Returns the whole

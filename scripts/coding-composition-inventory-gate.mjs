@@ -173,6 +173,12 @@ const expectedDependencies = new Map(
     'src-ui/src/lib/device-settings-store.ts': 'persistence',
     'src-ui/src/components/coding-layout/BranchToolbar.css': 'presentation',
     'src-ui/src/components/coding-layout/BranchToolbar.tsx': 'git-review',
+    // What a commit will record, its choices for the visit, and its answer.
+    'src-ui/src/components/coding-layout/CommitChooser.css': 'presentation',
+    'src-ui/src/components/coding-layout/CommitChooser.tsx': 'git-review',
+    'src-ui/src/components/coding-layout/CommitResultNotice.tsx':
+      'presentation',
+    'src-ui/src/components/coding-layout/commit-choices.ts': 'git-review',
     // The Diff pane's body: the git rows, then ONE view at full width (the
     // working tree's changes or the pull requests). `aggregate-host`, like
     // the workbench: it composes the pane's surfaces and owns none of them.
