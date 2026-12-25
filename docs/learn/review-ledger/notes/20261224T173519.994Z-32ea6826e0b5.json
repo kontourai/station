@@ -1,0 +1,7 @@
+{
+  "revision": "d63d32f5778cd93dc6f7aea4cba0c15dc4b473fb",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Read the section on runs that save to a file: the page of a stopped automation offers Use its own chat, and Edit is in its menu, as ToolNotAllowedNotice and its test have it. The rest of the page doesn't describe that notice.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx"]}
+  ]
+}

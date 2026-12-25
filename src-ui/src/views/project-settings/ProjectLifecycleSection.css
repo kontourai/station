@@ -4,22 +4,6 @@
   font-size: var(--k-text-sm);
 }
 
-.project-lifecycle__counts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--k-space-1) var(--k-space-3);
-  margin: var(--k-space-2) 0 0;
-  font-size: var(--k-text-sm);
-}
-
-.project-lifecycle__counts dt {
-  font-weight: var(--weight-semibold);
-}
-
-.project-lifecycle__counts dd {
-  margin: 0;
-}
-
 .project-paused-banner {
   display: flex;
   flex-wrap: wrap;
@@ -36,4 +20,57 @@
   flex: 1 1 16rem;
   margin: 0;
   font-size: var(--k-text-sm);
+}
+
+/* What Delete takes and what stays, side by side where there is room. */
+.project-deletion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--k-space-5);
+  margin-top: var(--k-space-4);
+}
+
+.project-deletion__side {
+  display: grid;
+  align-content: start;
+  gap: var(--k-space-5);
+}
+
+.project-deletion__title {
+  margin: 0 0 var(--k-space-2);
+  font-size: var(--k-text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.project-deletion__lines {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every number ends at one edge, and every name starts at the next. */
+.project-deletion__line {
+  display: grid;
+  grid-template-columns: minmax(4ch, max-content) minmax(0, 1fr);
+  column-gap: var(--k-space-2);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.project-deletion__count {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-deletion__note {
+  display: block;
+  color: var(--k-text-muted);
+}
+
+.project-lifecycle__accept {
+  margin-top: var(--k-space-4);
 }

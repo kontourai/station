@@ -95,7 +95,7 @@ export function ShellBootBoundary({
     renderRecovery || (safeMode && shellNeedsCleanRecoveryDocument());
   const admitBundles =
     !safeMode &&
-    (previouslyAdmitted || (defaults.isSuccess && recovery.isSuccess));
+    (previouslyAdmitted || (defaults.isSuccess && Boolean(recovery.data)));
 
   useLayoutEffect(() => {
     admittedConnection = admitBundles ? connection : undefined;
@@ -116,11 +116,10 @@ export function ShellBootBoundary({
       </Suspense>
     );
 
-  const recoveryFailed = !previouslyAdmitted && recovery.isError;
+  const unanswered = !previouslyAdmitted && recovery.unanswered;
   const checkingRecovery = Boolean(scope) && recovery.isPending;
   const waitingForShell = defaults.isPending || checkingRecovery;
-  const canOpenApp =
-    previouslyAdmitted || (!recoveryFailed && !waitingForShell);
+  const canOpenApp = previouslyAdmitted || !waitingForShell;
   const showApp = canOpenApp || openedConnection === connection;
 
   if (canOpenApp && openedConnection !== connection)
@@ -129,11 +128,11 @@ export function ShellBootBoundary({
   // Loading Home and Chat, and at launch the recovery check too, are steps of
   // opening Station like those before them: the launch splash keeps covering
   // them, and offers a way out after the same delay. The recovery screen,
-  // with its way out at once, is for a failed check and for switching
-  // Stations, when no splash covers the wait.
+  // with its way out at once, is for a check that goes on unanswered and for
+  // switching Stations, when no splash covers the wait.
   if (
     !showApp &&
-    !recoveryFailed &&
+    !unanswered &&
     (!checkingRecovery || initialStartupIsActive())
   )
     return (
@@ -149,22 +148,22 @@ export function ShellBootBoundary({
       <StationConnectingScreen
         key={connection}
         recovery={
-          recoveryFailed
-            ? 'Unable to check Station recovery'
-            : 'Checking Station recovery…'
+          unanswered
+            ? "This Station can't open yet. It keeps trying."
+            : 'Loading Station…'
         }
-        onRetry={recoveryFailed ? () => void recovery.refetch() : undefined}
+        onRetry={unanswered ? () => void recovery.askNow() : undefined}
       />
     );
 
   return (
     <>
-      {recoveryFailed && (
+      {unanswered && (
         <ErrorState
           variant="compact"
-          title="Unable to check Station recovery"
+          title="Plugins aren't loaded yet. Station keeps trying."
           action={
-            <Button onClick={() => void recovery.refetch()}>Retry</Button>
+            <Button onClick={() => void recovery.askNow()}>Try now</Button>
           }
         />
       )}

@@ -817,7 +817,7 @@ test.describe('Schedule Page', () => {
       name: 'New automation',
     });
     await expect(
-      duplicateDialog.locator('.agent-picker__trigger'),
+      duplicateDialog.locator('.searchable-choice__trigger'),
     ).toContainText('Codex');
     await expect(duplicateDialog.getByLabel('Name')).toHaveValue(
       'daily-report copy',

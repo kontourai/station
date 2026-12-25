@@ -1,0 +1,7 @@
+{
+  "revision": "848bf6b5ea13ddfb21a1e2e5b7d24ea26cce11f3",
+
+  "notes": [
+    {"path":"docs/strategy/constitution.md","note":"Merged the owner's vision into mission, founding bet, product boundaries and target users; beliefs and non-negotiables are word for word unchanged. Read the guides and code behind the list of what exists today. Goals stay goals: the page says which parts do not exist yet.","inputs":["docs/strategy/constitution.md"]}
+  ]
+}

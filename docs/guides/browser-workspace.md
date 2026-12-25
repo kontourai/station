@@ -31,6 +31,10 @@ Limits, refusal codes, network rules and evidence live in the
 4. **New tab** opens another session. Closing a tab asks before ending
    its session. **Reopen tab** starts a new session at the last address.
 
+Every tab that somebody watches or an agent works in stays live, also when they
+are open on different devices. A tab nobody uses pauses after a minute, like a
+background tab in any browser, and continues when you come back.
+
 Links that open a new window appear as new tabs. A phone-sized viewport
 (**⋯ → View for everyone watching → Viewport**) only resizes the page. To test a real app on a
 simulator, use the [Device pane](mobile-device-workspace.md).
@@ -216,6 +220,9 @@ can reach local and private addresses. A Project admin's profile can reach
 public sites and the local servers the operator shared with the Project.
 Station's own ports are always blocked. See
 [Profiles and network reach](../reference/browser-and-devices.md#profiles-and-network-reach).
+
+Closing a Browser keeps its cookies and logins for the next one. Deleting the
+Project closes its browsers and deletes every profile in it.
 
 ## Page dialogs
 

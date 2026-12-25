@@ -1,0 +1,95 @@
+.searchable-choice__trigger {
+  width: 100%;
+  text-align: start;
+}
+.searchable-choice__trigger > .choice-menu__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Layer and anchoring belong to `ResponsiveDialogSurface` and the shared
+   `.composer-popover-*` shell; a z-index here is trapped inside the overlay's
+   stacking context and could never lift the panel above its dialog. */
+.searchable-choice__list {
+  --composer-popover-width: 440px;
+  display: flex;
+  flex-direction: column;
+}
+/* The trigger, the list and a click outside already say where this is and
+   how to leave on desktop; the phone sheet keeps its title and close. */
+.composer-popover-overlay:not([data-sheet])
+  > .searchable-choice__list
+  > .responsive-dialog-header {
+  display: none;
+}
+.searchable-choice__filter-wrap {
+  padding: var(--k-space-1) var(--k-space-2);
+  border-bottom: 1px solid var(--k-line);
+}
+.searchable-choice__filter {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--touch-target-min, 0px);
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-size: var(--st-body);
+}
+/* The list scrolls by itself, so the filter stays above it. */
+.searchable-choice__options {
+  min-height: 0;
+  overflow-y: auto;
+}
+.searchable-choice__option {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  width: 100%;
+  min-height: var(--touch-target-min, 0px);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.searchable-choice__option--selected {
+  background: var(--st-selected);
+}
+.searchable-choice__option:hover:not(.searchable-choice__option--selected) {
+  background: var(--st-hover);
+}
+/* A row that cannot be chosen now stays, with what to fix as its detail. */
+.searchable-choice__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.searchable-choice__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.searchable-choice__label {
+  overflow-wrap: anywhere;
+  color: var(--k-text);
+  font-size: var(--st-prose);
+  font-weight: 500;
+}
+.searchable-choice__note {
+  margin-inline-start: var(--k-space-2);
+  font-weight: 400;
+}
+.searchable-choice__note,
+.searchable-choice__detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.searchable-choice__check {
+  color: var(--k-brand);
+  font-size: var(--st-body);
+}

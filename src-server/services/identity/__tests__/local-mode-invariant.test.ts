@@ -5,8 +5,8 @@
  * network: identity (tailnet / Kontour account / fleet) is an additive
  * enhancement layer, never a precondition for the local path. See
  * `docs/design/identity.md` ("Local-first is non-negotiable") and the
- * constitution (belief #5 "Local-first, user owns their data"; non-negotiable
- * #3 "No hardcoded vendor dependencies in core paths").
+ * constitution (rule 2 "Your data is yours"; rule 6 "Your choice of agent, with
+ * honest limits").
  *
  * This suite asserts against the REAL `INGRESS_IDENTITY_SOURCES` /
  * `identifyIngress` (imported, not a fixture) that:

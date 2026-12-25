@@ -3074,6 +3074,33 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
   );
 });
 
+test("the dock's draft says which Project its chip chose, also the one the dock is on", async () => {
+  deviceSettingsStore.set('chatDockProjectSlug', 'station');
+  const onProjectChosen = vi.fn();
+  render(
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+    >
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        startSurface
+        agents={state.agents as AgentData[]}
+        projects={state.projects as ProjectMetadata[]}
+        activeProjectSlug={null}
+        projectBindable
+        onProjectChosen={onProjectChosen}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </AuthorityPersistenceContext.Provider>,
+  );
+  const dock = screen.getByRole('region', { name: 'New chat' });
+  await pickProject(dock, 'station');
+  expect(onProjectChosen).toHaveBeenLastCalledWith('station');
+  await pickProject(dock, '__global__');
+  expect(onProjectChosen).toHaveBeenLastCalledWith(undefined);
+});
+
 test('the phone project sheet traps Tab and Escape returns to the project button', async () => {
   const { default: userEvent } = await import('@testing-library/user-event');
   const { MOBILE_MEDIA_QUERY } = await import('../hooks/useIsMobile');

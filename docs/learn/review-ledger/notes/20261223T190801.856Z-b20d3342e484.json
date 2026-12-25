@@ -1,0 +1,11 @@
+{
+  "revision": "23aaf1092ed1bfcf2ba06d20ab8a84f88735534f",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The SDK test now expects a refused commit to read the folder again. Added that to the invalidation paragraph and checked it against useGitCommitMutation in projectData.ts, which refreshes when the mutation settles.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference gained one sentence on what a refused commit refreshes. The pointer to it is unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference gained one sentence on what a refused commit refreshes. The row that sends integrators there is unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

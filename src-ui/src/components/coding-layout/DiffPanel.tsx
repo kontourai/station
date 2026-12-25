@@ -5,11 +5,13 @@ import type {
 import type { PullRequestReviewComment } from '@kontourai/station-contracts/pull-request-provider';
 import {
   type DiffComment,
+  useCodingChangesQuery,
   useCodingDiffQuery,
   useCreateDiffCommentMutation,
   useDeleteDiffCommentMutation,
   useDiffCommentsQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import {
   type DiffLineAnnotation,
@@ -71,7 +73,7 @@ type DiffCommentSide = DiffComment['side'];
  * the library's pair is hidden through its own stylesheet hook, which reaches
  * into the diff's shadow root where a page rule cannot.
  */
-const LIBRARY_FILE_COUNTS_HIDDEN =
+export const LIBRARY_FILE_COUNTS_HIDDEN =
   '[data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }';
 
 /** Metadata carried on each annotated diff line: its comments + composer flag. */
@@ -133,7 +135,7 @@ const sideLineKey = (side: DiffCommentSide, lineNumber: number) =>
  * theme name differs, and DiffPanel.test then finds no `var(--diff-*)` in the
  * rendered diff.
  */
-const DIFF_THEME = 'station-diff';
+export const DIFF_THEME = 'station-diff';
 registerCustomTheme(DIFF_THEME, () =>
   import('../../highlight/station-syntax-theme').then((module) =>
     module.createStationDiffTheme(),
@@ -153,7 +155,7 @@ function readStationTheme(): StationTheme {
  * Tracks Station's current theme. ThemeToggle writes `data-theme` on the
  * document element, so we mirror that and re-read whenever it changes.
  */
-function useStationTheme(): StationTheme {
+export function useStationTheme(): StationTheme {
   const [theme, setTheme] = useState<StationTheme>(readStationTheme);
 
   useEffect(() => {
@@ -174,15 +176,12 @@ function useStationTheme(): StationTheme {
 
 /**
  * Stable identity for a parsed file diff, matching what CodeView needs for
- * its `CodeViewDiffItem.id`. Shared by the items list, the per-file counts
+ * its `CodeViewDiffItem.id`: the file, not its place alone. Shared by the items list, the per-file counts
  * map, and collapse-state lookups so all three agree on the same key for the
  * same file.
  */
 function diffItemId(fileDiff: FileDiffMetadata, index: number): string {
-  return (
-    fileDiff.cacheKey ??
-    `${fileDiff.prevName ?? 'none'}:${fileDiff.name}:${index}`
-  );
+  return `${fileDiff.prevName ?? 'none'}:${fileDiff.name}:${index}`;
 }
 
 interface DiffChangeCounts {
@@ -309,12 +308,28 @@ export function DiffPanel({
     error: queryError,
     refetch,
   } = useCodingDiffQuery({ projectSlug, workingDir }, apiBase);
+  // The same read as the patch above, so the two describe one moment.
+  const { data: changes } = useCodingChangesQuery(
+    { projectSlug, workingDir },
+    apiBase,
+  );
+  // Reading again would meet the same limit, so this offers no Retry.
+  const undrawable =
+    queryError instanceof StationHttpError &&
+    queryError.code === 'patch-unavailable';
   return (
     <ObservedDiffPanel
       diff={diff}
       loading={loading}
-      error={queryError ? describeStationFailure(queryError).body : null}
-      onRetry={() => void refetch()}
+      error={
+        undrawable
+          ? 'There is too much here to draw in one place, or a file Station cannot read. Open a file from Files to see its own changes.'
+          : queryError
+            ? describeStationFailure(queryError).body
+            : null
+      }
+      onRetry={undrawable ? undefined : () => void refetch()}
+      undrawn={changes?.undrawn}
       worktree
       observationKey={workingDir}
       projectSlug={projectSlug}
@@ -327,6 +342,7 @@ export function ObservedDiffPanel({
   diff,
   loading = false,
   error = null,
+  undrawn = [],
   onRetry,
   observationKey,
   worktree = false,
@@ -337,6 +353,8 @@ export function ObservedDiffPanel({
   diff: string;
   loading?: boolean;
   error?: string | null;
+  /** New files the patch leaves out; named under it, never silently. */
+  undrawn?: readonly string[];
   /** Re-read after an error; the error line offers it when given. */
   onRetry?: () => void;
   observationKey: string;
@@ -1040,7 +1058,12 @@ export function ObservedDiffPanel({
           </p>
         )}
         {hasDiff && codeView}
-        {!loading && !error && !hasDiff && (
+        {!loading && !error && undrawn.length > 0 && (
+          <p className="diff-panel__note">
+            {`New but not shown here (it may hold a secret, be a link, or be too large): ${undrawn.slice(0, 5).join(', ')}${undrawn.length > 5 ? ` and ${undrawn.length - 5} more` : ''}`}
+          </p>
+        )}
+        {!loading && !error && !hasDiff && undrawn.length === 0 && (
           <p className="diff-panel__note">
             {hasPatchText ? 'Unable to parse diff.' : 'No changes'}
           </p>

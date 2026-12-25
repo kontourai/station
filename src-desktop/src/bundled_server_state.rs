@@ -99,6 +99,10 @@ pub enum ServerOwnership {
 /// A home-schema failure is deterministic, so retrying cannot repair it.
 pub const HOME_RESET_MARKER: &str = "STATION_HOME_RESET_REQUIRED";
 
+/// A failed update's earlier data was not put back; the server refuses the
+/// home until a person chooses which data to use. Retrying cannot.
+pub const HOME_UPDATE_MARKER: &str = "STATION_HOME_UPDATE_UNFINISHED";
+
 /// The server refuses to start under a managed policy it cannot enforce
 /// (`MANAGED_POLICY_INVALID_MARKER` in the contracts package). Only an
 /// administrator can change the policy, so retrying cannot repair it either.
@@ -121,6 +125,14 @@ pub fn fail_closed_message(detail: Option<&str>) -> Option<String> {
             "Your organization's managed policy for Station cannot be used, \
              so Station will not start. Restarting cannot fix this: ask your \
              administrator to fix or remove the policy named in the error log."
+                .to_string(),
+        );
+    }
+    if detail.contains(HOME_UPDATE_MARKER) {
+        return Some(
+            "An update didn't finish, and your earlier data wasn't put back. \
+             Station is staying closed so nothing gets overwritten. Quit and \
+             open Station again to choose which data to use."
                 .to_string(),
         );
     }
@@ -368,6 +380,23 @@ mod tests {
         assert_eq!(next.attempt, 1);
         assert_eq!(effect, vec![SupervisorEffect::None]);
         assert!(next.fail_closed);
+    }
+
+    #[test]
+    fn unfinished_update_fails_without_retrying_and_says_how_to_choose() {
+        let detail = "STATION_HOME_UPDATE_UNFINISHED: The update to Station 1.1.0 didn't finish";
+        let (next, effect) = transition(
+            &at(ServerPhase::Starting, 0),
+            &SupervisorInput::Exited {
+                code: Some(78),
+                detail: Some(detail.into()),
+            },
+        );
+        assert_eq!(next.phase, ServerPhase::Failed);
+        assert_eq!(effect, vec![SupervisorEffect::None]);
+        assert!(next.fail_closed);
+        assert!(!next.message.contains(HOME_UPDATE_MARKER));
+        assert!(next.message.contains("choose which data to use"));
     }
 
     #[test]

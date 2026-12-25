@@ -2,13 +2,13 @@ import {
   type DiscoveredRepo,
   useGitBranchesQuery,
   useGitCheckoutMutation,
-  useGitCommitMutation,
   useGitPushMutation,
   useReposQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -16,9 +16,7 @@ import {
   useState,
 } from 'react';
 import { useGitStatus } from '../../hooks/useGitStatus';
-import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { Button } from '../Button';
 import {
   ArrowDownGlyph,
   ArrowUpGlyph,
@@ -28,8 +26,17 @@ import {
 } from '../icons/Glyph';
 import { resolveActiveRepo } from './activeRepo';
 import './BranchToolbar.css';
+import { Button } from '../Button';
 import { SkeletonList } from '../state';
-import { AttachedNotice } from '../state/AttachedNotice';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
+import { CommitChooser, type CommitResult } from './CommitChooser';
+import { CommitResultNotice } from './CommitResultNotice';
+
+const commits = (count: number) =>
+  `${count} ${count === 1 ? 'commit' : 'commits'}`;
 
 /** `work/harbor-tides` is shown by its last part; that names the folder. */
 const folderNamed = (openIn: string) =>
@@ -50,7 +57,7 @@ const folderNamed = (openIn: string) =>
  * Two quiet rows. The first holds the pane's `leading` control (the Diff
  * pane's view switch), the repo switcher where there is a choice, the branch
  * chip and a Push icon that counts the commits ahead. The second is the
- * commit row — message and one primary Commit — and it is not rendered at all
+ * commit row — the files, a message and one primary Commit — and it is not rendered at all
  * once git has positively said the tree is clean: a pane with nothing to
  * commit shows nothing to commit with.
  */
@@ -113,7 +120,6 @@ export function BranchToolbar({
   const repoLocation = repoRoot ? { projectSlug, workingDir: repoRoot } : null;
   const branchesQuery = useGitBranchesQuery(repoLocation);
   const checkout = useGitCheckoutMutation(repoLocation);
-  const commit = useGitCommitMutation(repoLocation);
   const push = useGitPushMutation(repoLocation);
 
   const gitStatus = status.data?.isRepo ? status.data : null;
@@ -130,13 +136,13 @@ export function BranchToolbar({
   const isClean = statusResolved && !!gitStatus && dirtyCount === 0;
   const ahead = gitStatus?.ahead ?? 0;
   const behind = gitStatus?.behind ?? 0;
+  const unpushed = gitStatus?.unpushed ?? ahead;
   // #1536 G5: Push was live in a checkout with nowhere to push, so the only
   // way to learn there was no remote was to press it and read git's error.
   // `absent` is a positive observation; `unknown` (or an older server that
   // sends no field) is not, and must not take the action away.
   const noRemote = gitStatus?.remote === 'absent';
 
-  const [message, setMessage] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [newBranchMode, setNewBranchMode] = useState(false);
@@ -302,19 +308,6 @@ export function BranchToolbar({
   // A commit that empties the tree takes the commit row with it; focus goes
   // to the branch chip rather than falling to <body>.
   const focusChipWhenRowLeaves = useRef(false);
-  const onCommit = () => {
-    if (isClean || !message.trim()) return;
-    if (checkout.error) checkout.reset();
-    commit.mutate(
-      { message: message.trim() },
-      {
-        onSuccess: () => {
-          setMessage('');
-          focusChipWhenRowLeaves.current = true;
-        },
-      },
-    );
-  };
 
   /** Refused at the branch button, where the choice was made. */
   const heldElsewhere =
@@ -322,11 +315,7 @@ export function BranchToolbar({
     checkout.error.code === 'branch-open-elsewhere'
       ? checkout.error
       : null;
-  const error =
-    (heldElsewhere ? null : checkout.error) ||
-    commit.error ||
-    push.error ||
-    branchesQuery.error;
+  const error = (heldElsewhere ? null : checkout.error) || branchesQuery.error;
   /** The other folder this one already shares its branch with. */
   const sharedWith = branches.find(
     ({ name }) => name === currentBranch,
@@ -334,8 +323,6 @@ export function BranchToolbar({
 
   function errorMessage(error: Error) {
     if (error instanceof StationHttpError) {
-      if (error.status === 409 && error.code === 'unresolved-conflicts')
-        return 'Resolve and stage the conflicting files in Git, then commit again.';
       if (error === checkout.error && error.status === 400 && !error.code)
         return 'Check the current branch and local changes before switching branches again.';
     }
@@ -345,12 +332,22 @@ export function BranchToolbar({
   // The commit row exists while there may be something to commit. Only a
   // resolved, clean read takes it away; a loading or errored read keeps it,
   // because neither has earned the claim that there is nothing to do.
-  const showCommitRow = showCommit && !isClean;
+  const showCommitRow = showCommit && !isClean && repoLocation !== null;
+  // With nothing left to commit, the next step stands where the list was.
+  const showPushRow =
+    showCommit && isClean && unpushed > 0 && !noRemote && repoLocation !== null;
+  const row = showCommitRow ? 'commit' : showPushRow ? 'push' : 'none';
+  /** Kept here because a commit that empties the tree takes the row away. */
+  const [committed, setCommitted] = useState<
+    (CommitResult & { root: string }) | null
+  >(null);
+  const clearCommitted = useCallback(() => setCommitted(null), []);
   useEffect(() => {
-    if (showCommitRow || !focusChipWhenRowLeaves.current) return;
+    // Never onto Push itself: Enter commits, and a second one must not push.
+    if (row === 'commit' || !focusChipWhenRowLeaves.current) return;
     focusChipWhenRowLeaves.current = false;
     triggerRef.current?.focus();
-  }, [showCommitRow]);
+  }, [row]);
 
   // No repos discovered. Subtle, non-error inline toolbar note — a short
   // status phrase inside a horizontal toolbar row, not a list/card placeholder,
@@ -390,12 +387,41 @@ export function BranchToolbar({
     );
   }
 
+  /** Why a push was refused, at the button that asked for it. */
+  const notPushed: AttachedNoticeMessage | null = push.error && {
+    tone: 'warning',
+    text: 'Not pushed',
+    detail:
+      push.error instanceof StationHttpError && push.error.code
+        ? push.error.message.replace(/^Not pushed: /, '')
+        : behind > 0
+          ? `The remote is ${commits(behind)} ahead. Pull in a terminal, then push again.`
+          : errorMessage(push.error),
+    onDismiss: () => push.reset(),
+  };
+
   const hasActions = !!repoRoot;
   const pushName = noRemote
     ? 'Push unavailable — no remote configured'
-    : ahead > 0
-      ? `Push ${ahead} commit(s)`
+    : unpushed > 0
+      ? `Push ${commits(unpushed)}`
       : 'Push to remote';
+  const pushBranch = () => {
+    clearCommitted();
+    push.mutate(
+      { setUpstream: true },
+      {
+        onSuccess: () => {
+          // The row that asked for it leaves with the last commit.
+          focusChipWhenRowLeaves.current = true;
+          setCommitted({
+            title: unpushed > 0 ? `Pushed ${commits(unpushed)}` : 'Pushed',
+            root: repoRoot!,
+          });
+        },
+      },
+    );
+  };
 
   return (
     <div className="branch-toolbar" ref={rootRef}>
@@ -682,12 +708,12 @@ export function BranchToolbar({
                 : pushName
             }
             disabled={push.isPending || !hasActions || noRemote}
-            onClick={() => push.mutate({ setUpstream: true })}
+            onClick={pushBranch}
           >
             <ArrowUpGlyph />
-            {(ahead > 0 || behind > 0) && (
+            {(unpushed > 0 || behind > 0) && (
               <span className="branch-toolbar__sync" aria-hidden="true">
-                {ahead > 0 ? `${ahead}` : ''}
+                {unpushed > 0 ? `${unpushed}` : ''}
                 {behind > 0 ? `↓${behind}` : ''}
               </span>
             )}
@@ -697,54 +723,65 @@ export function BranchToolbar({
           place="over"
           className="branch-toolbar__refused"
           notice={
-            heldElsewhere && {
-              tone: 'warning',
-              text: currentBranch
-                ? `Still on ${currentBranch}`
-                : 'Not switched',
-              detail: heldElsewhere.message,
-              onDismiss: () => checkout.reset(),
-            }
+            heldElsewhere
+              ? {
+                  tone: 'warning',
+                  text: currentBranch
+                    ? `Still on ${currentBranch}`
+                    : 'Not switched',
+                  detail: heldElsewhere.message,
+                  onDismiss: () => checkout.reset(),
+                }
+              : showPushRow
+                ? null
+                : notPushed
           }
         />
       </div>
 
       {showCommitRow && (
-        <div className="branch-toolbar__commit">
-          <input
-            type="text"
-            className="branch-toolbar__commit-input"
-            aria-label="Commit message"
-            placeholder={
-              status.isLoading
-                ? 'Checking git status…'
-                : status.isError || !gitStatus
-                  ? 'Git status unavailable'
-                  : `Commit message (${dirtyCount})`
-            }
-            value={message}
-            disabled={commit.isPending || !hasActions}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
-                e.preventDefault();
-                onCommit();
-              }
-            }}
-          />
+        <CommitChooser
+          key={repoRoot}
+          location={repoLocation!}
+          disabled={!hasActions}
+          onStart={() => {
+            clearCommitted();
+            if (checkout.error) checkout.reset();
+          }}
+          onEdit={clearCommitted}
+          onChooseBranch={openMenu}
+          onCommitted={(result) => {
+            focusChipWhenRowLeaves.current = true;
+            setCommitted({ ...result, root: repoRoot! });
+          }}
+        />
+      )}
+
+      {showPushRow && (
+        <div className="branch-toolbar__unpushed">
+          <span>{`${commits(unpushed)} not pushed`}</span>
           <Button
             variant="primary"
             size="sm"
-            className="branch-toolbar__commit-btn"
-            aria-label="Commit changes"
-            disabled={!message.trim()}
-            pending={commit.isPending}
-            pendingLabel="Committing…"
-            onClick={onCommit}
+            pending={push.isPending}
+            pendingLabel="Pushing…"
+            onClick={pushBranch}
           >
-            Commit
+            Push
           </Button>
+          <AttachedNotice
+            place="over"
+            className="branch-toolbar__refused"
+            notice={notPushed}
+          />
         </div>
+      )}
+
+      {showCommit && (
+        <CommitResultNotice
+          result={committed?.root === repoRoot ? committed : null}
+          onClose={clearCommitted}
+        />
       )}
 
       {error && (

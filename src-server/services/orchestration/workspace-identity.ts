@@ -1,15 +1,26 @@
 import { realpath } from 'node:fs/promises';
 import { errorMessage } from '../../utils/error-message.js';
 import { execGit } from '../../utils/git-exec.js';
+import { findGitEntryOnPath } from '../projects/checkout-remote-reader.js';
+import { UNKNOWN_WORKSPACE_KEY } from './workspace-execution-barrier.js';
 
 const RESOLVE_TIMEOUT_MS = 5_000;
 
 export type WorkspaceIdentity =
   | { kind: 'git'; key: string; root: string }
   | { kind: 'directory'; key: string; root: string }
+  /** Git gave no answer, so which folder this shares is not known. */
+  | { kind: 'unknown'; key: typeof UNKNOWN_WORKSPACE_KEY; root: string }
   | { kind: 'remote' };
 
-/** Bounded canonical identity shared by turn admission and checkpoint restore. */
+/**
+ * Bounded canonical identity shared by turn admission and checkpoint restore.
+ *
+ * Only a restore needs to know which chats share a repository. So a missing,
+ * failing or slow git never holds a message back: the turn runs as `unknown`,
+ * and no restore starts beside it. Calling it a plain folder instead would let
+ * a restore run beside a turn in the same repository.
+ */
 export async function resolveWorkspaceIdentity(
   cwd: string,
   executionOwner: 'local' | 'remote' = 'local',
@@ -32,8 +43,15 @@ export async function resolveWorkspaceIdentity(
     };
   } catch (error) {
     const message = errorMessage(error);
-    if (/not a git repository/i.test(message))
+    // Without a `.git` above it, a folder is no repository, whatever git says.
+    // After a timeout nobody looks: the drive itself may hang, and this look
+    // would stop all of Station.
+    const timedOut = (error as { killed?: unknown }).killed === true;
+    if (
+      /not a git repository/i.test(message) ||
+      (!timedOut && !findGitEntryOnPath(root))
+    )
       return { kind: 'directory', key: `directory:${root}`, root };
-    throw new Error('workspace_identity_unavailable', { cause: error });
+    return { kind: 'unknown', key: UNKNOWN_WORKSPACE_KEY, root };
   }
 }

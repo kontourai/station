@@ -231,6 +231,11 @@
       "reason": "Existence/skip check before the canonicalize() call on the next line (the second of the two matching steps). No filesystem access itself."
     },
     {
+      "entry": "src-server/services/projects/project-creation-service.ts :: workingDirectory :: const { slug, workingDirectory } = record.request;",
+      "category": 1,
+      "reason": "ProjectCreationService.begin() only asks whether the request named a folder at all. A named folder is never made, read or removed by an attempt; only the default folder is, which defaultedProjectWorkingDirectory() returns already expanded."
+    },
+    {
       "entry": "src-server/services/projects/project-identity-service.ts :: workingDirectory :: ...(input.workingDirectory === undefined",
       "category": 1,
       "reason": "Presence check when capturing an attachment request; no filesystem access. The following DTO preserves the authored path spelling, and verifyDirectory expands before statSync or the checkout reader."
@@ -469,6 +474,21 @@
       "entry": "src-server/services/projects/worktree-provisioning-service.ts :: worktreeBaseDir :: policy.worktreeBaseDir,",
       "category": 2,
       "reason": "#4507 Task worktree adoption (registeredTaskWorktree) passes the policy value into resolveWorktreeBaseDir, which does resolve(expandTilde(...)), exactly as creation does."
+    },
+    {
+      "entry": "src-server/services/knowledge/knowledge-documents.ts :: storageDir :: const own = !deps.getNamespaceConfig(projectSlug, namespace)?.storageDir;",
+      "category": 1,
+      "reason": "Boolean only: whether the category lies in Station's own folder. Never touches a filesystem."
+    },
+    {
+      "entry": "src-server/services/projects/project-folder-guests.ts :: workingDirectory :: Boolean(project.workingDirectory) ||",
+      "category": 1,
+      "reason": "Boolean only: whether the Project has a checkout. Never touches a filesystem."
+    },
+    {
+      "entry": "src-server/services/projects/project-folder-guests.ts :: workingDirectory :: const { workingDirectory, knowledgeNamespaces } =",
+      "category": 2,
+      "reason": "Collected with the other chosen folders, and expanded with resolve(expandTilde(...)) where guestsInProjectFolder first looks at the filesystem."
     }
   ]
 }

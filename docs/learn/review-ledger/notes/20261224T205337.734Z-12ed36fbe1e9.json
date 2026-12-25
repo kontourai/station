@@ -1,0 +1,33 @@
+{
+  "revision": "3f912541d053a67e5222626464d71a9161b88d88",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Since the last note one option was added: the check whether a browser still has a deleted Project's profile open starts ps without a console window. Nothing the citing pages say about sessions, profiles or control depends on it.","inputs":["src-server/services/browser/browser-session-registry.ts"]}
+  ]
+}

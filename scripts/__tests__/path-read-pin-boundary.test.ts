@@ -109,6 +109,9 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // directory listing, to check which pull-request workflows no source event
   // triggers. Its ci-health.mjs import selects it for changes to that script.
   'scripts/__tests__/ci-health.test.ts',
+  // Walks src-server for every place that stores something of a Project (a
+  // repo scan in REPO_SCAN_SUITES); no single pin could stand for it.
+  'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
@@ -671,6 +674,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the saved Station store directory under its temporary STATION_HOME',
   'packages/cli/src/__tests__/service-launcher-link.test.ts':
     'lists the versions directory of the temporary install root its harness creates',
+  'scripts/__tests__/service-update-recovery.test.ts':
+    'lists the kept copies in the temporary home its launcher harness creates',
   'scripts/__tests__/service-launcher-e2e.test.ts':
     'lists the archive directory of the temporary install it builds, to read the signed archive size',
   'src-server/routes/projects/project-room-routes.test.ts':
@@ -748,6 +753,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'git ls-files inside the temporary project it creates',
   'src-server/runtime/conversation/__tests__/runtime-event-log.test.ts':
     WRAPS_FS,
+  'src-server/runtime/routes/__tests__/project-deletion-stops.test.ts':
+    'lists the Library folder of its own temporary home after a deletion',
+  'src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts':
+    'lists everything a deletion leaves in its own temporary home',
   // Snapshots the three coding checkouts created under trackTempDirs.
   'src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts':
     TEMP_VIA_FIXTURE,
@@ -789,6 +798,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     TEMP_VIA_FIXTURE,
   'src-server/services/infra/__tests__/server-log-store.test.ts':
     TEMP_VIA_FIXTURE,
+  'src-server/services/scheduling/__tests__/scheduler-ledger-forget.test.ts':
+    'looks for a deleted name in the files of its own temporary ledger',
+  'src-server/utils/erase-rows.test.ts':
+    'looks for erased text in the database files of its own temporary home',
   'src-server/utils/__tests__/git-exec.hardening.test.ts':
     'git ls-files inside the temporary repository its helper creates',
   'scripts/__tests__/version-pr-current.test.ts':

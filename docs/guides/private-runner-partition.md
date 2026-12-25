@@ -76,6 +76,11 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
 
+Short helper jobs, such as the status publishers and the jobs that decide what a
+pull request needs, name `ubuntu-24.04` as their GitHub image. At busy times
+GitHub hands out `ubuntu-22.04` more slowly, and a late status holds back a
+finished pull request. Jobs that build for shipping stay on Ubuntu 22.04.
+
 [`scripts/lib/ci-runners.mjs`](../../scripts/lib/ci-runners.mjs) lists the
 reviewed images. `npm run gate:workflows` refuses any other provider image, a
 Blacksmith action that is not pinned to its reviewed commit, and a job that
