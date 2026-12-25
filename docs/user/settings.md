@@ -380,7 +380,7 @@ always offered:
     and the messages in the Project's channels, also those other people wrote.
     With its settings go tool choices, agent teams, S3 connections, sign-ins made
     for this Project only, its Discord access and open invitations.
-  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
+  - Stays: Tasks with their files, recordings and history, chats, agents, registered knowledge libraries, the checkout,
     pushed branches and pull requests. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
     Their files, plan, screenshots and recordings stay stored, but the app
