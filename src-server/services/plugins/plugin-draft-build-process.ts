@@ -5,6 +5,7 @@ import type {
   PluginDraftBuildResult,
 } from '@kontourai/station-shared/build';
 import { spawnChildWorkload as spawn } from '@kontourai/station-shared/child-workload';
+import { onExitAfterLastOutput } from '../../utils/child-last-output.js';
 import { registerDetachedOwnedChild } from '../infra/process-utils.js';
 
 /**
@@ -141,11 +142,16 @@ export function buildPluginDraftInChildProcess(
         diagnostics: [{ text: 'The draft build process could not start.' }],
       }),
     );
-    child.once('exit', () =>
-      settle({
-        ok: false,
-        diagnostics: [{ text: 'The draft build process exited early.' }],
-      }),
+    // The build ends as soon as it has sent its result, so its end can be
+    // reported before the result has been read.
+    onExitAfterLastOutput(
+      child,
+      [(closed) => child.once('disconnect', closed)],
+      () =>
+        settle({
+          ok: false,
+          diagnostics: [{ text: 'The draft build process exited early.' }],
+        }),
     );
     child.send({ options: request });
   });

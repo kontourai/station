@@ -31,10 +31,15 @@ export class FakeMuseProcess extends EventEmitter {
     return true;
   }
 
-  /** Emit the child's exit exactly as the real per-turn process would. */
-  exit(code: number | null): void {
+  /**
+   * Emit the child's exit exactly as the real per-turn process would: its
+   * output closes after it, and `lastWords` are read only then.
+   */
+  exit(code: number | null, lastWords = ''): void {
     if (this.exitCode !== null) return;
     this.exitCode = code ?? 0;
     this.emit('exit', code);
+    this.stdout.end(lastWords);
+    this.stderr.end();
   }
 }

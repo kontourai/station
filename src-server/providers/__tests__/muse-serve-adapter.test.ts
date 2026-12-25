@@ -984,18 +984,40 @@ describe('#2452 muse serve: turn terminals', () => {
     expect(of(h.events, 'turn.completed')).toEqual([]);
   });
 
+  test('a message sent before the last output of an ended host is read goes to a new host', async () => {
+    const h = harness();
+    await stationTurnOpen(h);
+    const [ended] = h.hosts;
+    const before = ended.sent.length;
+    // Something it left behind holds its output open: only the limit ends it.
+    ended.exitCode = 3;
+    ended.emit('exit', 3);
+    h.adapter
+      .sendTurn({ threadId: THREAD, input: 'again' })
+      .catch(() => undefined);
+    await vi.waitFor(() => expect(h.hosts).toHaveLength(2));
+    expect(ended.sent).toHaveLength(before);
+    expect(of(h.events, 'runtime.error')).toEqual([
+      expect.objectContaining({
+        turnId: STATION_TURN,
+        code: MUSE_SERVE_HOST_EXITED_CODE,
+      }),
+    ]);
+  });
+
   test.each(['/workspace/probe/repo', '/workspace/elsewhere'])(
     'the next send after a host exit checks the resumed workspace %s',
     async (workspaceRoot) => {
       const h = harness();
       await stationTurnOpen(h);
-      h.hosts[0].stderr.write('boom\n');
-      h.hosts[0].exit(3);
+      // Why it ended is read only after the exit, and still told.
+      h.hosts[0].exit(3, 'boom\n');
       await settle();
       expect(of(h.events, 'runtime.error')).toEqual([
         expect.objectContaining({
           turnId: STATION_TURN,
           code: MUSE_SERVE_HOST_EXITED_CODE,
+          message: expect.stringContaining('Last output: boom'),
         }),
       ]);
       const sending = h.adapter.sendTurn({ threadId: THREAD, input: 'again' });

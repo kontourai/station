@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
+import { onExitAfterLastOutput } from '../../utils/child-last-output.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import { createNdjsonLineSplitter } from '../../utils/ndjson-lines.js';
@@ -139,6 +140,8 @@ export class MuseServeConnection {
   private readonly pending = new Map<number, PendingRequest>();
   private stderrTail = '';
   private closed = false;
+  /** Set from the server's end until `onClose` has been called. */
+  private ending: { promise: Promise<void>; done: () => void } | undefined;
   private closeReported = false;
 
   constructor(
@@ -158,7 +161,24 @@ export class MuseServeConnection {
         -MUSE_SERVE_STDERR_TAIL_MAX_CHARS,
       );
     });
-    process.on('exit', (code) => this.handleClose({ code }));
+    // The last output can be the end of an answer, or why the server ended. A
+    // server that ended takes nothing new meanwhile.
+    process.once('exit', () => {
+      if (this.closed) return;
+      let done = () => {};
+      const promise = new Promise<void>((resolve) => {
+        done = resolve;
+      });
+      this.ending = { promise, done };
+    });
+    onExitAfterLastOutput(
+      process,
+      [
+        (closed) => process.stdout.once('close', closed),
+        (closed) => process.stderr.once('close', closed),
+      ],
+      (code) => this.handleClose({ code }),
+    );
     process.on('error', (error) =>
       this.handleClose({ code: process.exitCode, error }),
     );
@@ -168,7 +188,12 @@ export class MuseServeConnection {
   }
 
   get isClosed(): boolean {
-    return this.closed;
+    return this.closed || this.ending !== undefined;
+  }
+
+  /** Set while the server has ended and its last output is still being read. */
+  get lastOutput(): Promise<void> | undefined {
+    return this.ending?.promise;
   }
 
   request<T = unknown>(
@@ -176,7 +201,7 @@ export class MuseServeConnection {
     params: Record<string, unknown>,
     options: { timeoutMs?: number } = {},
   ): Promise<T> {
-    if (this.closed) return Promise.reject(new MuseServeClosedError(method));
+    if (this.isClosed) return Promise.reject(new MuseServeClosedError(method));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       const entry: PendingRequest = {
@@ -217,7 +242,7 @@ export class MuseServeConnection {
   }
 
   private write(frame: Record<string, unknown>): boolean {
-    if (this.closed) return false;
+    if (this.isClosed) return false;
     try {
       this.process.stdin.write(`${JSON.stringify(frame)}\n`);
       return true;
@@ -239,13 +264,16 @@ export class MuseServeConnection {
     this.rejectPending();
     // Reported once: a spawn `error` is usually followed by an `exit`. An
     // owner-initiated `close()` still reports the eventual exit here.
-    if (this.closeReported) return;
-    this.closeReported = true;
-    this.handlers.onClose({
-      code: info.code,
-      stderrTail: this.stderrTail,
-      ...(info.error ? { error: info.error } : {}),
-    });
+    if (!this.closeReported) {
+      this.closeReported = true;
+      this.handlers.onClose({
+        code: info.code,
+        stderrTail: this.stderrTail,
+        ...(info.error ? { error: info.error } : {}),
+      });
+    }
+    this.ending?.done();
+    this.ending = undefined;
   }
 
   private handleLine(line: string): void {

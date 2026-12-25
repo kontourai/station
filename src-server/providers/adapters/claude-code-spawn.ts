@@ -20,6 +20,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { terminateProcessTree } from '../../services/infra/process-utils.js';
 import { WORKLOAD_SESSION_ENV } from '../../services/infra/workload-budget.js';
+import { onExitAfterLastOutput } from '../../utils/child-last-output.js';
 import {
   ClaudePermissionAsks,
   ClaudePermissionFrameTap,
@@ -28,8 +29,6 @@ import {
 
 /** Characters of stderr kept for an exit error (the SDK's own bound). */
 const STDERR_TAIL_LENGTH = 2048;
-/** How long an exit waits for stderr to close (the SDK's own grace). */
-const STDERR_DRAIN_GRACE_MS = 200;
 /** Delivered to `exit` listeners once stderr has drained. */
 const EXIT_AFTER_STDERR_DRAINED = 'station-exit-after-stderr-drained';
 
@@ -231,10 +230,7 @@ export function createClaudeEngineProcess(
 
     stderrTail = '';
     const decoder = new StringDecoder('utf8');
-    let stderrClosed = false;
-    let exited = false;
     let delivered = false;
-    let graceTimer: ReturnType<typeof setTimeout> | undefined;
     stderr.on('data', (chunk: Buffer) => {
       if (delivered) return;
       stderrTail += decoder.write(chunk);
@@ -242,24 +238,17 @@ export function createClaudeEngineProcess(
         stderrTail = tailOf(stderrTail);
     });
     stderr.on('error', () => undefined);
-    const deliverExit = () => {
-      if (delivered) return;
+    stderr.once('close', () => {
+      stderrTail += decoder.end();
+    });
+    // The SDK's own spawn waits for stderr in the same way, and as long.
+    const stderrEnd = (ended: () => void) => stderr.once('close', ended);
+    onExitAfterLastOutput(child, [stderrEnd], () => {
       delivered = true;
-      if (graceTimer) clearTimeout(graceTimer);
       child.emit(EXIT_AFTER_STDERR_DRAINED, child.exitCode, child.signalCode);
       const socket = stderr as { unref?: () => void };
       if (typeof socket.unref === 'function') socket.unref();
       else stderr.destroy();
-    };
-    stderr.once('close', () => {
-      stderrTail += decoder.end();
-      stderrClosed = true;
-      if (exited) deliverExit();
-    });
-    child.once('exit', () => {
-      exited = true;
-      if (stderrClosed) deliverExit();
-      else graceTimer = setTimeout(deliverExit, STDERR_DRAIN_GRACE_MS);
     });
 
     const eventName = (event: 'exit' | 'error') =>
