@@ -1568,11 +1568,9 @@ test('a reload during dispatch retains its exact uncertain operation before the 
     await screen.findByRole('button', { name: 'Restore saved draft' }),
   );
   expect(screen.getByRole('textbox').matches(':disabled')).toBe(true);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Check saved request status' }),
-  );
-  await screen.findByText(
-    'Couldn’t confirm whether this request ran. Check the run list before retrying.',
+  // Station looks by itself; nobody has to ask it to.
+  await waitFor(() =>
+    expect(mocks.refetch.mock.calls.length).toBeGreaterThan(2),
   );
   expect(mocks.agent).toHaveBeenCalledOnce();
   await act(async () => {
@@ -1586,53 +1584,49 @@ test('a reload during dispatch retains its exact uncertain operation before the 
   expect(mocks.agent.mock.calls[1][0]).toEqual(original);
 });
 
-test.each([
-  [
-    'starting',
-    'This request was saved but not confirmed as sent. Check its run before retrying.',
-  ],
-  [
-    'dispatched',
-    'This request was sent to the agent. Check its run before retrying.',
-  ],
-  [
-    'indeterminate',
-    'Couldn’t confirm whether this request ran. Check its run before retrying.',
-  ],
-  [
-    'refused',
-    'This request was refused, so it didn’t run. Send it again as a new request.',
-  ],
-] as const)(
-  'a recorded %s saved request is described in words, not its raw state',
-  async (state, notice) => {
-    mocks.agent.mockImplementationOnce(() => new Promise(() => {}));
-    const first = render(<TaskRoomComposer {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
-    fireEvent.click(
-      screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
-    );
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'Explore exactly this' },
+describe('a restored request without an answer is looked up by itself', () => {
+  async function restored() {
+    mocks.agent.mockRejectedValueOnce(new Error('answer lost'));
+    const input = await restoredRequest();
+    expect(screen.getByRole('textbox').matches(':disabled')).toBe(true);
+    return input;
+  }
+  const box = () => screen.getByRole('textbox') as HTMLTextAreaElement;
+
+  test('sent: the box is empty and ready', async () => {
+    recorded(await restored(), 'starting', 'dispatched');
+    await waitFor(() => expect(box().disabled).toBe(false), { timeout: 8_000 });
+    expect(box().value).toBe('');
+    expect(mocks.agent).toHaveBeenCalledOnce();
+  }, 15_000);
+
+  test('unclear: the box is ready and says so', async () => {
+    recorded(await restored(), 'indeterminate');
+    expect(
+      await screen.findByText(/isn’t clear whether the agent/, undefined, {
+        timeout: 8_000,
+      }),
+    ).toBeTruthy();
+    expect(box().disabled).toBe(false);
+  }, 15_000);
+
+  test('refused: text and files are back, and go out as a new request', async () => {
+    const first = await restored();
+    recorded(first, 'refused');
+    await waitFor(() => expect(box().disabled).toBe(false), { timeout: 8_000 });
+    expect(box().value).toBe('@researcher Check the crane times');
+    mocks.refetch.mockResolvedValue({
+      data: { records: [], context: mocks.brief },
+      isError: false,
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
-    await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
-    const original = mocks.agent.mock.calls[0][0];
-    first.unmount();
-    requestsCannotBeRead();
-    render(<TaskRoomComposer {...props} />);
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Restore saved draft' }),
-    );
-    mocks.refetch.mockResolvedValueOnce({
-      data: { records: [{ ...original, state }], context: mocks.brief },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Check saved request status' }),
-    );
-    expect(await screen.findByText(notice)).toBeTruthy();
-  },
-);
+    fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+    await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+    const second = mocks.agent.mock.calls[1][0];
+    expect(second.prompt).toBe(first.prompt);
+    expect(second.attachments).toEqual(first.attachments);
+    expect(second.operationId).not.toBe(first.operationId);
+  }, 15_000);
+});
 
 test.each(['api', 'authorization', 'task', 'incarnation', 'project'])(
   'a saved draft never crosses a changed %s owner',

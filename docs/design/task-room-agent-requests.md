@@ -555,7 +555,9 @@ uncertain intent. Discard says that a request already sent may still run: it
 removes the local copy and ends the sending, not work Station has. Cancel keeps
 the saved copy. While one box is still sending, a second open box for the same
 Task leaves the copy to it. Discard always frees its own box: a copy that
-another box saved instead stays and is offered.
+another box saved instead stays and is offered. A restored request, or one whose
+sending gave up, is looked up the same way while the box shows it, so nobody has
+to check its state by hand.
 
 Recovery partitions include the saved Station connection, API origin, current
 authorization generation, Project, Task ID and Task creation time, plus applicable

@@ -6,7 +6,6 @@ import type {
   TaskRoomFolderHolder,
   TaskRoomWorkInput,
   TaskRoomWorkOutcome,
-  TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
 import { useUpdateTaskStatusMutation } from '@kontourai/station-sdk';
 import {
@@ -24,6 +23,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -90,21 +90,6 @@ export interface TaskAgentIntent {
 }
 
 /** What a recorded saved request means for retrying it, in the user's words. */
-export function savedRequestStateNotice(
-  state: TaskRoomWorkRecord['state'],
-): string {
-  switch (state) {
-    case 'starting':
-      return 'This request was saved but not confirmed as sent. Check its run before retrying.';
-    case 'dispatched':
-      return 'This request was sent to the agent. Check its run before retrying.';
-    case 'indeterminate':
-      return 'Couldn’t confirm whether this request ran. Check its run before retrying.';
-    case 'refused':
-      return 'This request was refused, so it didn’t run. Send it again as a new request.';
-  }
-}
-
 type AgentRequestRefusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
 
 /** Refusals that surely left the agent untouched, so the text can go again. */
@@ -560,6 +545,27 @@ export function TaskRoomComposer({
     setDraftOwner(owner);
     setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
   };
+  /** A request that did not go out becomes text again, ready to be sent. */
+  const backToText = (
+    asked: TaskRoomWorkInput,
+    text: string,
+    agent: typeof recipient,
+    refused: boolean,
+  ) => {
+    // The agent is chosen only where the text does not name it.
+    const to = text && text !== asked.prompt ? undefined : agent;
+    setRecipient(to);
+    // Station has used up the number of a request it refused.
+    setNumber(
+      refused
+        ? undefined
+        : {
+            operationId: asked.operationId,
+            text,
+            ...(to ? { agentId: to.id } : {}),
+          },
+    );
+  };
   const { checking, personDecides } = useSavedRequest({
     saved,
     enabled: readable && !!recoveryOwner,
@@ -577,27 +583,41 @@ export function TaskRoomComposer({
         return;
       }
       const asked = saved.unconfirmed;
-      const text = saved.draft.trim();
-      const to =
-        asked && text && text !== asked.prompt ? undefined : saved.recipient;
       restore(saved);
-      setRecipient(to);
       if (asked)
-        // Station has used up the number of a request it refused.
-        setNumber(
-          end.refused
-            ? undefined
-            : {
-                operationId: asked.operationId,
-                text,
-                ...(to ? { agentId: to.id } : {}),
-              },
-        );
+        backToText(asked, saved.draft.trim(), saved.recipient, end.refused);
+      else setRecipient(saved.recipient);
       setKeptFiles(asked?.attachments ?? saved.attachments);
       setNotSent(
         end.refusal ??
           (saved.request?.going === 'files' ? PAGE_LEFT_FILES : PAGE_LEFT),
       );
+    },
+  });
+  // A request this box holds without an answer: Station looks by itself.
+  const held = useMemo(
+    () =>
+      unconfirmed && !sending && !connectionChanged
+        ? { owner: '', draft: '', includeBrief: false, unconfirmed }
+        : undefined,
+    [unconfirmed, sending, connectionChanged],
+  );
+  useSavedRequest({
+    saved: held,
+    enabled: readable && !!recoveryOwner && !recovery.saved,
+    readSaved: () => held,
+    readRequests: () => requests.refetch(),
+    onChanged: () => {},
+    onEnd: (end) => {
+      if (!held || !scope?.isCurrent()) return;
+      if (end.kind !== 'not-sent') {
+        if (discardRecovery() && end.kind === 'unclear') setNotSent(UNCLEAR);
+        return;
+      }
+      backToText(held.unconfirmed, draft.trim(), recipient, end.refused);
+      setUnconfirmed(undefined);
+      if (!attachments.files.length) setKeptFiles(held.unconfirmed.attachments);
+      setNotSent(end.refusal ?? NO_ANSWER);
     },
   });
   const { DiscardModal } = useUnsavedGuard(
@@ -1425,51 +1445,6 @@ export function TaskRoomComposer({
           The draft could not be saved or restored. Keep this tab open; request
           recovery is unavailable.
         </p>
-      )}
-      {unconfirmed && !sending && (
-        <Button
-          variant="secondary"
-          disabled={pending || connectionChanged || !scope?.isCurrent()}
-          onClick={async () => {
-            const capturedOwner = owner;
-            let result: Awaited<ReturnType<typeof requests.refetch>>;
-            try {
-              result = await requests.refetch();
-            } catch {
-              if (
-                mounted.current &&
-                currentOwner.current === capturedOwner &&
-                scope?.isCurrent()
-              )
-                setNotice(
-                  'Request status is unavailable. Its outcome remains unknown.',
-                );
-              return;
-            }
-            if (
-              !mounted.current ||
-              currentOwner.current !== capturedOwner ||
-              !scope?.isCurrent()
-            )
-              return;
-            const recorded =
-              !result.isError &&
-              result.data?.records.find(
-                (record) =>
-                  record.operationId === unconfirmed.operationId &&
-                  record.agentId === unconfirmed.agentId &&
-                  record.prompt === unconfirmed.prompt &&
-                  record.context?.digest === unconfirmed.context?.digest,
-              );
-            setNotice(
-              recorded
-                ? savedRequestStateNotice(recorded.state)
-                : 'Couldn’t confirm whether this request ran. Check the run list before retrying.',
-            );
-          }}
-        >
-          Check saved request status
-        </Button>
       )}
       <div className="task-room-send-notices">
         {(inDoubt ? noAnswerYet || stillStarting || !sending : noAnswerYet) && (
