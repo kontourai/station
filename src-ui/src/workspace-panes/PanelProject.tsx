@@ -30,7 +30,6 @@ export function ChoosePanelProject({ tool }: { tool: string }) {
   return (
     <div className="dock-slot__body">
       <Empty
-        variant="compact"
         label={`${tool} needs a Project`}
         description={
           chat

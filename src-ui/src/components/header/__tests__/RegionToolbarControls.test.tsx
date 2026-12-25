@@ -170,12 +170,10 @@ import {
   LayoutChatPlacementContext,
   subscribeCenterChatPageRequests,
 } from '../../../app-shell/chat-placement';
-import {
-  announcePanelBarHidden,
-  reportPanelWork,
-} from '../../../regions/panel-marks';
+import { reportPanelWork } from '../../../regions/panel-marks';
 import { REGION_SURFACE_REGISTRY } from '../../../regions/region-model';
 import { ArrowDownGlyph } from '../../icons/Glyph';
+import { announcePanelBarHidden } from '../PanelBarNotice';
 import { RegionToolbarControls } from '../RegionToolbarControls';
 
 /** The fine pointer's three region toggles (#2143), by region label. */

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import type { DockRegionId } from './region-model';
 
 /** What a panel says on its toolbar button while it is closed. */
@@ -42,15 +42,14 @@ export function usePanelWork(): ReadonlyMap<DockRegionId, PanelWork> {
   return useSyncExternalStore(subscribe, () => work);
 }
 
-/** Counts how often the closed bar was hidden from its own menu. */
-let barHidden = 0;
+let notice: ReactNode = null;
 
-/** Its toolbar button then says, once, where the panel opens now. */
-export function announcePanelBarHidden(): void {
-  barHidden += 1;
+/** What the panels' buttons have to say just now, drawn beside them. */
+export function setPanelNotice(next: ReactNode): void {
+  notice = next;
   changed();
 }
 
-export function usePanelBarHidden(): number {
-  return useSyncExternalStore(subscribe, () => barHidden);
+export function usePanelNotice(): ReactNode {
+  return useSyncExternalStore(subscribe, () => notice);
 }

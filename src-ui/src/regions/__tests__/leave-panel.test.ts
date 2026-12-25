@@ -21,8 +21,10 @@ function shell(page: string) {
     <section data-region="bottom"></section></div>`;
 }
 
-const settled = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const settled = async () => {
+  await vi.dynamicImportSettled();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+};
 
 test('only the panel that has the keyboard says so', () => {
   shell('');

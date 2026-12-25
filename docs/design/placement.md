@@ -244,8 +244,7 @@ C2a, below). This layer is user-facing chrome: the region toolbar
 (`src-ui/src/components/header/RegionToolbarControls.tsx`) is one toggle per
 dock region — pressed while the region is visible, from the model — and it
 only shows and hides (#2143, #2155); what goes in a region is that region's
-own chooser, which a hold on the toggle also opens (#2154). A page without
-panels (Chats, a Chat layout) draws no toggles. A pane's own
+own chooser, which a hold on the toggle also opens (#2154). A pane's own
 placement is its tab's move menu (`RegionChromeBar`), and the region bar's
 grab moves the whole region. No surface reads its own placement (pinned by
 `region-surface-boundary.test.ts`).
@@ -1004,6 +1003,32 @@ Phones, touch tablets and windows with a single panel keep the region bar
 described above, its arrow included. So does Chat's phone layer below.
 `RegionChromeBar` makes that choice; both draw the same tabs from the same
 arrangement.
+
+### Every page has its panels
+
+On a desktop with **Chat workspace** on, the two panels are on every page. Where
+the page shows Chat itself (Chats, Usage, a Chat layout) they hold every other
+tab and suspend only `chat` (`usePageOwnsChat`,
+[`chat-placement.ts`](../../src-ui/src/app-shell/chat-placement.ts)). Phones,
+touch tablets and windows with a single panel keep those pages to themselves.
+
+- **Whose tools they are.** Beside a chat that is the page, tools use that
+  chat's Project ([`page-chat.ts`](../../src-ui/src/workspace-panes/page-chat.ts)),
+  not the one this device used last. With no chat open they behave as on Home.
+- **A terminal stays where it runs.** When another chat is picked, its tab names
+  the Project it belongs to, and a line in it offers to open one in the open
+  chat's Project. Nothing is pointed at another folder until somebody asks. The
+  tab is free again once its last shell is closed.
+- **No Project.** The tab says so and lets the person choose one there
+  ([`PanelProject.tsx`](../../src-ui/src/workspace-panes/PanelProject.tsx)), for
+  that chat only and for this window. A chat that runs on another Station offers
+  no folder of this one.
+- **Room.** The bottom panel lies under the whole page, as everywhere. In Chats
+  the list gives way first: below 700px it is a strip with one icon, and asked
+  for, it takes the chat's place until a chat is picked
+  ([`ChatsSplit.tsx`](../../src-ui/src/components/chat-dock/ChatsSplit.tsx)).
+
+Tabs of its own for each chat are the next step; today every chat shares them.
 
 ### The phone layer: a pane opens over Chat, and Back returns to it
 

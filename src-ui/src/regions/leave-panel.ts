@@ -1,8 +1,5 @@
 import type { DockRegionId } from './region-model';
 
-const MESSAGE_BOX =
-  ':is(.start-composer, .chat-input, .new-chat-modal) textarea:not(:disabled)';
-
 /** Whether the keyboard is in this panel now. */
 export function panelHasFocus(region: DockRegionId): boolean {
   return (
@@ -11,16 +8,10 @@ export function panelHasFocus(region: DockRegionId): boolean {
   );
 }
 
-/**
- * After a panel that had the keyboard is hidden: the page's message box takes
- * it, or the page itself, so the next key does not go to something unseen.
- */
+/** Loaded when it is needed: nothing at the start asks for it. */
 export function focusPage(): void {
-  requestAnimationFrame(() => {
-    const page = document.getElementById('station-main');
-    const box = [
-      ...(page?.querySelectorAll<HTMLElement>(MESSAGE_BOX) ?? []),
-    ].find((element) => element.getClientRects().length > 0);
-    (box ?? page)?.focus({ preventScroll: true });
-  });
+  void import('./focus-page').then(
+    (module) => module.focusPage(),
+    () => undefined,
+  );
 }

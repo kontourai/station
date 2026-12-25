@@ -838,7 +838,7 @@
     {
       "id": "closed-panel-bar",
       "label": "Show a bar for the closed bottom panel",
-      "help": "On this device, a closed bottom panel keeps its tabs in a bar at the bottom of the window.",
+      "help": "A closed bottom panel keeps its tabs in a bar on this device.",
       "scope": "device",
       "section": "chat",
       "route": "/settings?view=chat&highlight=closed-panel-bar",

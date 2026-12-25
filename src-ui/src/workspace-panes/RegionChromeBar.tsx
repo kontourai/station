@@ -23,7 +23,6 @@ import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
-import { announcePanelBarHidden } from '../regions/panel-marks';
 import {
   type DockRegionId,
   type RegionId,
@@ -96,7 +95,11 @@ function useClosedBarChoice(
     shown: closedPanelBar,
     onChange: (shown) => {
       setDeviceSetting('closedPanelBar', shown);
-      if (!shown) announcePanelBarHidden();
+      if (!shown)
+        void import('../components/header/PanelBarNotice').then(
+          (module) => module.announcePanelBarHidden(),
+          () => undefined,
+        );
     },
   };
 }

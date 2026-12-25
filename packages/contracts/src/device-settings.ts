@@ -1282,9 +1282,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'boolean' },
     label: 'Bar for the closed bottom panel',
-    help: 'On this device, a closed bottom panel keeps its tabs in a bar at the bottom of the window.',
-    description:
-      'Keep a bar with its tabs for a closed bottom panel on a computer. Off, the toolbar button opens it.',
+    help: 'A closed bottom panel keeps its tabs in a bar on this device.',
+    description: 'Keep a bar with its tabs for a closed bottom panel.',
     defaultValue: true,
   }),
   defineDeviceSetting({

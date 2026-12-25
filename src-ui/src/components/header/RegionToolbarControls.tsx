@@ -19,7 +19,7 @@ import {
 } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { panelHasFocus } from '../../regions/leave-panel';
-import { usePanelBarHidden, usePanelWork } from '../../regions/panel-marks';
+import { usePanelNotice, usePanelWork } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
@@ -40,10 +40,6 @@ import {
  */
 const loadRegionChooserPanel = () =>
   import('../../workspace-panes/RegionChooserPanel');
-const loadPanelBarNotice = () =>
-  import('./PanelBarNotice').then((module) => ({
-    default: module.PanelBarNotice,
-  }));
 
 /**
  * `RegisteredSurface.icon` → a glyph from the one factory, so every icon in this
@@ -370,14 +366,8 @@ function ConnectedRegionToolbarControls() {
   } | null>(null);
   const closeChooser = useCallback(() => setChooser(null), []);
   const panelWork = usePanelWork();
+  const notice = usePanelNotice();
   const withoutBar = useDeviceSettings().closedPanelBar === false;
-  const barHidden = usePanelBarHidden();
-  const [barNoticeSeen, setBarNoticeSeen] = useState(barHidden);
-  const barNoticeDone = useCallback(
-    () => setBarNoticeSeen(barHidden),
-    [barHidden],
-  );
-  const shortcutOf = useShortcutDisplayLookup();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the layout owners are this effect's trigger, not values it reads — it exists to fire when they change.
   useEffect(() => {
     // Close whenever the branch that OWNS the panel changes, not only when the
@@ -511,21 +501,7 @@ function ConnectedRegionToolbarControls() {
           }}
         />
       ))}
-      {barHidden !== barNoticeSeen && withoutBar ? (
-        <LazyBoundary
-          key={barHidden}
-          load={loadPanelBarNotice}
-          componentProps={{
-            text: withShortcutHint(
-              'The bottom panel opens here',
-              'panel.toggleBottom',
-              shortcutOf,
-            ),
-            onDone: barNoticeDone,
-          }}
-          pending={null}
-        />
-      ) : null}
+      {notice}
       {chooser ? (
         // `pending={null}`: the chunk is small and the panel is the response
         // to a gesture the user just completed, so a skeleton hanging under
