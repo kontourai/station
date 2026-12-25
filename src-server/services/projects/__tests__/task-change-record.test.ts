@@ -7,6 +7,7 @@ import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recor
 import { createSqliteRecordedChangesStore } from '../../orchestration/recorded-changes-store.js';
 import type { ChangeAuthor } from '../task-change-author.js';
 import {
+  type AuthoredTaskGraph,
   TaskChangeAuthorMissingError,
   TaskGraphService,
 } from '../task-graph-service.js';
@@ -266,6 +267,112 @@ describe('a backup that came back', () => {
     const { store, graph } = open();
     await graph.settleRecordedChanges();
     expect(chainOf(store, task)).toEqual([]);
+  });
+});
+
+describe('a Task that moves to another Station', () => {
+  const move = (graph: TaskGraphService, taskId: string) =>
+    graph.by(MAYA).transferRoom(
+      {
+        taskId,
+        operation: 'a'.repeat(64),
+        action: 'export',
+        current: () => true,
+      },
+      async () => ({ kind: 'exported' }),
+    );
+
+  test('says who moved it, and once', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    await move(graph, task.id);
+    await graph.settleRecordedChanges();
+    const moves = chainOf(store, task).slice(2);
+    expect(moves).toMatchObject([
+      { event: 'done', what: ['moving_away'], authorKind: 'person' },
+    ]);
+  });
+
+  test('after a stop it is recorded without a person, never as somebody', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    const add = vi.spyOn(store, 'add').mockImplementationOnce(() => {
+      throw new Error('stopped');
+    });
+    await move(graph, task.id);
+    add.mockRestore();
+    const next = open();
+    await next.graph.settleRecordedChanges();
+    expect(chainOf(next.store, task).at(-1)).toMatchObject({
+      what: ['moving_away'],
+      authorKind: 'not_recorded',
+    });
+  });
+});
+
+describe('every write', () => {
+  // One that changes a Task past `mutateStore` and `transferRoom` would leave
+  // no entry, so there may be none.
+  test('of the Task file goes through the record', () => {
+    const source = readFileSync(
+      new URL('../task-graph-service.ts', import.meta.url),
+      'utf8',
+    );
+    expect(source.match(/this\.store\.write\(/g)).toHaveLength(2);
+    expect(source).toMatch(/this\.saveRecorded\([\s\S]*?this\.store\.write\(/);
+    expect(source).toMatch(/this\.recordMoves\(data, author\)/);
+  });
+
+  test('that people see can be read back from the entries alone', async () => {
+    const { store, graph } = open();
+    const changes = graph.by(MAYA);
+    const parent = await changes.createTask({
+      projectId: 'harbor',
+      title: 'Season',
+    });
+    const task = await changes.createTask({
+      projectId: 'harbor',
+      title: 'Berth plan',
+      description: 'By length',
+      priority: 'high',
+    });
+    await changes.updateTaskStatus(task.id, 'ready');
+    await changes.updateTaskStatus(task.id, 'in_progress');
+    await changes.updateTaskTitle(task.id, 'Berths', task.createdAt);
+    await changes.setCloseOnMerge(task.id, true);
+    await changes.setPullRequestWatch(task.id, 'off');
+    await changes.setCloseOnMerge(task.id, false);
+    await changes.updateTaskStatus(task.id, 'review');
+
+    const stands: Record<string, string | undefined> = {};
+    for (const entry of chainOf(store, task))
+      for (const { field, after } of store.texts(entry.id))
+        stands[field] = after;
+    const now = graph.readTask(task.id)!;
+    expect(stands).toMatchObject({
+      title: now.title,
+      description: now.description,
+      priority: now.priority,
+      status: now.status,
+      pull_request_watch: now.pullRequestWatch,
+    });
+    expect(stands.close_on_merge).toBeUndefined();
+    expect(chainOf(store, parent)).toHaveLength(2);
+  });
+
+  test('is offered to the product only with an author', () => {
+    const { graph } = open();
+    // Compiled, not run: without `by` the product has no such function.
+    const product: AuthoredTaskGraph = graph;
+    // @ts-expect-error a change needs `by(author)`
+    void product.updateTaskStatus;
+    // @ts-expect-error a change needs `by(author)`
+    void product.createTask;
+    expect(product.by(MAYA).updateTaskStatus).toBeTypeOf('function');
   });
 });
 

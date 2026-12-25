@@ -2397,8 +2397,11 @@ export class TaskGraphService {
     );
     try {
       this.readCache = undefined;
+      const author = this.author.getStore();
+      if (this.recordedChanges && !author)
+        throw new TaskChangeAuthorMissingError();
       const data = structuredClone(this.loadStore());
-      return await transferTaskGraph(
+      const result = await transferTaskGraph(
         data,
         input,
         () => {
@@ -2408,6 +2411,8 @@ export class TaskGraphService {
         },
         run,
       );
+      if (author) this.recordMoves(data, author);
+      return result;
     } finally {
       await release();
     }
@@ -2515,6 +2520,38 @@ export class TaskGraphService {
     }
   }
 
+  /**
+   * A Task moves by its fence, which is saved with it and names the operation.
+   * So the entry can follow it, also after a stop: only its author is lost then.
+   */
+  private recordMoves(data: TaskGraphStoreData, author: ChangeAuthor): void {
+    if (!this.recordedChanges) return;
+    const { store, stationId } = this.recordedChanges;
+    for (const fence of data.transferFences ?? []) {
+      const task = data.tasks.find((item) => item.id === fence.taskId);
+      // `target` is a copy that has not arrived yet.
+      if (!task || fence.phase === 'target') continue;
+      try {
+        store.add(stationId(), {
+          id: `move:${fence.operation}:${fence.phase}`,
+          at: new Date().toISOString(),
+          projectId: this.recordedProjectId(task.projectId),
+          task: { id: task.id, createdAt: task.createdAt },
+          texts: [
+            {
+              field: fence.phase === 'source' ? 'moving_away' : 'moved_here',
+            },
+          ],
+          author,
+        });
+      } catch (error) {
+        this.logger?.warn('A moved Task is not recorded yet', {
+          error: errorMessage(error),
+        });
+      }
+    }
+  }
+
   private recordedProjectId(identity: string): string {
     return this.localProjectIdFor?.(identity) ?? identity;
   }
@@ -2541,10 +2578,9 @@ export class TaskGraphService {
       `${this.storePath}.mutation`,
     );
     try {
-      recorded.store.settle(
-        recorded.stationId(),
-        this.changeMarks(this.loadStore()),
-      );
+      const data = this.loadStore();
+      recorded.store.settle(recorded.stationId(), this.changeMarks(data));
+      this.recordMoves(data, { kind: 'not_recorded', reason: 'stopped' });
     } finally {
       await release();
     }
