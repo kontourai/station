@@ -404,9 +404,7 @@ test("a project Layout mounts with its project bound through the id while the do
   const pane = await screen.findByTestId('layout-pane', undefined, WAIT);
   expect(pane.dataset.instance).toBe(LAYOUT_ID);
   expect(pane.dataset.project).toBe(PROJECT);
-  expect(
-    within(shell('right')).queryByText(/needs a Project/),
-  ).toBeNull();
+  expect(within(shell('right')).queryByText(/needs a Project/)).toBeNull();
   await waitFor(() =>
     expect(within(shell('right')).getByRole('tab', { name: 'Alpha Notes' })),
   );
