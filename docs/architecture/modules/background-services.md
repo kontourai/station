@@ -493,7 +493,8 @@ its interrupt. [Project deletion](../../../src-server/routes/projects/projects.t
 stops if a turn is still running or the held revision changed. Station lists
 the schedules before removing that revision and deletes them by provider and
 job ID only after removal succeeds. A missing Project keeps any remaining
-schedules on hold across restarts. Pause and Project schedules have
+schedules on hold across restarts. Their history goes with
+[the rest of the cleanup](work-and-projects.md#projectdeletioncleanup). Pause and Project schedules have
 separate previews (`project-pause-archive` and
 `project-schedules`). Archive and restoring a held Project remain available
 with those previews off.

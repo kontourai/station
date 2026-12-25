@@ -557,7 +557,8 @@ reference cannot be known fails the release closed. Every upload re-derives
 the store's health under the lock with the same scan (no cached state), and
 any unknown record or unreadable or linked `bindings/` level refuses it with
 `project_room_files_unavailable`, as does a failed write (typed as
-`RoomStorageFailure`); the marker is a diagnostic only. Repair is offline
+`RoomStorageFailure`); the marker is a diagnostic only. An almost full disk
+answers `409 project_room_disk_low` before anything is written. Repair is offline
 only: with every Station process stopped, fix or remove the damaged record
 under `bindings/`. A non-empty, linked or unreadable `repair/` (an earlier
 build's inbox) blocks uploads and releases and is never applied or deleted. The store never
@@ -1022,6 +1023,9 @@ adapter are not implemented by naming them in the contract.
 records, browser generations and bounded action history. Profiles are keyed by
 canonical Project ID and principal under `browser/profiles/`, with separate
 cookie jars/processes for the operator and each Project admin.
+`BrowserService.removeProject` ends those processes, then deletes the profiles,
+session records, local addresses and settings; `projectExists` keeps a deleted
+Project's agents from opening a new one.
 `browser-access.ts` admits the operator or active Project admins/owners for drive, and the operator’s own current paired Device for scoped view;
 `actorOwnsSessionProfile` lets the operator see all profiles and restricts other
 callers to their own. The personal-host gate is necessary, not authority by
@@ -1363,6 +1367,9 @@ holds must finish within one input batch; incomplete gestures and unsupported
 kinds are refused before delivery. Input batches are serialized; observations
 may overlap. Failed dispatch cancels held input by releasing its fence.
 Input reports the post-completion lease.
+Between calls an in-memory record keeps each device with the chat that last used
+it; `chatState` says whether that chat's Agent is replying, silent or deleted.
+Another chat's Agent is refused `device-in-use`, a person never is.
 Live device tools require the operator Agent access opt-in;
 closing for everyone additionally requires operator standing and creator identity.
 Open observes without claiming input. Its optional reveal intent is scoped to

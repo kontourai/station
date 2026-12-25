@@ -46,7 +46,9 @@ import {
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
   errorCodeOf,
@@ -992,6 +994,18 @@ export function createSqliteThreadInboxStore(
 export type ThreadInboxStore = ReturnType<typeof createSqliteThreadInboxStore>;
 
 /**
+ * The files these entries name, by the hash of their content. Read from the
+ * text, so an entry Station can no longer decode still holds on to its files.
+ */
+export function threadInboxFiles(
+  entries: readonly InboxEntryRecord[],
+): string[] {
+  return entries.flatMap(
+    ({ payload }) => payload.match(/sha256-[0-9a-f]{64}/g) ?? [],
+  );
+}
+
+/**
  * Whether a stored inbox record proves its turn was never sent: refused, or
  * cancelled while still queued. Monument retains placement and outcome on
  * cancellation, so only queued entries have no placement; dismissing an
@@ -1238,6 +1252,18 @@ function refusalOf(error: unknown): PlacementOutcome {
       reasonCode: code,
       reason:
         'A file in this message is no longer stored on Station. Nothing was sent.',
+    };
+  if (code === ATTACHMENT_DISK_LOW_CODE)
+    return {
+      reasonCode: code,
+      reason:
+        'The computer Station runs on is almost full, so this message with its file wasn’t sent. Free up some space and send it again.',
+    };
+  if (code === ATTACHMENT_LIMIT_REACHED_CODE)
+    return {
+      reasonCode: code,
+      reason:
+        'A limit for files is reached, so this message with its file wasn’t sent. Start a new chat for more files, or raise this Station’s own limit.',
     };
   return {
     reasonCode: code && START_REFUSAL_CODES.has(code) ? code : 'start_refused',

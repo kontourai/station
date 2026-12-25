@@ -333,6 +333,11 @@ focusing it does not zoom the page. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
+What is typed between Start and the new chat's message box goes into that box
+([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
+focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
+the text returns behind the message in the start composer.
+
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
 a custom appearance's corner size sets for all three) and the field's focus
@@ -476,7 +481,13 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
-  the dock to its toolbar, since there is no chat behind it; a draft someone
+  the dock to its toolbar, since there is no chat behind it, also when the dock
+  is open only because this device remembers it. Going to another page is not a
+  dismissal: the dock's own draft stays, with its text and files, unless that
+  page opens a chat or brings its own. With something in it, it also stays with the
+  Project it was written for; an empty one follows the page, and a Project chosen
+  in it moves it there. The dock also stays while a layout route
+  is still loading (`App`'s `showAmbientChatDock`). A draft someone
   asked for (New chat, a Project or plugin request) puts the dock back as it
   was with its text kept: folded again if the draft unfolded it, else open on
   the chat behind it or the dock's own draft. A chat that was picked but
@@ -512,8 +523,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
   a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
-  same Project: the dock's Project when the draft closed (a Project
-  picked inside the draft does not move it), or none; a draft a sender opened hands
+  same Project: the one it was for when it closed (a Project
+  picked inside the draft moves it), or none; a draft a sender opened hands
   its text back to that sender instead. The text lives as long as the dock
   does: switching Station or signing out remounts the dock and drops it, and
   it is never sent by itself. Idle auto-hide
@@ -771,8 +782,9 @@ source Project’s slug as a receiver selection. This is an explicit foreground
 chat under the existing personal-peer grant, not portable Task placement;
 portable Project offers retain their existing separate consent. The bridge
 allows bounded conversation, request, media and catalog reads, live events,
-typed foreground sends, inbox changes, Stop, steering, request decisions and
-checkpoint restores. It confirms the saved environment identity,
+typed foreground sends, inbox changes, Stop, steering and request decisions.
+Files are restored from a checkpoint on the Station that runs the chat. The
+bridge confirms the saved environment identity,
 forwards only the saved peer credential, refuses redirects, withholds results
 after authority or credential rotation, and publishes no remote cookies.
 
@@ -993,7 +1005,7 @@ Mark done is independent of an open tab: a desktop row reveals one ⋯ menu on
 hover or keyboard focus (Open chat, Mark done, the snooze list, Discard draft),
 and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
-A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
+A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. Starting or ending a selection moves no row: long titles keep the lines they had, and the selection bar takes New chat's room. Until the finger that held lifts, it can press nothing else, so it never selects a neighbour. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
 With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
@@ -1774,14 +1786,15 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caret, and Commands); **Work in this
    project** (Open terminal, which places the Project's Terminal in the bottom dock
    region with a shell open, adopting a running one, even where the pane would
-   otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
-   chat shows; Delegate…); and **This conversation** (Continue with another agent…,
+   otherwise show its kind picker (`requestProjectShell`); Open in Chats, which opens this chat on the Chats page filtered to
+   its Project (built-in Coding's address now redirects there), not offered with the Chat workspace preview on, where the chat and
+   its panels already sit side by side; a plugin layout that owns Chat keeps its own Open in entry; Delegate…); and **This conversation** (Continue with another agent…,
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
    Terminal pane binds to the dock's Project). In a Project chat, the header also
-   offers a direct **Open in Coding** button (and keeps **Open in Coding** / desktop
-   **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
+   offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
+   **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
    **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing
@@ -2330,8 +2343,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   that shows the reader again, before that frame paints, so the reader's
   place does not shift on return.
 - A send the engine refuses because of its attachments
-  (`attachment_input_unsupported`) is shown as one chat error with **Remove
-  attachments** instead of Retry, because the same send would be refused
+  (`attachment_input_unsupported`), or that Station refuses because the disk is
+  almost full or its limit for files is reached, is shown as one chat error with
+  **Remove attachments** instead of Retry, because the same send would be refused
   again. On a conversation whose sends never took, the session failure banner
   defers to that error instead of repeating it.
 

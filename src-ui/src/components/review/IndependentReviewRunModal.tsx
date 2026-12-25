@@ -158,7 +158,6 @@ export function IndependentReviewRunModal({
       panelClassName="modal-dialog review-run-modal"
       initialFocusRef={cancelRef}
       initialFocusPolicy="always"
-      historyMode="none"
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={onClose}>

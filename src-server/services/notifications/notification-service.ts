@@ -4,6 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import {
@@ -18,6 +19,7 @@ import {
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import {
   acquireFileMutationLockAsync,
   type FileMutationLock,
@@ -494,13 +496,38 @@ export class NotificationService {
    * occurrence gets a new record of its own. A schedule for the same
    * occurrence dedupes as without it, so a dismissal or a settlement of it
    * stands.
+   *
+   * `endsEarlierWithSame` names a metadata key: once this record is stored, the
+   * source's live records of the same category and the same value there are
+   * dismissed, so a thing that keeps happening holds one.
    */
   async schedule(
     source: string,
     opts: ScheduleNotificationOpts,
-    dedupe?: { occurrenceKey: string },
+    options: { occurrenceKey?: string; endsEarlierWithSame?: string } = {},
   ): Promise<Notification> {
-    return this.scheduleUntrusted(source, opts, false, dedupe?.occurrenceKey);
+    const stored = await this.scheduleUntrusted(
+      source,
+      opts,
+      false,
+      options.occurrenceKey,
+    );
+    const key = options.endsEarlierWithSame;
+    // `stored` is what everybody may read, so it can lack the value.
+    const same = key && opts.metadata?.[key];
+    if (!same || stored.status === 'dismissed') return stored;
+    for (const row of await this.readFiltered({
+      status: ['delivered', 'pending'],
+      category: [stored.category],
+    }))
+      if (
+        row.id !== stored.id &&
+        row.source === source &&
+        row.metadata?.[key] === same &&
+        row.createdAt <= stored.createdAt
+      )
+        await this.dismiss(row.id);
+    return stored;
   }
 
   /**
@@ -790,6 +817,47 @@ export class NotificationService {
       );
       return { result: 'dismissed', next: all };
     });
+  }
+
+  /**
+   * Takes a deleted Project's entries out of everyone's private feed. A mention
+   * quotes a channel message, so the words must also leave the version of the
+   * file that is kept beside it. Returns how many entries went.
+   */
+  async forgetForProject(projectId: string): Promise<number> {
+    const release = await this.acquireMutationLock(
+      `${this.principalStorePath}.mutation`,
+    );
+    try {
+      const document = this.readPrincipalDocument();
+      let removed = 0;
+      const kept = Object.fromEntries(
+        Object.entries(document).map(([principalId, records]) => [
+          principalId,
+          records.filter((record) => {
+            const audience = parseNotificationEnvelope(
+              record.metadata?.envelope,
+            )?.audience;
+            const gone =
+              audience?.kind === 'principal' &&
+              audience.projectId === projectId;
+            if (gone) removed += 1;
+            return !gone;
+          }),
+        ]),
+      );
+      if (removed > 0) this.principalStore.write(kept);
+      // Every write keeps the version before it, so this one replaces that.
+      const previous = `${this.principalStorePath}.previous`;
+      if (
+        existsSync(previous) &&
+        readFileSync(previous, 'utf8').includes(JSON.stringify(projectId))
+      )
+        this.principalStore.write(kept);
+      return removed;
+    } finally {
+      await release();
+    }
   }
 
   private readPrincipalDocument(): Record<string, StoredNotification[]> {
@@ -1402,16 +1470,45 @@ export class NotificationService {
     return (await this.readFiltered(opts)).map(toPublicNotification);
   }
 
-  async listInbox(opts?: {
-    status?: string[];
-    category?: string[];
-  }): Promise<Notification[]> {
-    return (await this.readFiltered(opts)).map((row) => ({
-      ...toPublicNotification(row),
-      ...(isInboxCompletableUpdate(row)
-        ? { completionRevision: row.revision }
-        : {}),
-    }));
+  /**
+   * One reader's Inbox. `automationRunReader` tells which automation runs this
+   * reader may open now; a failure notice names its automation only for those.
+   */
+  async listInbox(
+    opts?: { status?: string[]; category?: string[] },
+    automationRunReader?: () => Promise<(run: AutomationRunRef) => boolean>,
+  ): Promise<Notification[]> {
+    const rows = await this.readFiltered(opts);
+    const mayOpen =
+      automationRunReader && rows.some(automationRunOf)
+        ? await automationRunReader().catch((error: unknown) => {
+            // Unnamed then, as for anybody who may not open them.
+            logger.warn('Automation runs could not be read for the Inbox', {
+              error,
+            });
+            return () => false;
+          })
+        : () => false;
+    return rows.flatMap((row) => {
+      const run = automationRunOf(row);
+      const named = run !== undefined && mayOpen(run);
+      // Its automation itself is under Needs you until its owner decides.
+      if (
+        named &&
+        row.metadata?.failureCode === SCHEDULER_TOOL_NOT_ALLOWED_CODE
+      )
+        return [];
+      return [
+        {
+          ...(named
+            ? toNamedAutomationFailure(row)
+            : toPublicNotification(row)),
+          ...(isInboxCompletableUpdate(row)
+            ? { completionRevision: row.revision }
+            : {}),
+        },
+      ];
+    });
   }
 
   /** Internal snapshot for callers that must retire only the row they read. */
@@ -2277,6 +2374,36 @@ function expirePrincipalNotification(
   notification.updatedAt = now;
   notification.revision += 1;
   return true;
+}
+
+/** The run a stored automation failure is about. */
+export interface AutomationRunRef {
+  jobName: string;
+  /** The run's log id, or its occurrence's for a pause that followed it. */
+  runId: string;
+}
+
+function automationRunOf(
+  row: StoredNotification,
+): AutomationRunRef | undefined {
+  const { jobName, runId } = row.metadata ?? {};
+  return row.source === 'scheduler' &&
+    row.category === 'job-failure' &&
+    typeof jobName === 'string' &&
+    typeof runId === 'string'
+    ? { jobName, runId }
+    : undefined;
+}
+
+/** The notice as written, for a reader known to be allowed to open its run. */
+function toNamedAutomationFailure(row: StoredNotification): Notification {
+  return structuredClone({
+    ...toPublicNotification(row),
+    title: row.title,
+    body: row.body,
+    actions: row.actions,
+    metadata: { link: row.metadata?.link },
+  });
 }
 
 function toPublicNotification(

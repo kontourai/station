@@ -1,0 +1,7 @@
+{
+  "revision": "d597178ff99f2aac91a420a7ff51895bf030444e",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Only a type annotation was added in the test for an already published server. The guide's statement that the run confirms source, signature and archives, and stops otherwise, still matches alreadyPublished and that test.","inputs":["docs/guides/nightly.md","scripts/__tests__/portable-nightly-publish-workflow.test.ts"]}
+  ]
+}

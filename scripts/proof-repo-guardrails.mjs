@@ -1347,8 +1347,8 @@ errors.push(
 const codingLayoutFileTree = readRequiredSource(
   '../src-ui/src/components/coding-layout/FileTreePanel.tsx',
 );
-if (!codingLayoutFileTree.includes('useCodingFilesQuery')) {
-  errors.push('FileTreePanel must use useCodingFilesQuery.');
+if (!codingLayoutFileTree.includes('useCodingFolderQuery')) {
+  errors.push('FileTreePanel must use useCodingFolderQuery.');
 }
 
 const codingLayoutDiff = readRequiredSource(

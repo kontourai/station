@@ -950,6 +950,8 @@ const PORTABLE_SERVER_ARCHIVE_UPLOAD = Object.freeze({
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}\n' +
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}.json\n',
+    // A rerun rebuilds every target, also those the first attempt uploaded.
+    overwrite: true,
     'if-no-files-found': 'error',
     'retention-days': 7,
   },
@@ -1010,7 +1012,7 @@ function isExactMergeQueueRegressionAggregate(file, jobId, job) {
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
     matchesPolicyDigest(
       job,
-      '2b7234a1b68aa00da7c397291428faac7b428adfb859d6588fbb13fe4cba96ea',
+      'c7a01b02a5fbf8505d1bdaf3d30673d4234f4acd4bdbbaa37e020aaf3a8663a6',
     )
   );
 }
@@ -1612,14 +1614,14 @@ function stepsUseAction(steps, action) {
  * through the contents API and parses it with jq. Under pull_request_target it
  * must never check out or execute pull-request head code, so it may hold
  * exactly one shell step, no action (checkout included), no secrets, and only
- * contents: read on a hosted ubuntu-22.04 runner.
+ * contents: read on a hosted ubuntu-24.04 runner.
  */
 function isExactAgentContextBudgetJob(jobId, job) {
   const steps = job?.steps;
   return (
     jobId === 'budget' &&
     hasOnlyReadContentsPermission(job.permissions) &&
-    job['runs-on'] === 'ubuntu-22.04' &&
+    job['runs-on'] === 'ubuntu-24.04' &&
     job.uses === undefined &&
     job.container === undefined &&
     job.services === undefined &&
@@ -1816,7 +1818,7 @@ function isExactDeliveryPlanner(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-      '8fb235c814429248e17a4403ee8dcb6cef5fd439ad8a85c55a6d6b7a3372bc25'
+      '16a42508d82f3ff81335cdece22f4bbabd7f609016e31d344024d1985a38f803'
   );
 }
 
@@ -2120,7 +2122,7 @@ function hasExactDependencyReviewSteps(job) {
     hasExactKeys(job, ['name', 'if', 'runs-on', 'permissions', 'steps']) &&
     job?.name === 'Dependency review' &&
     job?.if === DEPENDENCY_REVIEW_CANDIDATE_GUARD &&
-    job?.['runs-on'] === 'ubuntu-22.04' &&
+    job?.['runs-on'] === 'ubuntu-24.04' &&
     hasExactKeys(job?.permissions, ['contents']) &&
     job.permissions.contents === 'read' &&
     (job?.steps?.length ?? 0) === 2 &&
@@ -2182,7 +2184,7 @@ function hasExactSecurityGateChangeJob(job) {
     ]) &&
     job.name === 'CodeQL gate-change classification' &&
     job.if === `\${{ github.event_name == 'pull_request_target' }}` &&
-    job['runs-on'] === 'ubuntu-22.04' &&
+    job['runs-on'] === 'ubuntu-24.04' &&
     job['timeout-minutes'] === 5 &&
     hasExactKeys(job.outputs, ['analyse']) &&
     job.outputs.analyse === `\${{ steps.classify.outputs.analyse }}` &&
@@ -2717,7 +2719,7 @@ const FAST_CHECKS_SHARD_ZSH_STEP = Object.freeze({
   run: `set -euo pipefail
 if [[ ! -x /bin/zsh ]]; then
   bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-  curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \\
+  curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 6 --retry-max-time 120 \\
     "https://raw.githubusercontent.com/\${BOOTSTRAP_SOURCE_REPOSITORY}/\${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \\
     --output "$bootstrap"
   printf 'Ubuntu bootstrap workflow source: %s@%s\\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
@@ -2759,8 +2761,7 @@ function fastChecksShardingFindings(file, jobs) {
         jobId,
         `${jobId} must declare only permissions: { contents: read }`,
       );
-    const image =
-      jobId === FAST_CHECKS_AGGREGATE_JOB ? 'ubuntu-22.04' : 'ubuntu-24.04';
+    const image = 'ubuntu-24.04';
     if (job['runs-on'] !== image)
       finding(jobId, `${jobId} must run on a hosted ${image} image`);
     if (!hasExplicitCheckout(job, FAST_CHECKOUT_REPOSITORY, FAST_CHECKOUT_REF))
@@ -3115,7 +3116,7 @@ function primaryCiRouterFindings(file, document) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(deliveryJobs)))
       .digest('hex') !==
-    '5f217fa1dfad09824148edcc8a62f7698c14743eb55228584f0f47efd5405c95'
+    'ac82f66df95db04f7f25cb6dc5a69f030e28d6425ecf3382cdc6cc1628b8d74f'
   )
     findings.push({
       file,
@@ -3160,7 +3161,7 @@ function primaryCiRouterFindings(file, document) {
   if (
     diff &&
     (!hasExplicitCheckout(diff, FAST_CHECKOUT_REPOSITORY, FAST_CHECKOUT_REF) ||
-      diff['runs-on'] !== 'ubuntu-22.04' ||
+      diff['runs-on'] !== 'ubuntu-24.04' ||
       diff.if !== "github.event_name == 'merge_group'")
   )
     findings.push({
@@ -3183,7 +3184,7 @@ function primaryCiRouterFindings(file, document) {
         'ci-pr-title-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}',
       'cancel-in-progress': false,
     },
-    'runs-on': 'ubuntu-22.04',
+    'runs-on': 'ubuntu-24.04',
     'timeout-minutes': 3,
     steps: [
       {
@@ -3454,7 +3455,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  '23802055cc44d9d7f3a16499bfeb9a6a7ba52823a59c071d36c36a66b93c372a';
+  'b9a97ab87141f5cb4a059c60be7a97c6b6dbf18efe6806bf5a3e84cf7701ef77';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === FIRST_PAINT_AA_WORKFLOW) {
     return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
@@ -3474,7 +3475,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'a4126fbdffa2efdf71e9ac2792b5fd49ca821c99113803ec0e5fcd29a1c237fb'
+      'ca63c1e385ed195af28aadaeedf549a2d5f727e84df6646727baaa1b29de5b49'
       ? []
       : [
           {
@@ -3490,7 +3491,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'eba5ccab2a06723680751624c20b36cccd60d3579db3bb07bee6dc05fb9716bc'
+      '3bdb4403f62b150b1394a1d6a5b30f636a14520e176d1cf678687efcd892d74d'
       ? []
       : [
           {
@@ -3629,7 +3630,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
                   jobId === SECURITY_ANALYSIS_GATE_CHANGE_JOB
                 ? SECURITY_GATE_CHANGE_MESSAGE
                 : file === AGENT_CONTEXT_BUDGET_WORKFLOW
-                  ? 'agent-context-budget must keep its exact no-checkout topology: one shell step, no actions, no secrets, contents: read, hosted ubuntu-22.04'
+                  ? 'agent-context-budget must keep its exact no-checkout topology: one shell step, no actions, no secrets, contents: read, hosted ubuntu-24.04'
                   : 'base-controlled PR jobs must explicitly check out the pull-request head repository and SHA',
       });
     const jobWithoutSteps = { ...job, steps: undefined };

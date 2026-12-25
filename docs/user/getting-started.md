@@ -184,6 +184,12 @@ layout on a phone, the picker at the start of the header lists its panes.
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
 
+To commit from **Changes**, tick the files you want, write a message, then
+choose **Commit**. The list holds everything that differs from the last commit,
+staged or not. A new file that may hold a secret starts unticked. A file you
+untick stays unticked until you reload the page. If the folder changed after the
+list was shown, nothing is committed and the new list appears.
+
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
 replayed. Reconnecting can reattach a retained shell; restarting Station may
@@ -681,7 +687,8 @@ draft, like an empty chat: the dock opens if it was collapsed, a quiet line
 names where the chat will start (for example **Start a chat in Pulse on
 studio-mac**) until you write something, and the composer sits where a reply
 would. Write what you want done
-and choose **Start**. You do not need to choose anything first; the controls
+and choose **Start**. What you type while the chat opens goes into its message
+box. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
@@ -1294,7 +1301,9 @@ visible with its setup action.
 
 On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.
-In the dock, Escape folds the empty dock back to its toolbar.
+In the dock, Escape folds the empty dock back to its toolbar. Going to another
+page keeps it open, with your text and files, for the Project you wrote them for.
+Choose another Project in the box to move it there.
 
 If you opened a draft yourself, Escape or Back closes it. On a computer, the
 dock folds again if New chat opened it. Opening another chat leaves the draft, and collapsing the dock keeps it. On a phone the
@@ -1876,10 +1885,13 @@ text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
-(**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves
-the chat into the project's coding layout; **Delegate…**), and change the
+(**Open terminal** opens a shell in the bottom dock; **Open in Chats** opens
+the chat on the Chats page, filtered to its project, where its panels sit
+beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
-unavailable row says why. **Changed files** and **Task context** are in the
+unavailable row says why. With the Chat workspace preview on, the chat and its
+panels already sit side by side, so **Open in Chats** is not offered. A plugin
+layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
 
@@ -1961,10 +1973,9 @@ message waits and goes once the upload finishes; a failed upload offers Retry.
 The existing Task room, Project channels and agent-thread replies accept
 images the same way, including messages with only an image; their room composer also retains **Paste image** on supported touch devices. You can attach up to five files, 5 MiB
 each and 15 MiB combined. Keep unsent local files in the open draft; reloading
-does not restore them. An older chat image may become unavailable after the
-server's attachment retention expires. The Task room keeps bytes for bound
-attachments and can refuse new files if its store is full. A Project channel
-keeps a file for as long as its message stands. If a Project channel
+does not restore them. A file stays as long as the chat or Task it belongs to; in
+a Project channel, as long as its message stands. When the computer Station runs
+on is almost full, new files are refused until there is space again. If a Project channel
 pauses attachments while its file store is repaired, it says so; remove the
 files and your text still sends.
 
@@ -2096,7 +2107,10 @@ After reload, an accepted card offers **Open Task**. The Task description is the
 The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
-button sends.
+button sends. You can write the next message while one is being sent. If Station
+doesn't take a message, its text comes back into the box with the reason.
+If Station doesn't answer, it keeps trying for ten minutes, and never posts a
+message twice.
 An unsent draft is kept for each room and thread in this tab. Losing the
 connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
@@ -2106,8 +2120,8 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. The latest saved brief is included by default.
-Clear **Include brief** to leave it out of a new request. Saved answers appear under **Ready to review** on Overview. Open
+with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
+Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
 **Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.

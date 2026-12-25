@@ -1,0 +1,7 @@
+{
+  "revision": "75553d805f144052d0fce385a2dd4236fae09bd5",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The Orbit run report words its tool result count as whole sentences. The Orbit row and the Orbit section describe behaviour that did not change.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitReceipt.tsx","src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"]}
+  ]
+}

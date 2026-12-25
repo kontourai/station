@@ -66,7 +66,6 @@ import {
   type ControlMovement,
   type ControlNameDiff,
   createFailedRequestLog,
-  failedScreenReason,
   formatControlChangeTable,
   type GalleryFault,
   isChunkPath,
@@ -84,13 +83,18 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
-import { leaveForEmptyPage } from './helpers/gallery-leave-page';
+import {
+  createScreenCleanup,
+  leaveForEmptyPage,
+  runCleanups,
+} from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   captureScreens,
   failedScreenFields,
   MAX_SECOND_CAPTURES,
   readSettleWindow,
+  requireEveryScreen,
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
@@ -932,7 +936,7 @@ async function seedScheduleScreenshotApi(
     await withRoute(page, '**/scheduler/jobs', fulfillJobs),
   ];
   return async () => {
-    for (const cleanup of cleanups.reverse()) await cleanup();
+    await runCleanups(cleanups.reverse());
   };
 }
 
@@ -1103,7 +1107,7 @@ function firstRunHomeSettleHooks(): {
         await withRoute(page, '**/api/connections/agents', emptyList),
       ];
       unroute = async () => {
-        for (const undo of unroutes.reverse()) await undo();
+        await runCleanups(unroutes.reverse());
       };
     },
     waitSettled: () => settle(),
@@ -2017,7 +2021,7 @@ function overlayDockProjectMismatchHooks(
     cleanup: async () => {
       // Polling must see the scenario's fixtures until its image and recovery
       // checks finish; removing them in afterGoto races the screenshot.
-      for (const cleanup of cleanups) await cleanup();
+      await runCleanups(cleanups);
       cleanups = [];
     },
   };
@@ -2175,7 +2179,7 @@ function withGalleryProjectsList(
       if (projects[0]) await expectGalleryHomeResolved(page, projects[0]);
     },
     cleanup: async () => {
-      for (const cleanup of cleanups) await cleanup();
+      await runCleanups(cleanups);
       cleanups = [];
     },
   };
@@ -3034,7 +3038,7 @@ function inventoryDrilldownScreens(): Screen[] {
               .toBeGreaterThanOrEqual(0);
           },
           cleanup: async () => {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
+            await runCleanups(cleanups.splice(0));
           },
         };
       }),
@@ -3160,7 +3164,7 @@ function stationSwitcherScreens(): Screen[] {
         );
       },
       cleanup: async () => {
-        for (const cleanup of cleanups.splice(0)) await cleanup();
+        await runCleanups(cleanups.splice(0));
       },
     };
   });
@@ -3413,19 +3417,19 @@ function pullRequestWatchScreens(): Screen[] {
           await panel.scrollIntoViewIfNeeded();
         },
         async cleanup() {
-          try {
-            await restoreTaskWatch?.();
-            await restoreTaskFacts?.();
-            await restoreHandshake?.();
-            if (taskProject) {
+          await runCleanups([
+            async () => restoreTaskWatch?.(),
+            async () => restoreTaskFacts?.(),
+            async () => restoreHandshake?.(),
+            async () => {
+              if (!taskProject) return;
               const deleted = await taskFixture!.request.delete(
                 `${resolveE2EApiBase()}/api/projects/${taskSlug}`,
               );
               expect(deleted.ok()).toBe(true);
-            }
-          } finally {
-            await taskFixture?.restore();
-          }
+            },
+            async () => taskFixture?.restore(),
+          ]);
         },
       };
 
@@ -4349,7 +4353,7 @@ function appsLibraryScreens(details = false): Screen[] {
           }
         },
         cleanup: async () => {
-          for (const cleanup of cleanups) await cleanup();
+          await runCleanups(cleanups);
           cleanups = [];
         },
       };
@@ -4941,19 +4945,35 @@ function projectOverviewScreens(): Screen[] {
                   (await tabs.boundingBox())?.y ?? 0,
                 );
               }
+              const search = page.getByPlaceholder('Search reviews…');
               if (surface === 'legacy-review') {
                 await expect(
-                  page.getByText('That review item is no longer pending.'),
+                  page.getByText('That review is no longer waiting.'),
+                ).toBeVisible();
+                await expect(
+                  page.getByText('Nothing else to review.'),
                 ).toBeVisible();
                 const list = page.locator('.review-layout .split-pane__left');
                 const split = page.locator('.review-layout .split-pane');
                 expect((await list.boundingBox())?.width).toBe(
                   (await split.boundingBox())?.width,
                 );
+                expect(
+                  (await list.locator('.empty__icon').boundingBox())?.x,
+                ).toBeCloseTo((await search.boundingBox())!.x, 0);
               } else if (surface === 'legacy-review-pending') {
                 await expect(
-                  page.getByText(`Project ${project.name}`, { exact: true }),
-                ).toBeVisible();
+                  page.getByTestId('review-queue-detail'),
+                ).toContainText(project.name);
+                if (!phone)
+                  expect(
+                    (
+                      await page
+                        .locator('.split-pane__item-text')
+                        .first()
+                        .boundingBox()
+                    )?.x,
+                  ).toBeCloseTo((await search.boundingBox())!.x, 0);
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeInViewport({ ratio: 0.9 });
@@ -5135,9 +5155,9 @@ function projectOverviewScreens(): Screen[] {
                   .getByRole('menuitem', { name: 'Delete…', exact: true })
                   .click();
                 const confirmation = page.getByRole('alertdialog', {
-                  name: 'Delete Project',
+                  name: /^Delete “/,
                 });
-                for (const title of ['Removes', 'Stops', 'Keeps']) {
+                for (const title of ['Gone for good', 'Stays', 'Stops']) {
                   await expect(
                     confirmation.getByText(title, { exact: true }),
                   ).toBeVisible();
@@ -5166,7 +5186,7 @@ function projectOverviewScreens(): Screen[] {
             }
           },
           async cleanup() {
-            for (const restore of cleanup.splice(0)) await restore();
+            await runCleanups(cleanup.splice(0));
           },
         };
       }),
@@ -5498,13 +5518,16 @@ function projectRepositorySourceScreens(): Screen[] {
             ).toBe(true);
           },
           async cleanup() {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            await runCleanups([
+              ...cleanups.splice(0),
+              async () => {
+                if (!created) return;
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${slug}`,
+                );
+                expect(removed.ok()).toBe(true);
+              },
+            ]);
           },
         };
       }),
@@ -6302,27 +6325,21 @@ function roomConversationScreens(): Screen[] {
             await close?.();
           },
           async cleanup() {
-            const close = closeRoomDialogs;
+            // After a failed capture a dialog can still be open; it went with
+            // the page.
             closeRoomDialogs = undefined;
-            if (close) {
-              // A failed capture still has its original error. Record a
-              // secondary dialog cleanup failure with the test artifacts.
-              await close().catch((error: unknown) =>
-                test.info().attach('Room dialog cleanup failure', {
-                  body: String(error),
-                  contentType: 'text/plain',
-                }),
-              );
-            }
-            await fixture?.cleanup();
-            await restoreHandshake?.();
-            await cleanupTask?.();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            await runCleanups([
+              async () => fixture?.cleanup(),
+              async () => restoreHandshake?.(),
+              async () => cleanupTask?.(),
+              async () => {
+                if (!created) return;
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${slug}`,
+                );
+                expect(removed.ok()).toBe(true);
+              },
+            ]);
           },
         };
         return screen;
@@ -6436,21 +6453,25 @@ function roomCoordinatorScreens(): Screen[] {
           await page.mouse.move(0, 0);
         },
         async cleanup() {
-          await fixture?.cleanup();
-          await restoreHandshake?.();
-          if (created) {
-            const removed = await request.delete(
-              `${resolveE2EApiBase()}/api/projects/${slug}`,
-            );
-            expect(removed.ok()).toBe(true);
-          }
-          if (previousPreview !== undefined) {
-            const restored = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/project-room-coordinator`,
-              { data: { enabled: previousPreview } },
-            );
-            expect(restored.ok()).toBe(true);
-          }
+          await runCleanups([
+            async () => fixture?.cleanup(),
+            async () => restoreHandshake?.(),
+            async () => {
+              if (!created) return;
+              const removed = await request.delete(
+                `${resolveE2EApiBase()}/api/projects/${slug}`,
+              );
+              expect(removed.ok()).toBe(true);
+            },
+            async () => {
+              if (previousPreview === undefined) return;
+              const restored = await request.put(
+                `${resolveE2EApiBase()}/api/feature-previews/project-room-coordinator`,
+                { data: { enabled: previousPreview } },
+              );
+              expect(restored.ok()).toBe(true);
+            },
+          ]);
         },
       };
     }),
@@ -6661,10 +6682,22 @@ function channelNavigationScreens(): Screen[] {
                 const expand = page.getByRole('button', {
                   name: 'Expand workspace map',
                 });
-                if (await collapse.isVisible()) {
-                  await collapse.click();
-                  cleanups.push(() => expand.click());
-                }
+                // Open, so an earlier rail screen put its own state back.
+                await expect(collapse).toBeVisible();
+                await collapse.click();
+                // The map's state is stored on the device, for every later
+                // screen. The app is gone by cleanup, so put that value back.
+                cleanups.push(() =>
+                  page.evaluate(() => {
+                    const key = 'station-device-settings-v1';
+                    const envelope = JSON.parse(
+                      localStorage.getItem(key) ?? '{}',
+                    );
+                    if (envelope.values)
+                      delete envelope.values.projectSidebarCollapsed;
+                    localStorage.setItem(key, JSON.stringify(envelope));
+                  }),
+                );
                 await expect(expand).toBeVisible();
                 const project = page.getByRole('button', {
                   name: /^Onboarding revamp views/,
@@ -6728,13 +6761,15 @@ function channelNavigationScreens(): Screen[] {
             await page.mouse.move(0, 0);
           },
           async cleanup() {
-            for (const release of cleanups.splice(0)) await release();
-            for (const projectSlug of created.splice(0)) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${projectSlug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            await runCleanups([
+              ...cleanups.splice(0),
+              ...created.splice(0).map((projectSlug) => async () => {
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${projectSlug}`,
+                );
+                expect(removed.ok()).toBe(true);
+              }),
+            ]);
           },
         };
         return screen;
@@ -7025,14 +7060,17 @@ function projectLibraryStateScreens(state: string): Screen[] {
           await page.mouse.move(0, 0);
         },
         async cleanup() {
-          for (const release of cleanups.splice(0)) await release();
-          if (createdProjectSlug) {
-            const removed = await request.delete(
-              `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
-            );
-            expect(removed.ok()).toBe(true);
-            createdProjectSlug = undefined;
-          }
+          await runCleanups([
+            ...cleanups.splice(0),
+            async () => {
+              if (!createdProjectSlug) return;
+              const removed = await request.delete(
+                `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
+              );
+              expect(removed.ok()).toBe(true);
+              createdProjectSlug = undefined;
+            },
+          ]);
         },
       };
       return screen;
@@ -7587,7 +7625,7 @@ function childChatScreens(): Screen[] {
           expect(overflow, 'the actual dock fits the viewport').toBe(false);
         },
         cleanup: async () => {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         },
       } satisfies Screen;
     }),
@@ -7850,7 +7888,7 @@ function agentsSheetScreens(): Screen[] {
           await page.mouse.move(0, 0);
         },
         cleanup: async () => {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         },
       } satisfies Screen;
     }),
@@ -9114,14 +9152,17 @@ function projectCoordinationScreens(): Screen[] {
             ).toBe(true);
           },
           async cleanup() {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-              created = false;
-            }
+            await runCleanups([
+              ...cleanups.splice(0),
+              async () => {
+                if (!created) return;
+                const removed = await request.delete(
+                  `${resolveE2EApiBase()}/api/projects/${slug}`,
+                );
+                expect(removed.ok()).toBe(true);
+                created = false;
+              },
+            ]);
           },
         };
       }),
@@ -9262,7 +9303,7 @@ function externalHistoryScreens(): Screen[] {
           ).toBeVisible();
         },
         cleanup: async () => {
-          for (const cleanup of cleanups) await cleanup();
+          await runCleanups(cleanups);
           cleanups = [];
         },
       };
@@ -9494,10 +9535,8 @@ async function galleryPairingFixture(
   await register(resetUrl.href, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   );
-  const reset = async () => {
-    // A live reconciler can write a journal hold while its storage is cleared.
-    await page.goto(resetUrl.href);
-    await page.evaluate(async ({ endpoint, profileId, clearActiveChats }) => {
+  const clearStored = () =>
+    page.evaluate(async ({ endpoint, profileId, clearActiveChats }) => {
       for (const target of [location.origin, ...(endpoint ? [endpoint] : [])]) {
         localStorage.removeItem(
           `station-pairing-pending-exchange:v1:${target}:direct`,
@@ -9525,11 +9564,16 @@ async function galleryPairingFixture(
       }
       if (clearActiveChats) sessionStorage.removeItem('activeChats');
     }, options);
+  const reset = async () => {
+    // A live reconciler can write a journal hold while its storage is cleared.
+    await page.goto(resetUrl.href);
+    await clearStored();
   };
   const cleanup = async () => {
     try {
       try {
-        if (!page.isClosed()) await reset();
+        // The app, and its reconciler, are gone by then.
+        if (!page.isClosed()) await clearStored();
       } finally {
         for (const unroute of routes.reverse()) {
           if (page.isClosed()) break;
@@ -10498,7 +10542,7 @@ const SCREENS: Screen[] = [
         ).toBeDisabled();
       },
       cleanup: async () => {
-        for (const cleanup of cleanups) await cleanup();
+        await runCleanups(cleanups);
         cleanups = [];
       },
     };
@@ -11213,7 +11257,7 @@ const SCREENS: Screen[] = [
         try {
           await assertReducedMotion(page, '.skeleton');
         } finally {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         }
       },
     } satisfies Screen;
@@ -11619,7 +11663,7 @@ const SCREENS: Screen[] = [
           ).toBeVisible({ timeout: 10_000 });
           await expect(page.locator('.station-dialog__overlay')).toBeVisible();
         } finally {
-          for (const cleanup of cleanups.reverse()) await cleanup();
+          await runCleanups(cleanups.reverse());
         }
       },
     } satisfies Screen;
@@ -11942,18 +11986,16 @@ const SCREENS: Screen[] = [
           },
           cleanup: async () => {
             const page = fixturePage;
-            await hooks.cleanup?.();
-            await page.unroute('**/api/orchestration/sessions/read-model');
-            await page.unroute(`**/api/conversations/${id}/open`);
-            await page.unroute(
-              `**/api/orchestration/conversations/${id}/inbox`,
-            );
-            await page.unroute(
-              `**/api/orchestration/conversations/${id}/event-window**`,
-            );
-            await page.unroute(
-              `**/api/orchestration/sessions/${id}/turns/*/basis`,
-            );
+            await runCleanups([
+              async () => hooks.cleanup?.(),
+              ...[
+                '**/api/orchestration/sessions/read-model',
+                `**/api/conversations/${id}/open`,
+                `**/api/orchestration/conversations/${id}/inbox`,
+                `**/api/orchestration/conversations/${id}/event-window**`,
+                `**/api/orchestration/sessions/${id}/turns/*/basis`,
+              ].map((url) => () => page.unroute(url)),
+            ]);
           },
         };
       }),
@@ -12576,6 +12618,8 @@ interface Shot {
   attempts?: 1 | 2;
   /** The final attempt's app error surface, when that is why the screen failed. */
   appError?: AppErrorObservation;
+  /** App files the page did not get, when no error surface names them. */
+  lostFiles?: string[];
   /**
    * Report only. Between the controls read just before the screenshot and
    * those read after the audit: which names changed, and how far
@@ -12755,18 +12799,6 @@ function readGalleryCheckout() {
     };
   }
 }
-/** One line per failed screen, naming a lost lazy chunk as such (#5028). */
-function failedShotReasons(shots: Shot[]): string[] {
-  return shots
-    .filter((shot) => !shot.ok)
-    .map((shot) =>
-      failedScreenReason(
-        shot.screen.name,
-        shot.error ?? 'screen did not render',
-        shot.appError,
-      ),
-    );
-}
 
 test('build gallery — capture key screens', async ({ page }) => {
   const browserErrors: string[] = [];
@@ -12840,6 +12872,7 @@ test('build gallery — capture key screens', async ({ page }) => {
   const origin = new URL(
     process.env.PW_BASE_URL ?? test.info().project.use.baseURL ?? '',
   ).origin;
+  const cleanUp = await createScreenCleanup(page, origin);
   const documents = createDocumentTracker();
   const assets = createGalleryAssetDiagnostics(
     origin,
@@ -13395,15 +13428,17 @@ test('build gallery — capture key screens', async ({ page }) => {
           cleanup: async () => {
             faultAttempt?.release();
             faultAttempt = null;
-            try {
-              await screen.cleanup?.();
-            } finally {
-              if (faulted) await evictFaultedChunks();
-            }
-            if (screenFault(screen, 'fail-cleanup', attempt))
-              throw new Error(
-                'Gallery fault injection: the screen cleanup threw (fail-cleanup).',
-              );
+            await cleanUp(screen.name, async () => {
+              try {
+                await screen.cleanup?.();
+              } finally {
+                if (faulted) await evictFaultedChunks();
+              }
+              if (screenFault(screen, 'fail-cleanup', attempt))
+                throw new Error(
+                  'Gallery fault injection: the screen cleanup threw (fail-cleanup).',
+                );
+            });
           },
           now: () => performance.now(),
           wait: (ms) => page.waitForTimeout(ms),
@@ -13560,6 +13595,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               uiAudit,
               attempts,
               appError,
+              lostFiles,
               controlsAfterPhoto,
               controlMovement,
             }) => ({
@@ -13576,6 +13612,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               uiAudit,
               attempts: attempts ?? 1,
               appError,
+              lostFiles,
               controlsAfterPhoto,
               controlMovement,
             }),
@@ -13603,13 +13640,9 @@ test('build gallery — capture key screens', async ({ page }) => {
     }
   }
 
-  const failedReasons = failedShotReasons(shots);
-  for (const reason of failedReasons) console.log(reason);
-  const ok = shots.filter((shot) => shot.ok).length;
-  expect(
-    ok,
-    `every selected gallery screen should render; failed: ${failedReasons.join('; ') || 'none recorded'}`,
-  ).toBe(selectedScreens.length);
+  requireEveryScreen(shots, selectedScreens.length, (line) =>
+    console.log(line),
+  );
   const projectHashes = new Map(
     shots
       .filter((shot) => shot.ok && shot.screen.name.startsWith('project-'))

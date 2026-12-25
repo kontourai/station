@@ -1,0 +1,15 @@
+{
+  "revision": "4540bddc21943f05c0f7fbed5974130f81cbc5ef",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added that starting or ending a selection moves no row and that the finger that held can press nothing else until it lifts. Checked against inboxSelectionStill.ts, useContextMenuGesture.ts and holds in a real Station at 390 px.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxPanel.css","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Rewrote how a hold's own long press and click are taken: at the document, until the finger lifts. Added that a selection moves no row. Checked against useContextMenuGesture.ts and its tests.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The row change is still: the selection box takes room from the title and never changes a row's height. No motion claim changes.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css"]},
+
+    {"path":"docs/design/placement.md","note":"The phone Chats list keeps its place, its entry points and Browse all conversations at its end. No placement claim changes.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Holding a row, Select conversations, the bottom tray and Filter chats work as described. Only the icons' size and what a hold can also select changed.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]}
+  ]
+}

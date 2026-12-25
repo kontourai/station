@@ -82,6 +82,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useFlowDefinitionsQuery: () => ({ data: undefined }),
+  // Changes asks whether its folder is still there.
+  useReposQuery: () => ({ data: undefined }),
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
   useNavigation: () => ({

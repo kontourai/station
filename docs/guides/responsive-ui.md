@@ -632,7 +632,7 @@ mark and Mic beside the text; Send takes Mic's place once there is a draft, and
 Stop shows during a turn. With Station Voice on, that one mic opens a Voice
 menu (**Dictate**, and **Talk with** the agent's name) instead of standing
 beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
-Queue or Steer above the draft. A Project chat offers Coding from its menu when available: the desktop header keeps a button for it, and a phone's chat menu lists **Open in Coding**.
+Queue or Steer above the draft. Without the Chat workspace preview, a Project chat offers **Open in Chats**, which opens that chat on the Chats page: the desktop header keeps a button for it, and a phone's chat menu lists it. With the preview on it is not offered; a plugin layout that owns the chat keeps its own entry.
 The new-chat composer's controls are one row at every width from 320px:
 Attach, voice and More, then Agent & model, then Start with its whole label.
 Agent & model gives up its width first: it shows the model's short name
@@ -857,15 +857,15 @@ row's hold opens its Details sheet.
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
 Only a finger or pen can hold (500ms, cancelled by 8px of movement or a scroll).
-The click the hold ends in is swallowed for up to 700ms on the item or on a
-surface the item renders, including the menu or sheet the hold opened under the
-finger. Any new press there ends that window, so a deliberate tap on the menu
-acts. A menu rendered outside the item, like the file tree's, is never
-affected. A press inside what the
-item opened never starts a hold on the item, and a right-click there is that
-surface's own. The platform's own long-press `contextmenu` for the same hold
-is refused to the platform. On the item or its `⋯` menu's backdrop it reopens
-the menu, which Chromium's long-press can close by moving focus. Opens must be
+Until that finger lifts it can do nothing else, wherever it lands: what the hold
+opened can move the page, and the platform hit-tests its own long press and the
+click of the lift afresh, so either could act on another item. The hook takes
+both at the document. The guard ends with that click, with the next press or
+key, or 700ms after the lift, so a deliberate tap on the menu acts. A press
+inside what the item opened never starts a hold on the item, and a right-click
+there is that surface's own. The platform's long-press `contextmenu` for the
+same hold reopens the menu, which Chromium's long-press can close by moving
+focus. Opens must be
 idempotent. While a finger is down on
 an item with a hold, the hook refuses the platform's drag and text selection there:
 Android starts a draggable row's drag just before the hold completes and cancels
@@ -894,9 +894,10 @@ origin gets the guard's one menu of its own: Open link (a click on the link, so
 it routes the way a left-click does) and Copy link. A browser tab keeps the
 browser's own menu. The behavior is covered in jsdom by the
 `*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
-cases in `FileTreePanel.test.tsx`, `InboxRow.test.tsx` and
-`InboxRow.touchHold.test.tsx`, and was rendered in
-Chromium. A Chats row's hold was also checked in Chrome on an Android emulator
+cases in `useContextMenuGesture.test.tsx`, `FileTreePanel.test.tsx`,
+`InboxRow.test.tsx` and `InboxRow.touchHold.test.tsx`, and was rendered in
+Chromium. `phone-chats-list.browser.test.tsx` holds rows with Chromium's touch
+input. A Chats row's hold was also checked in Chrome on an Android emulator
 and Safari on an iOS simulator. Nothing here has been verified in WKWebView or
 WebView2, or on a physical phone.
 
@@ -973,6 +974,9 @@ holds Search and Filter. Filters combine Station, Project and status. Hold a con
 choose **Select conversations** to select rows. The tray offers Snooze and
 Mark done; Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
+Starting or ending a selection moves no row
+([`inboxSelectionStill.ts`](../../src-ui/src/components/chat-dock/inboxSelectionStill.ts)):
+the finger that started it is still on the list.
 
 The answer's **⋯** sheet lists the answer's actions itself (Provenance,
 Reasoning, Add to Task) below its summary row, instead of a second **⋯** whose

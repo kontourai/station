@@ -22,8 +22,8 @@ Station is open source and has a public SDK for plugins.
 
 <table>
   <tr>
-    <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home, where you describe what you want done, choose an agent and a model, and start the work."><br>Start work from Home</td>
-    <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same request box and agent choice."><br>Continue on your phone</td>
+    <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home on first start. It offers two coding agents and Station’s own engine, above the box where you describe what you want done."><br>Choose what does the work</td>
+    <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same choice of what does the work."><br>The same Home on a phone</td>
     <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/task-capabilities-dark-mobile.png"><source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/task-capabilities-light-mobile.png"><img src="tests/screenshots.baseline/task-capabilities-light-mobile.png" height="300" alt="A Station Task room on a phone, listing its plan, work chats, and artifacts and receipts."></picture><br>Check a Task from anywhere</td>
   </tr>
 </table>
@@ -192,6 +192,22 @@ If something is not ready, Station keeps the setup action visible. Run
 Station is in active development. Install the Nightly with one command, use a
 Nightly desktop build, or run from source. The first Stable release is in
 preparation; no Stable release is published yet.
+
+Working with agents:
+
+- **Works today:** you direct your own agents and continue from another device.
+  A new chat in a Project starts with the Project's goal and instructions, and
+  work on a Task with its decisions and open questions. A finished Task offers
+  the decisions recorded in it as lessons, and you choose which ones the Project
+  keeps. The Project needs a knowledge store for that.
+- **As a preview, off by default:** a [personal agent chat](docs/user/houston.md)
+  that tells you when your work needs you and can hand out work for you, and an
+  agent that teammates can ask in a shared Task.
+- **Not yet:** one lead of your own across all your Projects, and offering your
+  own agents to others. Today teammates can only ask agents of whoever runs the
+  Station. The
+  [constitution](docs/strategy/constitution.md#who-directs-which-agent) says
+  where this is going.
 
 ### Start alone. Bring someone in at the decision.
 

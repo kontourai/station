@@ -254,7 +254,8 @@ passthrough tokens have not been promoted to bound credentials.
 `browser_hover` accepts the same ref, locator or viewport CSS-pixel point as
 click. `browser_drag` takes `source` and `target` objects in that shape and sends
 a left-button pointer drag with twelve intermediate moves. Both ends must be
-visible together; it does not synthesize HTML drag data or transfer files.
+visible together. The page sees a real mouse drag, so sliders, text selection
+and elements it makes draggable respond; no files are transferred.
 `browser_select` takes a ref or locator for a native `<select>` and exactly one
 `value` or `label`. It selects one enabled, exact matching option, clears the
 other selections and emits `input` and `change`; duplicate matches, disabled
@@ -523,6 +524,11 @@ tab closes that server session; **Reopen tab** creates a new session from its
 last recorded, redacted URL. It does not restore POST data, secrets removed from
 the recorded URL, page history or the closed session's authority. The last tab
 can be ended through **End for everyone**.
+
+Chromium itself shows one tab per window and pauses the others, so the host
+keeps a page awake while a viewer streams it or an agent's tool runs in it, and
+for one minute after that. A page that pauses is told so
+(`document.visibilityState`), as in any browser.
 
 A `target=_blank` link or `window.open` is admitted as its actual Chromium
 target, with a separate session in the opener's Project/profile and an opener
@@ -959,6 +965,19 @@ device does not leave an idle agent blocking the human Tools drawer. Input
 responses carry the lease after completion/release; it may still name the agent
 if another concurrent call remains active.
 
+Between calls a device stays with the chat whose Agent last used it: while that
+Agent's reply runs, for at most 30 minutes after the last use, and otherwise for
+five minutes after it. Closing the session or deleting the chat frees it at
+once. Until then every tool of another chat is refused `device-in-use`, with
+`freeWithinMinutes`, up to five `freeDevices` and a sentence that says what to
+do; it never says which chat has the device. `device_list` marks such a device
+`inUseByAnotherChat`. Agents of one chat share its devices, and a refused call
+does not count as use. This holds back other chats' Agents only: a person can
+take over at any time, and the Agent is told that a person did. Station keeps it
+in memory, so a restart frees every device. It keeps two chats from disturbing
+each other; it does not separate them, because a shared device shows whoever
+uses it next what was left open.
+
 Complete pointer/key gestures within one batch: send down/move/up or key down/up
 together. Unmatched presses/releases return `incomplete-gesture` before any event
 is sent. Cross-call holds, drags and held keys are unsupported, and this API has
@@ -1263,9 +1282,9 @@ person's **Add to Task clips** is refused while off, and the same recording can
 be added after Walkthroughs is turned back on. Local speech does not substitute
 for Walkthroughs on any Task clip path.
 
-Task clips live under the Project's private `walkthroughs/.task-clips/` tree,
-scoped to Project, Task and Task creation time. They do not appear in the
-Project import list. Task Review authorization and the live Walkthroughs preview
+Task clips live in the Station home's private `task-recordings/` folder, scoped
+to Project, Task and Task creation time. They stay with the Task when its
+Project is deleted, and do not appear in the Project import list. Task Review authorization and the live Walkthroughs preview
 are checked on list, manifest, frame and video reads; another Task's clip is not
 found. There is no Task clip deletion route in this increment.
 

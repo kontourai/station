@@ -1,0 +1,61 @@
+{
+  "revision": "53ac13ce689a43a81c0505ffb49c42ba4dabab98",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Rewrote Chat attachments: files stay with their conversation, a daily check removes only blobs nothing names after a week, both limits are off unless set, and the days do not apply to Task rooms. Checked against AttachmentBlobStore, EventStore.deleteThread and removeUnusedAttachments, and RoomAttachments.store.","inputs":["docs/reference/config.md","src-server/services/orchestration/attachment-blob-store.ts","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Replaced the sentence that chat images may become unavailable after a retention period: a file stays as long as its chat, Task or channel message. Checked against the three attachment stores.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Orphaned attachment blobs are removed by EventStore.removeUnusedAttachments, not by retention. The spill design itself is unchanged.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts","src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The Task store refuses an upload for its size only when the operator set a limit; unbound bytes are still removed only after a complete binding scan.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/__tests__/task-room-attachments.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only deleteThread's file removal and the new daily removeUnusedAttachments changed. Searched each citing page for claims about stored files, retention and deleteThread; none depends on the changed behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added threadInboxFiles, which reads the files stored entries name. No command, state or response of the inbox changed; the citing pages' claims about queued files still hold.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added threadInboxFiles, which reads the files stored entries name. No command, state or response of the inbox changed; the citing pages' claims about queued files still hold.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added threadInboxFiles, which reads the files stored entries name. No command, state or response of the inbox changed; the citing pages' claims about queued files still hold.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Added threadInboxFiles, which reads the files stored entries name. No command, state or response of the inbox changed; the citing pages' claims about queued files still hold.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Added threadInboxFiles, which reads the files stored entries name. No command, state or response of the inbox changed; the citing pages' claims about queued files still hold.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Age and size limits are off unless set. The citing pages other than config.md make no claim about how long a file is kept.","inputs":["src-server/services/orchestration/attachment-blob-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Age and size limits are off unless set. The citing pages other than config.md make no claim about how long a file is kept.","inputs":["src-server/services/orchestration/attachment-blob-store.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the Chat attachments section changed. The citing pages refer to other settings.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only the Chat attachments section changed. The citing pages refer to other settings.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the Chat attachments section changed. The citing pages refer to other settings.","inputs":["docs/reference/config.md"]}
+  ]
+}
