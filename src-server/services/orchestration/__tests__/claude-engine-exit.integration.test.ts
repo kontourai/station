@@ -127,12 +127,23 @@ function newService() {
   });
 }
 
+/** Tied to the store the way the Station's runtime ties it. */
+const newAdapter = () =>
+  new ClaudeAdapter({
+    engineExitStreamGraceMs: 20,
+    nativeSessionOwnership: {
+      assertMutable: (id) => store.assertNativeSessionMutable(id),
+      claim: (key, id, rebind, resumeCursor) =>
+        store.claimNativeSessionIdentity(key, id, rebind, resumeCursor),
+      retired: (id) => store.recordNativeSessionRetired(id),
+    },
+  });
 beforeEach(() => {
   dir = tempDir('zz-verify-claude-');
   store = new EventStore(join(dir, 'o.sqlite'));
   mockFindCliBinaryAsync.mockResolvedValue(null);
   mockRunCliCommand.mockResolvedValue(null);
-  adapter = new ClaudeAdapter({ engineExitStreamGraceMs: 20 } as never);
+  adapter = newAdapter();
   warn.mockReset();
   service = newService();
   engines.length = 0;
@@ -824,7 +835,7 @@ describe('a Claude engine that dies after its launch configuration was replaced'
     // Station ends without a goodbye; the next one reads only the store.
     const before = service;
     const engineBefore = adapter;
-    adapter = new ClaudeAdapter({ engineExitStreamGraceMs: 20 } as never);
+    adapter = newAdapter();
     service = newService();
     try {
       mockQuery.mockClear();
