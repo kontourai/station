@@ -689,8 +689,10 @@ for (const theme of ['dark', 'light'] as const)
       // The choice still works from where it sits, and reaching it from the
       // keyboard shows a focus ring.
       await page.setViewportSize({ width: 390, height: 844 });
+      const folder = page.getByText('kontourai/station', { exact: true });
+      await folder.waitFor();
       await workspace.selectOption({ label: 'Separate copy' });
-      await page.getByText('Runs in a separate copy').waitFor();
+      await folder.waitFor({ state: 'detached' });
       // The picker's words follow the choice.
       expect(
         await page

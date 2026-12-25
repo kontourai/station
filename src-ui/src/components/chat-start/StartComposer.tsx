@@ -1111,13 +1111,8 @@ export function StartComposer({
             >
               {workspaceReason}
             </span>
-          ) : copyWanted ? (
-            !workspace.unavailableReason && (
-              <span className="start-composer__folder">
-                Runs in a separate copy
-              </span>
-            )
           ) : (
+            !copyWanted &&
             project.status === 'ready' &&
             project.folder &&
             (project.folderIsHelp ? (
@@ -1127,7 +1122,10 @@ export function StartComposer({
                 className="start-composer__folder"
                 title={project.folderTitle ?? project.folder}
               >
-                {project.folder}
+                {/* Beside "The folder" its name is enough. */}
+                {workspace
+                  ? project.folder.replace(/^Runs in /, '')
+                  : project.folder}
               </span>
             ))
           )}

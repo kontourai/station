@@ -2395,7 +2395,12 @@ test('starts a new worktree from a shared-default Project and offers Add model a
   expect(
     screen.getByRole('option', { name: 'Separate copy', selected: true }),
   ).toBeTruthy();
-  expect(screen.getByText('Runs in a separate copy')).toBeTruthy();
+  // The choice says it; nothing beside it repeats it or names the folder.
+  expect(
+    document.querySelector(
+      '.start-composer__folder:not(.start-composer__model)',
+    ),
+  ).toBeNull();
   await openAddModel();
   expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });

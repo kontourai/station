@@ -379,7 +379,7 @@ describe('stale send-failure actions', () => {
     };
     const names = () =>
       screen
-        .queryAllByRole('button', { name: /^(Start in|Retry)/ })
+        .queryAllByRole('button', { name: /^(Start without|Retry)/ })
         .map((button) => button.textContent);
     clearEphemeralMessagesSpy.mockClear();
     const view = renderDock(
