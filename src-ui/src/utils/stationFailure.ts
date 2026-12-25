@@ -19,7 +19,11 @@ export const STATION_FAILURE_UNREADABLE =
 export const STATION_FAILURE_UNREACHABLE =
   'Could not reach Station. Check the connection, then try again.';
 
+/** Only where trying again can help: Station failed, or had no time. */
 export const READ_FAILURE_FALLBACK = 'Try again in a moment.';
+
+/** Refusals that pass by themselves: a timeout, a conflict, too much at once. */
+const PASSING_REFUSALS = new Set([408, 409, 423, 425, 429]);
 
 const TERMINAL_RECOVERY_COPY = new Map([
   [
@@ -35,7 +39,7 @@ const TERMINAL_RECOVERY_COPY = new Map([
 ]);
 
 export interface StationFailure extends ChatErrorTranslation {
-  /** Station had nothing to say about the cause: `body` is the generic retry line. */
+  /** Nothing is known about the cause: `body` is a generic line. */
   unexplained?: boolean;
   authority: 'source' | 'target' | 'unknown';
   delivery: 'refused' | 'uncertain';
@@ -234,7 +238,12 @@ export function describeStationFailure(
       : translated.title === 'Error'
         ? {
             title: 'Request failed',
-            body: READ_FAILURE_FALLBACK,
+            // A clear no whose reason this app does not know stays a no. It
+            // promises nothing; the details carry what Station said.
+            body:
+              refused && !PASSING_REFUSALS.has(remoteStatus ?? 0)
+                ? refusedWithoutReason(action)
+                : READ_FAILURE_FALLBACK,
             disclosureRaw: true,
             unexplained: true,
           }
@@ -245,6 +254,14 @@ export function describeStationFailure(
     delivery: refused ? 'refused' : 'uncertain',
     recovery: refused ? 'retry' : 'check',
   };
+}
+
+function refusedWithoutReason(
+  action: StationFailureAction | undefined,
+): string {
+  if (action?.kind === 'read') return "Station couldn't read this.";
+  if (action?.kind === 'write') return "Station didn't make this change.";
+  return "Station didn't accept it.";
 }
 
 function refusalPredicate(action: StationFailureAction | undefined): string {
