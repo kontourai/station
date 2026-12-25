@@ -1,0 +1,403 @@
+{
+  "revision": "5c2081fc2929b97bcd053d601da6efffcc98a2f1",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only the description of the start-workspace-choice preview changed: it says separate copy where it said new worktree. Searched every citing page for that sentence; docs/user/settings.md quotes it and was changed with it. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The first turn of an engine in a folder whose repository has a .jj now carries one line to use jj, on the turns that carry the workload budget and not for a resumed native transcript. runtime-and-infra.md lists the first-turn lines and names it; the other citing pages describe behaviour this does not touch.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"A refused separate copy that the person chose for this chat offers Start without a separate copy first and Retry beside it; a Project-wide choice still offers only Retry. Admission, retry identity and queueing are unchanged, so the citing pages hold.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"The branch label comes from one helper that says jj where a repository uses it. Layout, links and the Files and Overview sections the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"A notice can carry a second, lesser action beside its first. Replies, previews and visual help that the citing pages describe are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"New worktree is called Separate copy, and the reason a choice is missing wraps instead of being cut off. The captures that cite it show no workspace choice; chat-composer.md and getting-started.md carry the new words.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"One rule lets the reason under the composer wrap. The captures that cite it show no such reason.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"One rule lets the reason under the composer wrap. The captures that cite it show no such reason.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"One rule lets the reason under the composer wrap. The captures that cite it show no such reason.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The workspace choice test follows the new words and also covers a jj repository. The invitation captures and the acceptance page rest on other tests in that file.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Several models are not offered where the repository uses jj, as already without a commit. Nothing else in the New chat dialog changed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Several models are not offered where the repository uses jj, as already without a commit. Nothing else in the New chat dialog changed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Several models are not offered where the repository uses jj, as already without a commit. Nothing else in the New chat dialog changed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Several models are not offered where the repository uses jj, as already without a commit. Nothing else in the New chat dialog changed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Several models are not offered where the repository uses jj, as already without a commit. Nothing else in the New chat dialog changed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Several models are not offered where the repository uses jj, as already without a commit. Nothing else in the New chat dialog changed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a comment changed.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a comment changed.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Only a comment changed.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Only a comment changed.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only a comment changed.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a comment changed.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A notice may hold a second action. Session state, tapes and storage are unchanged.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A notice may hold a second action. Session state, tapes and storage are unchanged.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"A notice may hold a second action. Session state, tapes and storage are unchanged.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A notice may hold a second action. Session state, tapes and storage are unchanged.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A notice may hold a second action. Session state, tapes and storage are unchanged.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A start from Home shows Chat first when the dock is open on another pane, then hands the draft over again. The pages that describe Home starts hold.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"A start from Home shows Chat first when the dock is open on another pane, then hands the draft over again. The pages that describe Home starts hold.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"A start from Home shows Chat first when the dock is open on another pane, then hands the draft over again. The pages that describe Home starts hold.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"A start from Home shows Chat first when the dock is open on another pane, then hands the draft over again. The pages that describe Home starts hold.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The review names jj where the checkout uses it instead of HEAD. What is compared and submitted is unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"The review names jj where the checkout uses it instead of HEAD. What is compared and submitted is unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The review names jj where the checkout uses it instead of HEAD. What is compared and submitted is unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Status and repository reads add versionControl: jj; checkout, commit and push refuse with uses-jj there. sdk.md states it; the workspace context and development pages describe confinement and commands that did not change.","inputs":["src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Status and repository reads add versionControl: jj; checkout, commit and push refuse with uses-jj there. sdk.md states it; the workspace context and development pages describe confinement and commands that did not change.","inputs":["src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Status and repository reads add versionControl: jj; checkout, commit and push refuse with uses-jj there. sdk.md states it; the workspace context and development pages describe confinement and commands that did not change.","inputs":["src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The folder line takes the finished words, Branch main or jj. The connection and settings pages describe the section, not that line.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The folder line takes the finished words, Branch main or jj. The connection and settings pages describe the section, not that line.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"A request to show Chat brings its tab forward in an open dock. Placement rules and pane relationships are unchanged.","inputs":["src-ui/src/contexts/RegionModelContext.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"A request to show Chat brings its tab forward in an open dock. Placement rules and pane relationships are unchanged.","inputs":["src-ui/src/contexts/RegionModelContext.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The left-behind sentence uses the shared branch label. What is carried and what stays is unchanged.","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The left-behind sentence uses the shared branch label. What is carried and what stays is unchanged.","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The blocked start test covers jj beside no commit yet. The pages that cite it describe both.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The blocked start test covers jj beside no commit yet. The pages that cite it describe both.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"A chosen or default copy of a jj repository is refused; a copy that keeps an agent apart from another writer is still made. isolated-agent-runs.md says so; contracts.md lists the start reasons.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A chosen or default copy of a jj repository is refused; a copy that keeps an agent apart from another writer is still made. isolated-agent-runs.md says so; contracts.md lists the start reasons.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec follows the new words of the workspace choice. The coverage row is unchanged.","inputs":["tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The separate copy choice is off with a reason in a jj repository, as without Git.","inputs":["src-ui/src/views/project-settings/WorkspaceSection.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"A new Task records no branch where the repository uses jj, instead of HEAD.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"The refusal texts say separate copy, count one change as it, and name jj. The codes are unchanged.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The branch line uses the shared label. Its responsive behaviour is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The branch fact uses the shared label. Its responsive behaviour is unchanged.","inputs":["src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"The refused copy cases follow the new words. The command behaviour the page cites is tested elsewhere in the file and unchanged.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Commit and push answer uses-jj before they read or write anything. sdk.md states it.","inputs":["src-server/services/projects/coding-git-actions.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Adds the jj cases: refused clean or not, and still made beside another writer.","inputs":["src-server/services/projects/__tests__/worktree-provisioning-service.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Adds the jj answer to the workspace choice cases.","inputs":["src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds the jj cases against real git: named so, and nothing committed, switched or pushed.","inputs":["src-server/routes/projects/__tests__/coding-git-ops.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"DiscoveredRepo and workspaceStatus gain the optional versionControl; sdk.md describes it.","inputs":["packages/sdk/src/query-domains/projectData.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"GitStatusResult gains the optional versionControl; sdk.md describes it.","inputs":["packages/sdk/src/query-domains/gitStatus.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One table row says separate copy where it said new worktree. The citing pages refer to other rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"One table row says separate copy where it said new worktree. The citing pages refer to other rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"One table row says separate copy where it said new worktree. The citing pages refer to other rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Adds worktreeBase jj and the refusal task-worktree-uses-jj. The citing pages refer to other sections.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Adds worktreeBase jj and the refusal task-worktree-uses-jj. The citing pages refer to other sections.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Adds worktreeBase jj and the refusal task-worktree-uses-jj. The citing pages refer to other sections.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Adds versionControl and the uses-jj refusal. The citing pages point at the reference as a whole.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Adds versionControl and the uses-jj refusal. The citing pages point at the reference as a whole.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/first-release.md","note":"One option is named a separate copy per chat, as in the app. The plan is otherwise unchanged.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"One option is named a separate copy per chat, as in the app. The plan is otherwise unchanged.","inputs":["docs/design/first-release-projects.md"]}
+  ]
+}

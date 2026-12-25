@@ -1,0 +1,21 @@
+{
+  "revision": "5c2081fc2929b97bcd053d601da6efffcc98a2f1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Names the jj line among the first-turn lines, checked against orchestration-service.ts and workload-first-turn-context.test.ts.","inputs":["docs/architecture/modules/runtime-and-infra.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The workspace choice, the refused copy and its two buttons read as the screens do, checked on desktop and phone in a running Station with a real jj repository.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"The third option is named as in the app.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"States the jj refusal and the exception for a second writer. With jj 0.48.0 a branch committed in a Git worktree appears as a bookmark in the jj repository.","inputs":["docs/design/isolated-agent-runs.md"]},
+
+    {"path":"docs/reference/api.md","note":"worktreeBase jj and task-worktree-uses-jj, checked against project-chat-defaults.ts and worktree-provisioning-service.ts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"versionControl on status and repositories and 409 uses-jj on checkout, commit and push, checked against coding.ts and its tests.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The jj paragraph matches the running app: the word jj, the Changes list, the advice, the line the agent receives. The separate copy wording follows the app.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/settings.md","note":"The preview row matches the registered description.","inputs":["docs/user/settings.md"]}
+  ]
+}
