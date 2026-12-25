@@ -891,6 +891,18 @@ it.each([
     reason: 'other-check-failed',
   },
   {
+    name: 'a failed check while the summary check does not exist yet',
+    commitState: 'absent',
+    otherConclusion: 'failure',
+    reason: 'other-check-failed',
+  },
+  {
+    name: 'a check cancelled before removal while the summary does not exist yet',
+    commitState: 'absent',
+    otherConclusion: 'cancelled',
+    reason: 'required-check-cancelled-early',
+  },
+  {
     name: 'a required check cancelled before removal',
     otherConclusion: 'cancelled',
     reason: 'required-check-cancelled-early',
