@@ -4639,8 +4639,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               pageChatPending || pageChatRemote
                 ? null
                 : (pageChatProject ?? null),
-            ...(pageChatPending ? { pending: true } : {}),
-            ...(pageChatRemote && !pageChatPending ? { remote: true } : {}),
+            pending: pageChatPending,
+            remote: pageChatRemote && !pageChatPending,
           },
     );
   }, [

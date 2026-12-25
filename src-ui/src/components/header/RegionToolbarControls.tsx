@@ -271,9 +271,9 @@ function RegionToggleButton({
 }: {
   toggle: RegionToggle;
   /** Something inside is waiting for the person. */
-  needsYou: boolean;
+  needsYou?: boolean;
   /** Chats working in it, where the closed panel has no bar to say so. */
-  working: number;
+  working?: number | false;
   onOpenChooser: (trigger: HTMLElement) => void;
 }) {
   const label = `${toggle.label} region`;
@@ -333,7 +333,7 @@ function RegionToggleButton({
       {needsYou && (
         <span className="app-toolbar__region-mark" aria-hidden="true" />
       )}
-      {working > 0 && (
+      {!!working && (
         <span className="app-toolbar__region-count" aria-hidden="true">
           {working}
         </span>
@@ -488,9 +488,7 @@ function ConnectedRegionToolbarControls() {
             toggle={toggle}
             needsYou={says && chat.needsYou}
             working={
-              says && toggle.region === 'bottom' && withoutBar
-                ? chat.working
-                : 0
+              says && toggle.region === 'bottom' && withoutBar && chat.working
             }
             onOpenChooser={(trigger) => {
               const box = trigger.getBoundingClientRect();

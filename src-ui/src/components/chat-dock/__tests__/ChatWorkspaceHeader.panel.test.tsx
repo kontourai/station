@@ -10,7 +10,8 @@ import {
 import { createRef } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { DockShellChrome } from '../../../hooks/useDockShellChrome';
-import { reportPanelRows, usePanelChat } from '../../../regions/panel-marks';
+import { usePanelChat } from '../../../regions/panel-marks';
+import { reportPanelRows } from '../../../regions/panel-rows';
 import { RegionChromeSlotsContext } from '../../../workspace-panes/RegionChromeSlots';
 
 vi.mock('../../../hooks/useKeyboardShortcut', () => ({
@@ -89,7 +90,7 @@ test('a wide panel keeps the changed-file count in its header', () => {
   });
   expect(screen.queryByText('A chat')).toBeNull();
   unmount();
-  expect(said()).toMatchObject({ region: null, title: null, menu: false });
+  expect(said()).toEqual({});
 });
 
 test('a side panel shortens the count, and only the narrowest folds it away', () => {
@@ -169,7 +170,7 @@ test('a closed panel says what its button has to say without a bar', () => {
   // Another chat needs the person, so its tab says that too.
   expect(said()).toMatchObject({ needsYou: true, working: 2 });
   unmount();
-  expect(said()).toMatchObject({ needsYou: false, working: 0 });
+  expect(said()).toEqual({});
 });
 
 test('an open panel speaks only for the chat it shows', () => {

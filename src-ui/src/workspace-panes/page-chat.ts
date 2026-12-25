@@ -43,60 +43,54 @@ export function usePageChat(): PageChat | null {
   return useSyncExternalStore(subscribe, () => pageChat);
 }
 
-const CHOSEN_KEY = 'station:panel-project-for-chat:v1';
-const TERMINAL_KEY = 'station:panel-terminal-project:v1';
-
 /** Kept for this window, so a reload shows what was there. */
-function read<T>(key: string, empty: T): T {
-  try {
-    return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? empty;
-  } catch {
-    return empty;
-  }
+const KEY = 'station:panel-projects:v1';
+let saved: {
+  chosen: Readonly<Record<string, string>>;
+  terminal: BoundProject | null;
+} = { chosen: {}, terminal: null };
+try {
+  saved = JSON.parse(sessionStorage.getItem(KEY) ?? '') ?? saved;
+} catch {
+  /* Nothing was kept. */
 }
-function write(key: string, value: unknown) {
+function save(next: Partial<typeof saved>) {
+  saved = { ...saved, ...next };
   try {
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(value));
+    sessionStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
     /* Storage is optional presentation state. */
   }
   changed();
 }
 
-let chosen = read<Readonly<Record<string, string>>>(CHOSEN_KEY, {});
-
 /** The Project a person chose for the tools beside a chat that has none. */
 export function chooseProjectFor(chatId: string, projectSlug: string): void {
-  chosen = { ...chosen, [chatId]: projectSlug };
-  write(CHOSEN_KEY, chosen);
+  save({ chosen: { ...saved.chosen, [chatId]: projectSlug } });
 }
 
 export function useChosenProject(chatId: string | undefined): string | null {
-  return useSyncExternalStore(subscribe, () =>
-    chatId ? (chosen[chatId] ?? null) : null,
+  return useSyncExternalStore(
+    subscribe,
+    () => saved.chosen[chatId ?? ''] ?? null,
   );
 }
-
-let terminalProject = read<BoundProject | null>(TERMINAL_KEY, null);
 
 /**
  * Where the Terminal tab opened its shell. It stays there when the chat
  * beside it changes: a running command is never moved to another folder.
  */
 export function setTerminalProject(next: BoundProject | null): void {
-  if (JSON.stringify(next) === JSON.stringify(terminalProject)) return;
-  terminalProject = next;
-  write(TERMINAL_KEY, next);
+  if (next?.projectId !== saved.terminal?.projectId) save({ terminal: next });
 }
 
 /** Its last shell is closed: the tab has nothing left to stay for. */
 export function releaseTerminalProject(projectSlug: string): void {
-  if (terminalProject?.projectSlug === projectSlug) setTerminalProject(null);
+  if (saved.terminal?.projectSlug === projectSlug) setTerminalProject(null);
 }
 
 export function useTerminalProject(): BoundProject | null {
-  return useSyncExternalStore(subscribe, () => terminalProject);
+  return useSyncExternalStore(subscribe, () => saved.terminal);
 }
 
 /**

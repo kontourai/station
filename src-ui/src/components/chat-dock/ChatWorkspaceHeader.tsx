@@ -13,7 +13,8 @@ import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
-import { reportPanelChat, usePanelRows } from '../../regions/panel-marks';
+import { reportPanelChat } from '../../regions/panel-marks';
+import { usePanelRows } from '../../regions/panel-rows';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import {
