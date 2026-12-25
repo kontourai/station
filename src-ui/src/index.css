@@ -6758,28 +6758,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     );
   }
 
-  /* The bar over a full-page chat draws the divider between them. */
-  .chat-workspace-pane--fullscreen {
-    border-top: 0;
-  }
-
-  /* A panel meets the page on the plain divider. The accent answers the resize
-     handle: under the pointer, while it drags, and with keyboard focus. */
-  .app__main > [data-region="bottom"] {
-    border-top: 1px solid var(--k-line);
-  }
-
-  .app__main
-    > [data-region]:is(
-      .is-dragging,
-      :has(> .chat-dock__resize-handle:is(:hover, :focus-visible))
-    ) {
-    border-color: var(--st-accent);
-    > .chat-dock__resize-handle {
-      background: color-mix(in srgb, var(--st-accent) 30%, transparent);
-    }
-  }
-
   /* The same floor, for the notices above the dock (ChatDockHeader.css). */
   :root {
     --dock-page-floor: min(35dvh, 160px);
@@ -6826,7 +6804,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     height: 100%;
     max-height: 100%;
     border-top: none;
-    border-left: 1px solid var(--k-line);
+    border-left: 2px solid var(--accent-primary);
     box-shadow: none;
   }
 
@@ -6839,7 +6817,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .app__main > [data-region="left"] {
     grid-column: 1;
     border-left: none;
-    border-right: 1px solid var(--k-line);
+    border-right: 2px solid var(--accent-primary);
   }
 
   .app__main > [data-region="right"] {

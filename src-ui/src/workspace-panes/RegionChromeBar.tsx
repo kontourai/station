@@ -918,7 +918,12 @@ export function RegionChromeBar({
           onDragPointerDown,
         }}
         // The row's own height, so nothing below it moves when it arrives.
-        pending={<div className="region-chrome" style={{ blockSize: 48 }} />}
+        pending={
+          <div
+            className="region-chrome panel-header-pending"
+            style={{ blockSize: 48 }}
+          />
+        }
       />
     );
 

@@ -41,6 +41,7 @@ const ICON_ROOM = 30;
 const TAB_REST = 40;
 const TAB_CLOSE = 24;
 const TAB_MAX = 224;
+const OPEN_TAB_MAX = 352;
 
 /**
  * A panel's one row, the same for every tool: what is open, a way to add, and
@@ -160,7 +161,7 @@ export function PanelHeader({
           (sum, tab) =>
             sum +
             Math.min(
-              TAB_MAX,
+              tab.hasAttribute('data-selected') ? OPEN_TAB_MAX : TAB_MAX,
               TAB_REST +
                 (tab.querySelector('.panel-tab__name')?.scrollWidth ?? 0) +
                 (tab.hasAttribute('data-selected') ? TAB_CLOSE : 0),

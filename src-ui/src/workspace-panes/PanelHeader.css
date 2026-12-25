@@ -1,6 +1,6 @@
 /* One row for the bottom and right panels. Doubled class names outrank the
    old bar's rules in index.css, which phones and touch tablets still use. */
-.panel-header.chat-dock__header {
+.chat-dock .panel-header.chat-dock__header {
   position: relative;
   justify-content: flex-start;
   gap: calc(var(--k-space-1) / 2);
@@ -55,6 +55,8 @@
 }
 
 .panel-tab[data-selected] {
+  /* The open tab may say its whole name; it gives way only when it must. */
+  max-inline-size: 22rem;
   background: color-mix(in srgb, var(--st-accent) 14%, transparent);
   color: var(--k-text);
 }
@@ -74,6 +76,11 @@
   font: inherit;
   cursor: pointer;
   touch-action: none;
+}
+
+/* The tab wears its state, not the part under the pointer. */
+.panel-tab__main:hover {
+  background: transparent;
 }
 
 .panel-tab__main > svg {
@@ -106,7 +113,8 @@
 }
 
 .panel-tab__close,
-.panel-header__button {
+.panel-header__button,
+.panel-header__start > button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -148,7 +156,9 @@
   opacity: 1;
 }
 
-.panel-header__button {
+.panel-header__button,
+.panel-header__start > button {
+  position: relative;
   inline-size: 28px;
   block-size: 28px;
 }
@@ -165,7 +175,8 @@
 }
 
 .panel-tab__close:hover,
-.panel-header__button:hover {
+.panel-header__button:hover,
+.panel-header__start > button:hover {
   background: var(--k-panel-raised);
   color: var(--k-text);
 }
@@ -195,7 +206,7 @@
 }
 
 /* A hidden panel's bar keeps the height every folded bar has. */
-.is-collapsed .panel-header.chat-dock__header {
+.chat-dock.is-collapsed .panel-header.chat-dock__header {
   block-size: var(--chat-dock-header-height);
   min-block-size: 0;
 }
@@ -259,6 +270,12 @@
   padding-inline: 0;
 }
 
+/* The name shortens before any other tab leaves the row. */
+.panel-header[data-tight] .panel-tab[data-selected] {
+  flex: 0 1 auto;
+  min-inline-size: 5.5rem;
+}
+
 @container (max-width: 560px) {
   .panel-tab__main {
     gap: var(--k-space-1);
@@ -267,18 +284,4 @@
   .panel-tab__close {
     inline-size: 20px;
   }
-
-  /* The name shortens before any other tab leaves the row. */
-  .panel-tab[data-selected] {
-    flex: 0 1 auto;
-    min-inline-size: 5.5rem;
-    max-inline-size: 9rem;
-  }
-}
-
-/* The scene stays behind the page: a panel is a surface to read on. */
-.chat-dock:has(> * .panel-header, > .panel-header)
-  .chat-dock__workspace
-  > .workspace-landscape {
-  display: none !important;
 }

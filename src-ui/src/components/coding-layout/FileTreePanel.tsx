@@ -854,7 +854,9 @@ export function FileTreePanel({
       {/* A filter over nothing has nothing to say: it shows once there is a
           tree to filter, and stays while a filter is typed. */}
       {(inPanel || loading || tree.length > 0 || search !== '') && (
-        <div className="file-tree-panel__search">
+        <div
+          className={`file-tree-panel__search${inPanel ? ' file-tree-panel__search--first' : ''}`}
+        >
           <input
             type="search"
             className="file-tree-panel__search-input"

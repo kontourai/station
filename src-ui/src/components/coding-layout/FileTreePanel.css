@@ -29,6 +29,11 @@
   padding: 2px 8px 6px;
 }
 
+/* Under a panel's row, where nothing stands between them. */
+.file-tree-panel__search--first {
+  padding-block-start: var(--k-space-2);
+}
+
 .file-tree-panel__search-input {
   width: 100%;
   box-sizing: border-box;

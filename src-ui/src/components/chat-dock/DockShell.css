@@ -130,3 +130,37 @@
     ) !important;
   }
 }
+
+/* Here and not beside the row itself, which loads later: nothing may change
+   place or colour when it arrives. */
+/* A panel meets the page on the plain divider. The accent answers the resize
+   handle: under the pointer, while it drags, and with keyboard focus. */
+.app__main > [data-region]:has(.panel-header, .panel-header-pending) {
+  border-color: var(--k-line);
+  border-width: 0;
+}
+
+.app__main > [data-region="bottom"]:has(.panel-header, .panel-header-pending) {
+  border-top-width: 1px;
+}
+
+.app__main > [data-region="right"]:has(.panel-header, .panel-header-pending) {
+  border-left-width: 1px;
+}
+
+.app__main > [data-region="left"]:has(.panel-header, .panel-header-pending) {
+  border-right-width: 1px;
+}
+
+.app__main
+  > [data-region]:has(.panel-header, .panel-header-pending):is(
+    .is-dragging,
+    :has(> .chat-dock__resize-handle:is(:hover, :focus-visible))
+  ) {
+  border-color: var(--st-accent);
+}
+
+/* The scene stays behind the page: a panel is a surface to read on. */
+.chat-dock:has(.panel-header, .panel-header-pending) .workspace-landscape {
+  display: none !important;
+}
