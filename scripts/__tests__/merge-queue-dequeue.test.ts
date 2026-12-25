@@ -773,10 +773,11 @@ async function retryFixture({
       return {
         body: {
           sha: GROUP_SHA,
-          total_count: 1,
-          statuses: [
-            { context: 'Source verification policy', state: commitState },
-          ],
+          total_count: commitState === 'absent' ? 0 : 1,
+          statuses:
+            commitState === 'absent'
+              ? []
+              : [{ context: 'Source verification policy', state: commitState }],
         },
       };
     if (path === '/issues/comments') return { body: comments };
@@ -1104,6 +1105,10 @@ it.each([
     cancelledOffset: 1000,
   },
   { name: 'a pending commit status', commitState: 'pending' },
+  {
+    name: 'a required summary check GitHub has not created yet',
+    commitState: 'absent',
+  },
   {
     name: 'an undocumented webhook reason',
     event: { reason: 'vendor_reason' },
