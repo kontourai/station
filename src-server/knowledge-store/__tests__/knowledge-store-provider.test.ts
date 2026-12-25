@@ -276,8 +276,7 @@ describe('KnowledgeStoreProvider', () => {
       );
       expect(result).toEqual({
         ok: false,
-        reason:
-          'storeRoot is an empty directory with no .obsidian/ vault marker',
+        reason: 'This folder is empty. Choose your Obsidian vault.',
       });
     });
 

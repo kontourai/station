@@ -6,7 +6,10 @@
  * reason. Fixing the screen turns its case red: call `expectNothingMoves` then.
  */
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { mockChatShell } from './helpers/chat-shell-fixture';
 import { expectNothingMoves } from './helpers/no-movement';
+import { installMockOrchestrationSse } from './helpers/orchestration';
+import { storeConversation } from './helpers/stored-conversation-fixture';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -182,19 +185,19 @@ for (const viewport of [
     });
 
     test('a chat message that is too long to send', async ({ page }) => {
-      await page.goto('/');
-      await page.getByRole('textbox').first().fill('What needs my review?');
-      await page.getByRole('button', { name: 'Start', exact: true }).click();
+      // A stored chat, so that the case needs no engine.
+      await mockChatShell(page);
+      await installMockOrchestrationSse(page);
+      await storeConversation(page);
+      await page.goto('/?dock=open&maximize=true');
+      await page
+        .locator('#chat-dock')
+        .getByRole('button', { name: /^Station session\b/i })
+        .first()
+        .click();
       const composer = page.locator('.chat-input').first();
       const box = composer.locator('textarea');
       await expect(box).toBeVisible();
-      await expect(
-        page.getByText('Two pull requests need your review').first(),
-      ).toBeVisible({ timeout: 20_000 });
-      // The chat's own row changes when its turn ends.
-      await expect(
-        page.getByText('Working', { exact: true }).filter({ visible: true }),
-      ).toHaveCount(0, { timeout: 20_000 });
       await settled(page);
       await expectNothingMoves(page, {
         control: composer,

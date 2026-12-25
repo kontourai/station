@@ -1026,7 +1026,7 @@ offered until you have a writable personal store. Enter the vault's path, then c
 confirms that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
-(e.g. "storeRoot is an empty directory with no .obsidian/ vault marker"), never a generic "something
+(e.g. "This folder is empty. Choose your Obsidian vault."), never a generic "something
 went wrong" message and never silently creates a fresh store instead. The answer
 takes the place of the hint under the path. Only after a good check does **Connect** register the
 vault as your personal knowledge store.
