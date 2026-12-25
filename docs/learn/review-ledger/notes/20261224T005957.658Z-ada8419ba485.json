@@ -1,0 +1,7 @@
+{
+  "revision": "cc0c9951c189b5a75556e3a91811f4c47f659105",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"One rule left control-surfaces.css: padding for a sender line that no message has drawn since #4630. Nothing this page says about the phone header, sheets or targets uses it.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

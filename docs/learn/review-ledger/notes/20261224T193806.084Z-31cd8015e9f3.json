@@ -1,0 +1,17 @@
+{
+  "revision": "38aad481a22f86920beda8d4908e4a644035f0e3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Home's advice for a sign-in that can't read other Stations now names `station open`, and the closable failure text has a class of its own. The module boundaries this page lists are untouched.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Home's advice for a sign-in that can't read other Stations now names `station open`, and the closable failure text has a class of its own. What this page says about Home and plugins does not depend on it.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Home's advice for a sign-in that can't read other Stations now names `station open`, and the closable failure text has a class of its own. What this page says about Home and plugins does not depend on it.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Home's advice for a sign-in that can't read other Stations now names `station open`, and the closable failure text has a class of its own. The failure row keeps its class, role and buttons, which are what the page's readiness rules look for.","inputs":["docs/guides/testing.md","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Home's advice for a sign-in that can't read other Stations now names `station open`, and the closable failure text has a class of its own. The page does not quote the sentence.","inputs":["docs/user/concepts.md","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home's advice for a sign-in that can't read other Stations now names `station open`, and the closable failure text has a class of its own. The page does not quote the sentence; the settings guide already gives the same advice.","inputs":["docs/user/getting-started.md","src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}

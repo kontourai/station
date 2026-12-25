@@ -1,0 +1,19 @@
+{
+  "revision": "25ba86f2661cd61e09677122c84d177bab0c518c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Home test file gained cases for Start during an outage and the remote work notice; the map's entry for Home still names the right owner.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added what Start does during an outage and compared it with HomeStartComposer and the browser cases at 390 and 1280px. The rest of the composer claims are unaffected.","inputs":["docs/design/chat-composer.md","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The Apps row now waits to report a failure until Station is in reach. What this page says about where plugin apps appear is unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The Home test change covers Start and the remote work notice, not the plugin claims here.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added what Start does during an outage and compared it with HomeStartComposer and the browser cases. The start steps still match Home.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Looked at the picture. Home's composer changed only in what it says when Start is pressed during an outage, which this picture does not show; it stays an accurate record of its dated revision.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Looked at the picture. Home's composer changed only in what it says when Start is pressed during an outage, which this picture does not show; it stays an accurate record of its dated revision.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

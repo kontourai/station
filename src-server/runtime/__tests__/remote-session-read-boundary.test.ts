@@ -156,6 +156,24 @@ describe('remote session reads at the real auth boundary', () => {
     expect(fetchHistory).not.toHaveBeenCalled();
   });
 
+  // Home words its notice by this answer (`useHomeViewModel`).
+  test.each(['100.96.12.7', '127.0.0.1'])(
+    'the environment credential reads no other Station (from %s)',
+    async (remoteAddress) => {
+      const { source, fetchHistory } = await world();
+      const { credential } = await source.security.initialize();
+      for (const path of ['/api/environments/ssh/sessions', HISTORY]) {
+        const response = await source.app.request(
+          path,
+          { headers: { Authorization: `Bearer ${credential}` } },
+          { incoming: { socket: { remoteAddress } } } as never,
+        );
+        expect(response.status).toBe(403);
+      }
+      expect(fetchHistory).not.toHaveBeenCalled();
+    },
+  );
+
   test("the owner's device acting as an agent tool is refused", async () => {
     const { source, fetchHistory } = await world();
     const owner = source.pair(pairingScopePresetString('standard'));
