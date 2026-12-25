@@ -3554,7 +3554,11 @@ export function configureRuntimeRoutes(
   );
   context.app.on(
     'GET',
-    ['/api/analytics/usage-rollup', '/api/analytics/usage-export'],
+    [
+      '/api/analytics/usage-rollup',
+      '/api/analytics/usage-export',
+      '/api/analytics/landing-tax',
+    ],
     bindConversationReadAuthority,
   );
   context.app.on(
