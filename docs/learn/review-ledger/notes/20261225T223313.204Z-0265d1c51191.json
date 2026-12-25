@@ -1,0 +1,11 @@
+{
+  "revision": "e67fbb4991724dcec05d787afd58eefd9b15861e",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Bumped @kontourai/plumb devDependency from 0.3.0 to 0.3.1 for smart GitHub Actions error-log extraction; no doc claims changed.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Bumped @kontourai/plumb devDependency from 0.3.0 to 0.3.1 for smart GitHub Actions error-log extraction; no doc claims changed.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Bumped @kontourai/plumb devDependency from 0.3.0 to 0.3.1 for smart GitHub Actions error-log extraction; no doc claims changed.","inputs":["package.json"]}
+  ]
+}
