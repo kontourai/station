@@ -1254,11 +1254,11 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ...owner,
         current: async () => ({ principal, verifiedEmails: [email] }),
       });
-      const sharedTask = await h.taskGraph!.createTask({
+      const sharedTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: shared.id,
         title: 'cobalt release shared',
       });
-      const hiddenTask = await h.taskGraph!.createTask({
+      const hiddenTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: hidden.slug,
         title: 'cobalt release private',
       });
@@ -2037,7 +2037,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         task: { id: sharedTaskId },
         shareId: sharedTaskReceipt.data.shareId,
       });
-      const unsharedTask = await h.taskGraph!.createTask({
+      const unsharedTask = await h.taskGraph!.by(TEST_AUTHOR).createTask({
         projectId: h.sharedProject!.id,
         title: 'Unshared answer',
       });

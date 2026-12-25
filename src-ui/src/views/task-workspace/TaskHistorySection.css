@@ -5,7 +5,7 @@
 .task-history__stages {
   display: flex;
   gap: var(--k-space-1);
-  margin: var(--k-space-3) 0 var(--k-space-4);
+  margin: var(--k-space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -54,10 +54,13 @@
 }
 
 .task-history__day {
-  margin: var(--k-space-3) 0 var(--k-space-2);
+  margin: var(--k-space-5) 0 var(--k-space-3);
   color: var(--text-muted);
   font-size: var(--st-meta);
   font-weight: 600;
+}
+.task-history > .button {
+  margin-block-start: var(--k-space-4);
 }
 .task-history__lines {
   margin: 0;

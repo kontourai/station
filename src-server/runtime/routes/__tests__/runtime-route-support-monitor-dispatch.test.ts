@@ -5,6 +5,7 @@
  * for no one (never elevation-eligible as the operator).
  */
 import { afterEach, expect, test, vi } from 'vitest';
+import { forAnyAuthor } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 
 const captured = vi.hoisted(() => ({ options: undefined as any }));
@@ -65,9 +66,7 @@ test("an external monitor's Task session is the operator's to read and acts for 
         error: vi.fn(),
       },
       configLoader: { getProjectHomeDir: () => home },
-      taskGraphService: {
-        createTaskIdempotent,
-      },
+      taskGraphService: forAnyAuthor({ createTaskIdempotent }),
       taskDispatcher: { dispatch },
     } as Record<PropertyKey, unknown>,
     { get: (target, key) => (key in target ? target[key] : stub()) },

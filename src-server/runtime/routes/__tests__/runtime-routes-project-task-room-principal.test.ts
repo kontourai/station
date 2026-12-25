@@ -228,6 +228,9 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
       orchestrationEventStore: withEventStore ? store : undefined,
       taskGraphService: {
         ...routeTaskGraphStub(),
+        by() {
+          return this;
+        },
         readTaskView: (id: string) =>
           id === taskRecord.id ? taskRecord : null,
         readSessionRelations: (sessionId: string) => ({ sessionId, links: [] }),
