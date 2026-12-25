@@ -4,6 +4,14 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-25
 
+Nightly npm package `0.13.0-nightly.20261225.51794216854`
+
+[`43011ab`](https://github.com/kontourai/station/commit/43011ab6411959fbc61b7677fa07f269c6f9d46d)
+
+This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
+
+## 2026-12-25
+
 Nightly npm package `0.13.0-nightly.20261225.51775184807`
 
 [`c1acc8c`](https://github.com/kontourai/station/commit/c1acc8cf7969611899cb15feb0e91078cb046567)
@@ -400,26 +408,3 @@ Nightly for Android `0.2.0-nightly.20261223.3`
 - [#6751](https://github.com/kontourai/station/pull/6751) fix(coding): protect unresolved merges and keep checkout review accurate
 - [#6766](https://github.com/kontourai/station/pull/6766) fix(runtime): publish the matching durable cancellation after Stop closes the relay
 - [#6783](https://github.com/kontourai/station/pull/6783) fix(chat): restore access to running tasks and Station Agent cache details
-
-## 2026-12-23
-
-Nightly npm package `0.13.0-nightly.20261223.51464121655`
-
-[`f306278`](https://github.com/kontourai/station/commit/f30627821e03c451c6e297438bbc915643e5bca5)
-
-### Features
-
-- [#6822](https://github.com/kontourai/station/pull/6822) feat(ui): use Station's menu in more forms and set one rule for messages that appear
-
-### Fixes
-
-- [#6998](https://github.com/kontourai/station/pull/6998) fix(tasks): bring Task plans back after a slow moment, and never show an unread plan as empty
-- [#6849](https://github.com/kontourai/station/pull/6849) fix(ui): rework the Coding header, show a chat's Station tools, and steady scenes, calls and notices
-- [#6996](https://github.com/kontourai/station/pull/6996) fix(ui): keep loaded parts on screen when another part lost its styles
-- [#6993](https://github.com/kontourai/station/pull/6993) fix(chat): keep the chat page and top bar in place over the iPhone keyboard
-- [#6995](https://github.com/kontourai/station/pull/6995) fix(room): keep the message box in view above notices and the iPhone keyboard
-- [#6978](https://github.com/kontourai/station/pull/6978) fix(windows): run Station's own PowerShell programs with Windows' modules
-- [#6994](https://github.com/kontourai/station/pull/6994) fix(storage): release a file lock even when the first attempt fails
-- [#6990](https://github.com/kontourai/station/pull/6990) fix(fieldwork-review): follow Station's theme and give reviews room on a phone
-- [#6987](https://github.com/kontourai/station/pull/6987) fix(ui): say a turned-off pane is turned off
-- [#6989](https://github.com/kontourai/station/pull/6989) fix(ci): publish the server Nightly when no Mac was available
