@@ -813,6 +813,7 @@ describe('continue unattended work after a restart (#4512)', () => {
         expect(started).toBeDefined();
         return started!.payload.turnId;
       });
+      const idle = randomUUID();
       if (stopping) first.service.stationIsStopping();
       const base = {
         provider: first.adapter.provider,
@@ -828,17 +829,23 @@ describe('continue unattended work after a restart (#4512)', () => {
       } as CanonicalRuntimeEvent);
       first.adapter.events.push({
         ...base,
-        eventId: randomUUID(),
+        eventId: idle,
         method: 'session.state-changed',
         sessionId: 'chat',
         from: 'running',
         to: 'idle',
       } as CanonicalRuntimeEvent);
+      // Both are taken in order, so with the second one the first is through.
       await vi.waitFor(() =>
         expect(
-          first.store.listEventsByMethods('chat', ['session.state-changed']),
-        ).not.toHaveLength(0),
+          first.store
+            .listEventsByMethods('chat', ['session.state-changed'])
+            .map(({ payload }) => payload.eventId),
+        ).toContain(idle),
       );
+      expect(
+        first.store.listEventsByMethods('chat', ['turn.aborted']),
+      ).toHaveLength(stopping ? 0 : 1);
       await first.restart();
 
       const { boot } = await nextBoot(path);
