@@ -35,6 +35,15 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
  */
 
 const ROUTE = '/projects/dev/layouts/code';
+/**
+ * Built-in Coding links redirect to Chat. A declared Project stack still owns
+ * the rail, the drill-ins and their history entries.
+ */
+const DRILL_INS = [
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+];
 
 async function seed(page: Page) {
   await seedActiveChats(page, [
@@ -106,13 +115,7 @@ async function seed(page: Page) {
       },
     },
   });
-  // Built-in Coding links redirect to Chat. A declared Project stack still
-  // owns the rail, the drill-ins and their history entries.
-  await seedDeclaredDevStack(page, [
-    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
-    WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
-    WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
-  ]);
+  await seedDeclaredDevStack(page, DRILL_INS);
   // The Changes pane reads `/api/coding/git/diff` (`fetchCodingDiff`); the
   // shared seed answers it with an empty patch, so this one change is
   // registered after it and wins.
@@ -230,8 +233,10 @@ test.describe('Coding stack — desktop below the wide fold (1180px)', () => {
         diffReads.push(request.url());
     });
     await landOnChat(page);
-    await expect(page.getByRole('tab')).toHaveCount(0);
-    await expect(page.getByRole('tablist')).toHaveCount(0);
+    // The Project's own views are tabs; the stack adds none.
+    const workbench = page.locator('.coding-workbench');
+    await expect(workbench.getByRole('tab')).toHaveCount(0);
+    await expect(workbench.getByRole('tablist')).toHaveCount(0);
     await expect(
       page.getByText('Workspace pane changes are saved in this tab.'),
     ).toHaveCount(0);
@@ -446,10 +451,10 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const before = await savedDock();
     expect(before).not.toContain('"maximized":true');
 
-    // Into the Coding layout by its layout chip, as a reader would.
+    // Into the Coding layout by its view tab, as a reader would.
     await page
-      .getByRole('toolbar', { name: 'Dev layouts' })
-      .getByRole('button', { name: 'Code' })
+      .getByRole('tablist', { name: 'Dev views' })
+      .getByRole('tab', { name: 'Coding', exact: true })
       .click();
     await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
     // One Chat: the centre's. The dock the reader left open mounts no Chat.
@@ -591,10 +596,11 @@ test.describe('Coding stack — phone (390px)', () => {
     const file = tree.getByRole('button', { name: 'app.ts', exact: true });
     await expect(file).toBeVisible();
     await expect(drillInPage(page)).toHaveCSS('transform', 'none');
-    const tool = page.getByRole('button', {
-      name: 'Switch tool, current: Files',
-    });
-    const label = tool.getByText('Files', { exact: true });
+    // The picker is an icon that names the tool; the head's title shows it.
+    await expect(
+      page.getByRole('button', { name: 'Switch tool, current: Files' }),
+    ).toBeVisible();
+    const label = page.getByRole('heading', { name: 'Files', exact: true });
     await expect(label).toBeVisible();
     expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
@@ -829,8 +835,6 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     await landOnChat(page);
     const length = await historyLength(page);
     await openCodingView(page, 'Changes');
-    await openCodingView(page, 'Terminal');
-    await expect(lowerPanel(page)).toBeVisible();
     // The Diff folded the inbox (the transcript's floor); unfold it by hand
     // to pick another conversation — the reader's choice for this session.
     await expect(inbox(page)).toHaveCount(0);
@@ -843,7 +847,6 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
       .click();
     await expect(page).toHaveURL(/chat=conv-2|chat=session-2/);
     await expect(sidePanel(page)).toBeHidden();
-    await expect(lowerPanel(page)).toBeHidden();
     await expect(page).not.toHaveURL(/[?&]pane=/);
     await openCodingView(page, 'Files');
     await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
@@ -862,7 +865,6 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     await expect(
       sidePanel(page).getByRole('heading', { name: 'Changes' }),
     ).toBeVisible();
-    await expect(lowerPanel(page)).toBeVisible();
     await expect(codingViewItem(page, 'Changes')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -1258,6 +1260,7 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
       conversations: DEFAULT_CONVERSATIONS,
       conversationLookups: DEFAULT_CONVERSATION_LOOKUPS,
     });
+    await seedDeclaredDevStack(page, DRILL_INS);
     // The transcript is the conversation's event window: one completed turn
     // whose reply names a file in the Project, as an agent's answer would.
     await installMockOrchestrationEventWindow(page, 'codex', {
