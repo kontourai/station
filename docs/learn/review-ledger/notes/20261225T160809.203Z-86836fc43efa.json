@@ -1,0 +1,7 @@
+{
+  "revision": "41b6a0769d2a6e308e91e83546d674e7884c60ce",
+
+  "notes": [
+    {"path":"README.md","note":"The README links to the Nightly guide for its schedule and recovery; the link and what it says about the guide are unchanged by the retry section's clarification.","inputs":["docs/guides/nightly.md"]}
+  ]
+}
