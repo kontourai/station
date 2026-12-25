@@ -1493,7 +1493,7 @@ monitoring chats and armed check-backs, which show **Waiting**; **Needs you** ta
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default
-(**Earlier** with the preview off).
+(**Earlier** with the preview off). A search opens every shelf until you clear it.
 
 With the preview on, **Mark done** settles your own conversations, so it
 syncs across your devices. Work still running, or waiting for an answer from
