@@ -26,7 +26,7 @@ import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/or
 import { STATION_TASK_BASIS_COLLECTION_VERSION } from '@kontourai/station-contracts/task-basis';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -59,8 +59,14 @@ vi.mock('../../../security/station-connection-calls.js', async (original) => {
       stationGate.open || actual.stationMayCall(call),
   };
 });
+// No Station answers the loopback handshake here. Without an address of its own
+// the test would ask the default port, where a developer's Station may answer.
+beforeEach(() => {
+  vi.stubEnv('STATION_API_BASE', 'http://127.0.0.1:1');
+});
 afterEach(() => {
   stationGate.open = false;
+  vi.unstubAllEnvs();
 });
 
 vi.mock('../../bootstrap/runtime-http.js', async (importOriginal) => ({

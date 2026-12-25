@@ -53,7 +53,9 @@ export interface ProjectRoomCoordinatorRuntimeDeps {
   inbox: Pick<ThreadInboxDelivery, 'submit' | 'entry'>;
   eventStore: Pick<
     EventStore,
-    'conversationForSession' | 'listTurnEventsByMethods'
+    | 'conversationForSession'
+    | 'listEventsByMethodsAfterSequence'
+    | 'listTurnEventsByMethods'
   >;
   sessions: Pick<OrchestrationService, 'readSession' | 'sessionQueries'>;
   authorityFor(userId: string): SessionReadAuthority;

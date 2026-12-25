@@ -18,6 +18,29 @@
   border-style: dashed;
 }
 
+/* A card's heading starts at the edge of the text below it. */
+.automation-page__card {
+  --page-section-header-inset: var(--page-section-inset);
+}
+
+/* "Hasn't run yet" is the card's text, at the edge of its heading. */
+.automation-page__card .empty.empty--compact {
+  padding-inline: 0;
+}
+
+/* The look of "it needs you" on a task's state, from the same tokens. */
+.automation-page__state--needs-you {
+  border: var(--k-border-thin) solid
+    color-mix(in srgb, var(--st-accent) 45%, var(--k-line));
+  background: transparent;
+  color: var(--k-text);
+}
+
+.automation-page__state--needs-you .live-status-glyph,
+.automation-page__run-glyph > .live-status-glyph[data-kind="needs-you"] {
+  color: var(--st-accent);
+}
+
 /* The page's column and Who runs it sit side by side while there is room and
    stack when there is not, with no breakpoint of their own. */
 .automation-page__grid {
@@ -89,14 +112,19 @@ p.automation-page__muted {
   margin: 0;
   padding: 0;
   list-style: none;
+  container: automation-runs / inline-size;
+}
+
+/* The strip of finished runs stands above them; a first run has none. */
+.automation-page__strip + .automation-page__runs {
   border-top: 1px solid var(--k-line);
 }
 
 /* A run wraps by its own width: the date, the outcome and reason, then the
    length and the link, on as many lines as the room needs. */
 .automation-page__run {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1.5rem 11rem minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--k-space-1) var(--k-space-3);
   padding: var(--k-space-3) 0;
@@ -114,11 +142,6 @@ p.automation-page__muted {
 
 .automation-page__run-glyph {
   display: inline-flex;
-  flex: 0 0 1.5rem;
-}
-
-.automation-page__run-when {
-  flex: 0 1 11rem;
 }
 
 .automation-page__run--worked .automation-page__run-glyph {
@@ -135,7 +158,6 @@ p.automation-page__muted {
 }
 
 .automation-page__run-what {
-  flex: 1 1 14rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -144,13 +166,54 @@ p.automation-page__muted {
   display: block;
 }
 
-/* The length and the link are one group: they sit beside the outcome while
-   there is room and drop together, right-aligned, when there is not. */
+/* The length and the link are one group. */
 .automation-page__run-end {
   display: flex;
   align-items: baseline;
   gap: var(--k-space-3);
-  margin-inline-start: auto;
+}
+
+/* Its words end where the lengths above and below it do. */
+.automation-page__run-end .button--link {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+
+/* Without room beside each other: the date and the length, then the outcome
+   and its link, then the reason over the whole width. */
+@container automation-runs (max-width: 36rem) {
+  .automation-page__run {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  }
+
+  .automation-page__run-what,
+  .automation-page__run-end {
+    display: contents;
+  }
+
+  .automation-page__run-when {
+    grid-area: 1 / 2;
+  }
+
+  .automation-page__run-outcome {
+    grid-area: 2 / 2;
+  }
+
+  .automation-page__run-what .automation-page__muted {
+    grid-column: 2 / -1;
+  }
+
+  .automation-page__run-length {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+
+  /* Its touch height reaches into the lines around it, and moves none. */
+  .automation-page__run-end .button--link {
+    grid-area: 2 / 3;
+    justify-self: end;
+    margin-block: calc((1lh - var(--st-touch)) / 2);
+  }
 }
 
 .automation-page__run-length {
@@ -306,12 +369,18 @@ p.automation-page__muted.automation-page__notice {
   margin-top: var(--k-space-1);
 }
 
+/* The steps stand beside each other in the notice's own row. */
+.automation-page__steps {
+  display: contents;
+}
+
 /* The notice sits above the cards with the page's own gap. */
 .automation-page .automation-page__callout {
   margin-bottom: var(--k-space-4);
 }
 
 /* Keeps its place, and is there for nobody, until Station knows what to offer. */
+/* Only the step that isn't known yet: the other one stands from the start. */
 .automation-page__finding {
   visibility: hidden;
 }

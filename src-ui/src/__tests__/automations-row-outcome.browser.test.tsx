@@ -63,7 +63,7 @@ const fixture = `
   createRoot(document.getElementById('root')).render(
     <ScheduleAutomationList
       jobs={[job, other]} agents={[]} projectName={() => undefined} onOpen={() => {}}
-      isRunning={() => false} getMissedCount={() => 0}
+      isRunning={() => false} isWaiting={() => false} getMissedCount={() => 0}
       actions={{ onRunStarted() {}, onRunFailed() {}, onPause() {}, onResume() {}, onEdit() {}, onDuplicate() {}, onDelete() {} }}
       now={Date.parse('2026-11-21T12:00:00.000Z')}
     />,
@@ -171,4 +171,172 @@ for (const [label, width, height] of [
       }
     }, 90_000);
   }
+}
+
+/**
+ * A settled list, drawn by the real parts: what needs the person carries the
+ * accent and the "!" (amber says something may be stuck), the name and its
+ * details stand together on the lines of the schedule and the next run, and
+ * a finger still gets 44px on the name. A section's heading starts at the
+ * same edge as the text under it.
+ */
+const settledFixture = `
+  import React from 'react';
+  import {createRoot} from 'react-dom/client';
+  import {PageSection} from './src-ui/src/components/PageSection';
+  import {ScheduleAutomationList} from './src-ui/src/views/schedule/ScheduleAutomationList';
+  const job = {
+    name: 'daily-digest', displayName: 'Daily repo digest', provider: 'built-in',
+    enabled: true, prompt: 'Summarize', agent: 'helper',
+    schedule: { kind: 'cron', expr: '0 8 * * 1-5', timezone: 'America/New_York' },
+    nextRun: '2026-11-23T13:00:00.000Z', lastRun: '2026-11-20T13:00:00.000Z',
+    recentOutcomes: { outcomes: ['worked'], more: false },
+  };
+  const stopped = { ...job, name: 'note', displayName: 'Opening hours note',
+    stoppedAtTool: { at: '2026-11-20T13:00:00.000Z', reason: 'Stopped.', runId: 'r-1' } };
+  window.__runNow = () => ({ state: { kind: 'idle' }, ranFailed: undefined,
+    pending: false, start() {}, check() {}, retry() {} });
+  createRoot(document.getElementById('root')).render(
+    <PageSection title="All automations" className="automations-section">
+      <p id="text" style={{ margin: 0 }}>Text</p>
+      <i id="accent" style={{ color: 'var(--accent-primary)' }}>x</i>
+      <ScheduleAutomationList
+        jobs={[stopped, job]} agents={[]} projectName={() => undefined} onOpen={() => {}}
+        isRunning={() => false} isWaiting={() => false} getMissedCount={() => 0}
+        actions={{ onRunStarted() {}, onRunFailed() {}, onPause() {}, onResume() {}, onEdit() {}, onDuplicate() {}, onDelete() {} }}
+        now={Date.parse('2026-11-21T12:00:00.000Z')}
+      />
+    </PageSection>,
+  );
+`;
+
+for (const [label, width, height] of [
+  ['desktop', 1440, 900],
+  ['phone', 390, 844],
+] as const) {
+  test(`${label}: a settled row keeps its name and details together and marks what needs the person`, async () => {
+    const { page, browser, errors } = await scrollBrowserFixture(
+      settledFixture,
+      [standIns],
+    );
+    try {
+      await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      await page.setViewportSize({ width, height });
+      await page.locator('.automations-row').first().waitFor();
+      const measured = await page.evaluate(() => {
+        const textBox = (element: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect();
+        };
+        const row = document.querySelector('.automations-row')!;
+        const name = row.querySelector('.automations-row__name')!;
+        const nameText = textBox(name);
+        const details = textBox(row.querySelector('.automations-row__who')!);
+        const [rule, next] = [
+          ...row.querySelectorAll('.automations-row__when > span'),
+        ].map(textBox);
+        const middle = nameText.top + nameText.height / 2;
+        // What a finger hits 21px above and below the middle of the name.
+        const hits = [-21, 21].map((offset) =>
+          name.contains(
+            document.elementFromPoint(nameText.left + 4, middle + offset),
+          ),
+        );
+        const marks = [...document.querySelectorAll('.automations-row')].map(
+          (each) =>
+            each
+              .querySelector('.automations-row__status .live-status-glyph')
+              ?.getAttribute('data-kind') ?? null,
+        );
+        const settled = document.querySelectorAll('.automations-row')[1];
+        const parts = (each: Element) =>
+          ['name', 'status', 'who', 'when'].map((part) => ({
+            part,
+            top: textBox(each.querySelector(`.automations-row__${part}`)!).top,
+          }));
+        const downwards = (each: Element) =>
+          parts(each)
+            .sort((left, right) => left.top - right.top)
+            .map(({ part }) => part);
+        const middleOf = (each: Element) => {
+          const { top, height } = each.getBoundingClientRect();
+          return top + height / 2;
+        };
+        // The line of the name, the squares and the status word.
+        const line = [...document.querySelectorAll('.automations-row')].map(
+          (each) => {
+            const word = document.createRange();
+            word.selectNodeContents(
+              each.querySelector('.automations-row__status')!.lastChild!,
+            );
+            const { top, height } = word.getBoundingClientRect();
+            const strip = each.querySelector('.automations-strip__cell');
+            const at = textBox(each.querySelector('.automations-row__name')!);
+            const nameLine = at.top + at.height / 2;
+            return [
+              Math.abs(nameLine - (top + height / 2)),
+              strip ? Math.abs(nameLine - middleOf(strip)) : 0,
+            ];
+          },
+        );
+        return {
+          line,
+          strips: document.querySelectorAll('.automations-strip').length,
+          order: [downwards(row), downwards(settled)],
+          gap:
+            textBox(settled.querySelector('.automations-row__who')!).top -
+            textBox(settled.querySelector('.automations-row__name')!).bottom,
+          besideRule: Math.abs(nameText.top - rule.top),
+          besideNext: Math.abs(details.top - next.top),
+          hits,
+          marks,
+          mark: getComputedStyle(
+            row.querySelector('.automations-row__status .live-status-glyph')!,
+          ).color,
+          accent: getComputedStyle(document.getElementById('accent')!).color,
+          words: [...document.querySelectorAll('.automations-row__status')].map(
+            (each) => {
+              const range = document.createRange();
+              range.selectNodeContents(each.lastChild!);
+              return range.getBoundingClientRect().left;
+            },
+          ),
+          name: nameText.left,
+          heading: textBox(document.querySelector('.page-section__title')!)
+            .left,
+          text: textBox(document.getElementById('text')!).left,
+        };
+      });
+      expect(measured.gap).toBeGreaterThanOrEqual(0);
+      expect(measured.gap).toBeLessThanOrEqual(8);
+      if (label === 'desktop') {
+        expect(measured.strips).toBeGreaterThan(0);
+        for (const off of measured.line.flat())
+          expect(off).toBeLessThanOrEqual(2);
+        expect(measured.besideRule).toBeLessThanOrEqual(1);
+        expect(measured.besideNext).toBeLessThanOrEqual(1);
+      }
+      // On a phone, what needs the person comes right under the name.
+      if (label === 'phone')
+        expect(measured.order).toEqual([
+          ['name', 'status', 'who', 'when'],
+          ['name', 'who', 'when', 'status'],
+        ]);
+      expect(measured.hits).toEqual([true, true]);
+      expect(measured.marks).toEqual(['needs-you', null]);
+      expect(measured.mark).toBe(measured.accent);
+      if (label === 'desktop')
+        expect(Math.abs(measured.words[0] - measured.words[1])).toBeLessThan(
+          0.5,
+        );
+      expect(Math.abs(measured.heading - measured.text)).toBeLessThan(0.5);
+      expect(Math.abs(measured.heading - measured.name)).toBeLessThan(0.5);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 90_000);
 }

@@ -146,6 +146,28 @@ export function isWaiting(
   );
 }
 
+/**
+ * The chat of an automation's run that is going now, as the list of runs has
+ * it: `undefined` while none is going, `null` while it is in no chat (yet).
+ */
+export function chatOfRunUnderWay(
+  job: SchedulerJob,
+  runs: readonly RunSummary[],
+): string | null | undefined {
+  const jobId = job.unattendedPrincipal?.jobId;
+  const run = runs.find(
+    (candidate) =>
+      candidate.source === 'schedule' &&
+      candidate.status === 'running' &&
+      candidate.providerId === job.provider &&
+      candidate.sourceId === job.name &&
+      (!jobId ||
+        !candidate.metadata?.jobId ||
+        candidate.metadata.jobId === jobId),
+  );
+  return run && (job.target?.conversationId ?? null);
+}
+
 /** "14 of the last 16 worked", or what can be said of fewer runs. */
 export function runsSummary(finished: readonly AutomationRun[]): string {
   if (finished.length === 0) return 'No runs yet';

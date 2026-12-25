@@ -18,11 +18,13 @@ three runs.
 
 Below it, **All automations** has one row per automation: its name, the agent
 and where results go, the schedule as a sentence ("Weekdays at 8:00 AM", with
-the zone named when it is not yours), the next run, and a strip of its last 12
+the zone named when it is not yours), the next run on your clock ("Next: Fri
+1:00 AM your time" beside a zone that is not yours), and a strip of its last 12
 runs. A filled square worked, a red square with a dot failed, an outline was
 skipped because it was too late, and a dashed outline means Station cannot
-tell how it ended. The status reads **Active**, **Paused** or **Running**, or
-**Done** for a one-time automation that has had its run (it lists last, says
+tell how it ended, or that you can't open that run. The status reads **Active**, **Paused** or **Running**,
+**Waiting for you** when a run asks something in its chat, **Needs a decision**
+when it stopped at a tool only you can allow (both list first), or **Done** for a one-time automation that has had its run (it lists last, says
 when it ran, and has no Pause or Resume; **Run now** still runs it again), or
 **Missed** when its time came while Station was off and it was more than 6
 hours late, so it never ran. A
@@ -77,7 +79,8 @@ would start another run.
 ## An automation's page
 
 Each automation has a page at `/automations/<name>`. Its name carries the
-status (**Active**, **Held**, **Paused**, **Running**, **Done** or **Missed**), and
+status (**Active**, **Needs a decision**, **Held**, **Paused**, **Running**,
+**Done** or **Missed**), and
 **Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
 **Duplicate** and **Delete** behind **⋯**.
 
@@ -87,7 +90,8 @@ off. The schedule keeps its rule, but **Run now** is disabled and there is
 no forecast while the hold lasts. You can still pause or delete it.
 
 - **When** shows the schedule in its own zone ("Weekdays at 8:00 AM, Denver
-  time"). For a cron schedule it lists up to three upcoming runs. For an
+  time"). For a cron schedule it lists up to three upcoming runs on your clock,
+  marked **your time** when the schedule's zone is not yours. For an
   interval it shows the next run and how often the automation repeats.
   A paused schedule shows when it would resume if that time is available.
 - **What it does** shows the instructions exactly as written.

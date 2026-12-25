@@ -1552,21 +1552,22 @@ describe('when its runs stop at a tool nobody could allow', () => {
   });
   const notice = () => screen.queryByLabelText('Why it stopped');
 
-  test('offers no step until Station knows which one, and then only that', () => {
-    // Somebody who may change it, so that there is an Edit to wait with.
+  test('offers its own chat only once Station knows it can, and Edit at once', () => {
+    // Somebody who may change it, so that there is an Edit.
     state.scope = { apiBase: '', authorityKey: 'a' };
     state.chats = undefined;
     state.chatsLoading = true;
     const view = render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    // Its text and its link keep their place, there for nobody.
+    // The text and the own chat keep their place, there for nobody.
     const waiting = notice()!.querySelectorAll('.automation-page__finding');
     expect(waiting).toHaveLength(2);
     expect(
       within(notice()!)
-        .getByRole('button')
-        .closest('.automation-page__finding'),
-    ).not.toBeNull();
+        .getAllByRole('button')
+        .filter((button) => !button.closest('.automation-page__finding'))
+        .map((button) => button.textContent),
+    ).toEqual(['Edit']);
     state.chatsLoading = false;
     state.chats = false;
     view.rerender(<AutomationPage name="digest" />);
@@ -1581,9 +1582,12 @@ describe('when its runs stop at a tool nobody could allow', () => {
   test('says so and offers its own chat, which changes only the place', () => {
     render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    // One step stands in the notice; it says where the other one is.
-    expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
-    expect(notice()!.textContent).toContain('Or choose Edit in the ⋯ menu.');
+    // Both ways on stand in the notice.
+    expect(
+      within(notice()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Use its own chat', 'Edit']);
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
     const dialog = within(
       screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
