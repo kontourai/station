@@ -427,6 +427,8 @@ export interface ServiceLauncherLink {
   readonly context: ServiceLauncherContext;
   /** The server proved its identity. */
   onReady(): void;
+  /** A trial's first start moved on: it isn't standing still. */
+  onProgress?(limitMs: number | undefined): void;
   /** One supervisor check: picks up a queued update request. */
   tick(): void;
 }
@@ -535,6 +537,14 @@ export function createServiceLauncherLink(
     onReady() {
       if (role === 'trial' && context.updateId)
         send({ type: 'prepared', updateId: context.updateId });
+    },
+    onProgress(limitMs) {
+      if (role === 'trial' && context.updateId)
+        send({
+          type: 'progress',
+          updateId: context.updateId,
+          ...(limitMs === undefined ? {} : { limitMs }),
+        });
     },
     tick() {
       if (role !== 'active' || busy || !existsSync(paths.request)) return;

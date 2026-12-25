@@ -468,6 +468,7 @@ export async function superviseService(
           onSpawned: (spawned) => {
             generation = spawned;
           },
+          onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
           allowedOrigins: lifecycle.allowedOrigins,
           // The host-owner claim above already fences this home. The CLI's
           // advisory shared-home warning is separate from that atomic decision.

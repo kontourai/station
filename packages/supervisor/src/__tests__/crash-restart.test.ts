@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,8 +12,11 @@ import {
 } from '../start-record.ts';
 import {
   FAKE_CORE,
+  freePort,
+  SUPERVISOR_MAIN,
   startLoad,
   startSupervisor,
+  trackHome,
   writeCoreVariant,
 } from './harness.ts';
 
@@ -211,6 +216,66 @@ describe('supervisor crash restart (real processes)', () => {
     const good = await start(FAKE_CORE, true);
     expect((await good.status()).state).toBe('serving');
     expect(lastFailedStart(home)).toBeUndefined();
+  }, 60_000);
+
+  it('tells whoever started it that the start moves on, and no more once one has failed', async () => {
+    const home = makeTempDir('sup-tells-');
+    const entry = writeCoreVariant(makeTempDir('sup-entry-'), 'tells', {
+      FAKE_CORE_BOOT_COUNT: '40',
+      FAKE_CORE_BOOT_STANDS_AT: '3',
+    });
+    trackHome(home);
+    const heard: unknown[] = [];
+    let output = '';
+    const child = spawn(
+      process.execPath,
+      [
+        SUPERVISOR_MAIN,
+        ...['--entry', entry, '--home', home, '--instance', 'test'],
+        ...['--exit-with-parent', '--readiness-timeout-ms', '800'],
+        ...['--restart-backoff-ms', '20'],
+      ],
+      {
+        env: { ...process.env, FAKE_CORE_PORT: String(await freePort()) },
+        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+        windowsHide: true,
+      },
+    );
+    child.on('message', (message) => heard.push(message));
+    for (const stream of [child.stdout, child.stderr])
+      stream?.on('data', (chunk) => {
+        output += chunk;
+      });
+    try {
+      // It never gives up, so it starts over and over.
+      await vi.waitFor(() => expect(output).toContain('3 times in a row'), {
+        timeout: 30_000,
+      });
+    } finally {
+      child.kill('SIGKILL');
+      await once(child, 'exit');
+    }
+    // One step with its counts 1 to 3, from the first start alone.
+    expect(heard).toEqual(Array(3).fill({ type: 'start.progress' }));
+  }, 60_000);
+
+  it('the failed starts of another version are not this one’s', async () => {
+    const home = makeTempDir('sup-versions-');
+    const dir = makeTempDir('sup-entry-');
+    const runDir = supervisorRunDir(home);
+    const start = (name: string) =>
+      startSupervisor({
+        home,
+        entry: writeCoreVariant(dir, name, { FAKE_CORE_EXIT_ON_BOOT: '1' }),
+        args: ['--restart-backoff-ms', '20', '--restart-max-failures', '2'],
+        waitForServing: false,
+      });
+    await (await start('new')).exited;
+    await (await start('new')).exited;
+    expect(readStartRecord(runDir, 'test')?.failures).toBe(4);
+    // An update that didn't start put the old one back.
+    await (await start('old')).exited;
+    expect(readStartRecord(runDir, 'test')?.failures).toBe(2);
   }, 60_000);
 
   it('gives up and exits nonzero after repeated failures', async () => {

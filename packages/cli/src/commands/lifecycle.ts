@@ -148,6 +148,7 @@ import {
   windowsSystemUtilityPath,
 } from '@kontourai/station-shared/windows-path-trust';
 import {
+  type StartProgressMessage,
   supervisorRunDir,
   WORKLOAD_HOST_BUNDLE_NAME,
 } from '@kontourai/station-supervisor/protocol';
@@ -1717,6 +1718,8 @@ interface InstanceSelector {
 }
 
 export interface StartOptions extends InstanceSelector {
+  /** The server said that its start moved on (`service run` only). */
+  onStartProgress?: (limitMs: number | undefined) => void;
   safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
@@ -5500,6 +5503,13 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   let generation: InstanceStateRecord;
   try {
     serverProc.unref();
+    // Only a launcher's own start has a channel to its supervisor.
+    if (opts.onStartProgress)
+      serverProc.on('message', (message) => {
+        const { type, limitMs } = (message ??
+          {}) as Partial<StartProgressMessage>;
+        if (type === 'start.progress') opts.onStartProgress?.(limitMs);
+      });
     // The channel exists only to close when this process exits.
     serverProc.channel?.unref();
     if (opts.lifecycleJournal && serverProc.pid) {

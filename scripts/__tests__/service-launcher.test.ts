@@ -303,6 +303,38 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(readState(install)?.activeVersion).toBe('1.0.0');
   });
 
+  it('gives a trial that moves on its time, far past the limit: a large database update is no failure', async () => {
+    const { install, launcher } = await runningV1({ trial: 'slow' });
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update.status).toBe('committed');
+    expect(fixtureLog(install)).toContain('1.1.0 trial-slow');
+    expect(currentVersion(install)).toBe('1.1.0');
+  });
+
+  it('goes back from a trial that moved and then stands still', async () => {
+    const { install, launcher } = await runningV1({
+      trial: 'moves-then-hangs',
+    });
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update).toMatchObject({
+      status: 'rolled-back',
+      reason: 'prepared-timeout',
+    });
+    expect(currentVersion(install)).toBe('1.0.0');
+  });
+
   it("kills an old child that ignores TERM and runs its version's own stop before the backup", async () => {
     const { install, launcher } = await runningV1(
       { trial: 'prepare' },

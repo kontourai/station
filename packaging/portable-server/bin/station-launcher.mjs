@@ -13,7 +13,8 @@
 //
 //   persist pending -> stop the old child (>= 65 s, then its own `stop`)
 //     -> back up the home once (the old version's own code)
-//     -> start the new version as a trial (>= 240 s to report prepared)
+//     -> start the new version as a trial (>= 240 s without progress to
+//        report prepared)
 //     -> commit, or restore the backup and restart the old version
 //
 // Every step is idempotent, so a launcher that is killed after any durable
@@ -61,6 +62,8 @@ const VERSION_SENTINEL = '.station-install-complete';
 const HOME_IN_USE_EXIT_CODE = 75;
 /** `station-home-progress.ts`: a version's sign that a home copy goes on. */
 const HOME_PROGRESS_LINE = 'station-home-progress';
+/** The longest a trial's one step may name for itself (`BOOT_STEP_LIMIT_MAX_MS`). */
+const MAX_STEP_MS = 30 * 60_000;
 /** Runs this file as the process that waits for a version's command. */
 const WAIT_FOR_COMMAND = '--wait-for-command';
 
@@ -1311,6 +1314,30 @@ class Launcher {
     }
     if (message.type === 'prepared')
       await this.onPrepared(managed, message.updateId);
+    if (message.type === 'progress') this.onProgress(managed, message);
+  }
+
+  /**
+   * The trial's first start moved on, so its time begins again: a large
+   * database update is no failure. A version that starts over reports no more
+   * progress (its supervisor sees to that), so it still runs out of time.
+   */
+  onProgress(managed, { updateId, limitMs }) {
+    const update = this.state.update;
+    if (
+      managed.role !== 'trial' ||
+      update?.status !== 'pending' ||
+      update.id !== updateId
+    )
+      return;
+    clearTimeout(this.timer);
+    const step = Number.isSafeInteger(limitMs)
+      ? Math.min(Math.max(limitMs, 0), MAX_STEP_MS)
+      : 0;
+    this.timer = setTimeout(
+      () => this.enqueue(() => this.onPreparedTimeout(managed)),
+      this.timings.preparedTimeoutMs + step,
+    );
   }
 
   async onUpdateRequest(managed, message) {
