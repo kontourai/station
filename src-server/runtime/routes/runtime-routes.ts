@@ -302,6 +302,7 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 import { createProjectRoomAgentRuntime } from '../../services/projects/project-room-agent-module.js';
 import { createProjectRoomAgentPublication } from '../../services/projects/project-room-agent-publication.js';
 import { COORDINATOR_ACTOR } from '../../services/projects/project-room-coordinator.js';
+import { roomAnswerFacts } from '../../services/projects/project-room-facts.js';
 import { notifyProjectRoomMention } from '../../services/projects/project-room-mention-notifications.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import {
@@ -1179,6 +1180,7 @@ import { verifyTaskReviewEvidence } from '../../services/projects/task-review-ev
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
+  busyTaskReader,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -2251,6 +2253,11 @@ export function configureRuntimeRoutes(
   });
   const taskRoomWork = new TaskRoomWorkModule(
     join(context.configLoader.getProjectHomeDir(), 'task-room-work.json'),
+    {
+      mayHaveReachedAgent: (sessionId) =>
+        context.orchestrationService.mayHaveReachedEngine(sessionId),
+      log: (message, meta) => context.logger.warn(message, meta),
+    },
   );
   const authorizeTaskRoomWork = async (
     taskId: string,
@@ -10273,6 +10280,14 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
+        busyTask: busyTaskReader({
+          taskOfSession: (sessionId) =>
+            context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+              sessionId,
+            )?.taskId,
+          authorize: authorizeTaskRoomWork,
+          readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        }),
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>
@@ -12748,6 +12763,9 @@ export function configureRuntimeRoutes(
   context.app.use('/api/projects/:slug/*', projectReadGuard);
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
+  context.projectMembership?.readChannelsFrom((scope) =>
+    roomStore.store.channelHeads(scope),
+  );
   let roomClosed = false;
   const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
   const personalRoom =
@@ -12877,12 +12895,16 @@ export function configureRuntimeRoutes(
       return undefined;
     }
   };
+  const roomOwner = hostedTenantRegistry
+    ? undefined
+    : () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID });
   const roomCoordinator =
     roomCoordinatorPreview && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({
           home: roomHome,
           preview: roomCoordinatorPreview,
           rooms: roomStore.store,
+          owner: roomOwner,
           getProject: (slug) => {
             try {
               return context.storageAdapter.getProject(slug);
@@ -13016,6 +13038,7 @@ export function configureRuntimeRoutes(
       },
     }),
     roomCoordinator?.coordinator,
+    roomOwner,
   );
   roomPublication = createProjectRoomAgentPublication({
     eventBus: context.eventBus,
@@ -13036,10 +13059,11 @@ export function configureRuntimeRoutes(
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
                 post: (authority, text) =>
-                  roomStore.store.append(
+                  roomStore.store.appendAnswer(
                     authority.scope,
                     COORDINATOR_ACTOR,
                     { intentId: randomUUID(), text },
+                    roomAnswerFacts(authority, roomOwner?.()),
                     authority.assertCurrent,
                   ).messageId,
               },

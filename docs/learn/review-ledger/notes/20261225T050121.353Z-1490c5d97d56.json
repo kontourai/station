@@ -1,0 +1,7 @@
+{
+  "revision": "e42ed3bf72fb5006ee3daa620c5fadba118cfb41",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"One retention test got a longer time limit for slow Windows machines; what it proves and what the page says about retained terminals are unchanged.","inputs":["docs/design/terminal.md","src-server/services/terminal/__tests__/terminal-retention.process.test.ts"]}
+  ]
+}

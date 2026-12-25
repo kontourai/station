@@ -53,7 +53,9 @@ export type ReplicaOutcome =
         | 'unavailable'
         | 'execution-pending'
         | 'publication-pending';
-    };
+    }
+  /** Every try gave up because the main process could not answer in time. */
+  | { kind: 'unavailable'; reason: 'unanswered' };
 export const replicaDigest = (packet: string) =>
   createHash('sha256').update(packet).digest('hex');
 export function validReplicaAction(value: unknown): value is ReplicaAction {

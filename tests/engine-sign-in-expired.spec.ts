@@ -136,6 +136,14 @@ test.describe
         'Then the third.',
       ].entries()) {
         await box.fill(message);
+        // For a moment after a start the box says "You can send once this chat
+        // opens" and Enter keeps the text: wait for Send, as a person would.
+        await expect(
+          chat(page)
+            .locator('.chat-input__submit-controls')
+            .getByRole('button')
+            .last(),
+        ).toBeEnabled({ timeout: 15_000 });
         await box.press('Enter');
         await expect(
           chat(page).getByRole('button', {
