@@ -1,0 +1,93 @@
+{
+  "revision": "4306f33ff37b29f5c3aec5a9cb8ff4550d218bea",
+
+  "notes": [
+    {"path":"README.md","note":"Read its telemetry and privacy links. The linked policy now lists what a trace record carries.","inputs":["README.md","docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Reread the trace passages: the profile still keeps method, status and token counts, which Station still sends, and still renames spans.","inputs":["deployment/telemetry/README.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reread the optional export passages: when providers register and what a log line proves did not change.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reread the monitoring review passage: registration order, delayed identity and refused export did not change.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"No module changed; the two new files belong to existing owners.","inputs":["docs/architecture/module-map.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Reread section 7. Spans still reach the one pipeline; a later AI SDK span would leave with its library's name and token counts only, until its fields are listed.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/streaming/handlers/MetadataHandler.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/design/connection-broker.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the description of one read-only row changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/TelemetryDelivery.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/distribution-profiles.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reread the resource, request record and Tempo sections against telemetry.ts, telemetry-request-records.ts and the two tests that read what the real SDK sends. The rest of the guide was not reread.","inputs":["docs/guides/monitoring.md","src-server/runtime/streaming/handlers/MetadataHandler.ts","src-server/telemetry.ts","src-ui/src/views/settings/TelemetryDelivery.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/responsive-ui.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/theming.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/patterns/backend.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/patterns/frontend.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Regenerated from the inventory. Reread the OpenTelemetry row against telemetry-request-records.ts and the labels found at the metric call sites.","inputs":["docs/privacy-policy.md","src-server/services/privacy-inventory.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reread the collector address and key rows: neither changed.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/reference/connect.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reread the OTEL rows: names, defaults and meaning did not change with the request record list.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Regenerated from the inventory. Reread the OpenTelemetry row; its store classification was not reassessed.","inputs":["docs/reference/play-data-safety.md","src-server/services/privacy-inventory.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reread the OTel passages: destination, key and connection checks did not change.","inputs":["docs/reference/usage-telemetry.md","src-server/telemetry.ts","src-ui/src/views/settings/TelemetryDelivery.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"runtime-http.ts gained one first step that names a request record by its route pattern; it adds no route, header, refusal or answer. Searched this page for traces, spans and request records: no passage describes what they carry.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read its privacy policy reference. It still holds.","inputs":["docs/user/concepts.md","docs/privacy-policy.md"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"runtime-http.ts gained a step that only names a request record for an optional collector. It changes no page, answer or refusal, so the picture still holds; it was not taken again.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/bootstrap/runtime-http.ts"]}
+  ]
+}
