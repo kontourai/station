@@ -2533,7 +2533,8 @@ history are ready. Navigating away or changing Station during preparation
 cancels the request. A running turn keeps its work; the shaping request queues
 as a follow-up. Unsent text and staged files remain in the composer, where
 further focus can be typed as the next message. The
-agent shapes a proposal; only **Create Task** on its card accepts the brief
+agent shapes a proposal, and its card shows everything that goes into the Task; a
+long first step is folded behind **Starts with…**. Only **Create Task** on the card accepts the brief
 and links the chat without assigning an Agent or execution Session. The person stays in the chat and the card becomes **Task created** with **Open Task**. **Not now** folds it to one line, remembered on that device; nothing is sent to the agent. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
 the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **Make this a Task** even with an empty Task catalog.

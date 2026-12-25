@@ -233,8 +233,8 @@ A Task is a durable, user-addressable work identity belonging to a Project. It s
 
 **New Task** on a Project, its Tasks layout, or Home starts a shaping
 chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
-Agent can ask questions or return a proposal with a title, goal, and **Done when**
-checklist. **Not now** folds the card to one line on this device, with **Show
+Agent can ask questions or return a proposal with a title, goal, **Done when**
+checklist and, more quietly, what it would start with. **Not now** folds the card to one line on this device, with **Show
 again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Linked chats**, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
 Choose **Make this a Task** in a chat's More menu to prepare a shaping request

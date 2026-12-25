@@ -6,7 +6,13 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError, taskQueries } from '@kontourai/station-sdk';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { TaskProposalCard } from '../components/chat/TaskProposalCard';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -218,8 +224,34 @@ test('the proposal card shows the goal and the Done when checklist', () => {
   expect(
     screen.getByText('People can see which step is running.'),
   ).toBeTruthy();
-  // It goes into the saved plan, not into what a person has to read first.
-  expect(screen.queryByText(proposal.firstStep)).toBeNull();
+});
+
+test('a proposal shows everything that goes into the Task, a long first step folded', () => {
+  const card = (firstStep: string) => (
+    <TaskProposalCard
+      proposal={{ ...proposal, firstStep }}
+      sessionId="session"
+      turnId="turn"
+      projectId="alpha"
+    />
+  );
+  const region = () => screen.getByRole('region', { name: 'Task proposal' });
+  const view = render(card(proposal.firstStep));
+  for (const part of [
+    proposal.title,
+    proposal.goal,
+    ...proposal.doneWhen,
+    `Starts with:${proposal.firstStep}`,
+  ])
+    expect(region().textContent).toContain(part);
+  expect(region().querySelector('details')).toBeNull();
+
+  const long = 'Read the installer first. '.repeat(8).trim();
+  view.rerender(card(long));
+  const folded = region().querySelector('details')!;
+  expect(folded.open).toBe(false);
+  expect(within(folded).getByText('Starts with…')).toBeTruthy();
+  expect(folded.textContent).toContain(long);
 });
 
 test('opening a proposal creates no Task before acceptance', () => {

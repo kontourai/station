@@ -68,6 +68,23 @@
     white-space: nowrap;
   }
 }
+/* Part of what is agreed to, but not what it is about. */
+.task-proposal__first {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+div.task-proposal__first {
+  display: flex;
+  gap: var(--k-space-1);
+}
+.task-proposal__first > span {
+  flex: none;
+}
+.task-proposal__first > summary {
+  min-height: var(--touch-target-min, 0px);
+  align-content: center;
+  cursor: pointer;
+}
 .task-proposal__eyebrow,
 .task-proposal__note {
   color: var(--k-text-muted);
