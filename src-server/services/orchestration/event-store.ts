@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
-import { getCallSites } from 'node:util';
+import { getCallSites, isDeepStrictEqual } from 'node:util';
 import {
   awaitTurnResolution,
   createPreparedTurnClaim,
@@ -14477,6 +14477,52 @@ export class EventStore extends SessionListingReader {
         'SELECT 1 FROM orchestration_events WHERE thread_id=? AND turn_id=? LIMIT 1',
       )
       .get(sessionId, turnId);
+  }
+
+  /** Whether the turn this thread's latest error ended had used a tool. */
+  latestErrorCutOffWork(threadId: string): boolean {
+    return (
+      this.cachedStatement(
+        `SELECT 1 FROM orchestration_events
+          WHERE thread_id = ? AND method = 'tool.started'
+            AND turn_id = (
+              SELECT turn_id FROM orchestration_events
+               WHERE thread_id = ? AND method = 'runtime.error'
+                 AND turn_id IS NOT NULL
+               ORDER BY rowid DESC LIMIT 1)
+          LIMIT 1`,
+      ).get(threadId, threadId) !== undefined
+    );
+  }
+
+  /** Whether two Sessions run the same Agent on the same engine and folder. */
+  sameSessionBinding(threadId: string, otherThreadId: string): boolean {
+    const binding = this.cachedStatement(
+      `SELECT provider,
+              json_extract(payload, '$.cwd') AS cwd,
+              json_extract(payload, '$.metadata.targetId') AS agent,
+              json_extract(payload, '$.metadata.executionAgentId') AS executionAgent,
+              json_extract(payload, '$.metadata.connectionId') AS connection
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+          AND json_extract(payload, '$.metadata.targetKind') = 'agent'
+        ORDER BY rowid DESC LIMIT 1`,
+    );
+    const one = binding.get(threadId);
+    return (
+      one !== undefined && isDeepStrictEqual(one, binding.get(otherThreadId))
+    );
+  }
+
+  /** The account key the engine session of this thread was started with. */
+  readSessionAccountKey(threadId: string): string | undefined {
+    const row = this.cachedStatement(
+      `SELECT json_extract(payload, '$.metadata.usageAccountKey') AS key
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+        ORDER BY rowid DESC LIMIT 1`,
+    ).get(threadId) as { key?: unknown } | undefined;
+    return typeof row?.key === 'string' ? row.key : undefined;
   }
 
   readSessionByThread(threadId: string): ProviderSession | undefined {

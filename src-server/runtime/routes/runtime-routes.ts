@@ -8947,6 +8947,8 @@ export function configureRuntimeRoutes(
         context.orchestrationService.currentConversationSessionId(
           conversationId,
         ),
+      sameSessionBinding: (threadId: string, otherThreadId: string) =>
+        eventStore.sameSessionBinding(threadId, otherThreadId),
       readInputlessTurnDisposition: (threadId: string) =>
         eventStore.readInputlessTurnDisposition(threadId),
       readInvocationTerminal: (

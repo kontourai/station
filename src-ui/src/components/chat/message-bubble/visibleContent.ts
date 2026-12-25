@@ -1,6 +1,7 @@
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
+  SIGNED_IN_AGAIN_CONTINUE_PROMPT,
   stoppedTurnReason,
   TURN_ENGINE_ENDED_CONTINUE_PROMPT,
   TURN_ENGINE_ENDED_MESSAGE,
@@ -222,6 +223,12 @@ export function stationSentNote(
   const continued = interruptedContinuationNote(msg);
   if (continued) return { kind: 'continued', ...continued };
   if (msg.role !== 'user') return;
+  if (msg.content?.trim() === SIGNED_IN_AGAIN_CONTINUE_PROMPT)
+    return {
+      kind: 'continued',
+      label: 'Continued after signing in',
+      summary: 'Station asked the agent to check its work first',
+    };
   if (msg.stationMemoryContinuation)
     return {
       kind: 'continued',

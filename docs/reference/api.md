@@ -10712,7 +10712,11 @@ either way: its login state is not read and no sign-in starts there.
 `OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
 Station launches ignores both and still requires the stored login, so they leave
 the default account sign-in available. The default account's own login state is still read there. A default
-account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
+account that is already signed in is refused, as a profile is, unless the engine
+has refused a message on that account because its login expired: its status cannot
+tell then, so only a login that ends well counts as signed in. With `expired` in
+the query as well, `GET .../accounts` reads such an account as `unauthenticated`
+with `signInExpired: true`; without it, the answer keeps its earlier shape. `GET .../accounts` reads the default
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
 `unknown` with no status process run. The sign-in fields are opt-in: with `?fields=sign-in` the read also

@@ -338,6 +338,8 @@ export interface ChatMessage {
     /** #765 A1: the structured `RuntimeErrorEvent.code` carried beside
      * `runtimeError`, so a rehydrated failure translates like the live one. */
     runtimeErrorCode?: string;
+    /** Station's own sentence about a refused sign-in, not the agent's work. */
+    failureText?: boolean;
     uiBlock?: UIBlock;
     toolCallId?: string;
     /** Durable terminal result event, shared with streaming parts. */

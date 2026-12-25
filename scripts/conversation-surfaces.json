@@ -526,7 +526,7 @@
       "file": "src-ui/src/components/conversation/ConversationBody.tsx",
       "rule": "G3",
       "symbols": ["raw failure sink"],
-      "fingerprints": ["04fbfa585645107d915c", "f347101a16d263e3bae2"],
+      "fingerprints": ["04fbfa585645107d915c", "a8a50939586293f4c25d"],
       "reason": "Raw diagnostic props to the existing closed Details and redacted troubleshoot flow; human card copy is translated."
     },
     {

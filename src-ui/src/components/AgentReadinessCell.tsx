@@ -28,6 +28,7 @@ export type AgentFixRoute = 'models' | 'enable' | 'engines' | 'edit';
 
 export type ReadinessAgent = Pick<
   AgentData,
+  | 'signInExpired'
   | 'available'
   | 'unavailableReason'
   | 'unavailableFix'
@@ -35,6 +36,8 @@ export type ReadinessAgent = Pick<
   | 'engineDisplayName'
 > &
   Partial<Pick<AgentData, 'name'>>;
+
+const SIGN_IN_EXPIRED_LABEL = 'Sign-in expired';
 
 /**
  * The server owns the reason; this maps that reason to its one repair route,
@@ -81,7 +84,10 @@ export function agentReadinessState(
   reason?: string;
 } {
   const runnability = agentRunnability(agent);
-  if (runnability.runnable) return { label: 'Ready', tone: 'positive' };
+  if (runnability.runnable)
+    return agent.signInExpired
+      ? { label: SIGN_IN_EXPIRED_LABEL, tone: 'caution' }
+      : { label: 'Ready', tone: 'positive' };
   // `enable` is a server-produced authorization that this engine alias has
   // no authored Agent yet and can be materialized. It is not inferred from
   // `engineDefault`, so a disconnected alias keeps the server's concrete need.
@@ -123,7 +129,7 @@ function agentReadinessCompactState(agent: ReadinessAgent): {
   tone: 'positive' | 'caution' | 'neutral';
 } {
   const state = agentReadinessState(agent);
-  return state.tone === 'caution'
+  return state.tone === 'caution' && state.label !== SIGN_IN_EXPIRED_LABEL
     ? { label: 'Not set up', tone: 'caution' }
     : state;
 }
