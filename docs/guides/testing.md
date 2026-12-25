@@ -2570,7 +2570,9 @@ listed findings in the PR.
 
 `scripts/spacing-measure.mjs` measures the Gallery's screens: the edges of
 headings, cards and rows, opposite padding, icons beside their text, text that
-touches or crosses an edge, and text cut off beside unused width. Run it before
+touches or crosses an edge, text cut off beside unused width, buttons of
+different heights side by side, controls closer than 8 px, a button or tag on
+two lines, and text over text. Run it before
 a release, or before and after a change to a shared component. It is a tool for
 a person, not a gate: some findings are wrong, so look at the picture beside
 each one before you act on it.

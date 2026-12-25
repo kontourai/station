@@ -26,6 +26,12 @@ import type { Page } from '@playwright/test';
  * - `heading-gap`: a heading sits closer to what precedes it than to its own
  *   content.
  * - `cut-off`: text is cut while its row, or the page, has unused width.
+ * - `line-left-far`: like `line-left`, 7 to 12 px apart. Indents look the same
+ *   to a script, so look at each.
+ * - `row-heights`: buttons and fields side by side with different heights.
+ * - `controls-close`: two of them less than 8 px apart.
+ * - `wrapped`: one button or tag whose words need two lines.
+ * - `text-over-text`: two texts drawn over each other.
  */
 export const SPACING_AUDIT = `(() => {
   const vw = document.documentElement.clientWidth;
@@ -193,13 +199,13 @@ export const SPACING_AUDIT = `(() => {
       }
       for (let i = 1; i < groups.length; i++) {
         const d = Math.abs(groups[i].at - groups[i - 1].at);
-        if (d > 6.5) continue;
+        if (d > 12.5 || (d > 6.5 && side === 'right')) continue;
         // An icon's box is wider than its drawing.
         const pick = (g) => g.items.find((x) => !x.icon);
         const a = pick(groups[i - 1]), b = pick(groups[i]);
         if (!a || !b || (d < 1.6 && (a.solid !== b.solid))) continue;
         const top = Math.min(a.r.top, b.r.top), bottom = Math.max(a.r.bottom, b.r.bottom);
-        add('line-' + side, b.el, d, '"' + say(a.el).slice(0, 24) + '" ' + side + ' ' + round(groups[i - 1].at - c.left) + ', "' + say(b.el).slice(0, 24) + '" ' + round(groups[i].at - c.left) + ' in ' + label(container), { left: c.left, top: top - 8, width: c.width, height: bottom - top + 16 }, { host: label(container), with: label(a.el), a: box(a.r), b: box(b.r) });
+        add('line-' + side + (d > 6.5 ? '-far' : ''), b.el, d, '"' + say(a.el).slice(0, 24) + '" ' + side + ' ' + round(groups[i - 1].at - c.left) + ', "' + say(b.el).slice(0, 24) + '" ' + round(groups[i].at - c.left) + ' in ' + label(container), { left: c.left, top: top - 8, width: c.width, height: bottom - top + 16 }, { host: label(container), with: label(a.el), a: box(a.r), b: box(b.r) });
       }
     }
   }
@@ -370,6 +376,47 @@ export const SPACING_AUDIT = `(() => {
     const across = Math.max(p.left, q.left) - Math.min(p.right, q.right), down = Math.max(p.top, q.top) - Math.min(p.bottom, q.bottom);
     if ((across >= -1 && across < 3 && down < -4) || (down >= -1 && down < 3 && across < -4))
       add('controls-touch', b, 3 - Math.max(across, down), 'gap ' + round(Math.max(across, down)) + ' px to ' + label(a) + ' "' + say(a) + '"');
+  }
+
+  // --- Controls side by side ----------------------------------------------
+  const SIDE = 'button, a[href], select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), [role="button"], [role="combobox"]';
+  const JOINED = '[role="group"], [role="tablist"], [role="radiogroup"], [role="menu"], [role="listbox"], [role="tree"], .segmented, svg, [role="switch"]';
+  const beside_ = boxes.filter((el) => el.matches(SIDE) && !el.closest(JOINED) && el.getBoundingClientRect().height >= 20);
+  for (const a of beside_) {
+    const p = a.getBoundingClientRect();
+    let next = null;
+    for (const b of beside_) {
+      if (b === a || a.contains(b) || b.contains(a) || regionOf(a) !== regionOf(b)) continue;
+      const q = b.getBoundingClientRect();
+      if (q.left < p.right - 1 || q.left - p.right > 24 || Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) < Math.min(p.height, q.height) * 0.6) continue;
+      if (!next || q.left < next.q.left) next = { b, q };
+    }
+    if (!next || ((a.closest('.field, form') || next.b.closest('.field, form')) && a.matches('textarea'))) continue;
+    // A button inside a field's box is part of the field.
+    const holder = (el) => { for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) if (boxed.has(x)) return x; return null; };
+    const { b, q } = next, gap = q.left - p.right, tall = Math.abs(p.height - q.height);
+    if (holder(a) !== holder(b)) continue;
+    const area = { left: p.left, top: Math.min(p.top, q.top), width: q.right - p.left, height: Math.max(p.bottom, q.bottom) - Math.min(p.top, q.top) };
+    if (tall >= 1 && tall <= 16) add('row-heights', b, tall, label(a) + ' "' + say(a).slice(0, 20) + '" ' + round(p.height) + ' px high, ' + label(b) + ' "' + say(b).slice(0, 20) + '" ' + round(q.height), area, { with: label(a) });
+    if (gap >= 3 && gap < 7.5) add('controls-close', b, 8 - gap, 'gap ' + round(gap) + ' px to ' + label(a) + ' "' + say(a).slice(0, 20) + '"', area, { with: label(a) });
+  }
+  // --- One button or tag on two lines -------------------------------------
+  for (const el of boxes) {
+    const r = el.getBoundingClientRect(), s = css(el);
+    const pill = num(s.borderTopLeftRadius) >= 9 && r.width < 260 && r.height < 60 && !el.querySelector(CONTROL);
+    const button = el.matches('button, a[href], [role="button"]') && r.width < 260 && r.height < 80 && ['center', 'start', '-webkit-center'].includes(s.textAlign) && s.justifyContent.includes('center');
+    if ((!pill && !button) || el.matches(FIELD)) continue;
+    const texts = textEls.filter((t) => el.contains(t));
+    if (texts.length === 1 && lines(texts[0]).length > 1) add('wrapped', el, lines(texts[0]).length * 10, lines(texts[0]).length + ' lines in ' + round(r.width) + ' px');
+  }
+  // --- Text over text -----------------------------------------------------
+  const inBox = (el) => { let a = el; while (a && a !== document.body && !boxed.has(a)) a = a.parentElement; return a; };
+  const written = textEls.flatMap((el) => lines(el).filter((l) => l.el === el).map((l) => ({ el, l, host: inBox(el) }))).sort((a, b) => a.l.top - b.l.top);
+  for (let i = 0; i < written.length; i++) for (let j = i + 1; j < written.length && written[j].l.top < written[i].l.bottom - 3; j++) {
+    const a = written[i], b = written[j];
+    if (a.host !== b.host || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    const across = Math.min(a.l.right, b.l.right) - Math.max(a.l.left, b.l.left), down = Math.min(a.l.bottom, b.l.bottom) - Math.max(a.l.top, b.l.top);
+    if (across > 4 && down > 5 && [a.el, b.el].every((el) => num(css(el).opacity) > 0.1)) add('text-over-text', b.el, Math.min(across, 40), round(across) + ' px of "' + say(b.el).slice(0, 24) + '" over "' + say(a.el).slice(0, 24) + '"', { left: Math.min(a.l.left, b.l.left), top: Math.min(a.l.top, b.l.top), width: Math.max(a.l.right, b.l.right) - Math.min(a.l.left, b.l.left), height: Math.max(a.l.bottom, b.l.bottom) - Math.min(a.l.top, b.l.top) }, { with: label(a.el) });
   }
 
   // --- Heading rhythm -----------------------------------------------------
