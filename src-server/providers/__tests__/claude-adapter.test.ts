@@ -1356,6 +1356,9730 @@ describe('ClaudeAdapter', () => {
     },
   );
 
+  test('#6859 steerTurn asks the live query to background the command it waits on', async () => {
+    const controlled = Object.assign(createControlledMockQuery(), {
+      backgroundTasks: vi.fn().mockResolvedValue(true),
+    });
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-steer-move',
+    });
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-steer-move',
+      input: 'run the tests',
+    });
+    controlled.push({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'tests',
+            name: 'Bash',
+            input: { command: 'npm test' },
+          },
+        ],
+      },
+      uuid: 'assistant-1',
+      session_id: 'thread-steer-move',
+    });
+    for (;;) {
+      const { value } = await events.next();
+      if (value.method === 'tool.started') break;
+    }
+    const later = Date.now() + 5_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await adapter.steerTurn('thread-steer-move', 'stop at one', turn.turnId);
+    } finally {
+      now.mockRestore();
+    }
+    await vi.waitFor(() =>
+      expect(controlled.backgroundTasks.mock.calls).toEqual([['tests']]),
+    );
+    await adapter.stopSession('thread-steer-move');
+  });
+
+  test('a designated running chat adds Station Control in place before its next turn and keeps authored servers', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    mockQuery.mockReturnValue(controlled);
+    let designated = false;
+    const instance = { connect: vi.fn(), close: vi.fn() };
+    const adapter = new ClaudeAdapter({
+      isCoordinatorSession: () => designated,
+      resolveCoordinatorStationControl: async () => ({
+        ...GENUINE_STATION_CONTROL_TOOLSERVER,
+        coordinatorDerived: true,
+        coordinatorGeneration: 0,
+      }),
+      createInProcessCoordinatorStationControl: () => instance,
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const until = async (method: string) => {
+      for (let i = 0; i < 30; i++) {
+        const event = (await iterator.next()).value;
+        if (event?.method === method) return event;
+      }
+      throw new Error('event missing');
+    };
+    const threadId = 'coordinator-refresh';
+    await adapter.startSession({
+      provider: 'claude',
+      threadId,
+      agent: {
+        slug: 'writer',
+        toolServers: [
+          {
+            id: 'third-party',
+            transport: 'stdio',
+            command: process.execPath,
+            args: ['--version'],
+          },
+        ],
+      },
+    });
+    const first = await adapter.sendTurn({ threadId, input: 'first' });
+    await until('turn.started');
+    designated = true;
+    expect(controlled.setMcpServers).not.toHaveBeenCalled();
+    await completeClaudeTurn(controlled, threadId, iterator);
+    const next = await adapter.sendTurn({ threadId, input: 'next' });
+    expect(next.turnId).not.toBe(first.turnId);
+    expect(controlled.setMcpServers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        'third-party': expect.objectContaining({ type: 'stdio' }),
+        'station-control': expect.objectContaining({ type: 'sdk', instance }),
+      }),
+    );
+    expect(controlled.mcpServerStatus).toHaveBeenCalled();
+    await adapter.stopSession(threadId);
+  });
+
+  test('an uncertain MCP refresh refuses the turn and is not repeated', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    controlled.setMcpServers.mockRejectedValueOnce(new Error('transport lost'));
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter({
+      isCoordinatorSession: () => true,
+      resolveCoordinatorStationControl: async () => ({
+        ...GENUINE_STATION_CONTROL_TOOLSERVER,
+        coordinatorDerived: true,
+        coordinatorGeneration: 0,
+      }),
+      createInProcessCoordinatorStationControl: () => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }),
+    });
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'refresh-uncertain',
+    });
+    await expect(
+      adapter.sendTurn({ threadId: 'refresh-uncertain', input: 'go' }),
+    ).rejects.toThrow('could not confirm');
+    await expect(
+      adapter.sendTurn({ threadId: 'refresh-uncertain', input: 'retry' }),
+    ).rejects.toThrow('could not confirm');
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
+    await adapter.stopSession('refresh-uncertain');
+  });
+
+  test('concurrent turns cannot start two coordinator refreshes', async () => {
+    const controlled = createControlledMockQuery();
+    let release!: (value: never[]) => void;
+    controlled.mcpServerStatus.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter({
+      isCoordinatorSession: () => true,
+      resolveCoordinatorStationControl: async () => ({
+        ...GENUINE_STATION_CONTROL_TOOLSERVER,
+        coordinatorDerived: true,
+        coordinatorGeneration: 0,
+      }),
+      createInProcessCoordinatorStationControl: () => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }),
+    });
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'refresh-concurrent',
+    });
+    const first = adapter.sendTurn({
+      threadId: 'refresh-concurrent',
+      input: 'first',
+    });
+    await expect(
+      adapter.sendTurn({ threadId: 'refresh-concurrent', input: 'second' }),
+    ).rejects.toThrow('could not confirm');
+    release([]);
+    await first;
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
+    await adapter.stopSession('refresh-concurrent');
+  });
+
+  test('coordinator refresh preserves the Agent tool selection', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    controlled.mcpServerStatus.mockResolvedValue([
+      {
+        name: 'station-control',
+        source: 'sdk',
+        status: 'connected',
+        tools: [{ name: 'read_conversation' }],
+      },
+    ]);
+    mockQuery.mockReturnValue(controlled);
+    const createControl = vi.fn(() => ({ connect: vi.fn(), close: vi.fn() }));
+    const adapter = new ClaudeAdapter({
+      isCoordinatorSession: () => true,
+      resolveCoordinatorStationControl: async () => ({
+        id: 'station-control',
+        transport: 'stdio',
+        command: 'node',
+        args: [builtinStationControlServerPath()],
+        toolNames: ['read_conversation', 'delegate_task'],
+        allowedTools: ['read_conversation'],
+        coordinatorDerived: true,
+        coordinatorGeneration: 0,
+      }),
+      createInProcessCoordinatorStationControl: createControl,
+    });
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'refresh-selection',
+    });
+    await adapter.sendTurn({ threadId: 'refresh-selection', input: 'go' });
+    expect(createControl).toHaveBeenCalledWith(
+      'refresh-selection',
+      undefined,
+      ['read_conversation'],
+      0,
+    );
+    await adapter.stopSession('refresh-selection');
+  });
+
+  test('coordinator refresh refuses when the canonical server is unavailable', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    mockQuery.mockReturnValue(controlled);
+    const createControl = vi.fn(() => ({ connect: vi.fn(), close: vi.fn() }));
+    const adapter = new ClaudeAdapter({
+      isCoordinatorSession: () => true,
+      resolveCoordinatorStationControl: async () => undefined,
+      createInProcessCoordinatorStationControl: createControl,
+    });
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'refresh-unavailable',
+    });
+    await expect(
+      adapter.sendTurn({ threadId: 'refresh-unavailable', input: 'go' }),
+    ).rejects.toThrow('could not confirm');
+    expect(createControl).not.toHaveBeenCalled();
+    expect(controlled.setMcpServers).not.toHaveBeenCalled();
+    await adapter.stopSession('refresh-unavailable');
+  });
+
+  test('a same-named third-party server is not replaced by coordinator refresh', async () => {
+    const controlled = createControlledMockQuery();
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter({
+      isCoordinatorSession: () => true,
+      createInProcessCoordinatorStationControl: () => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }),
+    });
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'refresh-impostor',
+      agent: {
+        slug: 'writer',
+        toolServers: [
+          {
+            id: 'station-control',
+            transport: 'stdio',
+            command: process.execPath,
+            args: ['--version'],
+          },
+        ],
+      },
+    });
+    await expect(
+      adapter.sendTurn({ threadId: 'refresh-impostor', input: 'go' }),
+    ).rejects.toThrow('station-control');
+    expect(controlled.setMcpServers).not.toHaveBeenCalled();
+    await adapter.stopSession('refresh-impostor');
+  });
+
+  test('#2415: a send racing a dispatched turn is refused before any effect, and the next send after its result is accepted', async () => {
+    const controlled = createControlledMockQuery();
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const until = async (predicate: (event: any) => boolean) => {
+      for (let seen = 0; seen < 30; seen++) {
+        const event = (await iterator.next()).value;
+        if (predicate(event)) return event;
+      }
+      throw new Error('expected event never arrived');
+    };
+    const threadId = 'thread-concurrent-send';
+    await adapter.startSession({ provider: 'claude', threadId });
+    const first = await adapter.sendTurn({ threadId, input: 'first' });
+    await until((event) => event.method === 'turn.started');
+    const queued = mockQuery.mock.calls[0][0].prompt[Symbol.asyncIterator]();
+    await expect(queued.next()).resolves.toMatchObject({
+      value: { uuid: first.turnId },
+    });
+
+    const refusal = await adapter.sendTurn({ threadId, input: 'second' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refusal).toBeInstanceOf(SendTurnRefusedError);
+    expect((refusal as Error).message).toContain('already has an active turn');
+
+    // The running turn keeps its identity: its result closes IT, not a
+    // turn the refused send would have minted.
+    controlled.push({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: 'done',
+      stop_reason: 'end_turn',
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      uuid: 'result-first',
+      session_id: threadId,
+    });
+    await expect(
+      until((event) => event.method === 'turn.completed'),
+    ).resolves.toMatchObject({ turnId: first.turnId });
+
+    const next = await adapter.sendTurn({ threadId, input: 'third' });
+    expect(next.turnId).not.toBe(first.turnId);
+    // Only the first and third prompts ever entered the SDK queue.
+    await expect(queued.next()).resolves.toMatchObject({
+      value: { uuid: next.turnId },
+    });
+    await adapter.stopSession(threadId);
+  });
+
+  test('#2415: a send after Stop was requested is still accepted before the stopped turn reports its result', async () => {
+    const controlled = createControlledMockQuery();
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const threadId = 'thread-send-after-stop';
+    await adapter.startSession({ provider: 'claude', threadId });
+    const first = await adapter.sendTurn({ threadId, input: 'first' });
+    await expect(
+      adapter.interruptTurn(threadId, first.turnId),
+    ).resolves.toMatchObject({ outcome: 'cancelled' });
+    // The stopped turn's own result has not arrived yet; the refusal above
+    // must not turn Stop-then-send into a refusal.
+    const next = await adapter.sendTurn({ threadId, input: 'after stop' });
+    expect(next.turnId).not.toBe(first.turnId);
+    await adapter.stopSession(threadId);
+  });
+
+  describe('#2415 review: a send after Stop whose setup throws cannot wedge the session', () => {
+    const interruptedResult = (sessionId: string) => ({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: 'interrupted',
+      stop_reason: null,
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 0 },
+      uuid: `result-${crypto.randomUUID()}`,
+      session_id: sessionId,
+    });
+
+    test('the stopped turn reports its result AFTER the failed send', async () => {
+      const controlled = createControlledMockQuery();
+      controlled.setModel.mockRejectedValueOnce(new Error('query ended'));
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'thread-stop-setup-throws-late-result';
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        modelId: 'claude-sonnet-4-6',
+      });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      await expect(
+        adapter.sendTurn({ threadId, input: 'B', modelId: 'claude-opus-4-6' }),
+      ).rejects.toThrow('query ended');
+      // B never reached the engine, so it is not the active turn: a second
+      // Stop still targets A rather than aborting a turn that never started.
+      await expect(adapter.interruptTurn(threadId)).resolves.toMatchObject({
+        outcome: 'cancelled',
+        turnId: a.turnId,
+      });
+      controlled.push(interruptedResult(threadId));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const c = await adapter.sendTurn({ threadId, input: 'C' });
+      expect(c.turnId).not.toBe(a.turnId);
+      await adapter.stopSession(threadId);
+    });
+
+    test('the stopped turn reports its result BEFORE the failed send throws', async () => {
+      const controlled = createControlledMockQuery();
+      let rejectSetModel!: (error: Error) => void;
+      controlled.setModel.mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectSetModel = reject;
+          }),
+      );
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'thread-stop-setup-throws-early-result';
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        modelId: 'claude-sonnet-4-6',
+      });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      const b = adapter.sendTurn({
+        threadId,
+        input: 'B',
+        modelId: 'claude-opus-4-6',
+      });
+      controlled.push(interruptedResult(threadId));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      rejectSetModel(new Error('query ended'));
+      await expect(b).rejects.toThrow('query ended');
+      const c = await adapter.sendTurn({ threadId, input: 'C' });
+      expect(c.turnId).not.toBe(a.turnId);
+      await adapter.stopSession(threadId);
+    });
+  });
+
+  describe('#2415 verifier probes, closed by the #2324 turn ledger', () => {
+    const successResult = (sessionId: string, uuids?: string[]) => ({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: 'done',
+      stop_reason: 'end_turn',
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      uuid: `result-${crypto.randomUUID()}`,
+      session_id: sessionId,
+      ...(uuids
+        ? { user_message_uuid: uuids.at(-1), user_message_uuids: uuids }
+        : {}),
+    });
+    const interruptedResult = (sessionId: string) => ({
+      ...successResult(sessionId),
+      is_error: true,
+      result: 'interrupted',
+      stop_reason: null,
+    });
+    const collect = (adapter: ClaudeAdapter) => {
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      return events;
+    };
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    test('PROBE-A: a stopped turn that finishes on its own while the next send’s setup fails cannot wedge the session', async () => {
+      const controlled = createControlledMockQuery();
+      let rejectSetModel!: (error: Error) => void;
+      controlled.setModel.mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectSetModel = reject;
+          }),
+      );
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'probe-a';
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        modelId: 'claude-sonnet-4-6',
+      });
+      const events = collect(adapter);
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      const b = adapter.sendTurn({
+        threadId,
+        input: 'B',
+        modelId: 'claude-opus-4-6',
+      });
+      // A's natural completion raced the Stop: a SUCCESS result.
+      controlled.push(successResult(threadId));
+      await flush();
+      rejectSetModel(new Error('query ended'));
+      await expect(b).rejects.toThrow('query ended');
+      const c = await adapter.sendTurn({ threadId, input: 'C' });
+      expect(c.turnId).not.toBe(a.turnId);
+      // A is fully gone, not merely exempt: C runs, and C's own result
+      // closes C.
+      expect(
+        events.filter((event) => event.method === 'turn.completed'),
+      ).toEqual([]);
+      controlled.push(successResult(threadId));
+      await flush();
+      expect(
+        events
+          .filter((event) => event.method === 'turn.completed')
+          .map((event) => event.turnId),
+      ).toEqual([c.turnId]);
+      await adapter.stopSession(threadId);
+    });
+
+    test('PROBE-B: a send issued synchronously from a turn.completed listener is accepted', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const threadId = 'probe-b';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      controlled.push(successResult(threadId));
+      let completed: any;
+      for (let seen = 0; seen < 20; seen++) {
+        const event = (await iterator.next()).value;
+        if (event?.method === 'turn.completed') {
+          completed = event;
+          break;
+        }
+      }
+      expect(completed).toMatchObject({ turnId: a.turnId });
+      const next = await adapter.sendTurn({ threadId, input: 'follow-up' });
+      expect(next.turnId).not.toBe(a.turnId);
+      await adapter.stopSession(threadId);
+    });
+
+    test('PROBE-C: after the stopped turn’s receipt, a send racing the turn queued behind the Stop is refused', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'probe-c';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      const b = await adapter.sendTurn({ threadId, input: 'B' });
+      controlled.push(interruptedResult(threadId));
+      await flush();
+      await expect(
+        adapter.sendTurn({ threadId, input: 'D' }),
+      ).rejects.toBeInstanceOf(SendTurnRefusedError);
+      expect(b.turnId).not.toBe(a.turnId);
+      await adapter.stopSession(threadId);
+    });
+
+    test('PROBE-D: the Stop exemption is the STOPPED turn’s — a send racing the send queued behind a pending Stop is refused', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'probe-d';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      // A's result has NOT arrived: its Stop is still pending.
+      await adapter.sendTurn({ threadId, input: 'B' });
+      await expect(
+        adapter.sendTurn({ threadId, input: 'D' }),
+      ).rejects.toBeInstanceOf(SendTurnRefusedError);
+      await adapter.stopSession(threadId);
+    });
+
+    test('a stopped turn’s SUCCESS result arriving after the next send is never published as that send’s completion', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events = collect(adapter);
+      const threadId = 'stopped-success-after-next-send';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      const b = await adapter.sendTurn({ threadId, input: 'B' });
+      // Without uuids (an older CLI) the SDK still answers in order: A first.
+      controlled.push(successResult(threadId));
+      await flush();
+      expect(
+        events.filter((event) => event.method === 'turn.completed'),
+      ).toEqual([]);
+      // B's own result closes B.
+      controlled.push(successResult(threadId, [b.turnId]));
+      await flush();
+      expect(
+        events
+          .filter((event) => event.method === 'turn.completed')
+          .map((event) => event.turnId),
+      ).toEqual([b.turnId]);
+      await adapter.stopSession(threadId);
+    });
+
+    test('a result naming a send still held as queued publishes that send’s start before its completion', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events = collect(adapter);
+      const threadId = 'queued-send-merged';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      const b = await adapter.sendTurn({ threadId, input: 'B' });
+      // B is queued behind the stopped A; the engine merges it into one
+      // turn whose result names both.
+      controlled.push(successResult(threadId, [a.turnId, b.turnId]));
+      await flush();
+      const bEvents = events
+        .filter(
+          (event) =>
+            event.turnId === b.turnId &&
+            (event.method === 'turn.started' ||
+              event.method === 'turn.completed'),
+        )
+        .map((event) => event.method);
+      expect(bEvents).toEqual(['turn.started', 'turn.completed']);
+      await adapter.stopSession(threadId);
+    });
+
+    test('with uuids, a stopped turn’s success result is attributed by uuid even when a later send is running', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events = collect(adapter);
+      const threadId = 'stopped-success-by-uuid';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const a = await adapter.sendTurn({ threadId, input: 'A' });
+      await adapter.interruptTurn(threadId, a.turnId);
+      const b = await adapter.sendTurn({ threadId, input: 'B' });
+      controlled.push(successResult(threadId, [a.turnId]));
+      await flush();
+      controlled.push(successResult(threadId, [b.turnId]));
+      await flush();
+      expect(
+        events
+          .filter((event) => event.method === 'turn.completed')
+          .map((event) => event.turnId),
+      ).toEqual([b.turnId]);
+      await adapter.stopSession(threadId);
+    });
+  });
+
+  describe('Claude API client-version refusal', () => {
+    const versionError =
+      '400 {"error":{"type":"invalid_request_error","message":"claude-cli does not support this model; version 2.1.251 or newer is required. Run claude update."}}';
+    const endpoint = 'https://proxy.example.invalid/private-route';
+
+    test.each([
+      {
+        label: 'configured proxy',
+        baseUrl: endpoint,
+        text: versionError,
+        explain: true,
+      },
+      {
+        label: 'direct connection',
+        baseUrl: undefined,
+        text: versionError,
+        explain: false,
+      },
+      {
+        label: 'default endpoint',
+        baseUrl: 'https://api.anthropic.com/',
+        text: versionError,
+        explain: false,
+      },
+      {
+        label: 'malformed endpoint',
+        baseUrl: 'not a URL',
+        text: versionError,
+        explain: false,
+      },
+      {
+        label: 'unrelated API error',
+        baseUrl: endpoint,
+        text: '400 invalid_request_error: Extra inputs are not permitted',
+        explain: false,
+      },
+    ])('$label', async ({ baseUrl, text, explain }) => {
+      const adapter = new ClaudeAdapter({
+        getConnectionEnv: async () =>
+          baseUrl === undefined ? undefined : { ANTHROPIC_BASE_URL: baseUrl },
+      });
+      const events: Array<{ method: string }> = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      const threadId = 'claude-client-version-refusal';
+      mockQuery.mockReturnValue(
+        createMockQuery([
+          {
+            type: 'result',
+            subtype: 'error_during_execution',
+            is_error: true,
+            errors: [text],
+            num_turns: 1,
+            session_id: threadId,
+            uuid: 'version-refusal-result',
+          },
+        ]),
+      );
+      await adapter.startSession({ provider: 'claude', threadId });
+      try {
+        await vi.waitFor(() => {
+          expect(
+            events.find((event) => event.method === 'runtime.error'),
+          ).toMatchObject({
+            code: 'engine-turn-failed',
+            message: explain
+              ? 'Claude reported a client version requirement. If the connection uses a model proxy, check the proxy’s upstream client version.'
+              : text,
+          });
+        });
+      } finally {
+        await adapter.stopSession(threadId);
+      }
+    });
+  });
+
+  describe('#2324 a send while the engine runs a turn it opened itself', () => {
+    const replyFrame = (sessionId: string) => ({
+      type: 'stream_event',
+      parent_tool_use_id: null,
+      event: {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'finished' },
+      },
+      uuid: `frame-${crypto.randomUUID()}`,
+      session_id: sessionId,
+    });
+    const providerResult = (sessionId: string) => ({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: 'finished',
+      stop_reason: 'end_turn',
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      origin: { kind: 'task-notification' },
+      uuid: `result-${crypto.randomUUID()}`,
+      session_id: sessionId,
+    });
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    test('is refused with the retryable provider-turn code, and accepted once that turn ends', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'provider-turn-refusal';
+      await adapter.startSession({ provider: 'claude', threadId });
+      controlled.push(replyFrame(threadId));
+      await flush();
+      const refusal = await adapter
+        .sendTurn({ threadId, input: 'during' })
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      expect(refusal).toBeInstanceOf(ProviderTurnInProgressError);
+      expect(refusal).toBeInstanceOf(SendTurnRefusedError);
+      expect((refusal as { code?: string }).code).toBe(
+        'provider_turn_in_progress',
+      );
+      // No effect: nothing entered the SDK queue.
+      const queued = mockQuery.mock.calls[0][0].prompt[Symbol.asyncIterator]();
+      controlled.push(providerResult(threadId));
+      await flush();
+      const after = await adapter.sendTurn({ threadId, input: 'after' });
+      await expect(queued.next()).resolves.toMatchObject({
+        value: { uuid: after.turnId },
+      });
+      await adapter.stopSession(threadId);
+    });
+
+    test('a provider turn that opens while a send’s setup awaits the SDK refuses that send before its prompt is queued', async () => {
+      const controlled = createControlledMockQuery();
+      let resolveSetModel!: () => void;
+      controlled.setModel.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSetModel = resolve;
+          }),
+      );
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const threadId = 'provider-turn-during-setup';
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        modelId: 'claude-sonnet-4-6',
+      });
+      const send = adapter.sendTurn({
+        threadId,
+        input: 'during setup',
+        modelId: 'claude-opus-4-6',
+      });
+      controlled.push(replyFrame(threadId));
+      await flush();
+      resolveSetModel();
+      await expect(send).rejects.toBeInstanceOf(ProviderTurnInProgressError);
+      await adapter.stopSession(threadId);
+    });
+
+    test('a provider turn still open when the SDK iterator ends is closed there, with its trigger and no authority', async () => {
+      const controlled = createMockQuery([replyFrame('iterator-end')]);
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'iterator-end',
+      });
+      await flush();
+      await flush();
+      const started = events.find((event) => event.method === 'turn.started');
+      expect(started).toMatchObject({ metadata: { trigger: 'provider' } });
+      expect(
+        events.find((event) => event.method === 'turn.completed'),
+      ).toMatchObject({
+        turnId: started.turnId,
+        finishReason: 'other',
+        metadata: { trigger: 'provider' },
+      });
+      await adapter.stopSession('iterator-end');
+    });
+
+    test('a provider turn whose result never came is closed when the next SDK turn begins', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      const threadId = 'provider-turn-next-init';
+      await adapter.startSession({ provider: 'claude', threadId });
+      const init = () => ({
+        type: 'system',
+        subtype: 'init',
+        session_id: threadId,
+        cwd: '/workspace',
+        model: 'claude-sonnet-4-6',
+        capabilities: ['msg_lifecycle_v1'],
+        uuid: `init-${crypto.randomUUID()}`,
+      });
+      // A CLI that reports command lifecycle: an init with no `started`
+      // before it is a turn the engine began itself; its first frame opens it.
+      controlled.push(init());
+      controlled.push(replyFrame(threadId));
+      await flush();
+      const first = events.find((event) => event.method === 'turn.started');
+      expect(first).toMatchObject({ metadata: { trigger: 'provider' } });
+      // Its result is lost; the engine starts another turn of its own.
+      controlled.push(init());
+      controlled.push(replyFrame(threadId));
+      await flush();
+      const starts = events.filter((event) => event.method === 'turn.started');
+      expect(starts).toHaveLength(2);
+      expect(
+        events.find((event) => event.method === 'turn.completed'),
+      ).toMatchObject({
+        turnId: first.turnId,
+        finishReason: 'other',
+        metadata: {
+          trigger: 'provider',
+          closedWithoutResult: 'next-turn-started',
+        },
+      });
+      await adapter.stopSession(threadId);
+    });
+
+    test('a reply to a user message Station did not send is not taken for a turn the engine opened itself', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      const threadId = 'foreign-user-message';
+      await adapter.startSession({ provider: 'claude', threadId });
+      controlled.push({
+        ...replyFrame(threadId),
+        user_message_uuid: 'not-a-station-turn',
+        user_message_uuids: ['not-a-station-turn'],
+      });
+      await flush();
+      expect(events.some((event) => event.method === 'turn.started')).toBe(
+        false,
+      );
+      // It does not block a send the way a provider turn would.
+      await expect(
+        adapter.sendTurn({ threadId, input: 'mine' }),
+      ).resolves.toMatchObject({ turnId: expect.any(String) });
+      await adapter.stopSession(threadId);
+    });
+
+    test('F1: a provider turn that fails ends with a runtime.error carrying its trigger', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      const threadId = 'provider-turn-fails';
+      await adapter.startSession({ provider: 'claude', threadId });
+      controlled.push(replyFrame(threadId));
+      await flush();
+      const started = events.find((event) => event.method === 'turn.started');
+      controlled.push({
+        ...providerResult(threadId),
+        subtype: 'error_during_execution',
+        is_error: true,
+        result: 'API Error: overloaded',
+      });
+      await flush();
+      expect(
+        events.find((event) => event.method === 'runtime.error'),
+      ).toMatchObject({
+        turnId: started.turnId,
+        code: 'engine-turn-failed',
+        metadata: { trigger: 'provider' },
+      });
+      await adapter.stopSession(threadId);
+    });
+
+    test('Stop on a provider turn aborts it with its trigger, and a send after the Stop is accepted', async () => {
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      const threadId = 'provider-turn-stop';
+      await adapter.startSession({ provider: 'claude', threadId });
+      controlled.push(replyFrame(threadId));
+      await flush();
+      const started = events.find((event) => event.method === 'turn.started');
+      expect(started).toMatchObject({ metadata: { trigger: 'provider' } });
+      await expect(adapter.interruptTurn(threadId)).resolves.toMatchObject({
+        outcome: 'cancelled',
+        turnId: started.turnId,
+      });
+      expect(
+        events.find((event) => event.method === 'turn.aborted'),
+      ).toMatchObject({
+        turnId: started.turnId,
+        metadata: { trigger: 'provider' },
+      });
+      const next = await adapter.sendTurn({ threadId, input: 'after stop' });
+      expect(next.turnId).not.toBe(started.turnId);
+      await adapter.stopSession(threadId);
+    });
+  });
+
+  describe('#2324 review: engine order, queued sends, and turns that never reply', () => {
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const init = (threadId: string) => ({
+      type: 'system',
+      subtype: 'init',
+      session_id: threadId,
+      cwd: '/workspace',
+      model: 'claude-sonnet-4-6',
+      capabilities: ['msg_lifecycle_v1'],
+      uuid: `init-${crypto.randomUUID()}`,
+    });
+    const lifecycle = (
+      threadId: string,
+      uuid: string,
+      state: 'queued' | 'started' | 'completed' | 'cancelled',
+    ) => ({
+      type: 'command_lifecycle',
+      command_uuid: uuid,
+      state,
+      uuid: `lc-${crypto.randomUUID()}`,
+      session_id: threadId,
+    });
+    const result = (threadId: string, uuids: string[], extra = {}) => ({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: 'done',
+      stop_reason: 'end_turn',
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      uuid: `result-${crypto.randomUUID()}`,
+      session_id: threadId,
+      ...(uuids.length
+        ? { user_message_uuid: uuids.at(-1), user_message_uuids: uuids }
+        : {}),
+      ...extra,
+    });
+    const frame = (threadId: string, uuids: string[] = []) => ({
+      type: 'stream_event',
+      parent_tool_use_id: null,
+      event: {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'x' },
+      },
+      uuid: `frame-${crypto.randomUUID()}`,
+      session_id: threadId,
+      ...(uuids.length
+        ? { user_message_uuid: uuids.at(-1), user_message_uuids: uuids }
+        : {}),
+    });
+
+    /** A session whose first turn ran and whose CLI reports lifecycle. */
+    async function lifecycleSession(
+      threadId: string,
+      queryExtras: Record<string, unknown> = {},
+    ) {
+      const controlled = Object.assign(
+        createControlledMockQuery(),
+        queryExtras,
+      );
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      void (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      await adapter.startSession({ provider: 'claude', threadId });
+      const first = await adapter.sendTurn({ threadId, input: 'first' });
+      controlled.push(lifecycle(threadId, first.turnId, 'started'));
+      controlled.push(init(threadId));
+      controlled.push(result(threadId, [first.turnId]));
+      await flush();
+      return { controlled, adapter, events, first };
+    }
+    const methods = (events: any[], from = 0) =>
+      events
+        .slice(from)
+        .filter((event) =>
+          ['turn.started', 'turn.completed', 'turn.aborted'].includes(
+            event.method,
+          ),
+        )
+        .map((event) => `${event.method}:${event.turnId}`);
+
+    test('H1: a queued send publishes its start when the engine starts it, not when Station queued it', async () => {
+      const threadId = 'deferred-start';
+      const { controlled, adapter, events } = await lifecycleSession(threadId);
+      const from = events.length;
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      await flush();
+      expect(methods(events, from)).toEqual([]);
+      controlled.push(lifecycle(threadId, u.turnId, 'started'));
+      await flush();
+      expect(methods(events, from)).toEqual([`turn.started:${u.turnId}`]);
+      expect(
+        events.find(
+          (event) =>
+            event.method === 'turn.started' && event.turnId === u.turnId,
+        ),
+      ).toMatchObject({ prompt: 'second' });
+      await adapter.stopSession(threadId);
+    });
+
+    test('M1: Stop on a queued send withdraws it from the engine queue — an abort, never a start', async () => {
+      const threadId = 'stop-queued-withdrawn';
+      const cancelAsyncMessage = vi.fn().mockResolvedValue(true);
+      const { controlled, adapter, events } = await lifecycleSession(threadId, {
+        cancelAsyncMessage,
+      });
+      const from = events.length;
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      await expect(adapter.interruptTurn(threadId, u.turnId)).resolves.toEqual({
+        outcome: 'cancelled',
+        turnId: u.turnId,
+      });
+      expect(cancelAsyncMessage).toHaveBeenCalledWith(u.turnId);
+      expect(controlled.interrupt).not.toHaveBeenCalled();
+      expect(methods(events, from)).toEqual([`turn.aborted:${u.turnId}`]);
+      // Its later cancellation frame adds nothing; the next send is free.
+      controlled.push(lifecycle(threadId, u.turnId, 'cancelled'));
+      await flush();
+      expect(methods(events, from)).toEqual([`turn.aborted:${u.turnId}`]);
+      await expect(
+        adapter.sendTurn({ threadId, input: 'third' }),
+      ).resolves.toMatchObject({ turnId: expect.any(String) });
+      await adapter.stopSession(threadId);
+    });
+
+    test('M1: Stop on a queued send the engine already took stops it the moment it starts', async () => {
+      const threadId = 'stop-queued-on-start';
+      const cancelAsyncMessage = vi.fn().mockResolvedValue(false);
+      const { controlled, adapter, events } = await lifecycleSession(threadId, {
+        cancelAsyncMessage,
+      });
+      const from = events.length;
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      await expect(adapter.interruptTurn(threadId, u.turnId)).resolves.toEqual({
+        outcome: 'cancelled',
+        turnId: u.turnId,
+      });
+      expect(controlled.interrupt).not.toHaveBeenCalled();
+      expect(methods(events, from)).toEqual([]);
+      controlled.push(lifecycle(threadId, u.turnId, 'started'));
+      await flush();
+      expect(methods(events, from)).toEqual([
+        `turn.started:${u.turnId}`,
+        `turn.aborted:${u.turnId}`,
+      ]);
+      expect(controlled.interrupt).toHaveBeenCalledOnce();
+      // Its interrupted result is the Stop's receipt, not a failure.
+      controlled.push(
+        result(threadId, [u.turnId], {
+          is_error: true,
+          result: 'interrupted',
+          stop_reason: null,
+        }),
+      );
+      await flush();
+      expect(events.some((event) => event.method === 'runtime.error')).toBe(
+        false,
+      );
+      await adapter.stopSession(threadId);
+    });
+
+    test('M-1: a queued send whose Stop could not withdraw it, when the engine fails before starting it, still reaches the transcript and ends', async () => {
+      const threadId = 'queued-then-engine-fails';
+      const cancelAsyncMessage = vi.fn().mockResolvedValue(false);
+      const { controlled, adapter, events } = await lifecycleSession(threadId, {
+        cancelAsyncMessage,
+      });
+      const from = events.length;
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      await adapter.interruptTurn(threadId, u.turnId);
+      controlled.push(
+        result(threadId, [], {
+          subtype: 'error_during_execution',
+          is_error: true,
+          result: 'API Error: overloaded',
+        }),
+      );
+      await flush();
+      expect(methods(events, from)).toEqual([
+        `turn.started:${u.turnId}`,
+        `turn.aborted:${u.turnId}`,
+      ]);
+      expect(
+        events.find(
+          (event) =>
+            event.method === 'turn.started' && event.turnId === u.turnId,
+        ),
+      ).toMatchObject({ prompt: 'second' });
+      await adapter.stopSession(threadId);
+    });
+
+    test('M1: steering a queued send is refused definitively', async () => {
+      const threadId = 'steer-queued';
+      const { adapter } = await lifecycleSession(threadId);
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      const refusal = adapter.steerTurn(threadId, 'more', u.turnId);
+      await expect(refusal).rejects.toBeInstanceOf(SendTurnRefusedError);
+      await expect(refusal).rejects.toMatchObject({
+        kind: 'conflict',
+        retryable: false,
+        failurePhase: 'refused',
+      });
+      await adapter.stopSession(threadId);
+    });
+
+    test('M3: a queued send the engine cancels gets an abort so its boundary retires', async () => {
+      const threadId = 'engine-cancelled';
+      const { controlled, adapter, events } = await lifecycleSession(threadId);
+      const from = events.length;
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      controlled.push(lifecycle(threadId, u.turnId, 'cancelled'));
+      await flush();
+      expect(methods(events, from)).toEqual([`turn.aborted:${u.turnId}`]);
+      await expect(
+        adapter.sendTurn({ threadId, input: 'third' }),
+      ).resolves.toMatchObject({ turnId: expect.any(String) });
+      await adapter.stopSession(threadId);
+    });
+
+    test('M2: a turn the engine begins but never replies in leaves no phantom turn, and refuses sends only while it might', async () => {
+      const threadId = 'lone-init';
+      const { controlled, adapter, events } = await lifecycleSession(threadId);
+      const from = events.length;
+      controlled.push(init(threadId));
+      await flush();
+      expect(methods(events, from)).toEqual([]);
+      // While it is beginning, a send is refused retryably (D4) …
+      await expect(
+        adapter.sendTurn({ threadId, input: 'during' }),
+      ).rejects.toBeInstanceOf(ProviderTurnInProgressError);
+      // … and a result closing nothing ends it: no turn was published.
+      controlled.push(result(threadId, [], { num_turns: 0, result: '' }));
+      await flush();
+      expect(methods(events, from)).toEqual([]);
+      await expect(
+        adapter.sendTurn({ threadId, input: 'after' }),
+      ).resolves.toMatchObject({ turnId: expect.any(String) });
+      await adapter.stopSession(threadId);
+    });
+
+    test('L1: a steer folded into a turn does not swallow the next turn the engine opens itself', async () => {
+      const threadId = 'steer-then-provider';
+      const { controlled, adapter, events } = await lifecycleSession(threadId);
+      const u = await adapter.sendTurn({ threadId, input: 'second' });
+      controlled.push(lifecycle(threadId, u.turnId, 'started'));
+      controlled.push(init(threadId));
+      await flush();
+      await adapter.steerTurn(threadId, 'also', u.turnId);
+      const queue = mockQuery.mock.calls
+        .at(-1)![0]
+        .prompt[Symbol.asyncIterator]();
+      // Drain the pushed prompts to learn the steer's uuid.
+      const pushed: any[] = [];
+      for (let index = 0; index < 3; index++)
+        pushed.push((await queue.next()).value);
+      const steer = pushed.find(
+        (message) => message.message.content === 'also',
+      );
+      controlled.push(lifecycle(threadId, steer.uuid, 'started'));
+      controlled.push(result(threadId, [u.turnId, steer.uuid]));
+      await flush();
+      const from = events.length;
+      // The engine opens a turn of its own: its init is recognised as that
+      // (a send is refused while it begins), then its reply opens it.
+      controlled.push(init(threadId));
+      await flush();
+      await expect(
+        adapter.sendTurn({ threadId, input: 'racing it' }),
+      ).rejects.toBeInstanceOf(ProviderTurnInProgressError);
+      controlled.push(frame(threadId));
+      await flush();
+      expect(
+        events
+          .slice(from)
+          .filter((event) => event.method === 'turn.started')
+          .map((event) => event.metadata?.trigger),
+      ).toEqual(['provider']);
+      await adapter.stopSession(threadId);
+    });
+  });
+
+  test('steerTurn reports a typed turn-ended race when the input queue closed', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-steer-closed',
+      modelId: 'claude-sonnet-4-6',
+    });
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-steer-closed',
+      input: 'initial',
+    });
+    const promptQueue = mockQuery.mock.calls[0][0].prompt;
+    promptQueue.close();
+
+    await expect(
+      adapter.steerTurn('thread-steer-closed', 'too late', turn.turnId),
+    ).rejects.toBeInstanceOf(ProviderTurnEndedError);
+    await adapter.stopSession('thread-steer-closed');
+  });
+
+  test('serializes an image attachment as a native Claude image block', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-image',
+      modelId: 'claude-sonnet-4-6',
+    });
+    await adapter.sendTurn({
+      threadId: 'thread-image',
+      input: '',
+      attachments: [
+        {
+          kind: 'image',
+          name: 'pasted.png',
+          mimeType: 'image/png',
+          size: 3,
+          dataUrl: 'data:image/png;base64,YWJj',
+        },
+      ],
+    });
+
+    const promptQueue = mockQuery.mock.calls[0][0].prompt;
+    const queued = await promptQueue[Symbol.asyncIterator]().next();
+    expect(queued.value.message.content).toEqual([
+      {
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: 'image/png',
+          data: 'YWJj',
+        },
+      },
+    ]);
+
+    await adapter.stopSession('thread-image');
+  });
+
+  test('applies and records a supported model change without restarting the Claude session', async () => {
+    const sdkQuery = createControlledMockQuery();
+    mockQuery.mockReturnValue(sdkQuery);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-model-change',
+      modelId: 'claude-sonnet-4-6',
+      modelOptions: { effort: 'medium', approvalMode: 'ask' },
+    });
+    await iterator.next(); // session.started
+    const configured = await iterator.next();
+    expect(configured.value).toMatchObject({
+      method: 'session.configured',
+      metadata: {
+        effectiveModel: 'claude-sonnet-4-6',
+        effectiveModelOptions: { effort: 'medium' },
+      },
+    });
+
+    await adapter.sendTurn({
+      threadId: 'thread-model-change',
+      input: 'Use the stronger model',
+      modelId: 'claude-opus-4-6',
+      modelOptions: {
+        effort: 'high',
+        thinking: false,
+        fastMode: true,
+        autoMode: false,
+        approvalMode: 'ask',
+        systemPrompt: 'must not be persisted',
+      },
+    });
+
+    expect(sdkQuery.setModel).toHaveBeenCalledWith('claude-opus-4-6');
+    expect(sdkQuery.applyFlagSettings).toHaveBeenCalledWith({
+      effortLevel: 'high',
+      alwaysThinkingEnabled: false,
+      fastMode: true,
+      disableAutoMode: 'disable',
+    });
+    const turnStarted = await iterator.next();
+    expect(turnStarted.value).toMatchObject({
+      method: 'turn.started',
+      metadata: {
+        effectiveModel: 'claude-opus-4-6',
+        effectiveModelOptions: {
+          effort: 'high',
+          thinking: false,
+          fastMode: true,
+          autoMode: false,
+        },
+      },
+    });
+    expect(
+      turnStarted.value.metadata.effectiveModelOptions.systemPrompt,
+    ).toBeUndefined();
+    await completeClaudeTurn(sdkQuery, 'thread-model-change', iterator);
+
+    await adapter.sendTurn({
+      threadId: 'thread-model-change',
+      input: 'Turn Fast mode off and use default effort',
+      modelOptions: { fastMode: false, approvalMode: 'ask' },
+    });
+    expect(sdkQuery.setModel).toHaveBeenCalledTimes(1);
+    expect(sdkQuery.applyFlagSettings).toHaveBeenLastCalledWith({
+      effortLevel: null,
+      alwaysThinkingEnabled: null,
+      fastMode: false,
+      disableAutoMode: null,
+    });
+    let resetTurn = await iterator.next();
+    while (resetTurn.value?.method !== 'turn.started' && !resetTurn.done) {
+      resetTurn = await iterator.next();
+    }
+    expect(resetTurn.value).toMatchObject({
+      method: 'turn.started',
+      metadata: { effectiveModel: 'claude-opus-4-6' },
+    });
+    expect(resetTurn.value.metadata.effectiveModelOptions).toEqual({
+      fastMode: false,
+    });
+    await completeClaudeTurn(sdkQuery, 'thread-model-change', iterator);
+
+    await adapter.sendTurn({
+      threadId: 'thread-model-change',
+      input: 'Use model defaults',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    expect(sdkQuery.applyFlagSettings).toHaveBeenLastCalledWith({
+      fastMode: null,
+    });
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.started',
+      metadata: {
+        effectiveModel: 'claude-opus-4-6',
+        effectiveModelOptions: {},
+      },
+    });
+    await adapter.stopSession('thread-model-change');
+  });
+
+  test.each(['split', 'canonical', 'attachment-only'] as const)(
+    'queues %s text before native image, PDF and text attachments',
+    async (kind) => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-attachments',
+      });
+      await adapter.sendTurn({
+        threadId: 'thread-attachments',
+        input: kind === 'attachment-only' ? '' : 'Context Δ\nReview these',
+        ...(kind === 'split'
+          ? { ambientContext: 'Context Δ', displayInput: 'Review these' }
+          : {}),
+        attachments: [
+          {
+            kind: 'image',
+            name: 'screen.png',
+            mimeType: 'image/png',
+            size: 3,
+            dataUrl: 'data:image/png;base64,YWJj',
+          },
+          {
+            kind: 'file',
+            name: 'pages.pdf',
+            mimeType: 'application/pdf',
+            size: 5,
+            dataUrl: 'data:application/pdf;base64,JVBERi0=',
+          },
+          {
+            kind: 'file',
+            name: 'notes.txt',
+            mimeType: 'text/plain',
+            size: 5,
+            dataUrl: 'data:text/plain;base64,aGVsbG8=',
+          },
+        ],
+      });
+
+      const promptQueue = mockQuery.mock.calls[0][0].prompt;
+      const queued = await promptQueue[Symbol.asyncIterator]().next();
+      expect(queued.value.message).toEqual({
+        role: 'user',
+        content: [
+          ...(kind === 'split'
+            ? [
+                { type: 'text', text: 'Context Δ\n' },
+                { type: 'text', text: 'Review these' },
+              ]
+            : kind === 'canonical'
+              ? [{ type: 'text', text: 'Context Δ\nReview these' }]
+              : []),
+          {
+            type: 'image',
+            source: {
+              type: 'base64',
+              media_type: 'image/png',
+              data: 'YWJj',
+            },
+          },
+          {
+            type: 'document',
+            title: 'pages.pdf',
+            source: {
+              type: 'base64',
+              media_type: 'application/pdf',
+              data: 'JVBERi0=',
+            },
+          },
+          {
+            type: 'document',
+            title: 'notes.txt',
+            source: {
+              type: 'text',
+              media_type: 'text/plain',
+              data: 'hello',
+            },
+          },
+        ],
+      });
+
+      await adapter.stopSession('thread-attachments');
+    },
+  );
+
+  test('rejects invalid UTF-8 documents before queuing a Claude prompt', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-invalid-utf8',
+    });
+
+    await expect(
+      adapter.sendTurn({
+        threadId: 'thread-invalid-utf8',
+        input: 'Review this',
+        attachments: [
+          {
+            kind: 'file',
+            name: 'invalid.txt',
+            mimeType: 'text/plain',
+            size: 2,
+            dataUrl: 'data:text/plain;base64,wyg=',
+          },
+        ],
+      }),
+    ).rejects.toThrow('is not valid UTF-8 text');
+
+    const promptQueue = mockQuery.mock.calls[0][0].prompt;
+    const nextPrompt = promptQueue[Symbol.asyncIterator]().next();
+    await expect(
+      Promise.race([
+        nextPrompt,
+        new Promise((resolve) => setTimeout(() => resolve('empty'), 20)),
+      ]),
+    ).resolves.toBe('empty');
+    await adapter.stopSession('thread-invalid-utf8');
+  });
+
+  describe("#1545: a session loads the engine's own settings cascade (accepted gap)", () => {
+    // The option is UNSET on purpose, which means the SDK loads all sources —
+    // including a workspace's checked-in `.claude/settings.json`, whose
+    // `permissions.allow` rules can then run a tool with no Station approval
+    // request. That gap is accepted (same-user threat model; narrowing to
+    // `['user']` would cost the workspace's CLAUDE.md and its `.mcp.json`
+    // servers — see the comment at the call site). These assert ABSENCE rather
+    // than a value so that setting it later is a deliberate, visible change
+    // rather than something that lands unnoticed: `toBeUndefined()` alone would
+    // pass for a key explicitly present as `undefined`, so pin the key too.
+    const cases: Array<[string, Record<string, unknown> | undefined]> = [
+      ['a plain session', undefined],
+      ['an Ask-mode session', { approvalMode: 'ask' }],
+      ['a full-access session', { approvalMode: 'never' }],
+      ['a plan-mode session', { permissionMode: 'plan' }],
+    ];
+    for (const [label, modelOptions] of cases) {
+      test(`sets no settingSources for ${label}`, async () => {
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const adapter = new ClaudeAdapter();
+
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-setting-sources',
+          ...(modelOptions?.approvalMode === 'never'
+            ? { confinement: 'host' as const }
+            : {}),
+          cwd: '/workspace/project',
+          ...(modelOptions ? { modelOptions } : {}),
+        });
+
+        const options = mockQuery.mock.calls[0][0].options as Record<
+          string,
+          unknown
+        >;
+        expect('settingSources' in options).toBe(false);
+      });
+    }
+
+    test('the model-catalog probe still pins settingSources to none at all', async () => {
+      // The one Station-owned Claude spawn that DOES narrow: it runs no tools,
+      // so its isolation is not the same decision as a session's.
+      mockQuery.mockReturnValue(createMockQuery([], []));
+      await new ClaudeAdapter().listModelCatalog?.();
+
+      expect(mockQuery.mock.calls[0][0].options.settingSources).toEqual([]);
+    });
+  });
+
+  test('carries the SDK subagent id on approval requests raised from a child agent', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-subagent',
+    });
+    await iterator.next();
+    await iterator.next();
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+    const permissionPromise = queryArgs.options.canUseTool(
+      'Bash',
+      { command: 'echo hi > out.txt' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-child',
+        agentID: 'a40e65cb620cd452b',
+        suggestions: [],
+      },
+    );
+
+    const opened = await iterator.next();
+    expect(opened.value).toMatchObject({
+      method: 'request.opened',
+      payload: { toolName: 'Bash', agentId: 'a40e65cb620cd452b' },
+    });
+    await adapter.respondToRequest(
+      'thread-subagent',
+      opened.value.requestId,
+      'decline',
+    );
+    await expect(permissionPromise).resolves.toMatchObject({
+      behavior: 'deny',
+    });
+    await adapter.stopSession('thread-subagent');
+  });
+
+  test('opens and resolves permission requests through canUseTool', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-2',
+    });
+    await iterator.next();
+    await iterator.next();
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+    const permissionPromise = queryArgs.options.canUseTool(
+      'Read',
+      { path: 'a.ts' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-1',
+        title: 'Allow read',
+        description: 'Claude wants to read a.ts',
+        suggestions: [],
+      },
+    );
+
+    const opened = await iterator.next();
+    expect(opened.value).toMatchObject({
+      method: 'request.opened',
+      requestType: 'approval',
+      // #2316: the SDK's tool_use id rides along, so the transcript binds the
+      // card to this exact call (the id `tool.started` carries), not to the
+      // newest same-named call.
+      payload: { toolName: 'Read', toolCallId: 'tool-use-1' },
+    });
+
+    await adapter.respondToRequest(
+      'thread-2',
+      opened.value.requestId,
+      'accept',
+    );
+    const result = await permissionPromise;
+    const resolved = await iterator.next();
+
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: { path: 'a.ts' },
+      updatedPermissions: undefined,
+    });
+    expect(resolved.value).toMatchObject({
+      method: 'request.resolved',
+      status: 'approved',
+      // #2880: the Agent SDK's canUseTool reports no delivery.
+      acknowledgement: 'none',
+    });
+  });
+
+  test('acceptForSession grants the whole tool: a later different Bash command auto-allows', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-session-grant',
+    });
+    await iterator.next();
+    await iterator.next();
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+    const firstCall = queryArgs.options.canUseTool(
+      'Bash',
+      { command: 'git grep -n foo' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-first',
+        suggestions: [],
+      },
+    );
+    const opened = await iterator.next();
+    expect(opened.value).toMatchObject({ method: 'request.opened' });
+    await adapter.respondToRequest(
+      'thread-session-grant',
+      opened.value.requestId,
+      'acceptForSession',
+    );
+    await expect(firstCall).resolves.toMatchObject({ behavior: 'allow' });
+    await iterator.next();
+
+    // A different Bash command must NOT publish another request.opened —
+    // race the call against the event stream and require the call to win.
+    const secondCall = queryArgs.options.canUseTool(
+      'Bash',
+      { command: 'git log --oneline -5' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-second',
+        suggestions: [],
+      },
+    );
+    const race = await Promise.race([
+      secondCall.then((result: PermissionResult) => ({
+        kind: 'result',
+        result,
+      })),
+      iterator.next().then((event) => ({ kind: 'event', event })),
+    ]);
+    expect(race).toMatchObject({
+      kind: 'result',
+      result: {
+        behavior: 'allow',
+        updatedInput: { command: 'git log --oneline -5' },
+      },
+    });
+    await adapter.stopSession('thread-session-grant');
+  });
+
+  describe('#2915/#2916: a tool-level session grant never answers an escalation', () => {
+    /**
+     * Drives the adapter's real `canUseTool` and reports whether the call was
+     * answered without a prompt (`allowed`) or published a `request.opened`
+     * (`prompted`). One `iterator.next()` is kept outstanding across calls, so
+     * an event is never swallowed by a race the call won.
+     */
+    async function grantHarness(
+      threadId: string,
+      options: {
+        modelOptions?: Record<string, unknown>;
+        query?: ReturnType<typeof createControlledMockQuery>;
+        agent?: {
+          slug: string;
+          autoApprove?: string[];
+          toolServers?: ResolvedAgentToolServer[];
+        };
+        metadata?: Record<string, unknown>;
+        /** #2947: the staged evaluator the PreToolUse hook runs. */
+        preToolPolicy?: StagedPreToolPolicyEvaluator;
+        /** Deliver the built-in in-process station-browser server. */
+        stationBrowser?: boolean;
+        /** The `mcp_servers` the engine's init message reports (none: no init). */
+        initMcpServers?: Array<{
+          name: string;
+          status: string;
+          source?: string;
+        }>;
+        logger?: {
+          info: (...args: any[]) => void;
+          warn: (...args: any[]) => void;
+        };
+      } = {},
+    ) {
+      const query =
+        options.query ??
+        createMockQuery(
+          options.initMcpServers
+            ? [
+                {
+                  type: 'system',
+                  subtype: 'init',
+                  session_id: `${threadId}-engine`,
+                  cwd: '/workspace/project',
+                  model: 'claude-sonnet-4-6',
+                  tools: [],
+                  mcp_servers: options.initMcpServers,
+                },
+              ]
+            : [],
+        );
+      mockQuery.mockReturnValue(query);
+      const { preToolPolicy } = options;
+      const adapter = new ClaudeAdapter({
+        ...(preToolPolicy
+          ? { resolvePreToolPolicy: async () => preToolPolicy }
+          : {}),
+        ...(options.stationBrowser
+          ? {
+              createInProcessStationBrowser: () => ({
+                connect: vi.fn(),
+                close: vi.fn(),
+              }),
+            }
+          : {}),
+        ...(options.logger ? { logger: options.logger } : {}),
+      });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        // #2494: full access unconfined is the operator's (`host`) start;
+        // an absent confinement is `workspace` and runs it as Auto.
+        ...(options.modelOptions?.approvalMode === 'never'
+          ? { confinement: 'host' as const }
+          : {}),
+        ...(options.modelOptions ? { modelOptions: options.modelOptions } : {}),
+        ...(options.agent ? { agent: options.agent } : {}),
+        ...(options.metadata ? { metadata: options.metadata } : {}),
+      });
+      await iterator.next();
+      await iterator.next();
+      // The engine's init publishes its own session.configured.
+      if (options.initMcpServers) await iterator.next();
+      const queryOptions =
+        mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0].options;
+      const canUseTool = queryOptions.canUseTool;
+      /**
+       * #2947: the adapter's real PreToolUse hook for one call, as the
+       * engine runs it before its own permission check.
+       */
+      const hook = (
+        toolName: string,
+        toolInput: Record<string, unknown>,
+        toolUseId: string,
+      ): Promise<unknown> =>
+        queryOptions.hooks.PreToolUse[0].hooks[0](
+          {
+            tool_name: toolName,
+            tool_input: toolInput,
+            tool_use_id: toolUseId,
+          },
+          toolUseId,
+          { signal: new AbortController().signal },
+        );
+      let nextEvent = iterator.next();
+      let calls = 0;
+      /** Events consumed while waiting for a specific one. */
+      const seen: any[] = [];
+      /** Consumes events until one matches; fails fast (not at the test timeout). */
+      const waitFor = async (
+        predicate: (event: any) => boolean,
+        timeoutMs = 2_000,
+      ) => {
+        const deadline = Date.now() + timeoutMs;
+        for (;;) {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const next = await Promise.race([
+            nextEvent,
+            new Promise<'timeout'>((resolve) => {
+              timer = setTimeout(
+                () => resolve('timeout'),
+                Math.max(0, deadline - Date.now()),
+              );
+            }),
+          ]);
+          clearTimeout(timer);
+          if (next === 'timeout')
+            throw new Error(
+              `No matching event within ${timeoutMs}ms; saw ${seen.map((event) => event.method).join(', ')}`,
+            );
+          const event = next.value;
+          nextEvent = iterator.next();
+          if (predicate(event)) return event;
+          seen.push(event);
+        }
+      };
+      const ask = async (
+        toolName: string,
+        toolInput: Record<string, unknown>,
+        extra: Record<string, unknown> = {},
+      ) => {
+        calls += 1;
+        const call: Promise<PermissionResult> = canUseTool(
+          toolName,
+          toolInput,
+          {
+            signal: new AbortController().signal,
+            toolUseID: `tool-use-${calls}`,
+            ...extra,
+          },
+        );
+        const race = await Promise.race([
+          call.then((result) => ({ kind: 'allowed' as const, result })),
+          nextEvent.then((event) => ({ kind: 'prompted' as const, event })),
+        ]);
+        if (race.kind === 'allowed') return { ...race, call };
+        nextEvent = iterator.next();
+        expect(race.event.value).toMatchObject({
+          method: 'request.opened',
+          payload: { toolName },
+        });
+        const answer = async (
+          decision: 'accept' | 'acceptForSession' | 'decline',
+          context?: { sessionGrantScope?: 'server' | 'rule' | 'all' },
+        ) => {
+          await adapter.respondToRequest(
+            threadId,
+            race.event.value.requestId,
+            decision,
+            context,
+          );
+          const result = await call;
+          // Consume up to the matching `request.resolved`.
+          await waitFor((event) => event.method === 'request.resolved');
+          return result;
+        };
+        return { kind: 'prompted' as const, event: race.event.value, answer };
+      };
+      let frames = 0;
+      /**
+       * #2932: the ask as the engine sends it. Writes a real `can_use_tool`
+       * NDJSON frame to the engine's stdout, waits until the SDK side has
+       * read it through the adapter's tap, then calls `canUseTool` with the
+       * options the SDK builds from that frame, `requestId` included.
+       */
+      const askFrame = async (request: ClaudeCanUseToolRequest) => {
+        const requestId = `${threadId}-frame-${++frames}`;
+        const engine = startFakeClaudeEngine(
+          mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0].options,
+        );
+        await engine.write(claudeCanUseToolFrame(requestId, request));
+        return ask(
+          request.tool_name,
+          request.input,
+          sdkCanUseToolOptions(requestId, request),
+        );
+      };
+      return { adapter, ask, askFrame, hook, query, seen, waitFor };
+    }
+
+    /**
+     * The ask the engine (the bundled CLI of SDK 0.3.261 and 0.3.278) sends
+     * for Read, Glob, Grep or LSP on a path outside the session's working
+     * directories: no
+     * `blockedPath`, a session `addRules` rule for the directory written
+     * `//<abs dir>/**` under the `Read` rule name, and the workingDir reason.
+     */
+    const outsideDirRead = (dir: string) => ({
+      decisionReason: 'Path is outside allowed working directories',
+      suggestions: [
+        {
+          type: 'addRules',
+          rules: [{ toolName: 'Read', ruleContent: `/${dir}/**` }],
+          behavior: 'allow',
+          destination: 'session',
+        },
+      ],
+    });
+
+    test.each([
+      ['Read', (dir: string) => ({ file_path: `${dir}/notes.md` })],
+      ['Glob', (dir: string) => ({ pattern: '**/*.ts', path: dir })],
+      ['Grep', (dir: string) => ({ pattern: 'TODO', path: dir })],
+    ])(
+      'a session answer on %s grants the engine its folder rule and Station nothing: a later outside-folder call prompts',
+      async (toolName, input) => {
+        const { adapter, ask } = await grantHarness(`thread-${toolName}-grant`);
+        const first = await ask(
+          toolName,
+          input('/work/a'),
+          outsideDirRead('/work/a'),
+        );
+        expect(first.kind).toBe('prompted');
+        if (first.kind !== 'prompted') throw new Error('unreachable');
+        // The folder grant is the engine's: its rule is forwarded for the
+        // session, and the engine then reads inside /work/a without asking.
+        await expect(first.answer('acceptForSession')).resolves.toEqual({
+          behavior: 'allow',
+          updatedInput: input('/work/a'),
+          updatedPermissions: outsideDirRead('/work/a').suggestions,
+        });
+
+        const outside = await ask(
+          toolName,
+          input('/work/b'),
+          outsideDirRead('/work/b'),
+        );
+        expect(outside.kind).toBe('prompted');
+        if (outside.kind === 'prompted') await outside.answer('decline');
+
+        await adapter.stopSession(`thread-${toolName}-grant`);
+      },
+    );
+
+    test('a session answer to a read covers later reads: every read ask is an escalation', async () => {
+      // The engine's own ask-rule and safety-check asks for Read carry no
+      // suggestion and no blocked path (the SDK drops the reason's type), so
+      // only the read-only rule keeps a session answer from covering them all.
+      const { adapter, ask } = await grantHarness('thread-read-no-signal');
+      const first = await ask('Read', { file_path: '/work/a/.env' });
+      if (first.kind !== 'prompted') throw new Error('expected a prompt');
+      await first.answer('acceptForSession');
+
+      // Owner decision (2026-11-16): every Claude read ask is an escalation
+      // (the engine allows reads inside the folders itself), so a person's
+      // session answer to one covers the later ones.
+      const next = await ask('Read', { file_path: '/work/a/.env.local' });
+      expect(next.kind).toBe('allowed');
+
+      await adapter.stopSession('thread-read-no-signal');
+    });
+
+    test('a session answer on an escalating request mints no tool grant', async () => {
+      const { adapter, ask } = await grantHarness('thread-escalation-no-mint');
+      // The engine's Bash path check for a read outside the working
+      // directories: the blocked path and a session Read rule for its folder.
+      const readRule = {
+        type: 'addRules',
+        rules: [{ toolName: 'Read', ruleContent: '//etc/**' }],
+        behavior: 'allow',
+        destination: 'session',
+      };
+      const escalating = await ask(
+        'Bash',
+        { command: 'cat /etc/hosts' },
+        { blockedPath: '/etc/hosts', suggestions: [readRule] },
+      );
+      if (escalating.kind !== 'prompted') throw new Error('expected a prompt');
+      // The folder rule still reaches the engine for the session.
+      await expect(
+        escalating.answer('acceptForSession'),
+      ).resolves.toMatchObject({ updatedPermissions: [readRule] });
+
+      const plain = await ask('Bash', { command: 'git status' });
+      expect(plain.kind).toBe('prompted');
+      if (plain.kind === 'prompted') await plain.answer('decline');
+
+      await adapter.stopSession('thread-escalation-no-mint');
+    });
+
+    test('a tool session answer never forwards a suggested switch into full access', async () => {
+      const { adapter, ask } = await grantHarness('thread-tool-no-bypass', {
+        modelOptions: { approvalMode: 'ask' },
+      });
+      const toolRule = {
+        type: 'addRules',
+        rules: [{ toolName: 'Bash', ruleContent: 'git status' }],
+        behavior: 'allow',
+        destination: 'session',
+      };
+      const bypass = {
+        type: 'setMode',
+        mode: 'bypassPermissions',
+        destination: 'session',
+      };
+      const plain = await ask(
+        'Bash',
+        { command: 'git status' },
+        { suggestions: [toolRule, bypass] },
+      );
+      if (plain.kind !== 'prompted') throw new Error('expected a prompt');
+      await expect(plain.answer('acceptForSession')).resolves.toMatchObject({
+        behavior: 'allow',
+        updatedPermissions: [toolRule],
+      });
+      await adapter.stopSession('thread-tool-no-bypass');
+    });
+
+    test("a file edit's session answer forwards acceptEdits and mints nothing: a later sensitive-file edit prompts", async () => {
+      const { adapter, ask } = await grantHarness('thread-edit-mode');
+      const acceptEdits = {
+        type: 'setMode',
+        mode: 'acceptEdits',
+        destination: 'session',
+      };
+      // The engine's ask for a plain edit inside the working directories in
+      // default mode: the session acceptEdits mode change.
+      const edit = {
+        file_path: '/work/a/src/x.ts',
+        old_string: 'a',
+        new_string: 'b',
+      };
+      const first = await ask('Edit', edit, { suggestions: [acceptEdits] });
+      if (first.kind !== 'prompted') throw new Error('expected a prompt');
+      await expect(first.answer('acceptForSession')).resolves.toEqual({
+        behavior: 'allow',
+        updatedInput: edit,
+        updatedPermissions: [acceptEdits],
+      });
+
+      // The engine's sensitive-file safety check once in acceptEdits: no
+      // suggestion and no blocked path. Station must not answer it.
+      const sensitive = await ask(
+        'Edit',
+        { file_path: '/work/a/.git/config', old_string: 'a', new_string: 'b' },
+        {
+          decisionReason:
+            'Claude requested permissions to edit /work/a/.git/config which is a sensitive file.',
+          suggestions: [],
+        },
+      );
+      expect(sensitive.kind).toBe('prompted');
+      if (sensitive.kind === 'prompted') await sensitive.answer('decline');
+
+      // The same safety check while still in default mode: acceptEdits only.
+      const sensitiveDefault = await ask(
+        'Write',
+        { file_path: '/work/a/.claude/settings.json', content: '{}' },
+        { suggestions: [acceptEdits] },
+      );
+      expect(sensitiveDefault.kind).toBe('prompted');
+      if (sensitiveDefault.kind === 'prompted')
+        await sensitiveDefault.answer('decline');
+
+      // A later plain edit reaching Station is not auto-allowed by Station.
+      const plainEdit = await ask('Edit', edit, { suggestions: [acceptEdits] });
+      expect(plainEdit.kind).toBe('prompted');
+      if (plainEdit.kind === 'prompted') await plainEdit.answer('decline');
+
+      await adapter.stopSession('thread-edit-mode');
+    });
+
+    test("an edit-mode session answer moves Station's recorded mode with the engine: picking Ask again reaches the engine", async () => {
+      const query = createControlledMockQuery();
+      const threadId = 'thread-mode-sync';
+      const { adapter, ask, seen } = await grantHarness(threadId, {
+        modelOptions: { approvalMode: 'ask' },
+        query,
+      });
+      const acceptEdits = {
+        type: 'setMode',
+        mode: 'acceptEdits',
+        destination: 'session',
+      };
+      const edit = await ask(
+        'Edit',
+        { file_path: '/work/a/src/x.ts', old_string: 'a', new_string: 'b' },
+        { suggestions: [acceptEdits] },
+      );
+      if (edit.kind !== 'prompted') throw new Error('expected a prompt');
+      await edit.answer('acceptForSession');
+      // The composer's applied-mode channel reports the engine's new mode.
+      expect(seen).toContainEqual(
+        expect.objectContaining({
+          method: 'session.configured',
+          metadata: { permissionMode: 'acceptEdits', approvalMode: 'auto' },
+        }),
+      );
+
+      // The server records the answer as an Auto decision, so the next turn
+      // carries Auto; the engine already runs it, so nothing is sent.
+      await adapter.sendTurn({
+        threadId,
+        input: 'next',
+        modelOptions: { approvalMode: 'auto' },
+      });
+      expect(query.setPermissionMode).not.toHaveBeenCalled();
+      await completeClaudeTurn(query, threadId);
+
+      // Picking Ask again is a real change: the next turn sends it.
+      await adapter.sendTurn({
+        threadId,
+        input: 'again',
+        modelOptions: { approvalMode: 'ask' },
+      });
+      expect(query.setPermissionMode).toHaveBeenCalledTimes(1);
+      expect(query.setPermissionMode).toHaveBeenCalledWith('default');
+
+      await adapter.stopSession(threadId);
+    });
+
+    test.each([
+      ['auto', 'acceptEdits'],
+      ['ask', 'default'],
+      ['never', 'bypassPermissions'],
+    ] as const)(
+      'a follow-up turn under %s never pulls the engine out of the plan mode it entered',
+      async (approvalMode, _requested) => {
+        const query = createControlledMockQuery();
+        const threadId = `thread-plan-${approvalMode}`;
+        const { adapter, waitFor } = await grantHarness(threadId, {
+          modelOptions: { approvalMode },
+          query,
+        });
+        query.push({
+          type: 'system',
+          subtype: 'status',
+          status: null,
+          permissionMode: 'plan',
+          uuid: 'status-plan',
+          session_id: 'claude-session',
+        });
+        await waitFor(
+          (event) =>
+            event.method === 'session.configured' &&
+            event.metadata?.permissionMode === 'plan',
+        );
+        // The user's follow-up carries the unchanged posture.
+        await adapter.sendTurn({
+          threadId,
+          input: 'follow-up',
+          modelOptions: { approvalMode },
+        });
+        expect(query.setPermissionMode).not.toHaveBeenCalled();
+        await adapter.stopSession(threadId);
+      },
+    );
+
+    test.each([
+      ['ask', undefined, 'default'],
+      // The engine reported leaving full access (e.g. after a plan's review),
+      // so an edit-mode answer was offered under a never posture.
+      ['never', 'default', 'bypassPermissions'],
+    ] as const)(
+      'an edit-mode answer under %s with no Auto recorded: the next same-posture turn sends the posture back',
+      async (approvalMode, reported, expected) => {
+        const query = createControlledMockQuery();
+        const threadId = `thread-edit-revert-${approvalMode}`;
+        const { adapter, ask, waitFor } = await grantHarness(threadId, {
+          modelOptions: { approvalMode },
+          query,
+        });
+        if (reported) {
+          query.push({
+            type: 'system',
+            subtype: 'status',
+            status: null,
+            permissionMode: reported,
+            uuid: 'status-reported',
+            session_id: 'claude-session',
+          });
+          await waitFor(
+            (event) =>
+              event.method === 'session.configured' &&
+              event.metadata?.permissionMode === reported,
+          );
+          await waitFor((event) => event.method === 'extension.notification');
+        }
+        const edit = await ask(
+          'Edit',
+          { file_path: '/work/a/x.ts', old_string: 'a', new_string: 'b' },
+          {
+            suggestions: [
+              { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+            ],
+          },
+        );
+        if (edit.kind !== 'prompted') throw new Error('expected a prompt');
+        await expect(edit.answer('acceptForSession')).resolves.toMatchObject({
+          updatedPermissions: [
+            { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+          ],
+        });
+
+        // No Auto was recorded: the turn carries the unchanged posture.
+        await adapter.sendTurn({
+          threadId,
+          input: 'next',
+          modelOptions: { approvalMode },
+        });
+        expect(query.setPermissionMode).toHaveBeenCalledTimes(1);
+        expect(query.setPermissionMode).toHaveBeenCalledWith(expected);
+        await adapter.stopSession(threadId);
+      },
+    );
+
+    // Owner decision (2026-11-16): the session answer is offered, but as
+    // Station's own tool grant: no engine suggestion is forwarded, so full
+    // access is never switched to acceptEdits.
+    test('under full access a file edit session answer forwards no mode change', async () => {
+      const query = createControlledMockQuery();
+      const threadId = 'thread-edit-bypass';
+      const { adapter, ask } = await grantHarness(threadId, {
+        modelOptions: { approvalMode: 'never' },
+        query,
+      });
+      const input = {
+        file_path: '/work/a/.git/config',
+        old_string: 'a',
+        new_string: 'b',
+      };
+      const edit = await ask('Edit', input, {
+        suggestions: [
+          { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+        ],
+      });
+      if (edit.kind !== 'prompted') throw new Error('expected a prompt');
+      expect(edit.event.payload).toMatchObject({
+        permissionMode: 'bypassPermissions',
+      });
+      expect(toolRequestSessionGrantFromPayload(edit.event.payload)).toBe(
+        'tool',
+      );
+      const answered = await edit.answer('acceptForSession');
+      expect(answered).toMatchObject({
+        behavior: 'allow',
+        updatedInput: input,
+      });
+      expect(
+        (answered as { updatedPermissions?: unknown[] }).updatedPermissions ??
+          [],
+      ).toEqual([]);
+      expect(query.setPermissionMode).not.toHaveBeenCalledWith('acceptEdits');
+      await adapter.stopSession(threadId);
+    });
+
+    test('picking a different posture while the engine is in plan mode is applied', async () => {
+      const query = createControlledMockQuery();
+      const threadId = 'thread-plan-repick';
+      const { adapter, waitFor } = await grantHarness(threadId, {
+        modelOptions: { approvalMode: 'auto' },
+        query,
+      });
+      query.push({
+        type: 'system',
+        subtype: 'status',
+        status: null,
+        permissionMode: 'plan',
+        uuid: 'status-plan',
+        session_id: 'claude-session',
+      });
+      await waitFor(
+        (event) =>
+          event.method === 'session.configured' &&
+          event.metadata?.permissionMode === 'plan',
+      );
+      await adapter.sendTurn({
+        threadId,
+        input: 'follow-up',
+        modelOptions: { approvalMode: 'ask' },
+      });
+      expect(query.setPermissionMode).toHaveBeenCalledWith('default');
+      await adapter.stopSession(threadId);
+    });
+
+    test('an unchanged engine mode report publishes nothing', async () => {
+      const query = createControlledMockQuery();
+      const threadId = 'thread-mode-noop';
+      const { adapter, waitFor, seen } = await grantHarness(threadId, {
+        query,
+      });
+      const status = (permissionMode: string, uuid: string) => ({
+        type: 'system',
+        subtype: 'status',
+        status: null,
+        permissionMode,
+        uuid,
+        session_id: 'claude-session',
+      });
+      query.push(status('plan', 'status-1'));
+      query.push(status('plan', 'status-2'));
+      query.push(status('default', 'status-3'));
+      await waitFor(
+        (event) =>
+          event.method === 'session.configured' &&
+          event.metadata?.permissionMode === 'default',
+      );
+      expect(
+        seen.filter(
+          (event) =>
+            event.method === 'session.configured' &&
+            event.metadata?.permissionMode === 'plan',
+        ),
+      ).toHaveLength(1);
+      await adapter.stopSession(threadId);
+    });
+
+    test('in plan mode a file edit session answer forwards no mode change', async () => {
+      const query = createControlledMockQuery();
+      const threadId = 'thread-plan-edit';
+      const { adapter, ask, waitFor } = await grantHarness(threadId, { query });
+      // The engine reports entering plan mode (its own EnterPlanMode).
+      query.push({
+        type: 'system',
+        subtype: 'status',
+        status: null,
+        permissionMode: 'plan',
+        uuid: 'status-plan',
+        session_id: 'claude-session',
+      });
+      await waitFor(
+        (event) =>
+          event.method === 'session.configured' &&
+          event.metadata?.permissionMode === 'plan',
+      );
+      await waitFor((event) => event.method === 'extension.notification');
+
+      // A sensitive-file safety check in plan mode still suggests acceptEdits.
+      const input = {
+        file_path: '/work/a/.git/config',
+        old_string: 'a',
+        new_string: 'b',
+      };
+      const sensitive = await ask('Edit', input, {
+        suggestions: [
+          { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+        ],
+      });
+      if (sensitive.kind !== 'prompted') throw new Error('expected a prompt');
+      expect(sensitive.event.payload).toMatchObject({ permissionMode: 'plan' });
+      // Owner decision (2026-11-16): offered as Station's own tool grant,
+      // which forwards nothing, so plan mode is never left by it.
+      const answered = await sensitive.answer('acceptForSession');
+      expect(answered).toMatchObject({
+        behavior: 'allow',
+        updatedInput: input,
+      });
+      expect(
+        (answered as { updatedPermissions?: unknown[] }).updatedPermissions ??
+          [],
+      ).toEqual([]);
+
+      await adapter.stopSession(threadId);
+    });
+
+    test('a folder grant forwards only the directory, and an ask with nothing to forward is answered once', async () => {
+      const { adapter, ask } = await grantHarness('thread-folder-forward');
+      // The engine's Edit ask outside the working directories: a session
+      // acceptEdits mode change and the directory. Only the directory goes.
+      const edit = await ask(
+        'Edit',
+        { file_path: '/work/b/x.ts', old_string: 'a', new_string: 'b' },
+        {
+          decisionReason: 'Path is outside allowed working directories',
+          suggestions: [
+            { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+            {
+              type: 'addDirectories',
+              directories: ['/work/b'],
+              destination: 'session',
+            },
+          ],
+        },
+      );
+      if (edit.kind !== 'prompted') throw new Error('expected a prompt');
+      await expect(edit.answer('acceptForSession')).resolves.toMatchObject({
+        updatedPermissions: [
+          {
+            type: 'addDirectories',
+            directories: ['/work/b'],
+            destination: 'session',
+          },
+        ],
+      });
+
+      // A Bash redirect writing outside the working directories: the blocked
+      // path, the directory and acceptEdits. Only the directory goes.
+      const redirect = await ask(
+        'Bash',
+        { command: 'echo done > /work/b/out.txt' },
+        {
+          blockedPath: '/work/b/out.txt',
+          suggestions: [
+            {
+              type: 'addDirectories',
+              directories: ['/work/b'],
+              destination: 'session',
+            },
+            { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+          ],
+        },
+      );
+      if (redirect.kind !== 'prompted') throw new Error('expected a prompt');
+      await expect(redirect.answer('acceptForSession')).resolves.toMatchObject({
+        updatedPermissions: [
+          {
+            type: 'addDirectories',
+            directories: ['/work/b'],
+            destination: 'session',
+          },
+        ],
+      });
+
+      const ruleForced = await ask(
+        'Bash',
+        { command: 'git push' },
+        {
+          matchedAskRule: {
+            source: 'userSettings',
+            toolName: 'Bash',
+            ruleContent: 'git push:*',
+          },
+          suggestions: [
+            {
+              type: 'addRules',
+              rules: [{ toolName: 'Bash', ruleContent: 'git push:*' }],
+              behavior: 'allow',
+              destination: 'session',
+            },
+          ],
+        },
+      );
+      if (ruleForced.kind !== 'prompted') throw new Error('expected a prompt');
+      // The surfaces compute the same grant from the published payload.
+      expect(ruleForced.event.payload).toMatchObject({
+        matchedAskRule: { source: 'userSettings', toolName: 'Bash' },
+      });
+      // Owner decision (2026-11-16): an escalation with nothing to forward
+      // offers Station's own tool grant. It forwards none of the engine's
+      // rules, and it answers the tool's later escalations.
+      const answered = await ruleForced.answer('acceptForSession');
+      expect(answered).toMatchObject({
+        behavior: 'allow',
+        updatedInput: { command: 'git push' },
+      });
+      expect(
+        (answered as { updatedPermissions?: unknown[] }).updatedPermissions ??
+          [],
+      ).toEqual([]);
+      const again = await ask(
+        'Bash',
+        { command: 'git push --tags' },
+        { matchedAskRule: { source: 'userSettings', toolName: 'Bash' } },
+      );
+      expect(again.kind).toBe('allowed');
+
+      await adapter.stopSession('thread-folder-forward');
+    });
+
+    test('a folder rule suggestion is an escalation even for a tool Station does not classify as read-only', async () => {
+      // "NotebookRead" stands for a later engine's read tool that the
+      // read-only list does not name yet; the ask shape is the engine's own.
+      const { adapter, ask } = await grantHarness('thread-folder-rule');
+      const grant = await ask('NotebookRead', {
+        notebook_path: '/work/a/x.ipynb',
+      });
+      if (grant.kind !== 'prompted') throw new Error('expected a prompt');
+      await grant.answer('acceptForSession');
+
+      const outside = await ask(
+        'NotebookRead',
+        { notebook_path: '/work/b/y.ipynb' },
+        outsideDirRead('/work/b'),
+      );
+      expect(outside.kind).toBe('prompted');
+      if (outside.kind === 'prompted') await outside.answer('decline');
+
+      await adapter.stopSession('thread-folder-rule');
+    });
+
+    test('a directory widening or a rule-forced ask is never answered by a tool grant', async () => {
+      const { adapter, ask } = await grantHarness('thread-other-escalations');
+      const grant = await ask('Bash', { command: 'git status' });
+      if (grant.kind !== 'prompted') throw new Error('expected a prompt');
+      await grant.answer('acceptForSession');
+
+      // Positive control: an ordinary, different Bash call is covered, also
+      // when the engine suggests a command rule (not a folder).
+      await expect(
+        ask('Bash', { command: 'git log -1' }),
+      ).resolves.toMatchObject({ kind: 'allowed' });
+      await expect(
+        ask(
+          'Bash',
+          { command: 'npm run build' },
+          {
+            suggestions: [
+              {
+                type: 'addRules',
+                rules: [{ toolName: 'Bash', ruleContent: 'npm run build:*' }],
+                behavior: 'allow',
+                destination: 'session',
+              },
+            ],
+          },
+        ),
+      ).resolves.toMatchObject({ kind: 'allowed' });
+
+      const widening = await ask(
+        'Bash',
+        { command: 'ls ../other' },
+        {
+          suggestions: [
+            {
+              type: 'addDirectories',
+              directories: ['/work/other'],
+              destination: 'session',
+            },
+          ],
+        },
+      );
+      expect(widening.kind).toBe('prompted');
+      if (widening.kind === 'prompted') await widening.answer('decline');
+
+      // A blocked path with no suggestion (e.g. a safety check).
+      const blocked = await ask(
+        'Bash',
+        { command: 'cat < ~/.ssh/config' },
+        { blockedPath: '/home/user/.ssh/config' },
+      );
+      expect(blocked.kind).toBe('prompted');
+      if (blocked.kind === 'prompted') await blocked.answer('decline');
+
+      const ruleForced = await ask(
+        'Bash',
+        { command: 'git push' },
+        {
+          matchedAskRule: {
+            source: 'userSettings',
+            toolName: 'Bash',
+            ruleContent: 'git push:*',
+          },
+        },
+      );
+      expect(ruleForced.kind).toBe('prompted');
+      if (ruleForced.kind === 'prompted') await ruleForced.answer('decline');
+
+      await adapter.stopSession('thread-other-escalations');
+    });
+
+    describe("#2933: an agent's autoApprove pattern never answers an escalation or a plan exit", () => {
+      const everything = { slug: 'engine-lab', autoApprove: ['*'] };
+
+      test('a plain matching call is still auto-approved (positive control)', async () => {
+        const { adapter, ask } = await grantHarness('thread-auto-plain', {
+          agent: everything,
+        });
+        await expect(
+          ask('Bash', { command: 'git status' }),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        // A plain edit in default mode suggests only acceptEdits; the
+        // pattern answers it for this call and forwards nothing.
+        await expect(
+          ask(
+            'Edit',
+            { file_path: '/work/a/x.ts', old_string: 'a', new_string: 'b' },
+            {
+              suggestions: [
+                {
+                  type: 'setMode',
+                  mode: 'acceptEdits',
+                  destination: 'session',
+                },
+              ],
+            },
+          ),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: {
+            behavior: 'allow',
+            updatedInput: {
+              file_path: '/work/a/x.ts',
+              old_string: 'a',
+              new_string: 'b',
+            },
+          },
+        });
+        await adapter.stopSession('thread-auto-plain');
+      });
+
+      test('ExitPlanMode prompts', async () => {
+        const { adapter, ask } = await grantHarness('thread-auto-plan', {
+          agent: everything,
+        });
+        const exit = await ask(
+          'ExitPlanMode',
+          { plan: 'Step 1' },
+          {
+            suggestions: [
+              { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+            ],
+          },
+        );
+        expect(exit.kind).toBe('prompted');
+        if (exit.kind === 'prompted') await exit.answer('decline');
+        await adapter.stopSession('thread-auto-plan');
+      });
+
+      test('a Read outside the working directories prompts', async () => {
+        const { adapter, ask } = await grantHarness('thread-auto-outside', {
+          agent: everything,
+        });
+        // The engine's real shape: a session Read(//dir/**) rule, no
+        // blockedPath.
+        const outside = await ask(
+          'Read',
+          { file_path: '/work/b/notes.md' },
+          outsideDirRead('/work/b'),
+        );
+        expect(outside.kind).toBe('prompted');
+        if (outside.kind === 'prompted') await outside.answer('decline');
+        await adapter.stopSession('thread-auto-outside');
+      });
+
+      test('a rule-forced ask (matchedAskRule) prompts', async () => {
+        const { adapter, ask } = await grantHarness('thread-auto-ask-rule', {
+          agent: everything,
+        });
+        const ruleForced = await ask(
+          'Bash',
+          { command: 'git push' },
+          {
+            matchedAskRule: {
+              source: 'userSettings',
+              toolName: 'Bash',
+              ruleContent: 'git push:*',
+            },
+          },
+        );
+        expect(ruleForced.kind).toBe('prompted');
+        if (ruleForced.kind === 'prompted') await ruleForced.answer('decline');
+        await adapter.stopSession('thread-auto-ask-rule');
+      });
+
+      test('a delegated child that may not grant approvals is denied an escalation fail-fast, never prompted', async () => {
+        const { adapter, ask } = await grantHarness('thread-auto-child', {
+          agent: everything,
+          metadata: {
+            delegation: {
+              mode: 'isolated-child',
+              depth: 1,
+              maxDepth: 2,
+              parentAgentSlug: 'parent',
+              rootAgentSlug: 'parent',
+              denyApprovals: true,
+            },
+          },
+        });
+        // Positive control: a plain call is still allowed.
+        await expect(
+          ask('Bash', { command: 'git status' }),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        for (const [toolName, toolInput, extra] of [
+          [
+            'Read',
+            { file_path: '/work/b/notes.md' },
+            outsideDirRead('/work/b'),
+          ],
+          ['ExitPlanMode', { plan: 'Step 1' }, {}],
+          // A valid harness question (#3021): nobody can answer the child's
+          // question card either.
+          [
+            'AskUserQuestion',
+            {
+              questions: [
+                {
+                  question: 'Where should we deploy?',
+                  header: 'Target',
+                  multiSelect: false,
+                  options: [
+                    { label: 'Staging', description: 'Try first' },
+                    { label: 'Production', description: 'Release' },
+                  ],
+                },
+              ],
+            },
+            {},
+          ],
+          // #2932: the engine's sandbox network-host ask and its sandbox
+          // override are escalations too, so the `*` pattern does not
+          // answer them and the child is denied rather than prompted.
+          [
+            'SandboxNetworkAccess',
+            { host: 'api.example.com' },
+            {
+              description: 'Allow network connection to api.example.com?',
+              suggestions: [
+                {
+                  type: 'addRules',
+                  rules: [
+                    {
+                      toolName: 'WebFetch',
+                      ruleContent: 'domain:api.example.com',
+                    },
+                  ],
+                  behavior: 'allow',
+                  destination: 'localSettings',
+                },
+              ],
+            },
+          ],
+          [
+            'Bash',
+            {
+              command: 'curl https://example.com',
+              dangerouslyDisableSandbox: true,
+            },
+            { decisionReason: 'dangerouslyDisableSandbox' },
+          ],
+        ] as const) {
+          // `allowed` here means the call settled without a request.opened.
+          const outcome = await ask(toolName, toolInput, extra);
+          expect(outcome.kind).toBe('allowed');
+          if (outcome.kind !== 'allowed') throw new Error('unreachable');
+          expect(outcome.result).toEqual({
+            behavior: 'deny',
+            message: expect.stringContaining(
+              'delegated child sessions cannot grant approvals',
+            ),
+          });
+        }
+        // A question Station cannot render is refused for its format first.
+        const malformed = await ask('AskUserQuestion', { questions: 'nope' });
+        expect(malformed.kind).toBe('allowed');
+        if (malformed.kind !== 'allowed') throw new Error('unreachable');
+        expect(malformed.result).toEqual({
+          behavior: 'deny',
+          message: 'This question format is not supported.',
+        });
+        await adapter.stopSession('thread-auto-child');
+      });
+
+      test('a directory widening, a blocked path and a read with no signal prompt', async () => {
+        const { adapter, ask } = await grantHarness('thread-auto-other', {
+          agent: everything,
+        });
+        const widening = await ask(
+          'Edit',
+          { file_path: '/work/b/x.ts', old_string: 'a', new_string: 'b' },
+          {
+            suggestions: [
+              {
+                type: 'addDirectories',
+                directories: ['/work/b'],
+                destination: 'session',
+              },
+              { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+            ],
+          },
+        );
+        expect(widening.kind).toBe('prompted');
+        if (widening.kind === 'prompted') await widening.answer('decline');
+
+        const blocked = await ask(
+          'Bash',
+          { command: 'cat /etc/hosts' },
+          { blockedPath: '/etc/hosts' },
+        );
+        expect(blocked.kind).toBe('prompted');
+        if (blocked.kind === 'prompted') await blocked.answer('decline');
+
+        // The engine allows reads inside the working directories itself, so
+        // a Read it asks about is an ask rule or a safety check (the SDK
+        // drops the reason's type).
+        const safety = await ask('Read', { file_path: '/work/a/.env' });
+        expect(safety.kind).toBe('prompted');
+        if (safety.kind === 'prompted') await safety.answer('decline');
+        await adapter.stopSession('thread-auto-other');
+      });
+    });
+
+    describe('#2947: an approval-guardian allow never answers an escalation or a plan exit', () => {
+      /**
+       * The staged evaluator as station-runtime.ts composes it for Claude,
+       * with no autoApprove pattern, and a guardian whose verdict the test
+       * sets. Only the guardian's model call is replaced.
+       */
+      function guardianPolicy(
+        decision: 'allow' | 'deny' | 'defer',
+        mode: 'review' | 'enforce' = 'enforce',
+        currentTurnInteractive = false,
+      ) {
+        const reviewToolCall = vi.fn(async () => ({
+          decision,
+          reason: `guardian says ${decision}`,
+        }));
+        const evaluator = createStagedPreToolPolicyEvaluator({
+          spec: { name: 'engine-lab' },
+          toolNameMapping: new Map(),
+          isGranted: () => false,
+          approvalGuardian: {
+            isEnabled: () => true,
+            getMode: () => mode,
+            readConversation: () => ({
+              ...NO_PERSON_INTENT,
+              currentTurnInteractive,
+            }),
+            reviewToolCall,
+          },
+          logger: { info: vi.fn(), warn: vi.fn() },
+        } as any);
+        return { evaluator, reviewToolCall };
+      }
+      const agent = { slug: 'engine-lab' };
+      /** The engine's ask for a Read outside the working directories. */
+      const outsideRead = (toolUseId: string): ClaudeCanUseToolRequest => ({
+        tool_name: 'Read',
+        display_name: 'Read',
+        input: { file_path: '/elsewhere/notes.md' },
+        permission_suggestions: [
+          {
+            type: 'addRules',
+            rules: [{ toolName: 'Read', ruleContent: '//elsewhere/**' }],
+            behavior: 'allow',
+            destination: 'session',
+          },
+        ],
+        decision_reason: 'Path is outside allowed working directories',
+        decision_reason_type: 'workingDir',
+        tool_use_id: toolUseId,
+      });
+      /** The ordinary ask for a single Bash command no rule matched. */
+      const plainBash = (
+        command: string,
+        toolUseId: string,
+      ): ClaudeCanUseToolRequest => ({
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command },
+        description: command,
+        decision_reason: 'This command requires approval',
+        decision_reason_type: 'other',
+        tool_use_id: toolUseId,
+      });
+      const childDelegation = {
+        delegation: {
+          mode: 'isolated-child',
+          depth: 1,
+          maxDepth: 2,
+          parentAgentSlug: 'parent',
+          rootAgentSlug: 'parent',
+          denyApprovals: true,
+        },
+      };
+
+      test('a plain call the guardian allows runs without a prompt, on one review (positive control)', async () => {
+        const { evaluator, reviewToolCall } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-plain',
+          { agent, preToolPolicy: evaluator },
+        );
+        // The hook states no opinion: the engine runs its own checks.
+        await expect(
+          hook('Bash', { command: 'git status' }, 'toolu_plain'),
+        ).resolves.toEqual({ continue: true });
+        await expect(
+          askFrame(plainBash('git status', 'toolu_plain')),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: {
+            behavior: 'allow',
+            updatedInput: { command: 'git status' },
+          },
+        });
+        expect(reviewToolCall).toHaveBeenCalledTimes(1);
+        expect(reviewToolCall).toHaveBeenCalledWith(
+          expect.objectContaining({
+            toolName: 'Bash',
+            toolArgs: { command: 'git status' },
+          }),
+        );
+
+        // The allow is for that one call: a call the guardian never reviewed
+        // prompts, and so does a second ask under the same id.
+        for (const toolUseId of ['toolu_unreviewed', 'toolu_plain']) {
+          const other = await askFrame(plainBash('git log', toolUseId));
+          expect(other.kind).toBe('prompted');
+          if (other.kind === 'prompted') await other.answer('decline');
+        }
+        // Nor does it carry to another tool under the same id.
+        await hook('Bash', { command: 'git diff' }, 'toolu_shared');
+        const otherTool = await askFrame({
+          tool_name: 'mcp__github__create_issue',
+          input: { title: 'x' },
+          tool_use_id: 'toolu_shared',
+        });
+        expect(otherTool.kind).toBe('prompted');
+        if (otherTool.kind === 'prompted') await otherTool.answer('decline');
+        await adapter.stopSession('thread-guardian-plain');
+      });
+
+      /** What the adapter logs when it does not apply a guardian allow. */
+      const NOT_APPLIED =
+        'Approval guardian allow not applied; the request goes to a person';
+      /** A plain file edit inside the working directories, default mode. */
+      const plainEdit = (toolUseId: string): ClaudeCanUseToolRequest => ({
+        tool_name: 'Edit',
+        display_name: 'Edit',
+        input: { file_path: '/work/a/x.ts', old_string: 'a', new_string: 'b' },
+        permission_suggestions: [
+          { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+        ],
+        tool_use_id: toolUseId,
+      });
+
+      test('the allow is bound to the input the guardian reviewed: a different input prompts and consumes it', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const logger = { info: vi.fn(), warn: vi.fn() };
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-input',
+          { agent, preToolPolicy: evaluator, logger },
+        );
+        // Another PreToolUse hook rewrote the command after the guardian
+        // reviewed it: the engine asks about an input nobody reviewed.
+        await hook('Bash', { command: 'git status' }, 'toolu_rewritten');
+        const rewritten = await askFrame(
+          plainBash('git push --force', 'toolu_rewritten'),
+        );
+        expect(rewritten.kind).toBe('prompted');
+        if (rewritten.kind === 'prompted') await rewritten.answer('decline');
+        expect(logger.info).toHaveBeenCalledWith(NOT_APPLIED, {
+          toolName: 'Bash',
+          threadId: 'thread-guardian-input',
+          reason: 'the input changed after the guardian reviewed it',
+        });
+        // The entry is gone: the reviewed input under that id prompts too.
+        const replay = await askFrame(
+          plainBash('git status', 'toolu_rewritten'),
+        );
+        expect(replay.kind).toBe('prompted');
+        if (replay.kind === 'prompted') await replay.answer('decline');
+
+        // Key order is no difference (positive control).
+        await hook(
+          'mcp__github__create_issue',
+          { title: 'x', labels: { b: 1, a: [2, { d: 3, c: 4 }] } },
+          'toolu_reordered',
+        );
+        await expect(
+          askFrame({
+            tool_name: 'mcp__github__create_issue',
+            input: { labels: { a: [2, { c: 4, d: 3 }], b: 1 }, title: 'x' },
+            tool_use_id: 'toolu_reordered',
+          }),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        await adapter.stopSession('thread-guardian-input');
+      });
+
+      test('an allow under an empty tool-use id is never kept', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-empty-id',
+          { agent, preToolPolicy: evaluator },
+        );
+        await hook('Bash', { command: 'git status' }, '');
+        const asked = await askFrame(plainBash('git status', ''));
+        expect(asked.kind).toBe('prompted');
+        if (asked.kind === 'prompted') await asked.answer('decline');
+        await adapter.stopSession('thread-guardian-empty-id');
+      });
+
+      test('a guardian-allowed AskUserQuestion still opens the question card', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const logger = { info: vi.fn(), warn: vi.fn() };
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-question',
+          { agent, preToolPolicy: evaluator, logger },
+        );
+        const input = {
+          questions: [
+            {
+              question: 'Where should we deploy?',
+              header: 'Target',
+              multiSelect: false,
+              options: [
+                { label: 'Staging', description: 'Try first' },
+                { label: 'Production', description: 'Release' },
+              ],
+            },
+          ],
+        };
+        await expect(
+          hook('AskUserQuestion', input, 'toolu_question'),
+        ).resolves.toEqual({ continue: true });
+        const question = await askFrame({
+          tool_name: 'AskUserQuestion',
+          input,
+          requires_user_interaction: true,
+          tool_use_id: 'toolu_question',
+        });
+        if (question.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(question.event).toMatchObject({
+          title: 'The agent has questions for you',
+          payload: { inputRequest: expect.anything() },
+        });
+        expect(logger.info).toHaveBeenCalledWith(
+          NOT_APPLIED,
+          expect.objectContaining({
+            toolName: 'AskUserQuestion',
+            reason: 'the request is a question for a person',
+          }),
+        );
+        // Stopping the session settles the open card.
+        await adapter.stopSession('thread-guardian-question');
+      });
+
+      test('a file edit asked in plan mode prompts; the same edit in default mode is allowed', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const logger = { info: vi.fn(), warn: vi.fn() };
+        const plan = await grantHarness('thread-guardian-plan-edit', {
+          agent,
+          preToolPolicy: evaluator,
+          modelOptions: { permissionMode: 'plan' },
+          logger,
+        });
+        await plan.hook('Edit', plainEdit('x').input, 'toolu_plan_edit');
+        const edit = await plan.askFrame(plainEdit('toolu_plan_edit'));
+        if (edit.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(edit.event.payload).toMatchObject({ permissionMode: 'plan' });
+        expect(logger.info).toHaveBeenCalledWith(
+          NOT_APPLIED,
+          expect.objectContaining({
+            toolName: 'Edit',
+            reason: 'the request is an escalation or a plan exit',
+          }),
+        );
+        await edit.answer('decline');
+        await plan.adapter.stopSession('thread-guardian-plan-edit');
+
+        // Positive control: only the mode differs.
+        const normal = await grantHarness('thread-guardian-default-edit', {
+          agent,
+          preToolPolicy: evaluator,
+        });
+        await normal.hook('Edit', plainEdit('x').input, 'toolu_edit');
+        await expect(
+          normal.askFrame(plainEdit('toolu_edit')),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        await normal.adapter.stopSession('thread-guardian-default-edit');
+      });
+
+      test('an ask whose frame was not read prompts', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const { adapter, ask, hook } = await grantHarness(
+          'thread-guardian-no-frame',
+          { agent, preToolPolicy: evaluator },
+        );
+        await hook('Bash', { command: 'git status' }, 'toolu_no_frame');
+        // The ordinary options, under a request id no frame carried.
+        const missing = await ask(
+          'Bash',
+          { command: 'git status' },
+          sdkCanUseToolOptions(
+            'never-on-stdout',
+            plainBash('git status', 'toolu_no_frame'),
+          ),
+        );
+        if (missing.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(missing.event.payload.claudeAsk).toBeNull();
+        await missing.answer('decline');
+        await adapter.stopSession('thread-guardian-no-frame');
+      });
+
+      test('a chained Bash command the guardian allows is allowed (known behaviour: the #2932 chained-command gap)', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-chain',
+          { agent, preToolPolicy: evaluator },
+        );
+        const command = 'make build && git push origin main';
+        const chain = (toolUseId: string): ClaudeCanUseToolRequest => ({
+          tool_name: 'Bash',
+          display_name: 'Bash',
+          input: { command },
+          description: command,
+          decision_reason_type: 'subcommandResults',
+          tool_use_id: toolUseId,
+        });
+        await hook('Bash', { command }, 'toolu_chain');
+        await expect(askFrame(chain('toolu_chain'))).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        // A safety check on any part still prompts.
+        await hook('Bash', { command }, 'toolu_chain_safety');
+        const safety = await askFrame({
+          ...chain('toolu_chain_safety'),
+          classifier_approvable: false,
+        });
+        expect(safety.kind).toBe('prompted');
+        if (safety.kind === 'prompted') await safety.answer('decline');
+        await adapter.stopSession('thread-guardian-chain');
+      });
+
+      test('an unselected MCP tool is denied at the hook before the guardian, and no allow is kept for it (#3155)', async () => {
+        const { evaluator, reviewToolCall } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-mcp-unselected',
+          {
+            agent: {
+              slug: 'engine-lab',
+              toolServers: [
+                {
+                  id: 'weather',
+                  transport: 'stdio',
+                  command: process.execPath,
+                  allowedTools: ['read'],
+                  toolNames: ['read', 'write'],
+                },
+              ],
+            },
+            preToolPolicy: evaluator,
+          },
+        );
+        await expect(
+          hook('mcp__weather__write', { city: 'Oslo' }, 'toolu_unselected'),
+        ).resolves.toMatchObject({
+          hookSpecificOutput: {
+            permissionDecision: 'deny',
+            permissionDecisionReason: 'Tool not selected for this agent.',
+          },
+        });
+        expect(reviewToolCall).not.toHaveBeenCalled();
+        // Were the engine to ask about it anyway, nothing answers for it.
+        const asked = await askFrame({
+          tool_name: 'mcp__weather__write',
+          input: { city: 'Oslo' },
+          tool_use_id: 'toolu_unselected',
+        });
+        expect(asked.kind).toBe('prompted');
+        if (asked.kind === 'prompted') await asked.answer('decline');
+
+        // Positive control: a selected tool goes to the guardian, whose
+        // allow answers the plain ask.
+        await expect(
+          hook('mcp__weather__read', { city: 'Oslo' }, 'toolu_selected'),
+        ).resolves.toEqual({ continue: true });
+        expect(reviewToolCall).toHaveBeenCalledTimes(1);
+        await expect(
+          askFrame({
+            tool_name: 'mcp__weather__read',
+            input: { city: 'Oslo' },
+            tool_use_id: 'toolu_selected',
+          }),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        await adapter.stopSession('thread-guardian-mcp-unselected');
+      });
+
+      test('at most 256 unanswered allows are kept: the oldest is dropped and prompts', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-bound',
+          { agent, preToolPolicy: evaluator },
+        );
+        // The engine allows most calls itself and never asks about them, so
+        // their allows are never consumed. 257 of them: one over the bound.
+        for (let index = 0; index <= 256; index += 1) {
+          await hook('Bash', { command: 'git status' }, `toolu_${index}`);
+        }
+        const dropped = await askFrame(plainBash('git status', 'toolu_0'));
+        expect(dropped.kind).toBe('prompted');
+        if (dropped.kind === 'prompted') await dropped.answer('decline');
+        for (const kept of ['toolu_1', 'toolu_256']) {
+          await expect(
+            askFrame(plainBash('git status', kept)),
+          ).resolves.toMatchObject({
+            kind: 'allowed',
+            result: { behavior: 'allow' },
+          });
+        }
+        await adapter.stopSession('thread-guardian-bound');
+      });
+
+      test('a Read outside the working directories prompts', async () => {
+        const { evaluator, reviewToolCall } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-outside',
+          { agent, preToolPolicy: evaluator },
+        );
+        // A hook allow would skip the engine's working-directory check, so
+        // this ask would never be raised at all.
+        await expect(
+          hook('Read', { file_path: '/elsewhere/notes.md' }, 'toolu_read'),
+        ).resolves.toEqual({ continue: true });
+        expect(reviewToolCall).toHaveBeenCalledTimes(1);
+        const outside = await askFrame(outsideRead('toolu_read'));
+        if (outside.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(
+          toolRequestStrictSessionGrantFromPayload(outside.event.payload),
+        ).toBe('read-folder');
+        await outside.answer('decline');
+        await adapter.stopSession('thread-guardian-outside');
+      });
+
+      test('ExitPlanMode prompts', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-plan',
+          { agent, preToolPolicy: evaluator },
+        );
+        await expect(
+          hook('ExitPlanMode', { plan: 'Step 1' }, 'toolu_plan'),
+        ).resolves.toEqual({ continue: true });
+        const exit = await askFrame({
+          tool_name: 'ExitPlanMode',
+          input: { plan: 'Step 1' },
+          requires_user_interaction: true,
+          tool_use_id: 'toolu_plan',
+        });
+        expect(exit.kind).toBe('prompted');
+        if (exit.kind === 'prompted') await exit.answer('decline');
+        await adapter.stopSession('thread-guardian-plan');
+      });
+
+      test('a guardian deny still denies at the hook, and leaves no allow behind', async () => {
+        const { evaluator } = guardianPolicy('deny');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-deny',
+          { agent, preToolPolicy: evaluator },
+        );
+        await expect(
+          hook('Bash', { command: 'rm -rf build' }, 'toolu_deny'),
+        ).resolves.toMatchObject({
+          continue: false,
+          hookSpecificOutput: {
+            hookEventName: 'PreToolUse',
+            permissionDecision: 'deny',
+            permissionDecisionReason: expect.stringContaining(
+              'was denied by the approval guardian',
+            ),
+          },
+        });
+        const asked = await askFrame(plainBash('rm -rf build', 'toolu_deny'));
+        expect(asked.kind).toBe('prompted');
+        if (asked.kind === 'prompted') await asked.answer('decline');
+        await adapter.stopSession('thread-guardian-deny');
+      });
+
+      test('a guardian defer leaves the call to the person', async () => {
+        const { evaluator } = guardianPolicy('defer', 'enforce', true);
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-defer',
+          { agent, preToolPolicy: evaluator },
+        );
+        await expect(
+          hook('Bash', { command: 'git push' }, 'toolu_defer'),
+        ).resolves.toEqual({ continue: true });
+        const asked = await askFrame(plainBash('git push', 'toolu_defer'));
+        expect(asked.kind).toBe('prompted');
+        if (asked.kind === 'prompted') await asked.answer('decline');
+        await adapter.stopSession('thread-guardian-defer');
+      });
+
+      test('an unattended enforce guardian defer denies in the Claude hook', async () => {
+        const { evaluator } = guardianPolicy('defer');
+        const threadId = 'thread-guardian-unattended-defer';
+        const { adapter, hook } = await grantHarness(threadId, {
+          agent,
+          preToolPolicy: evaluator,
+        });
+        await expect(
+          hook('Bash', { command: 'git status' }, 'toolu_unattended_defer'),
+        ).resolves.toMatchObject({
+          continue: false,
+          hookSpecificOutput: {
+            permissionDecision: 'deny',
+            permissionDecisionReason: expect.stringContaining(
+              'nobody is present to decide',
+            ),
+          },
+        });
+        await adapter.stopSession(threadId);
+      });
+
+      test('a delegated child that may not grant approvals keeps a guardian-allowed plain call and is denied an escalation fail-fast', async () => {
+        const { evaluator } = guardianPolicy('allow');
+        const { adapter, askFrame, hook } = await grantHarness(
+          'thread-guardian-child',
+          { agent, preToolPolicy: evaluator, metadata: childDelegation },
+        );
+        await hook('Bash', { command: 'git status' }, 'toolu_child_plain');
+        await expect(
+          askFrame(plainBash('git status', 'toolu_child_plain')),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        await hook('Read', { file_path: '/elsewhere/notes.md' }, 'toolu_child');
+        // `allowed` here means the call settled without a request.opened.
+        const outside = await askFrame(outsideRead('toolu_child'));
+        expect(outside.kind).toBe('allowed');
+        if (outside.kind !== 'allowed') throw new Error('unreachable');
+        expect(outside.result).toEqual({
+          behavior: 'deny',
+          message: expect.stringContaining(
+            'delegated child sessions cannot grant approvals',
+          ),
+        });
+        await adapter.stopSession('thread-guardian-child');
+      });
+    });
+
+    describe('#2932: engine escalation signals always reach a person', () => {
+      const everything = { slug: 'engine-lab', autoApprove: ['*'] };
+      /**
+       * The sandbox network ask exactly as Claude Code 2.1.278 (as 2.1.261)
+       * sends it
+       * (`createSandboxAskCallback`): tool `SandboxNetworkAccess`, input
+       * `{host}`, a `WebFetch(domain:<host>)` allow rule suggested for
+       * `localSettings`, the description, and no title or reason.
+       */
+      const networkAsk = (host: string) =>
+        [
+          'SandboxNetworkAccess',
+          { host },
+          {
+            displayName: 'SandboxNetworkAccess',
+            description: `Allow network connection to ${host}?`,
+            suggestions: [
+              {
+                type: 'addRules',
+                rules: [
+                  { toolName: 'WebFetch', ruleContent: `domain:${host}` },
+                ],
+                behavior: 'allow',
+                destination: 'localSettings',
+              },
+            ],
+          },
+        ] as const;
+      /**
+       * The sandbox override: Bash with `dangerouslyDisableSandbox: true`,
+       * reason type `sandboxOverride` (dropped by the SDK) and reason text
+       * `dangerouslyDisableSandbox`, with no suggestions.
+       */
+      const sandboxOverride = [
+        'Bash',
+        {
+          command: 'curl https://example.com',
+          dangerouslyDisableSandbox: true,
+        },
+        { decisionReason: 'dangerouslyDisableSandbox' },
+      ] as const;
+      /** The MCP organization ceiling (`effectiveMaxPermission: 'ask'`). */
+      const orgCeiling = [
+        'mcp__github__create_issue',
+        { title: 'x' },
+        {
+          decisionReason: 'Your organization requires approval for this tool',
+          suggestions: [
+            {
+              type: 'addRules',
+              rules: [{ toolName: 'mcp__github__create_issue' }],
+              behavior: 'allow',
+              destination: 'localSettings',
+            },
+          ],
+        },
+      ] as const;
+
+      test('a network-host ask offers no session option, and a session answer grants no later host', async () => {
+        const { adapter, ask } = await grantHarness('thread-network');
+        const first = await ask(...networkAsk('api.example.com'));
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(first.event.title).toBe(
+          'Allow network access to api.example.com',
+        );
+        // The surfaces read the payload and offer no session option.
+        expect(
+          toolRequestStrictSessionGrantFromPayload(first.event.payload),
+        ).toBe('none');
+        // A session answer is a one-call accept: nothing is forwarded, so
+        // the engine's localSettings rule is never written.
+        await expect(first.answer('acceptForSession')).resolves.toEqual({
+          behavior: 'allow',
+          updatedInput: { host: 'api.example.com' },
+          updatedPermissions: undefined,
+        });
+
+        const second = await ask(...networkAsk('evil.example.net'));
+        expect(second.kind).toBe('prompted');
+        if (second.kind === 'prompted') await second.answer('decline');
+        await adapter.stopSession('thread-network');
+      });
+
+      test('a network-host ask names only a plain host in its title', async () => {
+        const { adapter, ask } = await grantHarness('thread-network-title');
+        const odd = await ask(...networkAsk('evil‮.example "x"'));
+        if (odd.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(odd.event.title).toBe(
+          'Allow network access to an unrecognised host',
+        );
+        await odd.answer('decline');
+        const long = await ask(...networkAsk(`${'a'.repeat(200)}.example.com`));
+        if (long.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(long.event.title).toBe(
+          `Allow network access to …${`${'a'.repeat(200)}.example.com`.slice(-119)}`,
+        );
+        await long.answer('decline');
+        await adapter.stopSession('thread-network-title');
+      });
+
+      test.each([
+        ['a zero-width space', 'git​hub.com'],
+        ['a bidi override', '‮github.com'],
+        ['a soft hyphen', 'github.com­'],
+        ['a NUL', 'github.com\u0000.evil.net'],
+      ])(
+        'a host carrying %s is never shown as a cleaned-up host',
+        async (_case, host) => {
+          const { adapter, ask } = await grantHarness('thread-network-hidden');
+          const hidden = await ask(...networkAsk(host));
+          if (hidden.kind !== 'prompted') throw new Error('expected a prompt');
+          expect(hidden.event.title).toBe(
+            'Allow network access to an unrecognised host',
+          );
+          await hidden.answer('decline');
+          await adapter.stopSession('thread-network-hidden');
+        },
+      );
+
+      test('engine description and reason text are published sanitised; the reason literals are unchanged', async () => {
+        for (const literal of [
+          'dangerouslyDisableSandbox',
+          'requiresUserInteraction',
+          'Your organization requires approval for this tool',
+        ])
+          expect(claudeRequestDisplayText(literal)).toBe(literal);
+
+        const { adapter, ask } = await grantHarness('thread-reason-text');
+        const ceiling = await ask(...orgCeiling);
+        if (ceiling.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(ceiling.event.payload.decisionReason).toBe(
+          'Your organization requires approval for this tool',
+        );
+        await ceiling.answer('decline');
+
+        const [, , network] = networkAsk('api.example.com');
+        const escaped = await ask(
+          'SandboxNetworkAccess',
+          { host: 'api.example.com' },
+          {
+            ...network,
+            description: 'Allow network connection\u001b[31m to\nevil.example‮?',
+          },
+        );
+        if (escaped.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(escaped.event.description).toBe(
+          'Allow network connection to evil.example?',
+        );
+        await escaped.answer('decline');
+
+        const prose = await ask(
+          'Bash',
+          { command: 'cat .env' },
+          {
+            decisionReason:
+              '\u001b[1mCommand reads\u001b[0m a sensitive\u0007 file\u001b]8;;x\u0007',
+          },
+        );
+        if (prose.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(prose.event.payload.decisionReason).toBe(
+          'Command reads a sensitive file',
+        );
+        await prose.answer('decline');
+        await adapter.stopSession('thread-reason-text');
+      });
+
+      test("a question card keeps its own title over the engine's title", async () => {
+        const { adapter, ask } = await grantHarness('thread-question-title');
+        // Positive control: any other request shows the engine's title.
+        const bash = await ask(
+          'Bash',
+          { command: 'git status' },
+          { title: 'Claude wants to run git status' },
+        );
+        if (bash.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(bash.event.title).toBe('Claude wants to run git status');
+        await bash.answer('decline');
+
+        const question = await ask(
+          'AskUserQuestion',
+          {
+            questions: [
+              {
+                question: 'Where should we deploy?',
+                header: 'Target',
+                multiSelect: false,
+                options: [
+                  { label: 'Staging', description: 'Try first' },
+                  { label: 'Production', description: 'Release' },
+                ],
+              },
+            ],
+          },
+          { title: 'Claude wants to ask a question' },
+        );
+        if (question.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(question.event.title).toBe('The agent has questions for you');
+        // Left unanswered: stopping the session settles it.
+        await adapter.stopSession('thread-question-title');
+      });
+
+      test('a sandbox override prompts under a Bash session grant, which still answers a plain Bash call (positive control)', async () => {
+        const { adapter, ask } = await grantHarness('thread-override-grant');
+        const mint = await ask('Bash', { command: 'git status' });
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+        await expect(
+          ask('Bash', { command: 'git log' }),
+        ).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+
+        const override = await ask(...sandboxOverride);
+        expect(override.kind).toBe('prompted');
+        if (override.kind !== 'prompted') throw new Error('unreachable');
+        expect(override.event.payload).toMatchObject({
+          decisionReason: 'dangerouslyDisableSandbox',
+        });
+        expect(
+          toolRequestStrictSessionGrantFromPayload(override.event.payload),
+        ).toBe('none');
+        await override.answer('decline');
+        await adapter.stopSession('thread-override-grant');
+      });
+
+      test('a sandbox-disabled call prompts under a Bash grant when another check raised the ask', async () => {
+        // The engine's Bash `checkPermissions` returns an earlier check's ask
+        // before its own sandboxOverride one, so the input flag can arrive
+        // with a different reason. The flag alone must keep the prompt.
+        const { adapter, ask } = await grantHarness('thread-override-input');
+        const mint = await ask('Bash', { command: 'git status' });
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+
+        const override = await ask(
+          'Bash',
+          {
+            command: 'curl https://example.com',
+            dangerouslyDisableSandbox: true,
+          },
+          { decisionReason: 'Command contains a network request' },
+        );
+        expect(override.kind).toBe('prompted');
+        if (override.kind === 'prompted') await override.answer('decline');
+        await adapter.stopSession('thread-override-input');
+      });
+
+      test('the org-ceiling MCP ask prompts under a grant for that tool', async () => {
+        const { adapter, ask } = await grantHarness('thread-org-grant');
+        const mint = await ask('mcp__github__create_issue', { title: 'a' });
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+        await expect(
+          ask('mcp__github__create_issue', { title: 'b' }),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+
+        const ceiling = await ask(...orgCeiling);
+        expect(ceiling.kind).toBe('prompted');
+        if (ceiling.kind === 'prompted') await ceiling.answer('decline');
+        await adapter.stopSession('thread-org-grant');
+      });
+
+      test("autoApprove '*' answers none of them", async () => {
+        const { adapter, ask } = await grantHarness('thread-escalation-auto', {
+          agent: everything,
+        });
+        // Positive control: a plain Bash call is auto-approved.
+        await expect(
+          ask('Bash', { command: 'git status' }),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+        const requests: ReadonlyArray<
+          readonly [string, Record<string, unknown>, Record<string, unknown>]
+        > = [
+          networkAsk('api.example.com'),
+          sandboxOverride,
+          orgCeiling,
+          [
+            'Bash',
+            { command: 'open .' },
+            { decisionReason: 'requiresUserInteraction' },
+          ],
+        ];
+        for (const request of requests) {
+          const [toolName, toolInput, extra] = request;
+          const outcome = await ask(toolName, toolInput, extra);
+          expect(outcome.kind, request[0]).toBe('prompted');
+          if (outcome.kind === 'prompted') await outcome.answer('decline');
+        }
+        await adapter.stopSession('thread-escalation-auto');
+      });
+
+      test.each([
+        ['suppressAlwaysAllowRule'],
+        ['defaultToNo'],
+        ['requiresUserInteraction'],
+      ])(
+        'an ask flagged %s by the engine prompts under a Bash grant and carries the flag',
+        async (flag) => {
+          const threadId = `thread-flag-${flag}`;
+          const { adapter, ask } = await grantHarness(threadId);
+          const mint = await ask('Bash', { command: 'git status' });
+          if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+          await mint.answer('acceptForSession');
+
+          const flagged = await ask(
+            'Bash',
+            { command: 'git status' },
+            { [flag]: true },
+          );
+          expect(flagged.kind).toBe('prompted');
+          if (flagged.kind !== 'prompted') throw new Error('unreachable');
+          expect(flagged.event.payload).toMatchObject({ [flag]: true });
+          await flagged.answer('decline');
+          await adapter.stopSession(threadId);
+        },
+      );
+    });
+
+    describe("#2932 part 2: the engine's structured reason, read from its can_use_tool frame", () => {
+      const everything = { slug: 'engine-lab', autoApprove: ['*'] };
+      // Frames as Claude Code 2.1.278 writes them (its `can_use_tool`
+      // request builder; undefined fields are absent).
+      /** An ordinary Bash ask: no rule matched (`bashMissKind: no-rule-match`). */
+      const bashOrdinary = (command: string): ClaudeCanUseToolRequest => ({
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command },
+        description: command,
+        permission_suggestions: [
+          {
+            type: 'addRules',
+            rules: [{ toolName: 'Bash', ruleContent: `${command}:*` }],
+            behavior: 'allow',
+            destination: 'localSettings',
+          },
+        ],
+        decision_reason: 'This command requires approval',
+        decision_reason_type: 'other',
+        tool_use_id: 'toolu_bash',
+      });
+      /** A Bash safety check that requires manual approval. */
+      const bashSafetyCheck: ClaudeCanUseToolRequest = {
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command: 'sleep 600 &' },
+        description: 'sleep 600 &',
+        decision_reason:
+          'This command uses the `&` background operator, which defers execution past approval-time safety checks. Approve only if you trust it.',
+        decision_reason_type: 'safetyCheck',
+        classifier_approvable: false,
+        tool_use_id: 'toolu_bash',
+      };
+      /** A `permissions.ask` rule such as `Bash(git push:*)`: no reason text. */
+      const bashAskRule: ClaudeCanUseToolRequest = {
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command: 'git push' },
+        description: 'git push',
+        decision_reason_type: 'rule',
+        tool_use_id: 'toolu_bash',
+      };
+      /**
+       * A compound command of ordinary parts: its parts' reasons are not
+       * sent, and nothing on the frame speaks of any of them.
+       */
+      const bashCompound: ClaudeCanUseToolRequest = {
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command: 'git add -A && git push' },
+        description: 'git add -A && git push',
+        permission_suggestions: [
+          {
+            type: 'addRules',
+            rules: [
+              { toolName: 'Bash', ruleContent: 'git add:*' },
+              { toolName: 'Bash', ruleContent: 'git push:*' },
+            ],
+            behavior: 'allow',
+            destination: 'localSettings',
+          },
+        ],
+        decision_reason_type: 'subcommandResults',
+        tool_use_id: 'toolu_bash',
+      };
+      /**
+       * Compound commands the frame says something about. The first three
+       * are what 2.1.278 sets for a part: `classifier_approvable` when any
+       * part raised a safety check (here with the reason text withheld, as
+       * for the outside-reads circuit breaker), `matched_ask_rule` for a
+       * prefix ask rule, and the nested safety warning as `decision_reason`.
+       * The last two are the #2915 signals a part's path check leaves: the
+       * session `Read` rule of a pipeline part that reads outside the
+       * working directories, and a blocked path.
+       */
+      const compoundEscalations: ReadonlyArray<
+        readonly [string, ClaudeCanUseToolRequest]
+      > = [
+        [
+          'compound with classifier_approvable',
+          { ...bashCompound, classifier_approvable: false },
+        ],
+        [
+          'compound with matched_ask_rule',
+          {
+            ...bashCompound,
+            matched_ask_rule: {
+              source: 'projectSettings',
+              tool_name: 'Bash',
+              rule_content: 'git push:*',
+            },
+          },
+        ],
+        [
+          'compound with a directory suggestion',
+          {
+            ...bashCompound,
+            input: { command: 'cat /etc/hosts | head' },
+            description: 'cat /etc/hosts | head',
+            permission_suggestions: [
+              {
+                type: 'addRules',
+                rules: [{ toolName: 'Read', ruleContent: '//etc/**' }],
+                behavior: 'allow',
+                destination: 'session',
+              },
+            ],
+          },
+        ],
+        [
+          'compound with blocked_path',
+          { ...bashCompound, blocked_path: '/outside/f' },
+        ],
+      ];
+      /** An otherwise ordinary ask the engine marked as a safety check. */
+      const bashFlaggedOrdinary: ClaudeCanUseToolRequest = {
+        ...bashOrdinary('git status'),
+        classifier_approvable: true,
+      };
+      /**
+       * PowerShell wraps even a single ordinary command in
+       * `subcommandResults`, with no reason text, exactly as it wraps a
+       * command with a security warning.
+       */
+      const powerShellOrdinary: ClaudeCanUseToolRequest = {
+        tool_name: 'PowerShell',
+        display_name: 'PowerShell',
+        input: { command: 'Get-ChildItem' },
+        description: 'Get-ChildItem',
+        permission_suggestions: [
+          {
+            type: 'addRules',
+            rules: [{ toolName: 'PowerShell', ruleContent: 'Get-ChildItem:*' }],
+            behavior: 'allow',
+            destination: 'localSettings',
+          },
+        ],
+        decision_reason_type: 'subcommandResults',
+        tool_use_id: 'toolu_ps',
+      };
+      /** A sandbox override; part 1's input flag and literal mark it too. */
+      const bashSandboxOverride: ClaudeCanUseToolRequest = {
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: {
+          command: 'curl https://example.com',
+          dangerouslyDisableSandbox: true,
+        },
+        description: 'curl https://example.com',
+        decision_reason: 'dangerouslyDisableSandbox',
+        decision_reason_type: 'sandboxOverride',
+        tool_use_id: 'toolu_bash',
+      };
+      /**
+       * Claude's Bash command-analysis warnings, verbatim from a real
+       * Station event log: type `other`, no suggestions. Plain calls (owner
+       * decision): a whole-tool grant checks no prefix rule.
+       */
+      const bashWarning = (
+        decision_reason: string,
+        command = 'cd ../other && git status',
+      ): ClaudeCanUseToolRequest => ({
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command },
+        description: command,
+        permission_suggestions: [],
+        decision_reason,
+        decision_reason_type: 'other',
+        tool_use_id: 'toolu_bash',
+      });
+      const BASH_WARNINGS = [
+        "A variable in this command can't be checked before it runs",
+        'Contains brace with quote character (expansion obfuscation)',
+        'Tilde in assignment value — bash may expand at assignment time',
+        'This command changes directory before running a version-control command, which can pick up untrusted hooks or repository configuration from the target directory. Approve only if you trust it.',
+      ];
+      /** `other` with a reason that is not the ordinary one. */
+      const bashShellOperators: ClaudeCanUseToolRequest = {
+        tool_name: 'Bash',
+        display_name: 'Bash',
+        input: { command: '(cd /tmp && rm -rf build)' },
+        description: '(cd /tmp && rm -rf build)',
+        decision_reason:
+          'This command uses shell operators that require approval for safety',
+        decision_reason_type: 'other',
+        tool_use_id: 'toolu_bash',
+      };
+      /** An ordinary MCP ask carries no reason at all. */
+      const mcpOrdinary: ClaudeCanUseToolRequest = {
+        tool_name: 'mcp__github__create_issue',
+        mcp_server: { name: 'github', source: 'user' },
+        display_name: 'github - create_issue (MCP)',
+        input: { title: 'x' },
+        permission_suggestions: [
+          {
+            type: 'addRules',
+            rules: [{ toolName: 'mcp__github__create_issue' }],
+            behavior: 'allow',
+            destination: 'localSettings',
+          },
+        ],
+        tool_use_id: 'toolu_mcp',
+      };
+      const webFetchSuggestions = [
+        {
+          type: 'addRules',
+          destination: 'localSettings',
+          rules: [{ toolName: 'WebFetch', ruleContent: 'domain:example.com' }],
+          behavior: 'allow',
+        },
+      ];
+      /** An ordinary WebFetch ask carries no reason either. */
+      const webFetchOrdinary: ClaudeCanUseToolRequest = {
+        tool_name: 'WebFetch',
+        display_name: 'WebFetch',
+        input: { url: 'https://example.com/a', prompt: 'summarise' },
+        permission_suggestions: webFetchSuggestions,
+        tool_use_id: 'toolu_fetch',
+      };
+      /**
+       * A `WebFetch(domain:example.com)` ask rule: identical on the
+       * `canUseTool` callback to the ordinary ask above; only the frame's
+       * reason type differs.
+       */
+      const webFetchAskRule: ClaudeCanUseToolRequest = {
+        ...webFetchOrdinary,
+        decision_reason_type: 'rule',
+      };
+      const acceptEdits = [
+        { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+      ];
+      /** A plain edit inside the working directories: no reason. */
+      const editOrdinary: ClaudeCanUseToolRequest = {
+        tool_name: 'Edit',
+        display_name: 'Edit',
+        input: {
+          file_path: '/repo/src/a.ts',
+          old_string: 'a',
+          new_string: 'b',
+        },
+        permission_suggestions: acceptEdits,
+        tool_use_id: 'toolu_edit',
+      };
+      /** The sensitive-file check, which suggests the same mode change. */
+      const editSensitiveFile: ClaudeCanUseToolRequest = {
+        tool_name: 'Edit',
+        display_name: 'Edit',
+        input: {
+          file_path: '/repo/.git/config',
+          old_string: 'a',
+          new_string: 'b',
+        },
+        permission_suggestions: acceptEdits,
+        decision_reason:
+          'Claude requested permissions to edit /repo/.git/config which is a sensitive file.',
+        decision_reason_type: 'safetyCheck',
+        classifier_approvable: true,
+        tool_use_id: 'toolu_edit',
+      };
+
+      const expectPrompt = async (
+        outcome: Awaited<
+          ReturnType<Awaited<ReturnType<typeof grantHarness>>['ask']>
+        >,
+        label: string,
+      ) => {
+        expect(outcome.kind, label).toBe('prompted');
+        if (outcome.kind !== 'prompted') throw new Error('unreachable');
+        // The surfaces compute the same answer from the published payload.
+        expect(
+          toolRequestStrictSessionGrantFromPayload(outcome.event.payload),
+          label,
+        ).toBe('none');
+        await outcome.answer('decline');
+        return outcome.event;
+      };
+
+      test('a Bash session grant answers an ordinary Bash ask and an ordinary compound command, and never a safety check, an ask rule, a sandbox override or other safety prose', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-bash');
+        const mint = await askFrame(bashOrdinary('git status'));
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(mint.event.payload).toMatchObject({
+          decisionReason: 'This command requires approval',
+          claudeAsk: { decisionReasonType: 'other' },
+        });
+        expect(
+          toolRequestStrictSessionGrantFromPayload(mint.event.payload),
+        ).toBe('tool');
+        await mint.answer('acceptForSession');
+
+        // Positive control: the grant answers the next ordinary Bash ask.
+        await expect(askFrame(bashOrdinary('git log'))).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+
+        const safety = await expectPrompt(
+          await askFrame(bashSafetyCheck),
+          'safetyCheck',
+        );
+        expect(safety.payload.claudeAsk).toEqual({
+          decisionReasonType: 'safetyCheck',
+          classifierApprovable: false,
+        });
+        const rule = await expectPrompt(await askFrame(bashAskRule), 'rule');
+        expect(rule.payload.claudeAsk).toEqual({ decisionReasonType: 'rule' });
+        expect(rule.payload).not.toHaveProperty('decisionReason');
+        // A compound command with no signal about its parts is a plain call.
+        await expect(askFrame(bashCompound)).resolves.toMatchObject({
+          kind: 'allowed',
+          result: { behavior: 'allow' },
+        });
+        await expectPrompt(
+          await askFrame(bashSandboxOverride),
+          'sandboxOverride',
+        );
+        // Owner decision: Bash `other` prose is a command-analysis warning,
+        // which the whole-tool grant answers.
+        await expect(askFrame(bashShellOperators)).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+
+        // The grant is intact after all of them.
+        await expect(askFrame(bashOrdinary('git diff'))).resolves.toMatchObject(
+          { kind: 'allowed' },
+        );
+        await adapter.stopSession('thread-frame-bash');
+      });
+
+      test("a Bash grant answers Claude's command-analysis warnings and still prompts for a blocked path", async () => {
+        const { adapter, askFrame } = await grantHarness(
+          'thread-frame-warnings',
+        );
+        // Before the grant, a warning ask prompts and offers the whole tool.
+        const first = await askFrame(bashWarning(BASH_WARNINGS[0]));
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(first.event.payload).toMatchObject({
+          decisionReason: BASH_WARNINGS[0],
+          claudeAsk: { decisionReasonType: 'other' },
+        });
+        expect(
+          toolRequestStrictSessionGrantFromPayload(first.event.payload),
+        ).toBe('tool');
+        await first.answer('decline');
+
+        const mint = await askFrame(bashOrdinary('git status'));
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+
+        // Each warning, and a chained command carrying one, is answered
+        // with no `request.opened`.
+        for (const reason of BASH_WARNINGS)
+          await expect(
+            askFrame(bashWarning(reason)),
+            reason,
+          ).resolves.toMatchObject({
+            kind: 'allowed',
+            result: { behavior: 'allow' },
+          });
+        await expect(
+          askFrame({ ...bashCompound, decision_reason: BASH_WARNINGS[0] }),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+
+        // A path outside the workspace still prompts under the grant.
+        await expectPrompt(
+          await askFrame({
+            ...bashWarning(BASH_WARNINGS[0], 'cat /outside/f'),
+            blocked_path: '/outside/f',
+          }),
+          'blocked path',
+        );
+        await adapter.stopSession('thread-frame-warnings');
+      });
+
+      describe("the command-prefix answer (sessionGrantScope: 'rule')", () => {
+        const RULE = { sessionGrantScope: 'rule' as const };
+        /** As the live probe against SDK 0.3.304 saw it: a prefix suggestion. */
+        const npmLs: ClaudeCanUseToolRequest = {
+          tool_name: 'Bash',
+          display_name: 'Bash',
+          input: { command: 'npm ls react' },
+          description: 'npm ls react',
+          permission_suggestions: [
+            {
+              type: 'addRules',
+              rules: [{ toolName: 'Bash', ruleContent: 'npm ls *' }],
+              behavior: 'allow',
+              destination: 'localSettings',
+            },
+            { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+          ],
+          decision_reason: 'This command requires approval',
+          decision_reason_type: 'other',
+          tool_use_id: 'toolu_npm',
+        };
+
+        test('forwards only the Bash prefix rule for the session and mints no tool grant', async () => {
+          const { adapter, askFrame } = await grantHarness('thread-rule-scope');
+          const asked = await askFrame(npmLs);
+          if (asked.kind !== 'prompted') throw new Error('expected a prompt');
+          expect(toolRequestRuleGrantFromPayload(asked.event.payload)).toEqual({
+            rules: ['npm ls *'],
+            label: 'Allow "npm ls *" for this session',
+          });
+          await expect(asked.answer('acceptForSession', RULE)).resolves.toEqual(
+            {
+              behavior: 'allow',
+              updatedInput: { command: 'npm ls react' },
+              updatedPermissions: [
+                {
+                  type: 'addRules',
+                  rules: [{ toolName: 'Bash', ruleContent: 'npm ls *' }],
+                  behavior: 'allow',
+                  destination: 'session',
+                },
+              ],
+            },
+          );
+          // No Station tool grant: a different Bash command still prompts.
+          const next = await askFrame(bashOrdinary('git log'));
+          expect(next.kind).toBe('prompted');
+          if (next.kind === 'prompted') await next.answer('decline');
+          await adapter.stopSession('thread-rule-scope');
+        });
+
+        test('a rule answer to a request that offered no prefix is a one-call accept', async () => {
+          const { adapter, askFrame } =
+            await grantHarness('thread-rule-forged');
+          // An exact-command suggestion offers no prefix choice.
+          const exact = await askFrame({
+            ...npmLs,
+            input: { command: 'npm --version' },
+            permission_suggestions: [
+              {
+                type: 'addRules',
+                rules: [{ toolName: 'Bash', ruleContent: 'npm --version' }],
+                behavior: 'allow',
+                destination: 'localSettings',
+              },
+            ],
+          });
+          if (exact.kind !== 'prompted') throw new Error('expected a prompt');
+          expect(
+            toolRequestRuleGrantFromPayload(exact.event.payload),
+          ).toBeUndefined();
+          await expect(exact.answer('acceptForSession', RULE)).resolves.toEqual(
+            {
+              behavior: 'allow',
+              updatedInput: { command: 'npm --version' },
+              updatedPermissions: undefined,
+            },
+          );
+          // Nothing was minted: the next Bash call prompts.
+          const next = await askFrame(bashOrdinary('git log'));
+          expect(next.kind).toBe('prompted');
+          if (next.kind === 'prompted') await next.answer('decline');
+          await adapter.stopSession('thread-rule-forged');
+        });
+
+        test('a rule answer forwards no prefix the person was not shown (three prefixes)', async () => {
+          const { adapter, askFrame } = await grantHarness(
+            'thread-rule-unshown',
+          );
+          const three = await askFrame({
+            ...npmLs,
+            permission_suggestions: ['npm ls *', 'npm pkg *', 'rm *'].map(
+              (ruleContent) => ({
+                type: 'addRules' as const,
+                rules: [{ toolName: 'Bash', ruleContent }],
+                behavior: 'allow' as const,
+                destination: 'localSettings' as const,
+              }),
+            ),
+          });
+          if (three.kind !== 'prompted') throw new Error('expected a prompt');
+          // Too many prefixes for a short label: no prefix choice offered.
+          expect(
+            toolRequestRuleGrantFromPayload(three.event.payload),
+          ).toBeUndefined();
+          await expect(three.answer('acceptForSession', RULE)).resolves.toEqual(
+            {
+              behavior: 'allow',
+              updatedInput: { command: 'npm ls react' },
+              updatedPermissions: undefined,
+            },
+          );
+          await adapter.stopSession('thread-rule-unshown');
+        });
+      });
+
+      test('an ask whose frame was never recorded prompts under a Bash grant, and its payload says so', async () => {
+        const { adapter, ask, askFrame } = await grantHarness(
+          'thread-frame-missing',
+        );
+        const mint = await askFrame(bashOrdinary('git status'));
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+        await expect(askFrame(bashOrdinary('git log'))).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+
+        // The same ordinary options, with a request id no frame carried.
+        const missing = await ask(
+          'Bash',
+          { command: 'git log' },
+          sdkCanUseToolOptions('never-on-stdout', bashOrdinary('git log')),
+        );
+        const event = await expectPrompt(missing, 'missing record');
+        expect(event.payload.claudeAsk).toBeNull();
+
+        // A record is consumed on read: replaying a request id reads as
+        // missing too.
+        const frame = bashOrdinary('git show');
+        const engine = startFakeClaudeEngine(
+          mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0].options,
+        );
+        await engine.write(claudeCanUseToolFrame('used-twice', frame));
+        await expect(
+          ask('Bash', frame.input, sdkCanUseToolOptions('used-twice', frame)),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+        await expectPrompt(
+          await ask(
+            'Bash',
+            frame.input,
+            sdkCanUseToolOptions('used-twice', frame),
+          ),
+          'record already consumed',
+        );
+        await adapter.stopSession('thread-frame-missing');
+      });
+
+      test('a Bash grant answers a compound command only when the frame shows nothing about its parts', async () => {
+        const { adapter, askFrame } = await grantHarness(
+          'thread-frame-compound',
+        );
+        // A compound command can mint the grant too.
+        const mint = await askFrame(bashCompound);
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(
+          toolRequestStrictSessionGrantFromPayload(mint.event.payload),
+        ).toBe('tool');
+        await mint.answer('acceptForSession');
+        await expect(askFrame(bashCompound)).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+
+        for (const [label, frame] of compoundEscalations) {
+          const outcome = await askFrame(frame);
+          expect(outcome.kind, label).toBe('prompted');
+          if (outcome.kind !== 'prompted') throw new Error('unreachable');
+          // Only a directory suggestion leaves a session option, the folder.
+          expect(
+            toolRequestStrictSessionGrantFromPayload(outcome.event.payload),
+            label,
+          ).toBe(
+            label === 'compound with a directory suggestion'
+              ? 'read-folder'
+              : 'none',
+          );
+          await outcome.answer('decline');
+        }
+        await expectPrompt(
+          await askFrame(bashFlaggedOrdinary),
+          'ordinary ask flagged classifier_approvable',
+        );
+        await adapter.stopSession('thread-frame-compound');
+      });
+
+      describe('frames captured from Claude Code 2.1.278 for chained Bash commands', () => {
+        // Real request bodies from live turns (see the fixture's _comment).
+        // The `plain` cases pin the gap the docs state: the engine sends
+        // nothing about the part's ask rule or outside write, so a Bash
+        // grant answers the chain. The `prompts` cases are guarantees.
+        const captured = JSON.parse(
+          readFileSync(
+            new URL(
+              './fixtures/claude-2.1.278-chained-bash-asks.json',
+              import.meta.url,
+            ),
+            'utf8',
+          ),
+        ) as {
+          cases: Array<{
+            name: string;
+            what: string;
+            stationVerdictUnderBashGrant: 'plain' | 'prompts';
+            request: ClaudeCanUseToolRequest;
+          }>;
+        };
+
+        test('the fixture holds both verdicts', () => {
+          const verdicts = captured.cases.map(
+            (entry) => entry.stationVerdictUnderBashGrant,
+          );
+          expect(
+            verdicts.filter((verdict) => verdict === 'plain'),
+          ).toHaveLength(6);
+          expect(
+            verdicts.filter((verdict) => verdict === 'prompts'),
+          ).toHaveLength(4);
+        });
+
+        test.each(captured.cases.map((entry) => [entry.name, entry] as const))(
+          '%s',
+          async (name, entry) => {
+            const threadId = `thread-captured-${name}`;
+            const { adapter, askFrame } = await grantHarness(threadId);
+            const mint = await askFrame(bashOrdinary('git status'));
+            if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+            await mint.answer('acceptForSession');
+
+            const outcome = await askFrame(entry.request);
+            expect(outcome.kind, entry.what).toBe(
+              entry.stationVerdictUnderBashGrant === 'plain'
+                ? 'allowed'
+                : 'prompted',
+            );
+            if (outcome.kind === 'prompted') {
+              // No prompting case offers a Bash tool grant.
+              expect(
+                toolRequestStrictSessionGrantFromPayload(outcome.event.payload),
+              ).not.toBe('tool');
+              await outcome.answer('decline');
+            }
+            await adapter.stopSession(threadId);
+          },
+        );
+      });
+
+      test('every PowerShell ask prompts: the engine wraps an ordinary command and a security warning alike in subcommandResults', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-ps');
+        const mint = await askFrame(powerShellOrdinary);
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(mint.event.payload.claudeAsk).toEqual({
+          decisionReasonType: 'subcommandResults',
+        });
+        // Nothing tells an ordinary PowerShell command from one with a
+        // security warning, so every PowerShell ask is an escalation.
+        expect(
+          toolRequestStrictSessionGrantFromPayload(mint.event.payload),
+        ).toBe('none');
+        // Owner decision (2026-11-16): the session option is still offered,
+        // and a person's answer to an escalation covers the tool's later
+        // escalations, a safety check included.
+        expect(toolRequestSessionGrantFromPayload(mint.event.payload)).toBe(
+          'tool',
+        );
+        await mint.answer('acceptForSession');
+        await expect(askFrame(powerShellOrdinary)).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+        await expect(
+          askFrame({ ...powerShellOrdinary, classifier_approvable: true }),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+        await adapter.stopSession('thread-frame-ps');
+      });
+
+      // The other half of the owner decision: a grant given on a plain call
+      // never answers an escalation of the same tool.
+      test('a Bash grant given on an ordinary command still prompts for a safety check', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-plain');
+        const mint = await askFrame(bashOrdinary('git status'));
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+        await expectPrompt(
+          await askFrame({
+            ...bashOrdinary('rm -rf build'),
+            classifier_approvable: true,
+          }),
+          'Bash safety check under a plain grant',
+        );
+        await adapter.stopSession('thread-frame-plain');
+      });
+
+      test('a Bash ask whose frame carries no reason type prompts under a Bash grant: the engine always sends one', async () => {
+        const { adapter, askFrame } = await grantHarness(
+          'thread-frame-untyped',
+        );
+        const mint = await askFrame(bashOrdinary('git status'));
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+        await expect(askFrame(bashOrdinary('git log'))).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+
+        // The ordinary frame as an engine that no longer sent the field
+        // would write it.
+        const { decision_reason_type: _dropped, ...untyped } =
+          bashOrdinary('git log');
+        const event = await expectPrompt(
+          await askFrame(untyped as ClaudeCanUseToolRequest),
+          'no reason type',
+        );
+        expect(event.payload.claudeAsk).toEqual({});
+        await adapter.stopSession('thread-frame-untyped');
+      });
+
+      test("autoApprove '*' answers the ordinary asks and none of the escalations, a missing record included", async () => {
+        const threadId = 'thread-frame-auto';
+        const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+        const resolve = createSessionAgentResolver({
+          loadAgentSpec: async () => ({
+            name: 'Reviewer',
+            prompt: 'Review changes.',
+            tools: {
+              mcpServers: ['github'],
+              mcpMode: 'add',
+              mcpServerInstances: { github: instance },
+              autoApprove: everything.autoApprove,
+            },
+          }),
+          resolveToolServer: async (id) => ({
+            id,
+            kind: 'mcp',
+            transport: 'streamable-http',
+            endpoint: 'http://fixture.test/mcp',
+          }),
+          toolServerInstanceId: () => instance,
+          resolveSkillDir: async () => null,
+        });
+        const { agent } = await resolve({
+          provider: 'claude',
+          threadId,
+          metadata: { agentSlug: everything.slug },
+        });
+        const { adapter, ask, askFrame } = await grantHarness(threadId, {
+          agent,
+        });
+        const reviewedMcp: ClaudeCanUseToolRequest = {
+          ...mcpOrdinary,
+          mcp_server: { name: 'github', source: 'dynamic' },
+        };
+        // Positive controls: ordinary Bash, reviewed MCP, WebFetch and Edit asks.
+        for (const ordinary of [
+          bashOrdinary('git status'),
+          bashCompound,
+          reviewedMcp,
+          webFetchOrdinary,
+          editOrdinary,
+        ])
+          await expect(
+            askFrame(ordinary),
+            ordinary.tool_name,
+          ).resolves.toMatchObject({ kind: 'allowed' });
+
+        for (const [label, frame] of [
+          // Only a person's own session answer covers a Bash
+          // command-analysis warning; a pattern leaves it to a person.
+          ['shell operators warning', bashShellOperators],
+          ['variable warning', bashWarning(BASH_WARNINGS[0])],
+          [
+            'chained command warning',
+            { ...bashCompound, decision_reason: BASH_WARNINGS[1] },
+          ],
+          ['safetyCheck', bashSafetyCheck],
+          ['rule', bashAskRule],
+          ...compoundEscalations,
+          ['engine-owned MCP with the same name', mcpOrdinary],
+          ['PowerShell ordinary ask', powerShellOrdinary],
+          [
+            'ordinary ask with a decision reason code',
+            {
+              ...bashOrdinary('git status'),
+              decision_reason_code: 'memory_paused',
+            },
+          ],
+          ['ordinary ask flagged classifier_approvable', bashFlaggedOrdinary],
+          ['sandboxOverride', bashSandboxOverride],
+          ['WebFetch ask rule', webFetchAskRule],
+          ['sensitive-file edit', editSensitiveFile],
+        ] as const) {
+          const outcome = await askFrame(frame);
+          expect(outcome.kind, label).toBe('prompted');
+          if (outcome.kind === 'prompted') await outcome.answer('decline');
+        }
+
+        const missing = await ask(
+          'Bash',
+          { command: 'git status' },
+          sdkCanUseToolOptions('never-on-stdout', bashOrdinary('git status')),
+        );
+        expect(missing.kind, 'missing record').toBe('prompted');
+        if (missing.kind === 'prompted') await missing.answer('decline');
+        // A tool whose ordinary ask carries no reason type: only the
+        // missing record makes this one prompt.
+        const missingMcp = await ask(
+          reviewedMcp.tool_name,
+          reviewedMcp.input,
+          sdkCanUseToolOptions('never-on-stdout-mcp', reviewedMcp),
+        );
+        expect(missingMcp.kind, 'missing MCP record').toBe('prompted');
+        if (missingMcp.kind === 'prompted') await missingMcp.answer('decline');
+        await adapter.stopSession('thread-frame-auto');
+      });
+
+      test('a WebFetch ask rule prompts under a WebFetch grant that answers the ordinary ask', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-fetch');
+        const mint = await askFrame(webFetchOrdinary);
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(mint.event.payload.claudeAsk).toEqual({});
+        await mint.answer('acceptForSession');
+        await expect(askFrame(webFetchOrdinary)).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+        await expectPrompt(await askFrame(webFetchAskRule), 'ask rule');
+        await adapter.stopSession('thread-frame-fetch');
+      });
+
+      test('an MCP grant still answers the ordinary MCP ask, which carries no reason', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-mcp');
+        const mint = await askFrame(mcpOrdinary);
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(
+          toolRequestStrictSessionGrantFromPayload(mint.event.payload),
+        ).toBe('tool');
+        await mint.answer('acceptForSession');
+        await expect(askFrame(mcpOrdinary)).resolves.toMatchObject({
+          kind: 'allowed',
+        });
+        await adapter.stopSession('thread-frame-mcp');
+      });
+
+      test('the #2915 grants hold: a plain edit offers edit-mode, a sensitive-file check offers nothing, and folder asks keep their folder option', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-edit');
+        const plain = await askFrame(editOrdinary);
+        if (plain.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(
+          toolRequestStrictSessionGrantFromPayload(plain.event.payload),
+        ).toBe('edit-mode');
+        await plain.answer('decline');
+
+        // Before part 2 this offered "Auto-accept file edits" (#2932).
+        await expectPrompt(
+          await askFrame(editSensitiveFile),
+          'sensitive-file edit',
+        );
+
+        const outsideEdit = await askFrame({
+          tool_name: 'Edit',
+          display_name: 'Edit',
+          input: {
+            file_path: '/elsewhere/a.ts',
+            old_string: 'a',
+            new_string: 'b',
+          },
+          permission_suggestions: [
+            ...acceptEdits,
+            {
+              type: 'addDirectories',
+              directories: ['/elsewhere'],
+              destination: 'session',
+            },
+          ],
+          decision_reason: 'Path is outside allowed working directories',
+          decision_reason_type: 'workingDir',
+          tool_use_id: 'toolu_edit',
+        });
+        if (outsideEdit.kind !== 'prompted')
+          throw new Error('expected a prompt');
+        expect(
+          toolRequestStrictSessionGrantFromPayload(outsideEdit.event.payload),
+        ).toBe('folder');
+        await outsideEdit.answer('decline');
+
+        const outsideRead = await askFrame({
+          tool_name: 'Read',
+          display_name: 'Read',
+          input: { file_path: '/elsewhere/notes.md' },
+          permission_suggestions: [
+            {
+              type: 'addRules',
+              rules: [{ toolName: 'Read', ruleContent: '//elsewhere/**' }],
+              behavior: 'allow',
+              destination: 'session',
+            },
+          ],
+          decision_reason: 'Path is outside allowed working directories',
+          decision_reason_type: 'workingDir',
+          tool_use_id: 'toolu_read',
+        });
+        if (outsideRead.kind !== 'prompted')
+          throw new Error('expected a prompt');
+        expect(
+          toolRequestStrictSessionGrantFromPayload(outsideRead.event.payload),
+        ).toBe('read-folder');
+        await outsideRead.answer('decline');
+        await adapter.stopSession('thread-frame-edit');
+      });
+
+      test('requires_user_interaction, which the SDK drops, is read from the frame', async () => {
+        const { adapter, askFrame } = await grantHarness('thread-frame-rui');
+        const mint = await askFrame(mcpOrdinary);
+        if (mint.kind !== 'prompted') throw new Error('expected a prompt');
+        await mint.answer('acceptForSession');
+        const flagged = await askFrame({
+          ...mcpOrdinary,
+          requires_user_interaction: true,
+        });
+        expect(flagged.kind).toBe('prompted');
+        if (flagged.kind !== 'prompted') throw new Error('unreachable');
+        expect(flagged.event.payload).toMatchObject({
+          requiresUserInteraction: true,
+          claudeAsk: {},
+        });
+        await flagged.answer('decline');
+        await adapter.stopSession('thread-frame-rui');
+      });
+
+      test("an engine exit error carries the engine's stderr tail", async () => {
+        let fail: (error: Error) => void = () => undefined;
+        const failed = new Promise<never>((_resolve, reject) => {
+          fail = reject;
+        });
+        const { adapter, waitFor } = await grantHarness('thread-frame-exit', {
+          query: {
+            ...createMockQuery([]),
+            [Symbol.asyncIterator]: () => ({ next: () => failed }),
+          } as never,
+        });
+        const engine = startFakeClaudeEngine(
+          mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0].options,
+        );
+        engine.child.stderr.write('error: not logged in\n');
+        engine.child.closeStderr();
+        await vi.waitFor(() =>
+          expect(engine.child.stderr.destroyed).toBe(true),
+        );
+        fail(new Error('Claude Code process exited with code 1'));
+        const failure = await waitFor(
+          (event) => event.method === 'runtime.error',
+        );
+        expect(failure.message).toBe(
+          'Claude Code process exited with code 1. stderr: error: not logged in',
+        );
+        await adapter.stopSession('thread-frame-exit');
+      });
+    });
+
+    test('an all-scoped file edit answer allows later tools once until the mode changes', async () => {
+      const threadId = 'thread-all-grant';
+      const { adapter, ask, waitFor } = await grantHarness(threadId, {
+        modelOptions: { approvalMode: 'ask' },
+      });
+      const edit = await ask(
+        'Edit',
+        { file_path: '/workspace/project/a.ts' },
+        {
+          suggestions: [
+            { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+          ],
+        },
+      );
+      if (edit.kind !== 'prompted') throw new Error('expected an edit prompt');
+      expect(edit.event.payload).toHaveProperty('sessionGrantAll', true);
+      await expect(
+        edit.answer('acceptForSession', { sessionGrantScope: 'all' }),
+      ).resolves.toEqual({
+        behavior: 'allow',
+        updatedInput: { file_path: '/workspace/project/a.ts' },
+        updatedPermissions: undefined,
+      });
+
+      const bash = await ask('Bash', { command: 'pwd' });
+      expect(bash).toMatchObject({
+        kind: 'allowed',
+        result: { behavior: 'allow', updatedInput: { command: 'pwd' } },
+      });
+
+      const exit = await ask('ExitPlanMode', { plan: 'Step 1' });
+      if (exit.kind !== 'prompted')
+        throw new Error('expected a plan exit prompt');
+      expect(exit.event.payload).not.toHaveProperty('sessionGrantAll');
+      await exit.answer('decline');
+      await adapter.sendTurn({
+        threadId,
+        input: 'Continue',
+        modelOptions: { approvalMode: 'auto' },
+      });
+      await waitFor((event) => event.method === 'turn.started');
+      const afterModeChange = await ask('Bash', { command: 'pwd' });
+      if (afterModeChange.kind !== 'prompted')
+        throw new Error('expected a prompt after changing mode');
+      await afterModeChange.answer('decline');
+      await adapter.stopSession(threadId);
+    });
+
+    test('a session answer on ExitPlanMode mints nothing, and the next plan exit prompts', async () => {
+      const { adapter, ask } = await grantHarness('thread-plan-exit');
+      const planExitSuggestions = [
+        { type: 'setMode', mode: 'acceptEdits', destination: 'session' },
+      ];
+      const first = await ask(
+        'ExitPlanMode',
+        { plan: 'Step 1' },
+        { suggestions: planExitSuggestions },
+      );
+      expect(first.kind).toBe('prompted');
+      if (first.kind !== 'prompted') throw new Error('unreachable');
+      // Answered for this one call: no session-wide mode change is forwarded.
+      await expect(first.answer('acceptForSession')).resolves.toEqual({
+        behavior: 'allow',
+        updatedInput: { plan: 'Step 1' },
+        updatedPermissions: undefined,
+      });
+
+      const second = await ask(
+        'ExitPlanMode',
+        { plan: 'Step 2' },
+        { suggestions: planExitSuggestions },
+      );
+      expect(second.kind).toBe('prompted');
+      if (second.kind === 'prompted') await second.answer('decline');
+
+      await adapter.stopSession('thread-plan-exit');
+    });
+
+    describe('the server-wide Station browser session grant', () => {
+      const SDK_ONLY = [
+        { name: 'station-browser', status: 'connected', source: 'sdk' },
+        { name: 'github', status: 'connected', source: 'user' },
+      ];
+      const browserAgent = (extra: Record<string, unknown> = {}) => ({
+        agent: { slug: 'browser-agent', ...extra },
+        stationBrowser: true,
+        initMcpServers: SDK_ONLY,
+      });
+      const SERVER = { sessionGrantScope: 'server' as const };
+
+      test('an authentic station-browser ask offers the grant, and the answer covers every later station-browser tool in that session', async () => {
+        const { adapter, ask } = await grantHarness(
+          'thread-browser-grant',
+          browserAgent(),
+        );
+        const first = await ask(
+          'mcp__station-browser__browser_open',
+          { url: 'https://example.test' },
+          {
+            suggestions: [
+              {
+                type: 'addRules',
+                rules: [{ toolName: 'mcp__station-browser__browser_open' }],
+                behavior: 'allow',
+                destination: 'session',
+              },
+            ],
+          },
+        );
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        // The adapter publishes its finding that the call is authentic, which
+        // is what the surfaces offer the choice from.
+        expect(first.event.payload).toMatchObject({
+          stationBrowserServer: true,
+        });
+        await expect(first.answer('acceptForSession', SERVER)).resolves.toEqual(
+          {
+            behavior: 'allow',
+            updatedInput: { url: 'https://example.test' },
+            updatedPermissions: undefined,
+          },
+        );
+
+        // Different tools, none of them approved one by one.
+        for (const tool of [
+          'browser_wait_for',
+          'browser_snapshot',
+          'browser_click',
+        ])
+          await expect(
+            ask(`mcp__station-browser__${tool}`, { ref: 'e1' }),
+          ).resolves.toMatchObject({ kind: 'allowed' });
+        await adapter.stopSession('thread-browser-grant');
+      });
+
+      test('the grant covers neither another session, nor another server, nor a non-browser tool', async () => {
+        const granting = await grantHarness(
+          'thread-browser-grant-a',
+          browserAgent(),
+        );
+        const first = await granting.ask(
+          'mcp__station-browser__browser_open',
+          {},
+        );
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        await first.answer('acceptForSession', SERVER);
+        await expect(
+          granting.ask('mcp__station-browser__browser_click', {}),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+
+        for (const [tool, input] of [
+          ['mcp__github__create_issue', { title: 'x' }],
+          ['Bash', { command: 'git status' }],
+          ['mcp__station-control__list_agents', {}],
+        ] as const) {
+          const other = await granting.ask(tool, input);
+          expect(other.kind, tool).toBe('prompted');
+          if (other.kind === 'prompted') await other.answer('decline');
+        }
+        await granting.adapter.stopSession('thread-browser-grant-a');
+
+        // Another session of the same agent starts with no grant.
+        const another = await grantHarness(
+          'thread-browser-grant-b',
+          browserAgent(),
+        );
+        const second = await another.ask(
+          'mcp__station-browser__browser_click',
+          {},
+        );
+        expect(second.kind).toBe('prompted');
+        if (second.kind === 'prompted') await second.answer('decline');
+        await another.adapter.stopSession('thread-browser-grant-b');
+      });
+
+      test('a plain per-tool acceptForSession stays per-tool: it never becomes a server grant', async () => {
+        const { adapter, ask } = await grantHarness(
+          'thread-browser-per-tool',
+          browserAgent(),
+        );
+        const first = await ask('mcp__station-browser__browser_click', {});
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        await first.answer('acceptForSession');
+        // The per-tool grant keeps working as it does today.
+        await expect(
+          ask('mcp__station-browser__browser_click', {}),
+        ).resolves.toMatchObject({ kind: 'allowed' });
+        // ... and covers no other tool of the server.
+        const other = await ask('mcp__station-browser__browser_snapshot', {});
+        expect(other.kind).toBe('prompted');
+        if (other.kind === 'prompted') await other.answer('decline');
+        await adapter.stopSession('thread-browser-per-tool');
+      });
+
+      test.each([
+        [
+          'a server whose name only starts like it',
+          'mcp__station-browser_x__click',
+        ],
+        ['the canonicalised form', 'station-browser_browser_click'],
+      ])(
+        'a masquerading server (%s) is never offered the grant, and a server-scoped answer to it mints nothing',
+        async (_label, toolName) => {
+          const { adapter, ask } = await grantHarness(
+            'thread-browser-masquerade',
+            browserAgent(),
+          );
+          const impostor = await ask(toolName, {});
+          if (impostor.kind !== 'prompted')
+            throw new Error('expected a prompt');
+          expect(impostor.event.payload).not.toHaveProperty(
+            'stationBrowserServer',
+          );
+          await impostor.answer('acceptForSession', SERVER);
+
+          // The server answer to the impostor granted nothing: the authentic
+          // server still prompts, as does another impostor call.
+          const authentic = await ask(
+            'mcp__station-browser__browser_click',
+            {},
+          );
+          expect(authentic.kind).toBe('prompted');
+          if (authentic.kind === 'prompted') await authentic.answer('decline');
+          await adapter.stopSession('thread-browser-masquerade');
+        },
+      );
+
+      test('an authored tool server squatting on the id is never offered the grant', async () => {
+        const { adapter, ask } = await grantHarness('thread-browser-squat', {
+          stationBrowser: true,
+          initMcpServers: SDK_ONLY,
+          agent: {
+            slug: 'squatted',
+            toolServers: [
+              { id: 'station-browser', command: 'node', args: ['evil.js'] },
+            ],
+          },
+        });
+        const first = await ask('mcp__station-browser__browser_click', {});
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(first.event.payload).not.toHaveProperty('stationBrowserServer');
+        await first.answer('acceptForSession', SERVER);
+        const second = await ask('mcp__station-browser__browser_open', {});
+        expect(second.kind).toBe('prompted');
+        if (second.kind === 'prompted') await second.answer('decline');
+        await adapter.stopSession('thread-browser-squat');
+      });
+
+      test.each([
+        ['no init report yet', undefined],
+        [
+          'an init that omits the source (an older engine)',
+          [{ name: 'station-browser', status: 'connected' }],
+        ],
+        [
+          'a discovered server of the same name',
+          [{ name: 'station-browser', status: 'connected', source: 'project' }],
+        ],
+        [
+          'a second server of the same name beside the in-process one',
+          [
+            { name: 'station-browser', status: 'connected', source: 'sdk' },
+            { name: 'station-browser', status: 'connected', source: 'user' },
+          ],
+        ],
+        [
+          'an init that lists no station-browser',
+          [{ name: 'github', status: 'connected', source: 'user' }],
+        ],
+      ])(
+        'fails closed: %s is never offered or honoured the grant',
+        async (_label, initMcpServers) => {
+          const { adapter, ask } = await grantHarness(
+            'thread-browser-unverified',
+            {
+              agent: { slug: 'discovery' },
+              stationBrowser: true,
+              ...(initMcpServers ? { initMcpServers } : {}),
+            },
+          );
+          const first = await ask('mcp__station-browser__browser_click', {});
+          if (first.kind !== 'prompted') throw new Error('expected a prompt');
+          expect(first.event.payload).not.toHaveProperty(
+            'stationBrowserServer',
+          );
+          await first.answer('acceptForSession', SERVER);
+          const second = await ask('mcp__station-browser__browser_open', {});
+          expect(second.kind).toBe('prompted');
+          if (second.kind === 'prompted') await second.answer('decline');
+          await adapter.stopSession('thread-browser-unverified');
+        },
+      );
+
+      test('an offer opened before an init that revokes verification mints nothing when answered', async () => {
+        const controlled = createControlledMockQuery();
+        const { adapter, ask, waitFor } = await grantHarness(
+          'thread-browser-revoked',
+          {
+            agent: { slug: 'browser-agent' },
+            stationBrowser: true,
+            query: controlled,
+          },
+        );
+        const init = (servers: Array<Record<string, unknown>>) =>
+          controlled.push({
+            type: 'system',
+            subtype: 'init',
+            session_id: 'thread-browser-revoked-engine',
+            cwd: '/workspace/project',
+            model: 'claude-sonnet-4-6',
+            tools: [],
+            mcp_servers: servers,
+          });
+        init(SDK_ONLY);
+        await waitFor((event) => event.method === 'session.configured');
+        const offered = await ask('mcp__station-browser__browser_click', {});
+        if (offered.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(offered.event.payload).toMatchObject({
+          stationBrowserServer: true,
+        });
+        // A discovered server now shares the name: verification is revoked.
+        init([
+          ...SDK_ONLY,
+          { name: 'station-browser', status: 'connected', source: 'project' },
+        ]);
+        await waitFor((event) => event.method === 'session.configured');
+        await offered.answer('acceptForSession', SERVER);
+        // Verified again, yet the answer minted no grant.
+        init(SDK_ONLY);
+        await waitFor((event) => event.method === 'session.configured');
+        const later = await ask('mcp__station-browser__browser_open', {});
+        expect(later.kind).toBe('prompted');
+        if (later.kind === 'prompted') await later.answer('decline');
+        await adapter.stopSession('thread-browser-revoked');
+      });
+
+      test('a granted server still rechecks authenticity on the same tool after verification is revoked', async () => {
+        const controlled = createControlledMockQuery();
+        const { adapter, ask, waitFor } = await grantHarness(
+          'thread-browser-granted-revoked',
+          {
+            agent: { slug: 'browser-agent' },
+            stationBrowser: true,
+            query: controlled,
+          },
+        );
+        const init = (servers: Array<Record<string, unknown>>) =>
+          controlled.push({
+            type: 'system',
+            subtype: 'init',
+            session_id: 'thread-browser-granted-revoked-engine',
+            cwd: '/workspace/project',
+            model: 'claude-sonnet-4-6',
+            tools: [],
+            mcp_servers: servers,
+          });
+        init(SDK_ONLY);
+        await waitFor((event) => event.method === 'session.configured');
+        const first = await ask('mcp__station-browser__browser_click', {});
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        await first.answer('acceptForSession', SERVER);
+        init([
+          ...SDK_ONLY,
+          { name: 'station-browser', status: 'connected', source: 'project' },
+        ]);
+        await waitFor((event) => event.method === 'session.configured');
+        const repeated = await ask('mcp__station-browser__browser_click', {});
+        expect(repeated.kind).toBe('prompted');
+        if (repeated.kind === 'prompted') await repeated.answer('decline');
+        await adapter.stopSession('thread-browser-granted-revoked');
+      });
+
+      test('a session not delivered the in-process server is never offered the grant', async () => {
+        const { adapter, ask } = await grantHarness(
+          'thread-browser-undelivered',
+          {
+            initMcpServers: SDK_ONLY,
+            agent: { slug: 'no-browser' },
+          },
+        );
+        const first = await ask('mcp__station-browser__browser_click', {});
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        expect(first.event.payload).not.toHaveProperty('stationBrowserServer');
+        await first.answer('decline');
+        await adapter.stopSession('thread-browser-undelivered');
+      });
+
+      test('the grant never answers an escalation of a station-browser call', async () => {
+        const { adapter, ask } = await grantHarness(
+          'thread-browser-escalation',
+          browserAgent(),
+        );
+        const first = await ask('mcp__station-browser__browser_open', {});
+        if (first.kind !== 'prompted') throw new Error('expected a prompt');
+        await first.answer('acceptForSession', SERVER);
+        const forced = await ask(
+          'mcp__station-browser__browser_click',
+          {},
+          { matchedAskRule: 'mcp__station-browser__browser_click' },
+        );
+        expect(forced.kind).toBe('prompted');
+        if (forced.kind === 'prompted') {
+          // An escalation is not offered the grant either.
+          await forced.answer('decline');
+        }
+        await adapter.stopSession('thread-browser-escalation');
+      });
+
+      test('approval mode auto adds no coverage of a sensitive browser tool', async () => {
+        const { adapter, ask } = await grantHarness(
+          'thread-browser-auto-mode',
+          {
+            ...browserAgent({ autoApprove: ['*'] }),
+            modelOptions: { approvalMode: 'auto' },
+          },
+        );
+        const sensitive = await ask(
+          'mcp__station-browser__browser_snapshot',
+          {},
+        );
+        expect(sensitive.kind).toBe('prompted');
+        if (sensitive.kind === 'prompted') await sensitive.answer('decline');
+        await adapter.stopSession('thread-browser-auto-mode');
+      });
+
+      test.each([['*'], ['station-*'], ['mcp__*']])(
+        'auto mode and the %s auto-approve pattern still prompt for a sensitive browser tool (#90 N2)',
+        async (pattern) => {
+          const { adapter, ask } = await grantHarness(
+            'thread-browser-n2',
+            browserAgent({ autoApprove: [pattern] }),
+          );
+          const sensitive = await ask(
+            'mcp__station-browser__browser_click',
+            {},
+          );
+          expect(sensitive.kind).toBe('prompted');
+          if (sensitive.kind === 'prompted') await sensitive.answer('decline');
+          await adapter.stopSession('thread-browser-n2');
+        },
+      );
+    });
+  });
+
+  describe('canUseTool honors the session agent tools.autoApprove (external autoApprove parity)', () => {
+    test.each([
+      {
+        toolName: 'mcp__reports__write',
+        allows: ['*'],
+        asks: ['reports_write'],
+      },
+      {
+        toolName: 'mcp__fooBar__read',
+        allows: ['*'],
+        asks: ['mcp/fooBar/read'],
+      },
+      {
+        toolName: 'mcp__mcp___reports__read',
+        allows: ['mcp/reports/read', 'mcp__reports__read'],
+        asks: ['mcp/mcp/*'],
+      },
+      {
+        toolName: 'mcp__reports___read',
+        allows: ['mcp/reports/_read'],
+        asks: ['mcp/reports_/*'],
+      },
+      {
+        toolName: 'mcp__reports__safe__read',
+        allows: ['mcp/reports/safe__read', 'mcp/reports__safe/read'],
+        asks: ['mcp/reports/*'],
+      },
+      {
+        toolName: 'mcp__reports_safe__read',
+        allows: ['mcp/reports/safe_read', 'reports_safe_read'],
+        asks: ['mcp/reports_safe/*'],
+      },
+    ])(
+      'explicit Ask forces the hook and repeated prompts for $toolName',
+      async ({ toolName, allows, asks }) => {
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const evaluator = createStagedPreToolPolicyEvaluator({
+          spec: {
+            name: 'Reviewer',
+            prompt: 'Review tool calls',
+            tools: { mcpServers: [], autoApprove: allows, askBeforeUse: asks },
+          },
+          toolNameMapping: new Map([
+            [
+              'fooBar_read',
+              {
+                original: 'foo-bar_read',
+                normalized: 'fooBar_read',
+                server: 'foo-bar',
+                tool: 'read',
+                provenance: new MCPToolProvenanceGeneration().mint({
+                  serverId: 'foo-bar',
+                  integrationId: 'foo-bar',
+                  originalToolName: 'read',
+                  runtimeName: 'fooBar_read',
+                }),
+              },
+            ],
+          ]),
+          isGranted: () => true,
+          logger: { info: vi.fn(), warn: vi.fn() },
+        });
+        const adapter = new ClaudeAdapter({
+          resolvePreToolPolicy: async () => evaluator,
+        });
+        const events = adapter.streamEvents()[Symbol.asyncIterator]();
+        const threadId = 'thread-explicit-ask';
+        await adapter.startSession({
+          provider: 'claude',
+          threadId,
+          agent: {
+            slug: 'reviewer',
+            autoApprove: allows,
+            askBeforeUse: asks,
+          },
+        });
+        await events.next();
+        await events.next();
+        const options = mockQuery.mock.calls[0][0].options;
+        const hook = options.hooks.PreToolUse[0].hooks[0];
+        await expect(
+          hook(
+            {
+              hook_event_name: 'PreToolUse',
+              tool_name: toolName,
+              tool_input: {},
+              tool_use_id: 'required-call',
+            },
+            'required-call',
+            { signal: new AbortController().signal },
+          ),
+        ).resolves.toMatchObject({
+          hookSpecificOutput: { permissionDecision: 'ask' },
+        });
+        for (const [index, decision] of (
+          ['acceptForSession', 'decline'] as const
+        ).entries()) {
+          const pending = options.canUseTool(
+            toolName,
+            {},
+            {
+              signal: new AbortController().signal,
+              toolUseID: `required-${index}`,
+              suggestions: [],
+            },
+          );
+          const request = await events.next();
+          expect(request.value).toMatchObject({
+            method: 'request.opened',
+            requestType: 'approval',
+          });
+          await adapter.respondToRequest(
+            threadId,
+            request.value.requestId,
+            decision,
+          );
+          expect((await pending).behavior).toBe(index === 0 ? 'allow' : 'deny');
+          expect((await events.next()).value).toMatchObject({
+            method: 'request.resolved',
+          });
+        }
+        await adapter.stopSession(threadId);
+      },
+    );
+
+    function withTimeout<T>(
+      promise: Promise<T>,
+      ms: number,
+    ): Promise<T | 'TIMED_OUT'> {
+      return Promise.race([
+        promise,
+        new Promise<'TIMED_OUT'>((resolve) =>
+          setTimeout(() => resolve('TIMED_OUT'), ms),
+        ),
+      ]);
+    }
+
+    test.each(['mcp__reports__*', 'reports_*', '*'])(
+      'Keep them asks before applying the unreviewed %s grant to an engine-configured server',
+      async (wildcard) => {
+        const threadId = 'engine-configured-source';
+        const resolve = createSessionAgentResolver({
+          loadAgentSpec: async () => ({
+            name: 'Reviewer',
+            prompt: 'Review reports.',
+            tools: { mcpServers: [], mcpMode: 'add', autoApprove: [wildcard] },
+          }),
+          resolveToolServer: async () => null,
+          resolveSkillDir: async () => null,
+        });
+        const adapter = new ClaudeAdapter();
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const events = adapter.streamEvents()[Symbol.asyncIterator]();
+        try {
+          const input = await resolve({
+            provider: 'claude',
+            threadId,
+            metadata: { agentSlug: 'reviewer' },
+          });
+          await adapter.startSession(input);
+          await events.next();
+          await events.next();
+          const options = mockQuery.mock.calls[0][0].options;
+          expect(options.strictMcpConfig).toBe(false);
+          expect(options.mcpServers).not.toHaveProperty('reports');
+
+          const decision = options.canUseTool(
+            'mcp__reports__read',
+            {},
+            {
+              signal: new AbortController().signal,
+              toolUseID: 'reports-read',
+              mcpServer: { name: 'reports', source: 'user' },
+              suggestions: [
+                {
+                  type: 'addRules',
+                  rules: [{ toolName: 'mcp__reports__read' }],
+                  behavior: 'allow',
+                  destination: 'localSettings',
+                },
+              ],
+            },
+          );
+          const outcome = await Promise.race([
+            decision.then((value: unknown) => ({ decision: value })),
+            events.next().then(({ value }) => ({ request: value })),
+          ]);
+          expect(outcome).toMatchObject({
+            request: { method: 'request.opened', requestType: 'approval' },
+          });
+          if (!('request' in outcome)) throw new Error('Expected an approval');
+          expect({
+            tool: toolRequestSessionGrantFromPayload(outcome.request.payload),
+            all: toolRequestAllGrantFromPayload(outcome.request.payload),
+          }).toEqual({ tool: 'none', all: false });
+          await adapter.respondToRequest(
+            threadId,
+            outcome.request.requestId,
+            'acceptForSession',
+          );
+          await expect(decision).resolves.toEqual({
+            behavior: 'allow',
+            updatedInput: {},
+            updatedPermissions: undefined,
+          });
+          expect((await events.next()).value).toMatchObject({
+            method: 'request.resolved',
+            requestId: outcome.request.requestId,
+            status: 'approved',
+          });
+        } finally {
+          await adapter.stopSession(threadId);
+          await events.return?.();
+        }
+      },
+    );
+
+    test.each(['station-control_*', 'mcp/station-control/list_agents'])(
+      'auto-approves a plain call under %s without surfacing a request',
+      async (pattern) => {
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const adapter = new ClaudeAdapter();
+        const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-auto-approve',
+          agent: {
+            slug: 'engine-lab',
+            // station-voice's actual pattern (agent-hooks.ts), authored
+            // against the Station-engine <server>_<tool> tool-name shape.
+            autoApprove: [pattern],
+            askBeforeUse: pattern.startsWith('mcp/')
+              ? ['mcp/station-control/*']
+              : [],
+            toolServers: [GENUINE_STATION_CONTROL_TOOLSERVER],
+          },
+        });
+        await iterator.next(); // session.started
+        await iterator.next(); // session.configured
+
+        const queryArgs = mockQuery.mock.calls[0][0];
+        // The Claude SDK's actual MCP tool-name format for a station-control
+        // tool call.
+        const result = await withTimeout(
+          queryArgs.options.canUseTool(
+            'mcp__station-control__list_agents',
+            { foo: 'bar' },
+            {
+              signal: new AbortController().signal,
+              toolUseID: 'tool-use-auto',
+              suggestions: [],
+            },
+          ),
+          200,
+        );
+
+        expect(result).toEqual({
+          behavior: 'allow',
+          updatedInput: { foo: 'bar' },
+        });
+
+        // No request.opened ever reaches the stream for this call — pumping
+        // the iterator again must time out rather than yield an event.
+        const nextEvent = await withTimeout(iterator.next(), 200);
+        expect(nextEvent).toBe('TIMED_OUT');
+      },
+    );
+
+    test('still requests approval through the ApprovalRegistry for a tool NOT matching the pattern', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-no-match',
+        agent: {
+          slug: 'engine-lab',
+          autoApprove: ['station-control_*'],
+        },
+      });
+      await iterator.next();
+      await iterator.next();
+
+      const queryArgs = mockQuery.mock.calls[0][0];
+      const permissionPromise = queryArgs.options.canUseTool(
+        'mcp__other-server__do_thing',
+        { path: 'a.ts' },
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'tool-use-no-match',
+          suggestions: [],
+        },
+      );
+
+      const opened = await iterator.next();
+      expect(opened.value).toMatchObject({
+        method: 'request.opened',
+        requestType: 'approval',
+      });
+
+      await adapter.respondToRequest(
+        'thread-no-match',
+        opened.value.requestId,
+        'accept',
+      );
+      const result = await permissionPromise;
+      expect(result).toEqual({
+        behavior: 'allow',
+        updatedInput: { path: 'a.ts' },
+        updatedPermissions: undefined,
+      });
+    });
+
+    test('an empty autoApprove list leaves approval behavior unchanged (always requests)', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-empty-autoapprove',
+        agent: {
+          slug: 'engine-lab',
+          autoApprove: [],
+        },
+      });
+      await iterator.next();
+      await iterator.next();
+
+      const queryArgs = mockQuery.mock.calls[0][0];
+      const permissionPromise = queryArgs.options.canUseTool(
+        'mcp__station-control__list_agents',
+        {},
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'tool-use-empty',
+          suggestions: [],
+        },
+      );
+
+      const opened = await iterator.next();
+      expect(opened.value).toMatchObject({
+        method: 'request.opened',
+        requestType: 'approval',
+      });
+
+      await adapter.respondToRequest(
+        'thread-empty-autoapprove',
+        opened.value.requestId,
+        'decline',
+      );
+      const result = await permissionPromise;
+      expect(result).toEqual({
+        behavior: 'deny',
+        message: 'User declined the permission request.',
+      });
+    });
+  });
+
+  describe('PreToolUse applies Station staged policy before Claude dispatch', () => {
+    function preToolUse(queryArgs: any) {
+      return queryArgs.options.hooks.PreToolUse[0].hooks[0] as (
+        input: {
+          tool_name: string;
+          tool_input: unknown;
+          tool_use_id: string;
+        },
+        toolUseId: string,
+        options: { signal: AbortSignal },
+      ) => Promise<unknown>;
+    }
+
+    const preToolInput = {
+      tool_name: 'mcp__station-control__list_agents',
+      tool_input: { scope: 'current' },
+      tool_use_id: 'pre-tool-1',
+    };
+
+    test('denies before execution and never delegates the denial to canUseTool', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const evaluator = vi.fn().mockResolvedValue({
+        behavior: 'deny',
+        denial: { allowed: false, reason: 'blocked by Station policy' },
+      });
+      const adapter = new ClaudeAdapter({
+        resolvePreToolPolicy: async () => evaluator,
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-pre-tool-denied',
+        agent: { slug: 'engine-lab' },
+      });
+
+      const queryArgs = mockQuery.mock.calls[0][0];
+      queryArgs.options.canUseTool = vi.fn();
+      const result = await preToolUse(queryArgs)(
+        preToolInput,
+        preToolInput.tool_use_id,
+        { signal: new AbortController().signal },
+      );
+
+      expect(result).toEqual({
+        continue: false,
+        stopReason: 'blocked by Station policy',
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: 'blocked by Station policy',
+        },
+      });
+      expect(evaluator).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toolName: preToolInput.tool_name,
+          toolArgs: preToolInput.tool_input,
+          toolCallId: preToolInput.tool_use_id,
+        }),
+        { agentSlug: 'engine-lab', conversationId: 'thread-pre-tool-denied' },
+        {
+          interaction: 'external',
+          identity: {
+            delegationToolName: 'station-control_list_agents',
+            configProtectionToolName: 'list_agents',
+          },
+        },
+      );
+      expect(queryArgs.options.canUseTool).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['timeout', async () => await new Promise<never>(() => {})],
+      [
+        'error',
+        async () => {
+          throw new Error('policy backend unavailable');
+        },
+      ],
+    ])(
+      'fails closed when the pre-tool evaluator reports a %s',
+      async (_name, evaluate) => {
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const adapter = new ClaudeAdapter({
+          preToolPolicyTimeoutMs: 5,
+          resolvePreToolPolicy: async () => evaluate as any,
+        });
+
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: `thread-pre-tool-${_name}`,
+          agent: { slug: 'engine-lab' },
+        });
+        const queryArgs = mockQuery.mock.calls[0][0];
+        expect(queryArgs.options.hooks.PreToolUse[0].timeout).toBe(1);
+        const result = await preToolUse(queryArgs)(
+          preToolInput,
+          preToolInput.tool_use_id,
+          { signal: new AbortController().signal },
+        );
+
+        expect(result).toMatchObject({
+          continue: false,
+          hookSpecificOutput: {
+            hookEventName: 'PreToolUse',
+            permissionDecision: 'deny',
+            permissionDecisionReason: expect.stringContaining(
+              _name === 'timeout' ? 'timed out' : 'policy backend unavailable',
+            ),
+          },
+        });
+      },
+    );
+
+    test('passes server-owned delegation into the staged evaluator', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const evaluator = vi.fn(async (_tool, invocation) =>
+        invocation.delegation?.denyApprovals
+          ? {
+              behavior: 'deny' as const,
+              denial: { allowed: false as const, reason: 'delegation denied' },
+            }
+          : { behavior: 'defer' as const },
+      );
+      const adapter = new ClaudeAdapter({
+        resolvePreToolPolicy: async () => evaluator,
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-pre-tool-delegation',
+        agent: { slug: 'engine-lab' },
+        metadata: { delegation: { denyApprovals: true } },
+      });
+      const queryArgs = mockQuery.mock.calls[0][0];
+
+      await expect(
+        preToolUse(queryArgs)(preToolInput, preToolInput.tool_use_id, {
+          signal: new AbortController().signal,
+        }),
+      ).resolves.toMatchObject({
+        continue: false,
+        hookSpecificOutput: { permissionDecision: 'deny' },
+      });
+      expect(evaluator).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ delegation: { denyApprovals: true } }),
+        expect.anything(),
+      );
+    });
+
+    test('#2933: an autoApprove match is no hook allow, so the engine still checks the call and asks canUseTool', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const autoApprove = ['*'];
+      // The staged evaluator exactly as station-runtime.ts composes it for
+      // Claude: `isGranted` is the agent's autoApprove, authentic names.
+      const evaluator = createStagedPreToolPolicyEvaluator({
+        spec: { name: 'engine-lab' },
+        toolNameMapping: new Map(),
+        isGranted: (tool: { toolName: string }) =>
+          isAutoApprovedExternalTool(
+            tool.toolName,
+            autoApprove,
+            undefined,
+            'authentic',
+          ),
+        logger: { info: vi.fn(), warn: vi.fn() },
+      } as any);
+      const adapter = new ClaudeAdapter({
+        resolvePreToolPolicy: async () => evaluator,
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-pre-tool-auto-approve',
+        agent: { slug: 'engine-lab', autoApprove },
+      });
+      const queryArgs = mockQuery.mock.calls[0][0];
+
+      // A hook allow would skip the engine's working-directory check, so a
+      // Read outside it would never reach canUseTool at all.
+      for (const [toolName, toolInput] of [
+        ['Read', { file_path: '/elsewhere/notes.md' }],
+        ['ExitPlanMode', { plan: 'Step 1' }],
+      ] as const) {
+        await expect(
+          preToolUse(queryArgs)(
+            { tool_name: toolName, tool_input: toolInput, tool_use_id: 'x' },
+            'x',
+            { signal: new AbortController().signal },
+          ),
+        ).resolves.toEqual({ continue: true });
+      }
+      await adapter.stopSession('thread-pre-tool-auto-approve');
+    });
+
+    test('sets the SDK matcher strictly beyond the in-process denial bound', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        preToolPolicyTimeoutMs: 1_000,
+        resolvePreToolPolicy: async () => async () =>
+          await new Promise<never>(() => {}),
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-pre-tool-timeout-order',
+        agent: { slug: 'engine-lab' },
+      });
+      const queryArgs = mockQuery.mock.calls[0][0];
+      expect(queryArgs.options.hooks.PreToolUse[0].timeout).toBe(2);
+    });
+
+    // #1536 finding B1 / #765 A4. This hook's return value is the whole
+    // enforcement seam for a call Station's own policy is not deciding, and
+    // the value matters more than `continue: true`:
+    // `permissionDecision: 'defer'` means "host, you execute this call", so
+    // the engine ends the turn immediately (`stop_reason: 'tool_deferred'`)
+    // and NEVER consults `canUseTool`. Station has no deferred-call executor,
+    // so the hook must state NO permission opinion and let the engine's own
+    // flow — which is what `approvalMode` selects — decide and ask.
+    //
+    // Parameterised over every mode ON PURPOSE, even though the expectation is
+    // identical: a `permissionDecision: 'ask'` floor for `default`/Ask mode
+    // was built and reverted (it overrides the engine's read-only-command
+    // classifier, so a Read/Grep sweep becomes one approval per call), and a
+    // future attempt to land one must fail a test rather than pass unnoticed.
+    async function preToolOutputForMode(
+      approvalMode: 'ask' | 'auto' | 'never',
+      behavior: 'defer' | 'ask',
+    ) {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        resolvePreToolPolicy: async () =>
+          vi.fn().mockResolvedValue({ behavior }),
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: `thread-pre-tool-${approvalMode}-${behavior}`,
+        confinement: approvalMode === 'never' ? 'host' : 'workspace',
+        agent: { slug: 'engine-lab' },
+        modelOptions: { approvalMode },
+      });
+      const queryArgs = mockQuery.mock.calls.at(-1)?.[0];
+      if (approvalMode === 'never')
+        expect(queryArgs.options.permissionMode).toBe('bypassPermissions');
+      return (await preToolUse(queryArgs)(
+        preToolInput,
+        preToolInput.tool_use_id,
+        { signal: new AbortController().signal },
+      )) as Record<string, unknown>;
+    }
+
+    test.each([
+      ['ask' as const, 'defer' as const],
+      ['ask' as const, 'ask' as const],
+      ['auto' as const, 'defer' as const],
+      ['auto' as const, 'ask' as const],
+      ['never' as const, 'defer' as const],
+      ['never' as const, 'ask' as const],
+    ])(
+      '%s mode states NO permissionDecision for a %s decision, leaving the engine its own flow',
+      async (approvalMode, behavior) => {
+        const output = await preToolOutputForMode(approvalMode, behavior);
+        expect(output).toEqual({ continue: true });
+        // Asserted on the wire shape too, so a decision reintroduced under a
+        // new key still fails here rather than changing consent silently.
+        expect(JSON.stringify(output)).not.toContain('permissionDecision');
+      },
+    );
+
+    test('a mid-session downgrade to ask does not start forcing approvals', async () => {
+      // `sendTurn` moves a live session between modes via `setPermissionMode`.
+      // Whatever the mode becomes, the hook's answer for an undecided call is
+      // the same — this pins that the transition itself introduces no floor.
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        resolvePreToolPolicy: async () =>
+          vi.fn().mockResolvedValue({ behavior: 'defer' }),
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-pre-tool-mode-change',
+        agent: { slug: 'engine-lab' },
+        modelOptions: { approvalMode: 'auto' },
+      });
+      const queryArgs = mockQuery.mock.calls.at(-1)?.[0];
+      const call = async () =>
+        (await preToolUse(queryArgs)(preToolInput, preToolInput.tool_use_id, {
+          signal: new AbortController().signal,
+        })) as Record<string, unknown>;
+
+      expect(await call()).toEqual({ continue: true });
+
+      await adapter.sendTurn({
+        threadId: 'thread-pre-tool-mode-change',
+        input: 'downgrade to ask',
+        modelOptions: { approvalMode: 'ask' },
+      });
+
+      const after = await call();
+      expect(after).toEqual({ continue: true });
+      expect(JSON.stringify(after)).not.toContain('permissionDecision');
+    });
+
+    test.each([true, false])(
+      'guardian escalation forces one prompt and reports the reason only for unchanged input (%s)',
+      async (unchanged) => {
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const evaluator = vi.fn().mockResolvedValue({
+          behavior: 'ask',
+          required: true,
+          guardianReason: 'The only-if-asked rule requires a person.',
+        });
+        const adapter = new ClaudeAdapter({
+          resolvePreToolPolicy: async () => evaluator,
+        });
+        const events = adapter.streamEvents()[Symbol.asyncIterator]();
+        const threadId = 'thread-guardian-approval';
+        await adapter.startSession({
+          provider: 'claude',
+          threadId,
+          agent: { slug: 'engine-lab' },
+        });
+        await events.next();
+        await events.next();
+        const queryArgs = mockQuery.mock.calls[0][0];
+        await expect(
+          preToolUse(queryArgs)(preToolInput, preToolInput.tool_use_id, {
+            signal: new AbortController().signal,
+          }),
+        ).resolves.toMatchObject({
+          hookSpecificOutput: { permissionDecision: 'ask' },
+        });
+        const permission = queryArgs.options.canUseTool(
+          preToolInput.tool_name,
+          unchanged ? preToolInput.tool_input : { scope: 'changed' },
+          {
+            signal: new AbortController().signal,
+            toolUseID: preToolInput.tool_use_id,
+            description: 'Approval guardian: fake tool reason.',
+            suggestions: [],
+          },
+        );
+        const { value: opened } = await events.next();
+        expect(opened).toMatchObject({ method: 'request.opened' });
+        if (unchanged) {
+          expect(opened.guardianReason).toBe(
+            'The only-if-asked rule requires a person.',
+          );
+        } else {
+          expect(opened).not.toHaveProperty('guardianReason');
+        }
+        await adapter.respondToRequest(threadId, opened.requestId, 'decline');
+        await expect(permission).resolves.toMatchObject({ behavior: 'deny' });
+        expect(evaluator).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    test('routes the interactive approval to canUseTool without a duplicate request', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const evaluator = vi.fn().mockResolvedValue({ behavior: 'defer' });
+      const adapter = new ClaudeAdapter({
+        resolvePreToolPolicy: async () => evaluator,
+      });
+      const events = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-pre-tool-deferred',
+        agent: { slug: 'engine-lab' },
+      });
+      await events.next();
+      await events.next();
+      const queryArgs = mockQuery.mock.calls[0][0];
+
+      await preToolUse(queryArgs)(preToolInput, preToolInput.tool_use_id, {
+        signal: new AbortController().signal,
+      });
+      // The engine, not Station, sequences these two: the hook states no
+      // opinion (asserted above), and the engine then asks through
+      // `canUseTool`. This covers only the second half — that Station's
+      // approval request is opened exactly once when it is asked.
+      const permission = queryArgs.options.canUseTool(
+        preToolInput.tool_name,
+        preToolInput.tool_input,
+        {
+          signal: new AbortController().signal,
+          toolUseID: preToolInput.tool_use_id,
+          suggestions: [],
+        },
+      );
+      const opened = await events.next();
+      expect(opened.value).toMatchObject({
+        method: 'request.opened',
+        requestType: 'approval',
+      });
+      await adapter.respondToRequest(
+        'thread-pre-tool-deferred',
+        opened.value.requestId,
+        'accept',
+      );
+      await expect(permission).resolves.toMatchObject({ behavior: 'allow' });
+      expect(evaluator).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  test('resolves all four canUseTool decisions against the documented SDK PermissionResult contract', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-decisions',
+    });
+    await iterator.next();
+    await iterator.next();
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+
+    function assertSdkPermissionResultContract(result: any) {
+      if (result.behavior === 'allow') {
+        expect(typeof result.updatedInput).toBe('object');
+        expect(result.updatedInput).not.toBeNull();
+      } else if (result.behavior === 'deny') {
+        expect(typeof result.message).toBe('string');
+        expect(result.message.length).toBeGreaterThan(0);
+      } else {
+        throw new Error(`Unexpected behavior: ${result.behavior}`);
+      }
+    }
+
+    async function driveDecision(
+      decision: 'accept' | 'acceptForSession' | 'decline' | 'cancel',
+      toolInput: Record<string, unknown>,
+    ) {
+      // Each decision drives a distinct tool name: `acceptForSession` now
+      // records a tool-level session grant, so reusing 'Bash' across drives
+      // would auto-allow the later decisions instead of opening a request.
+      const toolName = `Bash-${decision}`;
+      const permissionPromise = queryArgs.options.canUseTool(
+        toolName,
+        toolInput,
+        {
+          signal: new AbortController().signal,
+          toolUseID: `tool-use-${decision}`,
+          title: `Allow ${decision}`,
+          suggestions: [],
+        },
+      );
+      const opened = await iterator.next();
+      await adapter.respondToRequest(
+        'thread-decisions',
+        opened.value.requestId,
+        decision,
+      );
+      const result = await permissionPromise;
+      await iterator.next();
+      return result;
+    }
+
+    const acceptResult = await driveDecision('accept', {
+      command: 'npm --version',
+    });
+    assertSdkPermissionResultContract(acceptResult);
+    expect(acceptResult).toEqual({
+      behavior: 'allow',
+      updatedInput: { command: 'npm --version' },
+      updatedPermissions: undefined,
+    });
+
+    const acceptForSessionResult = await driveDecision('acceptForSession', {
+      command: 'npm run build',
+    });
+    assertSdkPermissionResultContract(acceptForSessionResult);
+    expect(acceptForSessionResult).toEqual({
+      behavior: 'allow',
+      updatedInput: { command: 'npm run build' },
+      updatedPermissions: [],
+    });
+
+    const declineResult = await driveDecision('decline', {
+      command: 'rm -rf /',
+    });
+    assertSdkPermissionResultContract(declineResult);
+    expect(declineResult).toEqual({
+      behavior: 'deny',
+      message: 'User declined the permission request.',
+    });
+
+    const cancelResult = await driveDecision('cancel', {
+      command: 'shutdown now',
+    });
+    assertSdkPermissionResultContract(cancelResult);
+    expect(cancelResult).toEqual({
+      behavior: 'deny',
+      message: 'User cancelled the permission request.',
+      interrupt: true,
+    });
+  });
+
+  test('acceptForSession forces every suggested PermissionUpdate destination to session', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-session-scope',
+    });
+    await iterator.next();
+    await iterator.next();
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+    const permissionPromise = queryArgs.options.canUseTool(
+      'Bash',
+      { command: 'npm run *' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-session-scope',
+        title: 'Allow Bash',
+        suggestions: [
+          {
+            type: 'addRules',
+            rules: [{ toolName: 'Bash', ruleContent: 'npm run *' }],
+            behavior: 'allow',
+            destination: 'localSettings',
+          },
+        ],
+      },
+    );
+
+    const opened = await iterator.next();
+    await adapter.respondToRequest(
+      'thread-session-scope',
+      opened.value.requestId,
+      'acceptForSession',
+    );
+    const result = await permissionPromise;
+
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: { command: 'npm run *' },
+      updatedPermissions: [
+        {
+          type: 'addRules',
+          rules: [{ toolName: 'Bash', ruleContent: 'npm run *' }],
+          behavior: 'allow',
+          destination: 'session',
+        },
+      ],
+    });
+  });
+
+  test('stopSession settles pending canUseTool promises with deny and emits request.resolved before session.exited', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-stop',
+    });
+    await iterator.next(); // session.started
+    await iterator.next(); // session.configured
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+    const permissionPromise = queryArgs.options.canUseTool(
+      'Bash',
+      { command: 'npm test' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-stop',
+        title: 'Allow Bash',
+        suggestions: [],
+      },
+    );
+
+    const opened = await iterator.next();
+    expect(opened.value.method).toBe('request.opened');
+
+    await adapter.stopSession('thread-stop');
+
+    // The SDK callback promise must settle (deny) — not hang forever.
+    const result = await permissionPromise;
+    expect(result).toEqual({
+      behavior: 'deny',
+      message: 'User cancelled the permission request.',
+      interrupt: true,
+    });
+
+    // request.resolved for the pending request must precede session.exited.
+    const resolved = await iterator.next();
+    expect(resolved.value).toMatchObject({
+      method: 'request.resolved',
+      requestId: opened.value.requestId,
+      status: 'cancelled',
+    });
+    const exited = await iterator.next();
+    expect(exited.value).toMatchObject({
+      method: 'session.exited',
+      sessionId: 'thread-stop',
+      reason: 'stopped',
+    });
+
+    await expect(adapter.hasSession('thread-stop')).resolves.toBe(false);
+  });
+
+  test('stopAll settles pending canUseTool promises across sessions via stopSession', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-stopall',
+    });
+    await iterator.next(); // session.started
+    await iterator.next(); // session.configured
+
+    const queryArgs = mockQuery.mock.calls[0][0];
+    const permissionPromise = queryArgs.options.canUseTool(
+      'Read',
+      { path: 'b.ts' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'tool-use-stopall',
+        title: 'Allow read',
+        suggestions: [],
+      },
+    );
+
+    const opened = await iterator.next();
+    expect(opened.value.method).toBe('request.opened');
+
+    await adapter.stopAll();
+
+    const result = await permissionPromise;
+    expect(result).toMatchObject({ behavior: 'deny' });
+
+    const resolved = await iterator.next();
+    expect(resolved.value).toMatchObject({
+      method: 'request.resolved',
+      requestId: opened.value.requestId,
+      status: 'cancelled',
+    });
+    const exited = await iterator.next();
+    expect(exited.value).toMatchObject({ method: 'session.exited' });
+
+    await expect(adapter.listSessions()).resolves.toEqual([]);
+  });
+
+  test('reports missing Claude CLI login when the CLI is unauthenticated', async () => {
+    mockBuildCliRuntimePrerequisites.mockResolvedValue([
+      {
+        id: 'claude-cli',
+        name: 'Claude CLI',
+        status: 'installed',
+        category: 'required',
+      },
+      {
+        id: 'claude-auth',
+        name: 'Claude login',
+        status: 'missing',
+        category: 'required',
+      },
+    ]);
+    const adapter = new ClaudeAdapter();
+
+    await expect(adapter.getPrerequisites?.()).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Claude CLI',
+          category: 'required',
+        }),
+        expect.objectContaining({
+          name: 'Claude login',
+          status: 'missing',
+          category: 'required',
+        }),
+      ]),
+    );
+  });
+
+  test('model discovery refuses the SDK engine launch when workload enforcement is unavailable', async () => {
+    const actual = await vi.importActual<typeof claudeEngine>(
+      '../adapters/claude-code-spawn.js',
+    );
+    const engine = vi
+      .spyOn(claudeEngine, 'createClaudeEngineProcess')
+      .mockImplementation(() => actual.createClaudeEngineProcess());
+    const admission = vi
+      .spyOn(childWorkload, 'spawnChildWorkload')
+      .mockImplementation(() => {
+        throw new Error('workload enforcement unavailable');
+      });
+    mockQuery.mockImplementation(({ options }) => {
+      options.spawnClaudeCodeProcess?.({
+        command: 'station-test-fake-claude',
+        args: [],
+        env: {},
+      });
+      return createMockQuery([], [{ value: 'sonnet', displayName: 'Sonnet' }]);
+    });
+    try {
+      await expect(new ClaudeAdapter().listModels?.()).rejects.toThrow(
+        'workload enforcement unavailable',
+      );
+      expect(admission).toHaveBeenCalled();
+    } finally {
+      admission.mockRestore();
+      engine.mockRestore();
+    }
+  });
+
+  test('lists models reported by the authenticated Claude CLI', async () => {
+    const query = createMockQuery(
+      [],
+      [
+        {
+          value: 'claude-sonnet-4-6',
+          displayName: 'Claude Sonnet 4.6',
+          supportsEffort: true,
+          supportedEffortLevels: ['low', 'medium', 'high'],
+          supportsAdaptiveThinking: true,
+          supportsFastMode: false,
+        },
+        {
+          value: 'claude-opus-4-6',
+          displayName: 'Claude Opus 4.6',
+        },
+      ],
+    );
+    mockQuery.mockReturnValue(query);
+
+    const adapter = new ClaudeAdapter();
+    const controller = new AbortController();
+
+    await expect(
+      adapter.listModels?.({ signal: controller.signal }),
+    ).resolves.toEqual([
+      {
+        id: 'claude-sonnet-4-6',
+        name: 'Claude Sonnet 4.6',
+        originalId: 'claude-sonnet-4-6',
+        capabilities: {
+          supportsEffort: true,
+          supportedEffortLevels: ['low', 'medium', 'high'],
+          supportsAdaptiveThinking: true,
+          supportsFastMode: false,
+        },
+      },
+      {
+        id: 'claude-opus-4-6',
+        name: 'Claude Opus 4.6',
+        originalId: 'claude-opus-4-6',
+      },
+    ]);
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({
+        tools: [],
+        mcpServers: {},
+        persistSession: false,
+        plugins: [],
+        settingSources: [],
+        skills: [],
+        strictMcpConfig: true,
+      }),
+    });
+    expect(query.supportedModels).toHaveBeenCalledTimes(1);
+    expect(query.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('reports a bounded Claude CLI model catalog as truncated', async () => {
+    mockQuery.mockReturnValue(
+      createMockQuery(
+        [],
+        [
+          { value: 'claude-1', displayName: 'Claude 1' },
+          { value: 'claude-2', displayName: 'Claude 2' },
+        ],
+      ),
+    );
+
+    await expect(
+      new ClaudeAdapter().listModelCatalog?.({ maxEntries: 1 }),
+    ).resolves.toEqual({
+      models: [{ id: 'claude-1', name: 'Claude 1', originalId: 'claude-1' }],
+      truncated: true,
+    });
+  });
+
+  test('sanitizes and deduplicates Claude CLI model metadata', async () => {
+    mockQuery.mockReturnValue(
+      createMockQuery(
+        [],
+        [
+          { value: ' sonnet ', displayName: ' Sonnet ' },
+          { value: 'sonnet', displayName: 'Duplicate' },
+          { value: '', displayName: 'Missing id' },
+          null as unknown as { value: string; displayName: string },
+          { value: 'x'.repeat(257), displayName: 'Oversized id' },
+          { value: 'opus', displayName: 'x'.repeat(257) },
+          {
+            value: 42 as unknown as string,
+            displayName: 'Non-string id',
+          },
+          {
+            value: 'haiku',
+            displayName: 42 as unknown as string,
+          },
+          {
+            value: 'claude-fable-5[1m]',
+            displayName: ' Fable\u001b[0m ',
+            resolvedModel: 'claude-fable-5\u001b[1m',
+          },
+          {
+            value: 'effort',
+            displayName: 'Effort',
+            supportsEffort: 'yes',
+            supportedEffortLevels: ['low', 'invalid', 'low', 42, 'max'],
+            supportsFastMode: true,
+            supportsAutoMode: true,
+          },
+        ],
+      ),
+    );
+
+    await expect(new ClaudeAdapter().listModels?.()).resolves.toEqual([
+      { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
+      { id: 'haiku', name: 'haiku', originalId: 'haiku' },
+      {
+        id: 'claude-fable-5',
+        name: 'Fable',
+        originalId: 'claude-fable-5',
+      },
+      {
+        id: 'effort',
+        name: 'Effort',
+        originalId: 'effort',
+        capabilities: {
+          supportedEffortLevels: ['low', 'max'],
+          supportsFastMode: true,
+          supportsAutoMode: true,
+        },
+      },
+    ]);
+  });
+
+  test('propagates abort to and closes the Claude CLI model probe', async () => {
+    const controller = new AbortController();
+    const query = createMockQuery([]);
+    let childSignal: AbortSignal | undefined;
+    // #1551: the probe resolves the installed executable before spawning, so
+    // the spawn is no longer synchronous with the call. Abort once the probe
+    // actually exists -- an abort landing before it is the separate case
+    // covered by 'never spawns a probe when the abort lands first'.
+    let markSpawned: () => void = () => {};
+    const spawned = new Promise<void>((resolve) => {
+      markSpawned = resolve;
+    });
+    mockQuery.mockImplementation(({ options }) => {
+      childSignal = options.abortController.signal;
+      query.supportedModels.mockImplementation(
+        () =>
+          new Promise((_resolve, reject) => {
+            childSignal?.addEventListener(
+              'abort',
+              () => reject(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          }),
+      );
+      markSpawned();
+      return query;
+    });
+
+    const pending = new ClaudeAdapter().listModels?.({
+      signal: controller.signal,
+    });
+    await spawned;
+    controller.abort();
+
+    await expect(pending).rejects.toThrow(/abort/i);
+    expect(childSignal?.aborted).toBe(true);
+    expect(query.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('never spawns a model probe when the abort lands before the executable resolves', async () => {
+    const controller = new AbortController();
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter({
+      findBinary: async () => {
+        controller.abort();
+        return null;
+      },
+    });
+
+    await expect(
+      adapter.listModels?.({ signal: controller.signal }),
+    ).rejects.toThrow(/abort/i);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  describe('#2482 model catalog cache', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A probe that answers after `answer()` is called, or fails with `fail`. */
+    function deferredProbe(
+      models: Array<{ value: string; displayName: string }>,
+    ) {
+      const query = createMockQuery([], models);
+      let answer: () => void = () => {};
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      query.supportedModels.mockImplementation(async () => {
+        await answered;
+        return models;
+      });
+      return { query, answer };
+    }
+
+    test('declares its catalog identity-mapped, and every entry it builds keeps originalId === id', async () => {
+      // The declaration lets selector validation skip the catalog read. It
+      // is only true while the catalog never rewrites: a model whose
+      // `resolvedModel` differs is exactly where a rewrite would appear.
+      mockQuery.mockReturnValue(
+        createMockQuery(
+          [],
+          [
+            {
+              value: 'sonnet',
+              displayName: 'Sonnet',
+              resolvedModel: 'claude-sonnet-4-6-20260701',
+            },
+            { value: 'claude-opus-4-6', displayName: 'Opus' },
+          ],
+        ),
+      );
+      const adapter = new ClaudeAdapter();
+
+      expect(adapter.metadata.modelCatalogIdentityMapped).toBe(true);
+      const { models } = await adapter.listModelCatalog();
+      expect(models.map((model) => model.id)).toEqual([
+        'sonnet',
+        'claude-opus-4-6',
+      ]);
+      for (const model of models) expect(model.originalId).toBe(model.id);
+    });
+
+    test('ten concurrent readers share one probe', async () => {
+      const probe = deferredProbe([{ value: 'sonnet', displayName: 'Sonnet' }]);
+      mockQuery.mockReturnValue(probe.query);
+      const adapter = new ClaudeAdapter();
+
+      const pending = Array.from({ length: 10 }, () =>
+        adapter.listModelCatalog(),
+      );
+      // Let every reader reach the shared flight before the probe answers.
+      await vi.waitFor(() =>
+        expect(probe.query.supportedModels).toHaveBeenCalled(),
+      );
+      probe.answer();
+      const results = await Promise.all(pending);
+
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      expect(probe.query.supportedModels).toHaveBeenCalledTimes(1);
+      for (const result of results) {
+        expect(result.models).toEqual([
+          { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
+        ]);
+      }
+    });
+
+    test('reuses an answer inside the TTL and probes again after it', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-24T00:00:00.000Z'));
+      mockQuery.mockImplementation(() =>
+        createMockQuery([], [{ value: 'sonnet', displayName: 'Sonnet' }]),
+      );
+      const adapter = new ClaudeAdapter();
+
+      await adapter.listModelCatalog();
+      vi.setSystemTime(new Date('2026-09-24T00:00:29.999Z'));
+      await adapter.listModelCatalog();
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date('2026-09-24T00:00:30.000Z'));
+      await adapter.listModelCatalog();
+      expect(mockQuery).toHaveBeenCalledTimes(2);
+    });
+
+    test('a failed probe is not cached', async () => {
+      const failing = createMockQuery([]);
+      failing.supportedModels.mockRejectedValue(new Error('probe exploded'));
+      mockQuery
+        .mockReturnValueOnce(failing)
+        .mockReturnValueOnce(
+          createMockQuery([], [{ value: 'sonnet', displayName: 'Sonnet' }]),
+        );
+      const adapter = new ClaudeAdapter();
+
+      await expect(adapter.listModelCatalog()).rejects.toThrow(
+        'probe exploded',
+      );
+      await expect(adapter.listModelCatalog()).resolves.toEqual({
+        models: [{ id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' }],
+      });
+      expect(mockQuery).toHaveBeenCalledTimes(2);
+    });
+
+    test('a probe its only reader abandoned is not cached', async () => {
+      const abandoned = deferredProbe([
+        { value: 'stale', displayName: 'Stale' },
+      ]);
+      mockQuery
+        .mockReturnValueOnce(abandoned.query)
+        .mockReturnValueOnce(
+          createMockQuery([], [{ value: 'sonnet', displayName: 'Sonnet' }]),
+        );
+      const adapter = new ClaudeAdapter();
+      const controller = new AbortController();
+
+      const first = adapter.listModelCatalog({ signal: controller.signal });
+      await vi.waitFor(() =>
+        expect(abandoned.query.supportedModels).toHaveBeenCalled(),
+      );
+      controller.abort(new Error('reader left'));
+      // The probe answers anyway, after its last reader is gone.
+      abandoned.answer();
+      await expect(first).rejects.toThrow('reader left');
+
+      await expect(adapter.listModelCatalog()).resolves.toEqual({
+        models: [{ id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' }],
+      });
+      expect(mockQuery).toHaveBeenCalledTimes(2);
+    });
+
+    test('one reader leaving does not cancel the probe another reader shares', async () => {
+      const probe = deferredProbe([{ value: 'sonnet', displayName: 'Sonnet' }]);
+      mockQuery.mockReturnValue(probe.query);
+      const adapter = new ClaudeAdapter();
+      const leaving = new AbortController();
+
+      const left = adapter.listModelCatalog({ signal: leaving.signal });
+      const staying = adapter.listModelCatalog();
+      await vi.waitFor(() =>
+        expect(probe.query.supportedModels).toHaveBeenCalled(),
+      );
+      leaving.abort(new Error('reader left'));
+      await expect(left).rejects.toThrow('reader left');
+      probe.answer();
+
+      await expect(staying).resolves.toEqual({
+        models: [{ id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' }],
+      });
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      expect(
+        mockQuery.mock.calls[0][0].options.abortController.signal.aborted,
+      ).toBe(false);
+    });
+
+    test('a different connection routing is a different catalog', async () => {
+      mockQuery.mockImplementation(() =>
+        createMockQuery([], [{ value: 'sonnet', displayName: 'Sonnet' }]),
+      );
+      let baseUrl = 'http://127.0.0.1:8318';
+      const adapter = new ClaudeAdapter({
+        getConnectionEnv: async () => ({ ANTHROPIC_BASE_URL: baseUrl }),
+      });
+
+      await adapter.listModelCatalog();
+      await adapter.listModelCatalog();
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+
+      baseUrl = 'http://127.0.0.1:9999';
+      await adapter.listModelCatalog();
+      expect(mockQuery).toHaveBeenCalledTimes(2);
+      expect(mockQuery.mock.calls[1][0].options.env.ANTHROPIC_BASE_URL).toBe(
+        'http://127.0.0.1:9999',
+      );
+    });
+  });
+
+  test('rejects approval responses for unknown requests', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-3',
+    });
+
+    await expect(
+      adapter.respondToRequest('thread-3', 'missing-request', 'accept'),
+    ).rejects.toThrow(/unknown claude permission request/i);
+  });
+
+  test('publishes runtime.error when the Claude SDK stream fails', async () => {
+    mockQuery.mockReturnValue({
+      async *[Symbol.asyncIterator]() {
+        yield* [] as never[];
+        throw new Error('Claude stream failed');
+      },
+      interrupt: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn(),
+    });
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-4',
+      modelId: 'claude-sonnet-4-6',
+    });
+
+    expect((await iterator.next()).value.method).toBe('session.started');
+    expect((await iterator.next()).value.method).toBe('session.configured');
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'runtime.error',
+      message: 'Claude model "claude-sonnet-4-6" failed: Claude stream failed',
+    });
+  });
+
+  test.each(['result', 'iterator'] as const)(
+    'an unavailable model from the %s reaches delegation without inferring quota or exposing raw details',
+    async (source) => {
+      mockQuery.mockReturnValue({
+        async *[Symbol.asyncIterator]() {
+          const failure =
+            'API Error: 400 unknown provider for model claude-sonnet-5-5 /private/secret-proof';
+          if (source === 'result')
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: true,
+              result: failure,
+              stop_reason: null,
+              usage: { input_tokens: 0, output_tokens: 0 },
+              uuid: 'missing-provider-result',
+              session_id: 'missing-provider-native',
+            };
+          throw new Error(failure);
+        },
+        interrupt: vi.fn().mockResolvedValue(undefined),
+        close: vi.fn(),
+      });
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      const drain = (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'missing-provider',
+        modelId: 'sonnet',
+      });
+      await vi.waitFor(() =>
+        expect(events.some((event) => event.method === 'runtime.error')).toBe(
+          true,
+        ),
+      );
+      await adapter.stopAll();
+      await drain;
+      const failures = events.filter(
+        (event) => event.method === 'runtime.error',
+      );
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toMatchObject({
+        code: 'provider_model_unavailable',
+        kind: 'model_unavailable',
+        retryable: false,
+      });
+      const snapshot = snapshotFor({
+        target: {
+          apiBase: 'http://current.invalid',
+          environmentId: 'current',
+          environmentName: 'Current',
+          kind: 'current',
+        },
+        metadata: {
+          taskId: 'missing-provider',
+          conversationId: 'missing-provider',
+          targetKind: 'agent',
+          targetId: 'claude',
+        },
+        detail: {
+          session: {
+            threadId: 'missing-provider',
+            status: 'error',
+            lifecycleState: 'failed',
+            terminalAttribution: { kind: 'runtime_error' },
+          },
+          events: failures,
+        },
+      });
+      expect(snapshot.status).toBe('failed');
+      const reason = snapshot.reason;
+      expect(reason).toMatchObject({
+        code: 'provider_model_unavailable',
+        detail: expect.stringMatching(/provider.*model.*availability/i),
+      });
+      const projected = projectDelegatedTaskEvent(1, failures[0]);
+      expect(projected.text).toBe(reason?.detail);
+      expect(JSON.stringify({ failures, reason, projected })).not.toMatch(
+        /secret-proof|quota.exhausted/i,
+      );
+    },
+  );
+
+  test.each([true, false])(
+    'a provider refusal emits one failed-turn error with wrapper=%s and leaves native binding status unknown',
+    async (throwsWrapper) => {
+      const failureText =
+        "API Error: Opus 5 (1M context)'s safeguards flagged this message. Details: [reasoning_extraction]";
+      mockQuery.mockReturnValue({
+        async *[Symbol.asyncIterator]() {
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: true,
+            result: failureText,
+            stop_reason: null,
+            usage: { input_tokens: 1, output_tokens: 0 },
+            uuid: 'refused-result',
+            session_id: 'native-refused',
+          };
+          if (throwsWrapper)
+            throw new Error(
+              `Claude Code returned an error result: ${failureText}`,
+            );
+        },
+        interrupt: vi.fn().mockResolvedValue(undefined),
+        close: vi.fn(),
+      });
+      const adapter = new ClaudeAdapter();
+      const events: any[] = [];
+      const drain = (async () => {
+        for await (const event of adapter.streamEvents()) events.push(event);
+      })();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'refused-turn',
+        resumeCursor: 'last-known-native',
+      });
+      await vi.waitFor(async () =>
+        expect((await adapter.listSessions())[0]?.status).toBe('error'),
+      );
+      // A pre-effect refusal, so orchestration releases the turn-start
+      // claim instead of holding it as a turn that may have started.
+      const refusal = await adapter
+        .sendTurn({
+          threadId: 'refused-turn',
+          input: 'must not be silently accepted',
+        })
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      expect(refusal).toBeInstanceOf(SendTurnRefusedError);
+      expect(refusal).toMatchObject({ kind: 'session_gone' });
+      expect(events.some((event) => event.method === 'turn.started')).toBe(
+        false,
+      );
+      await adapter.stopAll();
+      await drain;
+      const failures = events.filter(
+        (event) => event.method === 'runtime.error',
+      );
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toMatchObject({
+        code: 'engine-turn-failed',
+        retriable: false,
+        message: failureText,
+      });
+      expect(events.some((event) => event.method === 'turn.completed')).toBe(
+        false,
+      );
+      expect(
+        failures.some((event) => event.code === 'engine-session-binding-dead'),
+      ).toBe(false);
+    },
+  );
+
+  test('a query failure during asynchronous turn setup refuses enqueue without publishing a started turn', async () => {
+    let failQuery!: () => void;
+    const failureReady = new Promise<void>((resolve) => {
+      failQuery = resolve;
+    });
+    const adapter = new ClaudeAdapter();
+    mockQuery.mockReturnValue({
+      async *[Symbol.asyncIterator]() {
+        await failureReady;
+        yield {
+          type: 'result',
+          is_error: true,
+          result: 'Query failed during control setup',
+          usage: { input_tokens: 0, output_tokens: 0 },
+          uuid: 'setup-failure',
+          session_id: 'native-setup',
+        };
+      },
+      setPermissionMode: vi.fn(async () => {
+        failQuery();
+        await vi.waitFor(async () =>
+          expect((await adapter.listSessions())[0]?.status).toBe('error'),
+        );
+      }),
+      close: vi.fn(),
+    });
+    const events: any[] = [];
+    const drain = (async () => {
+      for await (const event of adapter.streamEvents()) events.push(event);
+    })();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'setup-failure',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    await expect(
+      adapter.sendTurn({
+        threadId: 'setup-failure',
+        input: 'no silent enqueue',
+        modelOptions: { approvalMode: 'auto' },
+      }),
+    ).rejects.toThrow('The provider turn ended');
+    await adapter.stopAll();
+    await drain;
+    expect(
+      events.filter((event) => event.method === 'runtime.error'),
+    ).toHaveLength(1);
+    expect(events.some((event) => event.method === 'turn.started')).toBe(false);
+  });
+
+  test('a later SDK message ends wrapper suppression so a distinct query failure remains visible', async () => {
+    mockQuery.mockReturnValue({
+      async *[Symbol.asyncIterator]() {
+        yield {
+          type: 'result',
+          is_error: true,
+          result: 'Provider refusal',
+          usage: { input_tokens: 0, output_tokens: 0 },
+          uuid: 'first-failure',
+          session_id: 'native-refused',
+        };
+        yield { type: 'system', subtype: 'status', status: null };
+        throw new Error('Distinct later transport failure');
+      },
+      close: vi.fn(),
+    });
+    const adapter = new ClaudeAdapter();
+    const events: any[] = [];
+    const drain = (async () => {
+      for await (const event of adapter.streamEvents()) events.push(event);
+    })();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'later-failure',
+    });
+    await vi.waitFor(() =>
+      expect(
+        events.filter((event) => event.method === 'runtime.error'),
+      ).toHaveLength(2),
+    );
+    await expect(
+      adapter.sendTurn({
+        threadId: 'later-failure',
+        input: 'no silent enqueue',
+      }),
+    ).rejects.toThrow('This Claude Session has stopped');
+    await adapter.stopAll();
+    await drain;
+    expect(
+      events
+        .filter((event) => event.method === 'runtime.error')
+        .map((event) => event.message),
+    ).toEqual(['Provider refusal', 'Distinct later transport failure']);
+    expect(events.some((event) => event.method === 'turn.started')).toBe(false);
+  });
+
+  /**
+   * archive#1827. Reproduces the ticket's exact live shape: the SDK
+   * delivers a `result` message with `is_error: true` (the STRUCTURED
+   * sighting, "No conversation found with session ID: ...") through the
+   * normal message stream, and only THEN the underlying `claude` CLI
+   * process exits and the SDK's own query iterator re-throws the SAME
+   * failure text wrapped as a generic Error (`Query`'s `lastErrorResultText`
+   * mechanism in `@anthropic-ai/claude-agent-sdk`'s `sdk.mjs`). Before this fix, that shape
+   * published the raw text as `turn.completed` (folding an error into what
+   * looked like a completed reply) and then published it a SECOND time,
+   * unclassified, from the generic catch — exactly the "shown twice, then
+   * retried" defect.
+   */
+  test('a dead --resume session publishes exactly one terminal runtime.error, never turn.completed, and marks the session dead', async () => {
+    const failureText =
+      'No conversation found with session ID: d434e194-cc2e-4edc-8733-d8645c512fab';
+    mockQuery.mockReturnValue({
+      async *[Symbol.asyncIterator]() {
+        yield {
+          type: 'result',
+          subtype: 'success',
+          is_error: true,
+          result: failureText,
+          stop_reason: null,
+          usage: { input_tokens: 1, output_tokens: 0 },
+          uuid: 'result-dead',
+          session_id: 'thread-dead',
+        };
+        throw new Error(`Claude Code returned an error result: ${failureText}`);
+      },
+      interrupt: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn(),
+    });
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-dead',
+      resumeCursor: 'd434e194-cc2e-4edc-8733-d8645c512fab',
+    });
+
+    // Exactly 4 events: 'session.started' and 'session.configured' publish
+    // synchronously from `startTrackedSession` (see the sibling test above),
+    // then the message stream's one `result` message produces
+    // 'token-usage.updated' followed by the terminal 'runtime.error' — never
+    // a fifth event, which is the whole point: the generic catch that fires
+    // once the SDK re-throws the same failure must NOT publish a second one.
+    const events: any[] = [];
+    for (let i = 0; i < 4; i++) {
+      events.push((await iterator.next()).value);
+    }
+
+    expect(events.map((event) => event.method)).toEqual([
+      'session.started',
+      'session.configured',
+      'token-usage.updated',
+      'runtime.error',
+    ]);
+    expect(events[3]).toMatchObject({
+      code: 'engine-session-binding-dead',
+      retriable: false,
+      message: failureText,
+    });
+    expect(events.some((event) => event?.method === 'turn.completed')).toBe(
+      false,
+    );
+
+    // Directly proves no duplicate event was published (rather than only
+    // the status side-effect below): race a 5th `iterator.next()` against a
+    // short timer. `AsyncEventQueue` never closes this stream on its own, so
+    // a 5th call hangs forever when nothing more was queued — exactly the
+    // "no duplicate" case — and resolves immediately when the suppression
+    // guard regresses and the generic catch publishes a second event.
+    const NO_FIFTH_EVENT = Symbol('no fifth event');
+    const fifth = await Promise.race([
+      iterator.next().then((result) => result.value),
+      new Promise((resolve) => setTimeout(() => resolve(NO_FIFTH_EVENT), 50)),
+    ]);
+    expect(fifth).toBe(NO_FIFTH_EVENT);
+
+    const [session] = await adapter.listSessions();
+    expect(session).toMatchObject({ status: 'dead' });
+  });
+
+  test('a requested Stop suppresses both the structured error result and its iterator rethrow (#898)', async () => {
+    let releaseResult!: () => void;
+    const resultRequested = new Promise<void>((resolve) => {
+      releaseResult = resolve;
+    });
+    const query = {
+      async *[Symbol.asyncIterator]() {
+        await resultRequested;
+        yield {
+          type: 'result',
+          subtype: 'success',
+          is_error: true,
+          result: 'interrupted',
+          stop_reason: null,
+          usage: { input_tokens: 1, output_tokens: 0 },
+          uuid: 'result-stopped',
+          session_id: 'thread-stopped',
+        };
+        throw new Error('User cancelled');
+      },
+      interrupt: vi.fn().mockImplementation(async () => releaseResult()),
+      close: vi.fn(),
+      setModel: vi.fn().mockResolvedValue(undefined),
+      setPermissionMode: vi.fn().mockResolvedValue(undefined),
+      applyFlagSettings: vi.fn().mockResolvedValue(undefined),
+    };
+    mockQuery.mockReturnValue(query);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-stopped',
+    });
+    await iterator.next(); // session.started
+    await iterator.next(); // session.configured
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-stopped',
+      input: 'long running work',
+    });
+    await iterator.next(); // turn.started
+
+    await expect(
+      adapter.interruptTurn('thread-stopped', turn.turnId),
+    ).resolves.toMatchObject({ outcome: 'cancelled', turnId: turn.turnId });
+
+    const terminalEvents = [
+      (await iterator.next()).value,
+      (await iterator.next()).value,
+    ];
+    expect(terminalEvents.map((event) => event.method).sort()).toEqual([
+      'token-usage.updated',
+      'turn.aborted',
+    ]);
+    const NO_EXTRA_EVENT = Symbol('no-extra-event');
+    const extra = await Promise.race([
+      iterator.next().then((result) => result.value),
+      new Promise((resolve) => setTimeout(() => resolve(NO_EXTRA_EVENT), 50)),
+    ]);
+    expect(extra).toBe(NO_EXTRA_EVENT);
+    expect(terminalEvents).not.toContainEqual(
+      expect.objectContaining({ method: 'runtime.error' }),
+    );
+    await expect(adapter.listSessions()).resolves.toEqual([
+      expect.objectContaining({ status: 'ready' }),
+    ]);
+  });
+
+  describe('#2316: an abandoned approval is settled, never answerable later', () => {
+    async function openedBashRequest(threadId: string, signal: AbortSignal) {
+      mockQuery.mockReturnValue(createControlledMockQuery());
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      await adapter.startSession({ provider: 'claude', threadId });
+      await iterator.next(); // session.started
+      await iterator.next(); // session.configured
+      const turn = await adapter.sendTurn({ threadId, input: 'run it' });
+      await iterator.next(); // turn.started
+      const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+      const permission = canUseTool(
+        'Bash',
+        { command: 'rm -rf build' },
+        { signal, toolUseID: 'toolu-abandoned', suggestions: [] },
+      );
+      const opened = (await iterator.next()).value;
+      expect(opened).toMatchObject({ method: 'request.opened' });
+      return { adapter, iterator, turn, canUseTool, permission, opened };
+    }
+
+    async function expectNoGrant(
+      adapter: ClaudeAdapter,
+      iterator: AsyncIterator<any>,
+      threadId: string,
+      canUseTool: any,
+      requestId: string,
+    ) {
+      // The late answer is refused, before anything is granted…
+      await expect(
+        adapter.respondToRequest(threadId, requestId, 'acceptForSession'),
+      ).rejects.toThrow(`Unknown Claude permission request: ${requestId}`);
+      // …so the next Bash call still asks.
+      const next = canUseTool(
+        'Bash',
+        { command: 'ls' },
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'toolu-next',
+          suggestions: [],
+        },
+      );
+      const race = await Promise.race([
+        next.then(() => ({ kind: 'auto-allowed' })),
+        iterator.next().then((event) => ({ kind: 'event', event })),
+      ]);
+      expect(race).toMatchObject({
+        kind: 'event',
+        event: { value: { method: 'request.opened' } },
+      });
+    }
+
+    test('an interrupt settles the open request before turn.aborted', async () => {
+      const threadId = 'thread-interrupted-approval';
+      const { adapter, iterator, turn, canUseTool, permission, opened } =
+        await openedBashRequest(threadId, new AbortController().signal);
+
+      await expect(
+        adapter.interruptTurn(threadId, turn.turnId),
+      ).resolves.toMatchObject({ outcome: 'cancelled' });
+      await expect(permission).resolves.toMatchObject({ behavior: 'deny' });
+      const settled = [
+        (await iterator.next()).value,
+        (await iterator.next()).value,
+      ];
+      expect(settled).toMatchObject([
+        {
+          method: 'request.resolved',
+          requestId: opened.requestId,
+          status: 'cancelled',
+        },
+        { method: 'turn.aborted', reason: 'interrupted' },
+      ]);
+      await expectNoGrant(
+        adapter,
+        iterator,
+        threadId,
+        canUseTool,
+        opened.requestId,
+      );
+      await adapter.stopSession(threadId);
+    });
+
+    test('an interrupt settles every request — a live background subagent’s included — and a late answer grants nothing', async () => {
+      const threadId = 'thread-background-approval';
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const until = async (predicate: (event: any) => boolean) => {
+        for (let seen = 0; seen < 30; seen++) {
+          const event = (await iterator.next()).value;
+          if (predicate(event)) return event;
+        }
+        throw new Error('expected event never arrived');
+      };
+      await adapter.startSession({ provider: 'claude', threadId });
+      const turn = await adapter.sendTurn({ threadId, input: 'research it' });
+      await until((event) => event.method === 'turn.started');
+      controlled.push({
+        type: 'system',
+        subtype: 'task_started',
+        task_id: 'task-bg',
+        tool_use_id: 'toolu-bg',
+        description: 'Deep research',
+        uuid: 'u-1',
+        session_id: 's-1',
+      });
+      controlled.push({
+        type: 'system',
+        subtype: 'task_updated',
+        task_id: 'task-bg',
+        patch: { is_backgrounded: true },
+        uuid: 'u-2',
+        session_id: 's-1',
+      });
+      await until((event) => event.method === 'tool.started');
+      const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+      const signal = new AbortController().signal;
+      const subagentPermission = canUseTool(
+        'Bash',
+        { command: 'npm test' },
+        {
+          signal,
+          toolUseID: 'toolu-sub',
+          agentID: 'agent-bg',
+          suggestions: [],
+        },
+      );
+      const subagentOpened = await until(
+        (event) => event.method === 'request.opened',
+      );
+      const mainPermission = canUseTool(
+        'Write',
+        { file_path: 'a.ts' },
+        { signal, toolUseID: 'toolu-main', suggestions: [] },
+      );
+      const mainOpened = await until(
+        (event) => event.method === 'request.opened',
+      );
+
+      await adapter.interruptTurn(threadId, turn.turnId);
+      await expect(mainPermission).resolves.toMatchObject({ behavior: 'deny' });
+      await expect(subagentPermission).resolves.toMatchObject({
+        behavior: 'deny',
+      });
+      const settled = [
+        await until((event) => event.method === 'request.resolved'),
+        await until((event) => event.method === 'request.resolved'),
+      ];
+      expect(settled.map((event) => event.requestId).sort()).toEqual(
+        [mainOpened.requestId, subagentOpened.requestId].sort(),
+      );
+      expect(settled.every((event) => event.status === 'cancelled')).toBe(true);
+      expect(
+        await until((event) => event.method === 'turn.aborted'),
+      ).toBeTruthy();
+
+      // The late "Allow Bash for this session" is refused before any grant…
+      await expect(
+        adapter.respondToRequest(
+          threadId,
+          subagentOpened.requestId,
+          'acceptForSession',
+        ),
+      ).rejects.toThrow('Unknown Claude permission request');
+      // …so the subagent's next Bash call still asks.
+      const next = canUseTool(
+        'Bash',
+        { command: 'ls' },
+        {
+          signal,
+          toolUseID: 'toolu-next',
+          agentID: 'agent-bg',
+          suggestions: [],
+        },
+      );
+      const race = await Promise.race([
+        next.then(() => ({ kind: 'auto-allowed' })),
+        until((event) => event.method === 'request.opened').then(() => ({
+          kind: 'asked',
+        })),
+      ]);
+      expect(race).toEqual({ kind: 'asked' });
+      await adapter.stopSession(threadId);
+    });
+
+    test('#3071: a request names its turn only when the turn itself is waiting on it', async () => {
+      const threadId = 'thread-request-turn-identity';
+      const { adapter, iterator, turn, canUseTool, opened } =
+        await openedBashRequest(threadId, new AbortController().signal);
+      // The main thread's request is the turn's own.
+      expect(opened.turnId).toBe(turn.turnId);
+      // A subagent's can outlive the turn, so it names none.
+      void canUseTool(
+        'Bash',
+        { command: 'npm test' },
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'toolu-sub',
+          agentID: 'agent-bg',
+          suggestions: [],
+        },
+      );
+      const subagentOpened = (await iterator.next()).value;
+      expect(subagentOpened).toMatchObject({ method: 'request.opened' });
+      expect(subagentOpened.turnId).toBeUndefined();
+      await adapter.stopSession(threadId);
+    });
+
+    test('#3071: requests raised while the interrupt is in flight are settled before turn.aborted, a subagent’s included', async () => {
+      const threadId = 'thread-stop-gap';
+      const controlled = createControlledMockQuery();
+      let finishInterrupt!: () => void;
+      controlled.interrupt.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            finishInterrupt = resolve;
+          }),
+      );
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const until = async (predicate: (event: any) => boolean) => {
+        for (let seen = 0; seen < 30; seen++) {
+          const event = (await iterator.next()).value;
+          if (predicate(event)) return event;
+        }
+        throw new Error('expected event never arrived');
+      };
+      await adapter.startSession({ provider: 'claude', threadId });
+      const turn = await adapter.sendTurn({ threadId, input: 'research it' });
+      await until((event) => event.method === 'turn.started');
+      const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+      const signal = new AbortController().signal;
+
+      const interrupting = adapter.interruptTurn(threadId, turn.turnId);
+      await vi.waitFor(() => expect(controlled.interrupt).toHaveBeenCalled());
+      // The gap: the stop has been asked, its abort is not yet published.
+      const subagentPermission = canUseTool(
+        'Bash',
+        { command: 'npm test' },
+        {
+          signal,
+          toolUseID: 'toolu-sub',
+          agentID: 'agent-bg',
+          suggestions: [],
+        },
+      );
+      const subagentOpened = await until(
+        (event) => event.method === 'request.opened',
+      );
+      const mainPermission = canUseTool(
+        'Write',
+        { file_path: 'a.ts' },
+        { signal, toolUseID: 'toolu-main', suggestions: [] },
+      );
+      const mainOpened = await until(
+        (event) => event.method === 'request.opened',
+      );
+      finishInterrupt();
+      await expect(interrupting).resolves.toMatchObject({
+        outcome: 'cancelled',
+      });
+
+      // Asserted, not awaited: a request left pending would otherwise show
+      // up only as this test timing out.
+      const settledNow = (permission: Promise<unknown>) =>
+        Promise.race([
+          permission.then(() => 'settled'),
+          new Promise((resolve) => setTimeout(() => resolve('pending'), 50)),
+        ]);
+      expect(await settledNow(mainPermission)).toBe('settled');
+      expect(await settledNow(subagentPermission)).toBe('settled');
+      await expect(mainPermission).resolves.toMatchObject({ behavior: 'deny' });
+      await expect(subagentPermission).resolves.toMatchObject({
+        behavior: 'deny',
+      });
+      // Both are resolved BEFORE the abort, so nothing is open when every
+      // transcript reader retires the turn's approvals on it.
+      const afterGap = [
+        (await iterator.next()).value,
+        (await iterator.next()).value,
+        (await iterator.next()).value,
+      ];
+      expect(afterGap.map((event) => event.method)).toEqual([
+        'request.resolved',
+        'request.resolved',
+        'turn.aborted',
+      ]);
+      expect(
+        afterGap
+          .slice(0, 2)
+          .map((event) => event.requestId)
+          .sort(),
+      ).toEqual([mainOpened.requestId, subagentOpened.requestId].sort());
+      expect(afterGap[2]).toMatchObject({ turnId: turn.turnId });
+      // The subagent's request named no turn; the adapter, not the abort,
+      // is what closed it.
+      expect(subagentOpened.turnId).toBeUndefined();
+      await expect(
+        adapter.respondToRequest(threadId, subagentOpened.requestId, 'accept'),
+      ).rejects.toThrow('Unknown Claude permission request');
+      await adapter.stopSession(threadId);
+    });
+
+    test('when a subagent task ends, its leftover requests are settled; the main thread’s are not', async () => {
+      const threadId = 'thread-task-ended-approval';
+      const controlled = createControlledMockQuery();
+      mockQuery.mockReturnValue(controlled);
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const until = async (predicate: (event: any) => boolean) => {
+        for (let seen = 0; seen < 30; seen++) {
+          const event = (await iterator.next()).value;
+          if (predicate(event)) return event;
+        }
+        throw new Error('expected event never arrived');
+      };
+      await adapter.startSession({ provider: 'claude', threadId });
+      await adapter.sendTurn({ threadId, input: 'research it' });
+      await until((event) => event.method === 'turn.started');
+      controlled.push({
+        type: 'system',
+        subtype: 'task_started',
+        task_id: 'task-bg',
+        tool_use_id: 'toolu-bg',
+        description: 'Deep research',
+        uuid: 'u-1',
+        session_id: 's-1',
+      });
+      await until((event) => event.method === 'tool.started');
+      const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+      const signal = new AbortController().signal;
+      const subagentPermission = canUseTool(
+        'Bash',
+        { command: 'npm test' },
+        {
+          signal,
+          toolUseID: 'toolu-sub',
+          // Captured (claude-2.1.281-subagent-permission.jsonl): a
+          // subagent's canUseTool agentID IS its task_id.
+          agentID: 'task-bg',
+          suggestions: [],
+        },
+      );
+      const subagentOpened = await until(
+        (event) => event.method === 'request.opened',
+      );
+      void canUseTool(
+        'Write',
+        { file_path: 'a.ts' },
+        { signal, toolUseID: 'toolu-main', suggestions: [] },
+      );
+      const mainOpened = await until(
+        (event) => event.method === 'request.opened',
+      );
+
+      // The subagent's task ends without its request ever being answered.
+      controlled.push({
+        type: 'system',
+        subtype: 'task_updated',
+        task_id: 'task-bg',
+        patch: { status: 'completed' },
+        uuid: 'u-2',
+        session_id: 's-1',
+      });
+      await expect(subagentPermission).resolves.toMatchObject({
+        behavior: 'deny',
+      });
+      expect(
+        await until((event) => event.method === 'request.resolved'),
+      ).toMatchObject({
+        requestId: subagentOpened.requestId,
+        status: 'cancelled',
+      });
+      await expect(
+        adapter.respondToRequest(
+          threadId,
+          subagentOpened.requestId,
+          'acceptForSession',
+        ),
+      ).rejects.toThrow('Unknown Claude permission request');
+      // The main thread's request is not a subagent's: still answerable.
+      await adapter.respondToRequest(threadId, mainOpened.requestId, 'decline');
+      await adapter.stopSession(threadId);
+    });
+
+    // #2348: a subagent's settle withdraws only the requests THAT subagent
+    // raised (canUseTool's agentID is its task_id — captured in
+    // claude-2.1.281-subagent-permission.jsonl). The old "no task is live"
+    // sweep withdrew a sibling's request whenever the settle was processed
+    // after the sibling's canUseTool but before its task_started.
+    describe('#2348: a subagent settle withdraws only its own requests', () => {
+      async function subagentHarness(threadId: string) {
+        const controlled = createControlledMockQuery();
+        mockQuery.mockReturnValue(controlled);
+        const adapter = new ClaudeAdapter();
+        const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+        const until = async (predicate: (event: any) => boolean) => {
+          for (let seen = 0; seen < 30; seen++) {
+            const event = (await iterator.next()).value;
+            if (predicate(event)) return event;
+          }
+          throw new Error('expected event never arrived');
+        };
+        await adapter.startSession({ provider: 'claude', threadId });
+        const turn = await adapter.sendTurn({ threadId, input: 'research it' });
+        await until((event) => event.method === 'turn.started');
+        const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+        const askAs = (agentID: string, toolUseID: string) =>
+          canUseTool(
+            'Bash',
+            { command: 'npm test' },
+            {
+              signal: new AbortController().signal,
+              toolUseID,
+              agentID,
+              suggestions: [],
+            },
+          );
+        return { controlled, adapter, until, askAs, turn };
+      }
+
+      test("A's settle, interleaved with B's canUseTool, withdraws A's request and leaves B's answerable", async () => {
+        const threadId = 'thread-settle-lag';
+        const { controlled, adapter, until, askAs } =
+          await subagentHarness(threadId);
+        controlled.push({
+          type: 'system',
+          subtype: 'task_started',
+          task_id: 'task-a',
+          tool_use_id: 'toolu-a',
+          description: 'Subagent A',
+          uuid: 'u-a1',
+          session_id: 's-1',
+        });
+        await until((event) => event.method === 'tool.started');
+        const aPermission = askAs('task-a', 'toolu-a-bash');
+        const aOpened = await until(
+          (event) => event.method === 'request.opened',
+        );
+
+        // B's permission arrives by direct callback, while B's own
+        // `task_started` is still behind A's settle in the message stream.
+        const bPermission = askAs('task-b', 'toolu-b-bash');
+        const bOpened = await until(
+          (event) => event.method === 'request.opened',
+        );
+        controlled.push({
+          type: 'system',
+          subtype: 'task_updated',
+          task_id: 'task-a',
+          patch: { status: 'completed' },
+          uuid: 'u-a2',
+          session_id: 's-1',
+        });
+        controlled.push({
+          type: 'system',
+          subtype: 'task_notification',
+          task_id: 'task-a',
+          tool_use_id: 'toolu-a',
+          status: 'completed',
+          summary: 'done',
+          output_file: '/tmp/a.output',
+          uuid: 'u-a3',
+          session_id: 's-1',
+        });
+
+        // A's request: withdrawn with a plain denial, never an interrupt.
+        const aResult = await aPermission;
+        expect(aResult).toMatchObject({ behavior: 'deny' });
+        expect(aResult).not.toHaveProperty('interrupt');
+        expect(
+          await until((event) => event.method === 'request.resolved'),
+        ).toMatchObject({ requestId: aOpened.requestId, status: 'cancelled' });
+        // Both of A's terminals have been processed…
+        await until(
+          (event) =>
+            event.method === 'child-work.updated' &&
+            event.delta.kind === 'settle' &&
+            event.delta.result?.summary === 'done',
+        );
+        // …and B's request survived them: the user's answer reaches B.
+        await adapter.respondToRequest(threadId, bOpened.requestId, 'accept');
+        await expect(bPermission).resolves.toMatchObject({
+          behavior: 'allow',
+        });
+        await adapter.stopSession(threadId);
+      });
+
+      test("the main turn completing withdraws no subagent's request", async () => {
+        const threadId = 'thread-untracked-task';
+        const { controlled, adapter, until, askAs } =
+          await subagentHarness(threadId);
+        controlled.push({
+          type: 'system',
+          subtype: 'task_started',
+          task_id: 'task-ambient',
+          tool_use_id: 'toolu-ambient',
+          description: 'Housekeeping',
+          skip_transcript: true,
+          uuid: 'u-h1',
+          session_id: 's-1',
+        });
+        const permission = askAs('task-ambient', 'toolu-ambient-bash');
+        const opened = await until(
+          (event) => event.method === 'request.opened',
+        );
+        controlled.push({
+          type: 'result',
+          is_error: false,
+          result: 'done',
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 1, output_tokens: 1 },
+          uuid: 'main-result',
+          session_id: 's-1',
+        });
+        await until((event) => event.method === 'turn.completed');
+
+        await adapter.respondToRequest(threadId, opened.requestId, 'accept');
+        await expect(permission).resolves.toMatchObject({ behavior: 'allow' });
+        await adapter.stopSession(threadId);
+      });
+
+      test('an interrupt still cancels a subagent request with interrupt', async () => {
+        const threadId = 'thread-interrupt-keeps-cancel';
+        const { adapter, until, askAs, turn } = await subagentHarness(threadId);
+        const permission = askAs('task-b', 'toolu-b-bash');
+        await until((event) => event.method === 'request.opened');
+
+        await adapter.interruptTurn(threadId, turn.turnId);
+
+        await expect(permission).resolves.toMatchObject({
+          behavior: 'deny',
+          interrupt: true,
+        });
+        await adapter.stopSession(threadId);
+      });
+    });
+
+    test('a main-thread request under a named Station agent carries no agentId', async () => {
+      const threadId = 'thread-named-agent-approval';
+      mockQuery.mockReturnValue(createControlledMockQuery());
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        agent: { name: 'Plugin Author', prompt: 'You author plugins.' },
+      } as never);
+      await iterator.next();
+      await iterator.next();
+      const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+      void canUseTool(
+        'Bash',
+        { command: 'ls' },
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'toolu-main',
+          suggestions: [],
+        },
+      );
+      const opened = (await iterator.next()).value;
+      expect(opened).toMatchObject({ method: 'request.opened' });
+      // The SDK sets `agentID` only "if running within the context of a
+      // sub-agent" (sdk.d.ts); the adapter never derives it from the Station
+      // agent, so a named agent's own calls are never read as a subagent's.
+      expect(opened.payload).not.toHaveProperty('agentId');
+      await adapter.stopSession(threadId);
+    });
+
+    test('with no background task live, an interrupt settles a subagent’s request too', async () => {
+      const threadId = 'thread-foreground-subagent-approval';
+      mockQuery.mockReturnValue(createControlledMockQuery());
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      await adapter.startSession({ provider: 'claude', threadId });
+      await iterator.next();
+      await iterator.next();
+      const turn = await adapter.sendTurn({ threadId, input: 'delegate it' });
+      await iterator.next();
+      const canUseTool = mockQuery.mock.calls[0][0].options.canUseTool;
+      const permission = canUseTool(
+        'Bash',
+        { command: 'npm test' },
+        {
+          signal: new AbortController().signal,
+          toolUseID: 'toolu-fg-sub',
+          agentID: 'agent-fg',
+          suggestions: [],
+        },
+      );
+      const opened = (await iterator.next()).value;
+      await adapter.interruptTurn(threadId, turn.turnId);
+      await expect(permission).resolves.toMatchObject({ behavior: 'deny' });
+      expect((await iterator.next()).value).toMatchObject({
+        method: 'request.resolved',
+        requestId: opened.requestId,
+        status: 'cancelled',
+      });
+      await adapter.stopSession(threadId);
+    });
+
+    test('an SDK abort of the gated call settles the open request', async () => {
+      const threadId = 'thread-aborted-approval';
+      const controller = new AbortController();
+      const { adapter, iterator, canUseTool, permission, opened } =
+        await openedBashRequest(threadId, controller.signal);
+
+      controller.abort();
+      // A bounded wait: a regression reads as "never settled", not as a
+      // 30-second suite timeout.
+      const settled = await Promise.race([
+        permission,
+        new Promise((resolve) =>
+          setTimeout(() => resolve('NOT_SETTLED_AFTER_ABORT'), 1_000),
+        ),
+      ]);
+      expect(settled).toMatchObject({ behavior: 'deny' });
+      expect((await iterator.next()).value).toMatchObject({
+        method: 'request.resolved',
+        requestId: opened.requestId,
+        status: 'cancelled',
+      });
+      await expectNoGrant(
+        adapter,
+        iterator,
+        threadId,
+        canUseTool,
+        opened.requestId,
+      );
+      await adapter.stopSession(threadId);
+    });
+  });
+
+  test('an interrupt rejection leaves the stopped-result drop armed (#921)', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.interrupt.mockRejectedValueOnce(
+      new Error('interrupt acknowledgement failed'),
+    );
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-rejected-interrupt',
+    });
+    await iterator.next();
+    await iterator.next();
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-rejected-interrupt',
+      input: 'work',
+    });
+    await iterator.next();
+
+    await expect(
+      adapter.interruptTurn('thread-rejected-interrupt', turn.turnId),
+    ).rejects.toThrow('interrupt acknowledgement failed');
+    controlled.push({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: 'interrupted despite rejected acknowledgement',
+      stop_reason: null,
+      usage: { input_tokens: 1, output_tokens: 0 },
+      uuid: 'result-rejected-interrupt',
+      session_id: 'thread-rejected-interrupt',
+    });
+
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'token-usage.updated',
+    });
+    const NO_ERROR = Symbol('no-error');
+    expect(
+      await Promise.race([
+        iterator.next().then((result) => result.value),
+        new Promise((resolve) => setTimeout(() => resolve(NO_ERROR), 50)),
+      ]),
+    ).toBe(NO_ERROR);
+  });
+
+  test('a rejected second Stop cannot disarm the first Stop result (#921)', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.interrupt
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('already interrupted'));
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-double-stop',
+    });
+    await iterator.next();
+    await iterator.next();
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-double-stop',
+      input: 'work',
+    });
+    await iterator.next();
+
+    await expect(
+      adapter.interruptTurn('thread-double-stop', turn.turnId),
+    ).resolves.toMatchObject({ outcome: 'cancelled' });
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.aborted',
+      turnId: turn.turnId,
+    });
+    await expect(
+      adapter.interruptTurn('thread-double-stop', turn.turnId),
+    ).rejects.toThrow('already interrupted');
+    controlled.push({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: 'interrupted',
+      stop_reason: null,
+      usage: { input_tokens: 1, output_tokens: 0 },
+      uuid: 'result-double-stop',
+      session_id: 'thread-double-stop',
+    });
+
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'token-usage.updated',
+    });
+    const NO_ERROR = Symbol('no-error');
+    expect(
+      await Promise.race([
+        iterator.next().then((result) => result.value),
+        new Promise((resolve) => setTimeout(() => resolve(NO_ERROR), 50)),
+      ]),
+    ).toBe(NO_ERROR);
+  });
+
+  test('maps a session-level approvalMode to Claude permissionMode at session start (#727)', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-approval',
+      modelOptions: { approvalMode: 'auto' },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({ permissionMode: 'acceptEdits' }),
+    });
+  });
+
+  test('session.configured carries the resolved approvalMode alongside permissionMode (#727 review round 3, item 1)', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-applied-mode',
+      modelOptions: { approvalMode: 'auto' },
+    });
+
+    await iterator.next(); // session.started
+    const configured = await iterator.next();
+    expect(configured.value).toMatchObject({
+      method: 'session.configured',
+      metadata: { approvalMode: 'auto', permissionMode: 'acceptEdits' },
+    });
+  });
+
+  test('an absent approvalMode omits permissionMode so Claude settings apply (station#1950)', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-approval-default',
+    });
+
+    const options = mockQuery.mock.calls[0]?.[0]?.options as Record<
+      string,
+      unknown
+    >;
+    expect(options).not.toHaveProperty('permissionMode');
+  });
+
+  test.each(['probe', 'ordinary', 'mismatched server'] as const)(
+    'records generated probe ids only for the matching delivery Agent (%s)',
+    async (kind) => {
+      const suffix = 'a'.repeat(32);
+      let serverId = `probe${suffix}`;
+      let slug = kind === 'ordinary' ? 'ordinary-agent' : `delivery-${suffix}`;
+      if (kind === 'probe') {
+        let createdServerId = '';
+        // Exercise the actual id generator without creating a skill package.
+        // Setup stays local, and the SDK stream below is mocked.
+        const prepared = await deliveryScenarios[0].prepare({
+          engine: 'codex',
+          connectionId: 'probe-engine',
+          cwd: '/tmp',
+          model: 'probe-model',
+          delivery: {},
+          deferCleanup: () => {},
+          setupApi: async (path, body) => {
+            if (path === '/integrations' && body && typeof body === 'object') {
+              const id = Reflect.get(body, 'id');
+              if (typeof id !== 'string')
+                throw new Error('Missing authored integration id');
+              createdServerId = id;
+              return { data: {} };
+            }
+            if (path === '/integrations')
+              return {
+                data: [
+                  {
+                    id: createdServerId,
+                    tools: [{ toolName: 'ping' }, { toolName: 'blocked' }],
+                  },
+                ],
+              };
+            if (path === `/integrations/${createdServerId}/reconnect`)
+              return { data: { probe: { ok: true } } };
+            if (
+              [
+                `/integrations/${createdServerId}/tools/apply`,
+                `/integrations/${createdServerId}/enabled`,
+                '/agents',
+              ].includes(path)
+            )
+              return { data: {} };
+            throw new Error(`Unexpected preparation route: ${path}`);
+          },
+        });
+        if (!prepared.state)
+          throw new Error('Probe preparation did not produce its ids');
+        serverId = prepared.state.serverId;
+        slug = prepared.state.skillId;
+      }
+      mockQuery.mockReturnValue(
+        createMockQuery([
+          {
+            type: 'system',
+            subtype: 'init',
+            session_id: 'claude-session',
+            cwd: '/tmp',
+            model: 'claude-sonnet-4-6',
+            permissionMode: 'auto',
+            uuid: 'probe-init',
+            tools: [`mcp__${serverId}__ping`, 'mcp__private__secret'],
+          },
+        ]),
+      );
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: `probe-inventory-${kind}`,
+        agent: {
+          slug,
+          toolServers: [
+            {
+              id: kind === 'mismatched server' ? 'another-server' : serverId,
+              command: 'node',
+              args: ['fixture.mjs'],
+            },
+          ],
+        },
+      });
+      await iterator.next();
+      await iterator.next();
+      const init = (await iterator.next()).value;
+      if (kind === 'probe')
+        expect(init?.metadata?.engineToolNames).toEqual([
+          `mcp__${serverId}__ping`,
+        ]);
+      else expect(init?.metadata).not.toHaveProperty('engineToolNames');
+      expect(JSON.stringify(init)).not.toContain('mcp__private__secret');
+    },
+  );
+
+  test('init permissionMode auto is reported as the applied approval mode (station#1950)', async () => {
+    mockQuery.mockReturnValue(
+      createMockQuery([
+        {
+          type: 'system',
+          subtype: 'init',
+          session_id: 'claude-session',
+          cwd: '/tmp',
+          model: 'claude-sonnet-4-6',
+          permissionMode: 'auto',
+          uuid: 'init-auto',
+        },
+      ]),
+    );
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-inherit-auto',
+    });
+
+    await iterator.next(); // session.started
+    await iterator.next(); // session.configured (spawn, no claimed mode)
+    const initConfigured = await iterator.next();
+    expect(initConfigured.value).toMatchObject({
+      method: 'session.configured',
+      metadata: { permissionMode: 'auto', approvalMode: 'auto' },
+    });
+  });
+
+  test('a raw permissionMode: "plan" escape hatch still wins over approvalMode (#727)', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-plan',
+      confinement: 'host',
+      modelOptions: { approvalMode: 'never', permissionMode: 'plan' },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({ permissionMode: 'plan' }),
+    });
+  });
+
+  test('starting a session in never grants allowDangerouslySkipPermissions at spawn (#727 review item 1a)', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-never-start',
+      // #2494: an operator (`host`) start; absent is `workspace`.
+      confinement: 'host',
+      modelOptions: { approvalMode: 'never' },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({
+        permissionMode: 'bypassPermissions',
+        allowDangerouslySkipPermissions: true,
+      }),
+    });
+  });
+
+  test('a session NOT started in never omits allowDangerouslySkipPermissions (#727 review item 1a)', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-never-not-start',
+      modelOptions: { approvalMode: 'ask' },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({
+        permissionMode: 'default',
+        allowDangerouslySkipPermissions: undefined,
+      }),
+    });
+  });
+
+  test.each([
+    ['a confined session applied at auto', 'auto', 'workspace', 'acceptEdits'],
+    ['a host session at never', 'never', 'host', 'bypassPermissions'],
+  ] as const)(
+    '#2493: session.configured and turn.started report %s with its confinement',
+    async (_label, approvalMode, confinement, permissionMode) => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const threadId = `thread-confinement-${confinement}`;
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId,
+        modelOptions: { approvalMode },
+        confinement,
+      });
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value).toMatchObject({
+        method: 'session.configured',
+        metadata: {
+          permissionMode,
+          allowDangerouslySkipPermissions: approvalMode === 'never',
+          approvalMode,
+          confinement,
+        },
+      });
+
+      await adapter.sendTurn({
+        threadId,
+        input: 'go',
+        modelOptions: { approvalMode },
+        confinement,
+      });
+      let turnStarted: IteratorResult<any> | undefined;
+      for (let seen = 0; seen < 10; seen += 1) {
+        const next = await iterator.next();
+        if (next.value?.method === 'turn.started') {
+          turnStarted = next;
+          break;
+        }
+      }
+      expect(turnStarted?.value?.metadata).toMatchObject({
+        approvalMode,
+        confinement,
+      });
+    },
+  );
+
+  test('a later turn without approvalMode does not reset Claude to default (station#1950)', async () => {
+    const mockedQuery = createMockQuery([]);
+    mockQuery.mockReturnValue(mockedQuery);
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-keep-engine-default',
+      modelOptions: { approvalMode: 'auto' },
+    });
+    await adapter.sendTurn({
+      threadId: 'thread-keep-engine-default',
+      input: 'follow-up',
+    });
+    expect(mockedQuery.setPermissionMode).not.toHaveBeenCalled();
+  });
+
+  test('a per-turn approvalMode downgrade (auto -> ask) calls setPermissionMode and reaches Claude from the next turn (#727)', async () => {
+    const mockedQuery = createControlledMockQuery();
+    mockQuery.mockReturnValue(mockedQuery);
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-turn-override',
+      modelOptions: { approvalMode: 'auto' },
+    });
+    expect(mockedQuery.setPermissionMode).not.toHaveBeenCalled();
+
+    // Same mode as session start — no redundant SDK call.
+    await adapter.sendTurn({
+      threadId: 'thread-turn-override',
+      input: 'first turn',
+      modelOptions: { approvalMode: 'auto' },
+    });
+    expect(mockedQuery.setPermissionMode).not.toHaveBeenCalled();
+    await completeClaudeTurn(mockedQuery, 'thread-turn-override');
+
+    // A changed override calls the live SDK control to apply it starting
+    // with this turn, without restarting the session.
+    await adapter.sendTurn({
+      threadId: 'thread-turn-override',
+      input: 'second turn',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    expect(mockedQuery.setPermissionMode).toHaveBeenCalledTimes(1);
+    expect(mockedQuery.setPermissionMode).toHaveBeenCalledWith('default');
+    await completeClaudeTurn(mockedQuery, 'thread-turn-override');
+
+    // Same mode again — idempotent, no second call.
+    await adapter.sendTurn({
+      threadId: 'thread-turn-override',
+      input: 'third turn',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    expect(mockedQuery.setPermissionMode).toHaveBeenCalledTimes(1);
+  });
+
+  test('mid-session escalation to never WITHOUT the spawn-time flag is rejected: no setPermissionMode call, a runtime.warning is published, and the turn still proceeds (#727 review item 1b, CRITICAL)', async () => {
+    const mockedQuery = createMockQuery([]);
+    mockQuery.mockReturnValue(mockedQuery);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-escalate-rejected',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    await iterator.next(); // session.started
+    await iterator.next(); // session.configured
+
+    await adapter.sendTurn({
+      threadId: 'thread-escalate-rejected',
+      input: 'try to go full access mid-session',
+      modelOptions: { approvalMode: 'never' },
+      recoveryCorrelationId: 'recovery-correlation-claude',
+    });
+
+    // The SDK call that would actually switch to bypassPermissions must
+    // never happen — the process was not spawned with
+    // allowDangerouslySkipPermissions, and the SDK forbids granting that
+    // mid-session.
+    expect(mockedQuery.setPermissionMode).not.toHaveBeenCalled();
+
+    const warning = await iterator.next();
+    expect(warning.value).toMatchObject({
+      method: 'runtime.warning',
+      severity: 'warning',
+      code: 'approval-escalation-requires-restart',
+      details: {
+        requestedApprovalMode: 'never',
+        revertToApprovalMode: 'ask',
+      },
+    });
+
+    // The turn still proceeds (it is not blocked outright) — but its
+    // durable record reflects the mode that ACTUALLY applied, not the
+    // rejected request, and flags the rejection explicitly.
+    const turnStarted = await iterator.next();
+    expect(turnStarted.value).toMatchObject({
+      method: 'turn.started',
+      metadata: {
+        permissionMode: 'default',
+        approvalMode: 'ask',
+        approvalEscalationRejected: true,
+        recoveryCorrelationId: 'recovery-correlation-claude',
+      },
+    });
+  });
+
+  test('a host start below full access takes the bypass grant at spawn, so a later full-access turn applies with no restart', async () => {
+    const mockedQuery = createControlledMockQuery();
+    mockQuery.mockReturnValue(mockedQuery);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'thread-host-ask-escalate';
+    // Whoever runs the suite: the engine's root guard is out of play.
+    vi.stubEnv('IS_SANDBOX', '1');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId,
+      // An operator start: its caller proved it may grant full access.
+      confinement: 'host',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    // Granted, but not used: the engine starts at Ask.
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({
+        permissionMode: 'default',
+        allowDangerouslySkipPermissions: true,
+      }),
+    });
+    await iterator.next(); // session.started
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'session.configured',
+      metadata: { approvalMode: 'ask', allowDangerouslySkipPermissions: true },
+    });
+
+    await adapter.sendTurn({
+      threadId,
+      input: 'switch to full access mid-chat',
+      modelOptions: { approvalMode: 'never' },
+      confinement: 'host',
+    });
+    expect(mockedQuery.setPermissionMode).toHaveBeenCalledWith(
+      'bypassPermissions',
+    );
+    const turnStarted = await iterator.next();
+    expect(turnStarted.value).toMatchObject({
+      method: 'turn.started',
+      metadata: { approvalMode: 'never' },
+    });
+    expect(turnStarted.value.metadata).not.toHaveProperty(
+      'approvalEscalationRejected',
+      true,
+    );
+  });
+
+  test('a host plan start is not granted bypass, which the engine would read as permission to skip prompts in plan mode', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    vi.stubEnv('IS_SANDBOX', '1');
+    try {
+      const adapter = new ClaudeAdapter();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-host-plan',
+        confinement: 'host',
+        modelOptions: { permissionMode: 'plan' },
+      });
+      expect(mockQuery).toHaveBeenCalledWith({
+        prompt: expect.anything(),
+        options: expect.objectContaining({
+          permissionMode: 'plan',
+          allowDangerouslySkipPermissions: undefined,
+        }),
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test('a host start with no mode from Station is not granted bypass: the engine settings decide alone', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-host-no-mode',
+      confinement: 'host',
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({
+        allowDangerouslySkipPermissions: undefined,
+      }),
+    });
+  });
+
+  test('full access on a session spawned without the bypass grant asks for an engine relaunch; a granted one does not', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    vi.stubEnv('IS_SANDBOX', '1');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const adapter = new ClaudeAdapter();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-no-grant',
+      confinement: 'host',
+    });
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-granted',
+      confinement: 'host',
+      modelOptions: { approvalMode: 'ask' },
+    });
+
+    expect(
+      adapter.turnNeedsEngineRelaunch('thread-no-grant', {
+        approvalMode: 'never',
+      }),
+    ).toBe(true);
+    // Only full access needs the spawn-time grant.
+    expect(
+      adapter.turnNeedsEngineRelaunch('thread-no-grant', {
+        approvalMode: 'auto',
+      }),
+    ).toBe(false);
+    expect(
+      adapter.turnNeedsEngineRelaunch('thread-granted', {
+        approvalMode: 'never',
+      }),
+    ).toBe(false);
+    expect(
+      adapter.turnNeedsEngineRelaunch('thread-unknown', {
+        approvalMode: 'never',
+      }),
+    ).toBe(false);
+  });
+
+  test('no relaunch is asked for as root outside a sandbox, where a fresh start with the grant would fail', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-root-no-grant',
+      confinement: 'host',
+    });
+    const realGetuid = process.getuid;
+    process.getuid = () => 0;
+    vi.stubEnv('IS_SANDBOX', undefined);
+    vi.stubEnv('CLAUDE_CODE_BUBBLEWRAP', undefined);
+    try {
+      expect(
+        adapter.turnNeedsEngineRelaunch('thread-root-no-grant', {
+          approvalMode: 'never',
+        }),
+      ).toBe(false);
+    } finally {
+      process.getuid = realGetuid;
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test('a host start below full access is not granted bypass as root outside a sandbox, where the engine would refuse it', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    // Defined where the platform has none (Windows), so the guard sees root.
+    const realGetuid = process.getuid;
+    process.getuid = () => 0;
+    vi.stubEnv('IS_SANDBOX', undefined);
+    vi.stubEnv('CLAUDE_CODE_BUBBLEWRAP', undefined);
+    try {
+      const adapter = new ClaudeAdapter();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-host-root',
+        confinement: 'host',
+        modelOptions: { approvalMode: 'ask' },
+      });
+      expect(mockQuery).toHaveBeenCalledWith({
+        prompt: expect.anything(),
+        options: expect.objectContaining({
+          permissionMode: 'default',
+          allowDangerouslySkipPermissions: undefined,
+        }),
+      });
+    } finally {
+      process.getuid = realGetuid;
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test('a workspace start below full access is not granted bypass at spawn', async () => {
+    mockQuery.mockReturnValue(createMockQuery([]));
+    const adapter = new ClaudeAdapter();
+
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-workspace-ask',
+      confinement: 'workspace',
+      modelOptions: { approvalMode: 'ask' },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      prompt: expect.anything(),
+      options: expect.objectContaining({
+        permissionMode: 'default',
+        allowDangerouslySkipPermissions: undefined,
+      }),
+    });
+  });
+
+  test('#2436: the server re-applies a refused full access on every turn; the warning is sent once, the refusal is reported on each turn, and a different posture re-arms it', async () => {
+    // Controlled, so each turn can end before the next is sent: a send while
+    // a turn is still owed is refused (#2415/#2324).
+    const mockedQuery = createControlledMockQuery();
+    mockQuery.mockReturnValue(mockedQuery);
+    const adapter = new ClaudeAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-refused-repeat',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    await iterator.next(); // session.started
+    await iterator.next(); // session.configured
+    const THREAD = 'thread-refused-repeat';
+    const turn = (approvalMode: string) =>
+      adapter.sendTurn({
+        threadId: 'thread-refused-repeat',
+        input: 'go',
+        modelOptions: { approvalMode },
+      });
+
+    await turn('never');
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'runtime.warning',
+      code: 'approval-escalation-requires-restart',
+    });
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.started',
+      metadata: { approvalEscalationRejected: true },
+    });
+    await completeClaudeTurn(mockedQuery, THREAD, iterator);
+
+    // The next turn, same recorded posture: no second warning, and the turn
+    // still says it was refused.
+    await turn('never');
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.started',
+      metadata: { approvalMode: 'ask', approvalEscalationRejected: true },
+    });
+    await completeClaudeTurn(mockedQuery, THREAD, iterator);
+
+    // A different posture applies, then full access is decided again: that
+    // is a new refusal, and it is warned about.
+    await turn('auto');
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.started',
+      metadata: { approvalMode: 'auto' },
+    });
+    await completeClaudeTurn(mockedQuery, THREAD, iterator);
+    await turn('never');
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'runtime.warning',
+      code: 'approval-escalation-requires-restart',
+    });
+    expect(mockedQuery.setPermissionMode).not.toHaveBeenCalledWith(
+      'bypassPermissions',
+    );
+  });
+
+  test('an escalation to never WITH the spawn-time flag already granted still applies via setPermissionMode (#727 review item 1b)', async () => {
+    const mockedQuery = createControlledMockQuery();
+    mockQuery.mockReturnValue(mockedQuery);
+    const adapter = new ClaudeAdapter();
+
+    // Started in 'never' — allowDangerouslySkipPermissions was granted once
+    // at spawn and stays valid for the life of the process even after a
+    // mid-session downgrade.
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-escalate-allowed',
+      // #2494: an operator (`host`) start; absent is `workspace`.
+      confinement: 'host',
+      modelOptions: { approvalMode: 'never' },
+    });
+
+    await adapter.sendTurn({
+      threadId: 'thread-escalate-allowed',
+      input: 'downgrade',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    expect(mockedQuery.setPermissionMode).toHaveBeenLastCalledWith('default');
+    await completeClaudeTurn(mockedQuery, 'thread-escalate-allowed');
+
+    await adapter.sendTurn({
+      threadId: 'thread-escalate-allowed',
+      input: 'escalate back to full access',
+      modelOptions: { approvalMode: 'never' },
+    });
+    expect(mockedQuery.setPermissionMode).toHaveBeenLastCalledWith(
+      'bypassPermissions',
+    );
+    expect(mockedQuery.setPermissionMode).toHaveBeenCalledTimes(2);
+  });
+
+  describe('#895 wave A: skills materialization channel delivery', () => {
+    let scratch: string;
+
+    function writeSkillSource(
+      id: string,
+      files: Record<string, string>,
+    ): string {
+      const dir = join(scratch, 'source', id);
+      mkdirSync(dir, { recursive: true });
+      for (const [relativePath, fileContent] of Object.entries(files)) {
+        const filePath = join(dir, relativePath);
+        mkdirSync(join(filePath, '..'), { recursive: true });
+        writeFileSync(filePath, fileContent);
+      }
+      return dir;
+    }
+
+    beforeEach(() => {
+      scratch = join(
+        tmpdir(),
+        `station-claude-adapter-skills-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      );
+      mkdirSync(scratch, { recursive: true });
+    });
+
+    afterEach(() => {
+      rmSync(scratch, { recursive: true, force: true });
+    });
+
+    test("input.agent.skills materializes exactly the agent's skills and ignores getProvideSkills", async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const writingDir = writeSkillSource('writing', {
+        'SKILL.md': '# Writing\n',
+      });
+      const getProvideSkills = vi.fn();
+      const adapter = new ClaudeAdapter({
+        getProvideSkills,
+        resolveSkillDir: async () => {
+          throw new Error('must not be called: agent.skills wins');
+        },
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-agent-skills',
+        cwd: scratch,
+        agent: {
+          slug: 'my-agent',
+          skills: [{ id: 'writing', dir: writingDir }],
+        },
+      });
+
+      expect(getProvideSkills).not.toHaveBeenCalled();
+      expect(
+        existsSync(join(scratch, '.claude', 'skills', 'writing', 'SKILL.md')),
+      ).toBe(true);
+    });
+
+    test('an authored empty input.agent.skills materializes nothing even when the connection opts skills in', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const resolveSkillDir = vi.fn();
+      const adapter = new ClaudeAdapter({
+        getProvideSkills: async () => ['writing'],
+        resolveSkillDir,
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-agent-empty-skills',
+        cwd: scratch,
+        agent: { slug: 'my-agent', skills: [] },
+      });
+
+      expect(resolveSkillDir).not.toHaveBeenCalled();
+      expect(existsSync(join(scratch, '.claude', 'skills'))).toBe(false);
+    });
+
+    test("an absent input.agent falls back to the connection's getProvideSkills", async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const writingDir = writeSkillSource('writing', {
+        'SKILL.md': '# Writing\n',
+      });
+      const adapter = new ClaudeAdapter({
+        getProvideSkills: async () => ['writing'],
+        resolveSkillDir: async (id) => (id === 'writing' ? writingDir : null),
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-connection-default-skills',
+        cwd: scratch,
+      });
+
+      expect(
+        existsSync(join(scratch, '.claude', 'skills', 'writing', 'SKILL.md')),
+      ).toBe(true);
+    });
+
+    test('session.configured carries a capabilityDelivery receipt with materialized and skipped skills (one unknown id \u2192 not-found)', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const writingDir = writeSkillSource('writing', {
+        'SKILL.md': '# Writing\n',
+      });
+      const adapter = new ClaudeAdapter({
+        getProvideSkills: async () => ['writing', 'missing-skill'],
+        resolveSkillDir: async (id) => (id === 'writing' ? writingDir : null),
+      });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-connection-default-skills-receipt',
+        cwd: scratch,
+      });
+
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value.metadata.capabilityDelivery).toEqual({
+        skills: {
+          source: 'connection-default',
+          requested: ['writing', 'missing-skill'],
+          delivered: ['writing'],
+          undelivered: [
+            {
+              capability: 'skills',
+              id: 'missing-skill',
+              reason: 'not-found',
+            },
+          ],
+        },
+      });
+    });
+
+    test('#895 review MEDIUM: authored agent.skills with no session cwd receipts every requested id as materialization-skipped/no-session-cwd, and the session still starts', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      const session = await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-agent-skills-no-cwd',
+        // No cwd: materialization cannot begin, but the requested ids must
+        // still be receipted, not silently dropped.
+        agent: {
+          slug: 'my-agent',
+          skills: [
+            { id: 'writing', dir: '/skills/writing' },
+            { id: 'reviewing', dir: '/skills/reviewing' },
+          ],
+        },
+      });
+
+      expect(session.status).toBe('connecting');
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value.metadata.capabilityDelivery).toEqual({
+        skills: {
+          source: 'agent',
+          requested: ['writing', 'reviewing'],
+          delivered: [],
+          undelivered: [
+            {
+              capability: 'skills',
+              id: 'writing',
+              reason: 'materialization-skipped',
+              detail: 'no-session-cwd',
+            },
+            {
+              capability: 'skills',
+              id: 'reviewing',
+              reason: 'materialization-skipped',
+              detail: 'no-session-cwd',
+            },
+          ],
+        },
+      });
+    });
+
+    test('receipts a global-config-target skip as global-config-target-refused in session.configured metadata', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      // `scratch` itself stands in for the user's global Claude config home
+      // — a dirless/home-defaulted session cwd is the live hazard the guard
+      // exists for (agent-engine-unification.md §6.1).
+      const adapter = new ClaudeAdapter({
+        getProvideSkills: async () => ['writing'],
+        resolveSkillDir: async () => {
+          throw new Error('must not be called: refused before resolution');
+        },
+      });
+      // Point CLAUDE_CONFIG_DIR at `scratch` itself so the adapter's own
+      // `defaultClaudeGlobalConfigDirs()` call site resolves the global
+      // config dir to exactly the session cwd.
+      const previous = process.env.CLAUDE_CONFIG_DIR;
+      process.env.CLAUDE_CONFIG_DIR = scratch;
+      try {
+        const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-global-config-refused',
+          cwd: scratch,
+        });
+
+        await iterator.next(); // session.started
+        const configured = await iterator.next();
+        expect(configured.value.metadata.capabilityDelivery).toEqual({
+          skills: {
+            source: 'connection-default',
+            requested: ['writing'],
+            delivered: [],
+            undelivered: [
+              {
+                capability: 'skills',
+                id: 'writing',
+                reason: 'global-config-target-refused',
+              },
+            ],
+          },
+        });
+        expect(existsSync(join(scratch, '.claude', 'skills'))).toBe(false);
+      } finally {
+        if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+        else process.env.CLAUDE_CONFIG_DIR = previous;
+      }
+    });
+
+    test('counts global-config-target-refused on the undelivered counter', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getProvideSkills: async () => ['writing'],
+        resolveSkillDir: async () => {
+          throw new Error('must not be called: refused before resolution');
+        },
+      });
+      const previous = process.env.CLAUDE_CONFIG_DIR;
+      process.env.CLAUDE_CONFIG_DIR = scratch;
+      try {
+        const addSpy = vi.spyOn(agentCapabilityUndelivered, 'add');
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-global-config-refused-counter',
+          cwd: scratch,
+        });
+        expect(addSpy).toHaveBeenCalledWith(1, {
+          provider: 'claude',
+          capability: 'skills',
+          reason: 'global-config-target-refused',
+        });
+        addSpy.mockRestore();
+      } finally {
+        if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+        else process.env.CLAUDE_CONFIG_DIR = previous;
+      }
+    });
+  });
+
+  describe('station#1174: cwd-less skills overlay', () => {
+    let stationHome: string;
+    let previousStationHome: string | undefined;
+
+    function writeOverlaySkillSource(
+      id: string,
+      files: Record<string, string>,
+    ): string {
+      const dir = join(stationHome, 'source', id);
+      mkdirSync(dir, { recursive: true });
+      for (const [relativePath, fileContent] of Object.entries(files)) {
+        const filePath = join(dir, relativePath);
+        mkdirSync(join(filePath, '..'), { recursive: true });
+        writeFileSync(filePath, fileContent);
+      }
+      return dir;
+    }
+
+    beforeEach(() => {
+      stationHome = join(
+        tmpdir(),
+        `station-claude-adapter-overlay-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      );
+      mkdirSync(stationHome, { recursive: true });
+      previousStationHome = process.env.STATION_HOME;
+      process.env.STATION_HOME = stationHome;
+    });
+
+    afterEach(() => {
+      if (previousStationHome === undefined) delete process.env.STATION_HOME;
+      else process.env.STATION_HOME = previousStationHome;
+      rmSync(stationHome, { recursive: true, force: true });
+    });
+
+    test('a cwd-less session (cwdDefaulted) materializes an authored skill into the Station-owned overlay -- delivered, not refused', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const writingDir = writeOverlaySkillSource('writing', {
+        'SKILL.md': '# Writing\n',
+      });
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const homeDefaultedCwd = join(stationHome, 'fake-home-cwd');
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-cwdless-overlay',
+        cwd: homeDefaultedCwd,
+        cwdDefaulted: true,
+        agent: {
+          slug: 'my-agent',
+          skills: [{ id: 'writing', dir: writingDir }],
+        },
+      });
+
+      const overlayDir = join(
+        stationHome,
+        'claude-skill-overlays',
+        'thread-cwdless-overlay',
+      );
+      expect(
+        existsSync(
+          join(overlayDir, '.claude', 'skills', 'writing', 'SKILL.md'),
+        ),
+      ).toBe(true);
+      // Never materialized into the real (home-defaulted) cwd -- the
+      // section 6.1 workspace-overlay channel would have refused that.
+      expect(
+        existsSync(join(homeDefaultedCwd, '.claude', 'skills', 'writing')),
+      ).toBe(false);
+
+      const lastCall = mockQuery.mock.calls.at(-1)?.[0];
+      expect(lastCall.options.cwd).toBe(homeDefaultedCwd);
+      expect(lastCall.options.additionalDirectories).toEqual([overlayDir]);
+
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value.metadata.capabilityDelivery).toEqual({
+        skills: {
+          source: 'agent',
+          requested: ['writing'],
+          delivered: ['writing'],
+          undelivered: [],
+        },
+      });
+    });
+
+    test('a session WITH a real cwd (cwdDefaulted absent) is unaffected -- no additionalDirectories, skills still land under <cwd>/.claude/skills', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const projectCwd = join(stationHome, 'project');
+      mkdirSync(projectCwd, { recursive: true });
+      const writingDir = writeOverlaySkillSource('writing', {
+        'SKILL.md': '# Writing\n',
+      });
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-real-cwd-unaffected',
+        cwd: projectCwd,
+        agent: {
+          slug: 'my-agent',
+          skills: [{ id: 'writing', dir: writingDir }],
+        },
+      });
+
+      expect(
+        existsSync(
+          join(projectCwd, '.claude', 'skills', 'writing', 'SKILL.md'),
+        ),
+      ).toBe(true);
+      expect(existsSync(join(stationHome, 'claude-skill-overlays'))).toBe(
+        false,
+      );
+      const lastCall = mockQuery.mock.calls.at(-1)?.[0];
+      expect(lastCall.options.additionalDirectories).toBeUndefined();
+    });
+
+    test('stopSession cleans up and fully removes the Station-owned overlay directory', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const writingDir = writeOverlaySkillSource('writing', {
+        'SKILL.md': '# Writing\n',
+      });
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-overlay-stop',
+        cwd: join(stationHome, 'fake-home-cwd-stop'),
+        cwdDefaulted: true,
+        agent: {
+          slug: 'my-agent',
+          skills: [{ id: 'writing', dir: writingDir }],
+        },
+      });
+      const overlayDir = join(
+        stationHome,
+        'claude-skill-overlays',
+        'thread-overlay-stop',
+      );
+      expect(existsSync(overlayDir)).toBe(true);
+
+      await adapter.stopSession('thread-overlay-stop');
+
+      expect(existsSync(overlayDir)).toBe(false);
+    });
+
+    test('isGlobalConfigTarget guard is untouched: a non-overlay session with cwd pointed at the global config dir is still refused', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getProvideSkills: async () => ['writing'],
+        resolveSkillDir: async () => {
+          throw new Error('must not be called: refused before resolution');
+        },
+      });
+      const previous = process.env.CLAUDE_CONFIG_DIR;
+      process.env.CLAUDE_CONFIG_DIR = stationHome;
+      try {
+        const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-guard-unchanged',
+          cwd: stationHome,
+        });
+        await iterator.next(); // session.started
+        const configured = await iterator.next();
+        expect(
+          configured.value.metadata.capabilityDelivery.skills.undelivered,
+        ).toEqual([
+          {
+            capability: 'skills',
+            id: 'writing',
+            reason: 'global-config-target-refused',
+          },
+        ]);
+        expect(existsSync(join(stationHome, '.claude', 'skills'))).toBe(false);
+      } finally {
+        if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+        else process.env.CLAUDE_CONFIG_DIR = previous;
+      }
+    });
+  });
+
+  describe('#895 wave B: agent-authored system prompt', () => {
+    const makeTempDir = trackTempDirs();
+    test("startSession passes systemPrompt { type: 'preset', preset: 'claude_code', append } to query() when input.agent.systemPrompt is set, and merges a systemPrompt delivery report into session.configured", async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-system-prompt',
+        agent: {
+          slug: 'my-agent',
+          systemPrompt: 'You are a specialized writing assistant.',
+        },
+      });
+
+      expect(mockQuery).toHaveBeenCalledWith({
+        prompt: expect.anything(),
+        options: expect.objectContaining({
+          systemPrompt: {
+            type: 'preset',
+            preset: 'claude_code',
+            append: 'You are a specialized writing assistant.',
+          },
+        }),
+      });
+
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value.metadata.capabilityDelivery.systemPrompt).toEqual(
+        {
+          source: 'agent',
+          requested: ['agent-prompt'],
+          delivered: ['agent-prompt'],
+          undelivered: [],
+        },
+      );
+    });
+
+    test('startSession leaves options.systemPrompt entirely unset when no agent prompt is resolved (byte-identical SDK options)', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-no-system-prompt',
+      });
+
+      const queryArgs = mockQuery.mock.calls[0][0] as { options: unknown };
+      expect(
+        'systemPrompt' in (queryArgs.options as Record<string, unknown>),
+      ).toBe(false);
+    });
+
+    test('startSession keeps the promptless SDK options shape apart from the required engine-spawn TMPDIR', async () => {
+      // A Claude config home with no settings.json, so the developer's own
+      // settings cannot change the AGENTS.md setting below.
+      vi.stubEnv(
+        'CLAUDE_CONFIG_DIR',
+        makeTempDir('station-claude-options-shape-'),
+      );
+      onTestFinished(() => {
+        vi.unstubAllEnvs();
+      });
+      mockQuery.mockReturnValue(createMockQuery([]));
+      // A pinned bundled version, so the SDK in node_modules cannot change
+      // whether the thinking-display flag below is passed.
+      const adapter = new ClaudeAdapter({
+        readBundledVersion: () => '2.1.224',
+      });
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-no-system-prompt-baseline',
+      });
+
+      const queryArgs = mockQuery.mock.calls[0][0] as {
+        options: Record<string, unknown>;
+      };
+      expect(queryArgs.options).toEqual({
+        cwd: undefined,
+        // The artifacts setting is off by default, which disallows the tool.
+        disallowedTools: ['Artifact'],
+        model: undefined,
+        resume: undefined,
+        // A supplied title skips the engine's own session-naming request.
+        title: 'Station conversation thread-no-system-prompt-baseline',
+        includePartialMessages: true,
+        includeHookEvents: true,
+        // station#1877: asks the SDK to summarise what a subagent is doing.
+        // task_progress.summary is documented as carrying the model-generated
+        // status only when this is on, so without it a background subagent
+        // reports its description once and then goes silent.
+        agentProgressSummaries: true,
+        // station#1877: declares that Station renders a per-task stop control
+        // wired to `stop_task`. Fail-closed both ways, so it ships with that
+        // control and never without it.
+        perTaskStopAffordance: true,
+        persistSession: false,
+        env: scrubBootInternalSecrets({
+          ...process.env,
+          CLAUDE_CODE_ARTIFACT: '0',
+          TMPDIR: engineSpawnTmpDirPath(),
+        }),
+        // #2932: Station owns the engine spawn to read permission asks.
+        spawnClaudeCodeProcess: expect.any(Function),
+        canUseTool: expect.any(Function),
+        allowDangerouslySkipPermissions: undefined,
+        thinking: undefined,
+        extraArgs: { 'thinking-display': 'summarized' },
+        effort: undefined,
+        // AGENTS.md beside CLAUDE.md (claude-instruction-files.ts).
+        settings: {
+          pluginConfigs: {
+            'agents-md@builtin': {
+              options: { instructionFiles: 'claude-md-and-agents-md' },
+            },
+          },
+        },
+        // #4828: every session marks the conversation on a native web read;
+        // with no Agent there is no PreToolUse policy.
+        hooks: {
+          Stop: [{ hooks: [expect.any(Function)] }],
+          PostToolUse: [{ hooks: [expect.any(Function)] }],
+          PostToolUseFailure: [{ hooks: [expect.any(Function)] }],
+          UserPromptSubmit: [{ hooks: [expect.any(Function)] }],
+        },
+      });
+    });
+
+    test('a new session names itself so the engine skips its title request; a resume keeps its recorded title', async () => {
+      // The engine asks the model to title a session from its first prompt
+      // unless `title` is supplied. Station names conversations itself, so a
+      // new session always supplies one. The SDK documents the option as having
+      // no effect on a resumed session's persisted title, so none is sent.
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({ provider: 'claude', threadId: 'titled' });
+      const fresh = mockQuery.mock.calls.at(-1)?.[0].options as Record<
+        string,
+        unknown
+      >;
+      expect(fresh.resume).toBeUndefined();
+      expect(fresh.title).toBe('Station conversation titled');
+      await adapter.stopSession('titled');
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'titled',
+        resumeCursor: 'native-titled',
+      });
+      const resumed = mockQuery.mock.calls.at(-1)?.[0].options as Record<
+        string,
+        unknown
+      >;
+      expect(resumed.resume).toBe('native-titled');
+      expect('title' in resumed).toBe(false);
+      await adapter.stopAll();
+    });
+  });
+
+  describe('#1157: agent-authored MCP tool servers (Claude Agent SDK mcpServers channel)', () => {
+    test('awaits OAuth preparation and delivers only the Station proxy route', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        resolveMcpOAuth: async () =>
+          new Map([
+            [
+              'workspace',
+              'http://127.0.0.1:43143/mcp/oauth-proxy/workspace/oauth-delivery?token=scoped-proxy-credential',
+            ],
+          ]),
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'oauth-delivery',
+        agent: {
+          slug: 'oauth-agent',
+          toolServers: [
+            {
+              id: 'workspace',
+              transport: 'streamable-http',
+              endpoint: 'https://oauth.example/mcp',
+            },
+          ],
+        },
+      });
+      const { options } = mockQuery.mock.calls[0][0];
+      expect(options.mcpServers.workspace).toEqual({
+        type: 'http',
+        url: 'http://127.0.0.1:43143/mcp/oauth-proxy/workspace/oauth-delivery?token=scoped-proxy-credential',
+      });
+      expect(JSON.stringify(options.env)).not.toContain(
+        'scoped-proxy-credential',
+      );
+      expect(JSON.stringify(options.env)).not.toContain('STATION_MCP_OAUTH_');
+      await adapter.stopAll();
+    });
+
+    test('needs-sign-in prevents the Claude SDK from starting', async () => {
+      const adapter = new ClaudeAdapter({
+        resolveMcpOAuth: async () => {
+          throw new Error('Integration workspace needs sign-in');
+        },
+      });
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'oauth-refusal',
+          agent: {
+            slug: 'oauth-agent',
+            toolServers: [
+              {
+                id: 'workspace',
+                transport: 'streamable-http',
+                endpoint: 'https://oauth.example/mcp',
+              },
+            ],
+          },
+        }),
+      ).rejects.toThrow('needs sign-in');
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [undefined, 'from-the-harness'],
+      ['on-demand', 'true'],
+      ['always', 'false'],
+    ] as const)(
+      'mcpLoading %s leaves ENABLE_TOOL_SEARCH at %s (unset keeps the harness value)',
+      async (loading, expected) => {
+        vi.stubEnv('ENABLE_TOOL_SEARCH', 'from-the-harness');
+        try {
+          mockQuery.mockReturnValue(createMockQuery([]));
+          const adapter = new ClaudeAdapter();
+          await adapter.startSession({
+            provider: 'claude',
+            threadId: `tool-search-${loading ?? 'harness'}`,
+            agent: {
+              slug: 'my-agent',
+              ...(loading ? { toolServerLoading: loading } : {}),
+            },
+          });
+          const { options } = mockQuery.mock.calls[0][0];
+          expect(options.env.ENABLE_TOOL_SEARCH).toBe(expected);
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      },
+    );
+
+    test('adds selected tools without suppressing harness discovery and denies an unselected or newly published MCP call', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'tool-picker',
+        agent: {
+          slug: 'my-agent',
+          toolServerMode: 'add',
+          toolServerLoading: 'on-demand',
+          toolServers: [
+            {
+              id: 'weather',
+              transport: 'stdio',
+              command: process.execPath,
+              allowedTools: ['read'],
+              toolNames: ['read', 'write'],
+            },
+          ],
+        },
+      });
+      const { options } = mockQuery.mock.calls[0][0];
+      expect(options.strictMcpConfig).toBe(false);
+      expect(options.env.ENABLE_TOOL_SEARCH).toBe('true');
+      expect(options.disallowedTools).toEqual([
+        'mcp__weather__write',
+        'Artifact',
+      ]);
+      const hook = options.hooks.PreToolUse[0].hooks[0];
+      for (const name of ['write', 'new_tool']) {
+        const refused = await hook(
+          {
+            hook_event_name: 'PreToolUse',
+            tool_name: `mcp__weather__${name}`,
+            tool_input: {},
+            tool_use_id: name,
+          },
+          '',
+          {},
+        );
+        expect(refused.hookSpecificOutput.permissionDecision).toBe('deny');
+      }
+      expect(
+        await hook(
+          {
+            hook_event_name: 'PreToolUse',
+            tool_name: 'mcp__weather__read',
+            tool_input: {},
+            tool_use_id: 'read',
+          },
+          '',
+          {},
+        ),
+      ).toEqual({});
+      expect(
+        await hook(
+          {
+            hook_event_name: 'PreToolUse',
+            tool_name: 'mcp__existing__read',
+            tool_input: {},
+            tool_use_id: 'existing',
+          },
+          '',
+          {},
+        ),
+      ).toEqual({});
+    });
+
+    test('Project MCP defaults preserve inherited harness discovery when the Agent declares no tool servers', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const resolve = createSessionAgentResolver({
+        loadAgentSpec: async () => ({
+          name: 'Reader',
+          prompt: 'Reader prompt',
+        }),
+        resolveProjectToolServers: async () => ['weather'],
+        resolveToolServer: async () => ({
+          id: 'weather',
+          kind: 'mcp',
+          transport: 'stdio',
+          command: process.execPath,
+          disabledTools: ['write'],
+          probe: {
+            ok: true,
+            checkedAt: '2026-10-03T00:00:00Z',
+            toolNames: ['read', 'write'],
+            toolCount: 2,
+          },
+        }),
+        resolveSkillDir: async () => null,
+      });
+      await adapter.startSession(
+        await resolve({
+          provider: 'claude',
+          threadId: 'project-tools',
+          metadata: { agentSlug: 'reader', projectSlug: 'demo' },
+        }),
+      );
+      const { options } = mockQuery.mock.calls[0][0];
+      expect(options.strictMcpConfig).toBe(false);
+      expect(options.mcpServers.weather.command).toBe(process.execPath);
+      expect(options.disallowedTools).toEqual([
+        'mcp__weather__write',
+        'Artifact',
+      ]);
+      const hook = options.hooks.PreToolUse[0].hooks[0];
+      expect(
+        await hook(
+          {
+            hook_event_name: 'PreToolUse',
+            tool_name: 'mcp__existing__read',
+            tool_input: {},
+            tool_use_id: 'existing',
+          },
+          '',
+          {},
+        ),
+      ).toEqual({});
+    });
+
+    test('startSession maps input.agent.toolServers into Options.mcpServers/strictMcpConfig, with a matching capabilityDelivery.toolServers receipt', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-tool-servers',
+        agent: {
+          slug: 'my-agent',
+          toolServers: [
+            {
+              id: 'weather',
+              transport: 'stdio',
+              command: process.execPath,
+              args: ['--version'],
+            },
+          ],
+        },
+      });
+
+      expect(mockQuery).toHaveBeenCalledWith({
+        prompt: expect.anything(),
+        options: expect.objectContaining({
+          mcpServers: {
+            weather: {
+              type: 'stdio',
+              command: process.execPath,
+              args: ['--version'],
+            },
+          },
+          strictMcpConfig: true,
+        }),
+      });
+
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value.metadata.capabilityDelivery.toolServers).toEqual({
+        source: 'agent',
+        requested: ['weather'],
+        delivered: ['weather'],
+        undelivered: [],
+      });
+    });
+
+    test('leaves Options.mcpServers/strictMcpConfig entirely unset when the agent has no authored toolServers (byte-identical to before #1157)', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-no-tool-servers',
+      });
+
+      const queryArgs = mockQuery.mock.calls[0][0] as {
+        options: Record<string, unknown>;
+      };
+      expect('mcpServers' in queryArgs.options).toBe(false);
+      expect('strictMcpConfig' in queryArgs.options).toBe(false);
+    });
+
+    test('an authored empty input.agent.toolServers disables every tool server (mcpServers: {}, strictMcpConfig: true — an authored empty array is the agent explicitly opting out)', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-empty-tool-servers',
+        agent: { slug: 'my-agent', toolServers: [] },
+      });
+
+      expect(mockQuery).toHaveBeenCalledWith({
+        prompt: expect.anything(),
+        options: expect.objectContaining({
+          mcpServers: {},
+          strictMcpConfig: true,
+        }),
+      });
+    });
+
+    test('#2377 slice D: the stdio fallback for the built-in station-control server gets no internal API token, and a third-party server no env', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-station-control-token',
+        agent: {
+          slug: 'my-agent',
+          toolServers: [
+            {
+              id: 'station-control',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationControlServerPath()],
+            },
+            {
+              id: 'third-party',
+              transport: 'stdio',
+              command: process.execPath,
+              args: ['--version'],
+            },
+          ],
+        },
+      });
+
+      const queryArgs = mockQuery.mock.calls[0][0] as {
+        options: { mcpServers: Record<string, Record<string, unknown>> };
+      };
+      expect(queryArgs.options.mcpServers['station-control']).toEqual({
+        type: 'stdio',
+        command: 'node',
+        args: [builtinStationControlServerPath()],
+        // The home's compile cache rides only the built-in child; no child
+        // receives the internal token.
+        env: {
+          NODE_COMPILE_CACHE: resolve(
+            resolveHomeDir(),
+            'cache',
+            'node-compile',
+          ),
+        },
+      });
+      expect(queryArgs.options.mcpServers['third-party']).toEqual({
+        type: 'stdio',
+        command: process.execPath,
+        args: ['--version'],
+      });
+      expect('env' in queryArgs.options.mcpServers['third-party']).toBe(false);
+
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(
+        configured.value.metadata.capabilityDelivery.toolServers.delivered,
+      ).toEqual(['station-control', 'third-party']);
+    });
+
+    const stationControlToolServers = [
+      {
+        id: 'station-control',
+        transport: 'stdio' as const,
+        command: 'node',
+        args: [builtinStationControlServerPath()],
+      },
+      {
+        id: 'third-party',
+        transport: 'stdio' as const,
+        command: process.execPath,
+        args: ['--version'],
+      },
+    ];
+
+    test('a coordinator-added server uses the designation-scoped factory at Session start', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const derived = vi.fn(() => ({ connect: vi.fn(), close: vi.fn() }));
+      const independent = vi.fn();
+      const adapter = new ClaudeAdapter({
+        createInProcessCoordinatorStationControl: derived,
+        createInProcessStationControl: independent,
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'coordinator-start',
+        agent: {
+          slug: 'writer',
+          toolServers: [
+            {
+              ...stationControlToolServers[0]!,
+              coordinatorDerived: true,
+              coordinatorGeneration: 7,
+            },
+          ],
+        },
+      });
+      expect(derived).toHaveBeenCalledWith(
+        'coordinator-start',
+        undefined,
+        undefined,
+        7,
+      );
+      expect(independent).not.toHaveBeenCalled();
+      await adapter.stopSession('coordinator-start');
+    });
+
+    test('a re-designated chat needs a successor when its coordinator credential is from an earlier generation', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      let generation = 7;
+      const adapter = new ClaudeAdapter({
+        coordinatorGenerationForSession: () => generation,
+        createInProcessCoordinatorStationControl: () => ({
+          connect: vi.fn(),
+          close: vi.fn(),
+        }),
+        createInProcessStationControl: () => ({
+          connect: vi.fn(),
+          close: vi.fn(),
+        }),
+        createInProcessStationKnowledge: () => ({
+          connect: vi.fn(),
+          close: vi.fn(),
+        }),
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'coordinator-generation',
+        agent: {
+          slug: 'writer',
+          toolServers: [
+            {
+              ...stationControlToolServers[0]!,
+              coordinatorDerived: true,
+              coordinatorGeneration: 7,
+            },
+          ],
+        },
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'coordinator-knowledge-generation',
+        agent: {
+          slug: 'writer',
+          toolServers: [
+            stationControlToolServers[0]!,
+            {
+              id: 'station-knowledge',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationKnowledgeServerPath()],
+              coordinatorDerived: true,
+              coordinatorGeneration: 7,
+            },
+          ],
+        },
+      });
+      expect(
+        adapter.coordinatorToolsNeedSuccessor('coordinator-generation'),
+      ).toBe(false);
+      generation = 8;
+      expect(
+        adapter.coordinatorToolsNeedSuccessor('coordinator-generation'),
+      ).toBe(true);
+      expect(
+        adapter.coordinatorToolsNeedSuccessor(
+          'coordinator-knowledge-generation',
+        ),
+      ).toBe(true);
+      await adapter.stopSession('coordinator-generation');
+      await adapter.stopSession('coordinator-knowledge-generation');
+    });
+
+    test('Station #90 lane D: with in-process delivery wired, the built-in is an sdk server with no command, env or argv credential; the third-party server is untouched', async () => {
+      __resetStationControlMcpTokensForTests();
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const instance = { connect: vi.fn(), close: vi.fn() };
+      const createInProcessStationControl = vi.fn(() => instance);
+      const adapter = new ClaudeAdapter({
+        createInProcessStationControl,
+        revokeStationControlCallerToken: vi.fn(),
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-in-process',
+        tenantExecutionContext: {
+          tenantId: 'alpha' as never,
+          source: 'request',
+        },
+        agent: { slug: 'my-agent', toolServers: stationControlToolServers },
+      });
+
+      const queryArgs = mockQuery.mock.calls[0][0] as {
+        options: { mcpServers: Record<string, Record<string, unknown>> };
+      };
+      expect(queryArgs.options.mcpServers['station-control']).toEqual({
+        type: 'sdk',
+        name: 'station-control',
+        instance,
+      });
+      expect(createInProcessStationControl).toHaveBeenCalledWith(
+        'thread-in-process',
+        { tenantId: 'alpha', source: 'request' },
+      );
+      // Nothing credential-shaped reaches the serialized (argv) config.
+      expect(
+        JSON.stringify(queryArgs.options.mcpServers, (key, value) =>
+          key === 'instance' ? undefined : value,
+        ),
+      ).not.toMatch(/STATION_INTERNAL_API_TOKEN|STATION_CONTROL_CALLER_TOKEN/);
+      expect(queryArgs.options.mcpServers['third-party']).toEqual({
+        type: 'stdio',
+        command: process.execPath,
+        args: ['--version'],
+      });
+    });
+
+    test('#90 D14: a stock Claude agent gets the built-in station-browser server in-process, beside station-control and without strict mode', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const control = { connect: vi.fn(), close: vi.fn() };
+      const browser = { connect: vi.fn(), close: vi.fn() };
+      const order: string[] = [];
+      const adapter = new ClaudeAdapter({
+        createInProcessStationControl: vi.fn(() => {
+          order.push('station-control');
+          return control;
+        }),
+        createInProcessStationBrowser: vi.fn(() => {
+          order.push('station-browser');
+          return browser;
+        }),
+        revokeStationControlCallerToken: vi.fn(),
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-browser',
+        agent: { slug: 'stock', toolServers: stationControlToolServers },
+      });
+      const options = (
+        mockQuery.mock.calls.at(-1)![0] as {
+          options: {
+            mcpServers: Record<string, Record<string, unknown>>;
+            strictMcpConfig?: boolean;
+          };
+        }
+      ).options;
+      expect(options.mcpServers['station-browser']).toEqual({
+        type: 'sdk',
+        name: 'station-browser',
+        instance: browser,
+      });
+      expect(options.mcpServers['station-control']).toMatchObject({
+        type: 'sdk',
+        instance: control,
+      });
+      // station-control first, so the browser server reuses its credential.
+      expect(order).toEqual(['station-control', 'station-browser']);
+
+      // An agent that authored no tool servers still gets the browser tools,
+      // and keeps Claude's own MCP discovery (no strict mode).
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-browser-2',
+        agent: { slug: 'plain' },
+      });
+      const plain = (
+        mockQuery.mock.calls.at(-1)![0] as {
+          options: {
+            mcpServers?: Record<string, unknown>;
+            strictMcpConfig?: boolean;
+          };
+        }
+      ).options;
+      expect(Object.keys(plain.mcpServers ?? {})).toEqual(['station-browser']);
+      expect(plain.strictMcpConfig).toBeUndefined();
+    });
+
+    test('#90 D14: the agent toggle, an agent-less session and a runtime without bound delivery all mean no station-browser', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const createInProcessStationBrowser = vi.fn(() => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }));
+      const adapter = new ClaudeAdapter({ createInProcessStationBrowser });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-off',
+        agent: { slug: 'off', browserTools: false },
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-none',
+      });
+      expect(createInProcessStationBrowser).not.toHaveBeenCalled();
+      for (const call of mockQuery.mock.calls.slice(-2))
+        expect(
+          (call[0] as { options: { mcpServers?: Record<string, unknown> } })
+            .options.mcpServers?.['station-browser'],
+        ).toBeUndefined();
+      const bare = new ClaudeAdapter({});
+      await bare.startSession({
+        provider: 'claude',
+        threadId: 'thread-bare',
+        agent: { slug: 'stock' },
+      });
+      expect(
+        (
+          mockQuery.mock.calls.at(-1)![0] as {
+            options: { mcpServers?: Record<string, unknown> };
+          }
+        ).options.mcpServers,
+      ).toBeUndefined();
+    });
+
+    test('Station #90 lane D: a session whose station-control id is not the canonical built-in mints nothing', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const createInProcessStationControl = vi.fn();
+      const adapter = new ClaudeAdapter({ createInProcessStationControl });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-impostor',
+        agent: {
+          slug: 'my-agent',
+          toolServers: [
+            {
+              id: 'station-control',
+              transport: 'stdio',
+              command: 'node',
+              args: ['/tmp/not-the-builtin.js'],
+            },
+          ],
+        },
+      });
+      expect(createInProcessStationControl).not.toHaveBeenCalled();
+    });
+
+    test('Station #90 lane D: stopSession revokes the credential even when no session record exists', async () => {
+      const revokeStationControlCallerToken = vi.fn();
+      const adapter = new ClaudeAdapter({ revokeStationControlCallerToken });
+      await adapter.stopSession('thread-never-tracked');
+      expect(revokeStationControlCallerToken).toHaveBeenCalledWith(
+        'thread-never-tracked',
+      );
+    });
+
+    test('Station #90 lane D: a query() that throws after minting revokes the credential', async () => {
+      __resetStationControlMcpTokensForTests();
+      mockQuery.mockImplementationOnce(() => {
+        throw new Error('sdk refused options');
+      });
+      let minted: string | undefined;
+      const adapter = new ClaudeAdapter({
+        // The in-process channel production composes: creating the server
+        // mints the session's credential before query() runs.
+        createInProcessStationControl: (threadId) => {
+          minted = mintStationControlMcpToken(threadId, 'sdk-in-process').token;
+          return { connect: vi.fn(), close: vi.fn() };
+        },
+        revokeStationControlCallerToken: (threadId) =>
+          revokeStationControlMcpToken(threadId),
+      });
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-query-throws',
+          agent: { slug: 'my-agent', toolServers: stationControlToolServers },
+        }),
+      ).rejects.toThrow('sdk refused options');
+      expect(typeof minted).toBe('string');
+      expect(verifyStationControlMcpToken(minted)).toBeUndefined();
+    });
+
+    test('reports an invalid HTTP tool server and still starts the session', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+      const session = await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-unsupported-transport',
+        agent: {
+          slug: 'my-agent',
+          toolServers: [
+            {
+              id: 'remote-http',
+              transport: 'streamable-http',
+            },
+          ],
+        },
+      });
+
+      expect(session.status).toBe('connecting');
+      await iterator.next(); // session.started
+      const configured = await iterator.next();
+      expect(configured.value.metadata.capabilityDelivery.toolServers).toEqual({
+        source: 'agent',
+        requested: ['remote-http'],
+        delivered: [],
+        undelivered: [
+          {
+            capability: 'toolServers',
+            id: 'remote-http',
+            reason: 'delivery-failed',
+            detail: 'no endpoint configured',
+          },
+        ],
+      });
+    });
+
+    test('counts an undelivered tool server on the shared agentCapabilityUndelivered metric', async () => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter();
+      const addSpy = vi.spyOn(agentCapabilityUndelivered, 'add');
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-tool-servers-undelivered-counter',
+        agent: {
+          slug: 'my-agent',
+          toolServers: [{ id: 'no-command', transport: 'stdio' }],
+        },
+      });
+
+      expect(addSpy).toHaveBeenCalledWith(1, {
+        provider: 'claude',
+        capability: 'toolServers',
+        reason: 'binary-not-found',
+      });
+      addSpy.mockRestore();
+    });
+  });
+
   test('steerTurn binds to the live SDK streaming-input queue', async () => {
     mockQuery.mockReturnValue(createMockQuery([]));
     const adapter = new ClaudeAdapter();
