@@ -128,6 +128,8 @@ describe('CommitChooser', () => {
         revision: REVISION,
         paths: ['src/api/bookings.ts', 'docs/reply.md'],
       },
+      // What this view does with the answer, and what still happens without it.
+      expect.anything(),
       expect.anything(),
     );
   });

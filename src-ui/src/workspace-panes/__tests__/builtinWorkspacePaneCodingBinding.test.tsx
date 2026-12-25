@@ -54,6 +54,7 @@ const LAYOUT = { id: 'layout-1', slug: 'coding', projectSlug: 'alpha' };
 
 vi.mock('../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useApiBase: () => ({ apiBase: 'http://station.test', connectionId: null }),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
     authorityKey: 'ui-scope-test-authority',
@@ -126,6 +127,9 @@ vi.mock('../../contexts/openRelatedFilePreview', () => ({
     mocks.opener(opener);
     return mocks.preview;
   },
+}));
+vi.mock('../../components/coding-layout/terminalSessionStore', () => ({
+  useTerminalSessionStore: () => ({ list: async () => [] }),
 }));
 vi.mock('../../components/coding-layout/CodingTerminalPane', () => ({
   CodingTerminalPane: ({
