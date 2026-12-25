@@ -776,8 +776,10 @@
   display: flex;
   justify-content: center;
   width: min(34rem, calc(100vw - 2 * var(--k-space-3)));
-  /* The empty bar lets presses through. */
+  /* The empty bar lets presses through, and never takes the veil that a scene
+     lays behind each part of a page. */
   pointer-events: none;
+  background: none;
 }
 /* A refused save says so on the bar, and grows up over the page. */
 .settings__save-bar .attached-notice {
