@@ -285,8 +285,8 @@
   gap: var(--k-space-1);
   width: 100%;
   min-height: 44px;
-  /* 12px + one tight line + 12px is the 44px row; longer names grow it. */
-  padding: var(--k-space-3) var(--k-space-2);
+  /* One line stands in the middle of the 44px row; longer names grow it. */
+  padding: calc((44px - 1em * var(--k-leading-tight)) / 2) var(--k-space-2);
   border: 0;
   border-radius: var(--k-radius-md);
   background: transparent;
