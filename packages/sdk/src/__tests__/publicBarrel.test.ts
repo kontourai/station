@@ -39,6 +39,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'featurePreviews',
   'fileSystemBrowse',
   'fleetPlacement',
+  'keepAwake',
   'managedPolicy',
   'integrationStatus',
   'workloadBudgets',
