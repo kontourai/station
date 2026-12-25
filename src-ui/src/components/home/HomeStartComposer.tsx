@@ -73,6 +73,7 @@ import { describeReadFailure, SkeletonList } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
+import { useSettlingEngine } from './useSettlingEngine';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -165,33 +166,6 @@ export function resetHeldHomeDraftsForTests() {
 /** Test seam: what a reload does, reading the drafts back from storage. */
 export function reloadHeldHomeDraftsForTests() {
   for (const store of homeDraftStores.values()) store.reload();
-}
-
-/**
- * Looks again every few seconds while `name`'s Agent can't start although its
- * engine is signed in. Answers the name for at most a minute; after that the
- * setup guidance says what is wrong.
- */
-function useSettlingEngine(
-  name: string | undefined,
-  refresh: () => Promise<unknown>,
-): string | undefined {
-  const [gaveUpOn, setGaveUpOn] = useState<string>();
-  const look = useEffectEvent(() => void refresh().catch(() => undefined));
-  useEffect(() => {
-    setGaveUpOn(undefined);
-    if (!name) return;
-    const beat = setInterval(look, 2500);
-    const giveUp = setTimeout(() => {
-      clearInterval(beat);
-      setGaveUpOn(name);
-    }, 60_000);
-    return () => {
-      clearInterval(beat);
-      clearTimeout(giveUp);
-    };
-  }, [name]);
-  return name === gaveUpOn ? undefined : name;
 }
 
 /**
