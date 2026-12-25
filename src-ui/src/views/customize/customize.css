@@ -47,6 +47,10 @@
   gap: var(--k-space-6);
 }
 
+.customize-landing__status:empty {
+  display: none;
+}
+
 /* The banner and the default line read as one block. */
 .customize-landing__status {
   display: flex;

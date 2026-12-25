@@ -897,7 +897,7 @@
 /* ── Mobile touch targets ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .settings__section .page-row:not(.page-row--control-inline) {
-    flex-direction: column;
+    flex-flow: column;
     align-items: stretch;
   }
   .settings__section

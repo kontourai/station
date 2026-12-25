@@ -25,6 +25,13 @@
   );
 }
 
+.error-state .empty__action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--k-space-2);
+}
+
 .error-state .empty__action .button {
   white-space: nowrap;
 }

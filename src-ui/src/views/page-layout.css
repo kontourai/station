@@ -477,7 +477,7 @@
   .page-row {
     --page-row-field-width: 100%;
     align-items: stretch;
-    flex-direction: column;
+    flex-flow: column;
   }
 
   .page-row__aside,
@@ -496,7 +496,7 @@
   /* A compact switch or icon group stays beside the label at phone widths. */
   .page-row--control-inline {
     align-items: center;
-    flex-direction: row;
+    flex-flow: row;
   }
   .page-row--control-inline .page-row__aside,
   .page-row--control-inline .page-row__control {
@@ -549,7 +549,7 @@
 @container page-choice-rows (max-width: 38rem) {
   .page-row--choice {
     align-items: stretch;
-    flex-direction: column;
+    flex-flow: column;
   }
 
   .page-row--choice .page-row__aside {

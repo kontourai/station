@@ -13,10 +13,10 @@
    `.app-toolbar__icon-btn` to the touch floor). */
 .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 0 99 auto;
   align-items: center;
   gap: var(--k-space-2);
-  /* The glyph and the keycap always fit; the trail beside it gives way. */
+  /* The pill gives way before the trail does, down to its glyph and keycap. */
   min-width: 5.5rem;
   min-height: var(--touch-target-min, 32px);
   margin-inline-end: var(--k-space-2);
