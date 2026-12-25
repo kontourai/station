@@ -275,8 +275,8 @@ export const INSTALL_STATE_FILENAME = '.station-release-state.json';
 /**
  * The part of install.sh's install state (`.station-release-state.json`,
  * schema 3 or 4) an update reads: the ring it installs, its root and, since schema 4,
- * the signed public manifest it installs from (null in an install from before
- * installers read nothing else, and for schema 3). Null when the file is missing or
+ * the signed public manifest it installs from (null for the authenticated
+ * GitHub-release path, and for schema 3). Null when the file is missing or
  * is not a state install.sh writes; never a guess.
  */
 export interface ArchiveInstallState {
