@@ -122,11 +122,20 @@ test('confirms the exact preview and explains a proven pre-effect refusal', asyn
   );
 });
 
-test('a chat in a folder Station cannot name is given as the reason', async () => {
+test.each([
+  [
+    'workspace_of_active_turn_unknown',
+    'Another chat is working, and Station can’t tell in which folder. Wait until it has finished, then review a new preview. No files were changed.',
+  ],
+  [
+    'git_unanswered',
+    "Git didn't answer. Review a new preview to try again. No files were changed.",
+  ],
+])('says why nothing was restored: %s', async (reason, said) => {
   confirm.mockRejectedValueOnce(
     Object.assign(new Error('Workspace checkpoint restore failed'), {
       status: 409,
-      reason: 'workspace_of_active_turn_unknown',
+      reason,
     }),
   );
   mount();
@@ -135,9 +144,7 @@ test('a chat in a folder Station cannot name is given as the reason', async () =
   );
   await screen.findByRole('alertdialog');
   fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
-  expect((await screen.findByRole('alert')).textContent).toBe(
-    'Another chat is working, and Station can’t tell in which folder. Wait until it has finished, then review a new preview. No files were changed.',
-  );
+  expect((await screen.findByRole('alert')).textContent).toBe(said);
 });
 
 test('a busy folder requires a fresh preview before another restore', async () => {

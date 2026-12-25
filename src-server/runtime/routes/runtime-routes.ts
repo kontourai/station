@@ -355,6 +355,7 @@ import { TelemetryIncidentLinks } from '../../services/telemetry-incident-links.
 import { TaskWalkthroughStore } from '../../services/walkthroughs/task-walkthrough-store.js';
 import { WalkthroughService } from '../../services/walkthroughs/walkthrough-service.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { gitAnswers } from '../../utils/git-exec.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
@@ -10212,7 +10213,11 @@ export function configureRuntimeRoutes(
       },
       previewThreadCheckpointRestore: async (input) => {
         if (input.phase === 'undo') requireParallelWorktreePreview();
-        const preview = await checkpointRestoreService.preview(input);
+        const preview = await checkpointRestoreService
+          .preview(input)
+          .catch(async (error: unknown) => {
+            throw (await gitAnswers()) ? error : new Error('git_unanswered');
+          });
         if (preview.undoTurn) requireParallelWorktreePreview();
         return preview;
       },
@@ -10223,6 +10228,7 @@ export function configureRuntimeRoutes(
         );
         if (undoTurn) requireParallelWorktreePreview();
         const identity = await resolveWorkspaceIdentity(repoRoot);
+        if (identity.kind === 'unknown') throw new Error('git_unanswered');
         if (identity.kind !== 'git')
           throw new Error('workspace_checkpoint_unsupported');
         return context.orchestrationService.runWorkspaceRestore(

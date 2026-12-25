@@ -5630,6 +5630,7 @@ describe('Orchestration Routes', () => {
     for (const [message, reason] of [
       ['workspace_has_active_turn', 'workspace_has_active_turn'],
       ['workspace_of_active_turn_unknown', 'workspace_of_active_turn_unknown'],
+      ['git_unanswered', 'git_unanswered'],
       ['private filesystem details', 'restore_failed'],
     ] as const) {
       restore.mockRejectedValueOnce(new Error(message));

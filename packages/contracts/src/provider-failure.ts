@@ -223,6 +223,9 @@ export function sessionFailureClassification(
   return { kind, retryAfter };
 }
 
+/** A start that needs Git to check something, on a Station where Git gives no answer. */
+export const GIT_REQUIRED_CODE = 'git_required' as const;
+
 /** Existing diagnostic codes retain their wire spelling, including warning codes. */
 export const PROVIDER_FAILURE_KINDS = {
   [MODEL_PROVIDER_AMBIGUOUS_CODE]: 'model_unavailable',
@@ -430,6 +433,8 @@ export const PROVIDER_FAILURE_KINDS = {
   // reaches an engine that may not run one. Asking again does not change the
   // engine, so it is not retryable.
   step_engine_unsupported: 'input_unsupported',
+  // Refused until Git is installed or works again.
+  [GIT_REQUIRED_CODE]: 'conflict',
 } as const satisfies Readonly<
   Record<string, ProviderFailureKind> &
     Record<DelegationFileRefusalCode, ProviderFailureKind>

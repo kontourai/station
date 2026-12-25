@@ -418,6 +418,7 @@ const CHECKPOINT_RESTORE_REASONS = new Set([
   'checkpoint_identity_mismatch',
   'checkpoint_missing',
   'checkpoint_pruned',
+  'git_unanswered',
   'preview_invalid',
   'repository_config_refused',
   'repository_config_unreadable',

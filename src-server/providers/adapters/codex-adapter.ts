@@ -29,6 +29,7 @@ import {
   NATIVE_RESUME_BINDING_METADATA_KEY,
   NATIVE_RESUME_IDENTITY_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
+import { GIT_REQUIRED_CODE } from '@kontourai/station-contracts/provider-failure';
 import type {
   ProviderRuntimeEvent as CanonicalRuntimeEvent,
   ProviderRuntimeErrorEvent,
@@ -88,6 +89,7 @@ import {
   throwIfAborted,
 } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { gitAnswers } from '../../utils/git-exec.js';
 import type { Logger } from '../../utils/logger.js';
 import { onNdjsonLines } from '../../utils/ndjson-lines.js';
 import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
@@ -107,6 +109,7 @@ import {
   ProviderTurnEndedError,
   type ProviderTurnStartResult,
   SendTurnRefusedError,
+  SessionStartRefusedError,
 } from '../adapter-shape.js';
 import {
   type ResolvedAppHome,
@@ -2326,6 +2329,13 @@ export class CodexAdapter implements ProviderAdapterShape {
         root: typeof stamped === 'string' ? stamped : '',
         codexHome: process.env.CODEX_HOME,
       });
+      // Only Git can tell where the settings came from. Without its answer
+      // nothing is known against them, and Codex still must not load them.
+      if (unaccounted && !(await gitAnswers()))
+        throw new SessionStartRefusedError(
+          `This codex session was not started: ${unaccounted} is Codex project configuration, and Station needs Git to check where it came from. Git gave no answer.`,
+          GIT_REQUIRED_CODE,
+        );
       if (unaccounted)
         throw new ConfinementRefusedError(
           'confinement_workspace_incompatible',

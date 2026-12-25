@@ -32,6 +32,7 @@ import {
   PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
+  GIT_REQUIRED_CODE,
   MCP_SIGN_IN_REQUIRED_CODE,
   RESOURCE_ENGINE_START_CAPACITY_CODE,
   SESSION_START_INDETERMINATE_CODE,
@@ -437,6 +438,13 @@ export function translateChatError(
       title: 'The previous agent is still stopping',
       body: 'This chat’s agent failed, and its process has not stopped yet, so Station did not start a new one beside it. This message was not sent.',
       hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
+      retryable: false,
+    };
+  if (code === GIT_REQUIRED_CODE)
+    return {
+      title: 'Git is needed',
+      body: 'This folder has its own Codex settings. Station needs Git to check them, and Git didn’t answer. Your message was not sent.',
+      hint: 'Install Git on the computer Station runs on, then send again.',
       retryable: false,
     };
   if (code === PROVIDER_SESSION_START_FAILED_CODE)

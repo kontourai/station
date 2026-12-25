@@ -715,6 +715,16 @@ export async function execGitContextCommand(
   }
 }
 
+/** Whether there is a Git on this machine that works at all. */
+export async function gitAnswers(): Promise<boolean> {
+  try {
+    await execGit(['--version'], { timeout: 5_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** `execFileSync('git', …)`, scrubbed and hardened (see header). */
 export function execGitSync(
   args: string[],

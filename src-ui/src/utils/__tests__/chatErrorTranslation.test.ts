@@ -23,6 +23,16 @@ import { describeProviderDefaultFailure } from '../providerDefaultFailure';
 // planning, so these are representative, pattern-matched fixtures —
 // (archive#196) is where the live text gets confirmed against these patterns.
 describe('translateChatError', () => {
+  it('says that Git is needed when a folder has Codex settings of its own', () => {
+    const said = translateChatError({
+      message: 'This codex session was not started: /work/.codex is …',
+      code: 'git_required',
+    });
+    expect(said).toMatchObject({ title: 'Git is needed', retryable: false });
+    expect(said.body).toContain('Your message was not sent.');
+    expect(said.hint).toContain('Install Git');
+  });
+
   it('an unconfirmed start with no engine cause says what is known, not "unknown"', () => {
     const translation = translateChatError({
       status: 400,
