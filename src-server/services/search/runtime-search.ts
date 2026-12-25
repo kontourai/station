@@ -49,7 +49,8 @@ export function createRuntimeSearch(input: {
     OrchestrationService,
     | 'createIsolatedTranscriptSearch'
     | 'retireIsolatedTranscriptSearchAfterFailedInitialization'
-  >;
+  > &
+    Partial<Pick<OrchestrationService, 'olderRepliesPending'>>;
   /** Overridden in tests; production uses this module's own logger. */
   logger?: Logger;
 }) {
@@ -270,6 +271,8 @@ export function createRuntimeSearch(input: {
                   tenantId: authority.tenantExecutionContext!.tenantId,
                 },
           source: {
+            olderRepliesPending: () =>
+              input.transcripts.olderRepliesPending?.() === true,
             async searchAuthorizedMessages(request, signal) {
               const result = await transcripts.search({
                 ...bound,

@@ -206,8 +206,7 @@ Background follower and search-backfill writes yield between contention
 attempts instead of busy-waiting on the main thread. Observed provider-event
 publication also uses immediate write attempts and a yielding availability
 probe before retries, preserving the same event identity and bounded retry
-budget. This lets a room worker receive authorization while holding its write
-transaction. The image-reply overlap regression in
+budget. The image-reply overlap regression in
 `task-room-conversation-module.test.ts` exercises this ordering through the
 continuation route and checks durable room history.
 
@@ -218,14 +217,29 @@ reference writes, operational-event journals, conversation history and lineage,
 steer inputs, native session bindings, declared outputs, Session work-item
 associations, Task memory summary revisions and record versions, and Learning
 dismissal and promotion rows (#4003, `EventStore.taskMemoryStore()`, one
-`BEGIN IMMEDIATE` transaction per write), and source-seal/provider-admission transactions. These writers can still collide with room workers and block the
-event loop; [#3701](https://github.com/kontourai/station/issues/3701) remains open.
-This change does not establish universal deadlock freedom or worker recovery
-after another writer blocks the event loop.
+`BEGIN IMMEDIATE` transaction per write), and source-seal/provider-admission transactions. A room worker therefore must not
+keep the write lock for as long as the main thread takes to answer it: the main
+thread may itself be waiting for that lock
+([#3701](https://github.com/kontourai/station/issues/3701)).
+
+- **Open and append** ask with nothing locked. The worker then takes the lock
+  only if it is free, checks the stored facts again and commits. When another
+  writer had the lock, it asks again before the next try. Opening a room that
+  exists takes no write lock.
+- **Seals, transfers and shared-document edits** do their work first and ask
+  right before the commit, inside the transaction. The worker waits 100 ms for
+  the answer, then rolls back, pauses and runs the transaction again, at most
+  six times within two seconds ([locked-commit-question.ts](../../src-server/services/orchestration/locked-commit-question.ts)).
+  Each question has its own number, so a late answer permits nothing. A write
+  that starts during a long transfer still waits for that work and its question.
+  When no try is answered the result is `unavailable` and nothing was written.
+  Each room worker takes one request after another. The main process gives a
+  request five seconds from when the worker takes it up, not from when it was
+  sent.
 
 Capabilities and agent authorization are checked before work, immediately
-before a write after the worker owns its SQLite transaction, and again before a
-read batch is disclosed. A revocation that arrives during link resolution or
+before a write, again whenever the worker had to wait for SQLite in between,
+and again before a read batch is disclosed. A revocation that arrives during link resolution or
 SQLite contention therefore commits and reveals nothing. Resolved `receipt`
 links are a first-class outcome-link kind distinct from the authority receipt
 that proves how any link was resolved.

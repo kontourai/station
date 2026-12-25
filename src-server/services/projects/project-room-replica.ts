@@ -9,6 +9,7 @@ import {
   PROJECT_ROOM_LIMITS as LIMITS,
 } from '@kontourai/station-contracts/project-room';
 import { parseProjectRoomNote } from '@kontourai/station-contracts/project-room-browser';
+import { insertAudience, isForProject } from './project-room-facts.js';
 import {
   assertSynchronousCurrent,
   type ProjectRoomAssertCurrent as Current,
@@ -235,6 +236,8 @@ function snapshot(
     const { scope: _, ...channel } = storedChannel(row);
     const id = channel.channelId;
     if (id === roomId && channel.archivedAt) corrupt();
+    // The other Station would show it to everybody in the Project.
+    if (!isForProject(db, id)) conflict();
     if (
       db
         .prepare('SELECT 1 FROM project_room_attachments WHERE room_id=?')
@@ -381,6 +384,7 @@ function restore(
         channel.name,
         JSON.stringify({ ...channel, scope }),
       );
+      insertAudience(db, id);
       adoptReplicaWriter(db, id, counter(entry.epoch), counter(entry.revision));
       if (entry.activity)
         db.prepare('INSERT INTO project_room_activity VALUES (?,?)').run(

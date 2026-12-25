@@ -1364,7 +1364,14 @@ export function configureRuntimeSupportServices(
           'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
       }),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      signInWorkingSince: (chat) =>
+        context.connectionService.chatSignInWorkingSince?.(chat),
+      errorCutOffWork: (threadId) =>
+        context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
+        false,
+    },
   );
   return {
     schedulerService,

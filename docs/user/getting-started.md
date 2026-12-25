@@ -89,6 +89,10 @@ needs approval, review it on the Task’s **Overview** or in **Inbox**. Return t
 **Chat** to read the answer or reply in the same thread. **Linked chats** on
 **Overview** lists the conversations attached to the Task.
 
+Agents asked in Tasks share the Project's folder, so only one of them works in
+it at a time. If another agent is busy there, Station names its Task, sends
+nothing and keeps your text. Send again when that agent has finished.
+
 ### 6. Answer from your phone
 
 Open the Station menu (the Station name at the top of the computer’s window)

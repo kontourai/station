@@ -511,6 +511,132 @@ describe('thread inbox (#3568)', () => {
     ).toBe(false);
   });
 
+  test('a refused sign-in holds what waits, lets one message try, and keeps the order', async () => {
+    const world = boot(path());
+    const first = await runningFirstTurn(world);
+    for (const message of ['second', 'third'])
+      world.inbox.submit({
+        conversationId: THREAD,
+        clientTurnId: `waiting-${message}`,
+        payload: { ...payload, message },
+      });
+    const before = sends.length;
+    await emit(
+      world,
+      'runtime.error',
+      {
+        turnId: 'turn-1',
+        kind: 'auth',
+        severity: 'error',
+        code: 'engine-sign-in-required',
+        message: 'Failed to authenticate: OAuth session expired',
+      },
+      first,
+    );
+    await settle(world);
+    // Each of them would only be refused as well.
+    expect(sends.slice(before)).toEqual([]);
+    // “Send again” of the refused message doesn't line up behind them.
+    expect(world.inbox.mustQueue(THREAD)).toBe(false);
+
+    world.adapter.nextProviderTurnId = 'turn-again';
+    await world.service.dispatch({
+      type: 'sendTurn',
+      input: { threadId: THREAD, input: 'first again', clientTurnId: 'again' },
+    });
+    const again = world.adapter.entered.at(-1);
+    await emit(
+      world,
+      'turn.started',
+      { turnId: 'turn-again', prompt: 'first again' },
+      again,
+    );
+    expect(world.inbox.mustQueue(THREAD)).toBe(true);
+    expect(sends.slice(before)).toEqual(['first again']);
+    world.adapter.nextProviderTurnId = 'turn-second';
+    await emit(
+      world,
+      'turn.completed',
+      { turnId: 'turn-again', finishReason: 'stop' },
+      again,
+    );
+    await eventuallyTrue(() => sends.slice(before).length > 1, 5_000);
+    expect(sends.slice(before)).toEqual(['first again', 'second']);
+  });
+
+  test.each([
+    ['the same Agent and folder', true, {}, 'placed'],
+    ['another Agent or folder', false, {}, 'refused'],
+    [
+      'the same, for an automation step',
+      true,
+      { serverAutomationIntentId: 'a'.repeat(64) },
+      'refused',
+    ],
+  ] as const)(
+    'a message written for a session whose sign-in was refused, in a successor with %s',
+    async (_name, same, extra, state) => {
+      let current = THREAD;
+      const compared: string[][] = [];
+      const started: string[][] = [];
+      const world = boot(path(), {
+        currentSessionId: () => current,
+        sameSessionBinding: (...pair) => {
+          compared.push(pair);
+          return same;
+        },
+        automation: undefined,
+        start: async ({ threadId, payload: sent }) => {
+          started.push([threadId, sent.message]);
+          return {
+            outcome: 'started',
+            conversationId: THREAD,
+            sessionId: threadId,
+            turnId: 'turn-waiting',
+          };
+        },
+      });
+      const first = await runningFirstTurn(world);
+      world.store.threadInboxStore().submit({
+        conversationId: THREAD,
+        clientTurnId: 'waiting',
+        payload: { ...payload, expectedInboxSessionId: THREAD, ...extra },
+        now: Date.now(),
+      });
+      await emit(
+        world,
+        'runtime.error',
+        {
+          turnId: 'turn-1',
+          kind: 'auth',
+          severity: 'error',
+          code: 'engine-sign-in-required',
+          message: 'Failed to authenticate: OAuth session expired',
+        },
+        first,
+      );
+      await settle(world);
+      expect(world.inbox.entry(THREAD, 'waiting')).toMatchObject({
+        state: 'queued',
+      });
+      // Signed in: the engine goes on in a new Session.
+      current = 'successor-session';
+      expect(world.inbox.keyBindingChanged(THREAD, 'waiting', OWNER)).toBe(
+        state === 'refused',
+      );
+      world.inbox.nudge(THREAD);
+      await world.inbox.idle();
+      expect(world.inbox.entry(THREAD, 'waiting')).toMatchObject({
+        state: state === 'placed' ? 'sent' : 'refused',
+      });
+      expect(started).toEqual(
+        state === 'placed' ? [['successor-session', payload.message]] : [],
+      );
+      if (!('serverAutomationIntentId' in extra))
+        expect(compared[0]).toEqual([THREAD, 'successor-session']);
+    },
+  );
+
   test('a competing edit after the idle check begins needs a fresh placement decision', async () => {
     const file = path();
     let edit: (() => void) | undefined;

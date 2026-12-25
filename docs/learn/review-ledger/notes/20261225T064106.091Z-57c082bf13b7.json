@@ -1,0 +1,9 @@
+{
+  "revision": "e230f3b30fc80eb610e7905d35ffa478e76df746",
+
+  "notes": [
+    {"path":"docs/decisions/project-room-realtime.md","note":"The read-only browser test ends the last connection by index instead of Array.at, which the SDK's types lack. It ends the same connection and still checks that the room stays open until reading is refused; the page's claims are unchanged.","inputs":["docs/decisions/project-room-realtime.md","packages/sdk/src/__tests__/project-room-live.test.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"The retention suite allows 90 seconds for twenty real Windows terminals and prints each command's times when it fails. It checks the same cases the page lists: restore after a restart, expiry, budget, clearing and one shell for two clients.","inputs":["docs/design/terminal.md","src-server/services/terminal/__tests__/terminal-retention.process.test.ts"]}
+  ]
+}
