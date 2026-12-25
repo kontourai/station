@@ -1,0 +1,13 @@
+{
+  "revision": "b6dd8062771f3209e55ffddc7d22fd806ed462aa",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The list gained HeaderBell and names toolbar-reachability.spec.ts, the spec that measures the header buttons, instead of a file that does not exist. No rule on these pages depends on either entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The list gained HeaderBell and names toolbar-reachability.spec.ts, the spec that measures the header buttons, instead of a file that does not exist. No rule on these pages depends on either entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The list gained HeaderBell and names toolbar-reachability.spec.ts, the spec that measures the header buttons, instead of a file that does not exist. No rule on these pages depends on either entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The list gained HeaderBell and names toolbar-reachability.spec.ts, the spec that measures the header buttons, instead of a file that does not exist. No rule on these pages depends on either entry.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
