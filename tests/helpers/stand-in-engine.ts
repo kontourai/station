@@ -109,6 +109,8 @@ echo 'echo "Installing the stand-in"; ln -s "${join(program, 'claude')}" "${join
   await prepareLiveStationBuild(live);
   await startStation(live, false, {
     logFile: testInfo.outputPath(`${live.instance}.log`),
+    // A first start is about what Station really finds on the computer.
+    ...(installed ? {} : { deterministicReadiness: false }),
     environment: {
       HOME: join(root, 'user'),
       USER: 'station-test',

@@ -2,11 +2,14 @@ import { mkdtemp, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   codexLoginChangedAt,
   defaultCodexGlobalConfigDir,
   detectCodexAuthState,
 } from '../codex-auth.js';
+
+const makeTempDir = trackTempDirs();
 
 describe('defaultCodexGlobalConfigDir', () => {
   test('prefers a trimmed CODEX_HOME override', () => {
@@ -62,7 +65,7 @@ describe('detectCodexAuthState', () => {
 });
 
 test('codexLoginChangedAt reads when auth.json was written', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'station-codex-auth-'));
+  const dir = makeTempDir('station-codex-auth-');
   expect(await codexLoginChangedAt(dir)).toBeUndefined();
   await writeFile(join(dir, 'auth.json'), '{}');
   const at = new Date('2026-12-24T19:30:00.000Z');
