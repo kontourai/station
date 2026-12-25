@@ -379,7 +379,7 @@ test('snoozed requests are listed apart, with Wake now, and never in the list', 
   ).toBeTruthy();
 });
 
-const searchBox = () => screen.getByPlaceholderText('Search notifications…');
+const searchBox = () => screen.getByPlaceholderText('Search the inbox…');
 const listRow = (name: string) => screen.queryByRole('button', { name });
 
 test('a project filter and search narrow rows and the URL keeps them', async () => {
@@ -394,13 +394,18 @@ test('a project filter and search narrow rows and the URL keeps them', async () 
   };
   mount();
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-  const project = screen.getByRole('combobox', { name: 'Project' });
+  // The Project filter is a choice menu: "Project, <choice>".
+  const chooseProject = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^Project, / }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name }));
+  };
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Project, All projects' }),
+  );
   expect(
-    within(project)
-      .getAllByRole('option')
-      .map((option) => option.textContent),
+    screen.getAllByRole('menuitemradio').map((option) => option.textContent),
   ).toEqual(['All projects', 'Alpha', 'Beta', 'No project']);
-  fireEvent.change(project, { target: { value: 'alpha' } });
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Alpha' }));
   expect(window.location.search).toBe('?project=alpha');
   await userEvent.type(searchBox(), 'Build approval');
   // The typed query reaches the URL once typing pauses.
@@ -413,9 +418,7 @@ test('a project filter and search narrow rows and the URL keeps them', async () 
   expect(listRow('Build approval one')).toBeTruthy();
   expect(listRow('Build approval two')).toBeNull();
   expect(screen.getByRole('button', { name: 'Filters applied' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), {
-    target: { value: 'none' },
-  });
+  chooseProject('No project');
   expect(listRow('Build approval three')).toBeTruthy();
   expect(listRow('Build approval one')).toBeNull();
 });

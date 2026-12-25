@@ -542,10 +542,9 @@ for (const width of [1440, 390]) {
         await page
           .getByRole('button', { name: 'Filters', exact: true })
           .click();
-        const filter = inbox.getByRole('combobox', { name: 'Project' });
         await expect(
-          filter.getByRole('option', { name: 'All projects' }),
-        ).toBeAttached();
+          inbox.getByRole('button', { name: 'Project, All projects' }),
+        ).toBeVisible();
         await page
           .getByRole('button', { name: 'Filters', exact: true })
           .click();

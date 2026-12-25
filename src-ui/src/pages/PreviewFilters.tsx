@@ -1,4 +1,4 @@
-import { Select } from '@kontourai/ui/react';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { DateField } from '../components/DateField';
 import { ErrorState } from '../components/state';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
@@ -29,24 +29,19 @@ export function PreviewFilters({
       aria-label="Filter notifications"
     >
       <div className="notifications-page__filter-row">
-        <Select
-          aria-label="Project"
+        <ChoiceMenu
+          label="Project"
           value={filters.project}
-          onChange={(event) =>
-            onChange({ ...filters, project: event.target.value })
-          }
-        >
-          <option value="">All projects</option>
-          {projects.map(({ slug, name }) => (
-            <option key={slug} value={slug}>
-              {name}
-            </option>
-          ))}
-          {filters.project &&
-            !projects.some(({ slug }) => slug === filters.project) && (
-              <option value={filters.project}>Selected project</option>
-            )}
-        </Select>
+          onChange={(project) => onChange({ ...filters, project })}
+          options={[
+            { id: '', label: 'All projects' },
+            ...projects.map(({ slug, name }) => ({ id: slug, label: name })),
+            ...(filters.project &&
+            !projects.some(({ slug }) => slug === filters.project)
+              ? [{ id: filters.project, label: 'Selected project' }]
+              : []),
+          ]}
+        />
         <div className="notifications-page__date-filter">
           <label className="notifications-page__date-field">
             <span>From</span>
