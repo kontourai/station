@@ -40,6 +40,7 @@ category.
 - [browser-device-ux-pass.md](browser-device-ux-pass.md) — Browser and Device UX pass
 - [browser-preview-host-spike.md](browser-preview-host-spike.md) — Browser-preview host spike (archive#1376)
 - [browser-preview-pane-mvp.md](browser-preview-pane-mvp.md) — Browser Preview Pane MVP (archive#1375)
+- [channel-agents.md](channel-agents.md) — Agents in a channel
 - [channel-home-authority.md](channel-home-authority.md) — Channel home authority and planned transfer
 - [chat-composer.md](chat-composer.md) — Design: Chat composer & the agent-navigability principle
 - [cli-product.md](cli-product.md) — Design: the Station CLI as a published product

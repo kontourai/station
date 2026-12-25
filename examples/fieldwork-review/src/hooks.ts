@@ -112,18 +112,25 @@ export function useCloseReview(
   });
 }
 
+export function reviewedOutputKey(
+  context: RunContext,
+  selectedRunId: string | null,
+) {
+  return [
+    PLUGIN_NAME,
+    context.apiBase,
+    context.projectSlug,
+    selectedRunId,
+    'reviewed-output',
+  ];
+}
+
 export function useReviewedOutput(
   context: RunContext,
   selectedRunId: string | null,
 ) {
   return useQuery({
-    queryKey: [
-      PLUGIN_NAME,
-      context.apiBase,
-      context.projectSlug,
-      selectedRunId,
-      'reviewed-output',
-    ],
+    queryKey: reviewedOutputKey(context, selectedRunId),
     enabled: false,
     retry: false,
     queryFn: ({ signal }) =>

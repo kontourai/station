@@ -29,6 +29,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './PersonalInsights.css';
+import { DateField } from '../DateField';
 import { AnalyticsSourceSetup } from './AnalyticsSourceSetup';
 
 function errorText(error: unknown, action?: { kind: 'read' }) {
@@ -826,8 +827,7 @@ export function PersonalInsights() {
               <>
                 <label>
                   From
-                  <input
-                    type="date"
+                  <DateField
                     value={draft.range.from}
                     onChange={(e) =>
                       change({
@@ -846,8 +846,7 @@ export function PersonalInsights() {
                 </label>
                 <label>
                   To
-                  <input
-                    type="date"
+                  <DateField
                     value={draft.range.to}
                     onChange={(e) =>
                       change({
@@ -977,8 +976,7 @@ export function PersonalInsights() {
               <>
                 <label>
                   Comparison from
-                  <input
-                    type="date"
+                  <DateField
                     value={draft.comparison.from}
                     onChange={(e) =>
                       change({
@@ -997,8 +995,7 @@ export function PersonalInsights() {
                 </label>
                 <label>
                   Comparison to
-                  <input
-                    type="date"
+                  <DateField
                     value={draft.comparison.to}
                     onChange={(e) =>
                       change({

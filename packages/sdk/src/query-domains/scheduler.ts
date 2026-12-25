@@ -2,7 +2,10 @@ import type {
   RunOutputRef,
   RunSummary,
 } from '@kontourai/station-contracts/runs';
-import type { AddJobOpts } from '@kontourai/station-contracts/scheduler';
+import type {
+  AddJobOpts,
+  UpdateJobOpts,
+} from '@kontourai/station-contracts/scheduler';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
@@ -265,6 +268,12 @@ export function useResolveIndeterminateJobMonitor() {
   });
 }
 
+/** A changed job can also settle what the Inbox asks about it. */
+function settleScheduledJob(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: ['attention'] });
+  return queryClient.invalidateQueries({ queryKey: ['scheduler'] });
+}
+
 export function useToggleJob() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -288,7 +297,7 @@ export function useToggleJob() {
         jobId,
       );
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
+    onSuccess: () => settleScheduledJob(queryClient),
   });
 }
 
@@ -299,7 +308,7 @@ export function useDeleteJob() {
       typeof input === 'string'
         ? deleteJob(await _getApiBase(), input)
         : deleteJob(await _getApiBase(), input.target, undefined, input.jobId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
+    onSuccess: () => settleScheduledJob(queryClient),
   });
 }
 
@@ -310,21 +319,28 @@ export function useEditJob() {
       target,
       jobId,
       requestScope,
+      changes,
       ...options
     }: {
+      /** The automation's name. */
       target: string;
       jobId?: string;
       requestScope?: ApiRequestScope;
+      /**
+       * What to change. The place it runs in is a `target` too, so it can only
+       * be changed here, never beside the name.
+       */
+      changes?: UpdateJobOpts;
       [key: string]: unknown;
     }) =>
       updateJob(
         requestScope?.apiBase ?? (await _getApiBase()),
         target,
-        options,
+        { ...options, ...changes },
         requestScope ? { requestScope } : undefined,
         jobId,
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
+    onSuccess: () => settleScheduledJob(queryClient),
   });
 }
 

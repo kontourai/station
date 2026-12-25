@@ -270,6 +270,16 @@ const draft = () =>
   });
 const setup = () => screen.findByRole('dialog', { name: 'Set up dictation' });
 
+/** The open list of services. It stands outside the dialog it belongs to. */
+const row = (name: string) => screen.findByRole('menuitemradio', { name });
+type Setup = ReturnType<typeof within>;
+const picker = (dialog: Setup) =>
+  dialog.findByRole('button', { name: /^Transcribe with, / });
+async function pick(dialog: Setup, name: string) {
+  fireEvent.click(await picker(dialog));
+  fireEvent.click(await row(name));
+}
+
 /** Presses the ready microphone and waits until it records. */
 async function record() {
   const before = microphone.mock.calls.length;
@@ -346,15 +356,13 @@ describe.each([
     app(Composer);
     fireEvent.click(await mic('Set up dictation'));
     const dialog = within(await setup());
-    const service = await dialog.findByLabelText('Transcribe with');
-    await waitFor(() =>
-      expect(service.querySelector('[value="station-local"]')).toBeTruthy(),
-    );
+    fireEvent.click(await picker(dialog));
+    const studio = await row('Studio');
     // Opening setup asks nothing of the microphone or the Station.
     expect(microphone).not.toHaveBeenCalled();
     expect(network).not.toHaveBeenCalled();
 
-    fireEvent.change(service, { target: { value: 'station-local' } });
+    fireEvent.click(studio);
     expect(
       await dialog.findByText(/Recordings go to Studio and are transcribed/),
     ).toBeTruthy();
@@ -449,9 +457,14 @@ describe('the recipient', () => {
       await dialog.findByText(/Choose Studio again to confirm/),
     ).toBeTruthy();
     expect(microphone).not.toHaveBeenCalled();
-    fireEvent.change(dialog.getByLabelText('Transcribe with'), {
-      target: { value: 'station-local' },
-    });
+    // The old choice is named, and Studio is not marked as chosen, until then.
+    const service = await picker(dialog);
+    expect(service.textContent).toBe('Station transcription, unavailable');
+    fireEvent.click(service);
+    const studio = await row('Studio');
+    expect(studio.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(studio);
+    expect(service.textContent).toBe('Studio');
     expect(deviceSettingsStore.get('sttProvider')).toBe(boundTo('a'));
     // It survives a reload, and still names only this Station.
     deviceSettingsStore.reloadFromStorage();
@@ -666,11 +679,11 @@ describe('a Station whose authority is not verified', () => {
         'Reconnect or sign in to Studio before sending it recordings.',
       ),
     ).toBeTruthy();
-    expect(
-      dialog
-        .getByLabelText('Transcribe with')
-        .querySelector('[value="station-local"]'),
-    ).toBeNull();
+    const service = await picker(dialog);
+    fireEvent.click(service);
+    expect(await row('Off')).toBeTruthy();
+    expect(screen.queryByRole('menuitemradio', { name: 'Studio' })).toBeNull();
+    fireEvent.click(service);
     const recordButton = dialog.getByRole<HTMLButtonElement>('button', {
       name: 'Record',
     });
@@ -709,9 +722,15 @@ describe('a Station whose authority is not verified', () => {
           'To transcribe on Studio, reconnect or sign in to it.',
         ),
       ).toBeTruthy();
-      fireEvent.change(dialog.getByLabelText('Transcribe with'), {
-        target: { value: 'elsewhere' },
-      });
+      // Nothing is chosen yet, and Studio is not offered.
+      const service = await picker(dialog);
+      expect(service.textContent).toBe('Choose a service');
+      fireEvent.click(service);
+      const elsewhere = await row('Elsewhere');
+      expect(
+        screen.queryByRole('menuitemradio', { name: 'Studio' }),
+      ).toBeNull();
+      fireEvent.click(elsewhere);
       fireEvent.click(dialog.getByRole('button', { name: 'Record' }));
       expect(startListening).toHaveBeenCalledTimes(1);
       expect(network).not.toHaveBeenCalled();
@@ -726,11 +745,7 @@ describe('readiness', () => {
     app(Reply);
     fireEvent.click(await mic('Set up dictation'));
     let dialog = within(await setup());
-    const service = await dialog.findByLabelText('Transcribe with');
-    await waitFor(() =>
-      expect(service.querySelector('[value="station-local"]')).toBeTruthy(),
-    );
-    fireEvent.change(service, { target: { value: 'station-local' } });
+    await pick(dialog, 'Studio');
     await dialog.findByText('Ready for dictation');
     const canRecord = () =>
       !dialog.getByRole<HTMLButtonElement>('button', { name: 'Record' })
@@ -773,11 +788,7 @@ describe('readiness', () => {
     app(Reply);
     fireEvent.click(await mic('Set up dictation'));
     const dialog = within(await setup());
-    const service = await dialog.findByLabelText('Transcribe with');
-    await waitFor(() =>
-      expect(service.querySelector('[value="station-local"]')).toBeTruthy(),
-    );
-    fireEvent.change(service, { target: { value: 'station-local' } });
+    await pick(dialog, 'Studio');
     await dialog.findByText(/Only the operator can check or download it/);
     fireEvent.click(dialog.getByRole('button', { name: 'Record' }));
     await waitFor(() => expect(microphone).toHaveBeenCalledTimes(1));

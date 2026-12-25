@@ -35,6 +35,7 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
+  SCHEDULER_TOOL_NOT_ALLOWED_CODE,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
   type SchedulerJob,
@@ -110,7 +111,33 @@ export interface StoredSchedulerJob {
    * before it no longer count toward fatigue.
    */
   failureCountResetAt?: string;
+  /** When what it does, who does it or where was last changed. */
+  workChangedAt?: string;
   createdAt: string;
+}
+
+/**
+ * The runs that stopped at a tool nobody could allow, newest first until one
+ * that ended otherwise or began before the work was changed.
+ */
+function stoppedAtTool(
+  job: StoredSchedulerJob,
+  finished: readonly SchedulerLogEntry[],
+): SchedulerJob['stoppedAtTool'] {
+  if (job.target || job.projectId) return undefined;
+  let newest: SchedulerLogEntry | undefined;
+  let at = '';
+  for (const run of [...finished].reverse()) {
+    if (run.skipped) continue;
+    if (
+      run.failureCode !== SCHEDULER_TOOL_NOT_ALLOWED_CODE ||
+      (job.workChangedAt && run.startedAt <= job.workChangedAt)
+    )
+      break;
+    newest ??= run;
+    at = run.startedAt;
+  }
+  return newest && { at, reason: newest.error ?? '', runId: newest.id };
 }
 
 /** Longest failure reason a pause stores. */
@@ -219,6 +246,8 @@ export type FatigueAnnouncement = Readonly<{
   jobId: string;
   jobName: string;
   failures: number;
+  /** The code every counted run recorded, when it was the same. */
+  reasonCode?: SchedulerLogEntry['failureCode'];
 }>;
 
 /** The dedicated target as chosen, without the server-recorded conversation. */
@@ -1757,6 +1786,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         const {
           createdBy,
           failureCountResetAt,
+          workChangedAt: _workChangedAt,
           notifyStart: _notifyStart,
           ...rest
         } = job;
@@ -1764,6 +1794,11 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         const pausedItself = job.enabled
           ? undefined
           : this.pausedItselfUnsafe(jobId, failureCountResetAt);
+        const finished = this.finalizedLogsUnsafe(job.name);
+        const stopped =
+          job.enabled || pausedItself
+            ? stoppedAtTool(job, finished)
+            : undefined;
         return {
           ...rest,
           // Only who created it is public; the replayed actor stays private.
@@ -1777,9 +1812,10 @@ class SqliteSchedulerLedger implements SchedulerLedger {
                   : JOB_OWNER_NEEDED_REASON,
               }),
           consecutiveFailures: countConsecutiveFailures(
-            this.finalizedLogsUnsafe(job.name),
+            finished,
             failureCountResetAt,
           ),
+          ...(stopped ? { stoppedAtTool: stopped } : {}),
           ...(lastSuccessAt ? { lastSuccessAt } : {}),
           recentOutcomes: this.recentOutcomesUnsafe(jobId, job.name),
           ...(pausedItself ? { pausedItself } : {}),
@@ -2283,7 +2319,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       (
         this.db
           .prepare(
-            `SELECT id, job_id, job_name, failures
+            `SELECT id, job_id, job_name, failures, reason_code
                FROM scheduler_fatigue_announcements
               WHERE delivered_at IS NULL ORDER BY created_at ASC`,
           )
@@ -2292,8 +2328,12 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           job_id: string;
           job_name: string;
           failures: number;
+          reason_code: string | null;
         }>
       ).map((row) => ({
+        ...(row.reason_code
+          ? { reasonCode: row.reason_code as SchedulerLogEntry['failureCode'] }
+          : {}),
         id: row.id,
         jobId: row.job_id,
         jobName: row.job_name,

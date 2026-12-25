@@ -2,7 +2,10 @@ import { AttentionSnoozeUntilError } from '@kontourai/station-contracts/attentio
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { AttentionProjectionService } from '../../services/projects/attention-projection.js';
+import type {
+  AttentionProjectionService,
+  StoppedAutomation,
+} from '../../services/projects/attention-projection.js';
 import { param } from '../schemas/schemas.js';
 
 /**
@@ -74,6 +77,10 @@ export function createAttentionRoutes(
       request: Request,
       conversationId: string,
     ) => boolean;
+    /** The stopped automations THIS request's person may open. */
+    viewerStoppedAutomations?: (
+      c: Context,
+    ) => Promise<readonly StoppedAutomation[]>;
   } = {},
 ) {
   const app = new Hono();
@@ -107,6 +114,11 @@ export function createAttentionRoutes(
               c.req.raw,
               conversationId,
             ) ?? false,
+        }
+      : {}),
+    ...(options.viewerStoppedAutomations
+      ? {
+          stoppedAutomations: () => options.viewerStoppedAutomations!(c),
         }
       : {}),
   });

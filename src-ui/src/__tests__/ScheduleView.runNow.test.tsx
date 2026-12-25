@@ -122,6 +122,8 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => runMutation,
   useToggleJob: () => inert,
   useDeleteJob: () => inert,
+  useEditJob: () => ({ ...inert, reset: vi.fn(), error: null }),
+  useScheduledConversationTargetCapability: () => ({ data: true }),
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
     mutate: vi.fn(),

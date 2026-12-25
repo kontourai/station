@@ -115,11 +115,12 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
-import { getPathForView } from '../../app-shell/routing';
+import { getPathForView, legacyCodingChatPath } from '../../app-shell/routing';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -503,6 +504,9 @@ export async function startNewChatWithMessage({
  * budget in scripts/ui-bundle-budget.mjs is tight enough that this matters (see
  * the note there).
  */
+/** Built-in Coding's entry: it opens this chat on the Chats page. */
+const OPEN_IN_CHATS_LABEL = 'Open in Chats';
+
 const loadCommandLauncher = () =>
   import('./CommandLauncher').then((module) => ({
     default: module.CommandLauncher,
@@ -2153,7 +2157,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       restingSuppressed.current = true;
       dockBeforeDraft.current = null;
       closeNewChatDraft();
-      setDockState(false, lastDockMaximized);
+      // A dock open from this device's memory is not in the address
+      // (`dock=open`), so closing it there changes nothing and would leave an
+      // open dock with neither a chat nor a draft: fold the dock itself.
+      if (navigationStore.getSnapshot().isDockOpen)
+        setDockState(false, lastDockMaximized);
+      else applyDockSnap('collapsed');
       return;
     }
     if (inboxDraftReturnFocus.current)
@@ -2178,6 +2187,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     closeNewChatDraft();
   }, [
+    applyDockSnap,
     closeNewChatDraft,
     isFullscreenPlacement,
     isMobile,
@@ -2185,6 +2195,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     collapseMaximizedDock,
     lastDockMaximized,
   ]);
+  // Another page is not Escape: the dock's own draft stays as it is, with its
+  // text and files, and the dock keeps its size. Going to a chat leaves the
+  // draft for that chat. A draft someone asked for, and any draft on a phone,
+  // is dismissed as before.
+  const keepRestingDraftForPage = useCallback(() => {
+    if (!restingDraft.current || isMobile) return false;
+    if (navigationStore.getSnapshot().activeChat) closeNewChatDraft();
+    return true;
+  }, [closeNewChatDraft, isMobile]);
   // A started draft is a chat now: the dock stays open at the size it had,
   // as opening any chat does (`focusSession`); the full height was the draft's.
   // Called before Start navigates, whose collapse of the draft's Back entry
@@ -2802,6 +2821,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [collapseDockForNavigation, setLayout],
   );
+  // This chat on the Chats page, filtered to its Project: where the retired
+  // Coding layout's address leads once it names the chat.
+  const openChatInChats = useCallback(
+    (projectSlug: string, chatId: string) => {
+      collapseDockForNavigation();
+      navigate(legacyCodingChatPath(chatId), { project: projectSlug });
+    },
+    [collapseDockForNavigation, navigate],
+  );
   const worktreeFacts = useSessionWorktreeFacts(
     activeSession?.replay || importedSessionId
       ? undefined
@@ -2843,11 +2871,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    * #1536 F: rows whose subject is the active CONVERSATION rather than the
    * dock's chrome, so the header takes them as data instead of deriving them.
    *
-   * "Open in Coding" is here because the project-context row lost the
-   * start-truncated path it used to hang that link off — the path was eating
-   * the conversation title, and deleting the link with it would have removed
-   * the dock's only route to a session's coding layout when the shell is not
-   * already on a project page.
+   * "Open in Chats" (once "Open in Coding") is here because the
+   * project-context row lost the start-truncated path it used to hang that
+   * link off — the path was eating the conversation title, and deleting the
+   * link with it would have removed the dock's only route to a session's full
+   * page when the shell is not already on a project page.
    *
    * It carries BOTH halves of the gate the retired link had, and they were
    * different things: the project is the SESSION's own (`activeSession`), which
@@ -3107,23 +3135,36 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     showSurface('coding:terminal', undefined, { region: 'bottom' });
   };
 
+  // Built-in Coding is no longer a place of its own: its address redirects to
+  // Chats. Without the Chat workspace preview the entry opens this chat there
+  // ("Open in Chats"); with it, the chat and its panels already sit side by
+  // side, so the entry is not offered. A plugin layout that owns Chat is a
+  // place of its own and keeps its entry.
+  const builtinCodingEntry = sessionCodingLayout && !sessionCodingLayout.plugin;
   const codingLayoutAction =
     hostConversation &&
     !scopedProjectSlug &&
     sessionCodingLayout &&
-    activeSession?.projectSlug
+    activeSession?.projectSlug &&
+    !(
+      builtinCodingEntry &&
+      (chatWorkspace || !(activeSession.conversationId ?? activeSession.id))
+    )
       ? {
-          // The built-in Coding row keeps its name; a contributed layout
-          // that owns Chat is named by its own layout name.
-          label: sessionCodingLayout.plugin
-            ? `Open in ${sessionCodingLayout.name}`
-            : 'Open in Coding',
+          label: builtinCodingEntry
+            ? OPEN_IN_CHATS_LABEL
+            : `Open in ${sessionCodingLayout.name}`,
           // The layout shows the active chat, so switching moves this chat.
           onSelect: () =>
-            handleOpenLayout(
-              activeSession.projectSlug as string,
-              sessionCodingLayout.slug,
-            ),
+            builtinCodingEntry
+              ? openChatInChats(
+                  activeSession.projectSlug as string,
+                  (activeSession.conversationId ?? activeSession.id) as string,
+                )
+              : handleOpenLayout(
+                  activeSession.projectSlug as string,
+                  sessionCodingLayout.slug,
+                ),
         }
       : undefined;
 
@@ -4959,6 +5000,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    */
   const sessionContextActions = {
     openLayout: handleOpenLayout,
+    openChatInChats,
     setProject,
     setActiveWorkPanel,
     showBackgroundTasks,
@@ -4993,10 +5035,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         outboxCount: activeSession.outboundQueuedTurns?.length ?? 0,
       })
     : 0;
+  // As the menu: built-in Coding opens this chat in Chats, and is not offered
+  // with the Chat workspace preview on (the card then offers the project).
+  const sessionContextOpensChats = Boolean(builtinCodingEntry);
+  const sessionContextChatId =
+    activeSession?.conversationId ?? activeSession?.id;
+  // Without the chat's own id there is nothing to open in Chats: the card
+  // offers the project instead.
   const sessionContextLayoutSlug =
-    !scopedProjectSlug && sessionContextProjectSlug
+    !scopedProjectSlug &&
+    sessionContextProjectSlug &&
+    !(sessionContextOpensChats && (chatWorkspace || !sessionContextChatId))
       ? (sessionCodingLayout?.slug ?? null)
       : null;
+  // A plugin layout is named by its own name, as in the composer's menu.
+  const sessionContextLayoutName = sessionCodingLayout?.name;
   const sessionInventoryPressable =
     sessionInventoryOffered && sessionInventoryReady;
   /**
@@ -5032,15 +5085,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         projectName: projectSlug ? (sessionProjectName ?? projectSlug) : null,
         directory: sessionDisplayCwd ?? null,
         managed: sessionCwdManaged,
-        // The composer menu's own gate for Open in Coding (#1536 F), else the
-        // session's project page.
+        // The composer menu's own gate (#1536 F): this chat in Chats, or a
+        // plugin layout that owns Chat, else the session's project page.
         action:
           projectSlug && sessionContextLayoutSlug
-            ? {
-                label: 'Open in Coding',
-                onSelect: () =>
-                  actions().openLayout(projectSlug, sessionContextLayoutSlug),
-              }
+            ? sessionContextOpensChats
+              ? {
+                  label: OPEN_IN_CHATS_LABEL,
+                  onSelect: () =>
+                    sessionContextChatId &&
+                    actions().openChatInChats(
+                      projectSlug,
+                      sessionContextChatId,
+                    ),
+                }
+              : {
+                  label: `Open in ${sessionContextLayoutName}`,
+                  onSelect: () =>
+                    actions().openLayout(projectSlug, sessionContextLayoutSlug),
+                }
             : projectSlug
               ? {
                   label: 'Open project',
@@ -5115,6 +5178,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionDisplayCwd,
     sessionCwdManaged,
     sessionContextLayoutSlug,
+    sessionContextOpensChats,
+    sessionContextChatId,
+    sessionContextLayoutName,
     gitStatus,
     sessionContextStatus,
     backgroundTasksRunningCount,
@@ -6598,7 +6664,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
-  const newChatDefaultProjectSlug = resolveNewChatModalDefaultProjectSlug({
+  const shownProjectSlug = resolveNewChatModalDefaultProjectSlug({
     forkProjectSlug: forkSource?.projectSlug,
     hasImmutableProjectScope,
     immutableProjectSlug: projectSlug,
@@ -6606,6 +6672,39 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     dockChromeProjectSlug,
     routeActiveProjectSlug,
   });
+  // The dock's own draft outlives a change of page. With something in it, it
+  // stays with the Project it was written for, or it would start in another
+  // one; an empty draft follows the page. A Project chosen on the page (the
+  // draft's chip) is meant, and moves the draft. The address changes together
+  // with the dock's Project; `pathname` can follow later, after a page's
+  // motion.
+  const address = navigationStore.getSnapshot().pathname;
+  const draftProject = useRef({
+    slug: shownProjectSlug,
+    held: false,
+    shown: shownProjectSlug,
+    address,
+  });
+  const was = draftProject.current;
+  const holdsProject =
+    showNewChatModal &&
+    newChatDraftHasContent() &&
+    (restingDraft.current || was.held);
+  const chosenHere = was.shown !== shownProjectSlug && was.address === address;
+  draftProject.current = {
+    slug: holdsProject && !chosenHere ? was.slug : shownProjectSlug,
+    held: holdsProject,
+    shown: shownProjectSlug,
+    address,
+  };
+  const newChatDefaultProjectSlug = draftProject.current.slug;
+  // Choosing the Project the dock already shows changes no setting, so the
+  // draft says it itself.
+  const [, redrawDraft] = useReducer((count: number) => count + 1, 0);
+  const moveDraftToProject = (slug: string | undefined) => {
+    draftProject.current = { ...draftProject.current, slug };
+    redrawDraft();
+  };
   // The scope a New chat draft opens for, which its kept text belongs to.
   const newChatScope =
     (newChatProjectOverride
@@ -7565,6 +7664,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onBoundStart: newChatRequest?.onBoundStart,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
+                                  onProjectChosen: moveDraftToProject,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,
                                   // A confirmed list only: an errored read must not resolve the
@@ -7723,6 +7823,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   },
                                   onClose: dismissNewChatDraft,
                                   onLeave: closeNewChatDraft,
+                                  onPageChange: keepRestingDraftForPage,
                                   canFocusDraft,
                                   returnFocusOverride: inboxDraftReturnFocus,
                                   holdBackEntry: !(

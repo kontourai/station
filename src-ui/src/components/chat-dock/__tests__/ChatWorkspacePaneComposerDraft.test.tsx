@@ -923,16 +923,16 @@ test('a foreign chat’s code layout is its own Project’s, not the future defa
   await act(async () => {});
 
   // The bar carries no branch badge any more (the context card's Branch row
-  // does); the composer menu's Open in Coding still follows the chat's Project.
+  // does); the composer menu's Open in Chats still follows the chat's own
+  // Project, never the Project the dock is bound to.
   expect(
     document.querySelector('.chat-dock__project-context .git-tooltip-anchor'),
   ).toBeNull();
 
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Open in Coding' }),
-  );
-  expect(navigationStore.getSnapshot().pathname).toBe(
-    '/projects/other/layouts/other-code',
+  fireEvent.click(await screen.findByRole('button', { name: 'Open in Chats' }));
+  expect(navigationStore.getSnapshot().pathname).toBe('/chats/chat-a');
+  expect(new URLSearchParams(window.location.search).get('project')).toBe(
+    'other',
   );
 });
 
@@ -3120,6 +3120,162 @@ test('dismissing the dock’s own draft folds the dock to its toolbar and it sta
   // Folded, the dock has no pane to fill: the draft does not come back.
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   expect(createChatSession).not.toHaveBeenCalled();
+});
+
+test('a page change that opens a chat leaves the dock’s own draft for it, with the dock open', async () => {
+  dockProbe.sessions = [chatSession('chat-a')];
+  navigationStore.navigate('/', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  // Without a chat to go to, the draft stays.
+  let handled: boolean | undefined;
+  act(() => {
+    navigationStore.navigate('/projects/pulse');
+    handled = pickerProps.at(-1)!.onPageChange();
+  });
+  expect(handled).toBe(true);
+  expect(screen.getByRole('region', { name: 'New chat picker' })).toBeTruthy();
+
+  act(() => {
+    navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+    handled = pickerProps.at(-1)!.onPageChange();
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'New chat picker' }),
+    ).toBeNull(),
+  );
+  expect(handled).toBe(true);
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
+});
+
+test('the dock’s own draft stays with the Project it was written for, and an empty one follows the page', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  const project = () => pickerProps.at(-1)!.activeProjectSlug;
+  expect(project()).toBe('pulse');
+
+  // Nothing written: another Project's page makes it that Project's.
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(project()).toBe('other');
+  act(() => navigationStore.navigate('/projects/pulse'));
+  expect(project()).toBe('pulse');
+
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('other');
+  expect(project()).toBe('pulse');
+  // New chat returns to the open draft, and does not move it either.
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  expect(project()).toBe('pulse');
+
+  // Dismissed on the other page, its text is still the first Project's.
+  act(() => pickerProps.at(-1)!.onClose());
+  await act(async () => {});
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await waitFor(() => expect(project()).toBe('other'));
+  expect(pickerProps.at(-1)!.initialPrompt).toBeUndefined();
+  act(() => pickerProps.at(-1)!.onClose());
+  await act(async () => {});
+  act(() => navigationStore.navigate('/projects/pulse'));
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await waitFor(() => expect(project()).toBe('pulse'));
+  expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times');
+});
+
+test('a Project chosen on the page moves the dock’s written draft, and its text with it', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  const project = () => pickerProps.at(-1)!.activeProjectSlug;
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+
+  // The draft's chip writes this setting (`useBindStartProject`).
+  act(() => deviceSettingsStore.set('chatDockProjectSlug', 'other'));
+  expect(project()).toBe('other');
+
+  // From there it is that Project's draft: a page change does not move it.
+  act(() => navigationStore.navigate('/'));
+  act(() => navigationStore.navigate('/projects/pulse'));
+  expect(project()).toBe('other');
+
+  // Back on that page, its chip names the Project the dock already shows.
+  act(() => pickerProps.at(-1)!.onProjectChosen('pulse'));
+  expect(project()).toBe('pulse');
+
+  act(() => pickerProps.at(-1)!.onClose());
+  await act(async () => {});
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await waitFor(() =>
+    expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times'),
+  );
+  expect(project()).toBe('pulse');
+});
+
+test('a draft started from another Project’s page leaves no text behind in its own', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  // Kept once already: the dock folded over it and was opened again.
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+  act(() => pickerProps.at(-1)!.onClose());
+  await waitFor(() =>
+    expect(navigationStore.getSnapshot().isDockOpen).toBe(false),
+  );
+  act(() => navigationStore.setDockState(true));
+  await waitFor(() =>
+    expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times'),
+  );
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+  act(() => {
+    pickerProps
+      .at(-1)!
+      .onSelect(
+        { slug: 'assistant', name: 'Assistant' },
+        'pulse',
+        'Pulse',
+        'Round the tide times',
+      );
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'New chat picker' }),
+    ).toBeNull(),
+  );
+
+  act(() => navigationStore.navigate('/projects/pulse'));
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await screen.findByRole('region', { name: 'New chat picker' });
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+  expect(pickerProps.at(-1)!.initialPrompt).toBeUndefined();
+});
+
+test('a file alone keeps the dock’s own draft with its Project', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  act(() => pickerProps.at(-1)!.onDraftChange('', true));
+  act(() => navigationStore.navigate('/projects/other'));
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
 });
 
 test('a phone keeps its Chats list and a hidden layout does not open a draft', async () => {

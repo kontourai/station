@@ -53,6 +53,14 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: inputs.refetch,
   }),
 }));
+vi.mock('../hooks/useAutomationChat', () => ({
+  automationChatId: () => undefined,
+  useAutomationChat: () => ({
+    slug: undefined,
+    title: undefined,
+    pending: false,
+  }),
+}));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => inputs.authority,
 }));

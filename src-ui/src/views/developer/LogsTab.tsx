@@ -2,6 +2,7 @@ import { useServerLogsQuery } from '@kontourai/station-sdk/developer-runtime';
 import { Input, Select } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { DateField } from '../../components/DateField';
 import { HostAction } from '../../components/host-action/HostAction';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { useApiBase } from '../../contexts/ApiBaseContext';
@@ -124,7 +125,7 @@ export default function LogsTab() {
         >
           <label htmlFor={`${id}-start`}>
             From
-            <Input
+            <DateField
               id={`${id}-start`}
               type="datetime-local"
               value={start}
@@ -133,7 +134,7 @@ export default function LogsTab() {
           </label>
           <label htmlFor={`${id}-end`}>
             Until
-            <Input
+            <DateField
               id={`${id}-end`}
               type="datetime-local"
               min={start || undefined}

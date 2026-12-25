@@ -63,6 +63,8 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
       return { Glyph: SettingsGlyph, tone: 'caution' };
     case 'pull-request-feedback':
       return { Glyph: PullRequestGlyph, tone: 'caution' };
+    case 'automation-stopped':
+      return { Glyph: WarningGlyph, tone: 'caution' };
     case 'gate-route-back':
       return { Glyph: ReturnGlyph, tone: 'caution' };
     case 'gate-exception':

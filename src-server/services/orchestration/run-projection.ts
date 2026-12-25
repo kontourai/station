@@ -145,6 +145,7 @@ export function projectSchedulerLogToRun(
       durationSecs: log.durationSecs,
       legacyLogId: log.id,
       ...(log.state ? { schedulerState: log.state } : {}),
+      ...(log.failureCode ? { failureCode: log.failureCode } : {}),
       // A late occurrence recorded missed: not a failure, and not a run.
       ...(log.skipped ? { skipped: log.skipped } : {}),
     },

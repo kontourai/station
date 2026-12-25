@@ -756,6 +756,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2961: six real claimants race the one host-owner claim, and a real
   // SIGKILLed process proves stale-sidecar reclamation.
   'packages/shared/src/__tests__/instance-registry.test.ts',
+  // Runs one `sh` to prove the command a refusal names is safe to paste.
+  'packages/shared/src/__tests__/station-home-update-hold.test.ts',
+  // Reads folder permissions with one PowerShell run, on Windows only.
+  'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Runs small node children to prove when a quiet command is ended.
+  'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // Real child processes contend for a lock whose release was made to fail.
   'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
@@ -1200,6 +1206,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
+  // Runs the real process supervisor and server on throwaway homes, ephemeral
+  // ports, to prove which process may open a home whose update is trialled.
+  'scripts/__tests__/service-update-admission.test.ts',
+  // Settles a failed update against the real launcher, as service-launcher.test.
+  'scripts/__tests__/service-update-recovery.test.ts',
+  // Stops applying a choice at every change to the disk, one short child each,
+  // and starts the real launcher on what is left; no wall-clock assertion.
+  'scripts/__tests__/service-update-interruptions.test.ts',
   // #2675 D: installs two fixture archives with the real install.sh and runs
   // the real launcher, whose child stages with install.sh again.
   'scripts/__tests__/service-launcher-e2e.test.ts',

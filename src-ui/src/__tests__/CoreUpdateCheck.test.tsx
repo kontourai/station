@@ -1412,7 +1412,7 @@ describe('a prebuilt release archive (#2675 D3)', () => {
     expect(again.disabled).toBe(false);
   });
 
-  test('an update that could not be rolled back names the operator’s recovery and offers no apply', () => {
+  test('an update that could not be rolled back says how to choose the data, never to restart, and offers no apply', () => {
     renderWith(
       archiveService({
         serviceUpdate: {
@@ -1426,16 +1426,29 @@ describe('a prebuilt release archive (#2675 D3)', () => {
         },
       }),
     );
-    const line = screen.getByText(/could not be rolled back/);
+    const line = screen.getByText(/didn’t finish/);
     expect(line.className).toContain('settings__update-msg--error');
-    expect(line.textContent).toContain('after 3 attempts');
-    expect(line.textContent).toContain(
-      'station service stop --instance=view-instance && station service start --instance=view-instance',
-    );
+    expect(line.textContent).toContain('Don’t restart Station');
+    expect(line.textContent).toContain('choose which data to use');
+    expect(line.textContent).not.toContain('service start');
     expect(screen.queryByText(/cannot be read/)).toBeNull();
     expect(
       screen.queryByRole('button', { name: /^Update server$/ }),
     ).toBeNull();
+  });
+
+  test('says what the copies kept from failed updates take up, and where they are', () => {
+    renderWith(
+      archiveService({
+        keptHomeData: {
+          path: '/srv/station/service/kept-data',
+          bytes: 35_000_000,
+        },
+      }),
+    );
+    const line = screen.getByText(/Copies of your data from failed updates/);
+    expect(line.textContent).toContain('33.4 MB');
+    expect(line.textContent).toContain('/srv/station/service/kept-data');
   });
 
   test('following an update expires on a timer whatever the last state, and says where to look', () => {
