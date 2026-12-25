@@ -1,4 +1,5 @@
 import type { FlowConsoleGateProjection } from '@kontourai/flow';
+import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
   type AttentionItem,
   type AttentionProjection,
