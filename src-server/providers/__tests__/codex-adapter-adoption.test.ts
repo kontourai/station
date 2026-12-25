@@ -1033,12 +1033,18 @@ describe('Codex native attached-session adoption', () => {
     ['a plain', {}],
     ['a compressed (#6854)', { compressed: true }],
     [
+      'a since compressed (#6854)',
+      { compressed: true },
+      (path: string) => path.replace(/\.zst$/, ''),
+    ],
+    ['a since restored (#6854)', {}, (path: string) => `${path}.zst`],
+    [
       'a compressed (#6854), long',
       { compressed: true, instructions: 'tool schema '.repeat(20_000) },
     ],
   ])(
     'reconciles an unknown child through a bounded list and %s source-home rollout header',
-    async (_form, stored) => {
+    async (_form, stored, listedAs = (path: string) => path) => {
       const process = new FakeCodexProcess();
       const child = sourceHomeWithRollout(CHILD_ID, stored);
       const unrelated = sourceHomeWithRollout(OTHER_CHILD_ID, {
@@ -1058,7 +1064,7 @@ describe('Codex native attached-session adoption', () => {
         data: [
           {
             id: CHILD_ID,
-            path: child.path,
+            path: listedAs(child.path),
             cwd: '/workspace',
             createdAt: '2026-09-06T12:00:01.000Z',
             threadSource: null,

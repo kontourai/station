@@ -18,3 +18,10 @@ export function isCodexRolloutName(path: string): boolean {
 export function plainCodexRolloutName(path: string): string {
   return isCompressedCodexRollout(path) ? path.slice(0, -'.zst'.length) : path;
 }
+
+/** The same rollout's name in its other form. */
+export function otherCodexRolloutName(path: string): string {
+  return isCompressedCodexRollout(path)
+    ? plainCodexRolloutName(path)
+    : `${path}.zst`;
+}

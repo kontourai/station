@@ -143,7 +143,10 @@ import {
   decodeChatAttachments,
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
-import { isCodexRolloutName } from '../sessions/codex-rollout-file.js';
+import {
+  isCodexRolloutName,
+  otherCodexRolloutName,
+} from '../sessions/codex-rollout-file.js';
 import { MAX_ROLLOUT_HEADER_BYTES } from '../sessions/codex-rollout-session-source.js';
 import {
   isSessionSourceAffinity,
@@ -755,16 +758,20 @@ function timestampMillis(value: unknown): number | undefined {
 
 async function readCodexAdoptionRolloutHeader(
   sourceHome: string,
-  candidatePath: string,
+  listedPath: string,
 ): Promise<{
   id: string;
   forkedFromId: string;
   threadSource: string;
 } | null> {
   try {
-    if (!isAbsolute(candidatePath) || !isCodexRolloutName(candidatePath)) {
+    if (!isAbsolute(listedPath) || !isCodexRolloutName(listedPath)) {
       return null;
     }
+    // Codex may have compressed, or restored, the file since it was listed.
+    const candidatePath = existsSync(listedPath)
+      ? listedPath
+      : otherCodexRolloutName(listedPath);
     const sessionsPath = join(sourceHome, 'sessions');
     if (!existsSync(sessionsPath)) return null;
     const sessionsStat = lstatSync(sessionsPath);
