@@ -41,7 +41,10 @@ import {
   PEER_CONVERSATION_HANDOFF_REFUSAL_CODE,
 } from './peer-chat.js';
 import { PRINCIPAL_UNRESOLVED_CODE } from './principal.js';
-import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from './project-identity.js';
+import {
+  PROJECT_IDENTITY_NOT_PREPARED_CODE,
+  PROJECT_SETUP_UNFINISHED_CODE,
+} from './project-identity.js';
 import { PROJECT_HELD_REFUSAL_CODE } from './project-lifecycle.js';
 import {
   PROJECT_ROOM_DISK_LOW_CODE,
@@ -346,6 +349,8 @@ export const PROVIDER_FAILURE_KINDS = {
   [CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict]: 'conflict',
   [PRINCIPAL_UNRESOLVED_CODE]: 'auth',
   [PROJECT_IDENTITY_NOT_PREPARED_CODE]: 'input_unsupported',
+  // Lasts until a person puts right what is in the way.
+  [PROJECT_SETUP_UNFINISHED_CODE]: 'conflict',
   // No such Project on this Station (#4855): like `stage_not_found`, an
   // absent target, not an outage; a retry cannot find it.
   [PROJECT_ROOM_PROJECT_NOT_FOUND_CODE]: 'input_unsupported',

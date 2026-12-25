@@ -1,4 +1,4 @@
-import { type ApiRequestScope, useProjectQuery } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { prepareProjectIdentity } from '@kontourai/station-sdk/project-identity';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -22,16 +22,14 @@ import './UnfinishedProjectSetup.css';
 export function UnfinishedProjectSetup({
   scope,
   slug,
+  folder,
   onFinished,
 }: {
   scope: ApiRequestScope;
   slug: string;
+  folder?: string;
   onFinished(): void;
 }) {
-  const folder = useProjectQuery(slug, {
-    requestScope: scope,
-    requireRequestScope: true,
-  }).data?.workingDirectory;
   const [attempt, setAttempt] = useState(0);
   const finish = useMutation({
     mutationFn: () =>

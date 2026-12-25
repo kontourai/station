@@ -137,6 +137,8 @@ const isRoomOutage = (error: unknown) =>
 export interface ProjectRoomProps {
   slug: string;
   projectId: string;
+  /** The Project's folder, for a reader who may know it. */
+  folder?: string;
   /** `draftRecoveryKey` is the shell's non-secret reload partition. */
   requestScope: ApiRequestScope & { draftRecoveryKey?: string };
   variant?: 'preview' | 'full';
@@ -557,6 +559,7 @@ function apply<T>(update: Update<T>, current: T): T {
 function ProjectRoomSession({
   slug,
   projectId,
+  folder,
   requestScope,
   variant = 'full',
   onOpenRoom,
@@ -1349,6 +1352,7 @@ function ProjectRoomSession({
           <UnfinishedProjectSetup
             scope={requestScope}
             slug={slug}
+            folder={folder}
             onFinished={room.recover}
           />
         ) : (

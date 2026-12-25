@@ -9,9 +9,6 @@ const mocks = vi.hoisted(() => ({ prepare: vi.fn(), navigate: vi.fn() }));
 vi.mock('@kontourai/station-sdk/project-identity', () => ({
   prepareProjectIdentity: mocks.prepare,
 }));
-vi.mock('@kontourai/station-sdk', () => ({
-  useProjectQuery: () => ({ data: { workingDirectory: '/code/trail' } }),
-}));
 vi.mock('./project-room-navigation', () => ({
   openProjectSettings: mocks.navigate,
 }));
@@ -35,6 +32,7 @@ test('a Project whose setup was cut off is tried once by itself, says what is in
       <UnfinishedProjectSetup
         scope={scope as never}
         slug="trail-notes"
+        folder="/code/trail"
         onFinished={onFinished}
       />
     </QueryClientProvider>,
