@@ -56,17 +56,20 @@ export function parseCoreArgs(args: string[]): ParsedCoreArgs {
 }
 
 /**
- * `--home`, `--base` and `--instance` pick a Station for the commands that run
- * one (`start`, `stop`, `open`, `service`). A command that does not read them
- * must say so: ignoring them would act on another Station than the one meant.
+ * They pick a Station for the commands that run one (`start`, `stop`, `open`,
+ * `service`).
+ */
+export const RUNTIME_SELECTORS = ['home', 'base', 'instance'] as const;
+
+/**
+ * Refuses the {@link RUNTIME_SELECTORS} for every other command: ignoring them
+ * would act on another Station than the one meant.
  */
 export function refuseRuntimeSelectors(
   flags: ParsedCoreArgs['flags'],
   advice: string,
 ): void {
-  const given = ['home', 'base', 'instance'].filter(
-    (name) => flags[name] !== undefined,
-  );
+  const given = RUNTIME_SELECTORS.filter((name) => flags[name] !== undefined);
   if (given.length === 0) return;
   throw new Error(
     `This command doesn't take ${given.map((name) => `--${name}`).join(' or ')}. ${advice}`,
