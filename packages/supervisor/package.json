@@ -9,6 +9,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./instance-lock": "./src/instance-lock.ts",
     "./protocol": "./src/protocol.ts"
   },
   "license": "Apache-2.0"

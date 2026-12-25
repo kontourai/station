@@ -1,5 +1,12 @@
+import { type ChildProcess, spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +19,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { publishActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   type EnvironmentSecurityServiceFactory,
   type EnvironmentSecurityServiceLike,
@@ -159,6 +167,96 @@ describe('environment CLI commands', () => {
       expect(stdout).not.toHaveBeenCalled();
     },
   );
+
+  describe('while a Station is starting on this home', () => {
+    const makeTempDir = trackTempDirs();
+    const children: ChildProcess[] = [];
+    afterEach(() => {
+      for (const child of children.splice(0)) child.kill('SIGKILL');
+    });
+    /** A home whose start lock names `pid`, as its supervisor writes it. */
+    const heldBy = (pid: number) => {
+      const root = makeTempDir('station-starting-');
+      const home = join(root, 'home');
+      const run = join(root, '.home.station-supervisor');
+      mkdirSync(join(home, 'security'), { recursive: true });
+      mkdirSync(run, { mode: 0o700 });
+      writeFileSync(
+        join(run, 'instance-container.lock.1'),
+        JSON.stringify({
+          pid,
+          nonce: 'ab'.repeat(16),
+          startFingerprint: '',
+          createdAt: Date.now(),
+          control: '/nowhere/c.sock',
+        }),
+      );
+      return home;
+    };
+    const living = () => {
+      const child = spawn(process.execPath, [
+        '-e',
+        'setInterval(() => {}, 1000)',
+      ]);
+      children.push(child);
+      return child.pid!;
+    };
+    /** A service that can read once Station has written its identity. */
+    const readsOnce = (home: string) => {
+      const service = makeService();
+      vi.mocked(service.readExistingRecord).mockImplementation(async () => {
+        if (!existsSync(join(home, 'security', 'environment.json')))
+          throw new Error('missing');
+        return INITIAL;
+      });
+      return service;
+    };
+    const show = (home: string, service: EnvironmentSecurityServiceLike) =>
+      runEnvironmentCommand(['credential', 'show'], {
+        createService: () => service,
+        projectHome: home,
+        stdout,
+        stderr,
+        isInteractive: false,
+      });
+
+    test('waits for one that is late, says so once, and then answers', async () => {
+      const home = heldBy(living());
+      const service = readsOnce(home);
+      setTimeout(
+        () => writeFileSync(join(home, 'security', 'environment.json'), '{}'),
+        1_800,
+      );
+      await show(home, service);
+      expect(stderr.mock.calls).toEqual([['Waiting for Station to start…']]);
+      expect(stdout.mock.calls).toEqual([[INITIAL.credential]]);
+      expect(service.initialize).not.toHaveBeenCalled();
+    });
+
+    test('a start that died costs no wait', async () => {
+      const child = spawn(process.execPath, ['-e', '']);
+      await new Promise((resolve) => child.once('exit', resolve));
+      const home = heldBy(child.pid!);
+      const before = Date.now();
+      await expect(show(home, readsOnce(home))).rejects.toThrow(
+        'gets one when it first starts',
+      );
+      expect(Date.now() - before).toBeLessThan(5_000);
+      expect(stderr).not.toHaveBeenCalled();
+    });
+
+    test('gives up after 90 seconds with the reason, not with "start it"', async () => {
+      const home = heldBy(living());
+      const now = vi.spyOn(Date, 'now');
+      const start = Date.now();
+      let reads = 0;
+      now.mockImplementation(() => start + (reads++ > 3 ? 91_000 : 0));
+      await expect(show(home, readsOnce(home))).rejects.toThrow(
+        /is starting, but after 90 seconds .* `station doctor`/,
+      );
+      now.mockRestore();
+    });
+  });
 
   test('reveals the credential only for the explicit credential show command', async () => {
     await runEnvironmentCommand(['credential', 'show'], {

@@ -60,13 +60,14 @@ import {
   unlinkSync,
   writeSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { probeSocket } from './control-server.ts';
 import {
   type Fingerprint,
   processCommandLine,
   processFingerprint,
 } from './generation-registry.ts';
+import { supervisorRunDir } from './protocol.ts';
 
 export class SupervisorStartError extends Error {}
 
@@ -375,6 +376,35 @@ export async function acquireInstanceLock(options: {
   throw new SupervisorStartError(
     `could not take ${options.description} after repeated attempts`,
   );
+}
+
+/**
+ * Whether a supervisor holds any instance of this home now: running, or on its
+ * way up. By its living process, not by the files: a start that died holds
+ * nothing. Reads only.
+ */
+export async function homeIsHeld(home: string): Promise<boolean> {
+  const runDir = supervisorRunDir(resolve(home));
+  let names: string[];
+  try {
+    names = readdirSync(runDir);
+  } catch {
+    return false;
+  }
+  const instances = new Set(
+    names.flatMap((name) => /^instance-(.+)\.lock\.\d+$/.exec(name)?.[1] ?? []),
+  );
+  for (const instance of instances) {
+    const highest = highestEpoch(runDir, instance);
+    if (highest === null) continue;
+    const { state } = await judge(
+      epochPath(runDir, instance, highest),
+      LOCK_PENDING_GRACE_MS,
+      (pid) => processFingerprint(pid),
+    );
+    if (state !== 'dead') return true;
+  }
+  return false;
 }
 
 /** True while `lock` is the highest epoch, still ours, and not released. */
