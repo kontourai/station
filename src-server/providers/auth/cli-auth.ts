@@ -583,6 +583,21 @@ function findCliBinaryWithoutLoginShell(command: string): string | null {
   return null;
 }
 
+/**
+ * What to start for an engine's program, without a shell. Windows looks a bare
+ * name up as `.exe` only, so an engine npm installed (`codex.cmd`) is "not
+ * found" by the name it is typed with: the program {@link findCliBinary} finds
+ * is started, through its launcher, as a chat starts it. Elsewhere the child's
+ * own PATH answers for a bare name, as before.
+ */
+export function cliProgramInvocation(
+  command: string,
+  args: readonly string[],
+): { command: string; args: string[] } {
+  const program = isWindows() ? (findCliBinary(command) ?? command) : command;
+  return cliInvocation(program, args);
+}
+
 // Async twin of findCliBinary. The only thing it adds is AWAITING the
 // augmented-PATH resolution (including the login-shell PATH) instead of
 // racing it -- use it from async call sites so a slow-to-resolve login shell
@@ -652,7 +667,7 @@ export async function runCliCommand(
         })
       : { ...augmented };
     for (const key of bounds?.omitEnv ?? []) delete env[key];
-    const invocation = cliInvocation(command, args);
+    const invocation = cliProgramInvocation(command, args);
     const { stdout, stderr } = await execFile(
       invocation.command,
       invocation.args,
