@@ -1,7 +1,11 @@
 /** @vitest-environment jsdom */
 
 import type { ProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -675,6 +679,63 @@ test.each([
     );
   },
 );
+
+test('a burst of events reads the Task and its history once more, after the reading that was under way', async () => {
+  const waiting: Record<'graph' | 'history', ((value: unknown) => void)[]> = {
+    graph: [],
+    history: [],
+  };
+  const read = (kind: 'graph' | 'history') => () =>
+    new Promise((resolve) => {
+      waiting[kind].push(resolve);
+    });
+  const client = new QueryClient();
+  const view = renderHook(
+    () => {
+      useProjectTaskRoomStream('busy-task');
+      useQuery({
+        queryKey: ['task-graph', 'busy-task'],
+        queryFn: read('graph'),
+      });
+      useQuery({
+        queryKey: projectTaskRoomQueries.history('busy-task').queryKey,
+        queryFn: read('history'),
+      });
+    },
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  const answer = async (value: string) =>
+    act(async () => {
+      for (const kind of ['graph', 'history'] as const)
+        waiting[kind].at(-1)!(value);
+    });
+  try {
+    await waitFor(() => expect(callbacks).toBeDefined());
+    await answer('opened');
+    await act(async () => {
+      for (let n = 0; n < 12; n += 1)
+        callbacks!.onEvent({ kind: 'room', value: {} });
+    });
+    expect(waiting.graph).toHaveLength(2);
+    expect(waiting.history).toHaveLength(2);
+    await answer('as it was at the first event');
+    await waitFor(() => expect(waiting.graph).toHaveLength(3));
+    await waitFor(() => expect(waiting.history).toHaveLength(3));
+    await answer('with the last event');
+    expect(client.getQueryData(['task-graph', 'busy-task'])).toBe(
+      'with the last event',
+    );
+    expect(waiting.graph).toHaveLength(3);
+    expect(waiting.history).toHaveLength(3);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
 
 test('applies a parsed accepted document synchronously without a recovery refetch', async () => {
   const client = new QueryClient({

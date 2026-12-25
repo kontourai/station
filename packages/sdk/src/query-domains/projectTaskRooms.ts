@@ -46,6 +46,32 @@ export {
 
 let taskRoomConnectionSequence = 0;
 
+/**
+ * Reads again after an event, one reading at a time. Events during a reading
+ * share the next one: Station finishes every reading a page asks for, also
+ * those the page gave up, and one that began before an event can miss it.
+ */
+function oneReadingAtATime(read: () => Promise<unknown>): () => void {
+  let reading = false;
+  let again = false;
+  const refresh = () => {
+    if (reading) {
+      again = true;
+      return;
+    }
+    reading = true;
+    void read()
+      .catch(() => {})
+      .finally(() => {
+        reading = false;
+        if (!again) return;
+        again = false;
+        refresh();
+      });
+  };
+  return refresh;
+}
+
 export type { ProjectTaskRoomBrowserLiveSnapshot } from '@kontourai/station-contracts/project-task-room-browser';
 export {
   appendProjectTaskRoomHumanMessage,
@@ -511,9 +537,10 @@ export function useProjectTaskRoomStream(
       if (!isCurrentStream()) return;
       notifyProjectTaskRoomCallback(callback);
     };
-    const invalidateHistory = () => {
+    const invalidateHistory = oneReadingAtATime(async () => {
+      if (!isCurrentStream()) return;
       const queryKey = projectTaskRoomQueries.history(taskId).queryKey;
-      void client.invalidateQueries(
+      await client.invalidateQueries(
         {
           queryKey,
           // Presence snapshots must not silently retry a failed admitted page.
@@ -524,7 +551,11 @@ export function useProjectTaskRoomStream(
         },
         { cancelRefetch: false },
       );
-    };
+    });
+    const invalidateGraph = oneReadingAtATime(async () => {
+      if (!isCurrentStream()) return;
+      await client.invalidateQueries({ queryKey: ['task-graph', taskId] });
+    });
     const recoverDocument = (
       gap: { kind: 'gap'; floor: string } | { kind: 'unavailable' } = {
         kind: 'unavailable',
@@ -589,9 +620,7 @@ export function useProjectTaskRoomStream(
               notifyCurrent(() => callbackRef.current?.onRoom?.(live));
             else {
               invalidateHistory();
-              void client.invalidateQueries({
-                queryKey: ['task-graph', taskId],
-              });
+              invalidateGraph();
             }
           } else if (event.kind === 'snapshot') {
             const live = parseProjectTaskRoomBrowserLiveSnapshot(event.value);
