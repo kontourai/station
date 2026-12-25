@@ -332,6 +332,7 @@ export async function projectAuthorityFixture() {
     });
   return {
     app,
+    store,
     membership,
     scope,
     security,

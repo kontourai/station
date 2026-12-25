@@ -454,11 +454,28 @@ describe('a backup that came back', () => {
     expect(chainOf(store, task)[2]!.what).toEqual(['deleted']);
 
     // Then nothing says any more what it was. Who deleted it stays.
+    const other = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Another' });
+    const others = chainOf(store, other);
     store.forget({ task });
-    const [made, , deleted] = chainOf(store, task);
-    expect(store.texts(made!.id)).toEqual([]);
-    expect(store.names(made!.id)).toEqual({});
-    expect(store.names(deleted!.id)).toEqual({ person: 'Maya' });
+    const left = chainOf(store, task);
+    expect(left.map(({ event, what }) => [event, what])).toEqual([
+      ['begun', ['deleted']],
+      ['done', []],
+    ]);
+    expect(store.names(left[0]!.id)).toEqual({ person: 'Maya' });
+    expect(
+      JSON.stringify(db.prepare('SELECT * FROM recorded_change_texts').all()),
+    ).not.toContain('Berth plan');
+    // Only that one: everything else is as locked as before.
+    expect(chainOf(store, other)).toEqual(others);
+    expect(() => db.exec('DELETE FROM recorded_changes')).toThrow(
+      'only ever added',
+    );
+    const again = open();
+    await again.graph.settleRecordedChanges();
+    expect(chainOf(again.store, task)).toEqual(left);
   });
 
   test('Tasks from before the record stay as they are: nothing is invented', async () => {

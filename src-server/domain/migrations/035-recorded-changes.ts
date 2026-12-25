@@ -82,8 +82,14 @@ BEFORE UPDATE ON recorded_changes
 BEGIN
   SELECT RAISE(ABORT, 'recorded changes are only ever added');
 END;
+-- A deleted Task or Project takes its whole history along. Named here for that
+-- one save only; nothing else can remove an entry.
+CREATE TABLE IF NOT EXISTS recorded_histories_going (
+  chain TEXT PRIMARY KEY
+) STRICT;
 CREATE TRIGGER IF NOT EXISTS recorded_changes_no_delete
 BEFORE DELETE ON recorded_changes
+WHEN OLD.chain NOT IN (SELECT chain FROM recorded_histories_going)
 BEGIN
   SELECT RAISE(ABORT, 'recorded changes are only ever added');
 END;

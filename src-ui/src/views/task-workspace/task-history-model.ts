@@ -329,17 +329,20 @@ export function historyStages(
         );
     } else if (key === current && !stays) since = at;
     if (key === 'in_progress') {
-      const by = historyWho(state.by, agents);
-      if (state.by.kind === 'person') handedOverBy = by;
-      holder.set(
-        key,
-        state.agent
-          ? { name: agentName(state.agent, agents), look: 'agent' }
-          : by,
-      );
+      // Whoever handed it over this time. An automation or an agent that began
+      // by itself is nobody the result could come back to.
+      handedOverBy =
+        state.by.kind === 'person' ? historyWho(state.by, agents) : undefined;
+      const has = state.agent
+        ? { name: agentName(state.agent, agents), look: 'agent' as const }
+        : handedOverBy;
+      if (has) holder.set(key, has);
+      else holder.delete(key);
     }
-    // The result comes back to whoever handed the Task over.
-    if (key === 'in_review' && handedOverBy) holder.set(key, handedOverBy);
+    if (key === 'in_review') {
+      if (handedOverBy) holder.set(key, handedOverBy);
+      else holder.delete(key);
+    }
   }
   const shelves = (['blocked', 'backlog', 'canceled'] as const).filter((key) =>
     seen.has(key),

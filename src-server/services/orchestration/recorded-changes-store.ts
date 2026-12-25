@@ -146,11 +146,15 @@ export interface RecordedChangesStore {
   /**
    * Takes away, for good, what identifies a person or describes a Task. A
    * person's names go; with `number` also what says whose number it is, so
-   * nobody can be told from it any more. A Task's texts and names go, except
-   * who deleted it. The entries stay.
+   * nobody can be told from it any more; the entries stay. A Task goes with its
+   * whole history, except who deleted it and when. A Project goes with its own;
+   * its Tasks stay when it is deleted, and so do their histories.
    */
   forget(
-    what: { person: string; number?: boolean } | { task: ChangedTask },
+    what:
+      | { person: string; number?: boolean }
+      | { task: ChangedTask }
+      | { project: string },
   ): void;
 }
 
@@ -604,16 +608,27 @@ export function createSqliteRecordedChangesStore(
     },
     forget(what) {
       forGood(() => {
-        if ('task' in what) {
-          const chain = taskChain(what.task);
+        if (!('person' in what)) {
+          const chain =
+            'task' in what ? taskChain(what.task) : projectChain(what.project);
+          // Who deleted a Task, and when: all that is left of it.
+          const kept = `SELECT change_id FROM recorded_changes WHERE chain = ?
+            AND EXISTS (SELECT 1 FROM json_each(what) WHERE value = 'deleted')`;
+          const going = `SELECT change_id FROM recorded_changes WHERE chain = ?`;
           db.prepare(
-            'DELETE FROM recorded_change_texts WHERE change_id IN (SELECT change_id FROM recorded_changes WHERE chain = ?)',
+            `DELETE FROM recorded_change_texts WHERE change_id IN (${going})`,
           ).run(chain);
           db.prepare(
-            `DELETE FROM recorded_change_names WHERE change_id IN (
-               SELECT change_id FROM recorded_changes WHERE chain = ? AND author_kind IS NOT NULL
-                  AND NOT EXISTS (SELECT 1 FROM json_each(what) WHERE value = 'deleted'))`,
+            `DELETE FROM recorded_change_names WHERE change_id IN (${going})
+               AND change_id NOT IN (${kept})`,
+          ).run(chain, chain);
+          db.prepare(
+            'INSERT INTO recorded_histories_going (chain) VALUES (?)',
           ).run(chain);
+          db.prepare(
+            `DELETE FROM recorded_changes WHERE chain = ? AND change_id NOT IN (${kept})`,
+          ).run(chain, chain);
+          db.prepare('DELETE FROM recorded_histories_going').run();
           return;
         }
         const known = db

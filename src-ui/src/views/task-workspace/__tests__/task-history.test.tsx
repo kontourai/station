@@ -243,6 +243,25 @@ describe('the bar', () => {
     expect(shown[2]!.has?.name).toBe('Maya');
   });
 
+  test('shows no person in Review when nobody handed it over, also not one from before', () => {
+    const automation = { by: { kind: 'automation', name: 'Nightly check' } };
+    const shown = stages(
+      [
+        state(at(8), 'todo', 'in_progress', { agent: { id: 'scout' } }),
+        state(at(9), 'in_progress', 'todo', { by: { kind: 'station' } }),
+        state(at(10), 'todo', 'in_progress', {
+          ...automation,
+          agent: { id: 'scout' },
+        }),
+        state(at(11), 'in_progress', 'review', automation),
+      ],
+      'review',
+    );
+    expect(shown[1]!.has?.name).toBe('Scout');
+    expect(shown[2]!.time).toMatch(/^since /);
+    expect(shown[2]!.has).toBeUndefined();
+  });
+
   test('has only the states of this Task, and invents no time', () => {
     const shown = stages([], 'in_progress');
     expect(shown.map(({ key }) => key)).toEqual([

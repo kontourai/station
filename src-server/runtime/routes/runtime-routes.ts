@@ -12972,6 +12972,8 @@ export function configureRuntimeRoutes(
     roomAgents: () => roomAgentRuntime?.module,
     coordinator: () => roomCoordinator?.store ?? null,
     terminals: () => context.scopedTerminals.sessions,
+    recordedChanges: () =>
+      context.orchestrationEventStore?.recordedChangesStore(),
     deviceShares: () => deviceShareStore,
     library: () => projectLibrary?.project.uploads,
     browser: () => browserService,
