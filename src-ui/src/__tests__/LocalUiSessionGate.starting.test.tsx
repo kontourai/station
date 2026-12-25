@@ -97,9 +97,9 @@ describe('a page opened before its Station answers for the first time', () => {
   });
 
   test('only the proxy’s own answer counts, and an older one is away', async () => {
-    expect(await readStationUiProxyUnavailable(proxyAnswer(true))).toBe(
-      'starting',
-    );
+    expect(await readStationUiProxyUnavailable(proxyAnswer(true))).toEqual({
+      starting: true,
+    });
     expect(await readStationUiProxyUnavailable(proxyAnswer(false))).toBe(
       'away',
     );

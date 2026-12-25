@@ -123,6 +123,13 @@ export interface GenerationManagerOptions {
   onEvent?: (event: SupervisorEvent) => void;
   /** A generation started while none served, and did not come to serve. */
   onFailedStart?: (failed: FailedStart) => void;
+  /**
+   * A service: failed starts never end the supervisor. It pauses longer, and
+   * what serves the page stays up to say why.
+   */
+  keepTrying?: boolean;
+  /** How long to pause after a failed start, at least. */
+  pauseAfterFailedStart?: () => number;
   /** A generation serves: earlier failed starts are over. */
   onServing?: () => void;
   /** Called once when crash restarts exceed the failure budget. */
@@ -1103,7 +1110,10 @@ export class GenerationManager {
     this.consecutiveFailures += 1;
     this.unservedFailures += 1;
     const failures = Math.max(this.failures.length, this.unservedFailures);
-    if (failures >= this.restartConfig.maxFailures) {
+    if (
+      failures >= this.restartConfig.maxFailures &&
+      !this.options.keepTrying
+    ) {
       this.giveUp(failures);
       return false;
     }
@@ -1112,9 +1122,13 @@ export class GenerationManager {
 
   private async recordFailureAndWait(): Promise<boolean> {
     if (!this.noteFailure()) return false;
-    const backoff = Math.min(
-      this.restartConfig.initialBackoffMs * 2 ** (this.consecutiveFailures - 1),
-      this.restartConfig.maxBackoffMs,
+    const backoff = Math.max(
+      Math.min(
+        this.restartConfig.initialBackoffMs *
+          2 ** (this.consecutiveFailures - 1),
+        this.restartConfig.maxBackoffMs,
+      ),
+      this.options.pauseAfterFailedStart?.() ?? 0,
     );
     this.lastBackoffMs = backoff;
     this.setState('restarting');

@@ -497,7 +497,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     effectiveResolution.kind === 'host-unavailable' &&
     'starting' in effectiveResolution
   )
-    return <StationStarting />;
+    return <StationStarting failedStarts={effectiveResolution.failedStarts} />;
   if (effectiveResolution.kind === 'host-unavailable') {
     return (
       // `local-ui-session-recovery` carries no styling: it is the hook the

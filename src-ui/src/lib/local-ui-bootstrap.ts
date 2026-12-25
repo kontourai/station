@@ -34,15 +34,18 @@ export type LocalUiAccessNotice =
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }
   /** `starting`: the Station has not answered anybody since it was started. */
-  | { kind: 'host-unavailable'; starting?: true }
+  | { kind: 'host-unavailable'; starting?: true; failedStarts?: string }
   | { kind: 'access-required'; notice?: LocalUiAccessNotice };
 
 function hostUnavailable(
-  state: 'starting' | 'away',
+  state: Exclude<
+    Awaited<ReturnType<typeof readStationUiProxyUnavailable>>,
+    false
+  >,
 ): Extract<LocalUiSessionResolution, { kind: 'host-unavailable' }> {
-  return state === 'starting'
-    ? { kind: 'host-unavailable', starting: true }
-    : { kind: 'host-unavailable' };
+  return state === 'away'
+    ? { kind: 'host-unavailable' }
+    : { kind: 'host-unavailable', ...state };
 }
 
 /**

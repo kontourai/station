@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import { setTimeout as setNodeTimeout } from 'node:timers';
 import type { ClaimHostOwnerResult } from '@kontourai/station-shared/instance-registry';
 import { resolveOwnProcessIdentity } from '@kontourai/station-shared/process-identity';
+import {
+  lastFailedStart,
+  pauseBeforeStart,
+} from '@kontourai/station-supervisor/start-record';
 import { createDesktopCompanion } from './desktop-companion.js';
 import { type HostPressureReading, readHostPressure } from './host-pressure.js';
 import {
@@ -487,9 +491,11 @@ export async function superviseService(
           return false;
         }
         consecutiveSupervisorFailures += 1;
-        const delay = Math.min(
-          30_000,
-          5_000 * 2 ** (consecutiveSupervisorFailures - 1),
+        // The service manager or the container starts this again at once, so
+        // what keeps failing is paused for here.
+        const delay = Math.max(
+          Math.min(30_000, 5_000 * 2 ** (consecutiveSupervisorFailures - 1)),
+          pauseBeforeStart(lastFailedStart(lifecycle.baseDir), now()),
         );
         console.error(
           `Station service start failed; exiting after ${delay}ms:`,

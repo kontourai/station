@@ -97,7 +97,7 @@ export async function isStationUiProxyUnavailableResponse(
  */
 export async function readStationUiProxyUnavailable(
   response: Response,
-): Promise<false | 'starting' | 'away'> {
+): Promise<false | 'away' | { starting: true; failedStarts?: string }> {
   if (!isStationUiProxyUnavailableStatus(response.status)) return false;
   // `unknown`, not a cast to the envelope's shape: the cast is what let a `null`
   // body reach a field read and throw past this function entirely (exit 2 below).
@@ -128,8 +128,12 @@ export async function readStationUiProxyUnavailable(
     ready?: unknown;
     status?: unknown;
     starting?: unknown;
+    failedStarts?: unknown;
   };
   if (envelope.ready !== false || envelope.status !== 'unavailable')
     return false;
-  return envelope.starting === true ? 'starting' : 'away';
+  if (envelope.starting !== true) return 'away';
+  return typeof envelope.failedStarts === 'string'
+    ? { starting: true, failedStarts: envelope.failedStarts }
+    : { starting: true };
 }

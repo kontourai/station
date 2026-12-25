@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import {
   clearStartRecord,
-  describeFailedStart,
   pauseBeforeStart,
   readStartRecord,
   recordFailedStart,
@@ -30,7 +29,7 @@ describe('what failed starts leave beside the start lock', () => {
       firstAt: 1_000,
       lastAt: 3_000,
     });
-    expect(describeFailedStart(readStartRecord(runDir, 'container')!)).toBe(
+    expect(readStartRecord(runDir, 'container')!.says).toBe(
       'Station has not started 3 times in a row: the last start stood still at “tasks” (40 of 125).',
     );
     // No half-written file is left, and nothing but step, counts and times.
@@ -49,6 +48,7 @@ describe('what failed starts leave beside the start lock', () => {
         'step',
         'done',
         'total',
+        'says',
       ].sort(),
     );
     clearStartRecord(runDir, 'container');
@@ -67,7 +67,14 @@ describe('what failed starts leave beside the start lock', () => {
   it('waits longer after each failure, at most a quarter of an hour, and never for good', () => {
     const at = (failures: number, now = 0) =>
       pauseBeforeStart(
-        { version: 1, failures, firstAt: 0, lastAt: 0, reason: 'exited' },
+        {
+          version: 1,
+          failures,
+          firstAt: 0,
+          lastAt: 0,
+          reason: 'exited',
+          says: '',
+        },
         now,
       );
     expect([1, 2, 3, 4, 5, 9, 50].map((n) => at(n) / 1_000)).toEqual([

@@ -137,7 +137,17 @@ import {
   WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
   windowsSystemUtilityPath,
 } from '@kontourai/station-shared/windows-path-trust';
-import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
+import {
+  supervisorRunDir,
+  WORKLOAD_HOST_BUNDLE_NAME,
+} from '@kontourai/station-supervisor/protocol';
+import {
+  readStartRecord,
+  START_FAILED_ADVICE,
+  type StartRecord,
+  startRecordPath,
+  TELL_AFTER_FAILED_STARTS,
+} from '@kontourai/station-supervisor/start-record';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
 import {
   CWD,
@@ -276,6 +286,8 @@ interface UiServerDeps {
   /** Backend-owned HTML paths that bypass the navigation SPA fallback. */
   backendNavigationPrefixes?: string[];
   readinessFile?: string;
+  /** What the supervisor writes about failed starts (`start-record.ts`). */
+  startRecordFile?: string;
   /**
    * The boot identity the backend must answer with. `supervised`: the backend
    * runs under the process supervisor, whose handoffs may serve a rebuilt
@@ -383,6 +395,7 @@ function createUiRequestHandler(
     backendExcludedPrefixes = [],
     backendNavigationPrefixes = [],
     readinessFile,
+    startRecordFile,
     identity,
     internalApiToken,
     trustedTailscaleServeOrigin,
@@ -683,17 +696,35 @@ function createUiRequestHandler(
       'Content-Type': 'application/json',
       ...(upload ? { Connection: 'close' } : {}),
     });
-    // Until the host has answered once since this process began, it is
-    // starting: a page that opens now was never connected.
-    res.end(
-      JSON.stringify({
-        ready: false,
-        status: 'unavailable',
-        ...(hostAnswered ? {} : { starting: true }),
-      }),
-    );
+    res.end(JSON.stringify(unavailableBody()));
   };
+  // Until the host has answered once since this process began, it is
+  // starting: a page that opens now was never connected.
   let hostAnswered = false;
+  /** Why earlier starts failed, once there were a few; a person reads it. */
+  const failedStarts = (): string | undefined => {
+    if (!startRecordFile) return undefined;
+    try {
+      const record = JSON.parse(fs.readFileSync(startRecordFile, 'utf8'));
+      return record.version === 1 &&
+        record.failures >= 3 &&
+        typeof record.says === 'string'
+        ? record.says.slice(0, 300)
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const unavailableBody = () => {
+    if (hostAnswered) return { ready: false, status: 'unavailable' };
+    const says = failedStarts();
+    return {
+      ready: false,
+      status: 'unavailable',
+      starting: true,
+      ...(says ? { failedStarts: says } : {}),
+    };
+  };
   const proxyToBackend = (
     req: import('node:http').IncomingMessage,
     res: import('node:http').ServerResponse,
@@ -1273,12 +1304,12 @@ function createUiRequestHandler(
       html
         ? hostAnswered
           ? '<!doctype html><meta http-equiv="refresh" content="3"><title>Station recovering</title><main><h1>Station is recovering</h1><p>This page opens by itself.</p></main>'
-          : '<!doctype html><meta http-equiv="refresh" content="3"><title>Station is starting</title><main><h1>Station is starting</h1><p>This page opens by itself.</p></main>'
-        : JSON.stringify({
-            ready: false,
-            status: 'unavailable',
-            ...(hostAnswered ? {} : { starting: true }),
-          }),
+          : '<!doctype html><meta http-equiv="refresh" content="3"><title>Station is starting</title><main><h1>Station is starting</h1><p>This page opens by itself.</p>' +
+            (failedStarts() ?? '')
+              .replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)
+              .replace(/^(.+)$/, '<p>$1</p>') +
+            '</main>'
+        : JSON.stringify(unavailableBody()),
     );
   };
   return (
@@ -1500,6 +1531,7 @@ export function buildUiServerScript(opts: {
   uiPort: number;
   host?: string;
   readinessFile?: string;
+  startRecordFile?: string;
   identity?: SupervisedBootIdentity;
   hostedTenantAuthorities?: Record<string, string>;
   /** Exit when the IPC channel from the launcher that started it closes. */
@@ -1523,7 +1555,7 @@ export function buildUiServerScript(opts: {
   return `
     ${nameHelperShim}
     const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path');
-    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
+    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,startRecordFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
       {
         dir: opts.uiDir,
         mime: UI_MIME_TYPES,
@@ -1534,6 +1566,7 @@ export function buildUiServerScript(opts: {
         backendNavigationPrefixes: UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
         immutableAssetPattern: UI_IMMUTABLE_ASSET_PATTERN.source,
         readinessFile: opts.readinessFile,
+        startRecordFile: opts.startRecordFile,
         identity: opts.identity,
         guardFallbackDirectory: import.meta.dirname,
         stagedGuard:
@@ -1560,7 +1593,7 @@ export function buildUiServerScript(opts: {
     const classifyMediaUpload=${mediaUploadPolicy.toString()};
     const uploadPolicy=(method,path)=>classifyMediaUpload(method,path,mediaUploadPolicies);
     const uiRequestHandler=(deps)=>(${createUiRequestHandler.toString()})(deps,uploadPolicy);
-    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
+    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,startRecordFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
     server.once('close',()=>readinessReader?.close());
     process.once('exit',()=>readinessReader?.close());
     (${configureHttpReceive.toString()})(server,uploadPolicy,mediaUploadPolicies.walkthrough.totalMs);
@@ -4239,6 +4272,15 @@ export interface IdentityWaitOptions {
    * bounded cap (default 90s + 2×45s).
    */
   childAlive?: () => boolean;
+  /**
+   * A supervised start: what its failed tries came to so far, if any. With it
+   * the supervisor alone judges whether the start still moves, so this wait
+   * has no end of its own while the supervisor lives and nothing else answers
+   * on the port. It says each failed try once, and stops after a few.
+   */
+  failedStarts?: () => StartRecord | undefined;
+  /** A service: it waits on, and the page says why, instead of stopping. */
+  keepTrying?: boolean;
   extensionMs?: number;
   maxExtensions?: number;
   log?: (line: string) => void;
@@ -4350,18 +4392,33 @@ export async function waitForIdentity(
   // values. Kept out of `lastFailure` so the parenthesised reason stays the
   // exact phrase `classifyStartFailure` (scripts/run-e2e-suite.mjs) matches.
   let lastMismatchDetail = '';
+  const before = options?.failedStarts?.();
+  let told = before?.lastAt;
   while (true) {
     throwIfReadinessAborted(options?.signal);
+    const failed = options?.failedStarts?.();
+    if (failed && failed.lastAt !== told) {
+      told = failed.lastAt;
+      if (
+        !options?.keepTrying &&
+        failed.failures - (before?.failures ?? 0) >= TELL_AFTER_FAILED_STARTS
+      )
+        throw new Error(`${failed.says} ${START_FAILED_ADVICE}`);
+      log(`${failed.says} Trying again.`);
+    }
     if (Date.now() >= deadline) {
       // Last-attempt-only by design: a mismatch followed by a refused connect
       // re-enables extension. That is correct (the port owner went away, so
       // this child may yet win it) and stays bounded by maxExtensions.
+      const supervised = options?.failedStarts !== undefined;
       const extendable =
-        lastKind !== null && SLOW_BOOT_FAILURE_KINDS.has(lastKind);
+        lastKind !== null &&
+        (SLOW_BOOT_FAILURE_KINDS.has(lastKind) ||
+          (supervised && lastKind === 'supervisor-not-serving'));
       if (
         !options?.childAlive ||
         !extendable ||
-        extensionsUsed >= maxExtensions ||
+        (!supervised && extensionsUsed >= maxExtensions) ||
         !options.childAlive()
       ) {
         break;
@@ -4369,7 +4426,9 @@ export async function waitForIdentity(
       extensionsUsed += 1;
       deadline = Date.now() + extensionMs;
       log(
-        `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
+        supervised
+          ? 'Station is still starting. Its supervisor ends a start that stands still, so this waits.'
+          : `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
       );
     }
     const remainingMs = deadline - Date.now();
@@ -5473,6 +5532,14 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           uiPort,
           host,
           readinessFile: opts.readinessFile,
+          ...(launch.supervised
+            ? {
+                startRecordFile: startRecordPath(
+                  supervisorRunDir(projectHome),
+                  instanceId,
+                ),
+              }
+            : {}),
           identity: {
             instanceId,
             sha: buildManifest?.sha ?? 'unknown',
@@ -5617,6 +5684,12 @@ export async function start(opts: StartOptions = {}): Promise<void> {
             signal,
             ...(launch.supervised
               ? {
+                  keepTrying: opts.supervisorPid !== undefined,
+                  failedStarts: () =>
+                    readStartRecord(
+                      supervisorRunDir(generation.baseDir),
+                      generation.instanceId,
+                    ),
                   supervisor: {
                     target: supervisorTarget(generation),
                     pid: serverProc.pid!,

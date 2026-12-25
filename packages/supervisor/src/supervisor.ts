@@ -39,7 +39,8 @@ import {
 import { startSelfCheck } from './self-check.ts';
 import {
   clearStartRecord,
-  describeFailedStart,
+  pauseBeforeStart,
+  readStartRecord,
   recordFailedStart,
 } from './start-record.ts';
 import { WorkloadHost } from './workload-host.ts';
@@ -313,11 +314,20 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     },
     onFailedStart: (failed) =>
       log(
-        describeFailedStart(
-          recordFailedStart(runDir, options.instance, failed, clock.now()),
-        ),
+        recordFailedStart(runDir, options.instance, failed, clock.now()).says,
       ),
     onServing: () => clearStartRecord(runDir, options.instance),
+    // Started by a service, which would only start it again from zero.
+    ...(options.exitWithParent
+      ? {
+          keepTrying: true,
+          pauseAfterFailedStart: () =>
+            pauseBeforeStart(
+              readStartRecord(runDir, options.instance),
+              clock.now(),
+            ),
+        }
+      : {}),
     onGiveUp: () => void shutdown(1),
   });
 

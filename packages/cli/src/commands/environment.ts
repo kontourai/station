@@ -52,6 +52,10 @@ import {
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
 import { homeIsHeld } from '@kontourai/station-supervisor/instance-lock';
 import {
+  lastFailedStart,
+  START_FAILED_ADVICE,
+} from '@kontourai/station-supervisor/start-record';
+import {
   ENVIRONMENT_ACCESS_ACTIONS,
   environmentAccessRoute,
 } from '../environment-access-actions.js';
@@ -2756,7 +2760,10 @@ async function readOwnRecord(
     if (start === 'ready') return await service.readExistingRecord();
     throw new Error(
       start === 'long'
-        ? `Station is starting, but after ${START_WAIT_MS / 1_000} seconds it still has no identity. \`station doctor\` checks what is missing. (Home: ${terminalSafeText(home)})`
+        ? `Station is starting, but after ${START_WAIT_MS / 1_000} seconds it still has no identity. ${terminalSafeText(lastFailedStart(home)?.says ?? '')} ${START_FAILED_ADVICE} (Home: ${terminalSafeText(home)})`.replace(
+            / {2,}/g,
+            ' ',
+          )
         : `This Station has no identity yet: it gets one when it first starts. Start it, then run this again. (Home: ${terminalSafeText(home)})`,
       { cause: error },
     );

@@ -22,6 +22,8 @@ export interface StartRecord extends FailedStart {
   readonly failures: number;
   readonly firstAt: number;
   readonly lastAt: number;
+  /** The same for a person, so that every place says it alike. */
+  readonly says: string;
 }
 
 /** From here on the failed starts are said, not only tried again. */
@@ -30,8 +32,9 @@ export const TELL_AFTER_FAILED_STARTS = 3;
 const FILE = /^start-(.+)\.json$/;
 const REASONS = ['stood-still', 'exited', 'refused', 'never-loaded'] as const;
 
-const recordPath = (runDir: string, instance: string) =>
-  join(runDir, `start-${instance}.json`);
+export function startRecordPath(runDir: string, instance: string): string {
+  return join(runDir, `start-${instance}.json`);
+}
 
 function parse(raw: string): StartRecord | undefined {
   try {
@@ -42,6 +45,7 @@ function parse(raw: string): StartRecord | undefined {
       whole(value.failures) &&
       whole(value.firstAt) &&
       whole(value.lastAt) &&
+      typeof value.says === 'string' &&
       REASONS.some((reason) => reason === value.reason) &&
       (value.step === undefined || typeof value.step === 'string') &&
       (value.done === undefined || whole(value.done)) &&
@@ -58,7 +62,7 @@ export function readStartRecord(
   instance: string,
 ): StartRecord | undefined {
   try {
-    return parse(readFileSync(recordPath(runDir, instance), 'utf8'));
+    return parse(readFileSync(startRecordPath(runDir, instance), 'utf8'));
   } catch {
     return undefined;
   }
@@ -87,14 +91,16 @@ export function recordFailedStart(
   now: number,
 ): StartRecord {
   const before = readStartRecord(runDir, instance);
+  const failures = (before?.failures ?? 0) + 1;
   const record: StartRecord = {
     version: 1,
-    failures: (before?.failures ?? 0) + 1,
+    failures,
     firstAt: before?.firstAt ?? now,
     lastAt: now,
+    says: describe({ ...failed, failures }),
     ...failed,
   };
-  const path = recordPath(runDir, instance);
+  const path = startRecordPath(runDir, instance);
   const temp = `${path}.${randomBytes(4).toString('hex')}.tmp`;
   try {
     writeFileSync(temp, JSON.stringify(record), { mode: 0o600, flag: 'wx' });
@@ -111,14 +117,18 @@ export function recordFailedStart(
 
 export function clearStartRecord(runDir: string, instance: string): void {
   try {
-    unlinkSync(recordPath(runDir, instance));
+    unlinkSync(startRecordPath(runDir, instance));
   } catch {
     // None.
   }
 }
 
+/** What a person can do; `station doctor` repeats the reason with its checks. */
+export const START_FAILED_ADVICE =
+  '`station doctor` checks what is missing. Your data is left as it is.';
+
 /** Why the last start failed, for a person. */
-export function describeFailedStart(record: StartRecord): string {
+function describe(record: FailedStart & { failures: number }): string {
   const { step, done, total, reason, failures } = record;
   const place = step
     ? `at “${step.replaceAll('-', ' ')}”${
