@@ -20,6 +20,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { AttachedNotice } from '../state';
 import {
   microphoneNeedsSecureConnection,
   SecureConnectionGate,
@@ -72,7 +73,9 @@ function GuidedOrb(props: VoiceOrbProps) {
                 title="Set up dictation"
                 onClose={entry.closeSetup}
               />
-              <p role="status">{PRESSED_PART_MISSING}</p>
+              <AttachedNotice
+                notice={{ tone: 'warning', text: PRESSED_PART_MISSING }}
+              />
             </ResponsiveDialogSurface>
           )}
           componentProps={{

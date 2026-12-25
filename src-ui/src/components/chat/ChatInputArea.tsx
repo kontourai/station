@@ -134,7 +134,7 @@ import {
 import './chat.css';
 import '../control-surfaces.css';
 import { latePart, PRESSED_PART_MISSING } from '../latePart';
-import { SkeletonBlock, SkeletonList } from '../state';
+import { AttachedNotice, SkeletonBlock, SkeletonList } from '../state';
 
 type ModelPickerFrame = Pick<
   ComponentProps<
@@ -179,7 +179,12 @@ const AgentModelPicker = latePart(
         <SkeletonList count={3} withIcon={false} label="Loading models" />,
       ),
     missing: (props) =>
-      modelPickerFrame(props, <p role="status">{PRESSED_PART_MISSING}</p>),
+      modelPickerFrame(
+        props,
+        <AttachedNotice
+          notice={{ tone: 'warning', text: PRESSED_PART_MISSING }}
+        />,
+      ),
   },
 );
 

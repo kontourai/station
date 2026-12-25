@@ -46,7 +46,7 @@ describe('a part inside something people are using', () => {
     render(
       <form>
         <textarea aria-label="Message" />
-          <Menu name="Files" onClose={() => {}} />
+        <Menu name="Files" onClose={() => {}} />
       </form>,
     );
     const box = screen.getByLabelText<HTMLTextAreaElement>('Message');
@@ -71,10 +71,7 @@ describe('a part inside something people are using', () => {
     const Menu = latePart(load, {
       missing: ({ onClose }) => <PressedPartMissing onClose={onClose} />,
     });
-    render(
-        <Menu name="Models" onClose={() => {}} />
-      </Suspense>,
-    );
+    render(<Menu name="Models" onClose={() => {}} />);
     expect(
       await screen.findByText("Couldn't load this. Trying again."),
     ).toBeTruthy();
