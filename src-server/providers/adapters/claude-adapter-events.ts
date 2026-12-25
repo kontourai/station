@@ -52,7 +52,7 @@ import {
   classifyClaudeResultOutcome,
   claudeResultFailureText,
 } from './claude-result-outcome.js';
-import { claudeSourceResumeCursor } from './claude-resume-cursor.js';
+import { claudeCursorFor } from './claude-resume-cursor.js';
 import {
   type ClaudeSdkTurnContext,
   type ClaudeSdkTurnLedger,
@@ -600,10 +600,10 @@ export function mapClaudeSdkMessage({
       interruptEngine?.();
       return;
     }
-    const sourceCursor = claudeSourceResumeCursor(record.session.resumeCursor);
-    record.session.resumeCursor = sourceCursor
-      ? { ...sourceCursor, claudeSessionId: message.session_id }
-      : message.session_id;
+    record.session.resumeCursor = claudeCursorFor(
+      record.session.resumeCursor,
+      message.session_id,
+    );
     // The init message's `cwd` is the engine process's working directory,
     // which follows the agent's own `cd` between turns: a resumed query
     // reports wherever the shell last stopped. The session's folder is the

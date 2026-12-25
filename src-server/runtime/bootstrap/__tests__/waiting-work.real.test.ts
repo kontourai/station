@@ -107,6 +107,7 @@ function station() {
     writeFileSync(join(home, path), JSON.stringify(value));
   };
   write('config/app.json', {
+    defaultModel: '',
     builtinAgentEngineConnectionId: null,
     attachedSessionsOutsideProjects: false,
     telemetryTier: { kontour: 'off', operator: 'off' },
@@ -178,7 +179,14 @@ function station() {
     };
     child.stdout?.on('data', append);
     child.stderr?.on('data', append);
-    return { kill: () => kill(child), output: () => output };
+    return {
+      kill: () => kill(child),
+      /** Its log; throws when it ended by itself. */
+      output: () => {
+        if (child.exitCode !== null) throw new Error(`it ended:\n${output}`);
+        return output;
+      },
+    };
   };
 
   const told = (): Told[] => {
@@ -228,6 +236,20 @@ function station() {
         if (logs.kind !== 'available') throw new Error(logs.kind);
         return logs.value;
       }),
+    /** One row, read beside the running Station. */
+    query: <T>(sql: string): T | undefined => {
+      const path = join(home, 'data', 'orchestration.sqlite');
+      if (!existsSync(path)) return undefined;
+      const database = new DatabaseSync(path, { readOnly: true });
+      try {
+        return database.prepare(sql).get() as T | undefined;
+      } catch {
+        // Its tables aren't there yet.
+        return undefined;
+      } finally {
+        database.close();
+      }
+    },
     store: <T>(use: (store: EventStore, database: string) => T): T => {
       const database = join(home, 'data', 'orchestration.sqlite');
       const store = new EventStore(database);
@@ -249,8 +271,9 @@ async function eventually<T>(
   for (;;) {
     const value = read();
     if (value) return value;
+    const seen = output();
     if (Date.now() > deadline)
-      throw new Error(`timed out waiting for ${what}\n${output()}`);
+      throw new Error(`timed out waiting for ${what}\n${seen}`);
     await new Promise((done) => setTimeout(done, 200));
   }
 }
@@ -338,6 +361,75 @@ describe.skipIf(process.platform === 'win32')('after a hard stop', () => {
       expect(own.runs('evening').at(0)).toMatchObject({ success: true });
       // One engine conversation, from the first message to the last.
       expect(new Set(own.told().map(({ session }) => session)).size).toBe(1);
+    },
+    BOOT_TIMEOUT_MS * 3,
+  );
+
+  test.each([
+    { left: 'with what resumes it', resumes: true },
+    { left: 'as an older Station left it, without', resumes: false },
+  ])(
+    'a chat cut off in its first turn goes on: $left',
+    async ({ resumes }) => {
+      const own = station();
+      own.overdue('morning', 'ASK first', {
+        kind: 'dedicated',
+        agent: 'helper',
+      });
+      const first = await own.start();
+      const conversationId = await eventually(
+        'the question of the first turn',
+        () =>
+          own.query<{ thread_id: string }>(
+            "SELECT thread_id FROM orchestration_events WHERE method = 'request.opened'",
+          )?.thread_id,
+        first.output,
+      );
+      await first.kill();
+      own.pause('morning');
+      own.store((store, database) => {
+        if (!resumes)
+          new DatabaseSync(database).exec(
+            'UPDATE provider_session_state SET resume_cursor = NULL',
+          );
+        store.threadInboxStore().submit({
+          conversationId,
+          clientTurnId: 'waiting-message',
+          payload: {
+            message: 'WORK message',
+            actor: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
+          now: Date.now(),
+        });
+      });
+
+      const second = await own.start();
+      const answered = await eventually(
+        'the message after the hard stop',
+        () => own.told().find(({ text }) => text.includes('WORK message')),
+        second.output,
+      );
+      const [asked] = own.told();
+      if (resumes) expect(answered.resumed).toBe(asked?.session);
+      else {
+        // The engine's own conversation can't be found again: a new one gets
+        // what was said.
+        expect(answered.resumed).toBeNull();
+        expect(answered.text).toContain('ASK first');
+      }
+      await eventually(
+        'its answer',
+        () =>
+          own.query(
+            "SELECT 1 FROM orchestration_events WHERE method = 'turn.completed'",
+          ),
+        second.output,
+      );
+      expect(
+        own.query(
+          "SELECT payload FROM orchestration_events WHERE method = 'runtime.error'",
+        ),
+      ).toBeUndefined();
     },
     BOOT_TIMEOUT_MS * 3,
   );

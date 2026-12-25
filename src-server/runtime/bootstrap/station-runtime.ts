@@ -1129,11 +1129,12 @@ export class StationRuntime {
     nativeSessionOwnership: {
       assertMutable: (sessionId) =>
         this.orchestrationEventStore.assertNativeSessionMutable(sessionId),
-      claim: (key, sessionId, rebind) =>
+      claim: (key, sessionId, rebind, resumeCursor) =>
         this.orchestrationEventStore.claimNativeSessionIdentity(
           key,
           sessionId,
           rebind,
+          resumeCursor,
         ),
       retired: (sessionId) =>
         this.orchestrationEventStore.recordNativeSessionRetired(sessionId),
@@ -1268,11 +1269,12 @@ export class StationRuntime {
     nativeSessionOwnership: {
       assertMutable: (sessionId) =>
         this.orchestrationEventStore.assertNativeSessionMutable(sessionId),
-      claim: (key, sessionId, rebind) =>
+      claim: (key, sessionId, rebind, resumeCursor) =>
         this.orchestrationEventStore.claimNativeSessionIdentity(
           key,
           sessionId,
           rebind,
+          resumeCursor,
         ),
       retired: (sessionId) =>
         this.orchestrationEventStore.recordNativeSessionRetired(sessionId),
