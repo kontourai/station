@@ -1,0 +1,27 @@
+{
+  "revision": "ebfc6fcafe9c5142e4e98f3686bad30698425128",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: ownership rows are unchanged; the room still owns its recovery, which now also reloads the channel list.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","packages/sdk/src/query-domains/projectRooms.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Updated: opening the channels tries once unasked. Compared with UnfinishedProjectSetup and the manifest store.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked: ProjectRoom changed only for a Project without an identity, which it now hands to UnfinishedProjectSetup; what this page describes is unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked: api.md changed only in Durable Project creation (the app prepares a missing identity when channels are opened; a slow Git); this page does not rely on it.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked: api.md changed only in Durable Project creation (the app prepares a missing identity when channels are opened; a slow Git); this page does not rely on it.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: api.md changed only in Durable Project creation (the app prepares a missing identity when channels are opened; a slow Git); this page does not rely on it.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Updated Durable Project creation: the automatic try and the answer after a timeout. Compared with checkout-remote-reader.ts.","inputs":["docs/reference/api.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked: ProjectRoom changed only for a Project without an identity, which it now hands to UnfinishedProjectSetup; what this page describes is unchanged.","inputs":["docs/reference/contracts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the project room hooks: recover keeps its meaning and now also reloads the channel list; signatures are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/projectRooms.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The generated bundle was rebuilt after the docs change; this page describes how it is built, which is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Updated the unfinished-setup row: Station finishes it when the channels are opened, and what to do when it can not.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]}
+  ]
+}
