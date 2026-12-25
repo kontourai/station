@@ -131,6 +131,7 @@ function fixture(home: string) {
       },
     },
   });
+  scheduler.start();
   const featurePreviews = new FeaturePreviewRegistry(home, logger);
   const service = new SetupBundleService({
     featurePreviews,

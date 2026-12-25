@@ -614,6 +614,8 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
     await result.kitLifecycleReady;
+    // As Station does once it answers.
+    result.beginWaitingWork();
     await featurePreviews.setEnabled('github-automation-new-items', previewOn);
     expect(
       featurePreviews.list().find((p) => p.id === 'github-automation-new-items')
