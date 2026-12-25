@@ -109,10 +109,10 @@ export function useCreatePersonalLayoutMutation(
 }
 
 /** Rejects when the host's handshake could not be read: that is not a "no". */
-async function readAppCapability(name: 'pluginPaneApps' | 'pluginLayoutApps') {
+async function answeredHandshake() {
   const handshake = await readPublicStationCapabilities(await _getApiBase());
   if (!handshake) throw new Error("Station didn't say which apps it supports.");
-  return hasCapability(handshake, name);
+  return handshake;
 }
 
 const askAgainAfterNoAnswer = (error: Error | null) =>
@@ -126,7 +126,7 @@ const askAgainAfterNoAnswer = (error: Error | null) =>
 export function usePluginPaneAppsCapability(enabled = true) {
   return useApiQuery(
     ['me', 'layouts', 'plugin-pane-apps', 'capability'],
-    () => readAppCapability('pluginPaneApps'),
+    async () => hasCapability(await answeredHandshake(), 'pluginPaneApps'),
     {
       staleTime: 5 * 60_000,
       retry: false,
@@ -214,7 +214,7 @@ export function useAddPluginPaneAppMutation(
 export function usePluginLayoutAppsCapability(enabled = true) {
   return useApiQuery(
     ['me', 'layouts', 'plugin-layout-apps', 'capability'],
-    () => readAppCapability('pluginLayoutApps'),
+    async () => hasCapability(await answeredHandshake(), 'pluginLayoutApps'),
     {
       staleTime: 5 * 60_000,
       retry: false,
