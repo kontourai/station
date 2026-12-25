@@ -799,6 +799,58 @@ describe('continue unattended work after a restart (#4512)', () => {
   );
 
   test.each([true, false])(
+    "an answer of Station's own engine that breaks off is interrupted only with a stopping Station (stopping=%s)",
+    async (stopping) => {
+      const path = join(makeTempDir('station-stop-own-engine-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      await startWork(first, 'chat', 'person');
+      const turnId = await vi.waitFor(() => {
+        const [started] = first.store.listEventsByMethods('chat', [
+          'turn.started',
+        ]);
+        expect(started).toBeDefined();
+        return started!.payload.turnId;
+      });
+      if (stopping) first.service.stationIsStopping();
+      const base = {
+        provider: first.adapter.provider,
+        threadId: 'chat',
+        createdAt: new Date().toISOString(),
+      };
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'turn.aborted',
+        turnId,
+        reason: 'stream_ended_without_finish',
+      } as CanonicalRuntimeEvent);
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'session.state-changed',
+        sessionId: 'chat',
+        from: 'running',
+        to: 'idle',
+      } as CanonicalRuntimeEvent);
+      await vi.waitFor(() =>
+        expect(
+          first.store.listEventsByMethods('chat', ['session.state-changed']),
+        ).not.toHaveLength(0),
+      );
+      await first.restart();
+
+      const { boot } = await nextBoot(path);
+      const session = (
+        await boot.service.readSession('chat', INTERNAL_SESSION_READ_SCOPE)
+      )?.session;
+      expect(session?.interruptedBy !== undefined).toBe(stopping);
+      if (stopping) expect(sessionAttentionKind(session!)).toBe('interrupted');
+    },
+  );
+
+  test.each([true, false])(
     'an engine that dies is interrupted with a stopping Station, and failed otherwise (stopping=%s)',
     async (stopping) => {
       const path = join(makeTempDir('station-stop-signal-'), 'o.sqlite');

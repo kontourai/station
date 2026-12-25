@@ -2432,6 +2432,12 @@ function endedWithStation(
   event: CanonicalRuntimeEvent,
 ): CanonicalRuntimeEvent | undefined {
   if (event.method === 'runtime.error') return undefined;
+  // Station's own engine has no process: its answer just breaks off.
+  if (
+    event.method === 'turn.aborted' &&
+    event.reason === 'stream_ended_without_finish'
+  )
+    return undefined;
   // An adapter that ended the session itself, such as for a person's Stop, said why.
   if (
     event.method === 'session.exited' &&
