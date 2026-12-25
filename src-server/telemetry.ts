@@ -77,6 +77,7 @@ function createSdk(
     AwsInstrumentation,
     HttpInstrumentation,
     defaultResource,
+    envDetector,
     resourceFromAttributes,
     AggregationTemporality,
     PeriodicExportingMetricReader,
@@ -174,6 +175,10 @@ function createSdk(
         ...resourceAttributes,
       }),
     ),
+    // Left out, the SDK also adds its process and host detectors. The collector
+    // gets the fields the monitoring guide lists, plus what the operator names
+    // in OTEL_RESOURCE_ATTRIBUTES.
+    resourceDetectors: [envDetector],
     traceExporter,
     // Station's durable logger is separate; NodeSDK otherwise enables OTLP logs.
     logRecordProcessors: [],

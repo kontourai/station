@@ -1408,13 +1408,18 @@ If you have dashboards, alerts, saved queries, or cardinality groupings keyed on
 
 It remains a stable **pseudonymous** installation identifier: consistent within your collector, so per-install grouping still works. It is not "anonymous" in a sense implying unlinkability inside a store that also holds other data about that install.
 
-This is not the complete SDK resource inventory. The pinned Node SDK defaults
-to environment, process, and host detectors unless its detector configuration
-is overridden. Those can add host name/ID, process owner, executable and command
-arguments. A random installation ID does not remove those other fields.
-Inspect the effective SDK configuration and emitted resource before making a
-claim about identity linkage. This audit inspected the pinned implementation;
-it did not read real detector values or send them to a collector.
+Besides these two, a payload's resource carries `service.name` (from
+`OTEL_SERVICE_NAME`), the SDK's own `telemetry.sdk.language`,
+`telemetry.sdk.name` and `telemetry.sdk.version`, and whatever you name yourself
+in `OTEL_RESOURCE_ATTRIBUTES`. Station does not add the computer's name, the
+login name or the command line. It names its resource detectors itself, so
+`OTEL_NODE_RESOURCE_DETECTORS` has no effect; to add a field, put it in
+`OTEL_RESOURCE_ATTRIBUTES`. The
+[resource field test](../../src-server/__tests__/telemetry-resource-fields.test.ts)
+reads the complete list from what the real SDK sends to a loopback collector.
+Collectors and dashboards that group by `host.name` or a `process.*` field no
+longer receive it from Station. This section covers the resource; spans and
+metrics carry their own attributes.
 
 ## Local Event History and Retention
 
