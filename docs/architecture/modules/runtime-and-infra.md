@@ -494,7 +494,11 @@ budget statement for adapters declaring `workloadScope: 'engine-process'`
 records that its engine resumed an existing native transcript, which already
 holds them; delivered again, with the prompt, Station instructions and Task
 brief, on the first turn after an `acp.session-started-fresh` warning, whose
-new engine session holds none of them) and
+new engine session holds none of them),
+a line to use jj rather than Git when the Session's folder belongs to a
+repository with a `.jj`
+([`version-control.ts`](../../../src-server/services/projects/version-control.ts),
+on the same turns as the budget) and
 the [memory-exhaustion recovery note](../../../src-server/services/orchestration/memory-exhaustion-recovery.ts)
 for a successor of a memory-killed Session. Otherwise, the first turn after any
 engine ended with work still running gets the
