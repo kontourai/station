@@ -1,0 +1,15 @@
+{
+  "revision": "b812c144b1b5213bba51dcf7e7e033f9ed4dab7d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the formatting of one line changed since the last note: the review journey looks for recordings in task-recordings. The pages that cite it say nothing else about that folder than was checked before.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the formatting of one line changed since the last note: the review journey looks for recordings in task-recordings. The pages that cite it say nothing else about that folder than was checked before.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the formatting of one line changed since the last note: the review journey looks for recordings in task-recordings. The pages that cite it say nothing else about that folder than was checked before.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the formatting of one line changed since the last note: the review journey looks for recordings in task-recordings. The pages that cite it say nothing else about that folder than was checked before.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the formatting of one line changed since the last note: the review journey looks for recordings in task-recordings. The pages that cite it say nothing else about that folder than was checked before.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

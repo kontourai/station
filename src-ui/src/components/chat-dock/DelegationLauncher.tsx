@@ -40,6 +40,7 @@ import { ErrorState } from '../state';
 import { FleetPlacement } from './FleetPlacement';
 import { PortableProjectNotices } from './PortableProjectNotices';
 import { useFleetPlacement } from './useFleetPlacement';
+import './DelegationLauncher.css';
 
 interface DelegationLauncherProps {
   isOpen: boolean;

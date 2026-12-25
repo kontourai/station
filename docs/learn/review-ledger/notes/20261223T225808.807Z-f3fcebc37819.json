@@ -1,0 +1,31 @@
+{
+  "revision": "8f9fc0432828221043f308396f8a78bde8f27a1c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"StartComposer and the Home test gained the box's notice line; the map still names the right owners.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rewrote where the chat runs (the box's last line), what Start does during an outage and how the model's name gives way; compared with StartComposer, useKeptStart, the row test and the browser cases at 390 and 1280px.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/StartStationControl.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/hooks/useExecutionStationCatalog.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Rewrote when a toast speaks about a lost connection; compared with ConnectionBannerSource and its tests.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/ConnectionBannerSource.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The Apps row now waits to report a failure until Station is in reach. What this page says about where plugin apps appear is unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"connect-reconnect-banner stays in the product suite on the same surface. It gained outage cases, including Start on Home; 19 of 19 pass at 7f7c805189.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The Home test change covers Start and the remote work notice, not the plugin claims here.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The list of pictures changed for New chat's current picture only. The pictures this guide uses, project-with-task, shared-task-document and inspect-request, are the same.","inputs":["docs/guides/starter-work.md","docs/learn/media.json","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The reconnect command still names the same spec file, which gained outage cases; 19 of 19 pass at 7f7c805189.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rewrote where Runs on stands and what Home does when Station can't be reached; compared with StartComposer, useKeptStart and the browser cases.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Looked at the picture. It is the dated Before frame of an earlier redesign and stays an accurate record of its revision.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Captured anew: the line that says where the chat runs is now inside the box. Checked for real computer and account names.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Looked at the picture. It is the dated Before frame of an earlier redesign and stays an accurate record of its revision.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Looked at the picture. The page calls it historical; it stays an accurate record of its dated revision.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

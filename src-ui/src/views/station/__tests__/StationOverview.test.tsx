@@ -354,7 +354,7 @@ describe('the Station page overview', () => {
         <Page phone={false} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText('Can’t connect')).toBeTruthy();
+    expect(screen.getByText('Offline')).toBeTruthy();
   });
 
   describe('how the Station is reached', () => {

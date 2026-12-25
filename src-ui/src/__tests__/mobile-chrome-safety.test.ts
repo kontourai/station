@@ -154,14 +154,20 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
   it('keeps long connection text out of the narrow mobile header', () => {
     // Runtime name and gesture behavior are exercised by HeaderActions and
     // the narrow gallery; this guards the stylesheet. A phone's chip is the
-    // dot and the chevron: neither the Station's name (`-label`) nor the
-    // state word (`-state`) renders in the narrow header, so no Station name
-    // can widen the row. Both stay in the button's accessible name.
-    for (const part of [
-      '.app-toolbar__conn-label',
-      '.app-toolbar__conn-state',
-    ]) {
-      const bodies = blockRulesFor(mobile, part);
+    // dot and the chevron: neither the Station's name (`-label`) nor a state
+    // word (`-state`) renders in the narrow header, so no Station name can
+    // widen the row. Both stay in the button's accessible name. The two
+    // states a phone does say carry `-state--said`, whose fit in the row is
+    // measured in `HeaderActions.connection-reflow.test.tsx`.
+    const shell = mediaBlocks(
+      read('index.css').replace(/\/\*[\s\S]*?\*\//g, ''),
+      SHELL_MOBILE_QUERY,
+    ).join('\n');
+    for (const [part, block] of [
+      ['.app-toolbar__conn-label', mobile],
+      ['.app-toolbar__conn-state', shell],
+    ] as const) {
+      const bodies = blockRulesFor(block, part);
       expect(
         bodies.length,
         `${part} must keep a mobile rule (the name and state text stay out of the narrow header)`,

@@ -3337,6 +3337,11 @@ Pauses, resumes, archives or unarchives a Project
 
 What deleting the Project removes, stops and keeps
 (`GET /api/projects/:slug/deletion-preview`), as `ProjectDeletionPreview`.
+A count that could not be read is `null`, not 0. `describeProjectDeletion`
+from `@kontourai/station-contracts/project-deletion` turns the preview into
+the lines the app and the command line show, and `projectDeletionRefusal` says
+why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
+with `false`, Station keeps clearing the rest by itself.
 
 ### `useProjectSchedulesCapability()`
 

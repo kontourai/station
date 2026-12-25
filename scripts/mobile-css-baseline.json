@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 88,
+  "pageLocalMediaQueryCeiling": 92,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -163,7 +163,7 @@
     },
     "src-ui/src/views/apps/AppsView.css": {
       "count": 1,
-      "reason": "Apps › Discover's own phone layout: one column with Works with as a row of chips, the other filters folded under a More filters control, then the apps. No shared primitive lays this out."
+      "reason": "Apps \u203a Discover's own phone layout: one column with Works with as a row of chips, the other filters folded under a More filters control, then the apps. No shared primitive lays this out."
     },
     "src-ui/src/views/project-page-frame.css": {
       "count": 1,
@@ -240,6 +240,22 @@
     "src-ui/src/workspace-panes/SessionInventory.css": {
       "count": 1,
       "reason": "The inventory group index switches from a constrained desktop column to a readable one-column phone layout; shared dialog and page primitives do not own this pane-specific dependency navigation."
+    },
+    "src-ui/src/components/chat-dock/ActiveWorkContextFrame.css": {
+      "count": 1,
+      "reason": "The frame's phone rows and sheet padding. Moved unchanged from a shared startup stylesheet, where it stood in one block with other parts; it has to stay after its base rules, which load with this part."
+    },
+    "src-ui/src/components/chat-dock/CommandLauncher.css": {
+      "count": 1,
+      "reason": "The command preview's label column narrows on a phone. Moved unchanged from a shared startup stylesheet, where it stood in one block with other parts; it has to stay after its base rules, which load with this part."
+    },
+    "src-ui/src/components/chat-dock/DelegationLauncher.css": {
+      "count": 1,
+      "reason": "The launcher's two columns become one on a phone. Moved unchanged from a shared startup stylesheet, where it stood in one block with other parts; it has to stay after its base rules, which load with this part."
+    },
+    "src-ui/src/components/chat/ComposerAttachmentStrip.css": {
+      "count": 1,
+      "reason": "Chips stand two to a row on a phone, with touch-sized buttons. Moved unchanged from a shared startup stylesheet, where it stood in one block with other parts; it has to stay after its base rules, which load with this part."
     }
   }
 }

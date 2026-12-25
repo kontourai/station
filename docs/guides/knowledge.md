@@ -1089,6 +1089,31 @@ even under the same clock and path. Legacy registrations can omit it. This is no
 a record-content version or an execution grant; restoring metadata can retain
 its identifier.
 
+Deleting a Project removes its knowledge documents and their search index. Its
+registered libraries stay, with their files. **Customize > Knowledge** lists
+them under **Libraries of deleted Projects**, where the operator can disconnect
+them.
+
+Files in a repository or a folder you chose stay there. With **Write files** off,
+the only text of a document is in the search index, so it goes with the Project,
+and the question before Delete counts it. If the index folder is outside the
+Station home, other Stations may use it too: Delete then removes only this
+Project's documents from it.
+
+Delete also removes reviews, proposed changes, Factory runs, tool choices, agent
+teams, S3 connections, sign-ins made for this Project only, its Discord access,
+and open invitations. Tasks stay, with their files, plans and recordings, but the
+app shows only their title and status without the Project.
+
+Some other places keep traces of a deleted Project. An earlier Station could
+leave the search index of a Project behind; its words stay under `vectordb/` in
+Station's folder. Text that an earlier Station
+edited or deleted in a channel can remain in unused space of its files. Station's log files contain its
+name until they are removed by age. Its Tasks stay linked to their pull
+requests. An agent that was suspended or lost its maintainer stays on hold.
+Backups and exports made earlier still hold everything. Alerts already sent to
+a phone can't be called back.
+
 ### Import documents from your computer
 
 In **Files → Knowledge libraries → Import documents**, choose a registered default-format
@@ -1101,7 +1126,8 @@ No repository, host folder or embedding connection is required.
 
 The operator imports files into canonical raw records. Station retains exact
 original bytes and provenance under its home, independently of the generated
-record body. Importing does not rebuild the retrieval index. Agents with
+record body. Deleting a document from the library doesn't remove its original;
+deleting the Project does. Importing does not rebuild the retrieval index. Agents with
 authorized Knowledge tools can list and read the records without embeddings;
 registration and import alone do not establish a successful Agent answer.
 
@@ -1210,6 +1236,13 @@ Only custom categories have storage settings. Check the folder and **Write
 files** choice before selecting **Save storage**. Clear the field and save
 to return to the default folder. A folder change leaves the old files in
 place. It does not move or copy them.
+
+With **Write files** off, the search file holds the only copy of the text.
+If that file is damaged, Station keeps every document it can still read. One
+it can't says **Text lost**: remove it, then add it again. Until none is
+missing, the damaged file stays beside the new one as `vectors.json.damaged`,
+under `vectordb/` in Station's folder. With **Write files** on, documents come
+back by themselves at the first search after a start.
 
 In **Rules & Steering**, **Save Rules** updates only `project-rules.md` or
 creates it if absent. Other files stay separate. If saving fails, the editor

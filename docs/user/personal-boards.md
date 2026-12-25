@@ -60,7 +60,9 @@ offers no Retry when the failure is a refusal that trying again cannot change
 are listed, whether they never loaded or the last answer was an empty list, the
 section says **Offline** instead and asks again when the connection returns. If
 a refresh fails after the Apps were already listed, the list stays and a quiet
-note offers **Refresh**.
+note offers **Refresh**. While Station can't be reached, the section says
+nothing about it: the connection state at the top does, and the list loads again
+when Station returns.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 and choose half or full width. Under **Sections**, each row previews its

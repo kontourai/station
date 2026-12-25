@@ -537,10 +537,10 @@ describe('HeaderActions — self-describing connection surface', () => {
     ['error', 'authentication-failed', 'Needs access'],
     // archive#4512: an identity mismatch is a host that answered, not one
     // that stopped answering — it gets its own remedy word, not the generic
-    // "Can't connect" a genuinely unreachable host produces.
+    // "Offline" a genuinely unreachable host produces.
     ['error', 'identity-mismatch', 'Station changed'],
     // station#2327: a Station answering slowly is not an unreachable one.
-    ['error', 'busy', 'Station is busy'],
+    ['error', 'busy', 'Busy'],
   ] as const)(
     'the visible label for %s/%s is inside the accessible name',
     (status, reason, visible) => {
@@ -570,6 +570,33 @@ describe('HeaderActions — self-describing connection surface', () => {
     );
   });
 
+  // A phone draws the word only with this class (control-surfaces.css). A
+  // colour alone says nothing to somebody who does not see it, and a stall that
+  // is over at once should not flash a word.
+  test.each([
+    ['busy', 2, false],
+    ['busy', 3, true],
+    ['busy', 7, true],
+    ['unreachable', 3, true],
+    ['authentication-failed', 1, false],
+  ] as const)(
+    'a phone says %s in words after %d failed tries: %s',
+    (reason, streak, said) => {
+      connectionStatus = 'error';
+      connectionReason = reason;
+      connectionFailureStreak = streak;
+      try {
+        renderHeader();
+        const state = document.querySelector('.app-toolbar__conn-state');
+        expect(state?.classList.contains('app-toolbar__conn-state--said')).toBe(
+          said,
+        );
+      } finally {
+        connectionFailureStreak = 0;
+      }
+    },
+  );
+
   // station#2327: the header hands the coordinator's streak to the
   // indicator, so a Station that has stayed busy for about a minute stops
   // reading as merely busy.
@@ -582,7 +609,7 @@ describe('HeaderActions — self-describing connection surface', () => {
       const state = document.querySelector(
         '.app-toolbar__conn .app-toolbar__conn-state',
       );
-      expect(state?.textContent).toBe("Can't connect");
+      expect(state?.textContent).toBe('Offline');
     } finally {
       connectionFailureStreak = 0;
     }
@@ -680,7 +707,7 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
 
 /**
  * archive#4512 — a pending access request against a REACHABLE host used to
- * read as "Can't connect" (red): the device has no credential yet, so every
+ * read as "Offline" (red): the device has no credential yet, so every
  * health probe 401s exactly like a dead host's would. The chip now consumes
  * the same locally-tracked pending-exchange fact `ConnectionBannerSource`
  * already reads for the banner layer (`usePendingPairingApproval`).
@@ -696,13 +723,13 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     recheck.mockClear();
   });
 
-  test('shows Awaiting approval, not Can’t connect, while a request is open', () => {
+  test('shows Awaiting approval, not Offline, while a request is open', () => {
     renderHeader();
     const button = document.querySelector<HTMLElement>('.app-toolbar__conn');
     expect(button, '.app-toolbar__conn not rendered').not.toBeNull();
     expect(button!.className).toContain('app-toolbar__conn--awaiting-approval');
     expect(button!.textContent).toContain('Awaiting approval');
-    expect(button!.textContent).not.toContain("Can't connect");
+    expect(button!.textContent).not.toContain('Offline');
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'awaiting-approval',
     );
@@ -884,7 +911,7 @@ describe('HeaderActions — connection state precedence', () => {
   test('error outranks idle even with no saved Station', () => {
     connectionStatus = 'error';
     const button = renderConnButton();
-    expect(button.textContent).toContain("Can't connect");
+    expect(button.textContent).toContain('Offline');
     expect(button.className).toContain('app-toolbar__conn--error');
   });
 

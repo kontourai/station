@@ -332,6 +332,22 @@ export async function pairedRoomHosts(witnessed = false) {
     sourceHome: a.home,
     sourcePath: a.path,
     startSource: () => start(a),
+    /** The original's Project goes away, as Delete does it. */
+    deleteSourceProject: () => a.storage.deleteProject(a.project.slug),
+    /** A new Project there with the same name and the same identity file. */
+    async addSourceProjectAgain() {
+      const project = await new ProjectService(
+        a.storage,
+        a.manifests,
+      ).createProject({ name: a.project.slug, slug: a.project.slug });
+      copyFileSync(
+        join(b.home, 'projects', b.project.slug, 'manifest.json'),
+        join(a.home, 'projects', a.project.slug, 'manifest.json'),
+      );
+      return { ...project, wasId: a.project.id };
+    },
+    sourceStationId: a.id,
+    targetStationId: b.id,
     traffic,
     get target() {
       return target;

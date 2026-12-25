@@ -66,6 +66,7 @@ export function startRoomHost(
     },
     close,
     store: runtime.store,
+    projectId: host.project.id,
     open: () => service.open(request, host.project.slug),
     append: async (input: { intentId: string; text: string }) => {
       const { data } = await service.discover(request, host.project.slug);

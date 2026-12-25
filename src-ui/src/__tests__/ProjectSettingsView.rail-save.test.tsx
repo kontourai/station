@@ -415,7 +415,7 @@ test('the project icon button names its visible initials, like the New Project f
   ).toContain(visible.trim());
 });
 
-test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {
+test('General describes the display text, enforces the brief limits, and leaves what Delete does to its question', async () => {
   settings('general');
   expect(
     await screen.findByRole('heading', { name: 'Name and icon' }),
@@ -439,9 +439,9 @@ test('General describes the display text, enforces the brief limits, and shows t
     (screen.getByLabelText('Instructions') as HTMLTextAreaElement).maxLength,
   ).toBe(16_000);
   expect(screen.getByText('0 / 16,000')).toBeTruthy();
-  expect(screen.getByText('Removes')).toBeTruthy();
-  expect(screen.getByText('Stops')).toBeTruthy();
-  expect(screen.getByText('Keeps')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Delete…' })).toBeTruthy();
+  for (const title of ['Gone for good', 'Stays', 'Stops'])
+    expect(screen.queryByText(title)).toBeNull();
 });
 
 test('Copy them here only fills the draft until the operator saves', async () => {

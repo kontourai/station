@@ -1466,7 +1466,7 @@ describe('Home and the dock start the same way', () => {
       );
       fireEvent.click(
         await within(formOf(root)).findByRole('button', {
-          name: 'Runs on This Station. Choose where this work runs',
+          name: 'Runs on this Station. Choose where this work runs',
         }),
       );
       const menu = await screen.findByRole('dialog', {
@@ -2339,9 +2339,12 @@ describe('Home and the dock start the same way', () => {
       fireEvent.click(startButton());
       expect(field().value).toBe('Keep this');
       expect(
-        (await screen.findByRole('alert', undefined, { timeout: 3_000 }))
-          .textContent,
-      ).toMatch(/No chat dock is open/);
+        (
+          await screen.findByText(/No chat dock is open/, undefined, {
+            timeout: 3_000,
+          })
+        ).closest('[role=status]'),
+      ).toBeTruthy();
       // Not left "Starting…": nothing took the start.
       expect(startButton().getAttribute('aria-busy')).not.toBe('true');
       expect(startButton().textContent).toBe('Start');
@@ -2365,7 +2368,7 @@ describe('Home and the dock start the same way', () => {
         initialPrompt: 'Keep this',
       });
       expect(field().value).toBe('Keep this');
-      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(/No chat dock is open/)).toBeNull();
 
       act(() => accepted[0]?.detail.onClosed('started'));
       expect(field().value).toBe('');
@@ -2377,9 +2380,9 @@ describe('Home and the dock start the same way', () => {
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
       expect(field().value).toBe('Keep this');
-      expect(screen.getByRole('alert').textContent).toMatch(
-        /No chat dock is open/,
-      );
+      expect(
+        screen.getByText(/No chat dock is open/).closest('[role=status]'),
+      ).toBeTruthy();
     });
 
     test('a hand-off dismissed in the dock brings the message back', async () => {
@@ -3395,7 +3398,7 @@ describe("the dock's New chat is a draft, not a dialog", () => {
     ).toBeTruthy();
     expect(
       await within(dock).findByRole('button', {
-        name: 'Runs on This Station. Choose where this work runs',
+        name: 'Runs on this Station. Choose where this work runs',
       }),
     ).toBeTruthy();
   });

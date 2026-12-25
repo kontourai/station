@@ -825,22 +825,17 @@ it('announces sustained loss once, waits for SSE catch-up, and keeps blips quiet
   );
   const view = render(tree());
   connectionStatus.status = 'error';
-  connectionStatus.reason = 'timeout';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.failureStreak = 2;
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(0);
   connectionStatus.failureStreak = 3;
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(1);
-  expect(toastStore.getSnapshot()[0].message).toBe(
-    "Studio didn't answer in time. Reconnecting…",
-  );
+  expect(toastStore.getSnapshot()[0].message).toMatch(/Reconnecting…$/);
   expect(toastStore.getSnapshot()[0].duration).toBe(0);
   expect(toastStore.getSnapshot()[0].dedupeKey).toBe(
     'connection:studio:https://station.example.test',
-  );
-  expect(toastStore.getSnapshot()[0].message).toContain(
-    "didn't answer in time",
   );
   connectionStatus.failureStreak = 4;
   view.rerender(tree());
@@ -850,7 +845,8 @@ it('announces sustained loss once, waits for SSE catch-up, and keeps blips quiet
   });
   connectionStatus.status = 'connected';
   view.rerender(tree());
-  expect(toastStore.getSnapshot()[0].message).toContain('Reconnecting');
+  // Gone as soon as the Station answers, before the stream has caught up.
+  expect(toastStore.getSnapshot()).toHaveLength(0);
   act(() => {
     setStreamConnectionState('https://station.example.test', 'caught-up');
   });
@@ -859,6 +855,36 @@ it('announces sustained loss once, waits for SSE catch-up, and keeps blips quiet
     'Server connection restored.',
   );
 });
+
+it.each(['unreachable', 'timeout', 'busy'] as const)(
+  'leaves a Station that cannot be reached (%s) to its button, before and after',
+  (reason) => {
+    activeConnection = {
+      id: 'studio',
+      name: 'Studio',
+      url: 'https://station.example.test',
+    };
+    connectionStatus.status = 'connected';
+    const client = new QueryClient();
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <ConnectionBannerSource />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    connectionStatus.status = 'error';
+    connectionStatus.reason = reason;
+    connectionStatus.failureStreak = 5;
+    view.rerender(tree());
+    expect(toastStore.getSnapshot()).toHaveLength(0);
+    connectionStatus.status = 'connected';
+    view.rerender(tree());
+    act(() => {
+      setStreamConnectionState('https://station.example.test', 'caught-up');
+    });
+    expect(toastStore.getSnapshot()).toHaveLength(0);
+  },
+);
 
 it('announces a sustained sign-in limit without offering to pair again', async () => {
   activeConnection = {
@@ -892,7 +918,7 @@ it('announces a sustained sign-in limit without offering to pair again', async (
 });
 
 it('does not announce recovery on initial connection or carry an outage across Station selections', () => {
-  connectionStatus.reason = 'timeout';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.status = 'connected';
   const client = new QueryClient();
   const tree = () => (
@@ -951,7 +977,7 @@ it('updates reconnect copy when blocked changes and clears loss on terminal stre
   );
   const view = render(tree());
   connectionStatus.status = 'error';
-  connectionStatus.reason = 'timeout';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.failureStreak = 3;
   view.rerender(tree());
   expect(toastStore.getSnapshot()[0].message).toContain('Reconnecting');
@@ -986,7 +1012,7 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   );
   const view = render(tree());
   connectionStatus.status = 'error';
-  connectionStatus.reason = 'timeout';
+  connectionStatus.reason = 'authentication-rate-limited';
   connectionStatus.failureStreak = 3;
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(1);

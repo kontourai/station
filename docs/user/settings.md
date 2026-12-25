@@ -387,13 +387,40 @@ Stations with Project sharing and separate deployment sign-in disabled.
 - **Archive** does what Pause does and hides the Project from the sidebar.
   **Archived (n)** at the end of the Project list shows archived Projects;
   **Unarchive** returns one, active.
-- **Delete** first lists what it removes (Project settings, Layouts,
-  knowledge documents, schedules), the running chats it stops, and what it
-  keeps: Tasks, chats, the repository checkout, pushed branches and pull
-  requests. Tasks and chats stay readable in history. If a chat is still
-  running after 10 seconds, Station keeps the Project and its schedules
-  on hold. Try **Delete** again when the chat stops. If a schedule remains
-  after deletion, [remove it in Automations](automations.md#project-schedules).
+- **Delete…** first asks. The question lists what is gone for good, what
+  stays and what stops, with a count for each. This can't be undone, so when more than the settings
+  goes you first tick **Delete all of this for good**.
+  - Gone: knowledge documents, memory notes, recordings, Library files,
+    Project skills, the data of the Project's Browser with its website logins
+    and visited pages, what was typed and shown in its terminals, schedules
+    with their history, saved views, reviews, proposed changes, Factory runs,
+    and the messages in the Project's channels, also those other people wrote.
+    With its settings go tool choices, agent teams, S3 connections, sign-ins made
+    for this Project only, its Discord access and open invitations.
+  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
+    pushed branches and pull requests. They're work and settings you may still
+    need. Find the Tasks with Search; they stay linked to their pull requests.
+    Their files, plan, screenshots and recordings stay stored, but the app
+    shows them only while the Project exists; without it, only title and status.
+    - A chat that began when an agent was asked in a channel keeps what was
+      said there. Every chat also keeps what it started with: the Project's
+      instructions and the titles of its memory notes at that time.
+    - An agent still says which Project it came from. If it was suspended, it
+      stays suspended, so that it doesn't start working again by itself.
+    - A copy of the channels on another Station stays there.
+  - Stops: running chats, and other people's access to the Project.
+
+  If a chat is still running after 10 seconds, Station keeps the Project and
+  its schedules on hold. Try **Delete** again when the chat stops. A Project
+  can't be deleted while its channels are being moved to another Station, while
+  a safety copy still waits for the last messages, or on the Station that holds
+  that copy. Nor while a checkout or another folder of yours lies inside the
+  folder Station keeps for the Project: Station names it, so you can move it.
+  If the Station with the safety copy never comes back, a Project whose last
+  messages it hasn't got can't be deleted.
+
+  If Station can't clear everything at once, for example because a file is in
+  use, it says so and keeps trying by itself.
 
 **Schedules** lists the Project's own automations while **Project schedules**
 is on in **Settings → Agent runs** (off by default; only the Station operator
@@ -1016,8 +1043,10 @@ in the checkout. When you hide an allowance warning, the last reading stays
 labeled if Station has one. A hidden Chats refresh warning returns when a
 different list fails or the failed list's last answer changes; refreshing the
 other lists leaves it hidden. A hidden remote work or model list warning
-returns when its failure, environments or models change. Remote work you aren't
-allowed to read keeps its access steps and can't be hidden.
+returns when its failure, environments or models change. If this
+sign-in can't show work on your other Stations, that notice can't be hidden.
+It appears only when another computer is set up. On the Station's own
+computer, open Station with `station open` or the desktop app to see that work.
 
 Station saves the choice on this device for the signed-in person and Station.
 Each device grant has its own hidden choices. Changing its granted scopes

@@ -29,6 +29,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: { canManageSources: false },
   }),
   useCreateKnowledgeRootMutation: () => ({}),
+  useDeleteKnowledgeRootMutation: () => ({}),
   useConnectionsQuery: () => ({
     data: connectionsQueryData,
     refetch: vi.fn(),

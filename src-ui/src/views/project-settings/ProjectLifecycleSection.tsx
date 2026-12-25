@@ -9,13 +9,8 @@ import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import {
-  ProjectDeleteConfirm,
-  ProjectDeletionPreviewDetails,
-} from './ProjectDeleteConfirm';
+import { ProjectDeleteConfirm } from './ProjectDeleteConfirm';
 import './ProjectLifecycleSection.css';
-
-export { deletionPreviewLines } from './ProjectDeleteConfirm';
 
 function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -143,10 +138,9 @@ export function ProjectLifecycleSection({
             {lifecycleErrorText(lifecycleMutation.error)}
           </p>
         )}
-        <ProjectDeletionPreviewDetails slug={slug} />
         <PageRow
           label="Delete"
-          description="Removes the Project. This cannot be undone."
+          description="You’ll see what goes and what stays before you confirm."
           control={
             <Button variant="danger" onClick={() => setDeleteOpen(true)}>
               Delete…

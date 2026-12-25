@@ -1,0 +1,17 @@
+{
+  "revision": "6e434b9d9da64fe9b5edb57100650bf15585d175",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"One test sentence changed (\"Station is offline. Your message is kept.\"). The module boundaries this page lists are untouched.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The outage passage quotes the new sentence, as useKeptStart says it; checked in pictures at 1440, 390 and 320px, where the line keeps its height.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"One test sentence changed (\"Station is offline. Your message is kept.\"). What this page says about Home and plugins does not depend on it.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"One test sentence changed (\"Station is offline. Your message is kept.\"). The reconnect spec covers the same journeys as listed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"One test sentence changed (\"Station is offline. Your message is kept.\"). What this page says about Home and plugins does not depend on it.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"One test sentence changed (\"Station is offline. Your message is kept.\"). The reconnect journey this page cites is the same.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}
