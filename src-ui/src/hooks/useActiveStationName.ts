@@ -6,6 +6,7 @@ import type { DevicePresentation } from '@kontourai/station-contracts/system-sta
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useSyncExternalStore } from 'react';
 import { useBundledServerStatus } from '../platform/useBundledServerStatus';
+import { computerName } from '../utils/computerName';
 
 /**
  * The name `@kontourai/station-connect` gives the connection it seeds for
@@ -75,9 +76,7 @@ export function useCachedStationStatus(): CachedStationStatus | undefined {
 function reportedStationName(
   status: CachedStationStatus | undefined,
 ): string | undefined {
-  const presentation = status?.devicePresentation;
-  const name =
-    presentation?.stationName?.trim() || presentation?.hostName?.trim();
+  const name = computerName(status?.devicePresentation);
   // `resolveHostName` answers "the host" when the machine reports no name.
   return name && name !== 'the host' ? name : undefined;
 }
@@ -130,8 +129,7 @@ export function useActiveStationName(): string | undefined {
  * name every device sees or nothing.
  */
 export function useThisStationName(): string | undefined {
-  const presentation = useCachedStationStatus()?.devicePresentation;
-  return presentation?.stationName?.trim() || presentation?.hostName?.trim();
+  return computerName(useCachedStationStatus()?.devicePresentation);
 }
 
 /**
