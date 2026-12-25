@@ -45,6 +45,8 @@ export function readTaskHistory(input: {
   limit: number;
   before?: number;
   canRemoveTexts: boolean;
+  /** The Plan has a reading rule of its own. */
+  showsPlan: boolean;
   /** Whether this reader sees that kept pull request on the Task itself. */
   showsPullRequest(reference: string): boolean;
 }): TaskHistory {
@@ -128,6 +130,7 @@ export function readTaskHistory(input: {
   const said = (change: ChangeText): TaskHistoryText => {
     if (
       SAID.has(change.field) ||
+      (change.field === 'plan' && input.showsPlan) ||
       (change.field === 'kept_pull_request' &&
         input.showsPullRequest(change.after ?? change.before ?? ''))
     )
@@ -135,7 +138,7 @@ export function readTaskHistory(input: {
     return {
       field: change.field,
       ...(change.removed ? { removed: true } : {}),
-      ...(change.after !== undefined
+      ...(change.after !== undefined || change.field === 'plan'
         ? { link: 'added' as const }
         : change.before !== undefined
           ? { link: 'taken_off' as const }
@@ -162,6 +165,9 @@ export function readTaskHistory(input: {
     states: store.states(task).map(common),
     complete: page.begins,
     canRemoveTexts: input.canRemoveTexts,
+    ...(input.showsPlan && store.planKeptForReview(task)
+      ? { planKeptForReview: true as const }
+      : {}),
     entries: rows.map(({ row, texts }) => ({
       id: row.id,
       kind:

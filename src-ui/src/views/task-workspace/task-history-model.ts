@@ -3,6 +3,7 @@ import type {
   TaskHistoryActor,
   TaskHistoryEntry,
   TaskHistoryPerson,
+  TaskHistoryText,
   TaskStatus,
 } from '@kontourai/station-contracts/task-graph';
 import {
@@ -105,7 +106,7 @@ const group = (status: TaskStatus) => {
 const groupLabel = (status: TaskStatus) => taskBoardGroupLabel(group(status));
 
 /** Long texts, shown as what changed in them. */
-const SHOWN_TEXTS = new Set(['title', 'description']);
+const SHOWN_TEXTS = new Set(['title', 'description', 'plan']);
 const pullRequest = (text: string | undefined) =>
   text?.includes('#')
     ? `pull request ${text.slice(text.lastIndexOf('#'))}`
@@ -130,7 +131,10 @@ export function historyLine(
     id: entry.id,
     at: entry.at,
     who,
-    texts: entry.texts.filter(({ field }) => SHOWN_TEXTS.has(field)),
+    texts: entry.texts.filter(
+      ({ field, before, after }) =>
+        SHOWN_TEXTS.has(field) && (before ?? after) !== undefined,
+    ),
   };
   if (entry.kind === 'restored')
     return {
@@ -177,6 +181,9 @@ export function historyLine(
   else {
     if (text('title')) say('renamed it', 'text');
     if (text('description')) say('changed the description', 'text');
+    const plan = text('plan');
+    if (plan)
+      say(plan.before === '' ? 'wrote the plan' : 'changed the plan', 'text');
     if (status && !handedOver)
       say(
         movedTo(status.after, back),
@@ -231,6 +238,9 @@ export function historyLine(
     }
   }
   const notes = [
+    tooLongToKeep(text('plan'))
+      ? 'The plan was too long to keep the old text'
+      : undefined,
     entry.unconfirmed
       ? 'Not confirmed: Station stopped while saving'
       : undefined,
@@ -272,6 +282,14 @@ export function historyLine(
       ),
   };
 }
+
+/** Neither text, though it was neither removed nor kept from this reader. */
+const tooLongToKeep = (plan: TaskHistoryText | undefined) =>
+  plan !== undefined &&
+  !plan.removed &&
+  !plan.link &&
+  plan.before === undefined &&
+  plan.after === undefined;
 
 const lowerYou = (name: string) => (name === 'You' ? 'you' : name);
 

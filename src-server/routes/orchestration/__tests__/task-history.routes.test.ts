@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { TaskHistory } from '@kontourai/station-contracts/task-graph';
 import { beforeEach, expect, test } from 'vitest';
+import { PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION } from '../../../domain/migrations/008-project-task-room-revision-publication.js';
 import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recorded-changes.js';
 import {
   createSqliteRecordedChangesStore,
@@ -31,7 +32,7 @@ const scout: ChangeAuthor = {
 };
 
 let store: RecordedChangesStore;
-let may: { read: boolean; edit: boolean };
+let may: { read: boolean; edit: boolean; plan: boolean };
 let reader: string;
 const change = (
   author: ChangeAuthor,
@@ -62,6 +63,7 @@ const app = () =>
         })) as never,
     },
     canReadSession: (_request, sessionId) => sessionId !== 'private',
+    canReadPlan: async () => may.plan,
     store,
     access: {
       isCurrent: () => true,
@@ -95,8 +97,9 @@ const removeTexts = (id: string) =>
 beforeEach(() => {
   const db = new DatabaseSync(':memory:');
   db.exec(RECORDED_CHANGES_MIGRATION);
+  db.exec(PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION);
   store = createSqliteRecordedChangesStore(db);
-  may = { read: true, edit: true };
+  may = { read: true, edit: true, plan: true };
   reader = 'human:local:operator';
   change(maya, [{ field: 'created' }, { field: 'title', after: 'Boats' }], {
     after: 'todo',
@@ -198,4 +201,21 @@ test('removing a text takes the right to edit, and leaves the line', async () =>
     textsRemovedBy: { kind: 'person', you: true },
   });
   expect((await removeTexts('unknown')).status).toBe(404);
+});
+
+test('shows the changed Plan only to somebody who may read the Plan', async () => {
+  store.planChanged('station-1', {
+    projectId: 'harbor',
+    task,
+    author: maya,
+    before: 'By length',
+    after: 'By draught',
+  });
+  expect((await read()).data?.entries[0]?.texts).toEqual([
+    { field: 'plan', before: 'By length', after: 'By draught' },
+  ]);
+  may.plan = false;
+  const { data, text } = await read();
+  expect(data?.entries[0]?.texts).toEqual([{ field: 'plan', link: 'added' }]);
+  expect(text).not.toMatch(/length|draught/);
 });

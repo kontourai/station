@@ -7341,6 +7341,13 @@ export function configureRuntimeRoutes(
         graph: context.taskGraphService,
         store: context.orchestrationEventStore.recordedChangesStore(),
         access: taskRelationshipAuthority,
+        canReadPlan: async (request, taskId) => {
+          const plan = await projectTaskRoomRuntime?.document({
+            taskId,
+            request,
+          });
+          return plan?.kind === 'snapshot' || plan?.kind === 'delta';
+        },
         canReadSession: (request, sessionId) =>
           context.orchestrationService.canUserReadSession(
             sessionId,

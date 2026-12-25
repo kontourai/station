@@ -55,6 +55,21 @@ export interface FinishedChange extends ChangeDraft {
   readonly aboutInvitation?: string;
 }
 
+/** Where a change to a Task belongs in the record. */
+export interface RecordedPlace {
+  readonly stationId: string;
+  readonly projectId: string;
+  readonly task: ChangedTask;
+}
+
+export interface PlanChange extends Omit<RecordedPlace, 'stationId'> {
+  readonly author: ChangeAuthor;
+  readonly before: string;
+  readonly after: string;
+  /** Station wrote it into an empty Plan, usually while making the Task. */
+  readonly seeded?: boolean;
+}
+
 /** Which change each Task stood at when its file was last saved. */
 export interface TaskChangeMark {
   readonly task: ChangedTask;
@@ -115,6 +130,12 @@ export interface RecordedChangesStore {
   finish(ids: readonly string[]): void;
   abandon(ids: readonly string[]): void;
   add(stationId: string, change: FinishedChange): 'recorded' | 'already_there';
+  /**
+   * The Plan is saved while somebody writes, so one line covers half an hour of
+   * one person's changes, until something else happens to the Task. Runs inside
+   * the save of the Plan itself: neither can exist without the other.
+   */
+  planChanged(stationId: string, change: PlanChange): void;
   settle(stationId: string, marks: readonly TaskChangeMark[]): void;
   /**
    * Oldest first, in the order they arrived: the last `limit` entries, or
@@ -143,6 +164,8 @@ export interface RecordedChangesStore {
    */
   removeTexts(id: string, task: ChangedTask, author: ChangeAuthor): boolean;
   names(id: string): Readonly<Record<string, string>>;
+  /** Whether a review keeps a version of this Task's Plan. */
+  planKeptForReview(task: ChangedTask): boolean;
   /**
    * Takes away, for good, what identifies a person or describes a Task. A
    * person's names go; with `number` also what says whose number it is, so
@@ -162,6 +185,12 @@ type Row = Record<string, string | number | null>;
 
 /** One answer's worth. More is read page by page. */
 const MAX_PAGE = 500;
+
+const PLAN_LINE_MS = 30 * 60_000;
+/** A longer Plan is not kept twice for every half hour of work on it. */
+const PLAN_TEXT_CHARS = 12_000;
+/** The Plan a Task was made with is part of its making. */
+const MAKING_MS = 60_000;
 
 /** Rows of `r` that are a change of their own: no endings, and none that failed. */
 const HAPPENED = `(r.event IN ('restored', 'gap')
@@ -315,6 +344,24 @@ export function createSqliteRecordedChangesStore(
     ).run(event, instant(), instant(), id, event);
   };
 
+  const addFinished = (stationId: string, change: FinishedChange) => {
+    insert({
+      change_id: change.id,
+      event: 'done',
+      ...place(stationId, change),
+      at: change.at,
+      recorded_at: instant(),
+      what: JSON.stringify(change.texts.map(({ field }) => field)),
+      about_invitation: change.aboutInvitation ?? null,
+      about_person: change.aboutPerson
+        ? numberOfPerson(change.aboutPerson)
+        : null,
+      ...describe(change.id, change.author),
+    });
+    saveNames(change.id, [['about', change.aboutPerson?.name]]);
+    saveTexts(change.id, change.texts);
+  };
+
   // Every change up to here has an ending. A new process looks at all of them.
   let endedThrough = 0;
   let compared = false;
@@ -460,22 +507,47 @@ export function createSqliteRecordedChangesStore(
             .get(change.id)
         )
           return 'already_there';
-        insert({
-          change_id: change.id,
-          event: 'done',
-          ...place(stationId, change),
-          at: change.at,
-          recorded_at: instant(),
-          what: JSON.stringify(change.texts.map(({ field }) => field)),
-          about_invitation: change.aboutInvitation ?? null,
-          about_person: change.aboutPerson
-            ? numberOfPerson(change.aboutPerson)
-            : null,
-          ...describe(change.id, change.author),
-        });
-        saveNames(change.id, [['about', change.aboutPerson?.name]]);
-        saveTexts(change.id, change.texts);
+        addFinished(stationId, change);
         return 'recorded';
+      });
+    },
+    planChanged(stationId, { projectId, task, author, before, after, seeded }) {
+      const at = now();
+      if (
+        before === after ||
+        (seeded && at - Date.parse(task.createdAt) < MAKING_MS)
+      )
+        return;
+      const tooLong =
+        before.length > PLAN_TEXT_CHARS || after.length > PLAN_TEXT_CHARS;
+      const last = db
+        .prepare(
+          'SELECT * FROM recorded_changes WHERE chain = ? ORDER BY seq DESC LIMIT 1',
+        )
+        .get(taskChain(task)) as Row | undefined;
+      if (
+        last?.event === 'done' &&
+        last.what === '["plan"]' &&
+        last.author_kind === 'person' &&
+        author.kind === 'person' &&
+        last.person === numberOfPerson(author.person) &&
+        at - Date.parse(String(last.at)) < PLAN_LINE_MS
+      ) {
+        // Too long once, and the text before it is gone: it stays that way.
+        db.prepare(
+          tooLong
+            ? 'UPDATE recorded_change_texts SET before = NULL, after = NULL WHERE change_id = ?'
+            : 'UPDATE recorded_change_texts SET after = ? WHERE change_id = ? AND after IS NOT NULL',
+        ).run(...(tooLong ? [] : [after]), last.change_id);
+        return;
+      }
+      addFinished(stationId, {
+        id: randomUUID(),
+        at: new Date(at).toISOString(),
+        projectId,
+        task,
+        author,
+        texts: [{ field: 'plan', ...(tooLong ? {} : { before, after }) }],
       });
     },
     settle(stationId, marks) {
@@ -668,6 +740,12 @@ export function createSqliteRecordedChangesStore(
           ).run(instant(), known.number);
       });
     },
+    planKeptForReview: (task) =>
+      db
+        .prepare(
+          'SELECT 1 FROM project_task_room_revision_evidence_heads WHERE task_id = ? LIMIT 1',
+        )
+        .get(task.id) !== undefined,
     names: (id) =>
       Object.fromEntries(
         (

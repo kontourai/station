@@ -1530,7 +1530,8 @@ export interface TaskHistoryText {
   removed?: true;
   /**
    * Something was linked or taken off. What it is stays unsaid: this reader may
-   * not be allowed to open it.
+   * not be allowed to open it. A `plan` without a text or a `link` was too long
+   * to keep.
    */
   link?: 'added' | 'taken_off';
 }
@@ -1565,4 +1566,6 @@ export interface TaskHistory {
   complete: boolean;
   /** Whether this reader may remove old and new texts. */
   canRemoveTexts: boolean;
+  /** A review keeps a version of the Plan. Removing a text does not reach it. */
+  planKeptForReview?: true;
 }

@@ -28,6 +28,7 @@ export function createTaskHistoryRoutes(deps: {
   canReadSession(request: Request, sessionId: string): boolean;
   store: RecordedChangesStore;
   access: TaskRelationshipRouteAdapters;
+  canReadPlan(request: Request, taskId: string): Promise<boolean>;
   readerId(request: Request): string;
   operatorId: string;
   authorOf(request: Request): ChangeAuthor;
@@ -61,9 +62,12 @@ export function createTaskHistoryRoutes(deps: {
         )
         .map(keptPullRequestReference),
     );
+    const showsPlan = await deps.canReadPlan(c.req.raw, opened.task.id);
+    if (!deps.access.isCurrent(c.req.raw)) return unavailable(c);
     return c.json({
       success: true,
       data: readTaskHistory({
+        showsPlan,
         showsPullRequest: (reference) => pullRequests.has(reference),
         store: deps.store,
         task: opened.task,

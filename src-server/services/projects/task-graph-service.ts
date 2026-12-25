@@ -106,6 +106,7 @@ import { captureExecutionWorkspaceBinding } from '../orchestration/execution-wor
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import type {
   RecordedChangesStore,
+  RecordedPlace,
   TaskChangeMark,
 } from '../orchestration/recorded-changes-store.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
@@ -2572,6 +2573,18 @@ export class TaskGraphService {
         });
       }
     }
+  }
+
+  /** Where another store records a change to this Task (its Plan). */
+  recordedPlace(taskId: string): RecordedPlace | undefined {
+    const task = this.recordedChanges && this.readTaskView(taskId);
+    return task
+      ? {
+          stationId: this.recordedChanges!.stationId(),
+          projectId: this.recordedProjectId(task.projectId),
+          task: { id: task.id, createdAt: task.createdAt },
+        }
+      : undefined;
   }
 
   private recordedProjectId(identity: string): string {

@@ -360,6 +360,58 @@ describe('the section', () => {
     expect(mocks.remove).toHaveBeenCalledWith('described', expect.anything());
   });
 
+  test.each([
+    [{ before: '', after: 'By draught' }, 'wrote the plan', true],
+    [{ before: 'By length', after: 'By draught' }, 'changed the plan', true],
+    // This reader may not read the Plan.
+    [{ link: 'added' as const }, 'changed the plan', false],
+  ])('a Plan with %j says "%s"', (text, did, shown) => {
+    show(
+      history({
+        entries: [entry({ by: MAYA, texts: [{ field: 'plan', ...text }] })],
+      }),
+    );
+    const line = screen.getByText('Maya').closest('li')!;
+    expect(line.textContent).toContain(did);
+    expect(line.textContent).not.toContain('too long');
+    expect(line.querySelector('ins') !== null).toBe(shown);
+  });
+
+  test('says when a Plan was too long to keep the old text', () => {
+    show(
+      history({
+        entries: [entry({ by: MAYA, texts: [{ field: 'plan' }] })],
+      }),
+    );
+    expect(
+      screen.getByText('The plan was too long to keep the old text'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /More about/ })).toBeNull();
+  });
+
+  test.each([
+    ['plan', true, true],
+    ['plan', false, false],
+    ['title', true, false],
+  ])(
+    'removing a %s names a version kept for a review (%s) only then',
+    (field, kept, said) => {
+      show(
+        history({
+          entries: [
+            entry({ by: MAYA, texts: [{ field, before: 'a', after: 'b' }] }),
+          ],
+          ...(kept ? { planKeptForReview: true as const } : {}),
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /More about/ }));
+      fireEvent.click(screen.getByText('Remove this text…'));
+      const dialog = screen.getByRole('alertdialog').textContent ?? '';
+      expect(dialog).toContain('Backups made before now');
+      expect(dialog.includes('a version kept for a review')).toBe(said);
+    },
+  );
+
   test('offers no removal where no text is shown', () => {
     show(
       history({

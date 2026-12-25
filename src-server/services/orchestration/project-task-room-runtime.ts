@@ -216,7 +216,7 @@ interface ProjectTaskRoomRuntimeDeps {
     { readTaskView(taskId: string): TaskRecord | null },
     'readTaskView'
   > &
-    Partial<Pick<AuthoredTaskGraph, 'by'>>;
+    Partial<Pick<AuthoredTaskGraph, 'by' | 'recordedPlace'>>;
   readonly authorOf?: (request: Request) => ChangeAuthor;
   readonly projectForId: (
     projectId: string,
@@ -680,6 +680,21 @@ export class ProjectTaskRoomRuntime {
     };
   }
 
+  /** Who changes the Plan, and where the Task's history keeps that. */
+  #recorded(taskId: string, author: () => ChangeAuthor | undefined) {
+    const place = this.#deps.taskGraph.recordedPlace?.(taskId);
+    if (!place) return {};
+    return {
+      recorded: {
+        ...place,
+        author: author() ?? {
+          kind: 'not_recorded' as const,
+          reason: 'request',
+        },
+      },
+    };
+  }
+
   async publishAgentDocumentEdit(input: {
     readonly taskId: string;
     readonly agentId: string;
@@ -760,6 +775,11 @@ export class ProjectTaskRoomRuntime {
       intentId: plan.batch.intentId,
       intentDigest: plan.batch.digest,
       coalesceRevisionPublication: true,
+      ...this.#recorded(input.taskId, () => ({
+        kind: 'agent',
+        agent: input.agentId,
+        sessionId: input.sessionId,
+      })),
       actorId,
       actorLabel: input.agentId,
       actorKind: 'agent',
@@ -2568,6 +2588,9 @@ export class ProjectTaskRoomRuntime {
       intentDigest: input.intentDigest,
       coalesceRevisionPublication: true,
       ...(plan.onlyIfEmpty ? { onlyIfEmpty: true } : {}),
+      ...this.#recorded(input.taskId, () =>
+        this.#deps.authorOf?.(input.request),
+      ),
       actorId: actorIdFor(plan.principal),
       actorLabel: plan.principal.operatorId,
       publicationPrincipal: {
