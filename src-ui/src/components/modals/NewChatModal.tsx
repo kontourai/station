@@ -361,6 +361,8 @@ interface NewChatModalProps {
    * binding.
    */
   projectBindable?: boolean;
+  /** The person chose this Project for the draft; undefined for none. */
+  onProjectChosen?: (slug: string | undefined) => void;
   /** False while `projects` is the pending, not-yet-loaded list (#3350). */
   projectsLoaded?: boolean;
   /**
@@ -421,6 +423,7 @@ export function NewChatModal({
   startRefusal,
   onDraftChange,
   projectBindable = false,
+  onProjectChosen,
   projectsLoaded = true,
   projectAccentBySlug = NO_PROJECT_ACCENTS,
   projectIconBySlug,
@@ -2011,6 +2014,7 @@ export function NewChatModal({
     // switcher does, so the dock's next draft opens on it. Home keeps its own
     // pick and never reads this.
     if (projectBindable) bindProject(value);
+    onProjectChosen?.(value === GLOBAL_CONTEXT ? undefined : value);
   };
   const closeChatRequest = () => {
     if (setupReturn.close()) requestActive.current = false;

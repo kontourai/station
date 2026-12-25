@@ -485,7 +485,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   is open only because this device remembers it. Going to another page is not a
   dismissal: the dock's own draft stays, with its text and files, unless that
   page opens a chat or brings its own. With something in it, it also stays with the
-  Project it was written for; an empty one follows the page. The dock also stays while a layout route
+  Project it was written for; an empty one follows the page, and a Project chosen
+  in it or with the dock's switcher moves it there. The dock also stays while a layout route
   is still loading (`App`'s `showAmbientChatDock`). A draft someone
   asked for (New chat, a Project or plugin request) puts the dock back as it
   was with its text kept: folded again if the draft unfolded it, else open on

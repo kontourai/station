@@ -3060,7 +3060,7 @@ test('a phone shows Chats, not a start box, and a page change folds its dock', a
   expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
 });
 
-test('a New chat opened on a phone is dismissed by a page change, and the dock folds', async () => {
+test('a New chat opened on a phone is dismissed by a page change, and the dock is as it was before', async () => {
   fixture.mobile = true;
   await openDockWithoutChat('the address');
   const onClosed = vi.fn();
@@ -3069,6 +3069,7 @@ test('a New chat opened on a phone is dismissed by a page change, and the dock f
   await goTo('/projects/sample');
 
   expect(onClosed).toHaveBeenCalledExactlyOnceWith('dismissed', message);
-  expect(dockIsOpen()).toBe(false);
+  // It was open, with Chats, before New chat took it to full height.
+  expect(dockIsOpen()).toBe(true);
   expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
 });

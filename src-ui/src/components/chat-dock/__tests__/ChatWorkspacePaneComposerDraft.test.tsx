@@ -3192,6 +3192,38 @@ test('the dock’s own draft stays with the Project it was written for, and an e
   expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times');
 });
 
+test('a Project chosen on the page moves the dock’s written draft, and its text with it', async () => {
+  navigationStore.navigate('/projects/pulse', { dock: 'open' });
+  renderDockedPane();
+  await act(async () => {});
+  await screen.findByRole('region', { name: 'New chat picker' });
+  const project = () => pickerProps.at(-1)!.activeProjectSlug;
+  act(() => pickerProps.at(-1)!.onDraftChange('Round the tide times'));
+
+  // The dock's switcher and the draft's chip both write this setting.
+  act(() => deviceSettingsStore.set('chatDockProjectSlug', 'other'));
+  expect(project()).toBe('other');
+
+  // From there it is that Project's draft: a page change does not move it.
+  act(() => navigationStore.navigate('/'));
+  act(() => navigationStore.navigate('/projects/pulse'));
+  expect(project()).toBe('other');
+
+  // Back on that page, its chip names the Project the dock already shows.
+  act(() => pickerProps.at(-1)!.onProjectChosen('pulse'));
+  expect(project()).toBe('pulse');
+
+  act(() => pickerProps.at(-1)!.onClose());
+  await act(async () => {});
+  act(() => {
+    dispatchNewChatIntent({});
+  });
+  await waitFor(() =>
+    expect(pickerProps.at(-1)!.initialPrompt).toBe('Round the tide times'),
+  );
+  expect(project()).toBe('pulse');
+});
+
 test('a draft started from another Project’s page leaves no text behind in its own', async () => {
   navigationStore.navigate('/projects/pulse', { dock: 'open' });
   renderDockedPane();

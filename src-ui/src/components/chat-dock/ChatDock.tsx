@@ -115,6 +115,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -6623,17 +6624,37 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
   // The dock's own draft outlives a change of page. With something in it, it
   // stays with the Project it was written for, or it would start in another
-  // one; an empty draft follows the page.
-  const draftProject = useRef({ slug: shownProjectSlug, held: false });
+  // one; an empty draft follows the page. A Project chosen on the page (the
+  // dock's switcher, the draft's chip) is meant, and moves the draft. The
+  // address changes together with the dock's Project; `pathname` can follow
+  // later, after a page's motion.
+  const address = navigationStore.getSnapshot().pathname;
+  const draftProject = useRef({
+    slug: shownProjectSlug,
+    held: false,
+    shown: shownProjectSlug,
+    address,
+  });
+  const was = draftProject.current;
   const holdsProject =
     showNewChatModal &&
     newChatDraftHasContent() &&
-    (restingDraft.current || draftProject.current.held);
+    (restingDraft.current || was.held);
+  const chosenHere = was.shown !== shownProjectSlug && was.address === address;
   draftProject.current = {
-    slug: holdsProject ? draftProject.current.slug : shownProjectSlug,
+    slug: holdsProject && !chosenHere ? was.slug : shownProjectSlug,
     held: holdsProject,
+    shown: shownProjectSlug,
+    address,
   };
   const newChatDefaultProjectSlug = draftProject.current.slug;
+  // Choosing the Project the dock already shows changes no setting, so the
+  // draft says it itself.
+  const [, redrawDraft] = useReducer((count: number) => count + 1, 0);
+  const moveDraftToProject = (slug: string | undefined) => {
+    draftProject.current = { ...draftProject.current, slug };
+    redrawDraft();
+  };
   // The scope a New chat draft opens for, which its kept text belongs to.
   const newChatScope =
     (newChatProjectOverride
@@ -7593,6 +7614,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onBoundStart: newChatRequest?.onBoundStart,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
+                                  onProjectChosen: moveDraftToProject,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,
                                   // A confirmed list only: an errored read must not resolve the
