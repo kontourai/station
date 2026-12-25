@@ -368,7 +368,7 @@ test('a Board opens on the right titled by its name, a second Board joins as its
 
 /**
  * A3. The dock has no project (`useProject` answers nothing), which is the
- * case that renders "Choose a project for this dock" for a coding pane —
+ * case in which a coding pane asks for a Project —
  * and here the pane MOUNTS, bound to the project its id names. Reverting
  * `layoutSurfacePane` to bind the dock's `projectId` fails the mount (no
  * occurrence with a null project); reverting the occurrence to bind none
@@ -405,7 +405,7 @@ test("a project Layout mounts with its project bound through the id while the do
   expect(pane.dataset.instance).toBe(LAYOUT_ID);
   expect(pane.dataset.project).toBe(PROJECT);
   expect(
-    within(shell('right')).queryByText('Choose a project for this dock'),
+    within(shell('right')).queryByText(/needs a Project/),
   ).toBeNull();
   await waitFor(() =>
     expect(within(shell('right')).getByRole('tab', { name: 'Alpha Notes' })),

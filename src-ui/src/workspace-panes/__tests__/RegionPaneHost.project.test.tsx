@@ -954,9 +954,8 @@ test('a file preview from another project keeps its tab and says it is unavailab
  * #2154 review M1: an EMPTY region while the dock's project read is in
  * flight renders its sentence and NO rows — the same rule the "+" applies.
  * The read-time context is projectless, so the rows would otherwise list
- * Terminal, Diff and Files disabled with "Choose a project for this dock",
- * a remedy for a state the user is not in, and then flip enabled when the
- * read settles. Reverting the inline `pending` gate reds the no-rows
+ * Terminal, Changes and Files as "Needs a Project", a state the user is not
+ * in, and take it back when the read settles. Reverting the inline `pending` gate reds the no-rows
  * assertion; once the read settles the rows arrive, enabled.
  */
 test('an empty region shows no rows while the dock’s project read is in flight, and the rows arrive enabled when it settles', async () => {

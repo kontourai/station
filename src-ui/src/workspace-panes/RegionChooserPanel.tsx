@@ -20,9 +20,9 @@ import { useDockProject } from './useDockProject';
  *
  * No ROWS render while that read is in flight, which is the rule the "+"
  * applies (`RegionPaneHost`'s `chooserRegion`, #2154 review M3): a
- * projectless context during the read would list Terminal, Diff and Files
- * disabled with a remedy — "choose a project for this dock" — for a state
- * the user may not be in, and then flip them enabled a frame later. The
+ * projectless context during the read would say "Needs a Project" on
+ * Terminal, Changes and Files, a state the user may not be in, and take it
+ * back a frame later. The
  * PANEL still opens and says what it is waiting for (#2155 review M3): the
  * "+" may decline to render itself while the read is in flight, and a toggle
  * the user has already HELD may not — a completed gesture that produces

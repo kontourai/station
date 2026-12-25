@@ -551,7 +551,7 @@ map; anything not listed is a label.
 | declaration | vocabulary | readers |
 |---|---|---|
 | `REGION_SURFACE_REGISTRY` | surface ids | `RegionModelContext` (direct), `ActivityRegionShell` (direct, for `main`'s frame title), `RegionShells` via `regionModel.surfaces` (a dock region mounts a host only for a registered occupant), the region toolbar and `useRegionSurfaceMenu` via `regionModel.surfaces`, `CommandPalette` via the destination registry's `regionSurface` field |
-| `REGION_SURFACE_PANES` (#2045; #2047) | surface id → the canonical `WorkspacePaneInstance` under the dock's context (`instance({ projectId })` — a coding pane is the dock project's and has no instance without one; Chat, Activity, Agents and Device ignore the context, Device because a device list is the Station host's fact rather than a Project's — #1969), plus `descriptorId` and the entry's constant `instanceId` | `RegionPaneHost`: the region's document is its panes' entries in tab order under the dock's project (an unsuppliable pane keeps its tab and renders "Choose a project for this dock"), and a persisted or opened pane is admitted only when `regionSurfaceOfPane` names a surface in the region's `panes` AND it binds the dock's project (an opened pane bound to another project is refused; a persisted one is re-bound by the catalog match); the empty region's chooser (`RegionEmptyChooser`, #2154) lists registry surfaces and enables a row only where the entry's `instance(context)` is non-null — no prefix family is a registry key, so an instance-keyed pane is never a row (`regionSurfaceOfDescriptor` is read by the inventory pin alone since the dock catalog was retired); `useOpenInRegion` folds an instance to its surface; `region-surface-panes.test.ts` pins the keys to the registry's dock-capable surfaces both ways and every entry's descriptor to what a dock can bind (`{ project, source, workspace }`, stated in that pin; see below). Since #2049 `RegionShells` decides "mount a host" from `resolveRegionSurface`, not from the registry alone — so what makes that sufficient is this pin PLUS `region-instance-panes.test.ts`, which pins the id-keyed resolver and this module's occurrence minter to admit exactly the same instance ids |
+| `REGION_SURFACE_PANES` (#2045; #2047) | surface id → the canonical `WorkspacePaneInstance` under the dock's context (`instance({ projectId })` — a coding pane is the dock project's and has no instance without one; Chat, Activity, Agents and Device ignore the context, Device because a device list is the Station host's fact rather than a Project's — #1969), plus `descriptorId` and the entry's constant `instanceId` | `RegionPaneHost`: the region's document is its panes' entries in tab order under the dock's project (an unsuppliable pane keeps its tab and lets the person choose a Project there, `PanelProject`), and a persisted or opened pane is admitted only when `regionSurfaceOfPane` names a surface in the region's `panes` AND it binds the dock's project (an opened pane bound to another project is refused; a persisted one is re-bound by the catalog match); the empty region's chooser (`RegionEmptyChooser`, #2154) lists registry surfaces and says "Needs a Project" on a row whose entry's `instance(context)` is null — no prefix family is a registry key, so an instance-keyed pane is never a row (`regionSurfaceOfDescriptor` is read by the inventory pin alone since the dock catalog was retired); `useOpenInRegion` folds an instance to its surface; `region-surface-panes.test.ts` pins the keys to the registry's dock-capable surfaces both ways and every entry's descriptor to what a dock can bind (`{ project, source, workspace }`, stated in that pin; see below). Since #2049 `RegionShells` decides "mount a host" from `resolveRegionSurface`, not from the registry alone — so what makes that sufficient is this pin PLUS `region-instance-panes.test.ts`, which pins the id-keyed resolver and this module's occurrence minter to admit exactly the same instance ids |
 | `RegisteredSurface.exposure` (#2047) | absent (`shell`) or `catalog` | `useRegionSurfaceMenu` (`surfaceList`: a catalog-only surface has no chord and no unplaced Show row; a placed one keeps its folded Show/Hide row, which reads `region.panes`) — a region's chooser (#2154) is a catalog-only surface's only offer, and since #2155 the toolbar offers nothing at all; `?surface=<id>` is a command and reveals either kind |
 | `INSTANCE_SURFACE_PREFIXES` / `resolveRegionSurface` (#2049; #2157 adds `board:` and `layout:`; #90 D9 adds `browser-preview:`, a Browser pane attached to one session; #3964 adds `plugin-pane:`, a plugin's related pane; Activity quick review adds `activity-review:`; the plugin terminal target adds `terminal-pane:`, one terminal session) | an id PREFIX (`pr:`, `file-preview:`, `browser-preview:`, `board:`, `layout:`, `plugin-pane:`, `activity-review:`, `terminal-pane:`) → a `RegisteredSurface`-shaped description: title, icon, the dock regions it may take, `exposure: 'catalog'`, and the `pane:builtin:…` descriptor id its occurrences carry (named as a STRING — this table is in the entry chunk and may import no pane contract). `activity-review:` names the shared docked-only `pane:builtin:activity-review` descriptor. Its nonce-keyed canonical instance has no Project binding; the reader owns separately validated saved target state and its Station fence. `plugin-pane:` carries none (`null`): which plugin descriptor an occurrence shows is its own per-occurrence record, admitted against the Project's catalog where it renders (`RegionPluginPane`). `terminal-pane:` names `pane:builtin:workspace-terminal`, bound to the Project of the session its stored record names ([terminal design](terminal.md#plugins)) | THE id-keyed lookup: `surfaceMayOccupy`, the record parser's `parseSurfaceEntry`, the provider's `openSurfaceInRegion` and `toggleSurface`, `RegionShells`' mount rule, `RegionPaneHost`'s tab titles and placeholder titles, `useDockShellChrome` (`surfaceTitle`, `surfaceShortcutId`, the landmark), `useRegionSurfaceMenu`'s folded rows, `DockShell`'s landmark; `RegionEmptyChooser` (#2154) lists `model.surfaces`, which holds none of them, so no route to the chooser — a region's "+", its empty body, or a hold on its toolbar toggle (#2155) — can offer them. `region-instance-panes.test.ts` pins each prefix to the minting half in `region-surface-panes.ts` (which also holds each family's renderer source, `INSTANCE_SURFACE_SOURCE_FILES`, kept out of the entry chunk because only that test reads it); `docked-capability-derivation.test.ts` pins each non-null `descriptorId` to a built-in descriptor that exists and declares `docked`. These surfaces are never registry keys — there is no blank occurrence to register — so `model.surfaces` (the SHELL's inventory: what the toolbar may offer, what a chord toggles) holds none of them |
 | `MarkdownLinkContext` (#2049) | the conversation a rendered message belongs to: its project slug and id, the dock project, project roots and session directory/thread, and the `setLayout` fallback for a project file | `ChatMarkdownAnchor`, `MarkdownImage`, `MarkdownParagraph` and `WorkspaceFileReply` (inside `MarkdownRenderer`'s lazy chunk) use the conversation binding for navigation and Project-authorized inline visuals. The absence of a provider is the default: a document view, a shared answer and a system event have no conversation, so their anchors stay plain anchors. Provided by `ChatDock` alone |
@@ -866,15 +866,14 @@ loads, the dock shows a skeleton for a pane that needs it. A selected pane
 that is already available can mount immediately. The host waits to reconcile
 an incomplete set of panes until the Project read settles.
 
-With no active Project, the pane keeps its tab and says “Choose a project for
-this dock”. Open a Project to supply the binding. If a saved preview belongs
+With no Project, the pane keeps its tab and lets the person choose one there. If a saved preview belongs
 to another Project or its state is missing, reopen it from its Project or
 chat. **Remove this pane** remains available even when there is only one
 pane. A renderer that fails to load also offers **Retry**.
 
 The "+" was not
 offered without a project (until #2154, whose chooser lists a projectless
-dock's coding rows disabled with the reason). The "+" lives in the region bar's actions
+dock's coding rows too). The "+" lives in the region bar's actions
 cluster beside maximize, outside the mobile layout, and renders for a one-pane region;
 its catalog as #2047 shipped it (`RegionPaneCatalog`, over `ProjectWorkspacePaneModal` — retired by #2154 for the registry-driven `RegionEmptyChooser`) listed the
 panes declaring `docked` for the dock project, a `docked` pane needing a
@@ -1002,7 +1001,10 @@ same for every tool:
 Phones, touch tablets and windows with a single panel keep the region bar
 described above, its arrow included. So does Chat's phone layer below.
 `RegionChromeBar` makes that choice; both draw the same tabs from the same
-arrangement.
+arrangement. Station starts without either strip: `PanelHeader` and
+`RegionTabStrip` load when they are first drawn. What the chat tells the row and
+the panel's button (its title, that it needs you, how many work) goes through
+[`panel-marks.ts`](../../src-ui/src/regions/panel-marks.ts).
 
 ### Every page has its panels
 
@@ -1371,7 +1373,7 @@ It is the first registered surface that has a catalog card AND ignores the
 dock's context. Its inventory entry answers the same constant whatever the
 context, like Chat's and Activity's, because a device list is a fact about the
 STATION's host rather than about a checkout — so a Device pane renders in a
-dock with no project instead of showing "Choose a project for this dock". It
+dock with no Project instead of asking for one. It
 is also declared to the SERVER catalog, unlike Activity and Agents, because a
 region's "+" is its only offer and the catalog's Open needs an entry carrying
 an instance. That declaration names neither a `context` nor a
@@ -1387,8 +1389,7 @@ pane STATE, not pane identity — the selected target is what the pane reads,
 not what it is — which is the same distinction that keeps a routed session id
 out of Activity's instance. The original "+" was project-scoped. The later
 #2154 chooser removed that restriction: Device can be offered without a
-Project, while project-dependent coding panes remain disabled until a Project
-is selected.
+Project, while a coding pane asks for its Project in its own tab.
 
 ## A Board or a Layout as a pane (#2157)
 
@@ -1853,14 +1854,12 @@ are the registry's decision, not the chooser's.
   catalog (recorded, reversible: the catalog's availability resolver answers
   "can this project's pane run?", and a projectless dock has no catalog to
   ask).
-- **What enables.** A row is enabled iff `regionSurfacePane(id).instance(context)`
-  is non-null under the dock's context — a coding pane has no instance
-  without a project, so Terminal, Diff and Files list DISABLED with the
-  dock's own sentence ("Choose a project for this dock before opening that
-  pane."), `aria-disabled` so the row stays in the tab order and its name
-  carries the reason. Chat, Activity, Agents and Device need no project.
-  The rows follow the project read: a coding row enables the moment the
-  dock binds a project.
+- **What a row without a Project does.** A coding pane has no instance without
+  a Project (`regionSurfacePane(id).instance(context)` is null), so Terminal,
+  Changes and Files say "Needs a Project" and still open: their tab asks for
+  one ([`PanelProject.tsx`](../../src-ui/src/workspace-panes/PanelProject.tsx)).
+  Chat, Activity, Agents and Device need none. The rows follow the project
+  read.
 - **Move semantics.** A surface placed elsewhere is listed, not hidden — the
   toolbar's offer menu already offered a placed surface — with "Move here
   from <Region>" derived from `occupiedRegion`. Choosing it is
@@ -2025,8 +2024,8 @@ lives in. That module carries the dock's project read with it —
 `useDockProject`, moved out of `RegionPaneHost` so the host and the panel
 share one derivation rather than two copies of four queries — and holds back
 its ROWS while that read is in flight, which is the rule the "+" applies
-(#2154 review M3): listing the coding rows disabled with "choose a project for
-this dock" would name a remedy for a state the user may not be in. The panel
+(#2154 review M3): saying "Needs a Project" on the coding rows would name a
+state the user may not be in. The panel
 itself still opens and says what it is waiting for: the "+" may decline to
 render at all while the read runs, and a toggle the user has already HELD may
 not, because a completed gesture that produces nothing is indistinguishable
