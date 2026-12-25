@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -765,10 +764,11 @@ describe('continue unattended work after a restart (#4512)', () => {
         for (const part of ['', '-wal'])
           if (existsSync(path + part)) copyFileSync(path + part, next + part);
         // Its process is gone; the one that runs this test is not.
+        const NO_PROCESS = 999_999_999;
         const copy = new DatabaseSync(next);
         copy
           .prepare('UPDATE orchestration_turn_boundaries SET owner_pid = ?')
-          .run(spawnSync(process.execPath, ['--version']).pid);
+          .run(NO_PROCESS);
         copy.close();
       } else await first.restart();
 
