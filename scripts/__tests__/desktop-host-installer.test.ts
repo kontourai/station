@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import {
   appendFileSync,
@@ -535,6 +536,35 @@ describe.skipIf(process.platform === 'win32')(
       expect(await activateHost(options, home, { action: 'recover' })).toEqual({
         state: 'settled',
       });
+    });
+    test('finishes a rollback whose restore was done but not noted', async () => {
+      const { root, options, home, begin, mutate, value } = await staged();
+      const id = await begin();
+      mutate();
+      // What `recover` runs, ended before it could write its journal.
+      const previous = join(root, 'previous', 'station');
+      const restored = spawnSync(
+        join(
+          previous,
+          'runtime',
+          process.platform === 'win32' ? 'node.exe' : 'bin/node',
+        ),
+        [
+          join(previous, 'bin', 'station.mjs'),
+          'service',
+          'update-home',
+          'restore',
+          `--backup-dir=${join(root, `.backup-${id}`)}`,
+          `--base=${home}`,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      );
+      expect(restored.status, restored.stderr).toBe(0);
+      expect(
+        await activateHost(options, home, { action: 'recover' }),
+      ).toMatchObject({ state: 'rolled-back', current: version });
+      expect(value()).toBe('original');
+      expect(readStationHomeRestoreMarker(home).kind).toBe('absent');
     });
     test('recovers a crash between directory renames without losing either signed host', async () => {
       const { root, options, home, begin, value } = await staged();

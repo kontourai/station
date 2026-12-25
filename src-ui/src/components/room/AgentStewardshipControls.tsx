@@ -8,11 +8,12 @@ import {
   changeAgentStewardship,
   type ToolLibraryClient,
 } from '@kontourai/station-sdk/tool-library';
-import { Field, Select } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { ConfirmModal } from '../modals/ConfirmModal';
 
 const eventText: Record<
@@ -125,19 +126,18 @@ export function AgentStewardshipControls({
       {may.has('offer') && !view.offer && !!view.candidates?.length && (
         <Field label="Hand over to" htmlFor={`${id}-to`}>
           <div className="agent-stewardship__offer">
-            <Select
-              id={`${id}-to`}
+            <ChoiceMenu
+              fieldId={`${id}-to`}
+              label="Hand over to"
               value={to}
+              placeholder="Choose a person"
               disabled={!!busy}
-              onChange={(event) => setTo(event.target.value)}
-            >
-              <option value="">Choose a person</option>
-              {view.candidates.map((person) => (
-                <option key={person.principalId} value={person.principalId}>
-                  {person.display}
-                </option>
-              ))}
-            </Select>
+              options={view.candidates.map((person) => ({
+                id: person.principalId,
+                label: person.display,
+              }))}
+              onChange={setTo}
+            />
             <Button
               pending={busy === 'offer'}
               disabled={!!busy || !to}
