@@ -3,6 +3,7 @@ import { type MouseEvent, useId, useState } from 'react';
 import { buildInfo, verifiedBuildLabel } from '../../build-info';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { InlineLink } from '../../components/InlineLink';
 import { InfoGlyph } from '../../components/icons/Glyph';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { openExternalLink } from '../../platform/openExternalLink';
@@ -203,13 +204,9 @@ export function AboutSection({
             />
           )}
           <p>
-            <Button
-              variant="ghost"
-              tone="link"
-              onClick={() => onOpenSection('system')}
-            >
+            <InlineLink to="/settings?view=advanced&highlight=deployed-build">
               Build of the connected Station
-            </Button>
+            </InlineLink>
           </p>
         </SettingDetails>
         <div className="about__links">
