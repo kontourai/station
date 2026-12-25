@@ -91,7 +91,10 @@ export function ExternalSessionHistorySettings() {
             Station reads an engine’s local history only when you turn that
             engine on.
           </p>
-          <ul className="content-stack" aria-label="Engines">
+          <ul
+            className="content-stack settings__engine-list"
+            aria-label="Engines"
+          >
             {PROVIDERS.map((provider) => {
               const name = PROVIDER_NAMES[provider];
               const optIn = data.acpListing

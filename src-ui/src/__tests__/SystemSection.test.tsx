@@ -113,7 +113,7 @@ describe('SystemSection', () => {
 
     expect(screen.getByText('Settings Export & Import')).not.toBeNull();
     expect(
-      screen.getByText(/Projects, chats and sign-ins are not in it/),
+      screen.getByText(/Projects, chats and sign-ins aren’t in the file/),
     ).not.toBeNull();
     expect(
       screen.getByText('station home backup').closest('details')?.open,

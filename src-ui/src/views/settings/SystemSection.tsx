@@ -237,8 +237,8 @@ export function SystemSection({
           />
         </div>
         <span className="settings__field-hint">
-          Save the settings of this Station and this device to a file, or load
-          them. Projects, chats and sign-ins are not in it.
+          Save or load the settings of this Station and this device. Projects,
+          chats and sign-ins aren’t in the file.
         </span>
         <SettingDetails>
           <p>

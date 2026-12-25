@@ -9,7 +9,7 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   defaultMaxOutputTokens:
     'Maximum tokens per response. Leave empty to use the model’s limit.',
   defaultWorkspaceIsolation:
-    'New chats work in the Project’s folder, or each in a separate copy. Copies need Git.',
+    'New chats work in the Project’s folder, or each in a separate copy with Git.',
   noProjectChatFolder:
     'Each new chat gets a private folder of its own, or works in your home folder.',
   knowledgeStores:

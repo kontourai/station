@@ -1439,19 +1439,21 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 provenance={stationProvenance}
               />
               {isOperator && (
-                <PageRow
-                  label="Safe mode"
-                  description="Restart this window without the code of installed apps."
-                  control={
-                    <Button
-                      onClick={() =>
-                        guard(() => window.location.assign(SAFE_MODE_PATH))
-                      }
-                    >
-                      Enter Safe mode
-                    </Button>
-                  }
-                />
+                <PageSection className="settings__section">
+                  <PageRow
+                    label="Safe mode"
+                    description="Restart this window without the code of installed apps."
+                    control={
+                      <Button
+                        onClick={() =>
+                          guard(() => window.location.assign(SAFE_MODE_PATH))
+                        }
+                      >
+                        Enter Safe mode
+                      </Button>
+                    }
+                  />
+                </PageSection>
               )}
               <div
                 id={accountsRow.id}

@@ -98,11 +98,13 @@
   background: var(--bg-secondary);
 }
 
-.page-section:focus {
+.page-section:focus,
+.section-nav-rail__body:focus {
   outline: none;
 }
 
-.page-section:focus-visible {
+.page-section:focus-visible,
+.section-nav-rail__body:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
