@@ -74,7 +74,7 @@ function openPreview({ folder }: RefusalSubject): string {
   if (folder && /^[\w./:@+-]+$/.test(folder)) home = ` --home=${folder}`;
   else if (folder && !/["`$!%\r\n]|\\$/.test(folder))
     home = ` --home="${folder}"`;
-  return `To use this Station in your browser, run “station open${home}” in a terminal. To use it in this app, turn on Private connection for the Station app there, in Settings → Host options.`;
+  return `Run “station open${home}” in a terminal to use it in a browser, or turn on Settings → Host options → Private connection there for this app.`;
 }
 /**
  * The flags that make a service command reach the Station a refusal is about.
