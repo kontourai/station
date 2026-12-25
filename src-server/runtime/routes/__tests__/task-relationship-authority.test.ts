@@ -5,6 +5,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createTaskRelationshipRoutes } from '../../../routes/orchestration/task-relationships.js';
@@ -111,7 +112,10 @@ async function fixture(
       storage.listProjects().map((p) => storage.getProject(p.slug)),
   });
   const app = new Hono()
-    .route('/api/tasks', createTaskRelationshipRoutes(graph, adapters))
+    .route(
+      '/api/tasks',
+      createTaskRelationshipRoutes(graph, () => TEST_AUTHOR, adapters),
+    )
     .route(
       '/api/tasks',
       createTaskRoutes(graph, {

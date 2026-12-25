@@ -7,6 +7,7 @@
  * the services behind them are recorders, so "nothing happened" is "the
  * recorder was never called".
  */
+
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { configureRuntimeHttp } from '../../runtime/bootstrap/runtime-http.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
@@ -125,6 +127,7 @@ async function fixture() {
     '/api/starter-work',
     createStarterWorkRoutes({ launchStartTask } as never, {
       ownerForRequest: () => ({ ownerUserId: 'operator' }) as never,
+      authorForRequest: () => TEST_AUTHOR,
       projectFolder: (projectId) =>
         projectId === 'p-1' ? PROJECT_FOLDER : undefined,
     }),

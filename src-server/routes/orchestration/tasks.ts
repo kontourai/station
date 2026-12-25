@@ -102,9 +102,10 @@ import type {
   SessionUserInputQueryOutcome,
 } from '../../services/orchestration/session-query-module.js';
 import type { TaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
 import {
-  type TaskGraphService,
+  type AuthoredTaskGraph,
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
@@ -200,7 +201,7 @@ const UNCHECKED_WORK_ITEM_REASON =
  * Project, only that Task's id and Project (review F6).
  */
 function existingTaskResult(
-  graph: Pick<TaskGraphService, 'sameProject'>,
+  graph: Pick<AuthoredTaskGraph, 'sameProject'>,
   task: TaskRecord,
   projectId: string,
 ): StartTaskFromWorkItemResult {
@@ -240,7 +241,7 @@ const REMOVED_TASK_STATUS_VALUES: Record<string, TaskStatus> = {
 
 /** The Task owns this exact-provenance kept rowset; Session only pages it. */
 export function keptRowsForTaskSession(
-  service: TaskGraphService,
+  service: AuthoredTaskGraph,
   taskId: string,
   sessionId: string,
 ): Extract<SessionInventoryRow, { kind: `task-kept-${string}` }>[] {
@@ -462,7 +463,7 @@ const taskBasisAppRevokeSchema = z
 const TASK_STATUS_PERSON_ONLY_CODE = 'task_status_person_only';
 
 export function createTaskRoutes(
-  taskGraphService: TaskGraphService,
+  taskGraphService: AuthoredTaskGraph,
   options: {
     logger?: { warn(message: string, meta?: Record<string, unknown>): void };
     onStatusChanged?: (task: TaskRecord, request: Request) => Promise<void>;
@@ -478,7 +479,7 @@ export function createTaskRoutes(
       text: string;
       occurredAt: string;
     }) => Promise<void>;
-    taskDispatcher: TaskDispatcher;
+    taskDispatcher: AuthoredTaskDispatcher;
     /**
      * #4003: open Task-memory questions per Task incarnation, so the Tasks
      * list carries `openQuestionCount` and Home and the inbox derive "Needs
@@ -593,6 +594,8 @@ export function createTaskRoutes(
      * request authority's principal owns the session.
      */
     dispatchOwnerForRequest?: (request: Request) => SessionOwnerStamp;
+    /** Who a request changes a Task as, from its sign-in or its tool call. */
+    authorForRequest?: (request: Request) => ChangeAuthor;
     /**
      * The orchestration-owned exact answer resolver. It is injected at the
      * runtime seam so Task storage never receives a transcript store or an
@@ -650,8 +653,10 @@ export function createTaskRoutes(
      */
     taskGraphServiceForRequest?: (
       request: Request,
-    ) => TaskGraphService | undefined;
-    taskDispatcherForRequest?: (request: Request) => TaskDispatcher | undefined;
+    ) => AuthoredTaskGraph | undefined;
+    taskDispatcherForRequest?: (
+      request: Request,
+    ) => AuthoredTaskDispatcher | undefined;
     /** Personal-only answer-support authority; hosted requests never select it. */
     answerSupportModule?: TaskAnswerSupportModule;
     /** Lazily composes personal-only filesystem authority after hosted rejection. */
@@ -670,7 +675,7 @@ export function createTaskRoutes(
       'forSession' | 'forConversation' | 'heldFrom' | 'peerStationRequest'
     >;
   } = {} as {
-    taskDispatcher: TaskDispatcher;
+    taskDispatcher: AuthoredTaskDispatcher;
     proposalBriefAvailable?: () => boolean;
     seedProposalBrief?: (input: {
       taskId: string;
@@ -730,8 +735,10 @@ export function createTaskRoutes(
     isRequestPrincipalCurrent?: (request: Request) => boolean;
     taskGraphServiceForRequest?: (
       request: Request,
-    ) => TaskGraphService | undefined;
-    taskDispatcherForRequest?: (request: Request) => TaskDispatcher | undefined;
+    ) => AuthoredTaskGraph | undefined;
+    taskDispatcherForRequest?: (
+      request: Request,
+    ) => AuthoredTaskDispatcher | undefined;
     answerSupportModule?: TaskAnswerSupportModule;
     answerSupportModuleForRequest?: (
       request: Request,
@@ -819,6 +826,8 @@ export function createTaskRoutes(
     hostedRequest(request)
       ? options.taskGraphServiceForRequest?.(request)
       : taskGraphService;
+  const changesFor = (service: AuthoredTaskGraph, request: Request) =>
+    service.by(options.authorForRequest?.(request));
   // A folder other than the Task Project's own takes the authority to choose
   // a working folder, decided before any side effect.
   const refuseDispatchCwd = (
@@ -1278,7 +1287,7 @@ export function createTaskRoutes(
         };
         workItemProvenance = 'project-board';
       }
-      const data = await service.createTask(
+      const data = await changesFor(service, c.req.raw).createTask(
         createInput,
         resolveClientOriginForRequest(c.req.raw),
         undefined,
@@ -1307,7 +1316,10 @@ export function createTaskRoutes(
             },
             503,
           );
-        await service.completeProposalAcceptance(data.id, input.shapingSource);
+        await changesFor(service, c.req.raw).completeProposalAcceptance(
+          data.id,
+          input.shapingSource,
+        );
         await options.onRoomSystemLine?.({
           task: data,
           request: c.req.raw,
@@ -1410,7 +1422,10 @@ export function createTaskRoutes(
     const { observation } = observed;
     let created: { task: TaskRecord; existing: boolean };
     try {
-      created = await taskGraphService.createTaskForWorkItem(
+      created = await changesFor(
+        taskGraphService,
+        c.req.raw,
+      ).createTaskForWorkItem(
         {
           projectId: input.projectId,
           title: observation.title,
@@ -2046,7 +2061,7 @@ export function createTaskRoutes(
         associationRevision?: number;
         isCurrent(): boolean;
       }) =>
-        service.createTaskReference(
+        changesFor(service, c.req.raw).createTaskReference(
           param(c, 'taskId'),
           input,
           resolveClientOriginForRequest(c.req.raw),
@@ -2952,7 +2967,7 @@ export function createTaskRoutes(
       try {
         const service = serviceForRequest(c.req.raw);
         if (!service) return hostedNotFound(c);
-        const data = await service.updateTaskTitle(
+        const data = await changesFor(service, c.req.raw).updateTaskTitle(
           param(c, 'taskId'),
           getBody(c).title,
           getBody(c).expectedCreatedAt,
@@ -2985,7 +3000,7 @@ export function createTaskRoutes(
     try {
       const service = serviceForRequest(c.req.raw);
       if (!service) return hostedNotFound(c);
-      const data = await service.updateTaskStatus(
+      const data = await changesFor(service, c.req.raw).updateTaskStatus(
         param(c, 'taskId'),
         getBody(c).status,
         resolveClientOriginForRequest(c.req.raw),
@@ -3042,7 +3057,7 @@ export function createTaskRoutes(
       try {
         const service = serviceForRequest(c.req.raw);
         if (!service) return hostedNotFound(c);
-        const data = await service.setCloseOnMerge(
+        const data = await changesFor(service, c.req.raw).setCloseOnMerge(
           param(c, 'taskId'),
           getBody(c).enabled,
           resolveClientOriginForRequest(c.req.raw),
@@ -3077,7 +3092,7 @@ export function createTaskRoutes(
       try {
         const service = serviceForRequest(c.req.raw);
         if (!service) return hostedNotFound(c);
-        const data = await service.reopenOnOverview(
+        const data = await changesFor(service, c.req.raw).reopenOnOverview(
           param(c, 'taskId'),
           resolveClientOriginForRequest(c.req.raw),
         );
@@ -3113,7 +3128,10 @@ export function createTaskRoutes(
       const host = options.pullRequestWatch?.();
       if (!host) return hostedNotFound(c);
       try {
-        const task = await taskGraphService.setPullRequestWatch(
+        const task = await changesFor(
+          taskGraphService,
+          c.req.raw,
+        ).setPullRequestWatch(
           param(c, 'taskId'),
           getBody(c).mode,
           resolveClientOriginForRequest(c.req.raw),
@@ -3159,6 +3177,8 @@ export function createTaskRoutes(
         ...getBody(c),
         clientOrigin: resolveClientOriginForRequest(c.req.raw),
         fullAccessGrant: fullAccessGrantForRequest(c),
+        // Left out only where `changesFor` leaves it out.
+        author: options.authorForRequest?.(c.req.raw) as ChangeAuthor,
         ownerUserId: owner.ownerUserId,
         ...(owner.ownerAttribution
           ? { ownerAttribution: owner.ownerAttribution }

@@ -4,6 +4,7 @@
  * reconciler. Only the forge is a stand-in. GitHub cases inject a CLI
  * transport, other cases use a fake provider.
  */
+
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -14,6 +15,7 @@ import type {
 } from '@kontourai/station-contracts/pull-request-provider';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import { describe, expect, test, vi } from 'vitest';
+import { forAnyAuthor } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { GitHubPullRequestProvider } from '../../pull-requests/github-pull-request-provider.js';
 import { createTaskCloseOut } from '../task-close-out.js';
@@ -570,7 +572,7 @@ describe('Task close-out riding a refresh that observed a merge', () => {
       let failing = true;
       const onError = vi.fn();
       const closeOut = createTaskCloseOut({
-        taskGraph: {
+        taskGraph: forAnyAuthor({
           readCloseOutPlan: (id) => f.graph.readCloseOutPlan(id),
           listKeptDeclaredPullRequestsForSessions: (ids) =>
             f.graph.listKeptDeclaredPullRequestsForSessions(ids),
@@ -579,7 +581,7 @@ describe('Task close-out riding a refresh that observed a merge', () => {
             if (failing) throw new Error('store write failed');
             return f.graph.completeTaskOnMerge(input);
           },
-        },
+        }),
         providers: f.providers,
         onError,
       });
@@ -600,13 +602,13 @@ describe('Task close-out riding a refresh that observed a merge', () => {
   test('never throws and never waits, even when the store cannot be read', () => {
     const onError = vi.fn();
     const closeOut = createTaskCloseOut({
-      taskGraph: {
+      taskGraph: forAnyAuthor({
         readCloseOutPlan: () => undefined,
         completeTaskOnMerge: async () => false,
         listKeptDeclaredPullRequestsForSessions: () => {
           throw new Error('store unreadable');
         },
-      },
+      }),
       providers: () => [],
       onError,
     });

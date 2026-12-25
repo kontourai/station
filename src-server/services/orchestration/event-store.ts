@@ -217,6 +217,7 @@ import { ensureConversationForkContextRelationColumn } from '../../domain/migrat
 import { ensureRunnerCapacity } from '../../domain/migrations/033-runner-capacity.js';
 import { SHARED_COMPUTE_GENERATIONS_MIGRATION } from '../../domain/migrations/033-shared-compute-generations.js';
 import { CONVERSATION_NAMES_MIGRATION } from '../../domain/migrations/034-conversation-names.js';
+import { RECORDED_CHANGES_MIGRATION } from '../../domain/migrations/035-recorded-changes.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -457,6 +458,10 @@ import {
   createProjectTaskRoomWorkingState,
   type ProjectTaskRoomWorkingState,
 } from './project-task-room-working-state.js';
+import {
+  createSqliteRecordedChangesStore,
+  type RecordedChangesStore,
+} from './recorded-changes-store.js';
 import type {
   RecoveryLedger,
   RecoveryLedgerCoordinator,
@@ -3123,6 +3128,7 @@ export class EventStore extends SessionListingReader {
   private taskMemory?: TaskMemoryStore;
   private taskReview?: TaskReviewStore;
   private taskWriteBack?: TaskWriteBackStore;
+  private recordedChanges?: RecordedChangesStore;
   private worktreeOutputSettlements?: WorktreeOutputSettlementStore;
   private agentSchedule?: AgentScheduleStore;
   private automationProposals?: AutomationProposalStore;
@@ -3547,6 +3553,7 @@ export class EventStore extends SessionListingReader {
       // #373: lifetime usage's per-thread fold cache and its watermark.
       this.db.exec(USAGE_PROJECTION_CACHE_MIGRATION);
       this.db.exec(CONVERSATION_NAMES_MIGRATION);
+      this.db.exec(RECORDED_CHANGES_MIGRATION);
       this.db.exec(SHARED_COMPUTE_GENERATIONS_MIGRATION);
       this.db
         .prepare(
@@ -17615,6 +17622,12 @@ export class EventStore extends SessionListingReader {
   taskMemoryStore(): TaskMemoryStore {
     this.taskMemory ??= createSqliteTaskMemoryStore(this.db);
     return this.taskMemory;
+  }
+
+  /** Who changed a Task or a Project. Nothing outside this Station reads it. */
+  recordedChangesStore(): RecordedChangesStore {
+    this.recordedChanges ??= createSqliteRecordedChangesStore(this.db);
+    return this.recordedChanges;
   }
 
   taskWriteBackStore(): TaskWriteBackStore {

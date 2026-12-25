@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'vitest';
+import {
+  type RuntimeAuthenticatedRequestPrincipal,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
+import type { StationControlCaller } from '../../../tools/station-control-shared.js';
+import { createRequestChangeAuthor } from '../request-change-author.js';
+
+const OPERATOR: RuntimeAuthenticatedRequestPrincipal = {
+  kind: 'credential',
+  credential: 'operator',
+  authority: 'operator-credential',
+  source: 'bearer',
+};
+const INTERNAL: RuntimeAuthenticatedRequestPrincipal = {
+  kind: 'internal',
+  credential: 'internal',
+  authority: undefined,
+  source: 'bearer',
+};
+const request = (principal: RuntimeAuthenticatedRequestPrincipal) => {
+  const made = new Request('http://station.test/api/tasks/task-1/title', {
+    method: 'PATCH',
+    // What a caller writes about itself is not who it is.
+    body: JSON.stringify({ title: 'x', createdBy: 'somebody else' }),
+  });
+  setRuntimeAuthenticatedRequestPrincipal(made, principal);
+  return made;
+};
+const authorOf = (options: {
+  signedIn?: { id: string; display: string };
+  caller?: Partial<StationControlCaller>;
+}) =>
+  createRequestChangeAuthor({
+    principalOf: () => ({
+      kind: 'human',
+      ...(options.signedIn ?? {
+        id: 'human:local:operator',
+        display: 'casey',
+      }),
+    }),
+    resolveCaller: () => options.caller as StationControlCaller | undefined,
+    startedMetadata: () => ({ agentSlug: 'scout' }),
+    recordedOwner: () => 'human:deployment:maya',
+  });
+
+describe('who a request changes a Task as', () => {
+  test('a person, by their sign-in, without their login as a name', () => {
+    expect(authorOf({})(request(OPERATOR))).toEqual({
+      kind: 'person',
+      person: { id: 'human:local:operator' },
+    });
+    expect(
+      authorOf({
+        signedIn: { id: 'human:deployment:maya', display: 'Maya Lind' },
+      })(request(OPERATOR)),
+    ).toEqual({
+      kind: 'person',
+      person: { id: 'human:deployment:maya', name: 'Maya Lind' },
+    });
+  });
+
+  test('an agent, by its own Session, with its owner and whom it acts for', () => {
+    expect(
+      authorOf({
+        caller: {
+          sessionId: 'session-1',
+          assurance: 'bound',
+          principal: {
+            id: 'human:deployment:maya',
+          } as StationControlCaller['principal'],
+        },
+      })(request(INTERNAL)),
+    ).toEqual({
+      kind: 'agent',
+      agent: 'scout',
+      sessionId: 'session-1',
+      owner: { id: 'human:deployment:maya' },
+      actingFor: { id: 'human:deployment:maya' },
+    });
+  });
+
+  test('a credential that may have been copied names no person it acts for', () => {
+    expect(
+      authorOf({
+        caller: {
+          sessionId: 'session-1',
+          assurance: 'bearer-exposed',
+          principal: {
+            id: 'human:deployment:maya',
+          } as StationControlCaller['principal'],
+        },
+      })(request(INTERNAL)),
+    ).not.toHaveProperty('actingFor');
+  });
+
+  test('an agent Station cannot tell apart is nobody, never the owner', () => {
+    expect(authorOf({})(request(INTERNAL))).toEqual({
+      kind: 'not_recorded',
+      reason: 'unidentified_agent',
+    });
+  });
+});

@@ -2480,10 +2480,10 @@ export function createOrchestrationRoutes(
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
       /** The agent is at work; answers the Task when that moved its status. */
-      onStarted?(task: {
-        taskId: string;
-        taskCreatedAt: string;
-      }): Promise<StartedTask | undefined>;
+      onStarted?(
+        task: { taskId: string; taskCreatedAt: string; agentId: string },
+        request: Request,
+      ): Promise<StartedTask | undefined>;
       onRecorded?(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
@@ -6224,10 +6224,14 @@ export function createOrchestrationRoutes(
               )
                 throw new Error('Agent execution identity was not returned.');
               try {
-                movedTask = await work.onStarted?.({
-                  taskId: roomRequest.taskId,
-                  taskCreatedAt: scope.taskCreatedAt,
-                });
+                movedTask = await work.onStarted?.(
+                  {
+                    taskId: roomRequest.taskId,
+                    taskCreatedAt: scope.taskCreatedAt,
+                    agentId: roomRequest.agentId,
+                  },
+                  c.req.raw,
+                );
               } catch (error) {
                 // The agent is at work either way; `onRecorded` tries again.
                 deps.logger.warn?.('Task status did not follow its agent', {

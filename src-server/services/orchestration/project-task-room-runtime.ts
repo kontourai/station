@@ -66,7 +66,8 @@ import {
 } from '../../domain/shared-working-state-editing.js';
 import { taskRoomDocumentSeedRefusal } from '../../domain/task-room-document-capacity.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
-import type { TaskGraphService } from '../projects/task-graph-service.js';
+import type { ChangeAuthor } from '../projects/task-change-author.js';
+import type { AuthoredTaskGraph } from '../projects/task-graph-service.js';
 import type { TaskRoomAttachments } from '../projects/task-room-attachments.js';
 import { ProjectTaskLiveWorkHistoryAdapter } from './project-task-live-work-history-adapter.js';
 import {
@@ -210,7 +211,8 @@ interface ProjectTaskRoomRuntimeDeps {
     { readTaskView(taskId: string): TaskRecord | null },
     'readTaskView'
   > &
-    Partial<Pick<TaskGraphService, 'transferRoom'>>;
+    Partial<Pick<AuthoredTaskGraph, 'by'>>;
+  readonly authorOf?: (request: Request) => ChangeAuthor;
   readonly projectForId: (
     projectId: string,
   ) => { readonly id: string; readonly slug: string } | undefined;
@@ -1909,8 +1911,8 @@ export class ProjectTaskRoomRuntime {
     };
     if (!current()) return { kind: 'denied' };
     const transfer = this.#history.transferReplica?.bind(this.#history);
-    if (!transfer || !this.#deps.taskGraph.transferRoom)
-      return { kind: 'unavailable' };
+    const { taskGraph, authorOf } = this.#deps;
+    if (!transfer || !taskGraph.by || !authorOf) return { kind: 'unavailable' };
     const grant = await this.#issue(
       input.taskId,
       input.request,
@@ -1918,7 +1920,7 @@ export class ProjectTaskRoomRuntime {
     );
     if (!grant) return { kind: 'denied' };
     try {
-      return await this.#deps.taskGraph.transferRoom(
+      return await taskGraph.by(authorOf(input.request)).transferRoom(
         {
           taskId: input.taskId,
           current,

@@ -24,6 +24,10 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import {
+  forAnyAuthor,
+  TEST_AUTHOR,
+} from '../../../__test-utils__/task-change-author.js';
 import type {
   ProviderSendTurnInput,
   ProviderSession,
@@ -321,12 +325,12 @@ async function fixture(options: { realStarts?: boolean } = {}) {
   );
   const registry = new StarterRegistry(
     new StarterWorkModule(join(root, 'starter-work.json')),
-    {
+    forAnyAuthor({
       readTaskForOpen: async (id: string) =>
         id === 'task-1' ? { id, projectId: 'project-1' } : null,
       createTaskIdempotent,
       readTaskGraph: async () => ({ links: [] }),
-    } as never,
+    }) as never,
     dispatcher,
     {
       check: async () => ({ state: 'ready' as const }),
@@ -421,6 +425,7 @@ async function fixture(options: { realStarts?: boolean } = {}) {
           resolvePrincipal(c as never).id,
           agentActor(c.req.raw),
         ),
+      authorForRequest: () => TEST_AUTHOR,
     }),
   );
 

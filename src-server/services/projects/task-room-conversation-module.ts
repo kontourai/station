@@ -19,7 +19,8 @@ import {
   TaskRoomAnswerUnavailableError,
 } from '../orchestration/project-task-room-runtime.js';
 import { ReceiverExecutionRefusal } from './project-contribution-service.js';
-import type { TaskGraphService } from './task-graph-service.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import type { AuthoredTaskGraph } from './task-graph-service.js';
 import type {
   TaskRoomInvocationAdmission,
   TaskRoomWorkModule,
@@ -27,7 +28,8 @@ import type {
 } from './task-room-work-module.js';
 
 interface Dependencies {
-  graph: Pick<TaskGraphService, 'startTaskRoomWork'>;
+  graph: Pick<AuthoredTaskGraph, 'by'>;
+  authorOf(request: Request): ChangeAuthor;
   readAgentLabel?(agentId: string): Promise<string | undefined>;
   work: TaskRoomWorkModule;
   room(): ProjectTaskRoomRuntime | undefined;
@@ -144,14 +146,13 @@ export class TaskRoomConversationModule {
    * the Task moves off "To do" here and by itself: it is at work whether or
    * not the shared history can be reached now. Answers the Task it moved.
    */
-  async started(task: {
-    taskId: string;
-    taskCreatedAt: string;
-  }): Promise<TaskRecord | undefined> {
-    const started = await this.deps.graph.startTaskRoomWork(
-      task.taskId,
-      task.taskCreatedAt,
-    );
+  async started(
+    task: { taskId: string; taskCreatedAt: string; agentId: string },
+    request: Request,
+  ): Promise<TaskRecord | undefined> {
+    const started = await this.deps.graph
+      .by(this.deps.authorOf(request))
+      .startTaskRoomWork(task.taskId, task.taskCreatedAt, task.agentId);
     return started.changed ? started.task : undefined;
   }
 
@@ -162,7 +163,9 @@ export class TaskRoomConversationModule {
     moved?: TaskRecord,
   ): Promise<void> {
     // A start whose outcome is unclear may be at work as well.
-    const [late] = await Promise.allSettled([moved ?? this.started(record)]);
+    const [late] = await Promise.allSettled([
+      moved ?? this.started(record, request),
+    ]);
     await this.shareRequest(
       record,
       request,
