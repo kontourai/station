@@ -87,6 +87,19 @@ export async function untilStartFilesAreHere<T>(
   }
 }
 
+let touched = false;
+for (const press of ['pointerdown', 'keydown'])
+  globalThis.document?.addEventListener(
+    press,
+    () => {
+      touched = true;
+    },
+    { capture: true, once: true },
+  );
+
+/** Whether a press or a key has reached this page: a reload could lose work. */
+export const pageWasTouched = () => touched;
+
 /** Shared with the page's own watch (`watchEntryFile` in the CLI). */
 const RELOADS_KEY = 'station-entry-reloads';
 
@@ -99,6 +112,17 @@ const RELOADS_KEY = 'station-entry-reloads';
 export async function reloadForStart(error: unknown): Promise<boolean> {
   const { gone, stuck } = error as { gone?: boolean; stuck?: boolean };
   if (!gone && !stuck) return false;
+  // Several files are usually missing together: one reload serves them all.
+  reloading ??= loadPageAnew().then((reloads) => {
+    if (!reloads) reloading = undefined;
+    return reloads;
+  });
+  return reloading;
+}
+
+let reloading: Promise<boolean> | undefined;
+
+async function loadPageAnew(): Promise<boolean> {
   let reloads: number[];
   try {
     reloads = (

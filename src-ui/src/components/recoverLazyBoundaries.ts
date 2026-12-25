@@ -1,3 +1,4 @@
+import { pageWasTouched, reloadForStart } from '../lib/startup-wait';
 import {
   failedLazyBoundaries,
   isGone,
@@ -65,9 +66,14 @@ export async function recoverLazyBoundaries(): Promise<void> {
     } catch (error) {
       failedAgain.add(load);
       if (pass !== latest) return;
-      if (boundary.props.start && (error as { stuck?: boolean }).stuck) {
-        retry();
-        continue;
+      if ((error as { stuck?: boolean }).stuck) {
+        if (boundary.props.start) {
+          retry();
+          continue;
+        }
+        // Only a new document helps. It costs nothing while nobody has
+        // touched this one; after that the card offers the reload.
+        if (!pageWasTouched() && (await reloadForStart(error))) return;
       }
       const waiting = [...failedLazyBoundaries].filter(
         (part) => part.props.load === load,

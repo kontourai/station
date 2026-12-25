@@ -139,6 +139,7 @@ import {
 } from '@kontourai/station-shared/windows-path-trust';
 import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
+import { watchEntryFile } from './entry-file-watch.js';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -1395,81 +1396,9 @@ export function buildUiBootstrapScript(opts: {
       : []),
     'document.currentScript.remove()',
     // A bundler may wrap inner functions in a name helper the page lacks.
-    `(()=>{const __name=(f)=>f;(${watchEntryFile.toString()})()})()`,
+    `(()=>{const __name=(f)=>f;(${watchEntryFile.toString()})(window)})()`,
   ].join(';');
   return `<script>${statements}</script>`;
-}
-
-/**
- * Runs inside the page, before any file of Station's own. When the entry
- * script does not arrive there is no code left that could say so, and the page
- * stays empty. This says one sentence, asks for the file with growing pauses,
- * and reloads once it can be fetched: the browser's module loader may keep the
- * failure, so only a new document asks again.
- *
- * A page that keeps failing although its files arrive says so after three
- * reloads in two minutes, instead of reloading for ever. The app itself ends
- * the watch when its entry script runs (`stationEntryRuns`).
- *
- * Self-contained: it is serialized with `Function.prototype.toString`.
- */
-export function watchEntryFile(): void {
-  const key = 'station-entry-reloads';
-  const say = (text: string) => {
-    const root = document.getElementById('root') ?? document.body;
-    const line = document.createElement('p');
-    line.setAttribute('role', 'status');
-    line.textContent = text;
-    line.style.cssText =
-      'margin:0;padding:40vh 24px 0;text-align:center;font:16px system-ui,sans-serif';
-    root.replaceChildren(line);
-  };
-  const lost = (event: Event) => {
-    const script = event.target;
-    if (!(script instanceof HTMLScriptElement) || script.type !== 'module')
-      return;
-    window.removeEventListener('error', lost, true);
-    say('Waiting for the connection. Station opens by itself.');
-    let pause = 500;
-    const ask = () => {
-      fetch(script.src, { cache: 'reload' }).then(
-        (response) => {
-          // Gone means a newer version is there, and the page itself is old.
-          if (!response.ok && response.status !== 404) return again();
-          let reloads: number[] = [];
-          try {
-            reloads = JSON.parse(sessionStorage.getItem(key) ?? '[]').filter(
-              (at: number) => Date.now() - at < 120_000,
-            );
-            sessionStorage.setItem(
-              key,
-              JSON.stringify([...reloads, Date.now()]),
-            );
-          } catch {
-            // Without storage the reloads cannot be counted; one is right.
-          }
-          if (reloads.length >= 3)
-            say(
-              'Station could not start, although the connection works. Reload the page to try again.',
-            );
-          else window.location.reload();
-        },
-        () => again(),
-      );
-    };
-    const again = () => {
-      setTimeout(ask, pause);
-      pause = Math.min(pause * 2, 30_000);
-    };
-    window.addEventListener('online', ask);
-    again();
-  };
-  window.addEventListener('error', lost, true);
-  window.addEventListener(
-    'stationEntryRuns',
-    () => window.removeEventListener('error', lost, true),
-    { once: true },
-  );
 }
 
 /**
