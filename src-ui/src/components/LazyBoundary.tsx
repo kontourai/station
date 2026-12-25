@@ -67,7 +67,6 @@ let nextTry: ReturnType<typeof setTimeout> | undefined;
  * file, or an outage too short to be noticed.
  */
 function planRecovery() {
-  if (!failedLazyBoundaries.size) tries = 0;
   if (nextTry || !failedLazyBoundaries.size) return;
   nextTry = setTimeout(
     recoverNow,
@@ -99,6 +98,12 @@ export function addFailedPart(
   error: unknown,
 ) {
   if (isGone(error)) return;
+  // The first one after everything was here: the waits start over.
+  if (!failedLazyBoundaries.size) {
+    tries = 0;
+    clearTimeout(nextTry);
+    nextTry = undefined;
+  }
   failedLazyBoundaries.add(part);
   planRecovery();
 }

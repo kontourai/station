@@ -66,10 +66,12 @@ function GuidedOrb(props: VoiceOrbProps) {
           pending={null}
           unavailable={() => (
             <ResponsiveDialogSurface
+              layer="dialog"
               ariaLabel="Set up dictation"
               onClose={entry.closeSetup}
             >
               <ResponsiveDialogHeader
+                closeLabel="Close dictation setup"
                 title="Set up dictation"
                 onClose={entry.closeSetup}
               />
