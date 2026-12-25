@@ -119,7 +119,7 @@ describe('recoverLazyBoundaries', () => {
     'recovers a remembered chunk whose owner %s, with one import',
     async (_name, resets) => {
       const menu = chunk('menu', () => <p>Menu</p>);
-      const remembered = retryableUiChunk('menu', menu.load, () => true);
+      const remembered = retryableUiChunk(menu.load, () => true);
       const load = () => {
         if (resets) remembered.resetFailure();
         return remembered.load();

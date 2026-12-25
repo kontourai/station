@@ -33,7 +33,7 @@ import {
  * drawn above framed pages or where the toasts stand in an unframed workspace.
  * Retry imports again and the notices that waited in the eager store draw once.
  */
-const chunk = vi.hoisted(() => ({ fail: true, attempts: 0 }));
+const chunk = vi.hoisted(() => ({ fail: true, gone: false, attempts: 0 }));
 const notifications = vi.hoisted(
   () =>
     [
@@ -50,12 +50,15 @@ const notifications = vi.hoisted(
 // Reject the download, then let Retry load the real stack. The built UI
 // test in tests/notifications.spec.ts covers the browser's failed URL cache.
 vi.mock('../lib/retryableUiChunk', () => ({
-  retryableUiChunk: (_name: string, load: () => Promise<unknown>) => ({
+  retryableUiChunk: (load: () => Promise<unknown>) => ({
     resetFailure: vi.fn(),
     async load() {
       chunk.attempts += 1;
       if (chunk.fail)
-        throw new TypeError('Failed to fetch dynamically imported module');
+        throw Object.assign(
+          new TypeError('Failed to fetch dynamically imported module'),
+          chunk.gone ? { gone: true } : { lost: true },
+        );
       return load();
     },
   }),
@@ -83,7 +86,10 @@ vi.mock('../contexts/NavigationContext', () => {
 });
 
 import { Button } from '../components/Button';
-import { failedLazyBoundaries } from '../components/LazyBoundary';
+import {
+  failedLazyBoundaries,
+  RECOVERY_WAITS_MS,
+} from '../components/LazyBoundary';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
 import { PageCallout } from '../components/PageCallout';
 import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
@@ -97,6 +103,7 @@ afterEach(() => {
   cleanup();
   notifications[0].dismissed = false;
   chunk.fail = true;
+  chunk.gone = false;
   chunk.attempts = 0;
 });
 
@@ -215,6 +222,35 @@ describe('a failed load of the toast stack', () => {
       act(() => publishStationReachability(true));
       view.unmount();
     }
+  });
+
+  test('the message goes by itself once the file is here, with the Station in reach all along', async () => {
+    const view = render(<LazyNotificationContainer />);
+    await screen.findByText("Couldn't load notifications.");
+    chunk.fail = false;
+    // Nobody announces that one lost file is back; the shared clock asks.
+    await waitFor(
+      () => {
+        expect(screen.queryByText("Couldn't load notifications.")).toBeNull();
+        expect(
+          screen.getAllByText('Raised while the stack was unavailable'),
+        ).toHaveLength(1);
+      },
+      { timeout: RECOVERY_WAITS_MS[0] + 5_000 },
+    );
+    view.unmount();
+  });
+
+  test('after an update it offers the reload, which is what brings the notices', async () => {
+    chunk.gone = true;
+    const view = render(<LazyNotificationContainer />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      'Station was updated since you opened it.',
+    );
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    view.unmount();
   });
 
   test('is named for what failed, stands where the toasts stand, and Retry draws the waiting notices once', async () => {

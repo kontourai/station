@@ -4921,6 +4921,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
   .home-route-skeleton__start {
     grid-template-rows: 98px 171px;
+
+    /* Home's heading takes a second line, then the box's own text does. */
+    @media (max-width: 359px) {
+      grid-template-rows: 132px 171px;
+    }
+    @media (max-width: 327px) {
+      grid-template-rows: 132px 183px;
+    }
   }
 
   /* Where a header stacks, an action's outcome chip takes its own line under
