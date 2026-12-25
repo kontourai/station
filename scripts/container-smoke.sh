@@ -208,6 +208,22 @@ until curl --fail --silent \
   fi
   sleep 1
 done
+# A crash, no shutdown: the same container starts again with the same process
+# numbers, and must not take its own old lock for a running Station.
+docker kill --signal=KILL "$new_container" >/dev/null
+"${compose[@]}" start station
+[[ "$("${compose[@]}" ps -q station)" == "$new_container" ]] || { echo 'container was recreated, not started again' >&2; exit 1; }
+deadline=$((SECONDS + 90))
+until curl --fail --silent \
+  --header "Authorization: Bearer $credential" \
+  "http://127.0.0.1:${STATION_UI_PORT}/api/system/identity" >/dev/null; do
+  if (( SECONDS >= deadline )); then
+    "${compose[@]}" logs --no-color --tail=60 station >&2 || true
+    echo 'Station did not come back after a hard stop' >&2
+    exit 1
+  fi
+  sleep 1
+done
 STATION_CONTAINER_HOST_CREDENTIAL="$credential" \
 STATION_CONTAINER_WORKSPACE=/workspace/imported/workspace \
 STATION_CONTAINER_EXPECT_PERSISTED=1 \

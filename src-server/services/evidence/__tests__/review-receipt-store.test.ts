@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
   readdir,
+  readFile,
   rename,
   rm,
   symlink,
@@ -291,6 +293,37 @@ describe('FileReviewReceiptStore', () => {
       kind: 'existing',
       status: { state: 'indeterminate', requestId: request.requestId },
     });
+  });
+
+  it('does not call a former process with the same pid alive', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'station-review-requests-'));
+    roots.push(root);
+    const options = { coordinationDirectory: join(root, 'coordination') };
+    const open = () =>
+      new FileReviewReceiptStore({ workspace: () => root }, options);
+    const request = reviewRequest('left-running');
+    await open().begin({ request, startedAt: '2026-08-16T00:00:00.000Z' });
+    // Another store of this process may still be at it.
+    await expect(
+      open().status(request.requestId, 'station'),
+    ).resolves.toMatchObject({ state: 'running' });
+
+    // As a container's last run left it: same number, an owner nobody knows.
+    const files = await readdir(root, { recursive: true });
+    const stored = files.filter((name) => name.endsWith('.json'));
+    let changed = 0;
+    for (const name of stored) {
+      const path = join(root, name);
+      const text = await readFile(path, 'utf8');
+      const record = JSON.parse(text) as { ownerId?: string };
+      if (!record.ownerId) continue;
+      await writeFile(path, text.replace(record.ownerId, randomUUID()));
+      changed += 1;
+    }
+    expect(changed).toBe(1);
+    await expect(
+      open().status(request.requestId, 'station'),
+    ).resolves.toMatchObject({ state: 'indeterminate' });
   });
 
   it('recovers an exact completed request and refuses identity reuse', async () => {
