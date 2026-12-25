@@ -12,7 +12,13 @@ vi.mock('../views/settings/composite-editors', () => ({
   DEFERRED_COMPOSITE_KEYS: ['approvalGuardian', 'distributionProfile'],
 }));
 
+// It asks the Station; `KeepAwakeNow.test.ts` covers what it says.
+vi.mock('../views/settings/KeepAwakeNow', () => ({
+  KeepAwakeNow: () => <span>Awake now: 2 chats are working.</span>,
+}));
+
 import {
+  AGENT_RUNS_KEYS,
   STATION_SETTING_KEYS_BY_SECTION,
   StationConfigSection,
 } from '../views/settings/StationConfigSection';
@@ -191,6 +197,27 @@ test('the configured runtime explains an inactive step limit without dropping it
   expect(
     (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
   ).toBe('17');
+});
+
+test('the keep-awake switch says what it does now, in place of where it comes from', () => {
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="agent-runs"
+      settingKeys={AGENT_RUNS_KEYS.first}
+      config={{}}
+      onChange={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('switch', {
+      name: 'Keep this computer awake while agents work',
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText('Awake now: 2 chats are working.')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /^Where .* comes from$/ }),
+  ).toBeNull();
 });
 
 test('usage sharing stays neutral until status arrives and never saves on load', () => {

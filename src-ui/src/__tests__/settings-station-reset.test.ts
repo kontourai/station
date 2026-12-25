@@ -182,7 +182,8 @@ describe('buildStationResetPlan', () => {
       'defaultApprovalMode',
       'approvalGuardian',
       'chatServerLogApproval',
-      // Agent runs
+      // Agent runs, which opens with this one.
+      'keepAwakeWhileAgentsWork',
       'region',
       'systemPrompt',
       'templateVariables',
@@ -194,7 +195,6 @@ describe('buildStationResetPlan', () => {
       'workspaceCheckpoints',
       'checkoutStaleAfterCommits',
       'checkoutStaleAfterDays',
-      'keepAwakeWhileAgentsWork',
       // #3188: resume a usage-limit stop at the provider's reset.
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',

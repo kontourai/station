@@ -1,5 +1,6 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { awakeCommand } from '../awake-hold.js';
@@ -28,7 +29,8 @@ const canHold =
   (process.platform === 'linux' &&
     spawnSync('systemd-inhibit', ['--what=idle', 'true']).status === 0);
 
-function children(pid: number): number[] {
+/** The hold alone: the loader for this file's TypeScript is a child as well. */
+function holdsOf(pid: number): number[] {
   const output =
     process.platform === 'win32'
       ? execFileSync('powershell', [
@@ -36,7 +38,11 @@ function children(pid: number): number[] {
           '-Command',
           `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid} and Name='powershell.exe'" | ForEach-Object { $_.ProcessId }`,
         ])
-      : spawnSync('pgrep', ['-P', String(pid)]).stdout;
+      : spawnSync('pgrep', [
+          '-P',
+          String(pid),
+          basename(awakeCommand(process.platform, pid)!.file),
+        ]).stdout;
   return String(output).split(/\s+/).filter(Boolean).map(Number);
 }
 
@@ -86,7 +92,7 @@ describe.skipIf(!canHold)('the system’s own program', () => {
     try {
       const [line] = await once(station.stdout, 'data');
       expect(String(line).trim()).toBe('HELD');
-      const [helper] = children(station.pid!);
+      const [helper] = holdsOf(station.pid!);
       expect(helper).toBeGreaterThan(0);
       await expect
         .poll(() => systemSays(helper!) ?? true, { timeout: 5_000 })

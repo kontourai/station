@@ -98,7 +98,7 @@ describe('keeping the computer awake', () => {
     keepAwake.stop();
   });
 
-  test('a program that ends is started again, less and less often, and warned about once', async () => {
+  test('a program that ends is started again, less and less often, and warned about once until it works', async () => {
     const { host, keepAwake, die } = station();
     host.running = 1;
     await pass(5_000);
@@ -109,7 +109,8 @@ describe('keeping the computer awake', () => {
       if (host.open > 0 && minute < 1) die();
     }
     expect(host.open).toBe(1);
-    expect(host.warnings).toBe(1);
+    // It had worked in between, so its second end is news.
+    expect(host.warnings).toBe(2);
 
     const flapping = station();
     flapping.host.running = 1;
