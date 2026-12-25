@@ -21,7 +21,7 @@ export function ChoosePanelProject({ tool }: { tool: string }) {
       </div>
     );
   return (
-    <div className="dock-slot__body">
+    <div className="dock-slot__body panel-project">
       <Empty
         label={`${tool} needs a Project`}
         description={

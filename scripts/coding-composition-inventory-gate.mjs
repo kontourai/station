@@ -282,6 +282,10 @@ const expectedDependencies = new Map(
     // boundary — it hands the region's project-bound instance to
     // `getBuiltinWorkspacePaneRenderer`, the registry declared below.
     'src-ui/src/workspace-panes/RegionBuiltinPane.tsx': 'private-import',
+    // The line over a terminal that stayed in another Project than the open
+    // chat's. Its one button asks for a shell in the chat's own Project
+    // (`requestProjectShell`), as the composer's Open terminal does.
+    'src-ui/src/workspace-panes/TerminalStays.tsx': 'private-import',
     'src-ui/src/views/TaskWorkspaceView.tsx': 'private-import',
     'src-ui/src/workspace-panes/FilePreviewPane.tsx': 'privileged-renderer',
     'src-ui/src/workspace-panes/builtinWorkspacePaneCanonical.ts':
