@@ -443,8 +443,8 @@ export function translateChatError(
   if (code === GIT_REQUIRED_CODE)
     return {
       title: 'Git is needed',
-      body: 'This folder has its own Codex settings. Station needs Git to check them, and Git didn’t answer. Your message was not sent.',
-      hint: 'Install Git on the computer Station runs on, then send again.',
+      body: 'Station needs Git to check this folder’s own Codex settings, and Git didn’t answer. Your message was not sent.',
+      hint: 'Send again once Git is installed on the computer Station runs on.',
       retryable: false,
     };
   if (code === PROVIDER_SESSION_START_FAILED_CODE)

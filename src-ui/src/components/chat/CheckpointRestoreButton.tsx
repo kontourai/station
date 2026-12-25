@@ -29,7 +29,7 @@ function restoreFailureMessage(
   if (refusal?.reason === 'repository_config_unreadable')
     return "git could not read this repository's configuration, so Station did not restore it. No files were changed.";
   if (refusal?.reason === 'git_unanswered')
-    return "Git didn't answer. Review a new preview to try again. No files were changed.";
+    return "Git didn't answer, so no files were changed. Review a new preview to try again.";
   if (
     typeof refusal?.reason === 'string' &&
     /^(?:workspace_(?:changed|has_active_turn|of_active_turn_unknown)|preview_invalid|checkpoint_(?:missing|pruned|identity_mismatch)|authorization_changed)$/u.test(

@@ -129,7 +129,7 @@ test.each([
   ],
   [
     'git_unanswered',
-    "Git didn't answer. Review a new preview to try again. No files were changed.",
+    "Git didn't answer, so no files were changed. Review a new preview to try again.",
   ],
 ])('says why nothing was restored: %s', async (reason, said) => {
   confirm.mockRejectedValueOnce(

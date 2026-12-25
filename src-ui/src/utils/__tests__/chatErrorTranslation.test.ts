@@ -30,7 +30,7 @@ describe('translateChatError', () => {
     });
     expect(said).toMatchObject({ title: 'Git is needed', retryable: false });
     expect(said.body).toContain('Your message was not sent.');
-    expect(said.hint).toContain('Install Git');
+    expect(said.hint).toContain('Git is installed');
   });
 
   it('an unconfirmed start with no engine cause says what is known, not "unknown"', () => {
