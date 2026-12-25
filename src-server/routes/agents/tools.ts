@@ -888,6 +888,9 @@ export function createToolRoutes(
         );
       const denied = await refusal();
       if (denied) return denied;
+      // Hono 5 restores routeIndex when this handler returns, and the stream
+      // pull runs after that. The id is only present on this route's match.
+      const serverId = param(c, 'id');
 
       const disconnected = new AbortController();
       const signal = AbortSignal.any([
@@ -940,7 +943,7 @@ export function createToolRoutes(
         let ended = false;
         try {
           await mcpService.readMCPEventStream(
-            param(c, 'id'),
+            serverId,
             parsed.data,
             async (frame, assertCurrent) => {
               signal.throwIfAborted();

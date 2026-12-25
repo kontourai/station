@@ -67,9 +67,134 @@ installNodeHttpCompatibility();
  * already; the ones that did not would become slower, not wrong, and the
  * corpus has none (grep'd at the time of writing).
  */
+const patchedMatchMedia = new WeakSet<object>();
+const pointerCaptureByElement = new WeakMap<Element, Set<number>>();
+
 if (typeof document !== 'undefined') {
   const { configure } = await import('@testing-library/dom');
   configure({ asyncUtilTimeout: 10_000 });
+  installJsdom31TestDefaults();
+}
+
+/**
+ * jsdom 31.1 added `matchMedia` and pointer capture. The suite was written
+ * against 31.0, where neither existed:
+ *
+ * - The device stated no color-scheme preference, so System rendered dark
+ *   (`systemPrefersLight` is false when the light query does not match).
+ *   jsdom now answers `(prefers-color-scheme: light)` with `matches: true`.
+ *   That default lives on the window prototype so a test can replace
+ *   `window.matchMedia` and a later `delete` restores dark, not light.
+ * - `setPointerCapture` throws `NotFoundError` for every pointer id except
+ *   the mouse (1). Pinch and drag handlers call it for touch ids and used
+ *   to no-op. Capture is recorded here so `hasPointerCapture` agrees with
+ *   the call; jsdom still does not retarget events.
+ * - `(prefers-reduced-motion: reduce)` now answers `matches: false`. The
+ *   transcript jump treated a missing answer as instant while
+ *   `prefersReducedMotion()` stayed false. A list with `media: 'not all'`
+ *   and `matches: false` keeps both.
+ */
+function installJsdom31TestDefaults(): void {
+  installDarkColorSchemeDefault();
+  installBestEffortPointerCapture();
+}
+
+function installDarkColorSchemeDefault(): void {
+  const native = window.matchMedia;
+  if (typeof native !== 'function' || patchedMatchMedia.has(native)) return;
+
+  function matchMedia(this: Window, query: string): MediaQueryList {
+    const normalized = String(query).toLowerCase().replace(/\s+/g, '');
+    if (
+      normalized === '(prefers-color-scheme:light)' ||
+      normalized === 'prefers-color-scheme:light'
+    ) {
+      return staticMediaQueryList(query, false);
+    }
+    if (
+      normalized === '(prefers-color-scheme:dark)' ||
+      normalized === 'prefers-color-scheme:dark'
+    ) {
+      return staticMediaQueryList(query, true);
+    }
+    if (
+      normalized === '(prefers-reduced-motion:reduce)' ||
+      normalized === 'prefers-reduced-motion:reduce'
+    ) {
+      return staticMediaQueryList('not all', false);
+    }
+    return native.call(this, query);
+  }
+
+  patchedMatchMedia.add(matchMedia);
+  Reflect.deleteProperty(window, 'matchMedia');
+  Object.defineProperty(Object.getPrototypeOf(window), 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: matchMedia,
+  });
+}
+
+function staticMediaQueryList(media: string, matches: boolean): MediaQueryList {
+  return {
+    media,
+    matches,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {
+      return false;
+    },
+  } as MediaQueryList;
+}
+
+function installBestEffortPointerCapture(): void {
+  const proto = globalThis.Element?.prototype;
+  if (!proto?.setPointerCapture) return;
+  if (pointerCaptureByElement.has(proto)) return;
+  pointerCaptureByElement.set(proto, new Set());
+
+  const nativeSet = proto.setPointerCapture;
+  const nativeRelease = proto.releasePointerCapture;
+
+  proto.setPointerCapture = function setPointerCapture(pointerId: number) {
+    try {
+      nativeSet.call(this, pointerId);
+    } catch (error) {
+      if (!isMissingPointer(error)) throw error;
+    }
+    pointersFor(this).add(pointerId);
+  };
+
+  proto.releasePointerCapture = function releasePointerCapture(
+    pointerId: number,
+  ) {
+    pointersFor(this).delete(pointerId);
+    try {
+      nativeRelease.call(this, pointerId);
+    } catch (error) {
+      if (!isMissingPointer(error)) throw error;
+    }
+  };
+
+  proto.hasPointerCapture = function hasPointerCapture(pointerId: number) {
+    return pointersFor(this).has(pointerId);
+  };
+}
+
+function pointersFor(element: Element): Set<number> {
+  let ids = pointerCaptureByElement.get(element);
+  if (!ids) {
+    ids = new Set();
+    pointerCaptureByElement.set(element, ids);
+  }
+  return ids;
+}
+
+function isMissingPointer(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotFoundError';
 }
 
 /**
