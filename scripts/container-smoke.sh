@@ -160,9 +160,10 @@ node -e 'const identity=JSON.parse(process.argv[1]); if(identity.sha !== process
 # Station makes its credential while it starts, which can be after the web page
 # answers; the command only reads it.
 deadline=$((SECONDS + 90))
-until credential=$("${compose[@]}" exec -T station sh -c 'STATION_HOME=/data/station ./station environment credential show' 2>/dev/null) && [[ -n "$credential" ]]; do
+until credential=$("${compose[@]}" exec -T station sh -c 'STATION_HOME=/data/station ./station environment credential show' 2>"$WORKSPACE/credential.err") && [[ -n "$credential" ]]; do
   if (( SECONDS >= deadline )); then
     "${compose[@]}" logs --no-color station >&2 || true
+    tail -n 5 "$WORKSPACE/credential.err" >&2 || true
     echo 'Station did not make its credential' >&2
     exit 1
   fi
