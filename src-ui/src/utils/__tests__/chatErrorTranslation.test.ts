@@ -702,7 +702,8 @@ describe('engine OAuth / sign-in classification', () => {
       code: 'engine-turn-failed',
       message: raw,
     });
-    expect(result.title).toMatch(/signed in/i);
+    expect(result.title).toBe('This engine’s sign-in has expired');
+    expect(result.signIn).toBe(true);
     expect(result.retryable).toBe(false);
     expect(result.disclosureRaw).toBe(true);
     expect(result.body).not.toContain(raw);

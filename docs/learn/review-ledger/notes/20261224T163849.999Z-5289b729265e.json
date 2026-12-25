@@ -1,0 +1,9 @@
+{
+  "revision": "0eac1cd029403f49c4651ebfe79799b67f25bf5e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Coordinator messages carry a record of who asked or who switched it on; a starter whose name isn't known is now recorded without one. Cards, Start, the sweep and Task results behave as both pages describe.","inputs":["src-server/runtime/routes/project-room-coordinator-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Coordinator messages carry a record of who asked or who switched it on; a starter whose name isn't known is now recorded without one. Cards, Start, the sweep and Task results behave as both pages describe.","inputs":["src-server/runtime/routes/project-room-coordinator-runtime.ts"]}
+  ]
+}

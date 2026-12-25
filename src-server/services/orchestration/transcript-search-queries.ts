@@ -88,14 +88,14 @@ export function queryTranscriptMessages(
                     (SELECT cs.conversation_id FROM orchestration_conversation_sessions cs
                       WHERE cs.session_id = h.thread_id), h.thread_id))`;
   const overflow = bounded
-    ? `(${['s.thread_id', 's.event_id', 's.turn_id', 's.created_at', 'h.agent_slug', 'h.project_slug', 'p.provider', turnAnchor].map((name) => `coalesce(length(CAST(${name} AS BLOB)), 0) > 256`).join(' OR ')} OR length(CAST(s.role AS BLOB)) > 9 OR length(CAST(s.content AS BLOB)) > 131072)`
+    ? `(${['s.thread_id', 's.event_id', 's.turn_id', 's.created_at', 'h.agent_slug', 'h.project_slug', 'p.provider', turnAnchor].map((name) => `coalesce(length(CAST(${name} AS BLOB)), 0) > 256`).join(' OR ')} OR length(CAST(s.role AS BLOB)) > 9)`
     : '0';
   const threadIds =
     options.threadIds === undefined ? [] : [JSON.stringify(options.threadIds)];
   const rows = db
     .prepare(
       `SELECT ${column('s.thread_id')} AS thread_id, ${column('s.event_id')} AS event_id,
-                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${column('s.content', 131072)} AS content,
+                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${bounded ? `CASE WHEN length(CAST(s.content AS BLOB)) <= 131072 THEN s.content ELSE substr(s.content, max(1, coalesce(nullif(instr(lower(s.content), lower(?)), 0), instr(lower(s.content), lower(?))) - 1000), 32768) END` : 's.content'} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
                 ${column(`COALESCE(${personName}, h.title)`, 1024)} AS title,
@@ -118,6 +118,10 @@ export function queryTranscriptMessages(
           LIMIT ?`,
     )
     .all(
+      // One very long message is read around its match, or else its first word.
+      ...(bounded
+        ? [options.query, options.query.trim().split(/\s+/)[0]!]
+        : []),
       matchTerms.join(' AND '),
       ...ownerIds,
       options.tenantId ?? null,
@@ -126,7 +130,8 @@ export function queryTranscriptMessages(
       options.projectId ?? null,
       ...threadIds,
       MESSAGE_SEARCH_RECENCY_SCORE_PER_DAY,
-      options.limit,
+      // Two entries can be one answer.
+      options.limit * 2,
     ) as Array<{
     oversized?: number;
     thread_id: string;
@@ -148,7 +153,13 @@ export function queryTranscriptMessages(
     throw new TranscriptReadLimitError(
       'Transcript candidate exceeds its allowance',
     );
-  return rows.map((row) => ({
+  // An older answer has two entries, its end and what came before it. The
+  // better one comes first.
+  const seen = new Set<string>();
+  const messages = rows.filter(
+    (row) => !seen.has(row.event_id) && seen.add(row.event_id),
+  );
+  return messages.slice(0, options.limit).map((row) => ({
     threadId: row.thread_id,
     eventId: row.event_id,
     ...(row.turn_id ? { turnId: row.turn_id } : {}),
@@ -299,8 +310,71 @@ export function querySessionOwner(
   return typeof row?.user_id === 'string' ? row.user_id : undefined;
 }
 
+/** Indexed text per message: the search covers its first 256 KiB. */
+const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
+
+export function capSearchText(text: string): string {
+  if (Buffer.byteLength(text, 'utf8') <= MESSAGE_SEARCH_MAX_INDEXED_BYTES)
+    return text;
+  // A cut inside a multi-byte character decodes to U+FFFD; drop it.
+  return Buffer.from(text, 'utf8')
+    .subarray(0, MESSAGE_SEARCH_MAX_INDEXED_BYTES)
+    .toString('utf8')
+    .replace(/\uFFFD+$/u, '');
+}
+
+/**
+ * Everything the agent wrote in a turn, in order, whatever the engine: also
+ * what came before it used a tool. `outputText` is the engine's closing text,
+ * for some engines only the last piece of it. `cut`: there is more than the
+ * search covers.
+ */
+export function wholeReply(
+  db: TranscriptQueryDatabase,
+  turn: { threadId: string; turnId: string },
+  outputText: string | undefined,
+): { text: string; cut: boolean } {
+  const pieces = db
+    .prepare(
+      `SELECT item, delta FROM (
+         SELECT item, delta, sequence,
+                sum(length(delta)) OVER (ORDER BY sequence) - length(delta) AS before
+           FROM (
+             SELECT sequence, json_extract(payload, '$.itemId') AS item,
+                    substr(json_extract(payload, '$.delta'), 1, ${MESSAGE_SEARCH_MAX_INDEXED_BYTES + 1}) AS delta
+               FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+              WHERE thread_id = ? AND turn_id = ? AND method = 'content.text-delta'
+                AND json_valid(payload) AND json_type(payload, '$.delta') = 'text'))
+        WHERE before <= ${MESSAGE_SEARCH_MAX_INDEXED_BYTES}
+        ORDER BY sequence ASC`,
+    )
+    .all(turn.threadId, turn.turnId) as Array<{ item: unknown; delta: string }>;
+  let whole = '';
+  pieces.forEach(({ item, delta }, index) => {
+    // A new piece of text is a paragraph of its own.
+    if (whole && item !== pieces[index - 1]?.item) whole += '\n\n';
+    whole += delta;
+  });
+  const closing = outputText?.trim();
+  if (closing && !whole.includes(closing))
+    whole = whole ? `${whole}\n\n${closing}` : (outputText as string);
+  const text = capSearchText(whole);
+  return { text, cut: text !== whole };
+}
+
+/** Whether answers from before the search knew them whole are still added. */
+export function olderRepliesPending(db: TranscriptQueryDatabase): boolean {
+  const row = db
+    .prepare(
+      `SELECT last_global_sequence < target_global_sequence AS pending
+         FROM orchestration_message_search_reply_backfill WHERE id = 1`,
+    )
+    .get() as { pending: number } | undefined;
+  return row?.pending === 1;
+}
+
 /** ACP completions can carry their reply only in preceding text deltas. */
-export const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
+const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
   SELECT CASE WHEN sum(length(CAST(delta AS BLOB))) <= 131072
               THEN group_concat(delta, '' ORDER BY sequence) END
   FROM (
@@ -368,7 +442,7 @@ export function queryTranscriptMessagePage(
   const bounded = (value: string, max: number) =>
     `CASE WHEN length(CAST(${value} AS BLOB)) <= ${max} THEN ${value} END`;
   const row = db
-    .prepare(`SELECT e.method,
+    .prepare(`SELECT e.method, ${bounded('e.turn_id', 256)} AS turn_id,
     ${spilledRef} AS spilled_ref,
     CASE WHEN (${spilledRef}) IS NULL THEN ${bounded(content, 131072)} END AS content,
     length(${content}) AS content_chars,
@@ -392,6 +466,7 @@ export function queryTranscriptMessagePage(
     ) as
     | {
         method: string;
+        turn_id: string | null;
         spilled_ref: string | null;
         content: string | null;
         content_chars: number | null;
@@ -402,6 +477,22 @@ export function queryTranscriptMessagePage(
       }
     | undefined;
   if (!row) return null;
+  if (row.method === 'turn.completed' && row.turn_id && !row.spilled_ref) {
+    // The same text the search looked through, if it fits.
+    const { text, cut } = wholeReply(
+      db,
+      { threadId: options.threadId, turnId: row.turn_id },
+      row.content ?? undefined,
+    );
+    if (text && !cut) {
+      const characters = Array.from(text);
+      row.content = text;
+      row.content_chars = characters.length;
+      row.page = characters
+        .slice(offset, offset + TRANSCRIPT_PAGE_CHARS)
+        .join('');
+    }
+  }
   if (
     row.oversized ||
     typeof row.page !== 'string' ||
@@ -514,10 +605,13 @@ function nonCjkSearchTerms(value: string): string {
 }
 
 export function messageSearchExcerpt(content: string, query: string): string {
-  const normalized = query.trim();
-  const matchAt = content
-    .toLocaleLowerCase()
-    .indexOf(normalized.toLocaleLowerCase());
+  const text = content.toLocaleLowerCase();
+  const whole = query.trim().toLocaleLowerCase();
+  // With punctuation between the words: from the first one that is found.
+  const matchAt =
+    [whole, ...whole.split(/\s+/)]
+      .map((words) => text.indexOf(words))
+      .find((at) => at >= 0) ?? -1;
   if (matchAt < 0 || content.length <= 240) return content.slice(0, 240);
   const start = Math.max(0, matchAt - 80);
   const end = Math.min(content.length, start + 240);
