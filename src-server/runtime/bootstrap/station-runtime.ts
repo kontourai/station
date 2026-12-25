@@ -7934,8 +7934,9 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    // Ends beside the teardown below, which does not need it, so a reader that
-    // is slow to end takes no time from it. Joined before the stores close.
+    // Ends beside the teardown below and is joined after all of it: it only
+    // reads the Task file and answers nobody any more, so neither the stores
+    // nor the home lease wait for a reader that is slow to end.
     const searchRetirement = this.runtimeSearch?.close();
     try {
       await this.browserService?.shutdown();
@@ -8119,8 +8120,6 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    if (searchRetirement && (await searchRetirement).state !== 'closed')
-      failures.push(new Error('Task search reader shutdown pending'));
     try {
       // Never wired into shutdownRuntimeServices - leaves the orchestration
       // SQLite connection (and its file handle on projectHomeDir) open past
@@ -8168,6 +8167,8 @@ export class StationRuntime {
         }
       }
     }
+    if (searchRetirement && (await searchRetirement).state !== 'closed')
+      failures.push(new Error('Task search reader shutdown pending'));
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1) {
       throw new AggregateError(

@@ -21,21 +21,21 @@ function runtimeWithReader() {
         ended = resolve;
       }),
   };
-  const roomsClosed = vi.fn(async () => ({ kind: 'closed' }));
-  runtime.projectTaskRoomRuntime = { close: roomsClosed };
+  // The lease goes last, once every store is closed.
+  const leaseReleased = vi.spyOn(runtime.stationHomeRuntimeLease, 'release');
   return {
     runtime,
-    roomsClosed,
+    leaseReleased,
     ended: (retirement: Retirement) => ended(retirement),
   };
 }
 
 describe('the Task search reader at shutdown', () => {
   test('a reader slow to end holds up nothing else, and Station waits for it', async () => {
-    const { runtime, roomsClosed, ended } = runtimeWithReader();
+    const { runtime, leaseReleased, ended } = runtimeWithReader();
     const settled = vi.fn();
     const shutdown = runtime.shutdown().then(settled);
-    await vi.waitFor(() => expect(roomsClosed).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(leaseReleased).toHaveBeenCalledOnce());
     expect(settled).not.toHaveBeenCalled();
     ended({ state: 'closed' });
     await shutdown;
@@ -43,9 +43,9 @@ describe('the Task search reader at shutdown', () => {
   });
 
   test('a reader that never ended is reported', async () => {
-    const { runtime, roomsClosed, ended } = runtimeWithReader();
+    const { runtime, leaseReleased, ended } = runtimeWithReader();
     const shutdown = runtime.shutdown();
-    await vi.waitFor(() => expect(roomsClosed).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(leaseReleased).toHaveBeenCalledOnce());
     ended({ state: 'winding-down' });
     await expect(shutdown).rejects.toThrow(
       'Task search reader shutdown pending',
