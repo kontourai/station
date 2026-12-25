@@ -291,8 +291,11 @@ maximized, however it was maximized: the level, or on a computer the exact
 height it was dragged to. Restore never closes the dock; hiding it is the
 chevron's job, so a dock maximized from its bar restores open. The chevron
 points the way the dock will move: toward its edge while open, back out while
-collapsed. A navigation restore is separate: it returns a maximized dock to its
-docked size and leaves it open.
+collapsed. On a desktop with **Chat workspace** on there is no chevron: the top
+bar's toggles show and hide a panel
+([panel header](../design/placement.md#the-panel-header-on-a-desktop)).
+A navigation restore is separate: it returns a maximized dock to its docked
+size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,

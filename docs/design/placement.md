@@ -792,7 +792,8 @@ every pane of the region, which is a different thing). Alt+Left or Alt+Right
 on a tab moves it one place, and dragging it over a neighbour also updates
 `panes`. At either end, a key that would move the tab past the edge leaves
 it in place and prevents Back or Forward navigation.
-The placement grab moves the whole region (`moveRegionPanes`: every pane,
+The placement grab (not in the desktop header below, which moves one tab at a
+time from its menu) moves the whole region (`moveRegionPanes`: every pane,
 in order, with the selection). Close renders only with two or more tabs;
 the strip renders only with two or more panes (a one-pane region's bar is
 the pane's toolbar, which #1064 decided is worth more than the pane's own
@@ -964,6 +965,35 @@ a forge file, a pull request with no dock to hold it) now opens a NEW TAB
 #2049's plan specified; the earlier note here that it replaced the Station
 tab described the first cut and is superseded. The MCP frame keeps its own
 `location.assign`.
+
+### The panel header on a desktop
+
+With **Chat workspace** on, a dock region in a desktop window has one row,
+[`PanelHeader`](../../src-ui/src/workspace-panes/PanelHeader.tsx), and it is the
+same for every tool:
+
+- The tabs come first, also when there is only one, and **+** stands right
+  behind the last tab. A tool's always-used buttons stay in the tool, below the
+  row. A tool that names itself on its tab has no second heading.
+- At the right end are the open tab's menu (**…**) and full size, always in the
+  same place. The menu and a right-click on a tab draw one list
+  ([`panelTabActions.ts`](../../src-ui/src/workspace-panes/panelTabActions.ts)):
+  move to another panel, close, close others, close to the right.
+- Nothing in the row hides the panel. The top bar's two toggles do, and their
+  tooltip names the shortcut when there is one. Hiding a panel that held the
+  keyboard's focus sends it to the page's message box, or to the page
+  ([`leave-panel.ts`](../../src-ui/src/regions/leave-panel.ts)).
+- A hidden panel with tabs keeps a bar with only its tabs. For Chat it adds how
+  many chats are working and New chat. Pressing a tab shows the panel again.
+- Every tab shows its name while all names fit; then the others become icons,
+  and at the narrowest the row keeps the open tab and lists the rest behind one
+  button.
+- The last tab closes too. The panel stays open and offers its tools.
+
+Phones, touch tablets and windows with a single panel keep the region bar
+described above, its arrow included. So does Chat's phone layer below.
+`RegionChromeBar` makes that choice; both draw the same tabs from the same
+arrangement.
 
 ### The phone layer: a pane opens over Chat, and Back returns to it
 
