@@ -10254,8 +10254,9 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
-        onRecorded: (record, request, principal) =>
-          roomConversation.recorded(record, request, principal),
+        onStarted: (task) => roomConversation.started(task),
+        onRecorded: (record, request, principal, moved) =>
+          roomConversation.recorded(record, request, principal, moved),
         admitReply: (input, request, principal) =>
           roomConversation.admission(input, request, principal),
         onReply: (input, request, principal) =>

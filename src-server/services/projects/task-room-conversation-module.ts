@@ -4,7 +4,10 @@ import {
   type CanonicalRuntimeEvent,
   isDeferredRetriableTurnError,
 } from '@kontourai/station-contracts/runtime-events';
-import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
+import {
+  type TaskRecord,
+  taskStatusLabel,
+} from '@kontourai/station-contracts/task-graph';
 import type { TaskRoomWorkRecord } from '@kontourai/station-contracts/task-room-work';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -136,60 +139,70 @@ export class TaskRoomConversationModule {
     if (binding) await this.reconcile(binding.taskId);
   }
 
+  /**
+   * An agent was just started for the Task, with every check that takes. So
+   * the Task moves off "To do" here and by itself: it is at work whether or
+   * not the shared history can be reached now. Answers the Task it moved.
+   */
+  async started(task: {
+    taskId: string;
+    taskCreatedAt: string;
+  }): Promise<TaskRecord | undefined> {
+    const started = await this.deps.graph.startTaskRoomWork(
+      task.taskId,
+      task.taskCreatedAt,
+    );
+    return started.changed ? started.task : undefined;
+  }
+
   async recorded(
     record: TaskRoomWorkRecord,
     request: Request,
     principal: PrincipalRef,
+    moved?: TaskRecord,
+  ): Promise<void> {
+    // A start whose outcome is unclear may be at work as well.
+    const [late] = await Promise.allSettled([moved ?? this.started(record)]);
+    await this.shareRequest(
+      record,
+      request,
+      principal,
+      late.status === 'fulfilled' ? late.value : undefined,
+    );
+    if (late.status === 'rejected') throw late.reason;
+  }
+
+  /** The request, and the move it caused, in the Task's shared history. */
+  private async shareRequest(
+    record: TaskRoomWorkRecord,
+    request: Request,
+    principal: PrincipalRef,
+    started: TaskRecord | undefined,
   ): Promise<void> {
     await this.waitForPublication(record.taskId);
     const scope = await this.deps.authorize(record.taskId, request, principal);
     const room = this.deps.room();
     if (!scope || scope.taskCreatedAt !== record.taskCreatedAt || !room) return;
-    const startWork = async () => {
-      const current = await this.deps.authorize(
-        record.taskId,
-        request,
-        principal,
-      );
-      if (
-        !current ||
-        current.taskCreatedAt !== record.taskCreatedAt ||
-        current.projectId !== scope.projectId ||
-        current.requesterId !== scope.requesterId
-      )
-        return undefined;
-      return this.deps.graph.startTaskRoomWork(
-        record.taskId,
-        record.taskCreatedAt,
-      );
-    };
-    let started: Awaited<ReturnType<typeof startWork>>;
-    try {
-      await room.message({
-        taskId: record.taskId,
-        request,
-        proposalId: `room-request:${record.operationId}:${record.requesterId}`,
-        occurredAt: record.createdAt,
-        expectedTaskCreatedAt: record.taskCreatedAt,
-        ...(record.attachments?.length
-          ? { attachments: record.attachments }
-          : {}),
-        text: `**@${(await this.deps.readAgentLabel?.(record.agentId)) ?? record.agentId}** ${record.prompt}`,
-      });
-    } finally {
-      // The agent is at work whether or not the shared history took the
-      // request, and this is the only call that moves the Task off "To do".
-      started = await startWork();
-    }
-    if (started?.changed)
+    await room.message({
+      taskId: record.taskId,
+      request,
+      proposalId: `room-request:${record.operationId}:${record.requesterId}`,
+      occurredAt: record.createdAt,
+      expectedTaskCreatedAt: record.taskCreatedAt,
+      ...(record.attachments?.length
+        ? { attachments: record.attachments }
+        : {}),
+      text: `**@${(await this.deps.readAgentLabel?.(record.agentId)) ?? record.agentId}** ${record.prompt}`,
+    });
+    if (started)
       await room.message({
         taskId: record.taskId,
         request,
         expectedTaskCreatedAt: record.taskCreatedAt,
-        proposalId: `room-status:${record.taskId}:${started.task.updatedAt}`,
-        occurredAt: started.task.updatedAt,
+        proposalId: `room-status:${record.taskId}:${started.updatedAt}`,
+        occurredAt: started.updatedAt,
         correlationId: 'room-status',
-        text: `Status → ${taskStatusLabel(started.task.status)}`,
+        text: `Status → ${taskStatusLabel(started.status)}`,
       });
   }
 

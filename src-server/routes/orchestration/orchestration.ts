@@ -2376,6 +2376,8 @@ function recordDelegationResultRead(
   });
 }
 
+type StartedTask = import('@kontourai/station-contracts/task-graph').TaskRecord;
+
 export function createOrchestrationRoutes(
   orchestrationService: OrchestrationService,
   deps: {
@@ -2476,10 +2478,16 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
+      /** The agent is at work; answers the Task when that moved its status. */
+      onStarted?(task: {
+        taskId: string;
+        taskCreatedAt: string;
+      }): Promise<StartedTask | undefined>;
       onRecorded?(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
         principal: PrincipalRef,
+        moved?: StartedTask,
       ): Promise<void>;
       onReply?(
         input: {
@@ -6168,6 +6176,7 @@ export function createOrchestrationRoutes(
             : undefined;
         };
         class AttachmentsUnavailable extends Error {}
+        let movedTask: StartedTask | undefined;
         try {
           const outcome = await work.module.submit(
             roomRequest.taskId,
@@ -6213,6 +6222,17 @@ export function createOrchestrationRoutes(
                 typeof handle.sessionId !== 'string'
               )
                 throw new Error('Agent execution identity was not returned.');
+              try {
+                movedTask = await work.onStarted?.({
+                  taskId: roomRequest.taskId,
+                  taskCreatedAt: scope.taskCreatedAt,
+                });
+              } catch (error) {
+                // The agent is at work either way; `onRecorded` tries again.
+                deps.logger.warn?.('Task status did not follow its agent', {
+                  error: errorMessage(error),
+                });
+              }
               return { sessionId: handle.sessionId };
             },
             () =>
@@ -6238,7 +6258,12 @@ export function createOrchestrationRoutes(
             outcome.record.state !== 'refused'
           ) {
             try {
-              await work.onRecorded?.(outcome.record, c.req.raw, principal);
+              await work.onRecorded?.(
+                outcome.record,
+                c.req.raw,
+                principal,
+                movedTask,
+              );
             } catch (error) {
               deps.logger.warn?.('Task room request publication failed', {
                 error: errorMessage(error),
