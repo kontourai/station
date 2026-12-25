@@ -80,7 +80,9 @@ render. The initial HTML and
 startup artwork through platform and authority resolution. One launch presentation
 survives React bootstrap handoffs outside the application root. The lightweight
 [boot entry](../../src-ui/src/boot.ts) starts painting before it imports the full
-app. A failed app import, or a first render deferred behind a color-theme
+app. An app file that did not arrive is waited for with one sentence on the
+splash, which stays, with a still mark if its own image is missing. App code that
+arrived and failed, or a first render deferred behind a color-theme
 stylesheet whose React root cannot be created or rendered, releases animation
 and provides a reload action. The initial HTML loads only splash styles and the published font/token foundations; full app styles retain their original main-entry import order, so mobile layout overrides continue to win. The
 bundle budget still counts the immediately loaded app's static JS/CSS closure
