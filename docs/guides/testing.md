@@ -2195,7 +2195,46 @@ cover latin + latin-ext only, so the glyphs the UI draws for `⌘`, `⋯`, `→`
 `●` and `✓` come from the **host's** fonts (the render container has neither
 Arial nor Roboto, so fontconfig picks them) — pinning the image by digest pins
 the rasterizer, fontconfig and that font set together. The job logs the Playwright
-build and the resolved font families for exactly this reason.
+build and the resolved font families for exactly this reason. The image does not
+pin the processor, and Chromium picks its drawing code by processor features, so
+`capture.json` records each shard's processor under `shards`. When a runner change
+moves many screens at once, compare that before reading the differences as product
+changes. The image digest covers x64 and ARM; the runner label decides which one
+renders.
+
+One job could no longer finish the nightly: the run of 2026-12-21 was cancelled at
+60 minutes, still photographing, and compared nothing. It now runs as three stages:
+
+- **Plan the Gallery capture** splits every declared screen into shards.
+- **Gallery capture shard N** photographs one shard, in parallel with the others.
+- **Capture and diff screenshot gallery** combines the shards into one gallery and
+  compares it.
+
+[`scripts/gallery-shards.mjs`](../../scripts/gallery-shards.mjs) owns the split,
+which depends only on the set of screens: one shard for each 400, so two today.
+That is sized for GitHub's runners, where 628 screens took 51 to 58 minutes in
+one job. All `project-*` screens share a shard because the capture compares those
+photographs with each other and skips a pair it only half captured. The run also
+keeps one capture's limit of five second captures across all its shards.
+
+- **No verdict:** a shard that fails, times out or delivers an incomplete capture
+  fails the comparison as `No verdict`, with nothing compared. So does any screen
+  that is missing or captured twice. That is not a pixel change. `Main: Health`
+  quotes that line in its tracker, and closes the tracker only when **Capture and
+  diff screenshot gallery** succeeds.
+- **Failed screens:** when every screen was attempted but one failed, the job fails
+  as `Gallery capture failed`. The combined gallery is uploaded for inspection.
+- **Product problems:** the job then reports the touch-target, overflow and
+  accessibility problems below, even when a screen failed. See
+  [what would make it fail](#nightly-product-report).
+- **Artifact:** `nightly-gallery-<run>` has `capture.json` and the PNGs at its root,
+  where the usability review reads them, and `screenshot:baseline` and
+  `gallery-review-evidence.mjs` do once it is downloaded. Its `index.html` links
+  each shard's index. Without a verdict it is absent; the
+  `gallery-shard-<attempt>-<shard>` artifacts keep what was captured for seven days.
+- **Re-runs:** **Re-run failed jobs** repeats only a shard that failed to deliver.
+  When only the comparison failed, it compares the same photographs again and says
+  so. **Re-run all jobs** photographs everything again.
 
 **The render container's font set is part of the baseline.** A hash captured
 under one font set is not a claim about the UI alone; it is a claim about the
@@ -2315,8 +2354,8 @@ accidents out, nothing more. Nothing may trust the PR Gallery
 conclusion, which is one reason it is not a required check. Merge-queue candidates run the allowlist ceiling and skip both capture and its
 input classifier. GitHub still reports the Gallery job contexts for each candidate. Combined changes
 are otherwise captured after landing by `Nightly: Gallery` once a day, which
-checks capture integrity and reports pixel differences but does not run the
-product assertions below. Pixel differences are advisory in both workflows: `--report-only` retains the
+checks capture integrity and reports pixel differences and the product problems
+below. Pixel differences are advisory in both workflows: `--report-only` retains the
 exact changed rows and diff PNGs, but exits successfully for visual changes.
 The job summary includes the comparison table and the PR artifact link. An
 unchanged capture has no `REVIEW` advisory. Capture failures, missing screens,
@@ -2572,6 +2611,24 @@ a screen: add it to `SCREENS` and the screen map, capture it, run
 `node scripts/gallery-ui-findings.mjs adopt --screens=<name>`, and review the
 listed findings in the PR.
 
+<a id="nightly-product-report"></a>
+**The nightly reports these; it does not fail on them yet.** A pull request that
+leaves its Gallery to the nightly has nothing else judging its touch targets,
+overflow and accessibility. `node scripts/gallery-ui-findings.mjs report` judges
+the full capture by the same rules and allowlist. The run summary opens with the
+number of problems, how many are new since the last nightly that has a gallery,
+and how many are gone, then names every problem and its screens. A warning on the
+run page repeats the count and the first ten new problems.
+
+It fails in one case: a screen rendered but its checks did not run. A screen that
+failed to render already fails the capture, and is listed as not checked. When no
+earlier nightly can be read, the report says so and lists every problem.
+
+**To make it a failing check**, replace `report` with `check` in
+`nightly-gallery.yml` once every current problem is fixed, or listed with an
+owner. The allowlist ceiling refuses new entries for existing screens, so listing
+one needs a reviewed exception that names its owner; fixing it does not.
+
 #### Named lazy-surface readiness
 
 The [lazy boundary](../../src-ui/src/components/LazyBoundary.tsx) keeps a
@@ -2722,7 +2779,8 @@ including one the outgoing page makes while the next navigation is pending,
 is not a new document. The capture's asset
 diagnostics (`gallery/diagnostics/asset-network-v3.json`) give every declared
 screen its own bucket; the capture refuses to start when the gallery outgrows
-`GALLERY_ASSET_MAX_SCOPES` instead of sharing one.
+`GALLERY_ASSET_MAX_SCOPES` instead of sharing one. In the nightly's combined
+gallery that file is `asset-network-v3.shard-<n>.json`, one per shard.
 
 Report only, never failing a screen: the visible controls are read immediately
 before the screenshot and again as soon as the audit ends. `controlsAfterPhoto`
@@ -4534,7 +4592,7 @@ hold an otherwise eligible PR. A demonstrated product defect still needs an
 explicit owner disposition. PR-head checks, synthesized merge-candidate checks,
 and exact-SHA promotion receipts establish different things.
 
-For asset-load failures, inspect `gallery/diagnostics/asset-network-v3.json` and a failed screen's `appError` in `capture.json`. Each screen has its own scoped request summary; summaries are independent of the capped, sampled detail, which remains nonexhaustive. A sampled failed request carries `requestedAt`, `failedAt` (wall clock), `resourceType` and `document` (`current` or `previous`). Inspect summary, dictionary, pending, metadata-error and incomplete fields separately. Emitted-file hashes establish file identity; recognized literal references are a projection, not a complete import graph. `capture.json` reports retention and the post-write identity/budget check (2 MiB JSON, 4 MiB diagnostic folder); `RETAINED` does not mean complete diagnostics or a successful capture. These checks require a single writer and stable directory. Compare the bounded start/end checkout receipts with the hosted checkout record; `workflowEventSha` identifies the workflow event. Disk-cache use and UI-process lifecycle remain unknown. Preserve the original capture failure and avoid inferring its cause from a later passing run.
+For asset-load failures, inspect `gallery/diagnostics/asset-network-v3.json` (`asset-network-v3.shard-<n>.json` in a nightly artifact) and a failed screen's `appError` in `capture.json`. Each screen has its own scoped request summary; summaries are independent of the capped, sampled detail, which remains nonexhaustive. A sampled failed request carries `requestedAt`, `failedAt` (wall clock), `resourceType` and `document` (`current` or `previous`). Inspect summary, dictionary, pending, metadata-error and incomplete fields separately. Emitted-file hashes establish file identity; recognized literal references are a projection, not a complete import graph. `capture.json` reports retention and the post-write identity/budget check (2 MiB JSON, 4 MiB diagnostic folder); `RETAINED` does not mean complete diagnostics or a successful capture. These checks require a single writer and stable directory. Compare the bounded start/end checkout receipts with the hosted checkout record; `workflowEventSha` identifies the workflow event. Disk-cache use and UI-process lifecycle remain unknown. Preserve the original capture failure and avoid inferring its cause from a later passing run.
 
 Use `scripts/gallery-review-evidence.mjs` to link repeated visual review without
 reusing a verdict or skipping capture. Run it in the exact candidate checkout

@@ -32,10 +32,57 @@ concurrency:
   # the next one starts is information worth keeping, not noise to discard.
   cancel-in-progress: false
 
+# One job could no longer finish the capture: the run of 2026-12-21 was
+# cancelled at 60 minutes, still photographing, and compared nothing.
+# scripts/gallery-shards.mjs owns the split and the recombination:
+#   gallery-plan     splits every declared screen into shards;
+#   gallery-capture  photographs one shard each, in parallel;
+#   screenshot-diff  refuses anything but every screen exactly once, then
+#                    compares. It keeps the name main-health.yml waits for and
+#                    the artifact the image review and baseline refresh read.
+# Every job uses actions/checkout: the capture gains nothing from the cached one
+# inside its container, and the image review holds a secret.
 jobs:
-  screenshot-diff:
-    name: Capture and diff screenshot gallery
+  gallery-plan:
+    name: Plan the Gallery capture
     if: github.event_name != 'pull_request'
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
+    timeout-minutes: 5
+    outputs:
+      # The capture matrix: [{ shard, screens }].
+      shards: ${{ steps.plan.outputs.shards }}
+      # Names the shard artifacts. "Re-run failed jobs" keeps this plan and
+      # its number, so a repeated shard replaces its own evidence and the
+      # comparison still finds the shards that were not repeated.
+      attempt: ${{ steps.plan.outputs.attempt }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # No selection: the nightly photographs every screen.
+      - id: plan
+        name: Split every screen into shards
+        run: |
+          set -euo pipefail
+          node scripts/gallery-shards.mjs plan --map=tests/gallery-screen-sources.json >> "$GITHUB_OUTPUT"
+          echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+  gallery-capture:
+    name: Gallery capture shard ${{ matrix.shard }}
+    needs: gallery-plan
+    strategy:
+      # The comparison refuses a missing shard anyway; letting the others
+      # finish keeps their evidence.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gallery-plan.outputs.shards) }}
     # A digest-pinned container on a hosted runner, NOT the self-hosted fleet
     # (#1645). The comparator is exact — the sha256 of a decoded RGBA buffer,
     # with no threshold — so the baseline is bound to whichever renderer
@@ -95,15 +142,11 @@ jobs:
       # some other revision.
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-        with:
-          persist-credentials: false
+      - *checkout
+      - *setup-node
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-
-      - name: Setup pinned pnpm
+      - &setup-pnpm
+        name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
       # node-gyp needs Python 3, make and a C++ compiler. Install all three
@@ -149,7 +192,8 @@ jobs:
           git config --global --add safe.directory "${GITHUB_WORKSPACE}"
           git rev-parse --show-toplevel
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: |
           set -euo pipefail
           npm run dependencies:ci 2>&1 | tee "${RUNNER_TEMP}/dependencies-ci.log"
@@ -202,10 +246,149 @@ jobs:
       # hermetic roster is unaffected: it lives in `run-e2e-suite.mjs`, which is
       # what `test:e2e:screenshot` invokes either way, so this shortens the
       # chain rather than leaving it.
-      - name: Capture screenshot bucket and report pixel differences
+      #
+      # A screen that fails is evidence for the verdict, not a failed shard, so
+      # the outcome is recorded instead of ending the job. The step's own
+      # limit leaves time to deliver what was captured when it runs out; the
+      # verdict refuses a shard whose manifest is then incomplete.
+      - id: capture
+        name: Capture screenshot bucket
+        continue-on-error: true
+        timeout-minutes: 50
+        env:
+          SCREENS: ${{ matrix.screens }}
+        run: npm run test:e2e:screenshot -- --screens="$SCREENS"
+
+      - id: receipt
+        name: Record what this shard captured
+        env:
+          CAPTURE: ${{ steps.capture.outcome }}
+          SHARD: ${{ matrix.shard }}
+        # The image pins fonts and rasterizer, not the processor, and Chromium
+        # picks its drawing code by processor features; keep it with the pixels.
         run: |
-          npm run test:e2e:screenshot
-          npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          processor=$( (grep -m1 'model name' /proc/cpuinfo || echo unknown) | sed 's/.*: //' | tr -cd 'A-Za-z0-9 .@()-')
+          mkdir -p gallery
+          printf '{"shard":%d,"capture":"%s","tree":"%s","processor":"%s"}\n' "$SHARD" "$CAPTURE" "$tree" "$processor" | tee gallery/shard.json
+
+      # Not continue-on-error: evidence that was not stored is a shard that
+      # was not delivered.
+      - name: Upload this shard's evidence
+        if: always() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-shard-${{ needs.gallery-plan.outputs.attempt }}-${{ matrix.shard }}
+          path: |
+            gallery/
+            test-results/e2e-screenshot-*/station.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  screenshot-diff:
+    name: Capture and diff screenshot gallery
+    needs: [gallery-plan, gallery-capture]
+    # Runs, and fails, after a failed plan or a shard that failed, was
+    # cancelled or timed out. No container: nothing is rendered here, and the
+    # comparator decodes PNGs in plain JavaScript.
+    if: "!cancelled() && github.event_name != 'pull_request'"
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Only to read the last nightly's artifact, for what is new since.
+      actions: read
+    outputs:
+      # `success` only when every screen was photographed exactly once.
+      combined: ${{ steps.merge.outcome }}
+    steps:
+      - id: admit
+        name: Require the plan and every shard
+        env:
+          PLAN_RESULT: ${{ needs.gallery-plan.result }}
+          CAPTURE_RESULT: ${{ needs.gallery-capture.result }}
+        run: |
+          if [[ "$PLAN_RESULT" != success || "$CAPTURE_RESULT" != success ]]; then
+            echo "The plan ended '${PLAN_RESULT}' and the capture shards '${CAPTURE_RESULT}'."
+            exit 1
+          fi
+
+      - *checkout
+      - *setup-node
+      - *setup-pnpm
+      - *install
+
+      - name: Download the shard evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gallery-shard-${{ needs.gallery-plan.outputs.attempt }}-*
+          path: test-results/gallery-shards
+
+      # Fails unless each declared screen is there exactly once. After it,
+      # `gallery/` is what one capture of the whole gallery would have left.
+      - id: merge
+        name: Combine the shards into one gallery
+        env:
+          PLAN_ATTEMPT: ${{ needs.gallery-plan.outputs.attempt }}
+        run: |
+          set -euo pipefail
+          if [[ "$PLAN_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then
+            echo "::notice title=Gallery evidence was reused::This re-run compares shards planned in attempt ${PLAN_ATTEMPT}. Use Re-run all jobs to photograph every screen again."
+          fi
+          node scripts/gallery-shards.mjs merge --map=tests/gallery-screen-sources.json \
+            --shards=test-results/gallery-shards --tree="$(git rev-parse 'HEAD^{tree}')" \
+            --out=gallery >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a capture with failing screens
+        if: steps.merge.outputs.capture != 'success'
+        run: |
+          echo "::error title=Gallery capture failed::Every screen was photographed, but the capture failed, so nothing was compared. This is not a pixel change: do NOT re-baseline from this run. The Combine the shards step names each failure."
+          exit 1
+
+      - name: Report exact pixel differences
+        run: npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"
+
+      # Touch targets, overflow and blocking accessibility findings, recorded
+      # with each photograph. Nothing else judges them for a pull request that
+      # leaves its Gallery to the nightly. Report only, with one exception: a
+      # rendered screen that was not checked fails the job. Switch `report` to
+      # `check` when every current problem is fixed or listed with an owner
+      # (docs/guides/testing.md, "Gallery product assertions").
+      - id: previous
+        name: Find the last nightly gallery
+        if: always() && steps.merge.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          previous=test-results/previous-gallery
+          runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/nightly-gallery.yml/runs?branch=main&status=completed&per_page=20" --jq '.workflow_runs[].id') || runs=''
+          for run in $runs; do
+            [[ "$run" != "$GITHUB_RUN_ID" ]] || continue
+            rm -rf "$previous"
+            # A nightly without a verdict has no manifest; look further back.
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "nightly-gallery-$run" --dir "$previous" && [[ -f "$previous/capture.json" ]]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::warning title=Gallery product problems::No earlier nightly gallery could be read, so new problems cannot be told from old ones."
+
+      - name: Report product problems
+        if: always() && steps.merge.outcome == 'success'
+        env:
+          PREVIOUS_RUN: ${{ steps.previous.outputs.run }}
+        run: |
+          node scripts/gallery-ui-findings.mjs report --summary="$GITHUB_STEP_SUMMARY" \
+            ${PREVIOUS_RUN:+--previous=test-results/previous-gallery --previous-label="nightly $PREVIOUS_RUN"}
+
+      - name: Report that there is no verdict
+        if: always() && steps.merge.outcome != 'success'
+        run: |
+          echo "::error title=Gallery no verdict::No verdict: the capture did not deliver every screen, so nothing was compared. This is not a pixel change. Read the Gallery capture shard jobs and the gallery-shard artifacts."
+          printf '### Gallery: no verdict\n\nThe capture did not deliver every screen, so nothing was compared. This is not a pixel change.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload gallery and pixel diffs
         if: always()
@@ -219,6 +402,8 @@ jobs:
             gallery/
             gallery/diffs/
           if-no-files-found: ignore
+          # A re-run replaces the earlier attempt's gallery.
+          overwrite: true
           retention-days: 14
 
   image-review:
@@ -237,7 +422,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      # Without a combined gallery there is none to read, and a re-run must
+      # not review the one an earlier attempt left.
       - continue-on-error: true
+        if: needs.screenshot-diff.outputs.combined == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nightly-gallery-${{ github.run_id }}
@@ -254,7 +442,12 @@ jobs:
         run: node scripts/usability-feedback.mjs test-results test-results/gallery-review --gallery-only
       - name: Summarize review coverage
         if: always()
+        env:
+          COMBINED: ${{ needs.screenshot-diff.outputs.combined }}
         run: |
+          if [[ "$COMBINED" != success ]]; then
+            printf '### No Gallery to review\n\nThe capture gave no verdict, so there was no complete gallery to review. This says nothing about the screens.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
           if test -f test-results/gallery-review/report.md; then
             cat test-results/gallery-review/report.md >> "$GITHUB_STEP_SUMMARY"
           fi

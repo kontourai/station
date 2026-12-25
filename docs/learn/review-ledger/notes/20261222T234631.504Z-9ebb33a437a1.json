@@ -1,0 +1,23 @@
+{
+  "revision": "4505e13d48b05f89a5afe8fc18b604cffc7a7c16",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the nightly product-problem report and checked it against gallery-ui-findings.mjs report, nightly-gallery.yml and their tests: what leads the summary, what is new or gone, the one failing case, the lookup of the last nightly with a gallery, and what turns it into a failing check. Corrected the statement that the nightly does not run these assertions.","inputs":["docs/guides/testing.md",".github/workflows/nightly-gallery.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/gallery-shards.test.ts","scripts/gallery-ui-findings.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the nightly Gallery and product assertions sections changed. The assertion rules, headings and anchors the citing pages route to are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
