@@ -1,0 +1,11 @@
+{
+  "revision": "cd946cf7cbb4e204fc1a75e704b373f303114ce9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Updated: the card shows everything that goes into the Task, a long first step folded. Compared with TaskProposalDetails and taskProposalBrief.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TaskProposalDetails.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Updated the description of the proposal with what the agent would start with. Compared with the card.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: the step that asks to review the goal, checklist and first step matches the card again.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/TaskProposalFlow.test.tsx"]}
+  ]
+}
