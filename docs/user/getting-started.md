@@ -2494,9 +2494,8 @@ in the Project's **Review** layout. Inspecting a request does not approve or den
 it. Home no longer offers starter inspection cards.
 
 In **Review**, open a proposed change to approve or reject it. The next waiting
-change then opens by itself. Changes are approved only one at a time, after you
-have opened them. **Reject all** rejects only the changes counted in its
-confirmation. If the list changes or cannot refresh while the confirmation is
+change then opens by itself. Changes are approved only one at a time.
+**Reject all** rejects only the changes counted in its confirmation. If the list changes or cannot refresh while the confirmation is
 open, cancel and review the list again. A decision Station cannot confirm is
 reported there, with whether the change is still pending.
 
