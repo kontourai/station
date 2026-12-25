@@ -9,17 +9,13 @@ import {
   useProjectLayoutsQuery,
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
-import {
-  getProject,
-  readProjectSettingsCapabilities,
-} from '@kontourai/station-sdk/client';
+import { getProject } from '@kontourai/station-sdk/client';
 import { useProjectSharingEnablement } from '@kontourai/station-sdk/project-access';
 import { useProjectRoomCoordinatorCapability } from '@kontourai/station-sdk/project-room-coordinator';
 import {
   getProjectPullRequestFeedbackDefaults,
   writeProjectPullRequestFeedbackDefaults,
 } from '@kontourai/station-sdk/pull-request-feedback';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AccountIdentityConflict,
@@ -41,6 +37,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectQuery } from '../contexts/ProjectsContext';
 import { useConfirmedWrite } from '../hooks/useConfirmedWrite';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useProjectSettingsCapabilities } from '../hooks/useProjectSettingsCapabilities';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useSurfaceVisibility } from '../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -263,12 +260,12 @@ function ProjectSettingsEditor({
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),
   );
-  const capability = useQuery({
-    queryKey: ['project-settings-capabilities', authority?.apiBase],
-    queryFn: () => readProjectSettingsCapabilities(authority!.apiBase),
-    enabled: !!authority?.isCurrent(),
-  });
+  const capability = useProjectSettingsCapabilities(
+    authority?.apiBase,
+    !!authority?.isCurrent(),
+  );
   const graduated = capability.data?.instructions === true;
+  const viewsOutdated = capability.data?.views === false;
   const { activeSection, hasSection, hrefForSection, navigateToSection } =
     useSectionNavigation(SECTION_IDS, 'general', {
       scrollOnNavigate: false,
@@ -498,7 +495,7 @@ function ProjectSettingsEditor({
     const options = {
       projectCoordination: coordinationOn,
       agentInstructions: graduated,
-      views: capability.data?.views === true,
+      views: !viewsOutdated,
     };
     const payload = buildProjectSavePayload(
       form,
@@ -726,7 +723,7 @@ function ProjectSettingsEditor({
               project,
               preferences: form?.views,
               onChange: (value) => setField('views', value),
-              canUpdateViews: capability.data?.views === true,
+              outdated: viewsOutdated,
               onRefresh,
             }}
             pending={pending}
@@ -846,7 +843,7 @@ function ProjectSettingsEditor({
               instructionsAvailable:
                 graduated || coordinationOn
                   ? true
-                  : capability.isPending || previewsLoading
+                  : !capability.data || previewsLoading
                     ? undefined
                     : false,
               graduated,

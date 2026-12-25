@@ -108,21 +108,31 @@ export function useCreatePersonalLayoutMutation(
   });
 }
 
+/** Rejects when the host's handshake could not be read: that is not a "no". */
+async function readAppCapability(name: 'pluginPaneApps' | 'pluginLayoutApps') {
+  const handshake = await readPublicStationCapabilities(await _getApiBase());
+  if (!handshake) throw new Error("Station didn't say which apps it supports.");
+  return hasCapability(handshake, name);
+}
+
+const askAgainAfterNoAnswer = (error: Error | null) =>
+  error ? 5_000 : undefined;
+
 /**
  * Whether the host can add a plugin pane as the caller's own app
- * (`pluginPaneApps`). `null`: its handshake could not be read. An older host
- * answers the route 404, so a client offers the action only on this flag.
+ * (`pluginPaneApps`). An error means its handshake could not be read, and the
+ * hook keeps asking. An older host answers the route 404.
  */
 export function usePluginPaneAppsCapability(enabled = true) {
   return useApiQuery(
     ['me', 'layouts', 'plugin-pane-apps', 'capability'],
-    async () => {
-      const handshake = await readPublicStationCapabilities(
-        await _getApiBase(),
-      );
-      return handshake ? hasCapability(handshake, 'pluginPaneApps') : null;
+    () => readAppCapability('pluginPaneApps'),
+    {
+      staleTime: 5 * 60_000,
+      retry: false,
+      refetchIntervalForError: askAgainAfterNoAnswer,
+      enabled,
     },
-    { staleTime: 5 * 60_000, retry: false, enabled },
   );
 }
 
@@ -198,18 +208,19 @@ export function useAddPluginPaneAppMutation(
 
 /**
  * Whether the host can add a plugin layout as the caller's own app
- * (`pluginLayoutApps`). `null`: its handshake could not be read.
+ * (`pluginLayoutApps`). An error means its handshake could not be read, and
+ * the hook keeps asking.
  */
 export function usePluginLayoutAppsCapability(enabled = true) {
   return useApiQuery(
     ['me', 'layouts', 'plugin-layout-apps', 'capability'],
-    async () => {
-      const handshake = await readPublicStationCapabilities(
-        await _getApiBase(),
-      );
-      return handshake ? hasCapability(handshake, 'pluginLayoutApps') : null;
+    () => readAppCapability('pluginLayoutApps'),
+    {
+      staleTime: 5 * 60_000,
+      retry: false,
+      refetchIntervalForError: askAgainAfterNoAnswer,
+      enabled,
     },
-    { staleTime: 5 * 60_000, retry: false, enabled },
   );
 }
 
