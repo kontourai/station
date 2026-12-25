@@ -1,0 +1,7 @@
+{
+  "revision": "d611e252ac3a4466407a2fe944313a53bb73f864",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"The section on PR slots describes the trains' ten places, why the merge queue still keeps its runners, and what to lower first if it waits.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]}
+  ]
+}
