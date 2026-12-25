@@ -163,6 +163,7 @@ import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 import {
   childProcessEnvironment,
+  layerEnvironment,
   scrubBootInternalSecrets,
 } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
@@ -207,6 +208,7 @@ import {
   findCliBinaryAsync,
   runCliCommand,
 } from '../auth/cli-auth.js';
+import { savedAccountEnv } from '../auth/saved-account-env.js';
 import { effectiveModelMetadata } from '../llm/effective-model-metadata.js';
 import { providerFailure } from '../provider-failure.js';
 import {
@@ -259,6 +261,9 @@ import {
   type ClaudeEngineProcess,
   claudeExitDetailWithStderr,
   createClaudeEngineProcess,
+  SHUTDOWN_GRACE_MS,
+  SHUTDOWN_KILL_CONFIRM_MS,
+  SHUTDOWN_LATE_GRACE_MS,
 } from './claude-code-spawn.js';
 import { claudeInstructionFilesSettings } from './claude-instruction-files.js';
 import {
@@ -1970,6 +1975,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   private readonly events = new AsyncEventQueue();
   private readonly sessions = new Map<string, ClaudeSessionRecord>();
+  private shutdownGraceEndsAt?: number;
   private readonly restrictedStartingProcesses = new Map<
     string,
     ClaudeEngineProcess
@@ -2075,13 +2081,16 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             }
           : undefined,
       );
-      const connectionEnv = claudeConnectionEnvForSpawn(
+      const configuredEnv = claudeConnectionEnvForSpawn(
         connectionLaunch
           ? connectionLaunch.env
           : await this.resolveConnectionEnv(),
         !sourceCursor,
       );
       const augmentedEnv = await this.resolveAugmentedSpawnEnv();
+      const connectionEnv = resolvedHome?.profileRef
+        ? savedAccountEnv('claude', configuredEnv, augmentedEnv ?? process.env)
+        : configuredEnv;
       const artifactsEnv = await this.resolveArtifactsEnv();
       const preToolPolicy = await this.resolvePreToolPolicy(input);
       const oauthTokens = await this.options.resolveMcpOAuth?.(input);
@@ -4230,7 +4239,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (!record) {
       const pending = this.restrictedStartingProcesses.get(threadId);
       if (pending) {
-        await pending.terminate();
+        await this.terminateEngine(pending);
         this.restrictedStartingProcesses.delete(threadId);
       }
       return;
@@ -4246,7 +4255,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     } finally {
       if (record.stationDocs) await record.stationDocs.close();
     }
-    await record.engineProcess?.terminate();
+    await this.terminateEngine(record.engineProcess);
     record.confinementCleanup?.();
     this.options.nativeSessionOwnership?.retired(threadId);
     if (this.sessions.get(threadId) === record) this.sessions.delete(threadId);
@@ -4471,6 +4480,22 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if ((record.housekeepingTasks?.size ?? 0) > 0)
       return 'a housekeeping task is running';
     return undefined;
+  }
+
+  beginShutdown(): void {
+    this.shutdownGraceEndsAt ??= Date.now() + SHUTDOWN_GRACE_MS;
+  }
+
+  /** At shutdown: what is left of its grace, never too little to exit in. */
+  private async terminateEngine(
+    engine: ClaudeEngineProcess | undefined,
+  ): Promise<void> {
+    if (this.shutdownGraceEndsAt === undefined) await engine?.terminate();
+    else
+      await engine?.terminate(
+        Math.max(SHUTDOWN_LATE_GRACE_MS, this.shutdownGraceEndsAt - Date.now()),
+        SHUTDOWN_KILL_CONFIRM_MS,
+      );
   }
 
   async stopAll(): Promise<void> {
@@ -5363,9 +5388,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // of the two into these layers. TMPDIR stays final even over this
       // layer; the sanitizer refuses a configured TMPDIR outright.
       env: scrubBootInternalSecrets({
-        ...(augmentedEnv ?? process.env),
-        ...connectionEnv,
-        ...appHomeEnv,
+        ...layerEnvironment(
+          layerEnvironment(augmentedEnv ?? process.env, connectionEnv),
+          appHomeEnv,
+        ),
         // The same rule decides whether Station's instructions say its
         // tools load on demand (`session-agent-resolution.ts`).
         ...(toolSearchEnv ? { ENABLE_TOOL_SEARCH: toolSearchEnv } : {}),
@@ -6310,7 +6336,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     record: ClaudeSessionRecord,
   ): Promise<void> {
     try {
-      await record.engineProcess?.terminate();
+      await this.terminateEngine(record.engineProcess);
     } catch {
       // Reported below by the exit that did not happen.
     }
