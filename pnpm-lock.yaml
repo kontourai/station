@@ -473,6 +473,9 @@ importers:
       '@kontourai/console':
         specifier: ^2.9.0
         version: 2.9.0(supports-color@7.2.0)
+      '@kontourai/plumb':
+        specifier: 0.3.0
+        version: 0.3.0
       '@kontourai/station-supervisor':
         specifier: ^0.1.0
         version: link:packages/supervisor
@@ -2494,6 +2497,11 @@ packages:
 
   '@kontourai/plumb@0.2.0':
     resolution: {integrity: sha512-LiYmwDpsBiAjeHFSqbtA51CGjdOKY0l+r/tneqV9aPdT4Ct+5zq7o6fH5NbRhoTW2h9sqiIZL0SOA69CSGJlnA==}
+    engines: {node: '>=22'}
+    hasBin: true
+
+  '@kontourai/plumb@0.3.0':
+    resolution: {integrity: sha512-uMYwzR01sfE3u7huRMOS6hxH+PwBX5cRxvtTpMTUsUwBTkoCiGuEjeZ+nG6cV4+on/ulfb4y3G1UrWEqYpRlpg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -10084,6 +10092,8 @@ snapshots:
       - typescript
 
   '@kontourai/plumb@0.2.0': {}
+
+  '@kontourai/plumb@0.3.0': {}
 
   '@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))':
     dependencies:

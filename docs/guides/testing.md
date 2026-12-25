@@ -739,6 +739,31 @@ Qualification`, whose repair episode and health trackers report it. An
 allowlist entry for a workflow that is gone or no longer scheduled fails the
 test.
 
+### Main: Guardian (`PR: CI` push failures)
+
+[`.github/workflows/main-guardian.yml`](../../.github/workflows/main-guardian.yml)
+(**Main: Guardian**) watches completed canonical `push`-to-`main` runs of
+**PR: CI** (`workflow_run`, filtered to `branches: [main]`, plus manual
+`workflow_dispatch` with `run_id`) with least-privilege `contents: read`,
+`actions: read`, and `issues: write` under concurrency group
+`main-guardian-main` (`cancel-in-progress: false`).
+
+- On `failure` or `timed_out`, [`scripts/main-guardian-incident.mjs`](../../scripts/main-guardian-incident.mjs)
+  (`record-failure`) consumes `@kontourai/plumb/incident` (`collectGitHubCiIncident`,
+  `formatCiIncidentMarker`) and `@kontourai/plumb/lease` (`GitHubIssueLeaseStore`,
+  `escalateCiIncident`) to collect a bounded `ci-incident/v1` packet (failed
+  jobs and steps, token-redacted log tails, last green `main` SHA, suspect
+  commits and PR numbers), upload it as a 14-day workflow artifact, and
+  open/update one durable GitHub Issue lease keyed by `episodeKey` under
+  Station's existing `ci:red`, `bug`, and `P1` labels. Because the lease state
+  and `ci-incident/v1` marker live entirely on the GitHub Issue without any
+  local server dependency, a local Station plugin worker, a headless CI runner,
+  or a human can discover, claim, and resolve the episode cleanly.
+- On `success`, `record-green` checks for any open `ci-incident/v1` issue for
+  `PR: CI` on `main` (fast no-op without dependency install when none exist)
+  and closes matching episodes as `verified-green`. `Main: Health` trackers
+  lack `ci-incident/v1` markers and remain unaffected.
+
 The sidebar names below describe the primary trigger or delivery family.
 `PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs after main
 pushes, every six hours, or by manual dispatch. `Repo:` identifies housekeeping even when scheduled
@@ -786,6 +811,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
+| [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
