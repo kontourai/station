@@ -317,7 +317,10 @@ describe.skipIf(!chromiumAvailable)('the left panel, in a real engine', () => {
               const [x, y] = middle(rect);
               const tile = node.querySelector('.project-icon');
               const svg = tile ? null : node.querySelector('svg');
-              const dot = [...node.querySelectorAll('span')].find((span) =>
+              // A Project's dot stands in the badges beside its button, not
+              // inside it, where the wide panel's count would be.
+              const dotScope = tile ? (node.nextElementSibling ?? node) : node;
+              const dot = [...dotScope.querySelectorAll('span')].find((span) =>
                 /dot/.test(span.className),
               );
               const row: Row = {
