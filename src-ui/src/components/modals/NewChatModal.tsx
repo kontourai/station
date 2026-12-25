@@ -2868,10 +2868,10 @@ export function NewChatModal({
                 </Button>
               ) : undefined
             }
-            onStart={() => {
+            onStart={(button) => {
               if (needsChoice) {
                 setSelectFeedback(CHOOSE_AGENT_NOTICE);
-                setChipMenu({ kind: 'agents', trigger: null });
+                setChipMenu({ kind: 'agents', trigger: button ?? null });
                 return;
               }
               if (!draftAgent) return;

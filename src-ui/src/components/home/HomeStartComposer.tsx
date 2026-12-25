@@ -694,6 +694,11 @@ export function HomeStartComposer({
     refreshSetup,
   );
   const preparing = firstRun?.preparing ?? settling;
+  // Found on the computer, and the person adds it: the button is right below.
+  const addFirst =
+    !agent &&
+    !needsChoice &&
+    firstRun?.found.rows.some(({ step }) => step === 'add') === true;
   const setupAgent = preparing ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
@@ -749,6 +754,7 @@ export function HomeStartComposer({
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
     !preparing &&
+    !addFirst &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
@@ -1011,7 +1017,9 @@ export function HomeStartComposer({
             ? 'Choose an engine above to start'
             : preparing
               ? `Getting ${preparing} ready…`
-              : undefined
+              : addFirst
+                ? 'Add an engine below to start'
+                : undefined
         }
         startUnavailableReason={worktreeBaseNote}
         workspace={
@@ -1087,7 +1095,7 @@ export function HomeStartComposer({
               ? undefined
               : 'pending'
         }
-        onStart={() => {
+        onStart={(button) => {
           if (onShapeTask) {
             onShapeTask(prompt.trim());
             return;
@@ -1107,7 +1115,7 @@ export function HomeStartComposer({
               tone: 'status',
             });
             setAgentSearch('');
-            setMenu({ kind: 'agents', trigger: null });
+            setMenu({ kind: 'agents', trigger: button ?? null });
             return;
           }
           startWith(agent);

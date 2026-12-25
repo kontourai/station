@@ -660,11 +660,13 @@ export function resolveNewChatDefaultSelection({
   const runnable = listedAgents.filter(
     (candidate) => agentRunnability(candidate).runnable && !folded(candidate),
   );
+  const onlyOne =
+    onlyReadyAgent(listedAgents) ??
+    (runnable.length === 1 ? runnable[0] : undefined);
   const agent =
     preferredAgent && agentRunnability(preferredAgent).runnable
       ? preferredAgent
-      : (onlyReadyAgent(listedAgents) ??
-        (runnable.length === 1 ? runnable[0] : undefined));
+      : onlyOne;
   const runtimeConnection = agentConnections.find(
     (connection) => connection.id === agent?.execution?.agentConnectionId,
   );
@@ -696,6 +698,8 @@ export function resolveNewChatDefaultSelection({
     preferredAgent,
     /** Several could start and nothing says which: the person chooses. */
     needsChoice: !agent && runnable.length > 1,
+    /** Several could start, whether or not something says which. */
+    severalReady: !onlyOne && runnable.length > 1,
     missingPreferredAgentSlug:
       preferredAgentSlug && !preferredAgent ? preferredAgentSlug : undefined,
     effectiveModel: guaranteeConcreteModel(effectiveModel),

@@ -517,16 +517,16 @@ export function useNewChatSelectionModel({
     newChatDefaultSlug,
     /**
      * A chat was started on `agent`, which the person picked. When Station has
-     * no default and had asked who should do it, that answer is its default
-     * from now on, so an engine that turns up later changes nothing. A default
-     * that only can't start right now is left as it is.
+     * no default and several are ready, that pick is its default from now on,
+     * so an engine that turns up later changes nothing. A default that only
+     * can't start right now is left as it is.
      */
     recordAnswer: (agent: AgentData) => {
       if (
         !selectedProjectSlug &&
         appConfig &&
         !appConfig.newChatDefault &&
-        defaultSelection.needsChoice
+        defaultSelection.severalReady
       )
         recordChosen(agent);
     },

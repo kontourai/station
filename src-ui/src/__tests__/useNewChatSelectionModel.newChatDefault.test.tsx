@@ -5,7 +5,7 @@ import {
   engineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { NewChatDefault } from '@kontourai/station-contracts/config';
-import { cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   firstSignedInEngine,
@@ -348,6 +348,11 @@ describe('the default for new chats', () => {
     expect(view.result.current.defaultSelection.needsChoice).toBe(true);
     expect(state.record).not.toHaveBeenCalled();
 
+    // Picking it in the menu also remembers it, before the chat has started.
+    act(() =>
+      trackContextAgent('ns-new-chat-default', GLOBAL_CONTEXT, 'codex'),
+    );
+    expect(view.result.current.defaultSelection.agent?.slug).toBe('codex');
     view.result.current.recordAnswer(engineAgent('codex', 'Codex', true));
     expect(state.record).toHaveBeenCalledExactlyOnceWith({
       agent: 'codex',

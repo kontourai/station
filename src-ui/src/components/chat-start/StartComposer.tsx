@@ -416,7 +416,8 @@ export function StartComposer({
   canStart: boolean;
   pending: boolean;
   promptReadOnly?: boolean;
-  onStart: () => void;
+  /** `button` is where a question about the start can hang. */
+  onStart: (button?: HTMLButtonElement | null) => void;
   startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
@@ -570,6 +571,7 @@ export function StartComposer({
   // name ends in an ellipsis, then leaves the control (ComposerRunControl.css).
   // Where the control does not show the whole name, the location line does:
   // a phone shows no tooltip.
+  const startButton = useRef<HTMLButtonElement>(null);
   const [modelCut, setModelCut] = useState(false);
   const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentModel}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
@@ -695,7 +697,7 @@ export function StartComposer({
           Date.now() - leftFieldAt.current < JUST_LEFT_MS;
         if (promptReadOnly === undefined && (writing || !coarsePointer))
           holdTyping();
-        onStart();
+        onStart(startButton.current);
       }}
     >
       {!hideHeading && (
@@ -1023,6 +1025,7 @@ export function StartComposer({
               )}
               {startAction}
               <Button
+                ref={startButton}
                 type="submit"
                 variant="primary"
                 className="start-composer__start"
