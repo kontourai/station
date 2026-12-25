@@ -1771,6 +1771,17 @@ describe('AttentionProjectionService', () => {
         (await service.list(undefined, { isOperator })).needsYouCount;
       expect(await needing(true)).toBe(2);
       expect(await needing(false)).toBe(0);
+      // Anybody else still has the row that says why their chat stopped: its
+      // failed-turn notice is not shown beside it.
+      const theirs = await service.list(undefined, { isOperator: false });
+      expect(
+        theirs.items.filter(
+          (item) =>
+            item.kind === 'session-failed' &&
+            item.failureCode === 'engine-sign-in-required' &&
+            !item.signInNeeded,
+        ),
+      ).toHaveLength(2);
     });
 
     test('engines the person connected are told apart, and need them only while refused', async () => {
@@ -1802,6 +1813,30 @@ describe('AttentionProjectionService', () => {
         engineName: 'Cursor',
         signInNeeded: true,
       });
+    });
+
+    test('after a restart a connected engine keeps the row that says why', async () => {
+      const service = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'on-cursor',
+            provider: 'acp' as never,
+            lifecycleState: 'failed',
+            failureCode: 'engine-sign-in-required',
+          }),
+        ],
+        // Station no longer knows whether the engine still refuses.
+        connectedEngine: () => ({
+          id: 'cursor',
+          name: 'Cursor',
+          signInRefused: false,
+        }),
+      });
+      const { items } = await service.list(undefined, { isOperator: true });
+      expect(items).toMatchObject([
+        { failureCode: 'engine-sign-in-required', engineName: 'Cursor' },
+      ]);
+      expect(items[0]).not.toHaveProperty('signInNeeded');
     });
 
     test('once signed in again, only work that stopped halfway still needs a person', async () => {

@@ -345,6 +345,8 @@ interface NewChatModalProps {
   startBindingInvalid?: boolean;
   /** Called once, when the bound start has been checked and is about to start. */
   onBoundStart?: (result: 'verified' | 'refused') => void;
+  /** Says once whether the message this draft is about to send is in. */
+  onFirstSend?: (report: (result: 'verified' | 'refused') => void) => void;
   /** The dock already refused the bound start when it took the request. */
   startRefusal?: string;
   /**
@@ -417,6 +419,7 @@ export function NewChatModal({
   startBinding,
   startBindingInvalid = false,
   onBoundStart,
+  onFirstSend,
   startRefusal,
   onDraftChange,
   projectBindable = false,
@@ -2890,6 +2893,13 @@ export function NewChatModal({
                 return;
               }
               if (!draftAgent) return;
+              // Saving it makes Station update its Agents, so not before the
+              // message is in.
+              if (start.agentSource === 'picked')
+                onFirstSend?.((result) => {
+                  if (result === 'verified')
+                    selectionModel.recordAnswer?.(draftAgent);
+                });
               handleSelect(draftAgent, { composer: true });
             }}
             files={{

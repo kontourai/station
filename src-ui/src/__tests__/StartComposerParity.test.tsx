@@ -99,6 +99,8 @@ const state = vi.hoisted(() => {
     },
     /** `POST /config/new-chat-default`. */
     recordDefault: vi.fn(),
+    /** The dock, asked to say when the draft's first message is in. */
+    firstSend: vi.fn(),
     agents: [] as unknown[],
     projects: [] as unknown[],
     projectsLoading: false,
@@ -506,6 +508,7 @@ function renderBoth(
               )
             }
             onSelect={dockSelect}
+            onFirstSend={state.firstSend}
             onClose={vi.fn()}
           />
         </div>
@@ -1654,6 +1657,43 @@ describe('Home and the dock start the same way', () => {
     act(() => detail.onClosed('started'));
     expect(state.recordDefault).not.toHaveBeenCalled();
     act(() => detail.onBoundStart('verified'));
+    expect(state.recordDefault).toHaveBeenCalledExactlyOnceWith({
+      agent: 'codex',
+      reason: 'chosen',
+    });
+    ui.cleanupListener();
+  });
+
+  test('the dock’s draft asks the same and saves its answer by the same rule', async () => {
+    state.config = {};
+    state.recordDefault.mockReset();
+    state.firstSend.mockReset();
+    const ui = renderBoth(undefined, { only: 'dock' });
+    const start = () =>
+      within(formOf(ui.dock())).getByRole('button', { name: 'Start' });
+    fireEvent.change(
+      within(formOf(ui.dock())).getByRole('textbox', {
+        name: 'What would you like done?',
+      }),
+      { target: { value: 'Ship it' } },
+    );
+    fireEvent.click(start());
+    const menu = await screen.findByRole(
+      'dialog',
+      { name: 'Choose agent' },
+      { timeout: 15_000 },
+    );
+    expect(within(menu).getByText('Who should do this?')).toBeTruthy();
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+    fireEvent.click(
+      menu.querySelector<HTMLButtonElement>('button[data-agent-slug="codex"]')!,
+    );
+    fireEvent.click(start());
+    expect(ui.dockSelect).toHaveBeenCalledTimes(1);
+    const report = state.firstSend.mock.calls.at(-1)![0];
+    act(() => report('refused'));
+    expect(state.recordDefault).not.toHaveBeenCalled();
+    act(() => report('verified'));
     expect(state.recordDefault).toHaveBeenCalledExactlyOnceWith({
       agent: 'codex',
       reason: 'chosen',

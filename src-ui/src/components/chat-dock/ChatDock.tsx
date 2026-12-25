@@ -1535,6 +1535,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     keptNewChatTextFor,
     reserveNewChatText,
     takeNewChatBoundStart,
+    onDraftFirstSend,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -7612,6 +7613,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startBindingInvalid:
                                     newChatRequest?.bindingInvalid === true,
                                   onBoundStart: newChatRequest?.onBoundStart,
+                                  onFirstSend: onDraftFirstSend,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   onProjectChosen: moveDraftToProject,
