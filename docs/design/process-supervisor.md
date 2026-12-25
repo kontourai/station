@@ -219,30 +219,31 @@ product decisions.
   exits when that channel closes, which the OS does when the launcher exits
   however it exits; nothing polls the launcher's pid.
 
-  One supervisor runs per home and instance, enforced by lock epochs and
-  process identity. The argument is written out in
-  [`instance-lock.ts`](../../packages/supervisor/src/instance-lock.ts).
-  - Lock files are `<run>/instance-<instance>.lock.<n>`, with n written
-    without leading zeros, created only with `wx`, so each epoch n has
-    exactly one winner. The highest n is the current lock. Its content is
-    the holder's pid, a random nonce, its process start fingerprint, its
-    creation time, and its control endpoint.
-  - The holder is live while its pid exists with the start fingerprint it
-    recorded. It is dead only when its epoch is marked released, its pid is
-    gone, or the pid now belongs to a process with a different fingerprint.
-    A fingerprint that cannot be read counts as live. An empty or
-    half-written lock counts as live for 30 seconds. Reaching the holder is
-    never part of the decision, so a holder that is stopped, has a full
-    accept backlog, or has lost its socket file is still live. A stopped
-    holder therefore keeps the instance until it is continued or killed.
-  - A starter refuses while the holder is live. If it is dead, the starter
-    creates the next epoch; if another starter created it first, it starts
-    over and finds that one live.
-  - The winner binds its control socket. An existing socket file is
-    replaced only by the holder of the top epoch, and only if connecting to
+  One Station runs per home, whatever its instance is called. The supervisor
+  holds a lock of the operating system on `<home>/station.lock` for as long as
+  it lives ([`home-lock.ts`](../../packages/supervisor/src/home-lock.ts)). A
+  server that runs without a supervisor (Desktop, a direct start) holds it
+  itself, before it opens anything else in the home.
+  - The lock ends with its process, however that ends, and no child process
+    inherits it. A paused process keeps it. It holds across all containers of
+    one computer. It is SQLite's own lock, through Node: `fcntl` on macOS and
+    Linux, `LockFileEx` on Windows. The empty file stays and means nothing.
+  - A start that doesn't get it within two seconds starts nothing and touches
+    nothing. `station start` says how to open the running Station and how to
+    start another one; `station service run` waits and goes on by itself;
+    Desktop treats the running one as it treats a service.
+  - Whoever has it is alone, so other lock files in the home are leftovers. The
+    server clears `security/.environment.lock` once it has watched that same
+    file for two seconds, because a command may be using it. The supervisor
+    clears the `instance-*.lock.<n>` files of earlier versions.
+  - An update or a restore can replace the home as a whole, and the locked file
+    with it. The holder looks every five seconds and locks the new one.
+  - Not supported: one home used by two computers, or by a computer and the
+    virtual machine its containers run in. Both can get the lock there.
+  - The holder binds its control socket. An existing socket file is
+    replaced only by the holder of the lock, and only if connecting to
     it is refused or finds nothing; a successful connect or any other error
-    refuses. The winner then confirms the top epoch is still its own,
-    collects older epochs, publishes the token, reaps, and serves.
+    refuses. It then publishes the token, reaps, and serves.
   - Node unlinks a Unix socket's bound path when the server closes, whoever
     owns that path by then. So the socket is bound at a private name in the
     same directory and published at the real path with `link()`, which
@@ -258,19 +259,11 @@ product decisions.
     lock, the supervisor removes leftover private names of exactly its own
     pattern that are sockets older than a minute, so names from a killed
     process do not accumulate.
-  - Every 5 seconds the holder confirms the top epoch is still its own,
-    draining and exiting with status 1 if not. If its socket file was
+  - Every 5 seconds the holder looks after its socket. If its file was
     deleted or replaced (on Windows, if the pipe server stopped listening)
     it re-binds, but only when nothing else listens on the path; if another
     process does, it refuses to take the path back, logs the conflicting
     path, drains, and exits with status 1.
-  - A clean exit never deletes the top epoch. It marks its own epoch
-    released, by rewriting it through a temporary file, and only while the
-    file still holds its nonce and pid. Epoch numbers therefore never go
-    backwards.
-  - Earlier designs decided liveness by reaching the holder, or by comparing
-    `ps` output that follows the time zone and locale. Each let a second
-    supervisor take over a live one.
 
   A core must exit when its IPC channel disconnects, which is how it learns
   the supervisor has died. What backs that up differs by platform:
@@ -394,7 +387,7 @@ product decisions.
   - The supervisor's run directory, `<run>` above, is
     `<parent>/.<home name>.station-supervisor`, a sibling of the home and
     never inside it. A home schema migration copies the home aside and
-    replaces it, which would move a live lock and socket out from under the
+    replaces it, which would move a live socket out from under the
     supervisor (a copy skips the socket). The home's parent is already
     writable wherever Station runs, because the schema gate keeps its
     mutation lock there. A fresh home therefore stays empty until the first
@@ -436,44 +429,6 @@ product decisions.
     phase 4.
   - The types and constants are exported from
     [`@kontourai/station-supervisor/protocol`](../../packages/supervisor/src/protocol.ts).
-
-### Recovery
-
-The lock fails closed: when the supervisor cannot prove the holder is gone,
-it refuses to start. Its refusal names the lock file, the holder's pid, and
-the remedy. A holder that is running as this instance's supervisor is
-stopped with SIGTERM or the control channel's `stop` request. Anything else
-goes through the guarded command:
-
-```sh
-station-supervisor --break-lock --home <home> --instance <id> [--force] [--reason <text>]
-```
-
-It re-checks the holder itself. Its output shows only the holder's
-executable name and first argument, without control characters, since later
-arguments can carry secrets. A holder that is live by its recorded
-process fingerprint is refused. A holder whose identity cannot be verified,
-or a lock still being written, needs `--force`; the refusal shows the
-holder's pid and command line so an operator can decide. Otherwise it marks
-the top epoch released, recording `releasedBy: break-lock` and the reason.
-It never deletes an epoch, so the next starter takes the next one.
-
-- **A zombie holder.** A zombie's pid still exists and keeps its start time,
-  so it reads as live until its parent reaps it. Reap or kill the parent;
-  `--break-lock --force` is the fallback once the operator has confirmed it
-  is not running.
-- **A holder that recorded no fingerprint and then crashed.** Its lock reads
-  as live while any process holds its pid. Once the pid is gone it is dead;
-  if the pid was reused, use `--break-lock --force` after checking the
-  command line.
-- **Windows with PowerShell blocked or slow.** Fingerprints are unknown, so
-  every holder whose pid exists reads as live. Use `--break-lock --force`
-  after checking the pid.
-- **PID namespaces, or a home shared across hosts or containers.** Process
-  ids and start times mean something only on one host in one pid namespace.
-  Sharing a Station home across hosts or containers is not supported: the
-  lock may refuse a start, or, if pids collide with a different
-  fingerprint, allow one.
 
 ### Implementation
 
@@ -899,7 +854,7 @@ repeated message or a timer. A step that can't count, such as a large database
 update, names its own limit (`limitMs`, at most 30 minutes). A core that reports
 nothing keeps the single deadline.
 
-A start that fails is written to `start-<instance>.json` beside the start lock:
+A start that fails is written to `start-<instance>.json` in the run directory:
 how it ended, its step and count, the number of failed starts in a row and the
 times. It holds no paths and none of the core's messages. A start that comes to
 serve removes it, so the reason outlives the supervisor and its container. The

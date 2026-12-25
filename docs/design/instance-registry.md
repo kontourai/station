@@ -312,12 +312,10 @@ Two disclosed limits of the discipline (verified by probe, not assumed):
   **The one-owner invariant** this registry serves: every server process has
   exactly one owner that assigned its identity, port, and data dir, enforced
   at the layer native to each surface — the OS-level single-instance lock for
-  the Desktop app (archive#3045), the CLI's shared-home start check, and the home-scoped
-  host-owner claim shared by Desktop sidecars and durable services (#2961). The CLI now refuses a new start when its registry observations
-  find another live instance on that home. Existing co-located restarts and
-  explicit `--allow-shared-home` bypass that check; failed registry reads can
-  leave the collision set empty. This is a guarded launch policy, not a global
-  proof that two writers cannot coexist. Producers use ownership checks before
+  the Desktop app (archive#3045), the home's one lock, and the home-scoped
+  host-owner claim shared by Desktop sidecars and durable services (#2961). The [lock](process-supervisor.md) is what keeps a second writer off
+  the home, however either was started. The host-owner claim covers what the
+  lock can't: a service that updates itself, while no server runs. Producers use ownership checks before
   adopting or deleting another surface's entry.
 - **Manifest migration bridge.** On the pre-registry bridge (no registry entry
   yet) `station service install` seeds the registry's origins from the existing

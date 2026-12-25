@@ -280,13 +280,8 @@ and the thread's next completion is admitted once the store drains. Failures,
 stops, approvals and questions never enter the store. An unreadable or
 oversized file replays nothing and is logged.
 
-One Station process writes a home. `station start` refuses a second instance
-on the same home
-([lifecycle.ts](../../packages/cli/src/commands/lifecycle.ts)), and the
-unsupported `--allow-shared-home` override already warns that two processes
-can lose each other's writes; this file shares that limit. The server holds no
-home lock of its own, so entry paths that bypass the CLI are not shown to be
-exclusive. A race reproduced on a supported path is a bug to fix.
+One Station process writes a home: whoever runs it holds the home's one lock
+([home-lock.ts](../../packages/supervisor/src/home-lock.ts)). A race reproduced on a supported path is a bug to fix.
 
 The agent-activity card reads the same episodes
 ([finished-alert-episodes.ts](../../src-server/services/orchestration/finished-alert-episodes.ts)),

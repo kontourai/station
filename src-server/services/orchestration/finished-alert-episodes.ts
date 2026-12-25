@@ -152,12 +152,8 @@ export interface PersistedFinishedAlertFinish {
  * acknowledgement must not lose the record or the coordinator wake that
  * reads it.
  *
- * One writer per Station home. `station start` refuses a second instance on
- * the same home (packages/cli/src/commands/lifecycle.ts), and the
- * unsupported `--allow-shared-home` override already warns that writes from
- * two processes can be lost; this file shares that limit. The server itself
- * holds no home lock, so entry paths that bypass the CLI are not shown to be
- * exclusive.
+ * One writer per Station home: whoever runs it holds the home's one lock
+ * (packages/supervisor/src/home-lock.ts).
  */
 export interface FinishedAlertEpisodeStore {
   load(): PersistedFinishedAlertEpisode[];

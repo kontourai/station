@@ -68,17 +68,13 @@ reasoning, phases, and verification plan.
 
 - Phase 1 hands off one generation at a time. Overlapping generations wait
   for a home-writer lease.
-- One supervisor per home and instance, whatever control socket it is
-  given. Lock epochs are files created with `wx`, so each has one winner,
-  and are never deleted while current (a clean exit marks them released).
-  A holder counts as alive while its pid exists with the process start
-  fingerprint it recorded; whether it can be reached is never considered.
-  The holder re-confirms its epoch after binding and every few seconds
-  while serving.
-- The lock fails closed. The way out is `station-supervisor --break-lock`,
-  which refuses a holder that is verifiably running, needs `--force` for one
-  it cannot verify, and marks the top epoch released rather than deleting
-  it. A Station home shared across hosts or pid namespaces is unsupported.
+- One Station per home. Its longest-lived process holds one lock of the
+  operating system on the home, which ends with that process. Whoever gets it
+  is alone, and every other lock file there is a leftover; whoever doesn't get
+  it starts nothing. No process number is ever judged for this, and there is
+  no command to break the lock and none to go around it. One home used by two
+  computers, or by a computer and its containers' virtual machine, is
+  unsupported.
 - The supervisor makes no authorization, routing, or product decisions.
 - A handoff runs only a `.js` or `.mjs` entry whose real path is strictly
   inside the supervisor's build root (`--build-root`, by default the

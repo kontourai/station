@@ -3653,9 +3653,9 @@ describe('lifecycle instance state', () => {
       expect(lines[0]).toMatch(
         /^Station is already running with this data \(.+\)\.$/,
       );
-      expect(lines[1]).toMatch(/^Open it: .* station open/);
+      expect(lines[1]).toMatch(/^Open it: .*station open/);
       expect(lines[2]).toMatch(
-        /^Start another one: {2}(STATION_HOME=~\/station-\d+ station start|station start --home=".+")$/,
+        /^Start another one: {2}(STATION_HOME=~\/station-\d+ .*station start|.*station start --home=".+")$/,
       );
       expect(spawnChild).not.toHaveBeenCalled();
       expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);

@@ -17,7 +17,11 @@ describe.skipIf(process.platform === 'win32')(
   'what a second start says',
   () => {
     test('the usual folder: three short lines, two commands', () => {
-      const text = describeHomeInUse(join(homedir(), '.station'), true);
+      const text = describeHomeInUse(
+        join(homedir(), '.station'),
+        true,
+        'station',
+      );
       expect(text.split('\n')[0]).toBe(
         'Station is already running with this data (~/.station).',
       );
@@ -42,8 +46,8 @@ describe.skipIf(process.platform === 'win32')(
         },
         home,
       );
-      const open = describeHomeInUse(home, false).split('\n')[1];
-      expect(open).toContain("Casey'\\''s data' station open");
+      const open = describeHomeInUse(home, false, './station').split('\n')[1];
+      expect(open).toContain("Casey'\\''s data' ./station open");
       expect(open).toContain('(http://localhost:40111)');
     });
 
@@ -61,7 +65,7 @@ describe.skipIf(process.platform === 'win32')(
         },
         home,
       );
-      expect(describeHomeInUse(home, false).split('\n')[1]).toBe(
+      expect(describeHomeInUse(home, false, './station').split('\n')[1]).toBe(
         'Open it:            the Station app',
       );
     });

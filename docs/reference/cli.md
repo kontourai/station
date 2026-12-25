@@ -3754,8 +3754,7 @@ move.
 `dev-<sanitized-basename>-<hash8(resolved-path)>`; an explicit
 `STATION_DEV_INSTANCE` uses `dev-<sanitized-seed>` instead. Recreating a worktree
 at the same path reuses its home. Reusing an explicit seed across worktrees
-deliberately selects the same home. Use the actual identity printed by `dev`;
-this command does not accept `--allow-shared-home`.
+deliberately selects the same home. Use the actual identity printed by `dev`.
 
 ```bash
 station dev                       # deterministic ports from this worktree's path

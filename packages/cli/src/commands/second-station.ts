@@ -2,13 +2,13 @@
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { delimiter, join, resolve, sep } from 'node:path';
 import {
   type InstanceConfig,
   readInstanceRegistry,
 } from '@kontourai/station-shared/instance-registry';
 import { homeInUse } from '@kontourai/station-supervisor/home-lock';
-import { DEFAULT_SERVER_PORT, DEFAULT_UI_PORT } from './helpers.js';
+import { CWD, DEFAULT_SERVER_PORT, DEFAULT_UI_PORT } from './helpers.js';
 
 /** For a person and for their shell alike: `~` where a shell expands it. */
 function shellPath(path: string): string {
@@ -20,6 +20,22 @@ function shellPath(path: string): string {
     ? rest
     : `'${rest.replaceAll("'", "'\\''")}'`;
   return inHome ? `~/${quoted}` : quoted;
+}
+
+/** How this command is called here: from the PATH, or out of a checkout. */
+function stationCommand(): string {
+  const names =
+    process.platform === 'win32'
+      ? ['station.exe', 'station.cmd', 'station.ps1']
+      : ['station'];
+  const onPath = (process.env.PATH ?? '')
+    .split(delimiter)
+    .some((folder) => folder && names.some((n) => existsSync(join(folder, n))));
+  if (onPath) return 'station';
+  const from = process.env.STATION_INVOKED_CWD ?? process.cwd();
+  return existsSync(join(from, 'station')) && resolve(from) === resolve(CWD)
+    ? './station'
+    : shellPath(join(CWD, 'station'));
 }
 
 function running(home: string): InstanceConfig | undefined {
@@ -34,7 +50,11 @@ function running(home: string): InstanceConfig | undefined {
 }
 
 /** Both commands work exactly as they are written here. */
-export function describeHomeInUse(home: string, isUsualHome: boolean): string {
+export function describeHomeInUse(
+  home: string,
+  isUsualHome: boolean,
+  station = stationCommand(),
+): string {
   const path = resolve(home);
   const at = (folder: string, command: string) =>
     process.platform === 'win32'
@@ -54,10 +74,10 @@ export function describeHomeInUse(home: string, isUsualHome: boolean): string {
       it?.type === 'sidecar'
         ? 'the Station app'
         : isUsualHome
-          ? 'station open'
-          : at(path, 'station open')
+          ? `${station} open`
+          : at(path, `${station} open`)
     }${address}`,
-    `Start another one:  ${at(other, 'station start')}`,
+    `Start another one:  ${at(other, `${station} start`)}`,
   ].join('\n');
 }
 
