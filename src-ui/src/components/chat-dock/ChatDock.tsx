@@ -115,6 +115,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -2153,7 +2154,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       restingSuppressed.current = true;
       dockBeforeDraft.current = null;
       closeNewChatDraft();
-      setDockState(false, lastDockMaximized);
+      // A dock open from this device's memory is not in the address
+      // (`dock=open`), so closing it there changes nothing and would leave an
+      // open dock with neither a chat nor a draft: fold the dock itself.
+      if (navigationStore.getSnapshot().isDockOpen)
+        setDockState(false, lastDockMaximized);
+      else applyDockSnap('collapsed');
       return;
     }
     if (inboxDraftReturnFocus.current)
@@ -2178,6 +2184,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     closeNewChatDraft();
   }, [
+    applyDockSnap,
     closeNewChatDraft,
     isFullscreenPlacement,
     isMobile,
@@ -2185,6 +2192,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     collapseMaximizedDock,
     lastDockMaximized,
   ]);
+  // Another page is not Escape: the dock's own draft stays as it is, with its
+  // text and files, and the dock keeps its size. Going to a chat leaves the
+  // draft for that chat. A draft someone asked for, and any draft on a phone,
+  // is dismissed as before.
+  const keepRestingDraftForPage = useCallback(() => {
+    if (!restingDraft.current || isMobile) return false;
+    if (navigationStore.getSnapshot().activeChat) closeNewChatDraft();
+    return true;
+  }, [closeNewChatDraft, isMobile]);
   // A started draft is a chat now: the dock stays open at the size it had,
   // as opening any chat does (`focusSession`); the full height was the draft's.
   // Called before Start navigates, whose collapse of the draft's Back entry
@@ -6598,7 +6614,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
-  const newChatDefaultProjectSlug = resolveNewChatModalDefaultProjectSlug({
+  const shownProjectSlug = resolveNewChatModalDefaultProjectSlug({
     forkProjectSlug: forkSource?.projectSlug,
     hasImmutableProjectScope,
     immutableProjectSlug: projectSlug,
@@ -6606,6 +6622,39 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     dockChromeProjectSlug,
     routeActiveProjectSlug,
   });
+  // The dock's own draft outlives a change of page. With something in it, it
+  // stays with the Project it was written for, or it would start in another
+  // one; an empty draft follows the page. A Project chosen on the page (the
+  // draft's chip) is meant, and moves the draft. The address changes together
+  // with the dock's Project; `pathname` can follow later, after a page's
+  // motion.
+  const address = navigationStore.getSnapshot().pathname;
+  const draftProject = useRef({
+    slug: shownProjectSlug,
+    held: false,
+    shown: shownProjectSlug,
+    address,
+  });
+  const was = draftProject.current;
+  const holdsProject =
+    showNewChatModal &&
+    newChatDraftHasContent() &&
+    (restingDraft.current || was.held);
+  const chosenHere = was.shown !== shownProjectSlug && was.address === address;
+  draftProject.current = {
+    slug: holdsProject && !chosenHere ? was.slug : shownProjectSlug,
+    held: holdsProject,
+    shown: shownProjectSlug,
+    address,
+  };
+  const newChatDefaultProjectSlug = draftProject.current.slug;
+  // Choosing the Project the dock already shows changes no setting, so the
+  // draft says it itself.
+  const [, redrawDraft] = useReducer((count: number) => count + 1, 0);
+  const moveDraftToProject = (slug: string | undefined) => {
+    draftProject.current = { ...draftProject.current, slug };
+    redrawDraft();
+  };
   // The scope a New chat draft opens for, which its kept text belongs to.
   const newChatScope =
     (newChatProjectOverride
@@ -7565,6 +7614,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onBoundStart: newChatRequest?.onBoundStart,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
+                                  onProjectChosen: moveDraftToProject,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,
                                   // A confirmed list only: an errored read must not resolve the
@@ -7723,6 +7773,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   },
                                   onClose: dismissNewChatDraft,
                                   onLeave: closeNewChatDraft,
+                                  onPageChange: keepRestingDraftForPage,
                                   canFocusDraft,
                                   returnFocusOverride: inboxDraftReturnFocus,
                                   holdBackEntry: !(

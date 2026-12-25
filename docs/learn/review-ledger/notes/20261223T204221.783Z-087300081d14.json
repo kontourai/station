@@ -1,0 +1,11 @@
+{
+  "revision": "069f56134d2f6c77c3804cff263febfedfaf9451",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Regenerated after merging main: the embedded core now contains both the Windows module path fix and the check of an unfinished update. Two Windows process lookups use the same module path. Read every page that cites the file for statements about either; the installer's options, paths, messages and exit codes as documented are unchanged.","inputs":["install.ps1"]},
+
+    {"path":"docs/user/getting-started.md","note":"Regenerated after merging main: the embedded core now contains both the Windows module path fix and the check of an unfinished update. Two Windows process lookups use the same module path. Read every page that cites the file for statements about either; the installer's options, paths, messages and exit codes as documented are unchanged.","inputs":["install.ps1"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Looking up when a process started now runs with Windows' own PowerShell modules. The check, its result and the documented installer behaviour are unchanged.","inputs":["packages/shared/src/installer/full-install.ts"]}
+  ]
+}

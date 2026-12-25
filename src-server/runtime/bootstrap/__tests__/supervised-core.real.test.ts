@@ -869,7 +869,6 @@ describe('the supervisor beside a Station home', () => {
       const supervisor = await startSourceSupervisor(home);
       ensureStationHomeSchemaSync(home);
       writeFileSync(join(home, 'data.json'), '{}');
-      const runDir = dirname(supervisor.endpoint.tokenPath);
       const token = readFileSync(supervisor.endpoint.tokenPath, 'utf8');
       expect(homeIsLocked(home)).toBe(true);
 

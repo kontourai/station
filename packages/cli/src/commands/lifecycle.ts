@@ -111,12 +111,22 @@ import {
   type StationHomeBackupResult,
   type StationHomeRestoreResult,
 } from '@kontourai/station-shared/station-home-archive';
+import {
+  type KeptHomeData,
+  listKeptHomeData,
+} from '@kontourai/station-shared/station-home-kept-data';
 import { acquireStationHomeMaintenanceLease } from '@kontourai/station-shared/station-home-lifecycle';
 import { inspectStationHomeRecovery } from '@kontourai/station-shared/station-home-recovery-preflight';
 import {
   ensureStationHomeSchemaSync,
   stationHomeSchemaNeedsReset,
 } from '@kontourai/station-shared/station-home-schema';
+import { describeBytes } from '@kontourai/station-shared/station-home-update-copy';
+import {
+  describeStationHomeUpdateRecovery,
+  describeStationHomeUpdateState,
+  readStationHomeUpdateHold,
+} from '@kontourai/station-shared/station-home-update-hold';
 import {
   UI_IMMUTABLE_ASSET_PATTERN,
   uiDocumentContentSecurityPolicy,
@@ -138,6 +148,7 @@ import {
 } from '@kontourai/station-shared/windows-path-trust';
 import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
 import {
+  type StartProgressMessage,
   supervisorRunDir,
   WORKLOAD_HOST_BUNDLE_NAME,
 } from '@kontourai/station-supervisor/protocol';
@@ -1708,6 +1719,8 @@ interface InstanceSelector {
 }
 
 export interface StartOptions extends InstanceSelector {
+  /** The server said that its start moved on (`service run` only). */
+  onStartProgress?: (limitMs: number | undefined) => void;
   safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
@@ -5198,6 +5211,13 @@ export async function start(requested: StartOptions = {}): Promise<void> {
   let generation: InstanceStateRecord;
   try {
     serverProc.unref();
+    // Only a launcher's own start has a channel to its supervisor.
+    if (opts.onStartProgress)
+      serverProc.on('message', (message) => {
+        const { type, limitMs } = (message ??
+          {}) as Partial<StartProgressMessage>;
+        if (type === 'start.progress') opts.onStartProgress?.(limitMs);
+      });
     // The channel exists only to close when this process exits.
     serverProc.channel?.unref();
     if (opts.lifecycleJournal && serverProc.pid) {
@@ -6075,7 +6095,10 @@ export async function clean(
     console.log(`\n⚠️  This will delete ${projectHome} which includes:`);
     console.log('   - All installed plugins');
     console.log('   - Conversation history');
-    console.log('   - Tool configurations\n');
+    console.log('   - Tool configurations');
+    if (listKeptHomeData(projectHome).length > 0)
+      console.log('   - The copies of your data kept after a failed update');
+    console.log('');
 
     const confirmed = await promptYN('Continue?');
     console.log('');
@@ -6087,14 +6110,21 @@ export async function clean(
 
   stop({ instanceId, serverPort, uiPort, baseDir: projectHome });
   const maintenance = acquireStationHomeMaintenanceLease(projectHome);
+  let keptCopies: KeptHomeData[] = [];
   try {
     assertStationHomeInactive(projectHome, 'clean');
+    assertUpdateSettledBefore(projectHome, 'clean');
+    keptCopies = listKeptHomeData(projectHome);
     rmSync(projectHome, { recursive: true, force: true });
     removeOwnedBuildOutputs(resolveBuildPaths(instanceId));
   } finally {
     maintenance.release();
   }
   console.log('  ✓ Cleaned');
+  if (keptCopies.length > 0)
+    console.log(
+      `  Also deleted the copies of your data kept after a failed update (${describeBytes(keptCopies.reduce((total, kept) => total + kept.bytes, 0))})`,
+    );
 }
 
 /**
@@ -6133,6 +6163,7 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
     if (!existsSync(projectHome)) {
       return { archived: false, projectHome };
     }
+    assertUpdateSettledBefore(projectHome, 'reset');
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     let archivePath = `${projectHome}.pre-schema-reset.${stamp}`;
@@ -6144,6 +6175,22 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
   } finally {
     maintenance.release();
   }
+}
+
+/**
+ * The service's launcher would put the earlier data into whatever is at this
+ * path next, so an unfinished update is settled before the home goes. A
+ * restored backup would also take the manifest along that holds the home.
+ */
+function assertUpdateSettledBefore(
+  projectHome: string,
+  operation: 'clean' | 'reset' | 'restore',
+): void {
+  const hold = readStationHomeUpdateHold(projectHome);
+  if (hold)
+    throw new Error(
+      `Cannot ${operation} Station home '${projectHome}': ${describeStationHomeUpdateState(hold)}. ${describeStationHomeUpdateRecovery(hold)}. Nothing was changed.`,
+    );
 }
 
 function assertStationHomeInactive(
@@ -6275,6 +6322,7 @@ export function homeRestore(
 ): StationHomeRestoreResult {
   const projectHome = resolveHomeCommandTarget(options);
   assertStationHomeInactive(projectHome, 'restore');
+  assertUpdateSettledBefore(projectHome, 'restore');
   return restoreStationHomeBackup({
     backupDir: resolve(options.backupDir),
     homeDir: projectHome,

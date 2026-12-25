@@ -4,7 +4,7 @@
  * start that comes to serve removes it. It holds a step's name, counts and
  * times: no paths, no messages of the server's own.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   readdirSync,
   readFileSync,
@@ -29,6 +29,8 @@ export interface StartRecord extends FailedStart {
   readonly failures: number;
   readonly firstAt: number;
   readonly lastAt: number;
+  /** Which version failed, as {@link startedVersion} names it. */
+  readonly of?: string;
   /** The same for a person, so that every place says it alike. */
   readonly says: string;
 }
@@ -54,6 +56,7 @@ function parse(raw: string): StartRecord | undefined {
       whole(value.lastAt) &&
       typeof value.says === 'string' &&
       REASONS.some((reason) => reason === value.reason) &&
+      (value.of === undefined || typeof value.of === 'string') &&
       (value.step === undefined || typeof value.step === 'string') &&
       (value.done === undefined || whole(value.done)) &&
       (value.total === undefined || whole(value.total))
@@ -96,6 +99,7 @@ export function recordFailedStart(
   instance: string,
   failed: FailedStart,
   now: number,
+  of?: string,
 ): StartRecord {
   const before = readStartRecord(runDir, instance);
   const failures = (before?.failures ?? 0) + 1;
@@ -104,6 +108,7 @@ export function recordFailedStart(
     failures,
     firstAt: before?.firstAt ?? now,
     lastAt: now,
+    ...(of ? { of } : {}),
     says: describe({ ...failed, failures }),
     ...failed,
   };
@@ -120,6 +125,24 @@ export function recordFailedStart(
     }
   }
   return record;
+}
+
+/** A name for the program at this path, without the path. */
+export function startedVersion(entry: string): string {
+  return createHash('sha256').update(resolve(entry)).digest('hex').slice(0, 16);
+}
+
+/**
+ * An update that didn't start put this version back: the failed starts are the
+ * other one's, and neither slow this one nor stand on its page.
+ */
+export function forgetOtherVersion(
+  runDir: string,
+  instance: string,
+  version: string,
+): void {
+  const record = readStartRecord(runDir, instance);
+  if (record && record.of !== version) clearStartRecord(runDir, instance);
 }
 
 export function clearStartRecord(runDir: string, instance: string): void {

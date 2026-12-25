@@ -494,6 +494,7 @@ export async function superviseService(
           onSpawned: (spawned) => {
             generation = spawned;
           },
+          onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
           allowedOrigins: lifecycle.allowedOrigins,
           baseDir: lifecycle.baseDir,
           build: buildIfStale,

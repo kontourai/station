@@ -9,7 +9,7 @@
  * directory says.
  *
  * fixture.json: {
- *   trial?: 'prepare' | 'exit' | 'hang',   // what a trial of this version does
+ *   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs',   // what a trial of this version does
  *   ignoreTerm?: boolean,                   // `service run` ignores SIGTERM
  *   homeSchemaVersion?: number,             // a trial migrates the home to it
  *   stage?: 'real' | string                 // how an active child stages:
@@ -37,6 +37,7 @@ import {
   publishServiceLivenessRecord,
 } from '../../../packages/cli/src/commands/service-liveness.js';
 import { runServiceUpdateHome } from '../../../packages/cli/src/commands/service-update-home.js';
+import { STATION_HOME_PROGRESS_LINE } from '../../../packages/shared/src/station-home-progress.js';
 import { ensureStationHomeSchemaSync } from '../../../packages/shared/src/station-home-schema.js';
 
 const versionDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -48,7 +49,7 @@ const home = flag('base') ?? '';
 const instanceName = flag('instance') ?? 'default';
 
 const fixture: {
-  trial?: 'prepare' | 'exit' | 'hang';
+  trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs';
   ignoreTerm?: boolean;
   homeSchemaVersion?: number;
   stage?: string;
@@ -142,7 +143,16 @@ async function serviceRun(): Promise<void> {
       log('trial-exit');
       process.exit(3);
     }
-    if (fixture.trial === 'hang') {
+    if (fixture.trial === 'slow') {
+      // Longer than the launcher waits, and moving all the time.
+      for (let step = 0; step < 4; step += 1) {
+        link.onProgress?.(undefined);
+        await new Promise((resolve) => setTimeout(resolve, 2_500));
+      }
+      log('trial-slow');
+    }
+    if (fixture.trial === 'moves-then-hangs') link.onProgress?.(500);
+    if (fixture.trial === 'hang' || fixture.trial === 'moves-then-hangs') {
       log('trial-hang');
       setInterval(() => undefined, 1_000);
       return;
@@ -182,6 +192,17 @@ async function main(): Promise<void> {
       throw Object.assign(new Error('EACCES: permission denied, rmdir'), {
         code: 'EACCES',
       });
+    // A home so large that restoring it takes longer than the launcher waits
+    // without a sign of progress: `progress:<ms>`, or `quiet:<ms>`.
+    const [slow, duration] = (
+      process.env.STATION_FIXTURE_RESTORE_SLOW ?? ''
+    ).split(':');
+    if (args[2] === 'restore' && slow)
+      for (let waited = 0; waited < Number(duration); waited += 100) {
+        if (slow === 'progress')
+          process.stderr.write(`${STATION_HOME_PROGRESS_LINE}\n`);
+        await new Promise((r) => setTimeout(r, 100));
+      }
     runServiceUpdateHome(args.slice(2), home);
     return;
   }

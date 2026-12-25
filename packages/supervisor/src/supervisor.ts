@@ -25,6 +25,7 @@ import { type HomeLock, homeInUse, lockHome } from './home-lock.ts';
 import { ensurePrivateDir } from './private-dir.ts';
 import {
   type ControlEndpoint,
+  type StartProgressMessage,
   SUPERVISOR_ENV,
   SUPERVISOR_PROTOCOL,
   type SupervisorEvent,
@@ -32,9 +33,11 @@ import {
 import { startSelfCheck } from './self-check.ts';
 import {
   clearStartRecord,
+  forgetOtherVersion,
   pauseBeforeStart,
   readStartRecord,
   recordFailedStart,
+  startedVersion,
 } from './start-record.ts';
 import { WorkloadHost } from './workload-host.ts';
 
@@ -286,6 +289,11 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     onEvent: (event) => manager.sendWorkloadEvent(event),
   });
 
+  // Failed starts belong to the version that failed, not to the one that an
+  // update put back.
+  const version = startedVersion(options.entry);
+  let failedHere = false;
+
   const manager = new GenerationManager({
     entry: options.entry,
     workloads,
@@ -307,10 +315,27 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     onEvent: (event) => {
       for (const subscriber of [...subscribers]) subscriber(event);
     },
-    onFailedStart: (failed) =>
+    onFailedStart: (failed) => {
+      failedHere = true;
       log(
-        recordFailedStart(runDir, options.instance, failed, clock.now()).says,
-      ),
+        recordFailedStart(
+          runDir,
+          options.instance,
+          failed,
+          clock.now(),
+          version,
+        ).says,
+      );
+    },
+    // For whoever started this and watches the clock too, as an update does.
+    // Not once a start has failed here: trying again is no progress.
+    onStartProgress: (limitMs) => {
+      if (options.exitWithParent && !failedHere && process.connected)
+        process.send?.({
+          type: 'start.progress',
+          ...(limitMs === undefined ? {} : { limitMs }),
+        } satisfies StartProgressMessage);
+    },
     onServing: () => clearStartRecord(runDir, options.instance),
     // Started by a service, which would only start it again from zero.
     ...(options.exitWithParent
@@ -434,6 +459,7 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     for (const leftover of control.sweepLeftovers())
       log(`removed leftover ${leftover}`);
     control.publishToken();
+    forgetOtherVersion(runDir, options.instance, version);
     // Holding the lock, any generation still on record was orphaned by a
     // supervisor that died; reaping refuses to start if one survives.
     const { kept } = await reapStaleGenerations(registryPath, { log });

@@ -412,6 +412,15 @@ export interface BootProgressMessage {
 /** The longest a single step that can't count may ask for. */
 export const BOOT_STEP_LIMIT_MAX_MS = 30 * 60_000;
 
+/**
+ * From the supervisor to the process that started it and holds its channel
+ * (`--exit-with-parent`): the first start here moved on.
+ */
+export interface StartProgressMessage {
+  readonly type: 'start.progress';
+  readonly limitMs?: number;
+}
+
 export interface DrainProgressMessage {
   type: 'drain.progress';
   voiceSessions: number;

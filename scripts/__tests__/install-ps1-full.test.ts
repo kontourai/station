@@ -9,8 +9,10 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   symlinkSync,
   unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:net';
@@ -198,6 +200,8 @@ function state(f: Fixture) {
 }
 
 const real = (path: string) => realpathSync(path);
+
+const UPDATE_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
 describe('install.ps1 installer core: full install (#2675 W2)', () => {
   it.each([
@@ -922,27 +926,96 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     );
   });
 
-  it.each([
-    ['pending', 'a supervised Station update is unfinished'],
-    ['needs-operator', 'a supervised Station update could not be rolled back'],
-  ])('refuses while the launcher records a %s update', (status, message) => {
+  it.each(['pending', 'needs-operator'])(
+    'switches nothing under a %s update, and names a command that can settle it',
+    (status) => {
+      const f = serviceInstalled();
+      writeFileSync(
+        join(f.installRoot, 'runtime', 'service-state.json'),
+        JSON.stringify({
+          protocol: 1,
+          activeVersion: '0.7.0-nightly.12',
+          update: { id: UPDATE_ID, status },
+        }),
+      );
+      mkdirSync(join(f.installRoot, 'runtime', 'update-backups', UPDATE_ID), {
+        recursive: true,
+      });
+      const result = install(
+        f,
+        buildWindowsArchive(f.dir, '0.7.0-nightly.13'),
+        { STATION_TEST_SERVICE_UNIT: unit(true) },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('did not finish');
+      // The installed version may be too old to offer the choice.
+      expect(result.stderr).toMatch(
+        /0\.7\.0-nightly\.13.bin.station\.cmd" service recover --base=/,
+      );
+      expect(result.stderr).not.toMatch(/service (stop|start) /);
+      expect(currentVersion(f)).toBe('0.7.0-nightly.12');
+      expect(versionDirs(f)).toEqual(['0.7.0-nightly.12', '0.7.0-nightly.13']);
+      expect(takeCliRuns(f)).toEqual([]);
+    },
+  );
+
+  it('leaves an update alone that a launcher is still finishing, but not one whose process id was reused', () => {
     const f = serviceInstalled();
+    const runtime = join(f.installRoot, 'runtime');
     writeFileSync(
-      join(f.installRoot, 'runtime', 'service-state.json'),
+      join(runtime, 'service-state.json'),
       JSON.stringify({
         protocol: 1,
-        activeVersion: '0.7.0-nightly.12',
-        update: { status },
+        update: { id: UPDATE_ID, status: 'pending' },
       }),
     );
-    const result = install(f, buildWindowsArchive(f.dir, '0.7.0-nightly.13'), {
-      STATION_TEST_SERVICE_UNIT: unit(true),
-    });
+    const lock = join(runtime, 'service-state.lock');
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    const next = buildWindowsArchive(f.dir, '0.7.0-nightly.13');
+    const run = () =>
+      install(f, next, { STATION_TEST_SERVICE_UNIT: unit(true) });
+    const result = run();
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain(message);
+    expect(result.stderr).toContain('is still finishing its last update');
     expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
-    expect(takeCliRuns(f)).toEqual([]);
+    // Taken long before the process that has this id now was started.
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(run().stderr).toContain('left no earlier data to put back');
+    const backup = join(runtime, 'update-backups', UPDATE_ID);
+    mkdirSync(backup, { recursive: true });
+    expect(run().stderr).toContain('service recover --base=');
+    // The record is gone, but not the earlier copy.
+    rmSync(join(runtime, 'service-state.json'));
+    expect(run().stderr).toContain('service recover --base=');
+    // A choice that was cut off right before its last step.
+    rmSync(backup, { recursive: true });
+    writeFileSync(
+      join(runtime, 'service-state.json'),
+      JSON.stringify({
+        protocol: 0,
+        update: { id: UPDATE_ID, status: 'pending' },
+      }),
+    );
+    expect(run().stderr).toContain('service recover --base=');
   });
+
+  it.each(['{"protocol":1,"act', '{}', '[]', '{"protocol":1,"update":{}}'])(
+    'offers the damaged update record %s for settling only when an earlier copy is there',
+    (state) => {
+      const f = serviceInstalled();
+      const runtime = join(f.installRoot, 'runtime');
+      writeFileSync(join(runtime, 'service-state.json'), state);
+      const next = buildWindowsArchive(f.dir, '0.7.0-nightly.13');
+      const run = () =>
+        install(f, next, { STATION_TEST_SERVICE_UNIT: unit(true) }).stderr;
+      expect(run()).toContain('launcher state is unreadable');
+      mkdirSync(join(runtime, 'update-backups', UPDATE_ID), {
+        recursive: true,
+      });
+      expect(run()).toContain('service recover --base=');
+      expect(currentVersion(f)).toBe('0.7.0-nightly.12');
+    },
+  );
 
   it('migrates a pre-W3 service in the order the refusal names: uninstall, install with no start, then the new version installs the service', () => {
     const f = serviceInstalled();
@@ -1034,6 +1107,39 @@ describe('install.ps1 installer core: uninstall (#2675 W2)', () => {
       expect(existsSync(f.home)).toBe(false);
     },
   );
+
+  it('keeps the copies of a failed update unless they are named', () => {
+    const f = installed();
+    const kept = join(f.home, 'service', 'kept-data', 'id', 'earlier');
+    mkdirSync(kept, { recursive: true });
+    const refused = core(f, {}, ['uninstall', '-PurgeData']);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('add -IncludeKeptData');
+    expect(existsSync(kept)).toBe(true);
+    expect(existsSync(join(f.installRoot, 'current'))).toBe(true);
+    const removed = core(f, {}, [
+      'uninstall',
+      '-PurgeData',
+      '-IncludeKeptData',
+    ]);
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(existsSync(f.home)).toBe(false);
+  });
+
+  it('keeps a backup that stayed with the install unless it is named', () => {
+    const f = installed();
+    const kept = join(f.installRoot, 'runtime', 'kept-update-backups', 'id');
+    mkdirSync(kept, { recursive: true });
+    const refused = core(f, {}, ['uninstall']);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('add -IncludeKeptData');
+    expect(existsSync(kept)).toBe(true);
+    expect(existsSync(join(f.installRoot, 'current'))).toBe(true);
+    const removed = core(f, {}, ['uninstall', '-IncludeKeptData']);
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(existsSync(f.installRoot)).toBe(false);
+    expect(existsSync(f.home)).toBe(true);
+  });
 
   it('refuses a launcher it does not own, and removes nothing', () => {
     const f = installed();

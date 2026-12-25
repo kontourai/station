@@ -272,6 +272,16 @@ function optionalRequestId(value: unknown): string | null | undefined {
   return isNonEmptyString(value) ? value : undefined;
 }
 
+function parseKeptHomeData(
+  value: unknown,
+): Pick<CoreUpdateStatus, 'keptHomeData'> {
+  if (!value || typeof value !== 'object') return {};
+  const { path, bytes } = value as Record<string, unknown>;
+  return isNonEmptyString(path) && Number.isSafeInteger(bytes)
+    ? { keptHomeData: { path, bytes: bytes as number } }
+    : {};
+}
+
 /**
  * Parse a launcher-run archive's update progress (#2675). Every state is
  * checked for the fields it carries; anything else — a malformed record or a
@@ -521,6 +531,7 @@ export function parseSystemUpdateStatus(value: unknown): CoreUpdateStatus {
         ? undefined
         : parseServiceUpdateProgress(value.serviceUpdate),
     ...(value.stagedUpdates === true ? { stagedUpdates: true as const } : {}),
+    ...parseKeptHomeData(value.keptHomeData),
     remoteUnreachable: value.remoteUnreachable as boolean | undefined,
     message: typeof value.message === 'string' ? value.message : undefined,
     error: typeof value.error === 'string' ? value.error : undefined,
