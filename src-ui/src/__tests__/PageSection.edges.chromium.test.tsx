@@ -205,7 +205,8 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         expect(measured.below).toBeCloseTo(measured.above, 0);
         expect(measured.arrow.width).toBeGreaterThan(0);
         expect(measured.arrow.left).toBeGreaterThan(measured.content.right - 1);
-        expect(measured.arrow.right).toBeCloseTo(measured.row.right, 0);
+        // The drawing keeps 4 px inside its box, and ends where the row ends.
+        expect(measured.arrow.right - 4).toBeCloseTo(measured.row.right, 0);
       } finally {
         await page.close();
       }

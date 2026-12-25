@@ -513,6 +513,13 @@
     align-items: center;
     flex-flow: row wrap;
   }
+  /* One that holds more than words (bars, a list) gives them the whole width. */
+  .page-row--linked:not(.page-row--control-inline)
+    > .page-row__content:has(
+      > :not(.page-row__heading, .page-row__description)
+    ) {
+    min-width: 100%;
+  }
   .page-row__aside:has(> .page-row__chevron) {
     width: auto;
     margin-inline-start: auto;
