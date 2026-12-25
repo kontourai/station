@@ -166,3 +166,7 @@
 .app__main > .chat-dock.is-collapsed:has(.panel-header, .panel-header-pending) {
   background-color: var(--k-panel) !important;
 }
+
+.panel-header-pending {
+  background: var(--k-panel);
+}
