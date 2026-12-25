@@ -918,7 +918,6 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       });
     const operator = LOCAL_OPERATOR_PRINCIPAL_ID;
 
-
     // B sees only the Agent the audience admits, and can change nothing.
     const seen = await asAccount(h.base, `${root}/stewardship`);
     expect(seen.status).toBe(200);

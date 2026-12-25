@@ -220,7 +220,6 @@ async function fixture(
                   sessionGrantLabel: 'Allow for this session',
                 }),
                 canRespond: true,
-                allowedDecisions: approvalDecisions(),
                 answerability: { answerable: true },
               },
         },
