@@ -1063,6 +1063,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
+  // Walks src-server for a place that stores something of a Project and that
+  // Delete doesn't know; a new store has no import edge to this suite.
+  'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',

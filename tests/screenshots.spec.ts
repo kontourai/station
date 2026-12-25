@@ -5153,9 +5153,9 @@ function projectOverviewScreens(): Screen[] {
                   .getByRole('menuitem', { name: 'Delete…', exact: true })
                   .click();
                 const confirmation = page.getByRole('alertdialog', {
-                  name: 'Delete Project',
+                  name: /^Delete “/,
                 });
-                for (const title of ['Removes', 'Stops', 'Keeps']) {
+                for (const title of ['Gone for good', 'Stays', 'Stops']) {
                   await expect(
                     confirmation.getByText(title, { exact: true }),
                   ).toBeVisible();

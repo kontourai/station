@@ -1,45 +1,20 @@
-import type { ProjectDeletionPreview } from '@kontourai/station-contracts/project-lifecycle';
+import {
+  describeProjectDeletion,
+  PROJECT_STILL_CLEARING,
+  type ProjectDeletionLine,
+  projectDeletionHasContent,
+  projectDeletionRefusal,
+} from '@kontourai/station-contracts/project-deletion';
 import {
   useDeleteProjectMutation,
   useProjectDeletionPreviewQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
-import { Button } from '../../components/Button';
+import { useEffect, useId, useState } from 'react';
+import { Checkbox } from '../../components/Checkbox';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { toastStore } from '../../contexts/ToastContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './ProjectLifecycleSection.css';
-
-function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-/** Delete's confirmation: what goes, what stops, what stays. */
-export function deletionPreviewLines(preview: ProjectDeletionPreview): {
-  removes: string[];
-  stops: string[];
-  keeps: string[];
-} {
-  return {
-    removes: [
-      'Project settings',
-      ...(preview.removes.layouts > 0 ? ['saved views'] : []),
-      plural(preview.removes.knowledgeDocuments, 'knowledge document'),
-      ...(preview.removes.libraryFiles
-        ? [plural(preview.removes.libraryFiles, 'Library file')]
-        : []),
-      plural(preview.removes.schedules, 'schedule'),
-    ],
-    stops:
-      preview.stops.runningSessions > 0
-        ? [plural(preview.stops.runningSessions, 'running chat')]
-        : [],
-    keeps: [
-      plural(preview.keeps.tasks, 'Task'),
-      plural(preview.keeps.sessions, 'chat'),
-      'the repository checkout, pushed branches and pull requests',
-    ],
-  };
-}
 
 /** A Station without the route answers 404 (`StationHttpError.status`). */
 function isNotFound(error: unknown): boolean {
@@ -50,48 +25,109 @@ function isNotFound(error: unknown): boolean {
   );
 }
 
+const LONGEST_PAUSE_MS = 15_000;
+
+/** The counts, read again with growing pauses until every one of them is known. */
+function useDeletionCounts(slug: string, enabled: boolean) {
+  const preview = useProjectDeletionPreviewQuery(slug, { enabled });
+  const { refetch } = preview;
+  const facts = preview.data && describeProjectDeletion(preview.data);
+  const incomplete =
+    enabled &&
+    !isNotFound(preview.error) &&
+    (preview.isError ||
+      Boolean(
+        facts &&
+          [...facts.gone, ...facts.stays, ...facts.stops].some(
+            ({ count }) => count === null,
+          ),
+      ));
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!incomplete) {
+      setTries(0);
+      return;
+    }
+    const timer = setTimeout(
+      () => void refetch().finally(() => setTries((count) => count + 1)),
+      Math.min(1000 * 2 ** tries, LONGEST_PAUSE_MS),
+    );
+    return () => clearTimeout(timer);
+  }, [incomplete, tries, refetch]);
+  return preview;
+}
+
+function DeletionList({
+  title,
+  lines,
+}: {
+  title: string;
+  lines: readonly ProjectDeletionLine[];
+}) {
+  const id = useId();
+  if (lines.length === 0) return null;
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="project-deletion__title">
+        {title}
+      </h3>
+      <ul className="project-deletion__lines">
+        {lines.map(({ count, label, note }) => (
+          <li key={label} className="project-deletion__line">
+            <span className="project-deletion__count">{count ?? ''}</span>{' '}
+            <span>
+              {count === null
+                ? `${label.charAt(0).toUpperCase()}${label.slice(1)}`
+                : label}
+              {(note || count === null) && (
+                <span className="project-deletion__note">
+                  {count === null ? 'Station couldn’t count these yet' : note}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ProjectDeletionSummary({
   preview,
 }: {
   preview: ReturnType<typeof useProjectDeletionPreviewQuery>;
 }) {
-  const lines = preview.data ? deletionPreviewLines(preview.data) : undefined;
+  const facts = preview.data && describeProjectDeletion(preview.data);
   const previewMissing = isNotFound(preview.error);
-  return lines ? (
-    <dl className="project-lifecycle__counts">
-      <dt>Removes</dt>
-      <dd>{lines.removes.join(', ')}</dd>
-      {lines.stops.length > 0 && (
-        <>
-          <dt>Stops</dt>
-          <dd>{lines.stops.join(', ')}</dd>
-        </>
-      )}
-      <dt>Keeps</dt>
-      <dd>{lines.keeps.join(', ')}</dd>
-    </dl>
+  const refusal = projectDeletionRefusal(preview.data ?? {});
+  if (refusal)
+    return (
+      <p className="station-dialog__message" role="status">
+        {refusal}
+      </p>
+    );
+  return facts ? (
+    <div className="project-deletion">
+      <DeletionList title="Gone for good" lines={facts.gone} />
+      <div className="project-deletion__side">
+        <DeletionList title="Stays" lines={facts.stays} />
+        <DeletionList title="Stops" lines={facts.stops} />
+      </div>
+    </div>
   ) : preview.isError && !previewMissing ? (
     <p className="editor-error">
-      Counts unavailable.{' '}
-      <Button variant="ghost" onClick={() => void preview.refetch()}>
-        Retry
-      </Button>
+      Station couldn’t count what this removes. It’s trying again.
     </p>
   ) : previewMissing ? (
     <p className="station-dialog__message">
-      Removes Project settings and saved views. Tasks, chats, the checkout,
-      pushed branches and pull requests stay.
+      This Station can’t list what goes for good. Tasks, chats, the checkout and
+      pull requests stay.
     </p>
   ) : (
     <p className="project-lifecycle__status" role="status">
       Counting what this removes…
     </p>
   );
-}
-
-export function ProjectDeletionPreviewDetails({ slug }: { slug: string }) {
-  const preview = useProjectDeletionPreviewQuery(slug);
-  return <ProjectDeletionSummary preview={preview} />;
 }
 
 export function ProjectDeleteConfirm({
@@ -111,11 +147,22 @@ export function ProjectDeleteConfirm({
 }) {
   const deleteMutation = useDeleteProjectMutation();
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const preview = useProjectDeletionPreviewQuery(slug, { enabled: open });
+  const preview = useDeletionCounts(slug, open);
+  // The tick is for these counts. If they change, it has to be set again.
+  const shown = preview.data ? JSON.stringify(preview.data) : 'uncounted';
+  const [accepted, setAccepted] = useState<string | null>(null);
+  const counting = !preview.data && !preview.isError;
+  const refusal = projectDeletionRefusal(preview.data ?? {});
+  const needsTick =
+    !counting &&
+    !refusal &&
+    (!preview.data ||
+      projectDeletionHasContent(describeProjectDeletion(preview.data)));
   async function deleteProject() {
     setDeleteError(null);
     try {
-      await deleteMutation.mutateAsync(slug);
+      const deleted = await deleteMutation.mutateAsync(slug);
+      if (deleted?.cleaned === false) toastStore.show(PROJECT_STILL_CLEARING);
       onDeleted();
     } catch (failure) {
       setDeleteError(userFacingErrorMessage(failure));
@@ -126,17 +173,36 @@ export function ProjectDeleteConfirm({
     <ConfirmModal
       isOpen={open}
       returnFocusTarget={returnFocusTarget}
-      title="Delete Project"
+      title={refusal ? `“${name}” can’t be deleted now` : `Delete “${name}”?`}
+      size="lg"
       overlayClassName="responsive-sheet"
-      message={`Delete "${name}"? This cannot be undone.`}
-      details={<ProjectDeletionSummary preview={preview} />}
-      confirmLabel="Delete"
+      message={refusal ? '' : 'This can’t be undone.'}
+      details={
+        <>
+          <ProjectDeletionSummary preview={preview} />
+          {needsTick && (
+            <div className="project-lifecycle__accept">
+              <Checkbox
+                checked={accepted === shown}
+                disabled={deleteMutation.isPending}
+                onChange={(checked) => setAccepted(checked ? shown : null)}
+              >
+                Delete all of this for good
+              </Checkbox>
+            </div>
+          )}
+        </>
+      }
+      confirmLabel="Delete Project"
+      confirmDisabled={counting || (needsTick && accepted !== shown)}
       variant="danger"
       pending={deleteMutation.isPending}
       error={deleteError}
-      onConfirm={() => void deleteProject()}
+      cancelLabel={refusal ? 'Close' : 'Cancel'}
+      onConfirm={refusal ? undefined : () => void deleteProject()}
       onCancel={() => {
         setDeleteError(null);
+        setAccepted(null);
         onClose();
       }}
     />

@@ -2549,7 +2549,7 @@ station projects list [--api-base=<url>]
 station projects get <slug> [--api-base=<url>]
 station projects create (--data=<json>|--file=<path>) [--station=<name>|--api-base=<url>]
 station projects update <slug> --data=<json> [--api-base=<url>]
-station projects delete <slug> [--api-base=<url>]
+station projects delete <slug> [--yes] [--api-base=<url>]
 station projects layouts available [--api-base=<url>]
 station projects layouts list <project> [--api-base=<url>]
 station projects layouts get <project> <layout> [--api-base=<url>]
@@ -2558,6 +2558,11 @@ station projects layouts update <project> <layout> --data=<json> [--api-base=<ur
 station projects layouts delete <project> <layout> [--api-base=<url>]
 station projects layouts from-plugin <project> <plugin> [--api-base=<url>]
 ```
+
+`station projects delete` lists what is gone for good, what stays and what
+stops, as the app does, and asks before it deletes. `--yes` deletes without
+the question. Without a terminal and without `--yes`, it refuses and changes
+nothing.
 
 Example:
 
