@@ -507,15 +507,19 @@ export const SCHEDULED_TURN_TERMINAL_METHODS: readonly string[] = [
 /** How many of a turn's terminal-method events `turnTerminal` reads. */
 export const SCHEDULED_TURN_TERMINAL_READ_LIMIT = 50;
 
+/** What reading a turn's ending needs of the event store. */
+export type ScheduledTurnStore = Pick<
+  import('../orchestration/event-store.js').EventStore,
+  'listTurnEventsByMethods' | 'listEventsByMethodsAfterSequence'
+>;
+
 /**
  * Scan the turn in bounded pages until a terminal or the current end. A lost
- * ending decides only at the end, since a later terminal supersedes it.
+ * ending decides only at the end, since a later terminal supersedes it. A turn
+ * without any ending is over once its engine has exited.
  */
 export function readStoredScheduledTurnTerminal(
-  store: Pick<
-    import('../orchestration/event-store.js').EventStore,
-    'listTurnEventsByMethods'
-  >,
+  store: ScheduledTurnStore,
   sessionId: string,
   turnId: string,
 ): ScheduledTurnTerminal | undefined {
@@ -534,9 +538,54 @@ export function readStoredScheduledTurnTerminal(
     if (terminal && terminal.kind !== 'unknown') return terminal;
     lost ||= terminal !== undefined;
     if (rows.length < SCHEDULED_TURN_TERMINAL_READ_LIMIT)
-      return lost ? { kind: 'unknown' } : undefined;
+      return lost
+        ? { kind: 'unknown' }
+        : endedWithItsEngine(store, sessionId, turnId);
     cursor = rows[rows.length - 1]!.sequence;
   }
+}
+
+/**
+ * An engine that breaks can report its error and its exit for the Session
+ * alone, without naming the turn it was in. Nothing will end that turn any
+ * more: without this, its run would read "Running" until its deadline.
+ */
+function endedWithItsEngine(
+  store: ScheduledTurnStore,
+  sessionId: string,
+  turnId: string,
+): ScheduledTurnTerminal | undefined {
+  const [started] = store.listTurnEventsByMethods(
+    sessionId,
+    turnId,
+    ['turn.started'],
+    1,
+    undefined,
+    0,
+    'latest',
+  );
+  if (!started) return undefined;
+  let error: string | undefined;
+  for (const { payload } of store.listEventsByMethodsAfterSequence(
+    sessionId,
+    ['runtime.error', 'session.exited'],
+    started.sequence,
+  )) {
+    if (payload.method === 'runtime.error' && !payload.turnId)
+      error = payload.message;
+    if (payload.method === 'session.exited')
+      return {
+        kind: 'failed',
+        reason: error
+          ? engineErrorReason(error)
+          : 'The engine ended before the run was finished.',
+      };
+  }
+  return undefined;
+}
+
+function engineErrorReason(message: string | undefined): string {
+  return `The engine reported an error: ${message ?? 'unknown error'}`;
 }
 
 type TurnTerminalEvent = {
@@ -580,7 +629,7 @@ export function readScheduledTurnTerminal(
     )
       return {
         kind: 'failed',
-        reason: `The engine reported an error: ${event.message ?? 'unknown error'}`,
+        reason: engineErrorReason(event.message),
         ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
           ? { failureCode: event.code }
           : {}),

@@ -25,6 +25,7 @@ export interface TaskReviewLeadPorts {
     | 'readSessionByThread'
     | 'sessionAgentPresentation'
     | 'listRecentConfiguredEventsByThread'
+    | 'listEventsByMethodsAfterSequence'
     | 'listTurnEventsByMethods'
     | 'conversationSessions'
     | 'turnStartedByClientTurn'

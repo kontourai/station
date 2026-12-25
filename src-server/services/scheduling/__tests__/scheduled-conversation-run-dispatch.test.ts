@@ -832,6 +832,60 @@ test('a turn whose ending could not be stored settles as unknown until a real te
   }
 });
 
+test('a run ends with its engine, also when neither the error nor the exit names the turn', async () => {
+  const root = makeTempDir('scheduled-turn-engine-exit-');
+  const store = new EventStore(join(root, 'events.sqlite'));
+  try {
+    const base = {
+      provider: 'claude',
+      threadId: 'review-chat',
+      sessionId: 'review-chat',
+      createdAt: '2026-12-25T06:19:17.000Z',
+    } as const;
+    const terminal = () =>
+      readStoredScheduledTurnTerminal(store, 'review-chat', 'review-turn');
+    // The engine of an earlier turn ended too, and says nothing about this one.
+    store.appendEvent({
+      ...base,
+      eventId: 'earlier-exit',
+      method: 'session.exited',
+      exitCode: 0,
+    } as never);
+    store.appendEvent({
+      ...base,
+      eventId: 'started',
+      turnId: 'review-turn',
+      method: 'turn.started',
+    } as never);
+    expect(terminal()).toBeUndefined();
+    store.appendEvent({
+      ...base,
+      eventId: 'broke',
+      method: 'runtime.error',
+      severity: 'error',
+      message: 'The engine broke.',
+    } as never);
+    // It may still recover; only its exit decides.
+    expect(terminal()).toBeUndefined();
+    store.appendEvent({
+      ...base,
+      eventId: 'exited',
+      method: 'session.exited',
+      exitCode: 0,
+    } as never);
+    expect(terminal()).toEqual({
+      kind: 'failed',
+      reason: 'The engine reported an error: The engine broke.',
+    });
+    await expect(runStoredTurn(store)).resolves.toMatchObject({
+      kind: 'failed',
+      error: 'The engine reported an error: The engine broke.',
+    });
+  } finally {
+    store.close();
+  }
+});
+
 test('REVIEW: a completed turn after 50 deferred retry errors still settles', async () => {
   const root = makeTempDir('review-terminal-prefix-');
   const store = new EventStore(join(root, 'events.sqlite'));
