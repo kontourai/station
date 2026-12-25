@@ -395,7 +395,7 @@ export const PROJECT_SETUP_OBSTACLES = {
   git_missing:
     'Its folder holds a repository, and Git isn’t installed on the computer Station runs on. Install Git, then try again.',
   repository_unreadable:
-    'Station couldn’t read the repository in its folder. Check that Git works there, then try again.',
+    'Station couldn’t read the repository in its folder. Check that Git works there.',
 } as const;
 export type ProjectSetupObstacle = keyof typeof PROJECT_SETUP_OBSTACLES;
 

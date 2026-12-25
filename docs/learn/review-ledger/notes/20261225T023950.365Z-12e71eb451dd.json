@@ -1,0 +1,9 @@
+{
+  "revision": "114e9bc9c0931a82714262bc1513d89fb6127113",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The form names the two causes the guide describes: Git doesn't answer, and several remotes without origin.","inputs":["docs/guides/connections.md","src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Project Sources are described without the changed sentences.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx"]}
+  ]
+}
