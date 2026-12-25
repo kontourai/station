@@ -392,7 +392,7 @@ always offered:
     - Copies that Station keeps after a failed update hold all of its older
       data, so they can still contain the Project. The question says so while
       there are some. Station never deletes them by itself: **Updates** shows
-      where they are, and [the command line](../reference/cli.md) can delete
+      where they are, and [the command line](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#settle-a-failed-update) can delete
       them. A copy that had to stay with the install, in
       `runtime/kept-update-backups/`, is not mentioned in the question.
     - An agent still says which Project it came from. If it was suspended, it
