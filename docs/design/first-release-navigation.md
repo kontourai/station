@@ -21,7 +21,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 ## Agreed structure
 
-- New chat, Home and Automations sit above Projects. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
+- New chat, Home, Chats and Automations sit above Projects. Chats opens the Chats page. With the Chat workspace preview off there is no such page, so it opens the dock: at its chat list on a phone or in a bottom dock, or at its More menu in a side dock, which has no list. The sidebar lists no chats, and Chats counts the ones that need the person. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
 - Customize is a real page with its own URL. A grouped left list uses the groups the code already declares, renamed for people: Your agents (Agents, Skills), What they run on (Engines, Providers), What they can reach (Tools, Knowledge). Each item shows counts and dots.
 - The Customize landing shows one card per item with what is there and what needs attention, and the fix inline. A banner such as "3 things need you" names each problem.
 - The Customize dot rolls up only recorded readiness failures. Agents and Skills have no attention signal today, so they never raise it.
@@ -49,7 +49,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 On a phone: The menu button opens the drawer. The composer wraps so the engine picker and Start get their own row.
 
-1. **Home and Automations sit between New chat and Projects.** A sidebar listing every destination was considered and rejected as too noisy. _(layout; slice 1.5)_
+1. **Home, Chats and Automations sit between New chat and Projects.** A sidebar listing every destination was considered and rejected as too noisy. _(layout; slice 1.5)_
 2. **An APPS section replaces Boards: one row per installed app, each with its own icon, then Discover.** Apps are the word people see. An installed app's row is a Layout you own, so today's Boards are listed here too. The app names shown are placeholders. _(layout, copy; slice 1.5)_
 3. **Customize is labelled and pinned above Settings, with a dot when anything inside needs attention.** Today Customize is an unlabelled footer icon, and nothing inside it can raise attention. _(layout, new screen state; slice 1.5)_
 4. **New chat is the first row, above Home.** It makes the same request as the chat dock's own New chat, and opens Chat when no dock is showing. Its hint is the dock's New chat shortcut as bound; the render's "⌘N" waits for the palette and shortcut work, because ⌘N opens New project today. The original sidebar had no New chat. _(layout; slice 1.5)_
@@ -91,7 +91,7 @@ Customize item; the landing links to it until the Station page replaces it.
 
 ### `navigation-10` Collapsed sidebar
 
-1. **The rail keeps New chat, Home, Automations, project initials, app icons, Discover, and Customize with its dot.** Today the rail keeps only Home, a plus and a grid icon. _(layout; slice 1.5)_
+1. **The rail keeps New chat, Home, Chats, Automations, project initials, app icons, Discover, and Customize with its dot.** Today the rail keeps only Home, a plus and a grid icon. _(layout; slice 1.5)_
 
 What the rail keeps beyond the render: the New Project `+` above the project initials, because the rail has no other way to make a project; Settings, Updates and the account below Customize, because the footer keeps them; and each app's own glyph without a tile, because an app's icon is whatever it stored. A rule parts the place rows from the projects and the projects from the apps. A person's pinned Customize items keep their icons under Automations, each with its own dot and its name as the tooltip. The rail offers no menu for them, so they are unpinned from the item's page header or its Customize card. Amended while building: the rail list predates pins, and the rail draws no row menus.
 
@@ -127,7 +127,7 @@ app icons. Copy link is also available with ⌘C (Ctrl+C) when no text is select
 
 | Feature | Call | Reason |
 | --- | --- | --- |
-| Sidebar navigation | Simplify | New chat, Home, Automations, Projects, Apps, Customize and Settings. Listing every destination was considered and rejected. |
+| Sidebar navigation | Simplify | New chat, Home, Chats, Automations, Projects, Apps, Customize and Settings. Listing every destination was considered and rejected. |
 | Customize dialog | Simplify | Becomes a page with its own URL, a grouped left list and an attention dot. |
 | Registry as its own page | Remove | Installable things are Apps, found through Discover. |
 | "Apps" section label | Simplify | Now means installed apps, one row each, with Discover below. |

@@ -222,7 +222,8 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
-The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+**Chats** sits in the sidebar between Home and Automations. With the preview off
+it opens the dock at its chat list. The `/chats` route gives the shared
 conversation pane the full height below the app toolbar. Opening a conversation
 from the list selects `/chats/<id>` and creates a browser history entry. Starting
 the first chat from the empty route, closing the selected chat, and resolving its
@@ -2601,7 +2602,8 @@ the main window can also open.
 ## Project frame
 
 Overview, Tasks, app views, Files and Settings share one project frame.
-The sidebar expands the open project to its views, then channels and chats.
+The sidebar expands the open project to its views, then its channels. Chats
+are listed on the Chats page and in the dock.
 The project bar uses the View label. The layout route and stored Layout
 record retain their existing names. Tasks is built in and saves a record
 only when customized. Item-specific Review links and the Flow console open

@@ -86,8 +86,10 @@ names the item a view belongs to, from the same management ownership, so the pag
 list and the sidebar's Customize button cannot disagree about it. Composition and
 filtering do not invoke labels or badges; Customize projection resolves its optional
 label/route overrides. A flag-gated surface stays registered while
-`getAdvertised` hides it. The Chats registry entry advertises `/chats` in the
-sidebar when the Chat workspace preview is on.
+`getAdvertised` hides it. The Chats registry entry always has a sidebar row.
+`App.tsx` serves its page, `/chats`, only with the Chat workspace preview on; with
+it off, `ProjectSidebar` opens the dock instead and
+asks a phone's dock for its list (`app-shell/chat-placement.ts`).
 [`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
 [`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
 opening Chats. Retired Project Coding links carry their selected conversation
