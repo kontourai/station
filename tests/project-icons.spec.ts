@@ -272,7 +272,7 @@ test.describe('project icons', () => {
     const browserHealth = await monitorBrowserHealth(page);
     await page.goto('/');
     const sidebarIcon = page.locator(
-      `[title="Open ${projectName} workspace"] .sidebar__project-icon img`,
+      `[title="Open ${projectName}"] .sidebar__project-icon img`,
     );
     await expect(sidebarIcon).toHaveAttribute('src', expectedIcon, {
       timeout: 20_000,

@@ -122,6 +122,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { UpdatesPanel } from './src-ui/src/components/updates/UpdatesPanel';
+import { useDesktopUpdateState } from './src-ui/src/components/desktop-update/useDesktopUpdateState';
 import { WhatsNewDialog } from './src-ui/src/components/updates/WhatsNewDialog';
 import { ServerOlderLaunchCheck } from './src-ui/src/components/ServerOlderLaunchCheck';
 import { ToastProvider, toastStore } from './src-ui/src/contexts/ToastContext';
@@ -129,6 +130,7 @@ import { NotificationContainer } from './src-ui/src/components/notifications/Not
 
 function Harness() {
   const [open, setOpen] = useState(false);
+  const desktopRead = useDesktopUpdateState(false);
   if (window.__scene.startsWith('notice-')) return <ToastProvider>
     <button onClick={() => toastStore.upsert({ dedupeKey: 'connection-layout', message: window.__scene === 'notice-lost' ? "Studio didn't answer in time. Reconnecting…" : 'Server connection restored.', tone: window.__scene === 'notice-lost' ? 'warning' : 'success' })}>Show connection notice</button>
     <NotificationContainer />
@@ -137,7 +139,7 @@ function Harness() {
   return <>
     <ServerOlderLaunchCheck clientVersion="0.1.11-nightly.2465" />
     <button type="button" onClick={() => setOpen(true)}>Review updates</button>
-    {open && <UpdatesPanel open onClose={() => setOpen(false)} onNavigate={() => {}}
+    {open && <UpdatesPanel open desktopRead={desktopRead} onClose={() => setOpen(false)} onNavigate={() => {}}
       returnFocusTarget={null} target="server" requestSequence={1} />}
   </>;
 }

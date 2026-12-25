@@ -104,6 +104,7 @@ async function seedDefaultAgentRoutes(
       agentSlug: 'station',
       projectSlug: 'default',
       title: conversation.title,
+      canRename: conversation.canRename,
       createdAt: conversation.createdAt,
       updatedAt: conversation.updatedAt,
       messageCount: state.messagesByConversation[conversation.id]?.length ?? 0,
