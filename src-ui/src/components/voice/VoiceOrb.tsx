@@ -10,7 +10,7 @@
  */
 
 import type { STTState } from '@kontourai/station-sdk';
-import { type RefObject, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { Dialog } from '../Dialog';
 import { CloseGlyph, MicGlyph, TalkGlyph } from '../icons/Glyph';
@@ -62,20 +62,9 @@ function GuidedOrb(props: VoiceOrbProps) {
       {entry.setupOpen && (
         <LazyBoundary
           load={loadDictationSetup}
-          pending={null}
+          pending={<SetupWindow onClose={entry.closeSetup} />}
           unavailable={(_retry, gone) => (
-            <ResponsiveDialogSurface
-              layer="dialog"
-              ariaLabel="Set up dictation"
-              onClose={entry.closeSetup}
-            >
-              <ResponsiveDialogHeader
-                closeLabel="Close dictation setup"
-                title="Set up dictation"
-                onClose={entry.closeSetup}
-              />
-              <AttachedNotice notice={pressedPartNotice(gone)} />
-            </ResponsiveDialogSurface>
+            <SetupWindow onClose={entry.closeSetup} gone={gone} />
           )}
           componentProps={{
             supported: props.supported && !props.disabled,
@@ -85,6 +74,41 @@ function GuidedOrb(props: VoiceOrbProps) {
         />
       )}
     </>
+  );
+}
+
+/** Time for setup that is nearly here to open without a window before it. */
+const NEARLY_HERE_MS = 400;
+
+/** Setup's own window from the press on, while its contents are on the way. */
+function SetupWindow({
+  onClose,
+  gone,
+}: {
+  onClose: () => void;
+  /** Set once the contents are missing: whether only a reload brings them. */
+  gone?: boolean;
+}) {
+  const loading = gone === undefined;
+  const [shown, setShown] = useState(!loading);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShown(true), NEARLY_HERE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!shown) return null;
+  return (
+    <Dialog
+      title="Set up dictation"
+      closeLabel="Close dictation setup"
+      size="sm"
+      onClose={onClose}
+    >
+      <AttachedNotice
+        notice={
+          loading ? { tone: 'info', text: 'Loading…' } : pressedPartNotice(gone)
+        }
+      />
+    </Dialog>
   );
 }
 
