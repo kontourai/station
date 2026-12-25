@@ -1,0 +1,7 @@
+{
+  "revision": "4d14e5b2d7c2bdb3faba84de444da9a510ce07aa",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"A busy Station no longer raises a toast; the indicator already says so. Compared the sentence with ConnectionBannerSource, connectionIndicator and the test that covers unreachable, timeout and busy.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/ConnectionBannerSource.test.tsx"]}
+  ]
+}

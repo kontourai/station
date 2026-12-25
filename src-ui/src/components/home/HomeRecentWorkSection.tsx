@@ -1,10 +1,14 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useEffect, useRef, useState } from 'react';
+import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useProjectNames } from '../../hooks/useProjectNames';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
   olderDraftsLabel,
@@ -70,7 +74,8 @@ const SNOOZED_HEADING_ID = 'home-snoozed-shelf-heading';
 
 /** The remote work read failed; local work stays on screen. */
 export interface HomeRemoteReadError {
-  description?: string;
+  /** This sign-in may not read it: nobody is signed in, or it lacks the access. */
+  refused?: 'signed-out' | 'scope';
   retry?: () => void;
   /**
    * What the failure is, for hiding it until it changes: the retained
@@ -270,6 +275,24 @@ function RemoteAuthenticationRequiredNote({
   );
 }
 
+/** Decided here, not in Home's model, which every start loads. */
+function RefusedRemoteWork({
+  refused,
+}: {
+  refused: NonNullable<HomeRemoteReadError['refused']>;
+}) {
+  const { apiBase } = useApiBase();
+  const { isMobile } = usePlatformProfile();
+  if (refused === 'signed-out')
+    return 'Sign in to this Station to see remote work.';
+  // Advice the reader can follow: a browser on the Station's own computer. A
+  // phone, or a browser reaching it over the network, is on another one.
+  return !isMobile &&
+    isLoopbackOrigin(new URL(apiBase, window.location.href).origin)
+    ? `Run “station open” on ${currentDeviceNoun().stationComputer} to see work on your other Stations.`
+    : "This sign-in can't show work on other computers.";
+}
+
 function RemoteReadFailure({
   error,
   succeeded,
@@ -293,7 +316,9 @@ function RemoteReadFailure({
     <ErrorState
       variant="compact"
       title="Remote work unavailable"
-      description={error.description}
+      description={
+        error.refused && <RefusedRemoteWork refused={error.refused} />
+      }
       action={
         (error.retry || onHide) && (
           <>

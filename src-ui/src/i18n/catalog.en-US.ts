@@ -3,9 +3,8 @@ export const enUSCatalog = {
   'route.loading': 'Loading view',
   'route.pending.title': 'This view is taking longer to load.',
   'route.pending.connectionTitle': 'Check your Station connection.',
-  'route.chunk.title': 'Couldn’t download this view.',
-  'route.chunk.description':
-    '{product} may have been updated since this tab opened. Reload to get the current version.',
+  'route.chunk.title': "Couldn't load this page.",
+  'route.chunk.description': '{product} may be restarting.',
   'route.chunk.action': 'Reload Station',
   'route.chunk.offlineTitle': 'This view isn’t saved on this device.',
   'route.chunk.offlineDescription':

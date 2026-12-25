@@ -43,7 +43,7 @@
   text-decoration: underline;
   text-underline-offset: var(--k-space-1);
 }
-/* Where the chat runs, on one line under the box: the Station, the checkout
+/* Where the chat runs, on the box's last line: the Station, the checkout
    or worktree, then the folder. Each choice is the compact picker
    (`.choice-trigger` and its caret) without a box of its own, and the folder
    is plain words: one size, one ink and one centre line, and every line the
@@ -76,23 +76,6 @@
   flex: 1 1 calc(var(--k-space-6) * 3);
   /* A picker's inset (its padding and its line), so the words line up with
      a picker's on the line above. */
-  padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
-}
-/* The model's name, where Agent & model does not show all of it. It is
-   there to be read, so it keeps its words and takes a line when it must. */
-.start-composer__location > .start-composer__model {
-  flex: 0 1 auto;
-}
-/* The name and the folder's "i" after it take a line together, so the "i"
-   never stands on one alone; the name ends in an ellipsis before the pair
-   outgrows a line. */
-.start-composer__location > .start-composer__model-help {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: 0;
-}
-.start-composer__model-help > .start-composer__model {
   padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
 }
 /* The workspace choice is the picker's words and caret under a select that
@@ -183,11 +166,57 @@
    field's focus ring, with the reply capsule's); this is its layout and its
    fill, a card on the page. */
 .start-composer__box {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
   padding: var(--k-space-3);
   background: var(--k-panel);
+}
+/* The box's last line reaches its frame: where the chat runs, or the strip
+   that takes its place. The frame is drawn once, by the box. */
+.start-composer__edge.attached-notice--line {
+  margin: 0 calc(-1 * var(--k-space-3)) calc(-1 * var(--k-space-3));
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+/* The row's words start on the message's own text edge: the frame's padding
+   and the field's, less a picker's inset. */
+.start-composer__edge .start-composer__location {
+  padding-inline: calc(
+    2 *
+    var(--k-space-3) -
+    var(--k-space-2) -
+    var(--k-border-thin)
+  );
+}
+.start-composer__edge > .attached-notice__strip[data-tone] {
+  /* From the message's text edge to Start's, so the action has one place. */
+  padding-inline: calc(2 * var(--k-space-3)) var(--k-space-3);
+}
+.start-composer__edge > .attached-notice__strip .button {
+  margin-inline-start: auto;
+}
+.start-composer__edge.attached-notice--line
+  > .attached-notice__strip[data-tone] {
+  border-inline: 0;
+  border-block-end: 0;
+  /* The frame's corner, less its line. */
+  --edge-radius: calc(var(--composer-frame-radius) - var(--k-border-thin));
+  border-radius: 0 0 var(--edge-radius) var(--edge-radius);
+}
+/* On a phone the name needs the room more than the gaps do. Every icon keeps
+   its 44px target. */
+.start-composer[data-coarse-pointer] .start-composer__bar {
+  margin-inline: calc(-1 * var(--k-space-1));
+}
+.start-composer[data-coarse-pointer] .start-composer__run {
+  margin-inline-start: calc(-1 * var(--k-space-2));
+}
+.start-composer[data-coarse-pointer]:not(.start-composer--first-run)
+  .composer-choices
+  > .choice-trigger.composer-run-control {
+  gap: var(--k-space-1);
+  padding-inline-start: 0;
 }
 .start-composer__box .start-composer__input {
   border: 0;
@@ -354,17 +383,6 @@
    its padding), where the location line's words start. */
 .start-composer > :is(.start-composer__alert, .start-composer__note) {
   padding-inline: calc(var(--k-space-3) + var(--k-border-thin));
-}
-/* Holds what happened to the message, over what follows the box: it takes no
-   room of its own, so nothing moves when it comes or goes. */
-.start-composer__notice {
-  position: relative;
-  z-index: 2;
-  height: 0;
-  margin-block-start: calc(-1 * var(--k-space-3));
-}
-.start-composer__notice > .attached-notice {
-  inset-block-start: var(--k-space-1);
 }
 .start-composer__context {
   display: flex;
@@ -553,13 +571,6 @@
 }
 .start-menu__list .new-chat-modal__model-trigger {
   max-width: min(40vw, 200px);
-}
-/* When the two chips do not fit, the Agent chip (the longer text) gives up
-   the width: the project chip keeps its whole name up to half the row, so a
-   short name ("No project") is never cut while a long one still is. */
-.start-composer__chip--project {
-  flex-shrink: 0;
-  max-width: 50%;
 }
 /* A draft that came back while the field held other text. */
 .start-composer__held {

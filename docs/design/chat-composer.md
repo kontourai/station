@@ -290,8 +290,8 @@ Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
-control beside Start inside the message box, and a Station/location line below
-it. Attach, voice and More lead that control's row, which is one row at every
+control beside Start inside the message box, and a Station/location line as the
+box's last. Attach, voice and More lead that control's row, which is one row at every
 width from 320px: the tools, then Agent & model, then Start at the trailing
 edge with its whole label. Agent & model takes the room the others leave and
 gives it up in order instead of wrapping. The model shows its short name
@@ -312,10 +312,12 @@ control measures the room it is left (a container query on its own slot, not
 the viewport), so a narrow dock behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
-title, so wherever the control does not show the whole name the location line
-says **Uses** and the model's name, with the whole label as its title. With
-no workspace choice after it, the folder's help button (No project's **i**)
-moves to a new line together with that name, never onto a line of its own.
+title; opening the control shows the whole label. On a touch screen the row's
+gaps shrink to give the name their room, and every icon keeps its 44px target.
+With no workspace choice, the location line is the Station and the folder's
+help button (No project's **i**), always on one line. A box with nothing to say
+there, as on a project, has no such line; a notice then lies over its bottom
+edge.
 Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
@@ -543,6 +545,16 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
+- **Start on Home or a Project during an outage**: nothing starts. The text
+  stays in the field, and the box's last line says so in place of where the
+  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
+  Your message is kept.** without a network. **Try again** asks for the Station
+  once more and starts the message if it answers; a second failure says how
+  often it was tried. A Station that returns by itself only changes the line to
+  **Connected again. You can press Start.** Typing puts it away. Nothing else
+  on the page moves
+  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+  sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits
@@ -903,8 +915,8 @@ Preview off stops non-host operations and streams while keeping local content an
 drafts readable. See [Station connections](station-connection.md) for the full contract.
 
 Home and New Chat share the heading with its inline Project picker, optional
-No project action, compact Agent/Model row, and Station/location line below the
-message (the first-run Home puts the Project picker in the message box's bar and
+No project action, compact Agent/Model row, and Station/location line at the
+bottom of the message box (the first-run Home puts the Project picker in the message box's bar and
 drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
 captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before

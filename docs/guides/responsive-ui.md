@@ -312,8 +312,12 @@ app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
 When an open bottom dock covers the toolbar on a short touch screen,
 measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
 If the [notification stack](../design/notification-delivery.md) fails to
-load, give Retry its own row above visible page and Project headers.
-Headers behind a maximized dock stay mounted and need no extra space.
+load with Station in reach, its message stands where a notice would and can be
+closed. It never takes a row of its own, because that moves the page.
+A background part (that message, the sidebar, Home's remote work) says nothing
+while Station cannot be reached: ask
+[`useOwnFailure`](../../src-ui/src/hooks/useOwnFailure.ts). The connection state
+and the page own an outage.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;
@@ -701,9 +705,12 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and a chevron in every state; its
+On a phone the Station chip shows its dot and a chevron, and in words only
+**Offline** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
-wraps away whole before the chip yields space, and the home logo stays.
+wraps away whole before the chip yields space, and the home logo stays. Up to
+480px wide, a state said in words takes the place of the logo and of the page's
+name; the words then shorten before any button leaves the screen.
 Holding the Station chip reveals the full name. The Inbox badge shows `9+`
 above nine, and the button's accessible name states the exact count.
 

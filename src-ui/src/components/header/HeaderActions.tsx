@@ -180,7 +180,7 @@ function HeaderLoadFailure({
   });
   return (
     <div ref={panel} tabIndex={-1} className="app-toolbar__load-failure">
-      <LazyBoundaryError {...failure} />
+      <LazyBoundaryError {...failure} onClose={onClose} />
     </div>
   );
 }
@@ -305,7 +305,7 @@ export function HeaderActions({
   // archive#4512 — the same locally-tracked pending-request fact
   // `ConnectionBannerSource` already reads for the banner layer, so a pending
   // access request against a REACHABLE host reads as "Awaiting approval"
-  // here too instead of the generic "Can't connect" a device with no
+  // here too instead of the generic "Offline" a device with no
   // credential yet otherwise produces (every probe 401s until it is
   // approved). The hook decides its own tick from whether a
   // pending record exists, not from `connStatus`.
@@ -414,8 +414,8 @@ export function HeaderActions({
       idle: 'No Station',
       connected: 'Connected',
       connecting: 'Reconnecting…',
-      error: "Can't connect",
-      busy: 'Station is busy',
+      error: 'Offline',
+      busy: 'Busy',
     }[
       // The other states always have an action label.
       connState as Exclude<
@@ -437,10 +437,14 @@ export function HeaderActions({
       : 'Station';
   // The chip is the Station menu's button: dot, the Station's name, then a
   // state word only when the Station is not connected, then a chevron. A
-  // phone shows the dot and chevron alone, so the accessible name carries the
+  // phone shows the word only for `connSaid`, so the accessible name carries the
   // name and the state (WCAG 2.5.3: it contains every word the chip shows).
   // With no Station there is no name to show, so the label names the state.
   const compactConn = connState === 'connected';
+  // What a phone says in words too. A short stall is over before the third
+  // failed try, so its word does not come and go.
+  const connSaid =
+    connState === 'error' || (connState === 'busy' && connFailureStreak >= 3);
   const connChipLabel = isIdle ? connStateLabel : connDisplayLabel;
   const connAccessibleName = [
     connChipLabel,
@@ -527,6 +531,8 @@ export function HeaderActions({
             {' '}
             <span
               className={`app-toolbar__conn-state${
+                connSaid ? ' app-toolbar__conn-state--said' : ''
+              }${
                 connState === 'needs-credential' || connState === 'needs-repair'
                   ? ' app-toolbar__conn-state--alert'
                   : connState === 'error'
