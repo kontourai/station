@@ -8,6 +8,7 @@ import {
   useActiveStationName,
   useCachedStationStatus,
 } from '../../hooks/useActiveStationName';
+import { computerName } from '../../utils/computerName';
 import { LearningReviewPanel } from '../learning-review/LearningReviewPanel';
 import { ProjectOperatorSetup } from './ProjectOperatorSetup';
 import { ProjectRepositoryAttachment } from './ProjectRepositoryAttachment';
@@ -135,7 +136,9 @@ export function ProjectSourcesSection({
 
 function useSourcesStationName(suppliedStationName?: string) {
   const station = useActiveStationName();
-  const reportedHost = useCachedStationStatus()?.devicePresentation?.hostName;
+  const reportedHost = computerName(
+    useCachedStationStatus()?.devicePresentation,
+  );
   const host = suppliedStationName ?? reportedHost;
   return (
     [station, host && host !== station ? host : undefined]

@@ -23,6 +23,7 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
+import { computerName } from '../../utils/computerName';
 import { notificationSessionTitle } from '../../utils/notifications';
 import { sessionProjectLabel, sessionTitle } from '../../utils/sessionDisplay';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -249,7 +250,7 @@ export function useInboxContext() {
     () => sessionsByThreadId(current ? (sessionsQuery.data ?? []) : []),
     [current, sessionsQuery.data],
   );
-  const localStationName = device?.hostName;
+  const localStationName = computerName(device);
   const forAttention = useCallback(
     (item: AttentionItem): InboxContextPart[] => {
       const threadId = attentionThreadId(item);
