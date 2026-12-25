@@ -106,7 +106,7 @@ test.each([
     fireEvent.change(address, { target: { value: path } });
     fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      "That address only works on Kontour Station. Use one others can reach too, such as https://github.com/owner/repository.git.",
+      'That address only works on Kontour Station. Use one others can reach too, such as https://github.com/owner/repository.git.',
     );
     expect(address.getAttribute('aria-invalid')).toBe('true');
     const sent = fetchMock.mock.calls as unknown as Array<
