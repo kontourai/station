@@ -1,0 +1,122 @@
+/**
+ * Windows launchers, as npm and vendors write them, against the reader that
+ * finds the program behind them. Node.js cannot start a `.cmd` itself.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  cliInvocation,
+  windowsLauncherTarget,
+} from '../windows-cli-invocation.js';
+
+const temp = trackTempDirs();
+const LAUNCHER = 'C:\\npm\\engine.cmd';
+
+// npm's cmd-shim: the head, then one of its two last lines.
+const HEAD =
+  '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n';
+const forScript = (entry: string, program = 'node') =>
+  `${HEAD}\r\nIF EXIST "%dp0%\\${program}.exe" (\r\n  SET "_prog=%dp0%\\${program}.exe"\r\n) ELSE (\r\n  SET "_prog=${program}"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${entry}" %*\r\n`;
+const forProgram = (entry: string) => `${HEAD}"%dp0%\\${entry}"   %*\r\n`;
+const CURSOR =
+  '@echo off\r\nsetlocal enabledelayedexpansion\r\nset "CURSOR_INVOKED_AS=%~nx0"\r\n\r\nREM Get the directory of this script\r\nset "SCRIPT_DIR=%~dp0"\r\nREM Remove trailing backslash\r\nif "%SCRIPT_DIR:~-1%"=="\\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"\r\n\r\n%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\\cursor-agent.ps1" %*\r\n';
+
+describe('the program behind a Windows launcher', () => {
+  test.each([
+    [
+      'a script with an extension',
+      'node_modules\\@google\\gemini-cli\\bundle\\gemini.js',
+    ],
+    ['an ES module', 'node_modules\\@augmentcode\\auggie\\auggie-v2.mjs'],
+    ['a script without an extension', 'node_modules\\cline\\bin\\cline'],
+    [
+      'a scoped script without an extension',
+      'node_modules\\@kilocode\\cli\\bin\\kilo',
+    ],
+  ])('npm: %s runs under Node.js', (_name, entry) => {
+    expect(windowsLauncherTarget(LAUNCHER, forScript(entry))).toEqual({
+      command: process.execPath,
+      args: [`C:\\npm\\${entry}`],
+      entry: `C:\\npm\\${entry}`,
+    });
+  });
+
+  test('npm: a package that ships a program is started directly', () => {
+    const entry = 'node_modules\\opencode-ai\\bin\\opencode.exe';
+    expect(windowsLauncherTarget(LAUNCHER, forProgram(entry))).toEqual({
+      command: `C:\\npm\\${entry}`,
+      args: [],
+      entry: `C:\\npm\\${entry}`,
+    });
+  });
+
+  test('a vendor launcher that hands over to the script beside it', () => {
+    const target = windowsLauncherTarget(
+      'C:\\cursor-agent\\cursor-agent.cmd',
+      CURSOR,
+    );
+    expect(target?.command).toMatch(
+      /\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/,
+    );
+    expect(target?.args).toEqual([
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      'C:\\cursor-agent\\cursor-agent.ps1',
+    ]);
+  });
+
+  test.each([
+    ['another interpreter', forScript('node_modules\\tool\\bin\\tool', 'bash')],
+    ['a path out of its folder', forScript('node_modules\\..\\..\\other.js')],
+    [
+      'a program out of its folder',
+      forProgram('node_modules\\..\\..\\other.exe'),
+    ],
+    ['a variable in the path', forScript('node_modules\\%USERNAME%\\x.js')],
+    [
+      'a script folder it does not set itself',
+      CURSOR.replace('set "SCRIPT_DIR=%~dp0"', 'REM'),
+    ],
+    ['an unknown text', '@echo off\r\nstart something %*\r\n'],
+  ])('refuses %s', (_name, text) => {
+    expect(windowsLauncherTarget(LAUNCHER, text)).toBeNull();
+  });
+
+  test('a native program and its arguments pass through unchanged', () => {
+    expect(cliInvocation('/tools/engine', ['acp', 'a b'])).toEqual({
+      command: '/tools/engine',
+      args: ['acp', 'a b'],
+    });
+  });
+
+  test.runIf(process.platform === 'win32')(
+    'the launcher’s script really starts, with its arguments kept apart',
+    () => {
+      const dir = temp('windows-launcher-');
+      mkdirSync(join(dir, 'node_modules', 'engine', 'bin'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(dir, 'node_modules', 'engine', 'bin', 'engine'),
+        'process.stdout.write(JSON.stringify(process.argv.slice(2)));\n',
+      );
+      const launcher = join(dir, 'engine.cmd');
+      writeFileSync(launcher, forScript('node_modules\\engine\\bin\\engine'));
+      const args = ['acp', 'a b', '&whoami'];
+      const start = cliInvocation(launcher, args);
+      expect(
+        JSON.parse(
+          execFileSync(start.command, start.args, {
+            encoding: 'utf8',
+            windowsHide: true,
+          }),
+        ),
+      ).toEqual(args);
+    },
+  );
+});
