@@ -87,7 +87,7 @@ describe('i18n foundation', () => {
         <MessageProbe />
       </LocaleProvider>,
     );
-    expect(screen.getByText(/Station may have been updated/)).toBeTruthy();
+    expect(screen.getByText(/Station may be restarting/)).toBeTruthy();
 
     declareMessageContract((message: LocaleContextValue['message']) => {
       message('route.chunk.description', { product: 'Station' });

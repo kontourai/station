@@ -8,7 +8,7 @@
  *   hold; a stopped chat continues only when someone messages it.
  * - **Archived**: everything Paused does, and the Project leaves the
  *   sidebar. Unarchive returns it, active.
- * - **Delete** (`ProjectDeletionPreview`): what the confirmation counts.
+ * - **Delete**: see `project-deletion.ts`.
  *
  * Absent `ProjectConfig.lifecycle` means active. The state is server-written
  * by the lifecycle route only; the ordinary Project update refuses it.
@@ -92,27 +92,4 @@ export function projectHeldRefusalMessage(
   return state === 'paused'
     ? 'This Project is paused. Resume it to continue.'
     : 'This Project is archived. Unarchive it to continue.';
-}
-
-/**
- * `GET /api/projects/:slug/deletion-preview`: what Delete removes and what it
- * keeps, counted from the same records the delete acts on.
- */
-export interface ProjectDeletionPreview {
-  readonly removes: {
-    /** Layouts stored with the Project. */
-    readonly layouts: number;
-    /** Knowledge documents stored with the Project. */
-    readonly knowledgeDocuments: number;
-    readonly libraryFiles?: number;
-    /** Scheduled jobs that belong to the Project. */
-    readonly schedules: number;
-  };
-  /** Running turns in the Project's chats that Delete stops. */
-  readonly stops: { readonly runningSessions: number };
-  /** Kept: still readable after the Project is gone. */
-  readonly keeps: {
-    readonly tasks: number;
-    readonly sessions: number;
-  };
 }

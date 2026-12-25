@@ -240,11 +240,12 @@ which case that occurrence is recorded missed. A schedule's Project is set
 when it is created and cannot change. Turning the preview off holds every
 Project schedule the same way.
 
-Station removes the Project before cleaning up its schedules. If deletion
-stops because the Project changed, the schedules stay intact. If cleanup
-fails after deletion, any remaining schedules cannot run, even after
-restart. The Station operator can open **Automations**, find the schedule
-under **All automations** and choose **⋯ → Delete**.
+Station removes the Project before cleaning up its schedules and their
+history. If deletion stops because the Project changed, the schedules stay
+intact. If cleanup fails after deletion, any remaining schedules cannot run,
+even after restart, and Station tries the cleanup again when it starts. If one
+still remains, the Station operator can open **Automations**, find it under
+**All automations** and choose **⋯ → Delete**.
 
 ## What a chat shows
 

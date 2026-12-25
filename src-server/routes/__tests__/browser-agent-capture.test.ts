@@ -378,6 +378,7 @@ async function harness(
   };
   const taskWalkthroughs = options.recording
     ? new TaskWalkthroughStore({
+        homeDir: home,
         files: () => projectFiles,
         forbiddenRoots: () =>
           options.storageInRepository ? [home] : [workspace],
@@ -901,13 +902,7 @@ test('a person Task clip follows Walkthroughs alone through preparation, publica
   const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
   await previews.setEnabled('walkthroughs', true);
   const h = await harness({ recording: true, walkthroughsPreview });
-  const clips = join(
-    h.home,
-    'projects',
-    PROJECT_SLUG,
-    'walkthroughs',
-    '.task-clips',
-  );
+  const clips = join(h.home, 'task-recordings');
   const pending = () =>
     existsSync(clips)
       ? readdirSync(clips, { recursive: true }).filter((name) =>
@@ -1140,9 +1135,7 @@ test('recording requires a bound Task caller and rejects dirty or over-limit req
     code: 'workspace-changed',
   });
   expect(h.streams()).toBe(0);
-  expect(
-    existsSync(join(h.home, 'projects', PROJECT_SLUG, 'walkthroughs')),
-  ).toBe(false);
+  expect(existsSync(join(h.home, 'task-recordings'))).toBe(false);
 });
 
 test('recording and Task reads are refused while the Walkthrough preview is disabled', async () => {
@@ -1185,13 +1178,7 @@ test.skipIf(process.platform === 'win32')(
           turnedOff = previews.setEnabled('walkthroughs', false);
       },
     });
-    const clips = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const clips = join(h.home, 'task-recordings');
     const staged = () =>
       existsSync(clips)
         ? readdirSync(clips, { recursive: true }).filter((name) =>
@@ -1281,13 +1268,7 @@ test.skipIf(process.platform === 'win32')(
       }),
     ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
     expect(existsSync(marker)).toBe(false);
-    const clips = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const clips = join(h.home, 'task-recordings');
     expect(
       readdirSync(clips, { recursive: true }).filter((name) =>
         String(name).includes('.pending-'),
@@ -1352,13 +1333,7 @@ test.skipIf(!mediaReady)(
     expect(
       manifest.events.filter((event) => event.kind === 'frame').length,
     ).toBeGreaterThanOrEqual(2);
-    const root = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const root = join(h.home, 'task-recordings');
     const scopes = readdirSync(root).filter((name) =>
       /^[a-f0-9]{64}$/.test(name),
     );
@@ -1668,13 +1643,7 @@ test.skipIf(!mediaReady)(
       code: 'recording-too-large',
       message: 'Encoded recording exceeds the byte limit.',
     });
-    const root = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const root = join(h.home, 'task-recordings');
     expect(readdirSync(root)).toEqual([]);
     expect(await (await h.person('task-a/review/walkthroughs')).json()).toEqual(
       { success: true, data: { items: [] } },
@@ -1747,13 +1716,7 @@ test.skipIf(!mediaReady)(
       ok: false,
       code: 'workspace-changed',
     });
-    const root = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const root = join(h.home, 'task-recordings');
     expect(readdirSync(root)).toEqual([]);
   },
 );
@@ -1772,9 +1735,7 @@ test('recording refuses storage inside a registered Project workspace before str
     message: 'Task Walkthrough storage is inside a Project workspace.',
   });
   expect(h.streams()).toBe(0);
-  expect(
-    existsSync(join(h.home, 'projects', PROJECT_SLUG, 'walkthroughs')),
-  ).toBe(false);
+  expect(existsSync(join(h.home, 'task-recordings'))).toBe(false);
 });
 
 test('bound Claude caller captures a slug-scoped Task from its canonical Project browser with commit and digest', async () => {
@@ -2306,7 +2267,7 @@ function probeProcesses(home: string) {
 }
 
 function probeRoot(home: string) {
-  return join(home, 'projects', PROJECT_SLUG, 'walkthroughs', '.task-clips');
+  return join(home, 'task-recordings');
 }
 
 async function probeRequest(

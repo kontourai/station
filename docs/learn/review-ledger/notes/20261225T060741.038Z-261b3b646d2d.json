@@ -1,0 +1,7 @@
+{
+  "revision": "cdb7212c3cffec9ac34c8e4163551df773095bd4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test file was added to the resource manifest, and pages that can be asked for again share one piece of code in LazyBoundary. The checks and rules on this page are unchanged.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs","src-ui/src/components/LazyBoundary.tsx"]}
+  ]
+}
