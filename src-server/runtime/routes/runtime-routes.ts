@@ -8225,21 +8225,11 @@ export function configureRuntimeRoutes(
     // A provider start is never retried from this rail. Only the idempotent
     // room-publication receipt is replayed after a prior process died between
     // Task association and history append.
-    const roomTaskIds = context.taskGraphService
-      .listTasks()
-      .map((task) => task.id);
     projectTaskRoomLifecycleReady = recoverCompletedTaskDispatches({
       eventStore: context.orchestrationEventStore,
       taskGraph: context.taskGraphService,
       room: roomRuntime,
-    })
-      .then(() =>
-        Promise.all([
-          roomRuntime.reconcileAgentLifecycles(roomTaskIds),
-          roomRuntime.reconcileRevisionPublications(roomTaskIds),
-        ]),
-      )
-      .then(() => undefined);
+    }).then(() => undefined);
     // Resolve each Request-only room consumer through the same principal owner.
     context.app.use('/api/live-activity', primeRoomRequestPrincipal);
     context.app.use('/api/home-authority/rooms/*', primeRoomRequestPrincipal);
@@ -17943,10 +17933,34 @@ export function configureRuntimeRoutes(
       join(context.configLoader.getProjectHomeDir(), 'kits'),
       join(context.configLoader.getProjectHomeDir(), 'plugins'),
     ]),
-    // A ready runtime must not race a first browser discovery against the
-    // exact-once room/history/outbox startup replay.
     projectTaskRoomLifecycleReady,
   ]).then(() => undefined);
+  // The chats of all Tasks catch up afterwards. A Station with many Tasks was
+  // ended by its supervisor when readiness waited for them.
+  void kitLifecycleReady
+    .then(async () => {
+      const began = performance.now();
+      const tasks = context.taskGraphService.listTasks();
+      const running = tasks.filter((task) => task.status === 'in_progress');
+      const others = tasks.filter((task) => task.status !== 'in_progress');
+      await roomConversation.catchUp(
+        [...running, ...others].map((task) => task.id),
+        (taskId, error) =>
+          context.logger.warn(
+            'A Task chat could not catch up after the start',
+            { taskId, error: errorMessage(error) },
+          ),
+      );
+      context.logger.info('Task chats caught up after the start', {
+        tasks: tasks.length,
+        durationMs: Math.round(performance.now() - began),
+      });
+    })
+    .catch((error: unknown) =>
+      context.logger.warn('Task chats could not catch up after the start', {
+        error: errorMessage(error),
+      }),
+    );
   // #3158: results a restart left undelivered. Never part of readiness: a
   // delivery that cannot run now is retried, not allowed to block startup.
   if (delegationResults)
