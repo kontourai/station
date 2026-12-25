@@ -1,0 +1,9 @@
+{
+  "revision": "3f828df2ae9b0cf7ccc4a6b2aa71708adbfb8205",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The module still owns the device tools; only the wording of two tool descriptions changed.","inputs":["docs/architecture/module-map.md","src-server/tools/station-control-device-tools.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The guide states the same rule as the new description: a device stays with its chat until it is closed or a few minutes unused, and shows what was left open.","inputs":["docs/guides/mobile-device-workspace.md","src-server/tools/station-control-device-tools.ts"]}
+  ]
+}
