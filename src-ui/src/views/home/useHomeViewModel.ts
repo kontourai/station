@@ -110,13 +110,16 @@ interface HomeWorkData {
    */
   workFacts?: WorkFactsById;
   workLoading: boolean;
-  /** Reads still out, for a page that keeps its rows' room until then. */
+  /**
+   * Reads without an answer, still out or failed: how many there are is not
+   * known, so the page keeps the rows' room it had last time.
+   */
   projectsPending: boolean;
   /** They could not be read, which is not that there are none. */
   projectsFailed: boolean;
   retryProjects: () => void;
   sessionsPending: boolean;
-  /** The inventory, which knows the chats the person has opened, is out. */
+  /** The inventory, which knows the chats the person has opened, as well. */
   unreadPending: boolean;
   /** Chats can answer first; Tasks may still add to what needs the person. */
   tasksPending: boolean;
@@ -332,14 +335,12 @@ function useHomeWorkData(): HomeWorkData {
     workItems,
     workFacts,
     workLoading,
-    projectsPending: !projectsQuery.data && !projectsQuery.isError,
+    projectsPending: !projectsQuery.data,
     projectsFailed: !projectsQuery.data && projectsQuery.isError,
     retryProjects: () => void projectsQuery.refetch(),
-    sessionsPending: !sessions.data && !sessions.isError,
-    unreadPending:
-      (!sessions.data && !sessions.isError) ||
-      (!inventory.data && !inventory.isError),
-    tasksPending: (!tasks.data && !tasks.isError) || taskStatus.pending,
+    sessionsPending: !sessions.data,
+    unreadPending: !sessions.data || !inventory.data,
+    tasksPending: !tasks.data || taskStatus.pending,
     workDegraded: workQueryState === 'degraded',
     workError,
     workHeld,

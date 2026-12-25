@@ -1,10 +1,12 @@
 import {
+  useConversationInventoryQuery,
   useOrchestrationSessionsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { needRows } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
+import { useRetainedReadFailure } from '../../../components/state/useRetainedReadFailure';
 import { listRead } from '../../../lib/list-read';
 import { canContinue } from '../can-continue';
 import { finishedChats } from '../finished-chats';
@@ -57,6 +59,14 @@ export function HomeBoard({
   // The reads Home already holds, by the same keys: no request of their own.
   const tasks = listRead(useTasksQuery());
   const sessions = listRead(useOrchestrationSessionsQuery());
+  const inventory = listRead(useConversationInventoryQuery());
+  // Only a read with nothing to show: then its rows are not known. One that is
+  // refused has no rows for this person, so nothing waits for it.
+  const sessionsFailure = useRetainedReadFailure(sessions);
+  const inventoryFailure = useRetainedReadFailure(inventory);
+  const tasksFailure = useRetainedReadFailure(tasks);
+  const chatsMissing =
+    sessionsFailure?.retryable === true || inventoryFailure?.retryable === true;
   const taskRows = useMemo(
     () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
     [tasks.data, sessions.data, projects],
@@ -64,43 +74,63 @@ export function HomeBoard({
   const finished = finishedChats(lanes, workFacts);
   const rows = homeProjects({
     projects,
-    known: !model.projectsPending && !model.projectsFailed,
+    known: !model.projectsPending,
     lanes,
     tasks: taskRows,
     canContinue: (item) => canContinue(item, workFacts?.get(item.id)),
   });
-  const answered = needsAnswered && !model.tasksPending;
+  const { sessionsPending, projectsPending, tasksPending, unreadPending } =
+    model;
+  const answered =
+    needsAnswered &&
+    (!sessionsPending || sessionsFailure?.retryable === false) &&
+    (!tasksPending || tasksFailure?.retryable === false);
+  const unchecked =
+    incomplete || chatsMissing || tasksFailure?.retryable === true;
   const lines = needRows({ needs, lanes, workFacts });
   const waiting = lines.length;
   const working = lanes.running.length;
   const loose = rows.length - projects.length;
   const done = finished.length;
-  const { unreadPending } = model;
+  // Each is kept from an answer only: a read that failed says nothing about
+  // how many there are, and the next start needs the room of the last answer.
+  const sizesKnown = answered && !unchecked;
   useEffect(() => {
-    if (answered)
-      writeCardSizes(apiBase, {
-        needs: waiting,
-        working,
-        projects: projects.length,
-        loose,
-      });
-  }, [apiBase, answered, waiting, working, projects.length, loose]);
+    if (sizesKnown) writeCardSizes(apiBase, { needs: waiting });
+  }, [apiBase, sizesKnown, waiting]);
+  useEffect(() => {
+    if (!sessionsPending) writeCardSizes(apiBase, { working });
+  }, [apiBase, sessionsPending, working]);
+  useEffect(() => {
+    if (!projectsPending)
+      writeCardSizes(apiBase, { projects: projects.length });
+  }, [apiBase, projectsPending, projects.length]);
+  useEffect(() => {
+    if (!sessionsPending && !projectsPending)
+      writeCardSizes(apiBase, { loose });
+  }, [apiBase, sessionsPending, projectsPending, loose]);
   useEffect(() => {
     if (!unreadPending) writeCardSizes(apiBase, { finished: done });
   }, [apiBase, unreadPending, done]);
   const [full, setFull] = useState('');
   // The rows the list has room for until every read has answered.
   const expected = answered ? 0 : Math.max(waiting, held.needs);
+  const expectedWorking = sessionsPending ? held.working : 0;
+  const expectedFinished = unreadPending ? held.finished : 0;
+  const expectedProjects = projectsPending ? held.projects + held.loose : 0;
   const sizes = [
     Math.max(waiting, expected),
-    lanes.running.length,
-    done,
-    rows.length,
+    Math.max(working, expectedWorking),
+    Math.max(done, expectedFinished),
+    Math.max(rows.length, expectedProjects),
     full,
   ].join('|');
   return (
     <KeepPlace within=".home-view" sizes={sizes}>
-      <div className="home-board" data-finished={done > 0 || undefined}>
+      <div
+        className="home-board"
+        data-finished={done > 0 || expectedFinished > 0 || undefined}
+      >
         <PartBoundary name="needs" title="Needs you">
           <HomeNeeds
             needs={lines}
@@ -108,21 +138,34 @@ export function HomeBoard({
             expected={expected}
             lanes={lanes}
             model={model}
-            incomplete={incomplete}
+            incomplete={unchecked}
+            missing={chatsMissing}
             answered={answered}
           />
         </PartBoundary>
         <PartBoundary name="working" title="Working now">
-          <HomeWorking lanes={lanes} model={model} />
+          <HomeWorking
+            lanes={lanes}
+            model={model}
+            expected={expectedWorking}
+            failed={sessionsFailure !== null}
+          />
         </PartBoundary>
-        {done > 0 && (
+        {(done > 0 || expectedFinished > 0) && (
           <PartBoundary name="finished" title="Finished">
-            <HomeFinished chats={finished} lanes={lanes} model={model} />
+            <HomeFinished
+              chats={finished}
+              lanes={lanes}
+              model={model}
+              expected={expectedFinished}
+              failed={sessionsFailure !== null || inventoryFailure !== null}
+            />
           </PartBoundary>
         )}
         <PartBoundary name="projects" title="Your projects">
           <HomeProjects
             rows={rows}
+            expected={expectedProjects}
             tasks={tasks}
             model={model}
             now={lanes.now}

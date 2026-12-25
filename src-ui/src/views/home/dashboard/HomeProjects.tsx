@@ -18,7 +18,7 @@ import { useProjectAccents } from '../../../hooks/useProjectAccents';
 import { relativeTime } from '../../../utils/relativeTime';
 import { HOME_LIST_ROWS } from '../home-card-sizes';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRows } from './HomeListCard';
+import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice, USAGE_READ } from './HomeStats';
 import type { HomeProject } from './home-board-model';
 import { DASHBOARD_DAYS } from './home-dashboard-model';
@@ -73,12 +73,15 @@ function useProjectTurns(slugs: readonly string[]) {
 /** Where to pick up: each Project's days, open Tasks and last work. */
 export function HomeProjects({
   rows,
+  expected,
   tasks,
   model,
   now,
   onNewProject,
 }: Pick<HomeBoardProps, 'model' | 'onNewProject'> & {
   rows: readonly HomeProject[];
+  /** Rows to keep room for until the Projects have answered. */
+  expected: number;
   tasks: ReturnType<typeof useTasksQuery>;
   now: number;
 }) {
@@ -130,7 +133,11 @@ export function HomeProjects({
           </Button>
         )}
       </HomeHeading>
-      <div className="home-board__card home-projects">
+      <div
+        className="home-board__card home-projects"
+        data-list={expected > 0 ? 'projects' : undefined}
+        style={roomFor(expected)}
+      >
         {model.projects.length > 0 && (
           <div className="home-projects__names" aria-hidden="true">
             {COLUMNS.map((name) => (
@@ -138,7 +145,8 @@ export function HomeProjects({
             ))}
           </div>
         )}
-        {model.projects.length > 0 ? null : model.projectsPending ? (
+        {model.projects.length > 0 ? null : model.projectsPending &&
+          !model.projectsFailed ? (
           <SkeletonBlock count={1} label="Loading your projects" />
         ) : (
           <div className="home-board__calm">

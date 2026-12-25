@@ -10,20 +10,27 @@ import {
 import { workPlace } from '../../../components/needs/needs-model';
 import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
+import { SkeletonBlock } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
 import { listRead } from '../../../lib/list-read';
 import { HOME_FINISHED_ROWS } from '../home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading } from './HomeListCard';
+import { HomeHeading, roomFor } from './HomeListCard';
 
 /** What finished and has not been opened yet, with what came of it. */
 export function HomeFinished({
   chats,
   lanes,
   model,
+  expected,
+  failed,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
   chats: readonly HomeLaneItem[];
+  /** Rows to keep room for until it is known what has been opened. */
+  expected: number;
+  /** That could not be read. */
+  failed: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   // Only the few words of the result come from here, so a read that fails
@@ -66,7 +73,17 @@ export function HomeFinished({
           </InlineLink>
         )}
       </HomeHeading>
-      <div className="home-board__card" data-list="finished">
+      <div
+        className="home-board__card"
+        data-list="finished"
+        style={roomFor(Math.min(expected, HOME_FINISHED_ROWS))}
+      >
+        {chats.length === 0 &&
+          (failed ? (
+            <p className="home-board__calm">Chats not loaded</p>
+          ) : (
+            <SkeletonBlock count={1} label="Checking what finished" />
+          ))}
         <ul>
           {chats.slice(0, HOME_FINISHED_ROWS).map((item) => {
             const result = resultOf(item);

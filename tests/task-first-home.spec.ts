@@ -3896,6 +3896,7 @@ test.describe('boot placeholders', () => {
         await expect(skeleton).toBeVisible();
         // What the placeholder draws first stands where the composer will.
         const skeletonStart = await box(skeleton.locator(':scope > *').first());
+        const skeletonWork = await box(skeleton.locator(':scope > *').nth(1));
         const loadingRow = desktop
           ? await box(
               nav
@@ -3916,6 +3917,9 @@ test.describe('boot placeholders', () => {
         expect(
           Math.abs(composer.height - skeletonStart.height),
         ).toBeLessThanOrEqual(8);
+        // The work under it does not jump either.
+        const work = await box(page.locator('.home-view__dash'));
+        expect(Math.abs(work.y - skeletonWork.y)).toBeLessThanOrEqual(8);
         if (!loadingRow) return;
         // A loading project row is a project row's height.
         const projectRow = nav.getByRole('button', {

@@ -24,6 +24,8 @@ const reads = vi.hoisted(() => ({
   notices: [] as unknown[],
   attention: { items: [] as unknown[] } as { items: unknown[] } | undefined,
   attentionError: null as Error | null,
+  sessions: vi.fn(),
+  inventory: vi.fn(),
 }));
 const scope = vi.hoisted(() => ({
   apiBase: 'http://station.test',
@@ -69,7 +71,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       useQuery({ queryKey: ['jobs'], queryFn: () => reads.jobs() }),
     useTasksQuery: () =>
       useQuery({ queryKey: ['tasks'], queryFn: () => reads.tasks() }),
-    useOrchestrationSessionsQuery: () => ({ data: [] }),
+    useOrchestrationSessionsQuery: () =>
+      useQuery({ queryKey: ['sessions'], queryFn: () => reads.sessions() }),
+    useConversationInventoryQuery: () =>
+      useQuery({ queryKey: ['inventory'], queryFn: () => reads.inventory() }),
     useNotificationsQuery: () => ({ data: reads.notices }),
   };
 });
@@ -242,6 +247,8 @@ beforeEach(() => {
   reads.notices = [];
   reads.jobs.mockResolvedValue([]);
   reads.tasks.mockResolvedValue([]);
+  reads.sessions.mockResolvedValue([]);
+  reads.inventory.mockResolvedValue([]);
   reads.usage.mockImplementation(async ({ provider }: { provider?: string }) =>
     rollup(provider ? (byEngine[provider] ?? []) : usageRows),
   );
@@ -693,6 +700,81 @@ describe('the page keeps its shape', () => {
     reads.usage.mockReturnValue(new Promise(() => {}));
     mount();
     expect(full('Tokens')).toBe(true);
+  });
+
+  const kept = {
+    needs: 2,
+    working: 3,
+    finished: 4,
+    projects: 5,
+    loose: 1,
+  };
+  const out = {
+    projects: [],
+    projectsPending: true,
+    sessionsPending: true,
+    unreadPending: true,
+    tasksPending: true,
+  };
+  const heldRows = () =>
+    [/^Needs you/, /^Working now/, /^Finished/, 'Your projects'].map((name) =>
+      screen
+        .getByRole('region', { name })
+        .querySelector<HTMLElement>('.home-board__card')
+        ?.style.getPropertyValue('--home-rows'),
+    );
+
+  test('every list keeps its room while nothing has answered', () => {
+    writeCardSizes(scope.apiBase, kept);
+    reads.sessions.mockReturnValue(new Promise(() => {}));
+    reads.inventory.mockReturnValue(new Promise(() => {}));
+    mount({}, { ...out, workLoading: true });
+    expect(heldRows()).toEqual(['2', '3', '3', '5']);
+    expect(screen.queryByText(/Nothing|not loaded/)).toBeNull();
+    expect(readCardSizes(scope.apiBase)).toMatchObject(kept);
+  });
+
+  test('a failed read gives no count: no "nothing", no room lost, asked again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    writeCardSizes(scope.apiBase, kept);
+    for (const read of [reads.sessions, reads.inventory, reads.tasks])
+      read.mockRejectedValue(new Error('busy'));
+    const retryWork = vi.fn();
+    mount(
+      {},
+      { ...out, projectsFailed: true, retryProjects: vi.fn(), retryWork },
+    );
+    expect(
+      await part('Working now').findByText('Chats not loaded'),
+    ).toBeTruthy();
+    expect(part('Finished').getByText('Chats not loaded')).toBeTruthy();
+    expect(part('Your projects').getByText('Projects not loaded')).toBeTruthy();
+    expect(
+      part('Needs you').getByText(/Couldn't check everything/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Nothing (needs you|is running)/)).toBeNull();
+    expect(heldRows()).toEqual(['2', '3', '3', '5']);
+    expect(readCardSizes(scope.apiBase)).toMatchObject(kept);
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(retryWork).toHaveBeenCalled();
+  });
+
+  test('chats that fail alone are not called quiet beside Tasks that answered', async () => {
+    reads.sessions.mockRejectedValue(new Error('busy'));
+    mount({}, { sessionsPending: true, unreadPending: true });
+    expect(
+      await part('Working now').findByText('Chats not loaded'),
+    ).toBeTruthy();
+    expect(part('Needs you').queryByText('Nothing needs you')).toBeNull();
+    expect(
+      part('Needs you').getByText(/Couldn't check everything/),
+    ).toBeTruthy();
+  });
+
+  test('what this person may not read holds nothing up', async () => {
+    reads.tasks.mockRejectedValue(new StationHttpError(403));
+    mount({}, { tasksPending: true });
+    expect(await screen.findByText('Nothing needs you')).toBeTruthy();
   });
 
   test('a read that fails does not forget there were figures', async () => {

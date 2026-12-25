@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Button } from '../../../components/Button';
 import { HOME_LIST_ROWS } from '../home-card-sizes';
@@ -36,6 +36,13 @@ export function HomeHeading({
     </div>
   );
 }
+
+/** The height of so many rows, until the read that fills them has answered. */
+export const roomFor = (rows: number) =>
+  ({
+    '--home-rows': Math.min(rows, HOME_LIST_ROWS),
+    '--home-more': rows > HOME_LIST_ROWS ? 1 : 0,
+  }) as CSSProperties;
 
 /** The first rows of a list and, past them, the way to the rest in place. */
 export function HomeRows<Row>({

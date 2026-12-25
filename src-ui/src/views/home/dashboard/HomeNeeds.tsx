@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { CheckGlyph } from '../../../components/icons/Glyph';
 import { NeedGroup } from '../../../components/needs/NeedGroup';
 import { NeedRow } from '../../../components/needs/NeedRow';
@@ -6,9 +5,8 @@ import type { Need } from '../../../components/needs/needs-model';
 import { useOpenNeed } from '../../../components/needs/useOpenNeed';
 import { HeldReadNote, SkeletonBlock } from '../../../components/state';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
-import { HOME_LIST_ROWS } from '../home-card-sizes';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRows } from './HomeListCard';
+import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice } from './HomeStats';
 
 /** Everything that waits for the person, one row each, whatever it is. */
@@ -18,6 +16,7 @@ export function HomeNeeds({
   expected,
   answered,
   incomplete,
+  missing,
   lanes,
   model,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
@@ -30,13 +29,18 @@ export function HomeNeeds({
   answered: boolean;
   /** Something could not be read, so more may be waiting. */
   incomplete: boolean;
+  /** The chats could not be read at all, so they are asked for again. */
+  missing: boolean;
 }) {
   const open = useOpenNeed(model.continueWork);
   const failed = model.workError || model.workDegraded;
   // A Station that is away is asked again too, so its work comes back.
   useKeepTrying(
     Boolean(
-      failed || model.workHeld?.failed || model.remoteUnavailable.length > 0,
+      failed ||
+        missing ||
+        model.workHeld?.failed ||
+        model.remoteUnavailable.length > 0,
     ),
     model.retryWork,
   );
@@ -52,7 +56,6 @@ export function HomeNeeds({
     !failed;
   const factsOf = ({ target }: Need) =>
     'work' in target ? model.workFacts?.get(target.work.id) : undefined;
-  const rows = Math.min(expected, HOME_LIST_ROWS);
   return (
     <section
       className="home-board__needs"
@@ -82,12 +85,7 @@ export function HomeNeeds({
         className="home-board__card"
         data-list="needs"
         data-waiting={needs.length > 0 || undefined}
-        style={
-          {
-            '--home-rows': rows,
-            '--home-more': expected > HOME_LIST_ROWS ? 1 : 0,
-          } as CSSProperties
-        }
+        style={roomFor(expected)}
       >
         {needs.length > 0 ? (
           <HomeRows rows={needs} all={() => `Show all ${waiting}`}>
