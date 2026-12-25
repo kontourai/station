@@ -181,7 +181,7 @@ describe('a browser spec that no workflow runs', () => {
 
   it('has a reason and an owner, unless it is one of the old ones', () => {
     // The old ones may only become fewer: lower this with the list.
-    expect(before).toHaveLength(168);
+    expect(before).toHaveLength(167);
     expect(new Set([...before, ...Object.keys(exceptions)]).size).toBe(
       before.length + Object.keys(exceptions).length,
     );

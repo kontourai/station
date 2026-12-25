@@ -51,6 +51,11 @@ jobs:
               select(length == 1) | .[0] |
               select(.sourceRevision == $sha and .trackedFilesDirty == false and
                 (.firstReplyMs | type == "number" and . > 0))' > "$out/first-reply.json"
+      - name: Check a clean first start
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: >-
+          node scripts/e2e-public-log.mjs npm run test:e2e:starter-clean-install --
+          --spec=tests/starter-clean-install.spec.ts
       - name: Qualify browser conversations
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         shell: bash
