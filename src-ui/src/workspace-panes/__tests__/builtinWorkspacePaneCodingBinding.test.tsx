@@ -40,6 +40,8 @@ const mocks = vi.hoisted(() => ({
   sessions: [] as unknown[] | undefined,
   sessionsError: null as Error | null,
   readSessions: vi.fn(),
+  lookup: undefined as { source?: string; projectSlug?: string } | undefined,
+  readLookup: vi.fn(),
   status: { data: undefined, dataUpdatedAt: 0 } as {
     data: unknown;
     dataUpdatedAt: number;
@@ -119,6 +121,12 @@ vi.mock('../../contexts/NavigationContext', () => ({
       openFilePreviewIntent: null,
       setLayout: mocks.setLayout,
     }),
+}));
+vi.mock('../../components/chat-dock/useSideChatRelation', () => ({
+  useConversationPointRead: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? mocks.lookup : undefined,
+    refetch: mocks.readLookup,
+  }),
 }));
 vi.mock('../../hooks/useDerivedSessions', () => ({
   useDerivedSessions: () => [],
@@ -228,6 +236,8 @@ afterEach(() => {
   mocks.sessions = [];
   mocks.sessionsError = null;
   mocks.readSessions.mockClear();
+  mocks.lookup = undefined;
+  mocks.readLookup.mockClear();
   mocks.status = { data: undefined, dataUpdatedAt: 0 };
   mocks.transientFor.mockReset();
   mocks.preview.mockClear();
@@ -614,6 +624,11 @@ describe('beside a chat', () => {
         expect(screen.queryByTestId(tool[0])).toBeNull();
         act(() => vi.advanceTimersByTime(5_000));
         expect(mocks.readSessions).toHaveBeenCalledOnce();
+        expect(mocks.readLookup).toHaveBeenCalledOnce();
+        // Station knows it by now, but not yet where it works.
+        mocks.lookup = { source: 'runtime', projectSlug: 'alpha' };
+        view.rerender(draw(tool));
+        expect(unknown()).toBeTruthy();
         mocks.sessions = [chat('older', '/srv/alpha'), chat('c1', COPY)];
         view.rerender(draw(tool));
         expect(acts(tool[0])).toBe(inCopy(tool[0]));
@@ -621,6 +636,29 @@ describe('beside a chat', () => {
       } finally {
         vi.useRealTimers();
       }
+    },
+  );
+
+  test.each(
+    TOOLS.flatMap((tool) =>
+      ['alpha', undefined].map((projectSlug) => ({
+        name: tool[0],
+        tool,
+        projectSlug,
+      })),
+    ),
+  )(
+    '$name beside an old conversation kept as a file works in the Project’s folder at once, and says so (its Project: $projectSlug)',
+    ({ tool, projectSlug }) => {
+      mocks.sessions = [chat('older', '/srv/alpha')];
+      mocks.activeChat = 'kept-as-a-file';
+      const view = render(draw(tool));
+      expect(screen.queryByTestId(tool[0])).toBeNull();
+      mocks.lookup = { source: 'store', ...(projectSlug && { projectSlug }) };
+      view.rerender(draw(tool));
+      expect(acts(tool[0])).toBe(inProject(tool[0]));
+      expect(screen.getByText('In the Project folder')).toBeTruthy();
+      expect(unknown()).toBeNull();
     },
   );
 

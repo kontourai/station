@@ -9674,6 +9674,9 @@ then file-memory adapters, then the authorized orchestration reader. Hosted
 mode skips the two personal storage branches. File-memory Agent
 attribution comes from the stored resource ID, with the adapter key as fallback;
 response shape can also include Project and fork-provenance fields.
+`source` is `store` for a conversation kept as a file and for a fork nobody has
+continued, and `runtime` for one with Sessions. Only the second has a folder of
+its own to work in; clients read it from the Session.
 
 `GET /api/conversations/:id/open` resolves a conversation before a client
 treats it as writable (the SDK's `resolveConversationOpen`). Its result may

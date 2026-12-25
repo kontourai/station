@@ -7,6 +7,7 @@ import {
   useEffect,
   useState,
 } from 'react';
+import { useConversationPointRead } from '../components/chat-dock/useSideChatRelation';
 import { useNavigation } from '../contexts/NavigationContext';
 import { conversationWorkplace } from './usePanelFolder';
 
@@ -24,6 +25,11 @@ export interface OpenChat {
   folder: string | null;
   /** Not known yet what this chat is: nothing may act for it. */
   pending: boolean;
+  /**
+   * An old conversation kept as a file, or a fork nobody has continued:
+   * Station knows it, and it never worked in a folder of its own.
+   */
+  kept: boolean;
   /**
    * Still not known, and worth saying: the chats could not be read, or this
    * one isn't among them. `error` is null for the second.
@@ -84,20 +90,34 @@ export function useOpenChat(): OpenChat | null {
     select,
     enabled: conversationId !== null,
   });
-  // "Not in the list" is not "has no copy": until Station has listed the chat,
+  // "Not in the list" is not "has no copy". Station can say that a chat never
+  // had a Session; any other is one it hasn't listed yet, and until then
   // nobody can say where it works.
   const listed = data?.listed === true;
+  const lookup = useConversationPointRead({
+    enabled: data?.listed === false,
+    apiBase: undefined,
+    conversationId: conversationId ?? undefined,
+  });
+  const kept = data?.listed === false && lookup.data?.source === 'store';
   const missing = usePassed(conversationId, data?.listed === false);
   const failure = useKept(error, data !== undefined);
-  const unknown = !listed && (failure !== null || missing);
+  const unknown = !listed && !kept && (failure !== null || missing);
   return conversationId
     ? {
         conversationId,
-        projectSlug: data?.projectSlug ?? null,
+        projectSlug: data?.projectSlug ?? lookup.data?.projectSlug ?? null,
         folder: data?.folder ?? null,
-        pending: !listed && !unknown,
+        pending: !listed && !kept && !unknown,
+        kept,
         unknown: unknown
-          ? { error: failure, retry: () => void refetch() }
+          ? {
+              error: failure,
+              retry: () => {
+                void refetch();
+                if (missing) void lookup.refetch();
+              },
+            }
           : null,
       }
     : null;

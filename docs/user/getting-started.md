@@ -1897,7 +1897,8 @@ the chat is folded away, and so do Commit, Push and pull requests. The line
 **In this chat's separate copy** says so. With no chat open they work in the
 Project's folder. A commit message you haven't finished stays with the folder
 you wrote it for. If the copy was deleted, the pane says that instead of
-showing another folder.
+showing another folder. Beside an old conversation that never ran in a copy they
+work in the Project's folder and say so.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a
