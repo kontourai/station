@@ -292,7 +292,12 @@ test('on a phone the status and actions meet the touch floor and the selected la
       page.getByRole('button', { name: 'Task actions' }).boundingBox(),
     ]);
     expect(statusBox?.height).toBeGreaterThanOrEqual(44);
-    expect(statusBox?.width).toBeGreaterThan(160);
+    // As wide as its words, all of them readable. The title needs the rest.
+    expect(statusBox?.width).toBeGreaterThanOrEqual(44);
+    expect(statusBox?.width).toBeLessThan(160);
+    expect(
+      await status.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
     expect(shareBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.width).toBeGreaterThanOrEqual(44);
@@ -378,8 +383,14 @@ test('a refused presence sits below the Task controls without moving them', asyn
         .waitFor();
       const boxes = () =>
         Promise.all(controls.map((control) => control.boundingBox()));
-      const below = () =>
-        page.locator('.task-room-header-notices ~ *').first().boundingBox();
+      // Where it is. What is still loading there has its own height.
+      const below = async () => {
+        const box = await page
+          .locator('.task-room-header-notices ~ *')
+          .first()
+          .boundingBox();
+        return box && { x: box.x, y: box.y, width: box.width };
+      };
       const before = await boxes();
       const belowBefore = await below();
       await page.evaluate(
