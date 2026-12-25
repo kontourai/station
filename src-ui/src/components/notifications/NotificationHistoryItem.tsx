@@ -132,8 +132,19 @@ export function NotificationHistoryItem({
       },
     );
   };
+  // Named only for a reader who may open it, with the link to that run.
+  const automation = scheduler && rawLink !== '/automations' ? link : undefined;
   let next: ReactNode;
-  if (scheduler) {
+  if (automation) {
+    next = (
+      <UpdateLink
+        href={automation}
+        label="View automation"
+        authority={authority}
+        onOpen={onOpen}
+      />
+    );
+  } else if (scheduler) {
     next =
       notification.status !== 'pending' &&
       notification.status !== 'delivered' ? (

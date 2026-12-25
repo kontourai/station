@@ -1,0 +1,7 @@
+{
+  "revision": "23faa467a45df398bd90670bab0c51c6d0d7efc9",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Re-read after merging main: the failure code table lists attachment_disk_low, attachment_limit_reached and project_room_disk_low as conflict, not retryable, and tool_not_allowed as permission_denied, as the pinned test and provider-failure.ts have them.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}

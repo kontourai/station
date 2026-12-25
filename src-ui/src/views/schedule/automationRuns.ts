@@ -136,12 +136,32 @@ export function automationRuns(
   return rows;
 }
 
+/** A run whose chat asks something. */
+export const WAITING_FOR_YOU = 'Waiting for you';
+/** The way to that question, by one name wherever it is offered. */
+export const ANSWER_IN_CHAT = 'Answer in chat';
+
+/** Whether a run is held up by a question in its chat. */
+export function isWaiting(
+  row: AutomationRun,
+  waitingChats: ReadonlySet<string>,
+): boolean {
+  return (
+    row.outcome === 'running' &&
+    row.conversationId !== undefined &&
+    waitingChats.has(row.conversationId)
+  );
+}
+
 /** "14 of the last 16 worked", or what can be said of fewer runs. */
 export function runsSummary(finished: readonly AutomationRun[]): string {
   if (finished.length === 0) return 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
-  if (finished.length === 1)
+  if (finished.length === 1) {
+    if (finished[0]!.outcome === 'unknown')
+      return "Station doesn't know whether it worked";
     return worked === 1 ? 'It worked' : "It didn't work";
+  }
   return `${worked} of the last ${finished.length} worked`;
 }
 
@@ -207,9 +227,11 @@ export function automationLimits(job: SchedulerJob): string[] {
 
 /**
  * The destination a run's row links to, and what to call it. A run in a chat
- * links to that chat; a run that started a Task links to the Task, which only
- * its recorded output names. A run that failed records its error as its
- * output, not the Task it may have started, so only a run that worked links.
+ * links to that chat, also while it runs, for it may be waiting there. A run
+ * that started a Task links to the Task, which only its recorded output names.
+ * Any other run links to its output. A run that failed records its error as its
+ * output, and the row already says that, so only a run that worked links to
+ * either.
  */
 export function runDestination(
   row: AutomationRun,
@@ -217,19 +239,19 @@ export function runDestination(
 ):
   | { kind: 'chat'; conversationId: string; label: 'Open in chat' }
   | { kind: 'task'; label: 'Open task' }
+  | { kind: 'output'; label: 'Output' }
   | null {
-  if (row.outcome === 'skipped' || row.outcome === 'running') return null;
-  if (job.projectId)
-    return row.outcome === 'worked' && row.run.outputRef
-      ? { kind: 'task', label: 'Open task' }
-      : null;
-  return row.conversationId
-    ? {
-        kind: 'chat',
-        conversationId: row.conversationId,
-        label: 'Open in chat',
-      }
-    : null;
+  if (row.outcome === 'skipped') return null;
+  if (row.conversationId && !job.projectId)
+    return {
+      kind: 'chat',
+      conversationId: row.conversationId,
+      label: 'Open in chat',
+    };
+  if (!row.run.outputRef || row.outcome === 'running' || row.reason)
+    return null;
+  if (!job.projectId) return { kind: 'output', label: 'Output' };
+  return row.outcome === 'worked' ? { kind: 'task', label: 'Open task' } : null;
 }
 
 /** The Task a project run started, named by the output that run recorded. */

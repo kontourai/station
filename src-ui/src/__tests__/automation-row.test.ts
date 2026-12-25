@@ -15,6 +15,7 @@ import {
   automationStatus,
   nextRunText,
   outcomesSummary,
+  ownChatMessage,
   statusRank,
 } from '../views/schedule/automationRow';
 
@@ -79,6 +80,15 @@ describe('scheduleSentence', () => {
       ),
     ).toBe('Every 15 minutes');
   });
+});
+
+test('moving it into its own chat says from when, and what stays', () => {
+  const says =
+    'results and questions come into that chat. Its schedule, past runs and files stay.';
+  expect(ownChatMessage(job({}))).toBe(`From the next run, ${says}`);
+  expect(ownChatMessage(job({ enabled: false }))).toBe(
+    `Once you resume it, ${says}`,
+  );
 });
 
 describe('nextRunText', () => {

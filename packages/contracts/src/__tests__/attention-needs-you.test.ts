@@ -3,6 +3,7 @@ import { type AttentionItem, isNeedsYouAttentionItem } from '../attention';
 
 const needsYou = {
   approval: true,
+  'automation-stopped': true,
   'device-pairing': true,
   'gate-blocked': false,
   'gate-exception': true,
