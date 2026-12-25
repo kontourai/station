@@ -55,7 +55,7 @@ const JUST_LEFT_MS = 700;
 const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
-  shared: 'Current checkout',
+  shared: 'The folder',
   worktree: 'Separate copy',
 };
 
@@ -396,6 +396,8 @@ export function StartComposer({
     mode: WorkspaceIsolationMode;
     lockedReason?: string;
     unavailableReason?: string;
+    /** The reason in a few words, for the menu beside the choice. */
+    unavailableHint?: string;
     onChange: (mode: WorkspaceIsolationMode) => void;
   };
   project: StartProjectChip;
@@ -618,8 +620,14 @@ export function StartComposer({
   const blockedReasonId = useId();
   const pendingReasonId = useId();
   const workspaceReasonId = useId();
+  // Said under the box only where a separate copy is what would start; until
+  // then the menu says it beside the choice. Never beside the same words above.
+  const copyWanted = workspace?.mode === 'worktree';
   const workspaceReason =
-    workspace?.lockedReason ?? workspace?.unavailableReason;
+    workspace?.lockedReason ??
+    (copyWanted && !startUnavailableReason
+      ? workspace.unavailableReason
+      : undefined);
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -1089,7 +1097,9 @@ export function StartComposer({
                   value="worktree"
                   disabled={Boolean(workspace.unavailableReason)}
                 >
-                  {WORKSPACE_LABELS.worktree}
+                  {workspace.unavailableHint
+                    ? `${WORKSPACE_LABELS.worktree} (${workspace.unavailableHint})`
+                    : WORKSPACE_LABELS.worktree}
                 </option>
               </Select>
             </span>
@@ -1101,10 +1111,12 @@ export function StartComposer({
             >
               {workspaceReason}
             </span>
-          ) : workspace?.mode === 'worktree' ? (
-            <span className="start-composer__folder">
-              Runs in a separate copy
-            </span>
+          ) : copyWanted ? (
+            !workspace.unavailableReason && (
+              <span className="start-composer__folder">
+                Runs in a separate copy
+              </span>
+            )
           ) : (
             project.status === 'ready' &&
             project.folder &&

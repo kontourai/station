@@ -18,7 +18,7 @@ import { expandTilde } from '../../utils/paths.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import { readProjectRepository } from '../projects/git-read-repository.js';
 import { listVerifiedWorktrees } from '../projects/verified-worktrees.js';
-import { usesJj } from '../projects/version-control.js';
+import { versionControlFact } from '../projects/version-control.js';
 import { readReviewRepositoryIdentity } from './git-review-workspace-source.js';
 import type {
   ReviewEvidenceModule,
@@ -357,10 +357,7 @@ export class TaskCodeReviewModule {
             ).stdout.trim();
           };
           const headSha = await git(['rev-parse', '--verify', 'HEAD^{commit}']);
-          // Shown, never compared: jj leaves git on no branch to name.
-          const branch = (await usesJj(cwd))
-            ? 'jj'
-            : await git(['rev-parse', '--abbrev-ref', 'HEAD']);
+          const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
           const dirty =
             (
               await git([
@@ -386,6 +383,7 @@ export class TaskCodeReviewModule {
             kind,
             path: cwd,
             branch,
+            ...(await versionControlFact(cwd)),
             headSha,
             dirty,
             ...(baseSha ? { baseSha } : {}),

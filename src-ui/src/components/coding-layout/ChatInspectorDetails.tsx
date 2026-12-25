@@ -17,7 +17,7 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatSession } from '../../types';
-import { branchLabel } from '../../utils/branchLabel';
+import { branchHeading, branchLabel } from '../../utils/branchLabel';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
@@ -342,7 +342,7 @@ function Running({
             <div>
               <dt>
                 <BranchGlyph />
-                <span className="sr-only">Branch</span>
+                <span className="sr-only">{branchHeading(git)}</span>
               </dt>
               <dd>
                 <code>{branch}</code>

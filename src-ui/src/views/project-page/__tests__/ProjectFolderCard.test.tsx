@@ -111,3 +111,19 @@ test('while git status is read, Branch and Changes hold their lines and then sho
   expect(screen.getByText('main')).toBeTruthy();
   expect(screen.queryByText('Checking')).toBeNull();
 });
+
+test('a repository that uses jj is called one, not a branch of that name', async () => {
+  mount(200, {
+    success: true,
+    data: {
+      isRepo: true,
+      branch: 'HEAD',
+      versionControl: 'jj',
+      changes: ['a'],
+    },
+  });
+  const heading = await screen.findByText('Repository');
+  expect(heading.nextElementSibling?.textContent).toBe('jj');
+  expect(screen.queryByText('Branch')).toBeNull();
+  expect(screen.queryByText('HEAD')).toBeNull();
+});

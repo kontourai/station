@@ -375,9 +375,10 @@ a long model name at 360px, 390px and 1440px.
 [A third](../../src-ui/src/__tests__/start-composer-phone-row.browser.test.tsx)
 holds the start composer's one row at 320px, 360px, 390px, 525px and 1440px
 for a short name, a route and model id and a 40-character name.
-Toggle between **Separate copy** and **Current checkout** before starting. A
-separate copy is a Git worktree and requires a Git commit. The chip explains when
-one is unavailable or the organization has locked the choice. A repository that
+Choose **The folder** or **Separate copy** before starting. A separate copy is a
+Git worktree and requires a Git commit. Where one is unavailable the menu says why
+beside the choice; the line under the box says it only when a separate copy is
+chosen or is the Project's default, or when the organization has locked the choice. A repository that
 uses jj offers none: the worktree would have no `.jj`, so jj could not work in it.
 When Station refuses the copy, because the folder has uncommitted changes, no
 commit yet, or a repository that uses jj, the card in the chat says why and offers

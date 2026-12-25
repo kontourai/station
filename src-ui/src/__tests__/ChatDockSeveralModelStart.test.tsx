@@ -2361,7 +2361,7 @@ test.each([false, true])(
       );
       expect(
         within(form).getByRole('option', {
-          name: 'Current checkout',
+          name: 'The folder',
           selected: true,
         }),
       ).toBeTruthy();
@@ -2406,17 +2406,13 @@ test('starts a new worktree from a shared-default Project and offers Add model a
 });
 
 test.each([
-  ['not-git', false, 'A separate copy needs a Git repository.'],
-  ['no-commits', false, 'Make a first commit to start in a separate copy.'],
-  [
-    'jj',
-    false,
-    'Separate copies don’t work with jj yet.',
-  ],
-  ['commit', true, 'Workspace is managed by your organization.'],
+  ['not-git', false, 'Separate copy (needs a Git repository)'],
+  ['no-commits', false, 'Separate copy (needs a first commit)'],
+  ['jj', false, 'Separate copy (not with jj yet)'],
+  ['commit', true, 'Separate copy'],
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
-  async (worktreeBase, locked, reason) => {
+  async (worktreeBase, locked, option) => {
     fixture.workspacePreview = true;
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
@@ -2425,15 +2421,22 @@ test.each([
     expect(chip).toHaveProperty('disabled', locked);
     expect(
       within(chip).getByRole('option', {
-        name: 'Current checkout',
+        name: 'The folder',
         selected: true,
       }),
     ).toBeTruthy();
-    expect(
-      within(chip).getByRole('option', { name: 'Separate copy' }),
-    ).toHaveProperty('disabled', !locked);
+    expect(within(chip).getByRole('option', { name: option })).toHaveProperty(
+      'disabled',
+      !locked,
+    );
+    // Nothing is wrong while the folder is the choice: only the menu says it.
     expect(chip.getAttribute('aria-describedby')).toBe(
-      screen.getByText(reason).id,
+      locked
+        ? screen.getByText('Workspace is managed by your organization.').id
+        : null,
+    );
+    expect(document.querySelector('.start-composer__reason') !== null).toBe(
+      locked,
     );
     openRunSettings();
     expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
@@ -2474,6 +2477,10 @@ test('blocks Start for a worktree-default Project in a non-Git folder', async ()
     start.getAttribute('aria-describedby') ?? '',
   );
   expect(reason?.textContent).toBe('A separate copy needs a Git repository.');
+  // Once, not again under the box.
+  expect(
+    screen.getAllByText('A separate copy needs a Git repository.'),
+  ).toHaveLength(1);
   expect(fixture.dispatchStart).toBeDefined();
   await act(async () => fixture.dispatchStart!());
   expect(starts).toHaveLength(0);

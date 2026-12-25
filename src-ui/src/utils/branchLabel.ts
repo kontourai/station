@@ -12,6 +12,11 @@ export function branchLabel(facts: BranchFacts): string {
   return facts.versionControl ?? facts.branch;
 }
 
+/** What to call that word where it has a name beside it. */
+export function branchHeading(facts?: { versionControl?: 'jj' }): string {
+  return facts?.versionControl ? 'Repository' : 'Branch';
+}
+
 /** The same as part of a sentence: "Branch main", or "jj". */
 export function branchPhrase(facts: BranchFacts): string | undefined {
   if (facts.versionControl) return facts.versionControl;

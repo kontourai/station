@@ -51,11 +51,30 @@ export function useStartWorkspaceChoice(
           mode: currentMode,
           lockedReason,
           unavailableReason,
+          unavailableHint: worktreeUnavailableHint(availability?.worktreeBase),
           onChange: (mode: WorkspaceIsolationMode) =>
             setChoice({ context, mode }),
         }
       : undefined,
   };
+}
+
+/** The same in the menu, behind the choice it stands beside. */
+function worktreeUnavailableHint(
+  base?: NonNullable<
+    ProjectChatDefaultsView['workspaceChoice']
+  >['worktreeBase'],
+): string | undefined {
+  switch (base) {
+    case 'no-commits':
+      return 'needs a first commit';
+    case 'not-git':
+      return 'needs a Git repository';
+    case 'jj':
+      return 'not with jj yet';
+    default:
+      return undefined;
+  }
 }
 
 function worktreeUnavailableReason(

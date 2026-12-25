@@ -10059,7 +10059,7 @@ export function configureRuntimeRoutes(
     id: 'start-workspace-choice',
     label: 'Chat workspace choice',
     description:
-      'Choose a separate copy or the current checkout for a Project chat on this Station.',
+      'Choose the folder or a separate copy for a Project chat on this Station.',
   });
   const stagedHandoffPreview = context.featurePreviews.bind({
     id: 'staged-agent-changes',

@@ -442,10 +442,10 @@ describe.skipIf(!chromiumAvailable)(
           // select that fills it.
           const select = renderToStaticMarkup(
             <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">Current checkout</span>
+              <span aria-hidden="true">The folder</span>
               <ArrowDownGlyph className="choice-caret" />
               <Select aria-label="Workspace">
-                <option>Current checkout</option>
+                <option>The folder</option>
                 <option>Separate copy</option>
               </Select>
             </span>,
@@ -502,7 +502,7 @@ describe.skipIf(!chromiumAvailable)(
               )!.style.minInlineSize = '160px';
             });
           }
-          for (const label of ['Current checkout', 'Separate copy']) {
+          for (const label of ['The folder', 'Separate copy']) {
             await workspace.selectOption({ label });
             const measurement = await workspace.evaluate(
               (select: HTMLSelectElement) => {
