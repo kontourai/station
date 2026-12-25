@@ -56,6 +56,22 @@ export function latePart<T extends ComponentType<any>>(
 export const PRESSED_PART_MISSING = "Couldn't load this. Trying again.";
 
 /**
+ * The wait for a part somebody opened, for the `Suspense` around it. A part
+ * that is nearly here draws nothing (LazyBoundary.css holds it back a moment);
+ * one that is slow says so, because its first tries can take seconds.
+ */
+export function PressedPartPending() {
+  return (
+    <div className="late-part-missing late-part-missing--pending">
+      <AttachedNotice
+        place="over"
+        notice={{ tone: 'info', text: 'Loading…' }}
+      />
+    </div>
+  );
+}
+
+/**
  * For a part somebody opened: it says that it is on its way, and opens by
  * itself when it is here. Closing it, or going on elsewhere, ends the wait. It
  * hangs below what stands before it and takes no room of its own.

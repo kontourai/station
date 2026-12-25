@@ -97,3 +97,13 @@
   position: relative;
   height: 0;
 }
+
+.late-part-missing--pending {
+  animation: late-part-pending 0s 400ms both;
+}
+
+@keyframes late-part-pending {
+  from {
+    visibility: hidden;
+  }
+}

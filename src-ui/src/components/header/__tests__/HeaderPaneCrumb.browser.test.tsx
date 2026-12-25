@@ -31,15 +31,6 @@ const css = [
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
-// The entry sheet after the component sheets.
-const cssEntryLast = [
-  '../../../platform/native/WindowsCaption.css',
-  '../../control-surfaces.css',
-  '../Header.css',
-  '../../../index.css',
-]
-  .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
-  .join('\n');
 
 const shortcut = vi.hoisted(() => ({ display: '' }));
 vi.mock('../../../contexts/KeyboardShortcutsContext', async (original) => ({

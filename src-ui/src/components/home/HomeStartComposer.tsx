@@ -60,7 +60,7 @@ import {
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
-import { latePart, PressedPartMissing } from '../latePart';
+import { latePart, PressedPartMissing, PressedPartPending } from '../latePart';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -1154,7 +1154,7 @@ export function HomeStartComposer({
         )}
       </StartComposer>
       {menu && (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<PressedPartPending />}>
           <StartPickerMenus
             menu={menu}
             setMenu={setMenu}
