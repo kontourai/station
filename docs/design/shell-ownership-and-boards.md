@@ -348,9 +348,10 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   the chat. Focus then goes to the chat's composer, or its first control,
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
-  On the rail one rule draws every icon: a 20px box, one line width and one ink, only the
-  open page's stronger, in rows of one height on one centre line, with a dot on
-  the box's corner (`narrow-panel.geometry.test.tsx`).
+  One rule draws every icon here and in the expanded panel: one box (20px on the
+  rail, 18px beside a name), one line width and one ink, only the open page's
+  stronger. On the rail the rows have one height and one centre line, and a dot
+  sits on the box's corner (`narrow-panel.geometry.test.tsx` measures both).
 - Discover is the add path for apps. The default-off `apps-library` preview
   still offers its launcher through **Your apps** at the top of the expanded
   Apps section and in the phone drawer, not on the rail, until the Apps

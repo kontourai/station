@@ -642,7 +642,7 @@
 
 /* NavRow renders a bare icon. Center it in the same column as Home and Projects. */
 .sidebar:not(.sidebar--collapsed) .sidebar__nav-btn > svg:first-child {
-  margin-inline: calc((var(--sidebar-icon-slot) - var(--st-icon)) / 2);
+  margin-inline: calc((var(--sidebar-icon-slot) - var(--panel-icon)) / 2);
 }
 
 .sidebar__nav-btn--pending {
@@ -667,14 +667,51 @@
   }
 }
 
-/* ── The narrow panel ───────────────────────────────────────────────────
-   One rule for every row from New chat to Updates, so that no icon is sized
-   by itself: a row has the control's height, its icon one box in the middle,
-   one line width and one ink. `narrow-panel.geometry.test.tsx` measures it. */
-.sidebar--collapsed {
-  --rail-box: var(--st-icon-lg);
+/* ── The rows' icons ──────────────────────────────────────────────────────
+   One rule for every row from New chat to Updates, in the wide panel and the
+   narrow one, so that no icon is sized by itself: one box, one line width and
+   one ink. `narrow-panel.geometry.test.tsx` measures both. */
+.sidebar {
+  --panel-icon: 18px;
+  --panel-mark: var(--panel-icon);
 }
 
+.sidebar--collapsed {
+  --panel-icon: var(--st-icon-lg);
+}
+
+.sidebar
+  :is(
+    .sidebar__nav-icon,
+    .sidebar__nav-btn,
+    .sidebar__board-glyph,
+    .sidebar__section-add,
+    .updates-control__icon
+  )
+  > svg[stroke="currentColor"] {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--panel-icon);
+  height: var(--panel-icon);
+  color: var(--st-text-muted);
+  stroke-width: 1.5px;
+
+  & * {
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The set drawn on 24 units fills more of its box than the one on 16. */
+  &[viewBox="0 0 24 24"] {
+    padding: 1px;
+  }
+
+  :is([aria-current="page"], button:hover) & {
+    color: var(--st-text);
+  }
+}
+
+/* ── The narrow panel ───────────────────────────────────────────────────
+   A row has the control's height and its icon in the middle. */
 .sidebar--collapsed
   :is(
     .sidebar__project-btn,
@@ -695,42 +732,24 @@
 
 /* A Project's tile is larger than an icon and keeps the same distance. */
 .sidebar--collapsed .sidebar__project-row {
-  --rail-box: 28px;
+  --panel-mark: 28px;
 }
 
 .sidebar--collapsed .sidebar__project-row .sidebar__project-btn {
   height: max(40px, var(--touch-target-min, 0px));
 }
 
-.sidebar--collapsed svg[stroke="currentColor"] {
-  box-sizing: border-box;
-  width: var(--rail-box);
-  height: var(--rail-box);
-  color: var(--st-text-muted);
-  stroke-width: 1.5px;
-}
-
-/* The set drawn on 24 units fills more of its box than the one on 16. */
-.sidebar--collapsed svg[stroke="currentColor"][viewBox="0 0 24 24"] {
-  padding: 1px;
-}
-
-.sidebar--collapsed svg[stroke="currentColor"] * {
-  vector-effect: non-scaling-stroke;
-}
-
-.sidebar--collapsed
-  :is([aria-current="page"], button:hover)
-  svg[stroke="currentColor"] {
-  color: var(--st-text);
-}
-
 /* On the corner of the icon's or the tile's box. */
 .sidebar--collapsed
-  :is(.nav-row__dot, .sidebar__quiet-dot, .sidebar__pinned-dot) {
+  :is(
+    .nav-row__dot,
+    .sidebar__quiet-dot,
+    .sidebar__pinned-dot,
+    .updates-control__indicator
+  ) {
   position: absolute;
-  inset-block-start: calc(50% - var(--rail-box) / 2 - 1px);
-  inset-inline-start: calc(50% + var(--rail-box) / 2 + 1px);
+  inset: calc(50% - var(--panel-mark) / 2 - 1px) auto auto
+    calc(50% + var(--panel-mark) / 2 + 1px);
   width: var(--k-space-2);
   height: var(--k-space-2);
   margin: 0;
