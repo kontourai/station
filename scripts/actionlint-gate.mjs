@@ -540,9 +540,9 @@ export const CHECKOUT_ACTION =
 export const SETUP_NODE_ACTION =
   'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce';
 export const CODEQL_INIT_ACTION =
-  'github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3';
+  'github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c';
 export const CODEQL_ANALYZE_ACTION =
-  'github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3';
+  'github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c';
 export const DEPENDENCY_REVIEW_ACTION =
   'actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec';
 export const WINDOWS_PR_EVIDENCE_UPLOAD_ACTION =
@@ -844,7 +844,7 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
   // trusted-base topology separately owns its credential admission.
   'actions/create-github-app-token': (step) =>
     step.uses ===
-    'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
+    'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e'
       ? []
       : [UNREVIEWED_CACHE_ACTION_MESSAGE],
   'actions/upload-artifact': noCacheFindings,
@@ -3455,7 +3455,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  'b9a97ab87141f5cb4a059c60be7a97c6b6dbf18efe6806bf5a3e84cf7701ef77';
+  '09c83ebc6770e539955819a3e16ebf31c7038ab735c983d2d59a37c38aae9f9a';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === FIRST_PAINT_AA_WORKFLOW) {
     return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
