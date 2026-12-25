@@ -1,10 +1,27 @@
-import type { ProposedChange } from '@kontourai/station-contracts/proposed-change';
-import { Button } from '../Button';
-import './review-detail.css';
+import type {
+  ProposedChange,
+  ProposedChangeType,
+} from '@kontourai/station-contracts/proposed-change';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { Button } from '../Button';
+import { LazyBoundary } from '../LazyBoundary';
+import { RelativeTime } from '../pull-requests/RelativeTime';
+import { Empty, SkeletonBlock } from '../state';
+import './review-detail.css';
+
+const loadComparison = () => import('../coding-layout/FileComparison');
+
+/** Nouns: nothing has been written until someone approves it. */
+export const CHANGE_WORDS: Record<ProposedChangeType, string> = {
+  create: 'New file',
+  modify: 'Edit',
+  delete: 'Deletion',
+  rename: 'Rename',
+};
 
 /**
- * The before/after read of one pending proposed change, with its two decision
+ * What one pending proposed change does, line by line, with its two decision
  * controls. Extracted from `ReviewQueueView` (#2065) so the project-scoped
  * Review layout renders the exact component the retired global queue did —
  * the snapshots are the only place a reviewer can read what a change actually
@@ -25,52 +42,46 @@ export function ProposedChangeDetail({
   onReject: () => void;
 }) {
   useDecisionSurface('proposed-change');
+  const now = useCoarseNow();
+  const before = change.baseSnapshot?.content ?? null;
+  const after = change.proposedSnapshot?.content ?? null;
   return (
     <section className="review-queue-detail" data-testid="review-queue-detail">
       <header className="review-queue-detail__header">
         <div>
-          <p className="review-queue-detail__eyebrow">{change.contentKind}</p>
           <h3>{change.path}</h3>
           <p>
-            {change.changeType} from {change.sourceRuntime} in session{' '}
-            {change.sessionId}
+            {CHANGE_WORDS[change.changeType]} by {change.sourceRuntime} ·{' '}
+            <RelativeTime iso={change.createdAt} now={now} />
+            {projectName && ` · ${projectName}`}
           </p>
         </div>
         <div className="review-queue-detail__actions">
-          <Button variant="secondary" disabled={pending} onClick={onApprove}>
-            Approve
-          </Button>
           <Button variant="danger" disabled={pending} onClick={onReject}>
             Reject
           </Button>
+          <Button variant="primary" disabled={pending} onClick={onApprove}>
+            Approve
+          </Button>
         </div>
       </header>
-
-      <div className="review-queue-detail__meta">
-        <span>Project {projectName ?? change.projectId}</span>
-        <span>Created {new Date(change.createdAt).toLocaleString()}</span>
-        <span>Status {change.status}</span>
-      </div>
-
-      <div className="review-queue-diff" data-kind={change.contentKind}>
-        <SnapshotPanel
-          label="Before"
-          content={change.baseSnapshot?.content ?? ''}
+      {before === null && after === null ? (
+        <Empty
+          variant="compact"
+          label="The text wasn’t kept"
+          description="Look at the file before you decide."
         />
-        <SnapshotPanel
-          label="After"
-          content={change.proposedSnapshot?.content ?? ''}
+      ) : (
+        <LazyBoundary
+          load={loadComparison}
+          pending={<SkeletonBlock label="Loading changes" />}
+          componentProps={{
+            path: change.path,
+            before,
+            after: change.changeType === 'delete' ? null : after,
+          }}
         />
-      </div>
+      )}
     </section>
-  );
-}
-
-function SnapshotPanel({ label, content }: { label: string; content: string }) {
-  return (
-    <div className="review-queue-diff__panel">
-      <div className="review-queue-diff__label">{label}</div>
-      <pre>{content || 'No snapshot content'}</pre>
-    </div>
   );
 }
