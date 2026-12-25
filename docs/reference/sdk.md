@@ -6228,7 +6228,8 @@ content, while retaining the observed HTTP status (usually 200).
   for an In progress Task without a lead Session. When
   `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
   Task's graph alongside the request journal and Task lists, and settles
-  without waiting for them. This refreshes
+  without waiting for them. A refusal before anything ran leaves the graph and
+  the lists alone. This refreshes
   the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)

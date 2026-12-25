@@ -88,6 +88,7 @@ test('the real request mutation refreshes readiness and refuses another create w
   const scope = { apiBase, authorityKey: 'room-a', isCurrent: () => true };
   setClientCredentialResolver(() => credential(scope.isCurrent));
   let ready = true;
+  let busy = false;
   let dispatched = false;
   let listAnswers!: () => void;
   const list = new Promise<void>((resolve) => {
@@ -136,6 +137,14 @@ test('the real request mutation refreshes readiness and refuses another create w
         kind: 'available',
         records: [],
       });
+    if (String(url).endsWith('/delegations') && busy)
+      return new Response(
+        JSON.stringify({
+          success: false,
+          data: { kind: 'refused', reason: 'folder-busy' },
+        }),
+        { status: 409, headers: { 'Content-Type': 'application/json' } },
+      );
     if (String(url).endsWith('/delegations')) {
       dispatched = true;
       return response({
@@ -196,6 +205,20 @@ test('the real request mutation refreshes readiness and refuses another create w
       hasDispatchedRoomRequest: true,
     }),
   );
+  // Refused before anything ran: the Tasks are as they were.
+  const listsRead = () =>
+    fetcher.mock.calls.filter(([url]) => String(url).endsWith('/api/tasks'))
+      .length;
+  const before = listsRead();
+  busy = true;
+  await act(async () => {
+    await expect(
+      result.current.mutation.mutateAsync({ ...input, operationId: 'busy' }),
+    ).resolves.toMatchObject({ kind: 'refused', reason: 'folder-busy' });
+  });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(listsRead()).toBe(before);
+  busy = false;
   ready = false;
   await act(async () => {
     await expect(
@@ -204,7 +227,7 @@ test('the real request mutation refreshes readiness and refuses another create w
   });
   expect(
     fetcher.mock.calls.filter(([url]) => String(url).endsWith('/delegations')),
-  ).toHaveLength(1);
+  ).toHaveLength(2);
 });
 
 test('linking and unlinking a work chat refreshes an already mounted Task list', async () => {
