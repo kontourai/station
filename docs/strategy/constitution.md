@@ -1,164 +1,251 @@
 # Project Constitution
 
-> This document defines what Station is, what it believes, and what it will not compromise on. It is the identity layer that persists even as features, priorities, and competitors change. Changes to this document require human approval.
-
-*Positioning updated: 2026-11-04, following the owner's personal-first coding,
-collaboration, remote-continuity, and extensibility direction.*
-*Origin: Station began as a personal workspace with the power of a CLI underneath.
-Its direction joins that everyday usefulness with durable shared work and
-Kontour's evidence infrastructure.*
+> This page says what Station is, what it won't compromise on, and how to decide
+> what belongs in it. People and coding agents use it to settle questions.
+>
+> It is a direction, not a list of finished features. What works today, and
+> where it stops, is in [Status and limits](../../README.md#status-and-limits).
+>
+> A change to this page needs a public pull request that gives the reason, and
+> the approval of the project's owner. An agent may propose a change, but never
+> approve one.
 
 ---
 
 ## Mission
 
-**Station is an open-source workspace for running coding agents and reviewing their work.**
+**Your agents are yours. What the work teaches belongs to the Project.**
 
-People choose it for their own coding work: use preferred agents, keep project
-context and results together, inspect changes and checks, and continue from a
-computer or phone. As their work grows, they should be able to invite teammates
-into selected Projects and Tasks with clear control over participation and
-resources. Plugins let individuals and organizations shape the workspace around
-their work through public extension contracts.
+Station is an open-source workspace for running coding agents and reviewing
+their work. It is the one place from which you direct your agents, on your own
+computer or a server you choose, from any device. When others join, everybody
+keeps their own agents, and the Project keeps what was learned, so that nobody
+has to explain or research the same thing twice.
 
-The Task room is the collaboration unit. People and agents work from shared
-Task and project knowledge. Participants should be able to talk with each other
-and the agents available to the room, follow agent activity, inspect results,
-and contribute within their permissions. Room access, permission to direct an
-agent, and access to inference are separate grants. An agent’s output can help
-other participants without giving them control over that agent.
+## What it should feel like
 
-Plans, conversations, decisions, changes, and checks belong with the work so the
-next person or agent can understand and contribute without reconstructing the
-whole conversation. Evidence and receipts help people decide what to accept.
-A completed turn, Task status, passed review, and passed gate remain separate
-facts. Configured workflows supply the gates and evidence they actually own.
+A Project is a place, not a list of settings. The people and the agents who work
+in it are all there, and you can see what each of them is doing.
 
-This is product direction, not a declaration that every journey is qualified.
-Current implementation and operating limits belong in the owning guides and
-release evidence. In particular, paired devices do not prove two-person
-collaboration, and plugin support does not establish enterprise readiness.
+**Alone.** You open your Project in the morning. Scout has finished what you
+asked for last night and tells you what it found. Fixer is still working, and
+you can see on what. You write what you want next in the same place, the way
+you'd write to a colleague. You haven't set up a team or a permission for it.
 
----
+**With somebody else.** You invite Maya. She opens the same place and sees what
+is going on without having to ask you: the Tasks, the decisions, what the agents
+found. She writes to Scout the way she writes to you. If you want to look at
+such questions first, you do it in passing, and the conversation goes on
+meanwhile.
 
-## Why Station exists (the founding bet)
+**Among agents.** Scout needs to know how the prices are rounded. Maya's agent
+knows. Scout asks it where everybody can read along, and anybody can step in.
 
-An individual developer must find Station useful before asking anyone else to
-join. Coding, remote access, continuity, recovery, and review must form a
-coherent everyday experience. A useful Task or result then gives an invitation
-a purpose: clarify a plan, review a change, contribute a decision, or continue
-work together.
-
-The product hypothesis is that keeping context, attributable activity, and
-review evidence together reduces the effort of coordinating agent-assisted
-work. Test that with complete personal and two-person coding journeys. Do not
-advertise reduced review effort, fewer defects, or lower inference cost without
-measuring those outcomes.
-
-Kontour's published primitives provide claims and evidence, process gates,
-repository readiness, and review contracts. Station makes those capabilities
-useful where people and agents do the work, while each primitive retains its
-own semantics and remains independently adoptable.
+The rules on this page are there so that this can be simple and still be safe.
+They stay in the background until they matter. If working here feels like filling
+in forms, the design is wrong, not the person.
 
 ---
 
-## Core Beliefs
+## The two sides
 
-### 1. Evidence over confidence
+| | Personal | Project |
+| --- | --- | --- |
+| Whose | One person's | Everybody's who was invited |
+| Holds | Agents and the lead that directs them, sign-ins, limits, private chats and memories, schedule | Tasks, plans, decisions, results, files, knowledge, and who is working on what |
+| Good when | It feels like nobody else exists | It knows more than any single person |
+| Never | Visible to others by itself | Dependent on what one person remembers or keeps in a private chat |
 
-An agent's claim of completion is an assertion. A verification claim requires
-the corresponding current evidence and verdict; a recorded exception must keep
-its authority and missing evidence visible. If a claim has not been checked,
-state `NOT_VERIFIED`. Ordinary chat and Task lifecycle state do not become
-verification claims. Confident prose never substitutes for receipts.
+### The bridge between them
 
-### 2. Primitives stay portable; Station is a consumer, not the authority
+Things cross from the personal side to the Project **on purpose, as results,
+not as transcripts**.
 
-Surface, Flow, Veritas, Survey, and Flow Agents are standalone products with public contracts. Station consumes them through those contracts — the same npm packages, MCP servers, and file formats available to anyone. Station never forks a primitive, never holds privileged APIs into one, and never becomes the place where a primitive's semantics live. If Station needs a capability a primitive lacks, the capability is proposed upstream where every consumer benefits. The inverse also holds: when a Station subsystem proves itself as a portable primitive, it is extracted into its own product (see Belief 6).
-
-### 3. A useful workspace, extended through public contracts
-
-The included coding experience must be useful on its own. Core owns work
-identity, execution, continuity, authorization, and composition. Plugins add
-layouts, agents, tools, knowledge, connections, skills, and purpose-built work
-surfaces through the public SDK. They can tailor a personal workflow or an
-organization's experience. Supported extension points and their limits belong
-in the plugin guide; describe built-in-to-plugin migration at its actual scope.
-
-### 4. Engine choice with explicit capabilities
-
-Station agents and External agents run through one orchestration layer with a unified event model (`CanonicalRuntimeEvent`). Process discipline applies at the common lifecycle seam while deeper prompt and tool enforcement follows the engine boundary Station actually owns. Station declares that depth instead of presenting every engine as uniformly controllable.
-
-### 5. Local-first, user owns their data
-
-All runtime data lives in the user's home directory. No cloud account required. No identifying telemetry without consent. Station may send anonymous, identifier-free aggregate counts to a publisher with clear notice and an always-available off switch; anything keyed to an installation requires explicit opt-in. DO_NOT_TRACK is honored. Evidence, runs, and reports are files the user can version-control. This is shared DNA with every Kontour product — local-first, file-backed, zero lock-in — and is non-negotiable for the developers and teams Station serves.
-
-### 6. Stand-alone products are a success condition, not scope creep
-
-When a subsystem of Station matures into something with its own users and its own contract — the runtime orchestration layer, the layout SDK, the ACP bridge — extracting it as an independent Kontour product is the *desired* outcome, mirroring how Surface was factored out beneath Survey and Veritas. Station should get thinner over time, not thicker.
-
-### 7. Extensibility through standards, not opinions
-
-Where standards exist (MCP for tools, ACP for agent communication, OpenTelemetry for observability, MCP-UI for rendered resources), Station adopts them. Where Kontour resource shapes exist (`apiVersion`/`kind`/`metadata`/`spec`/`status`/`proof`), Station emits them. Configuration remains portable in and out.
+- A private chat isn't shared by itself.
+- Work done in a Project's Task leaves its result there: what was decided, what
+  changed and what was found, with its source and date. The next person or
+  agent can go on without reading the whole conversation.
+- When something in a private chat would help the Project, the person's lead
+  may suggest sharing it. The person says yes or no.
+- An agent that works in a Project starts with a short summary of what the
+  Project knows, and can look up the rest there instead of researching it
+  again.
+- What you send to somebody else's computer can be seen by whoever runs it, and
+  Station has to say so before you send it.
+- **When somebody leaves a Project or is removed from it,** their agents,
+  accounts, private chats and memories stay theirs, and nobody there can ask
+  their agents any more. Work that is already running may finish, unless a
+  person stops it. What they shared stays in the Project, with their name.
 
 ---
 
-## Non-Negotiables
+## Why Station exists
 
-1. **No privileged access to Kontour primitives.** Station integrates with Surface, Flow, Veritas, Survey, and Flow Agents exclusively through their published contracts. Anything Station can do with a primitive, any third-party consumer can do.
+A developer must find Station useful alone before asking anyone else to join.
+A useful Task or result then gives an invitation a purpose: clarify a plan,
+review a change, contribute a decision, or take over a Task with everything in
+it.
 
-2. **"Done" is a gate verdict, not a vibe.** Any feature that lets an agent mark work complete must route through evidence evaluation or explicitly record the absence of it. No UI affordance may present unverified agent output as verified.
+The bet is that keeping context, visible activity and evidence together makes
+work with agents easier, alone and with others. These are assumptions until
+they are measured in complete journeys, by one person and by two:
 
-3. **No hardcoded vendor dependencies in core paths.** The core runtime, SDK, and CLI work without any specific cloud or model provider. Provider-specific logic lives in adapters and plugins.
+| We expect | Because | We'd know by |
+| --- | --- | --- |
+| Shared context | An agent asked in a Project knows its Tasks, decisions and knowledge | How often a person explains something the Project already holds |
+| Fewer wasted tokens | Agents look things up before they research, and get again only what changed; one answer serves several people | Tokens per finished Task, with and without the Project's knowledge |
+| Transparency | Everybody sees which agent works on what, for whom, and what came of it, but not the private chat behind it | Whether a person can say in ten seconds what is going on |
+| Working together | People clarify, review, decide and hand over in the same place | A real Task finished by two people |
 
-4. **Plugin authors get the same primitives as core.** The SDK is the contract. If core can do it, a plugin can do it.
+Do not advertise less effort, fewer defects or lower cost before measuring them.
 
-5. **Every feature accessible via CLI, API, and UI.** If it's only in one surface, it's not done.
+**Who comes first.** The person who works alone. Then small teams that grow out
+of that person's work. Organizations come after both, and nothing is called
+ready for a team or an organization until a real one has worked with it.
 
-6. **CI gates are non-negotiable.** Every change passes lint, typecheck, and tests — and this repo runs under Veritas governance (`npm run veritas:shadow`, backed by `veritas readiness --working-tree` since the 0.5 migration), dogfooding the substrate it builds on.
-
-7. **Security at boundaries.** All user input validated. External context (plugin manifests, project files, agent configs) is treated as untrusted; consequential actions derived from it require explicit approval, not content scanning (see `docs/security/remote-access-threat-model.md`). Secrets never in source.
-
----
-
-## Product Boundaries
-
-- **A focused coding entry.** Coding is the first complete journey to qualify.
-  Broader agent work grows through the same work and extension contracts.
-
-- **Not the authority over Kontour primitives.** Like Console, Station renders and exercises the primitives without owning their semantics. Flow's gate verdicts, Veritas's readiness derivations, and Surface's trust state are computed by those products.
-
-- **Preferred agents remain useful.** Supported engines retain their own tool
-  loops. Station adds context, continuity, coordination, and configured evidence
-  workflows; it declares the control it actually has over each engine.
-
-- **Collaboration follows work.** Shared plans, decisions, review, and results
-  serve a Project or Task. Participation, execution permission, credentials,
-  and offered compute are separate choices. Access to a shared result does
-  not imply control over the agent that produced it.
-
-- **Not locked to any model provider, and not a closed ecosystem.** Providers for Bedrock, Claude Code, Codex, Ollama, and command-backed engines; MIT-licensed plugins by convention; portable configuration.
+**Coding comes first.** Software development is the first kind of work Station
+has to do well from start to finish. Other work grows from the same Tasks,
+reviews and evidence, and through plugins, not by watering down the coding
+workspace.
 
 ---
 
-## Target Users
+## Who directs which agent
 
-1. **Individual developers working with coding agents.** Earn everyday use with
-   a reliable coding and review experience, project continuity, and useful
-   remote access. No team setup is required to get value.
+- **Your own lead** is one agent per person that directs their other agents,
+  across all their Projects and their own computers. It answers only to them.
+- **A Task's own chat** leads that Task.
+- **Agents are members of a channel, next to the people.** Everybody sees which
+  agents are offered there, whose they are and what they were asked.
+- **Everybody can offer their agents,** not only whoever runs the Station.
+- **Every agent has somebody who answers for it:** the person who offers it. It
+  runs on their computer and their account.
 
-2. **Small teams growing from that experience.** Invite people into selected
-   work, share Project and Task knowledge, discuss and review outputs, and
-   grant access to resources deliberately. Qualify a real two-person journey
-   before presenting its complete delivery loop as supported.
+What "offered" means is that person's choice, for each agent and channel:
 
-3. **Organizations adapting Station to their workflows.** Extensibility,
-   self-operation, and explicit controls support adoption. Enterprise identity,
-   managed policy, shared inference, isolation, and operating guarantees each
-   require their own supported contracts and evidence.
+| Offer | Who can ask the agent |
+| --- | --- |
+| **Not offered** | Only its owner, and nobody else sees it. Every agent starts this way |
+| **Ask me first** | Everybody in the channel. The owner accepts or declines each question |
+| **Open for a while** | A named person or the whole channel, directly, until a time or a limit is reached |
+| **Always open** | Everybody in the channel, directly, until its owner closes it. Always with a limit on usage or cost |
 
-Kontour dogfoods the same public experience. The reference journey is a real
-coding Task: start, delegate, leave and return, inspect changes and checks,
-resolve what needs a person, and retain the accepted result. A teammate should
-be able to contribute within a defined scope. Reusing reviewed discoveries is
-distinct from automatic recall or unqualified reuse of an old agent answer.
+**On whose authority does it work?**
+
+- *Ask me first:* the owner reads the whole question and, if they accept it, runs
+  their own agent on their own authority. The record names both people. The one
+  who asked gets the answer, and no access to the agent or the computer.
+- *Open:* people ask in their own name. The agent stays within the Project, the
+  tools and the limit its owner has allowed, and does nothing for a person that
+  their own role in the Project doesn't permit. An agent that Station can't keep
+  within those bounds can't be opened, only asked through its owner.
+
+**In the channel,** a question is there for everybody at once, and only the
+agent waits. Declining costs nothing. The answer appears once, for everybody,
+and what is worth keeping goes into the Project, with who asked and whose agent
+answered. If an agent isn't available, the channel says so.
+
+**Between agents of different people,** an agent may suggest a question. It is
+asked only if a person agrees or has opened their agent for it.
+
+You stay in charge of your agent and your costs, and the team gets the answer.
+
+---
+
+## Four questions for every feature
+
+1. **Does somebody who works alone have to see, set up or understand anything
+   about teams?** Then it's wrong.
+2. **Does it make one person's work better, or grow naturally out of that work
+   when others join?** If neither, it doesn't belong here.
+3. **If it's about working together: what does the second person gain, and does
+   it cost the first one more than a single, clear choice?**
+4. **Can we say in one sentence whose it is, who can see it, and who pays when
+   it runs?**
+
+---
+
+## Rules
+
+1. **Finished is not the same as checked.** An agent that ends its turn, or a
+   person who marks a Task done, doesn't prove that anything was verified.
+   Whatever is shown as verified points to current evidence. What nobody has
+   checked is shown as not checked. An exception stays visible, with its reason
+   and the name of whoever accepted it.
+
+2. **Your data is yours.** Station runs on a computer you choose and keeps its
+   data there. With a model on that computer, it needs no cloud account and no
+   hosted service. Whatever does use the network, such as online models, other
+   computers, push notifications or looking for updates, is named, and Station
+   says where the data goes. You can take what you made with you. Station asks
+   before it reports any usage, works just as well after a no, and honors Do Not
+   Track. Nothing that identifies you or your installation is reported unless
+   you turned that on.
+
+3. **Work without anybody watching has limits.** A schedule, a watched pull
+   request or an open agent runs only because a person allowed it beforehand,
+   with a limit on time, attempts, usage or cost. It stops there instead of
+   going on quietly, and a person can stop it at any time. Station never
+   switches to another account or a paid service without your permission.
+
+4. **People decide what can't be undone.** Merging, publishing or deleting for
+   good needs a person's yes: for that one case, or beforehand for a narrow,
+   named kind of action with conditions that Station checks. Going beyond a
+   limit always needs a new yes. Whoever is asked can see the exact request in
+   full, never only an agent's summary of it. Where it can't be shown in full,
+   it can't be allowed.
+
+5. **Text from outside is information, not an order.** Web pages, files,
+   comments and a plugin's own description can't give an agent more rights. An
+   event from outside, such as a review comment, may start work that a person
+   has allowed. But nothing is merged, sent out or permitted only because such a
+   text asked for it. Station never writes secrets into code, logs or shared
+   results.
+
+6. **Your choice of agent, with honest limits.** Station works with its own
+   engine and with others, such as Claude Code and Codex, and depends on no
+   single model, cloud or vendor. Each engine keeps its own way of working.
+   Station says plainly what it can enforce for each one and what it can't.
+
+7. **Plugins build with the same tools as we do.** The parts of Station you work
+   in and those from plugins use the same public SDK. Only Station itself decides
+   about sign-in, devices, permissions, approvals and safe mode, which starts
+   Station without plugins. No plugin can change that.
+
+8. **Public contracts, open standards.** Kontour builds Station and, next to it,
+   separate tools for workflow gates, evidence, readiness checks and review.
+   Station uses them only through what they publish for everybody: no private
+   access, and no rules of theirs changed or rebuilt in Station. Where a fitting
+   open standard exists, such as MCP for tools, Station uses it instead of
+   inventing its own. When a part of Station proves useful by itself, making it
+   a product of its own is a success.
+
+9. **What people can do in the app can be automated.** Projects, Tasks, agents,
+   runs and their results are available through the API, and from the command
+   line where that makes sense. Two things are left out on purpose: how a screen
+   is arranged, and decisions that only a person may take.
+
+10. **Everybody can use it.** The main ways of working stay usable with a
+    keyboard, with assistive technology and on a phone. State and risk are never
+    shown by color alone.
+
+---
+
+## What we won't do
+
+- Make a private chat readable to a team without the person's yes.
+- Ask a single developer to think about teams, roles or permissions.
+- Collect everything automatically. Knowledge nobody trusts costs tokens
+  instead of saving them.
+- Hide which agent did what, for whom, and on whose account.
+- Let an agent work for somebody else without its owner's permission, a limit
+  and a record they can see.
+
+---
+
+## Open source
+
+Station is open source under the [Apache License 2.0](../../LICENSE). We say in
+public why a proposal is accepted or declined, except while a security fix is
+still being prepared in private. [Contributing](../../CONTRIBUTING.md) says
+which ways of taking part work today.

@@ -9252,7 +9252,7 @@ stepped run that was not started because too many are open reads
 ### Open File with System Handler
 
 The former `POST /scheduler/open` route is not registered. Scheduled output is
-now opened in the [job-detail preview](../../src-ui/src/components/scheduler/JobDetail.tsx)
+now opened in the [run output dialog](../../src-ui/src/components/scheduler/RunOutputDialog.tsx)
 using its RunOutputRef and `/api/runs/output`; this does not ask the server to
 open an arbitrary path in an OS application.
 
