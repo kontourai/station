@@ -399,13 +399,7 @@ describe('Project worktrees through the chat route', () => {
 
   test('another Station starts a chat in a Project, and chooses neither its checkout, its folder nor full access', async () => {
     const project = projectFixture();
-    const station = chatStation(
-      project,
-      0,
-      { enabled: true },
-      'shared',
-      'station',
-    );
+    const station = chatStation(project, 0, 'shared', 'station');
     const refused = async (
       mode: WorkspaceIsolationMode | undefined,
       more: { cwd?: string; [field: string]: unknown },
