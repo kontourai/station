@@ -4716,7 +4716,21 @@ export function serverStartFailureContext(logFile: string): string[] {
   ];
 }
 
-export async function start(opts: StartOptions = {}): Promise<void> {
+export async function start(requested: StartOptions = {}): Promise<void> {
+  // First of all: the instance is named after its ports, its build after it.
+  const opts = requested.chooseFreePorts
+    ? {
+        ...requested,
+        ...(await freeStationPorts(
+          requested,
+          listRunningInstances({
+            projectHome: resolveLifecycleHomeTarget({
+              baseDir: requested.baseDir,
+            }).projectHome,
+          }).flatMap(getReservedPorts),
+        )),
+      }
+    : requested;
   // `service run` starts here without passing the `start` or `dev` handler.
   refuseStrandsRuntimeEnvironment(process.env);
   const { build, force, watch } = opts;
@@ -4770,20 +4784,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     homeSource,
     instanceId,
     statePath,
-  } = resolveStartTarget(
-    opts.chooseFreePorts
-      ? {
-          ...opts,
-          ...(await freeStationPorts(
-            opts,
-            listRunningInstances({
-              projectHome: resolveLifecycleHomeTarget({ baseDir: opts.baseDir })
-                .projectHome,
-            }).flatMap(getReservedPorts),
-          )),
-        }
-      : opts,
-  );
+  } = resolveStartTarget(opts);
   const hasExplicitLogFile = opts.logFile !== undefined;
   if (hasExplicitLogFile && !isAbsolute(opts.logFile!)) {
     throw new Error('Explicit log path must be absolute');
