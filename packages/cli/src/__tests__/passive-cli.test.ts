@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spawnSyncBounded } from '../../../../scripts/lib/bounded-capture.mjs';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
@@ -197,6 +198,7 @@ describe('deferred command modules', () => {
   // fails only when the verb runs.
   it('parses a spaced environment flag', async () => {
     // A local address is only tried by a Station that has started once.
+    ensureStationHomeSchemaSync(passiveHome);
     await new EnvironmentSecurityService({ homeDir: passiveHome }).initialize();
     const listed = run(
       'scripts/station-cli.ts',
