@@ -122,6 +122,8 @@ export type StartPickerMenu = {
     | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
+  /** With `agents`: Start asks who should do it. */
+  asking?: true;
 };
 
 export function StartPickerMenus({
@@ -213,6 +215,7 @@ export function StartPickerMenus({
         groups={viewModel.groups}
         flatList={viewModel.flatList}
         newChatDefaultSlug={selection.newChatDefaultSlug}
+        asking={menu.asking}
         selectedSlug={start.agent?.slug}
         loading={runtimeLoading || modelsLoading}
         error={setupError}

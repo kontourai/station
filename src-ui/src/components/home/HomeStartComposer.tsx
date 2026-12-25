@@ -61,7 +61,6 @@ import {
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
 import {
-  CHOOSE_AGENT_NOTICE,
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
@@ -1116,12 +1115,8 @@ export function HomeStartComposer({
             return;
           }
           if (needsChoice) {
-            setNotice({
-              text: CHOOSE_AGENT_NOTICE,
-              tone: 'status',
-            });
             setAgentSearch('');
-            setMenu({ kind: 'agents', trigger: button ?? null });
+            setMenu({ kind: 'agents', trigger: button ?? null, asking: true });
             return;
           }
           startWith(agent);

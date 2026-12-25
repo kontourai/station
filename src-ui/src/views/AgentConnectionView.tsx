@@ -57,6 +57,10 @@ import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicR
 import { asksForSignIn } from '../components/engine-sign-in/account-sign-in-engine';
 import { EngineSignInButton } from '../components/engine-sign-in/EngineSignInButton';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
+import {
+  useMayNotSignIn,
+  useRunsOnSavedAccount,
+} from '../components/engine-sign-in/useMayNotSignIn';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
@@ -618,6 +622,10 @@ function EngineConnectionPage({
     }
   }
 
+  const wantsSignIn = Boolean(form && asksForSignIn(form));
+  const mayNotSignIn = useMayNotSignIn(form?.id, wantsSignIn);
+  const onSavedAccount = useRunsOnSavedAccount(form?.id, wantsSignIn);
+  const signsInAtTop = wantsSignIn && !mayNotSignIn && !onSavedAccount;
   // "Retry check" repairs a check that failed. A ready engine is checked with
   // Check connection and an off one by the sign-in panel's own Check again, so
   // each engine is offered one check, not two; a policy refusal has no repair.
@@ -783,7 +791,7 @@ function EngineConnectionPage({
           <PageFrameActions>
             <ActionRow
               primary={
-                asksForSignIn(form) ? (
+                signsInAtTop ? (
                   <EngineSignInButton
                     variant="primary"
                     engineId={form.id}
@@ -890,7 +898,8 @@ function EngineConnectionPage({
                     readiness={health?.label ?? ''}
                     detail={health?.reason ?? ''}
                     kind="agent"
-                    prerequisites={form.prerequisites}
+                    // The button above does it: no steps for doing it by hand.
+                    prerequisites={signsInAtTop ? [] : form.prerequisites}
                     devicePresentation={devicePresentation}
                   />
                 )}
@@ -926,6 +935,7 @@ function EngineConnectionPage({
                   connectionId={form.id}
                   engine={accountEngine}
                   engineOn={engineOn}
+                  signsInAtTop={signsInAtTop}
                 />
               )}
               {accountEngine && (

@@ -151,7 +151,6 @@ import { SkillExperiencePicker } from '../skill-experiences/SkillExperiencePicke
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
 import { AutomaticEnginePreparation } from './AutomaticEnginePreparation';
 import {
-  CHOOSE_AGENT_NOTICE,
   GLOBAL_CONTEXT,
   modelPickerProviders,
   NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
@@ -1712,8 +1711,8 @@ export function NewChatModal({
         : undefined);
     if (!ready && defaultSelection?.needsChoice) {
       automaticStartAttempted.current = true;
+      // The draft shows "Choose agent", and its Start asks.
       setShowChatOptions(true);
-      setSelectFeedback(CHOOSE_AGENT_NOTICE);
       return;
     }
     const prepare = ready
@@ -2870,8 +2869,11 @@ export function NewChatModal({
             }
             onStart={(button) => {
               if (needsChoice) {
-                setSelectFeedback(CHOOSE_AGENT_NOTICE);
-                setChipMenu({ kind: 'agents', trigger: button ?? null });
+                setChipMenu({
+                  kind: 'agents',
+                  trigger: button ?? null,
+                  asking: true,
+                });
                 return;
               }
               if (!draftAgent) return;

@@ -588,10 +588,6 @@ function newChatOrder(agents: readonly AgentData[]): AgentData[] {
     );
 }
 
-/** Shown when Start needs the person to choose between engines that are ready. */
-export const CHOOSE_AGENT_NOTICE =
-  'Choose who should do this. Your message is kept.';
-
 const STATION_ENGINE_KEY = 'station';
 
 /**

@@ -1,3 +1,4 @@
+import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import { Fragment } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
@@ -5,7 +6,10 @@ import {
   agentEngineDescriptor,
   type EngineDescriptor,
 } from '../../utils/engine';
-import { MODEL_NOT_REPORTED } from '../../utils/modelCapabilities';
+import {
+  ENGINE_DEFAULT_MODEL_LABEL,
+  MODEL_NOT_REPORTED,
+} from '../../utils/modelCapabilities';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
@@ -89,6 +93,12 @@ function AgentPickerRow({
   const devicePresentation = useDevicePresentation();
   const engine = agentEngineDescriptor(agent);
   const runnable = agentRunnability(agent).runnable;
+  // It may run on the engine listed right below: say what sets it apart.
+  const description =
+    agent.description ||
+    (isStationAgentIdentity(agent.slug)
+      ? 'Knows Station and can set things up'
+      : undefined);
   const chipEngine = engineQualifiedBy(engine, agent.name);
   const repeatsAgent =
     normalizedDisplayLabel(engineChipLabel(chipEngine)) ===
@@ -107,7 +117,12 @@ function AgentPickerRow({
   // A row that cannot start keeps its trigger: a Model chosen before the
   // repair (Connect, Set up) is the intent the setup return carries back.
   const showModel = modelReported || !modelUnavailable;
-  const modelText = modelReported ? modelLabel : 'Choose model';
+  // Bare "Default" beside an Agent's name reads as the default Agent.
+  const modelText = !modelReported
+    ? 'Choose model'
+    : modelLabel === ENGINE_DEFAULT_MODEL_LABEL
+      ? 'Default model'
+      : modelLabel;
   return (
     <div
       className="new-chat-modal__agent-row"
@@ -188,12 +203,9 @@ function AgentPickerRow({
             </span>
           </div>
         )}
-        {!agent.engineDefault && agent.description && (
-          <div
-            className="new-chat-modal__agent-purpose"
-            title={agent.description}
-          >
-            {agent.description}
+        {!agent.engineDefault && description && (
+          <div className="new-chat-modal__agent-purpose" title={description}>
+            {description}
           </div>
         )}
         {unavailability && (

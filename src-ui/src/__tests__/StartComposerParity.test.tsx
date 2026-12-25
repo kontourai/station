@@ -1641,7 +1641,8 @@ describe('Home and the dock start the same way', () => {
     );
     expect(ui.starts).toHaveLength(0);
     expect(field().value).toBe('Ship it');
-    expect(screen.getByText(/Choose who should do this/)).toBeTruthy();
+    expect(within(menu).getByText('Who should do this?')).toBeTruthy();
+    expect(within(menu).getByText('Your message is kept.')).toBeTruthy();
 
     fireEvent.click(
       menu.querySelector<HTMLButtonElement>('button[data-agent-slug="codex"]')!,
