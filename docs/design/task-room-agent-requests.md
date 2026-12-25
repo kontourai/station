@@ -297,7 +297,8 @@ Station rests between them as long as each one took, at most a second. Opening t
 chat of a Task brings that Task up to date at once. A chat that cannot catch up is
 logged with its Task and holds up neither the start nor the other chats. Every
 publication has an id of its own: after a start that ended halfway, the next one
-looks at all Tasks again and adds only what is missing.
+looks at all Tasks again and adds only what is missing. A move to another Station
+first brings the Task up to date, since the source is sealed for good.
 
 Local persistence tests at `9f8b407fa` exercised the real journal, SQLite binding
 and room history; the old lifecycle implementation failed the independent-agent

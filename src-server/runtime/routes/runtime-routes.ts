@@ -8575,6 +8575,7 @@ export function configureRuntimeRoutes(
       preview: context.featurePreviews.stationFleet,
       security: context.environmentSecurityService,
       roomRuntime: projectTaskRoomRuntime,
+      catchUp: (taskId) => roomConversation.reconcile(taskId),
     }),
   );
   context.app.route(
