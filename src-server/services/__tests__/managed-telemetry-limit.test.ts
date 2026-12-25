@@ -116,6 +116,10 @@ async function liveService(endpoint: string) {
 
 /** Everything a running Station sends: daily pings and lowering feedback. */
 async function exercise(live: UsageTelemetryService) {
+  // Answered the day before: only the days after an answer are reported.
+  vi.setSystemTime('2026-10-11T10:00:00Z');
+  await live.refreshLiteConfirmations();
+  vi.setSystemTime('2026-10-12T10:00:00Z');
   await live.stationStarted();
   vi.setSystemTime('2026-10-13T10:00:00Z');
   await live.flushDaily();
@@ -258,4 +262,17 @@ test('the product delivery status carries the policy sentence, so clients disabl
   expect((await live.deliveryStatus()).managedDenial).toBe(
     "Acme's policy manages usage sharing: it is turned off. For help, visit https://help.example/station",
   );
+});
+
+test('a day under a managed off is not sent once the policy is lifted, even without a restart', async () => {
+  const operator = await receiver();
+  const { live } = await liveService(operator.endpoint);
+  await live.stationStarted();
+  installManagedCapabilityLimits(policy({ telemetry: false }));
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
+  installManagedCapabilityLimits(null);
+  vi.setSystemTime('2026-10-15T10:00:00Z');
+  await live.flushDaily();
+  expect(operator.payloads).toEqual([]);
 });

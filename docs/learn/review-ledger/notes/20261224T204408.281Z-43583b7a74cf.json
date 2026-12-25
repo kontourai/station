@@ -1,0 +1,7 @@
+{
+  "revision": "4ec60b3a77e91699641c38892642d30f139c65d9",
+
+  "notes": [
+    {"path":"docs/guides/private-runner-partition.md","note":"Added the paragraph on which GitHub image the short helper jobs name. The switch, the list of jobs that ignore it and the 22.04 reason for shipped builds still hold.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml",".github/workflows/container-smoke.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]}
+  ]
+}

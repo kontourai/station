@@ -56,7 +56,9 @@
   transform: translate(-50%, -50%);
 }
 
+/* Only the words darken: a fill would look like a second chosen option. */
 .segmented__option:hover {
+  background: transparent;
   color: var(--st-text);
 }
 
