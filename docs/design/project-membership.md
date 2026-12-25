@@ -163,6 +163,14 @@ requires authenticated recipient identity, current inviter authority, an active
 Project and unconsumed invitation. Consume and record membership atomically.
 Do not auto-join from a link preview, email match or broker account listing.
 
+Joining also records its time and the number of the last message in each
+channel, in the
+[membership store](../../src-server/services/projects/project-member-joins.ts)
+on the Station. No route returns it and it changes nobody's access: members
+read a channel from its beginning. Leaving stores the same. A change of role
+leaves it alone; somebody who leaves and joins again gets a second record. Members from before this
+existed are recorded as unknown.
+
 The initial action model distinguishes viewing shared work, discussion,
 document editing, starting work, approving work, managing members, managing
 extensions, managing layouts and managing compute contributions. The
@@ -319,12 +327,13 @@ commit or external effect; record the actual membership/grant revision used.
 The service's `withProjectAction` leases the exact Project incarnation,
 checks the expected actor and requested action, and supplies a synchronous
 currentness check to the domain mutation. `currentActionAdmission` repeats
-that admission for delayed responses and stream delivery. These helpers do
-not grant device, source, or compute access. Their caller must compose those
+that admission for delayed responses and stream delivery. It answers yes or
+no, and throws when access could not be checked, which allows nothing and is
+not a refusal either. These helpers do not grant device, source, or compute access. Their caller must compose those
 independent checks; the Room access adapter does so through its runtime ports.
 The focused access test exercises contributor writes, viewer reads with writes
-refused, stale-actor refusal, and revoked transport. It does not establish a
-production two-person browser journey.
+refused, stale-actor refusal, revoked transport, and storage that cannot
+answer. It does not establish a production two-person browser journey.
 
 ## Project agent authoring and tool acquisition
 

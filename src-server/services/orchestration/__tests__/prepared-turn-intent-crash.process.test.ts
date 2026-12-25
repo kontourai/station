@@ -82,6 +82,7 @@ class LiveResumeAdapter extends GateTestAdapter {
 async function killedOwner(
   databasePath: string,
   phase:
+    | 'reserved'
     | 'prepared'
     | 'invoked'
     | 'begun'
@@ -222,6 +223,42 @@ test('a killed prepared owner leaves the exact final input retrievable without i
     displayInput: INPUT,
     ambientContext: AMBIENT,
   });
+}, 90_000);
+
+test('a start killed before its input was kept leaves nothing busy at the next start', async () => {
+  const root = makeTempDir('reserved-start-crash-');
+  const path = join(root, 'events.sqlite');
+  const folder = join(root, 'project');
+  mkdirSync(folder);
+  await killedOwner(path, 'reserved', folder);
+  const states = () => {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      return db
+        .prepare(
+          'SELECT state FROM orchestration_turn_boundaries WHERE thread_id = ?',
+        )
+        .all(THREAD)
+        .map((row) => row.state);
+    } finally {
+      db.close();
+    }
+  };
+  expect(states()).toEqual(['reserved']);
+
+  const store = new EventStore(path);
+  stores.push(store);
+  const service = new OrchestrationService({
+    adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+    eventBus: new EventBus(),
+    eventStore: store,
+    logger: { debug() {}, warn() {} },
+  });
+  services.push(service);
+  service.initialize();
+  expect(states()).toEqual([]);
+  expect(service.mayHaveReachedEngine(THREAD)).toBe(false);
+  expect(service.findActiveWorkspaceWriters(folder, new Set())).toEqual([]);
 }, 90_000);
 
 test.each([

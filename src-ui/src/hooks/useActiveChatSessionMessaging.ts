@@ -16,12 +16,15 @@ import {
 } from '@kontourai/station-contracts/orchestration';
 import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   errorCodeOf,
   isSteerConflictCode,
   MODEL_NOT_ADVERTISED_CODE,
   PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
+import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import {
   type ChatHttpError,
   conversationQueries,
@@ -44,6 +47,7 @@ import {
   skillExperienceInputErrors,
 } from '@kontourai/station-shared/skill-experience-values';
 import { useCallback, useRef } from 'react';
+import { stationComputer } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
 import { conversationAccessFor } from '../connections/station-connection';
 import {
@@ -368,6 +372,13 @@ function withLocalSendKey(
     clientTurnId,
   ].slice(-LOCAL_SEND_KEYS_MAX);
 }
+
+/** Refused because of its files: the text alone can be sent. */
+const REFUSED_WITH_FILES: ReadonlySet<string> = new Set([
+  ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_DISK_LOW_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
+]);
 
 function withoutDeliveryCheck(
   checks: ChatUIState['deliveryChecks'],
@@ -2373,7 +2384,7 @@ export function useSendMessage(
         // archive#191). Translated via the same shared table the mid-stream
         // SSE path uses, so the copy is consistent regardless of which of
         // the two raw-error surfaces produced it.
-        const translated =
+        const failure =
           foreground?.translation ??
           (err.code === SESSION_START_HELD_CODE ||
           err.code === PROVIDER_SESSION_START_FAILED_CODE
@@ -2399,6 +2410,23 @@ export function useSendMessage(
                 }),
               }
             : describeStationFailure(err, connection, resolvedTurnId));
+        // Which computer is full depends on where this person sits. A chat of
+        // another Station keeps the server's neutral words.
+        const translated =
+          err.code === ATTACHMENT_DISK_LOW_CODE && !connection
+            ? {
+                ...failure,
+                body: failure.body.replace(
+                  'The computer Station runs on',
+                  // As the page already knows it: no request of its own.
+                  stationComputer(
+                    queryClient.getQueryData<{
+                      devicePresentation?: DevicePresentation;
+                    }>(['system-status', hostApiBase])?.devicePresentation,
+                  ),
+                ),
+              }
+            : failure;
         const terminalSession = foregroundIndeterminate
           ? false
           : (translated as ChatErrorTranslation).terminalSession;
@@ -2558,7 +2586,7 @@ export function useSendMessage(
           // (Other `retryable: false` classes, e.g. an engine sign-in, keep
           // Retry here: after signing in on the host, it is the next step.)
           action:
-            err.code === ATTACHMENT_INPUT_UNSUPPORTED_CODE && !dispatchClaim
+            REFUSED_WITH_FILES.has(err.code ?? '') && !dispatchClaim
               ? {
                   label: 'Remove attachments',
                   handler: () =>

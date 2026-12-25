@@ -614,7 +614,8 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-checkout-freshness` | How far a Project's checkout is behind its upstream, from local git refs: the `GET /api/projects/:slug/checkout-freshness` view (`stale`, `not-stale` or `unknown` with a reason), the default thresholds, `resolveProjectCheckoutStaleThresholds` and `projectCheckoutStaleReasons` |
 | `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` preview, grant, launch, response, resume, cancel and Project policy requests and parsers, local Agent and model selection, run and stage receipts, typed refusals and host identifiers for rehearsal and local Ollama execution |
 | `@kontourai/station-contracts/project-open-factory` | What a Project's Open Factory declaration asks for: the `GET /api/projects/:slug/open-factory` view (`absent` with a reason, or `inspected` with status, source commit, digest, diagnostics and a bounded inventory), the `open-factory-inspection` preview ID and the text, stage and diagnostic bounds |
-| `@kontourai/station-contracts/project-lifecycle` | Pause, Archive and Delete for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork`, the held-turn refusal, and the `GET /api/projects/:slug/deletion-preview` counts |
+| `@kontourai/station-contracts/project-deletion` | Delete for a Project: the `GET /api/projects/:slug/deletion-preview` counts (`ProjectDeletionPreview`), the lines the question shows (`describeProjectDeletion`), why Delete is refused (`projectDeletionRefusal`) and its answer (`ProjectDeleted`) |
+| `@kontourai/station-contracts/project-lifecycle` | Pause and Archive for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork` and the held-turn refusal |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
 | `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
 | `@kontourai/station-contracts/project-worktree-sizes` | Size results by kept chat conversation ID and the completeness flag for the [worktree sizes route](api.md#kept-project-worktrees). |
@@ -1498,12 +1499,15 @@ non-retryable.
 | `create_request_conflict` | `conflict` | `false` |
 | `create_request_indeterminate` | `indeterminate` | `false` |
 | `continuation_place_refused` | `input_unsupported` | `false` |
+| `tool_not_allowed` | `permission_denied` | `false` |
 | `acp-approval-takeover-failed` | `warning` | `false` |
 | `acp_approval_governance_refused` | `permission_denied` | `false` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
+| `attachment_disk_low` | `conflict` | `false` |
 | `attachment_input_unsupported` | `input_unsupported` | `false` |
+| `attachment_limit_reached` | `conflict` | `false` |
 | `authentication_rate_limited` | `rate_limited` | `true` |
 | `client_protocol_invalid` | `input_unsupported` | `false` |
 | `client_protocol_unsupported` | `input_unsupported` | `false` |
@@ -1621,7 +1625,9 @@ running, `parallel_writer_workspace` records a workspace decision on an
 affected Session, and person/native-title control codes do not represent
 turn execution or session startup. The knowledge index's
 `no_embedding_provider` code refuses a request when no embedding provider is
-configured, so it is a request refusal, not a turn or start failure. Class-field exclusions separately name application
+configured, so it is a request refusal, not a turn or start failure. So is
+`settings_file_changed`, which refuses a settings save when the file was edited
+meanwhile. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
@@ -2033,7 +2039,14 @@ An engine that answers `session/new` (or `session/load`) with ACP's
 required", as the ACP SDK builds it) is refused the same way, carrying
 `ENGINE_SIGN_IN_REQUIRED_CODE` (`engine-sign-in-required`, kind `auth`, from
 `provider`); the same error on a prompt is that turn's `runtime.error` with the
-same code, and chat renders both as a prompt to sign in to the engine.
+same code, and chat renders both as a prompt to sign in to the engine. Claude
+Code (`authentication_failed`, but not a 403) and Codex (`unauthorized`) end a
+turn with it when they can no longer use a login, whatever their status says.
+Until a message is answered or the person signs in, the engine's connection
+carries `config.signInRefused`, and its account and Agents carry
+`signInExpired`. The Agent stays available: `connectionMayTryAgain` (from
+`tool`) is true when that refusal is all there is against a connection, and
+nothing that sends a message may stop at it.
 A start that asks for a credential profile other than `default` on a
 connection whose engine sign-in Station owns is refused before launch with
 `ENGINE_CREDENTIAL_PROFILE_UNSUPPORTED_CODE`
@@ -3249,7 +3262,8 @@ message and permanently fences v2/v3 writers. The private request journal advanc
 to `station.task-room-work-store/v4` when a request carries attachments; new readers
 retain support for previous versions, while older binaries refuse the upgraded
 journal. Reserving a shared request advances it to
-`station.task-room-work-store/v5` and preserves the personal records.
+`station.task-room-work-store/v5`. Personal records have moved to a file per Task
+(`station.task-room-work-task/v1`).
 Older readers refuse v5. See the [private reservation](../design/task-room-agent-requests.md#private-shared-reservation)
 for the combined journal limits.
 
@@ -3397,6 +3411,9 @@ edit or delete by anyone but the message's person author.
 `PROJECT_ROOM_FILES_UNAVAILABLE_CODE` (`project_room_files_unavailable`, an
 `unavailable` failure a later retry can clear) is the 503 refusal of a new
 attachment while the room's file store cannot read every file record.
+`PROJECT_ROOM_DISK_LOW_CODE` (`project_room_disk_low`, a `conflict` failure) is
+the 409 refusal of a new attachment while the computer Station runs on is almost
+full.
 `PROJECT_ROOM_LIMITS` bounds reactions
 (`reactionEmojiPerMessage` 20, `reactionsPerMessage` 100, `reactionEmojiBytes`
 32) and revisions (`revisionsPerMessage` 50). `projectRoomReactionEmojiProblem`

@@ -41,7 +41,7 @@
  * specificity as the `flex-shrink: 1; overflow: hidden` that used to live on
  * this rule, so which one applied was decided by bundled stylesheet order
  * rather than by intent. When the shrinking pair won, a news-carrying
- * connection chip (`Can't connect` / `Reconnecting` / `Credential required`)
+ * connection chip (`Offline` / `Reconnecting` / `Credential required`)
  * grew the cluster past the space left over and the cluster clipped ITSELF
  * away: all four controls stayed in the DOM and in the accessibility tree
  * while painting no pixels, and the offline banner took the hit test at
@@ -772,51 +772,6 @@
 }
 
 /* ── ChatInputArea ── */
-/* archive#3344: attached files, shown in the composer rather than only behind
-   the paperclip popover, so a pasted screenshot is visibly attached. The row
-   scrolls instead of wrapping — wrapping grows the composer upward and pushes
-   Send off a phone screen. */
-.composer-attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  padding: 0;
-  list-style: none;
-  /* Chips wrap rather than scroll: a sideways scroller hid the second chip's
-     × off a phone's right edge with no cue that more was there. Two rows
-     show; a longer list scrolls vertically inside them. */
-  max-height: calc(2 * 50px + var(--space-2));
-  overflow-y: auto;
-}
-
-.composer-attachments__chip {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  gap: var(--space-1);
-  align-items: center;
-  max-width: min(260px, 80vw);
-  padding: 2px 2px 2px var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--st-radius-control);
-}
-
-.composer-attachments__chip--blocked {
-  border-color: var(--error-text);
-}
-
-/* Name over status, so a long status line never wraps the chip into a
-   four-line column around the thumbnail. */
-.composer-attachments__text {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
 
 .composer-mentions {
   display: flex;
@@ -885,129 +840,6 @@
   color: var(--k-text-muted);
 }
 
-.composer-attachments__thumb {
-  flex: 0 0 28px;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  object-fit: cover;
-  border-radius: var(--st-radius-control);
-}
-
-.composer-attachments__thumb-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: var(--st-radius-control);
-  cursor: zoom-in;
-}
-
-.composer-attachments__thumb-button:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.composer-attachments__glyph {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-}
-
-.composer-attachments__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* archive#3375: the chip says the bytes changed. It is a label, not a control
-   — nothing here is clickable, so it carries no target-size obligation. */
-.composer-attachments__resized {
-  flex: 0 0 auto;
-  padding: 0 var(--space-1);
-  color: var(--text-tertiary);
-  font-size: var(--k-text-sm);
-  white-space: nowrap;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--st-radius-control);
-}
-
-.composer-attachments__remove {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  line-height: 1;
-  background: none;
-  border: none;
-  border-radius: var(--st-radius-control);
-  cursor: pointer;
-}
-
-.composer-attachments__remove:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
-.composer-attachments__stage {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  overflow: hidden;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.composer-attachments__chip--blocked .composer-attachments__stage {
-  color: var(--error-text);
-}
-
-.composer-attachments__stage progress {
-  inline-size: 4rem;
-  block-size: 0.4rem;
-}
-
-.composer-attachments__action {
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: var(--st-radius-control);
-  background: transparent;
-  /* --accent-primary, not a --accent no theme root defines: the unresolvable
-     name rendered as inherited text color, so the stage button was not
-     accent-colored in either palette (station#3050 class). */
-  color: var(--accent-primary);
-  cursor: pointer;
-  font: inherit;
-  white-space: nowrap;
-  padding: 0.1rem 0.2rem;
-}
-
-.composer-attachments__choose {
-  color: var(--accent-primary);
-  cursor: pointer;
-  font: inherit;
-}
-
-.composer-attachments__choose input {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
 /* archive#3344: on a touch device this control has to meet
    the same 44px floor its composer siblings do (WCAG 2.5.5) — a 20px target
    between a thumbnail and the next chip is a mis-tap waiting to happen. The
@@ -1060,7 +892,10 @@
       input[type="url"],
       input[type="tel"],
       input[type="number"],
+      input[type="date"],
+      input[type="datetime-local"],
       input[type="time"],
+      .picker-field__face,
       select:not([multiple]),
       textarea:not([readonly])
     ),
@@ -1104,22 +939,6 @@
     ) {
     min-width: 44px;
     min-height: 44px;
-  }
-  .composer-attachments__chip {
-    min-height: 44px;
-  }
-  .composer-attachments__remove,
-  .composer-attachments__thumb-button {
-    min-width: 44px;
-    height: 44px;
-  }
-  .composer-attachments__action {
-    min-height: 44px;
-    padding-inline: var(--space-2);
-  }
-  /* Two chips per row on a phone, so two screenshots take one row. */
-  .composer-attachments__chip {
-    max-width: calc(50% - var(--space-1));
   }
 
   .menu-row.menu-row {
@@ -1369,15 +1188,6 @@
   fill: currentColor;
 }
 
-/* The engine name shrinks to an ellipsis. */
-.chat-input__chip-caption-engine {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: pre;
-}
-
 /* The next-send destination stays visible while composer settings is closed.
    Its type and tone are the composer notice's (index.css). It starts on the
    draft's own text edge, like the notices under the draft: the capsule's
@@ -1435,6 +1245,17 @@
   }
 
   .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  /* A Station chip that says its state needs the place of the logo and of
+     the page's name, which would be cut to a letter or two. Home stays in
+     the menu beside them. */
+  .app-toolbar:has(.app-toolbar__conn-state--said)
+    :is(
+      .app-toolbar__lockup,
+      .app-toolbar__breadcrumb.app-toolbar__breadcrumb
+    ) {
     display: none;
   }
 
@@ -1696,10 +1517,6 @@
   background: color-mix(in srgb, var(--error-text) 12%, transparent);
 }
 
-.chat-controls {
-  position: relative;
-}
-
 /* ── Mobile responsive ── */
 /* A failed turn's notice with its recovery: a card, because it needs the
    person. A system event that only states a fact is a transcript marker
@@ -1880,13 +1697,6 @@
     inset-block-start: var(--k-space-1);
     inset-inline-end: var(--k-space-2);
     margin: 0;
-  }
-
-  .conversation-body--record
-    .conversation-reader[data-transcript-mobile="false"]
-    .message.assistant
-    .message__sender {
-    padding-inline-end: calc(var(--k-space-6) * 4);
   }
 
   .turn-footer__actions {
@@ -2250,6 +2060,7 @@
   /* A phone's chip is the dot and the chevron: the name and the state are in
      its accessible name, and holding the chip reveals the name. */
   .app-toolbar__conn {
+    position: relative;
     box-sizing: border-box;
     width: auto;
     min-width: 44px;
@@ -2262,9 +2073,6 @@
   }
   /* The notice mark overlays the dot instead of taking inline width, so a
      Station with notices keeps the same chip width as one without. */
-  .app-toolbar__conn {
-    position: relative;
-  }
   .app-toolbar__conn .app-toolbar__conn-notice {
     position: absolute;
     top: 6px;
@@ -2273,8 +2081,16 @@
     line-height: 1;
     pointer-events: none;
   }
-  .app-toolbar__conn-state {
-    display: none;
+  /* index.css hides a state's word on a phone; these states are said. The row
+     keeps its height: the wordmark gives up its place, then the words shorten,
+     and no button leaves the screen. */
+  .app-toolbar__actions:has(.app-toolbar__conn-state--said) {
+    flex-shrink: 1;
+  }
+  .app-toolbar__conn .app-toolbar__conn-state--said {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .composer-popover-overlay {
@@ -2326,15 +2142,6 @@
 
   /* ── Dock chrome: simplify + un-nest for touch ── */
 
-  /* Keyboard-shortcut hints are meaningless on touch and crowd the chrome.
-     Drop every subtitle/shortcut glyph throughout the dock so the header and
-     tab-action buttons collapse to a single, legible line. */
-  .chat-dock__title .chat-dock__subtitle,
-  .chat-dock__new .chat-dock__subtitle,
-  .chat-dock__maximize-btn .chat-dock__subtitle {
-    display: none;
-  }
-
   /* Header: tighten padding, keep title from overflowing 390px, and give the
      interactive controls real 44x44 tap targets. */
   .chat-dock__header {
@@ -2352,8 +2159,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .chat-dock__title > .chat-dock__icon-btn,
-  .chat-dock__counter {
+  .chat-dock__title > .chat-dock__icon-btn {
     display: none;
   }
   .chat-dock__header-actions {
@@ -2400,21 +2206,11 @@
     width: 100%;
     min-width: 0;
   }
-  .chat-controls {
-    flex: 0 0 auto;
-    width: 100%;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 4px;
-    min-width: 0;
-    max-width: 100%;
-  }
   .chat-controls-row {
     flex: 0 0 auto;
     min-width: 0;
   }
-  .chat-input .chat-input__send-btn,
-  .chat-input__cancel-btn {
+  .chat-input .chat-input__send-btn {
     min-height: 44px;
   }
 

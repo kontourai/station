@@ -1156,7 +1156,10 @@ true, because an older host answers 404.
 On a host with the `projectRoomLive` flag (#4798), every room hook of a
 Project on one Station and authority shares one live connection
 (`GET /api/projects/:slug/rooms/live`), reopened once when the set of rooms
-changes. Instead of re-reading history on each change, `useProjectRoom` merges
+changes. A dropped connection keeps the room and its content, and reconnects.
+A refused one (401/403) makes each room read itself again: a room that is
+refused too stops, and one that can still be read tries the connection once
+more. Instead of re-reading history on each change, `useProjectRoom` merges
 an `append` into the newest window and an `update` into every window or kept
 row that holds the message, each merge taking the next `readSeq`. A message
 past the next sequence is first backfilled from history (`after` the last
@@ -1346,8 +1349,9 @@ Upload accepts `ChatAttachmentInput[]` and returns `TaskRoomAttachment[]`; fetch
 returns an authenticated binary `Response`. Pass captured request scope through
 `options` as for other room operations. The server checks current Task incarnation
 and message-write authority for uploads, history-read authority for reads.
-Upload returns HTTP 409 if the batch would add unique bytes beyond the Task room
-attachment store's size budget.
+Upload returns HTTP 409 with `code` `attachment_disk_low` if the computer Station
+runs on is almost full, or `attachment_limit_reached` if the batch would exceed
+the size limit somebody set for this Station.
 
 Pass returned descriptors as optional `attachments` on human-message append input,
 agent request input, or `taskRoomReply`. Keep these references unchanged alongside
@@ -1552,7 +1556,9 @@ The server also checks the expected Task incarnation.
 `@kontourai/station-sdk/project-task-rooms` exports
 `useTaskRoomAgentOptionsQuery(projectSlug, scope, enabled?)`,
 `useTaskRoomAgentRequestsQuery(taskId, taskCreatedAt, scope, enabled?)` and
-`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope)`.
+`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope, signalOf?)`.
+`signalOf(input)` returns the signal that ends that one sending. Offline, the
+mutation fails at once instead of going out when the connection returns.
 The captured scope requires `apiBase`, `authorityKey` and `isCurrent()`; absent
 or stale scope never falls back to the ambient connection. Request caches
 include connection authority, Task identity and incarnation. Request cards
@@ -1571,8 +1577,11 @@ a retry itself was not sent.
 After the create starts, an error can mean the execution already exists.
 Retain the exact operation and intent for an explicit retry or inspection;
 never generate a replacement operation automatically. A retry preflight failure
-proves only that retry was not sent; it does not resolve a prior unknown create. Server non-success
-envelopes throw HTTP errors rather than returning every refusal union arm.
+proves only that retry was not sent; it does not resolve a prior unknown create.
+A `409` that proves the agent was never reached returns `kind: 'refused'` with
+`folder-busy` (and the busy `task`, when readable), `own-copy`, `not-started`,
+`capacity` or `input`. That request can be sent again under a new operation.
+Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or
 customer acceptance.
 
@@ -1698,9 +1707,28 @@ access.
 ### Coding tree and text preview bounds
 
 `GET /api/coding/files` accepts integer `depth` from 0 to 10 and
-`maxEntries` from 1 to 5000; defaults are 3 and 500. Invalid values receive
+`maxEntries` from 1 to 50000; defaults are 3 and 500. Invalid values receive
 400 rather than being clamped. Listings exclude symlinks and preserve workspace
 containment while traversing asynchronously.
+
+A listing goes level by level. The folder asked for comes first and whole, up to
+5000 entries or `maxEntries`. `total` counts all of its entries, and
+`truncated: true` says when it holds more than the answer. Folders in it are
+then listed whole or not at all, until the answer holds `maxEntries`. One that
+was not listed has no children and says why in `contents`: `not-loaded`, or
+`unreadable` when Station may not read it. Asking for an unreadable folder itself
+returns 409 with code `folder-unreadable`.
+
+`useCodingFolderQuery(location, folder)` reads one folder, `''` for the
+workspace. `useCodingFileSearchQuery(location, query)` searches the whole
+workspace for names that hold the query, or paths once it has a `/`: best
+matches first, up to 200, without files that Git ignores. Both resolve to `CodingFolder` (`{ entries, truncated, total? }`) with
+paths relative to `workingDir`. Pass `limit` in the folder query's config, up to
+`CODING_FOLDER_MAX`, to read more of a folder with over 5000 entries. An older
+Station gives no `total`; there, `truncated` means the folder may hold more.
+Creating, renaming or deleting a file refreshes them. `useCodingFilesQuery`
+returns the workspace listing alone, so check `contents` before calling a folder
+empty.
 
 `createCodingFile` and `renameCodingFile` reject a name already in use by a
 file or folder with a `StationHttpError` carrying status 409 and code
@@ -2615,6 +2643,11 @@ exposes the same scoped key for explicit invalidation. The default sources are
 personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
+`station.messages` finds what a person asked and everything the agent wrote in
+its answer. After an update, Station adds the missing parts of older answers in the
+background. Until then this source answers `partial` with the reason
+`source-partial`, beside its results.
+
 Include `session` in `filters.kinds` to search for chats by linked pull request.
 The `station.linked-pull-requests` source requires **Pull request agent feedback**
 on a personal Station. It checks up to 500 recent history rows and returns up
@@ -3280,7 +3313,8 @@ workspace checks when an Agent starts. See [repository acquisition](api.md#repos
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the
-UUID at `/api/projects/creation-requests/:id` after an uncertain response.
+UUID at `/api/projects/creation-requests/:id` after an uncertain response. A 404
+there means that nothing was made, and the same UUID can be sent again.
 `applyProjectLayout(apiBase, slug, layoutId, opts?)` accepts
 `opts.creationRequestId` and optional `opts.retryUncertain` alongside the
 captured request scope. These fields are sent as apply input; the server still
@@ -3312,6 +3346,11 @@ Pauses, resumes, archives or unarchives a Project
 
 What deleting the Project removes, stops and keeps
 (`GET /api/projects/:slug/deletion-preview`), as `ProjectDeletionPreview`.
+A count that could not be read is `null`, not 0. `describeProjectDeletion`
+from `@kontourai/station-contracts/project-deletion` turns the preview into
+the lines the app and the command line show, and `projectDeletionRefusal` says
+why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
+with `false`, Station keeps clearing the rest by itself.
 
 ### `useProjectSchedulesCapability()`
 
@@ -3411,7 +3450,9 @@ currently becomes `null`, so that value is not proof of a clean repository.
 The status endpoint accepts `compareProjectBase=1` for an optional
 `projectBase` comparison to the Project repository's locally recorded
 `origin` default branch. The response identifies the exact ref and reports
-ahead and behind separately from the upstream counts. An unresolved comparison
+ahead and behind separately from the upstream counts. `unpushed` is what is
+still to be pushed: the same as `ahead`, or for a branch that follows none yet,
+the commits no remote has. An unresolved comparison
 returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
@@ -3424,7 +3465,8 @@ becomes `[]`, which does not establish an empty repository history.
 
 Accepts the same `{ projectSlug, workingDir }` location and reads
 `/api/coding/git/branches`, returning `GitBranch[]` (`name`, `sha`, a relative
-committer `date`, `current`). Disabled unless both fields are nonempty. A
+committer `date`, `current`, and `openIn`, another folder that has the branch
+open). Disabled unless both fields are nonempty. A
 `success: false` envelope currently becomes `[]`, which does not establish a
 repository without branches.
 
@@ -3484,16 +3526,35 @@ Takes the same `{ projectSlug, workingDir }` location as the git reads.
 to `GitCheckoutResult` (`{ branch }`, the branch HEAD now names). `create`
 creates the branch from HEAD.
 
+A branch that another folder has open returns `409 branch-open-elsewhere`, and
+the message names the folder. Nothing is switched.
+
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits staged and unstaged changes, including staged
-renames and deletions, and adds non-ignored untracked files. Station skips
-nested repositories.
-If the index has unresolved conflicts, `/api/coding/git/commit` returns
-`409 unresolved-conflicts` before staging anything. Resolve and stage those
-files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
-The server resolves the Project's own folder from `projectSlug`.
-`workingDir` selects a repository inside it.
+`mutate({ message, revision, paths })` commits the chosen files as the folder
+holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
+from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
+nested?, undrawn?, revision, patchError? }` compared with the last commit.
+`nested` lists repositories a commit leaves out. `undrawn` lists new files the
+patch does not contain: a possible secret, a link, or one that is too large.
+Say so beside the patch. `fetchCodingDiff` returns only a string, so it fails
+instead. When Station knows the files but cannot draw the patch, `patchError`
+says why, and the files can still be committed. Each file has its `path`,
+`change` (`new`, `changed` or `deleted`), whether any of it is `staged`, and a
+`concern` when a new file looks like a secret.
+
+If the folder no longer matches `revision`, nothing is committed and the route
+returns `409 changes-moved`. A file left out keeps its change, and stays staged
+if it was. During a merge, cherry-pick or revert Git records everything or
+nothing, so leaving a file out returns `409 partial-merge`. `409 detached-head`
+and `409 no-author` name what to set up first. A `409 secrets` names the files
+in `error.details.files`. Station skips nested repositories. If the index has
+unresolved conflicts, `/api/coding/git/commit` returns `409
+unresolved-conflicts` before staging anything. Resolve and stage those files in
+Git before retrying. Success resolves to `GitCommitResult` (`{ sha,
+changedByHook? }`); the second lists files a Git hook changed. The server
+resolves the Project's own folder from `projectSlug`. `workingDir` selects a
+repository inside it.
 
 ### `useGitPushMutation(location)`
 
@@ -3502,15 +3563,18 @@ The server resolves the Project's own folder from `projectSlug`.
 `remote` is optional: Stations released before SDK 0.8.0 answer with `output`
 alone.
 
-Commit and push are the Station operator's act: the server answers any other
-caller with `403`, and the SDK grants nothing of its own. A write whose
+Commit and push act in the Project's folder, a repository inside it, or one of
+its own worktrees (a chat's separate copy), on that folder's branch. They are
+the Station operator's act: the server answers any other caller with `403`,
+and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
 when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
 reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
-so an open pane refreshes, and a closed pane refreshes when it reopens.
+so an open pane refreshes, and a closed pane refreshes when it reopens. A refused
+commit invalidates them too, because the folder may no longer be what was shown.
 
 ### `useProviderCommandsQuery(provider, config?)`
 
@@ -4880,7 +4944,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 ```
 
 The SDK `Button` keeps its primary default, native submit default and `loading`
-prop. Loading now keeps the action's label visible, marks it busy and disables
+prop. Loading now keeps the action's label visible, marks it busy and refuses
 activation. Shell and SDK buttons share the `@kontourai/station-sdk/action-control`
 entry and its imported stylesheet. This changes SDK button presentation from
 inline per-instance styles to the shared token-based recipe; caller `style`,
@@ -4889,7 +4953,7 @@ inline per-instance styles to the shared token-based recipe; caller `style`,
 `ActionControl` defaults to `variant="secondary"`, `size="md"` and `type="button"`.
 It accepts `primary` (the one filled action in a view), `secondary`, `ghost` and
 `danger` variants; `sm` and `md` sizes; a `tone="link"` that gives a ghost button
-the accent as its text colour; `active`; `pending`; and an optional `pendingLabel`.
+the accent as its text colour; `active`; `pending`; and an optional `pendingLabel` and `outcome`.
 `danger` is the secondary shape in the danger ink; a confirmation dialog fills its
 confirming button. The `danger-outline`, `success` and `link` variants and the `lg`
 size are retired: they still render, as `danger`, `secondary`, `ghost` with
@@ -4900,8 +4964,16 @@ derive from otherwise: the danger ink falls back to the kit's red pulled toward
 the scheme's text colour, and every variant holds 4.5:1 at rest and on hover with
 the kit tokens alone
 ([ActionControl.kitOnly.chromium.test.tsx](../../src-ui/src/components/__tests__/ActionControl.kitOnly.chromium.test.tsx)).
-It owns disabled/busy rendering. It does not dispatch mutations,
-choose authority or retry requests. Consumers need the shared `@kontourai/ui`
+It owns disabled/busy rendering. A browser takes keyboard focus off a disabled
+button, so a control that becomes unavailable while a person is on it stays
+focused with `aria-disabled` and refuses every press. Once they leave, it is
+disabled natively, and it never takes focus back. A key held through the wait
+does not press it again. After a press, `pending` tells
+a screen reader "Save, busy" and then "Save, no longer busy". Set the optional
+`outcome` to `done` or `failed` in the update that clears `pending` to say how it
+ended instead
+([action-control-focus.browser.test.tsx](../../src-ui/src/__tests__/action-control-focus.browser.test.tsx)).
+It does not dispatch mutations, choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.
@@ -6445,7 +6517,9 @@ await confirmCheckpointRestore(
 
 The server consumes a preview once and refuses stale authority, expiry,
 session/turn mismatch, workspace changes after preview, or a workspace with an
-active or starting local turn. Restore changes repository files only; it does
+active or starting local turn. It also refuses while git cannot say which
+repository an active turn works in (`workspace_of_active_turn_unknown`).
+Restore changes repository files only; it does
 not rewind conversation history or external tool effects. Treat an
 indeterminate response as possible effect and inspect the workspace before
 retrying. Previews are held in server memory, so a restart requires a new one.
@@ -8244,7 +8318,7 @@ The hook polls every 30 seconds while enabled and refreshes stale data on mount/
 HTTP 401/403 stops polling; explicit retry can reauthorize the read. A consumer
 must hide cached data on an error or lost authority, as the Profile operator
 panel does. A query key is not an operator grant. The server requires the bound
-Station owner (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
+Station operator (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
 workers are refused. Ordinary usage/rescan responses omit the person breakdown.
 
 The [monitoring guide](../guides/monitoring.md#operator-view-of-this-instance)

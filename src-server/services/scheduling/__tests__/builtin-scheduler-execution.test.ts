@@ -474,9 +474,10 @@ describe('executeSchedulerJobAttempt', () => {
       'scheduler',
       expect.objectContaining({
         category: 'job-failure',
-        title: 'Job "Never invoked check" failed',
+        title: 'Never invoked check',
         body: reason,
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -740,6 +741,34 @@ describe('executeSchedulerJobAttempt', () => {
     };
   }
 
+  test('an automation that keeps failing holds one live notice, the latest', async () => {
+    const notificationService = realNotifications('keeps-failing');
+    const spy = outboxSpy();
+    for (const [job, id] of [
+      ['other', 'run-o-1'],
+      ['flaky', 'run-a-1'],
+      ['flaky', 'run-b-1'],
+      // Found again by the recovery loop: the same run, no second notice.
+      ['flaky', 'run-b-1'],
+    ] as const)
+      await announceSchedulerJobFailure({
+        job,
+        id,
+        error: `failure of ${id}`,
+        announcedRunIds: new Set(),
+        broadcast: vi.fn(),
+        notificationService,
+        outbox: spy.outbox,
+      });
+    const live = (
+      await notificationService.listInbox(undefined, async () => () => true)
+    ).filter((entry) => entry.status === 'delivered');
+    expect(live.map((entry) => entry.body).sort()).toEqual([
+      'failure of run-b-1',
+      'failure of run-o-1',
+    ]);
+  });
+
   test('a later failure still reaches the bell after an earlier one was dismissed', async () => {
     // A dismissal is terminal for the notification it dismisses. Under a
     // job-scoped dedupe tag it was also terminal for every FUTURE failure of
@@ -818,7 +847,7 @@ describe('executeSchedulerJobAttempt', () => {
       outbox: spy.outbox,
     });
     const [existing] = await notificationService.list();
-    void notificationService.action(existing!.id, 'view-logs');
+    void notificationService.action(existing!.id, 'view-scheduler');
     await held;
 
     await announceSchedulerJobFailure({

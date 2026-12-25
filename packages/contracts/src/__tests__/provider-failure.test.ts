@@ -63,7 +63,9 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['acp_resume_configuration_changed', 'conflict', false],
     ['approval-escalation-requires-restart', 'warning', false],
     ['approval-full-access-not-granted', 'permission_denied', false],
+    ['attachment_disk_low', 'conflict', false],
     ['attachment_input_unsupported', 'input_unsupported', false],
+    ['attachment_limit_reached', 'conflict', false],
     ['authentication_rate_limited', 'rate_limited', true],
     ['client_protocol_invalid', 'input_unsupported', false],
     ['client_protocol_unsupported', 'input_unsupported', false],
@@ -151,6 +153,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['project_identity_not_prepared', 'input_unsupported', false],
     // #5065: a full Project memory is a state refusal, like project_held.
     ['project_memory_full', 'conflict', false],
+    ['project_room_disk_low', 'conflict', false],
     ['project_room_files_unavailable', 'unavailable', true],
     ['project_room_forbidden', 'permission_denied', false],
     ['project_room_project_not_found', 'input_unsupported', false],
@@ -175,6 +178,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['workload-memory-pressure-cleared', 'warning', false],
     ['worktree_unavailable', 'permission_denied', false],
     ['parallel_writer_refused', 'permission_denied', false],
+    ['tool_not_allowed', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {

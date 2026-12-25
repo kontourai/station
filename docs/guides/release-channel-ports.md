@@ -275,9 +275,10 @@ request (`runtime\update-request.json`); the launcher trials it and keeps or
 rolls it back, and `install.ps1` reports that verdict (exit 0 when it
 committed, 1 otherwise). When it is registered but stopped, `install.ps1`
 stops it through its manager, switches `current`, records the version for its
-launcher, starts nothing, and leaves it stopped. An update the launcher left
-unfinished, or one it could not roll back, is refused until the service
-finishes it. A service installed before the launcher ran Windows services is
+launcher, starts nothing, and leaves it stopped. When the last update did not
+finish, `install.ps1` unpacks the new version, switches nothing, and prints
+that version's [`service recover`](../reference/cli.md#settle-a-failed-update)
+command. A service installed before the launcher ran Windows services is
 refused with a migration in order: `service uninstall` with the installed
 version, `install.ps1` again with `STATION_INSTALL_NO_START=1`, then `service
 install` with the new version (the old version's CLI cannot install a launcher

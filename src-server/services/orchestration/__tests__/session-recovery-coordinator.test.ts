@@ -25,7 +25,10 @@ import {
 import { EventStore } from '../event-store.js';
 import type { RecoveryDispatchAdapter } from '../recovery-dispatch-adapter.js';
 import { markSessionUntouched } from '../recovery-dispatch-adapter.js';
-import { SessionRecoveryCoordinator as RuntimeSessionRecoveryCoordinator } from '../session-recovery-coordinator.js';
+import {
+  RECOVERY_SHUTDOWN_SETTLEMENT_MS,
+  SessionRecoveryCoordinator as RuntimeSessionRecoveryCoordinator,
+} from '../session-recovery-coordinator.js';
 import {
   observeRecoveryFences,
   observeRecoveryScans,
@@ -2397,6 +2400,8 @@ describe('SessionRecoveryCoordinator', () => {
     expect(stage).toHaveBeenCalledOnce();
 
     const disposing = coordinator.dispose();
+    // A busy computer: it takes a while, and shutdown waits for it.
+    await vi.advanceTimersByTimeAsync(1_000);
     resolveStage?.({
       candidateProfileRef: 'backup',
       capability: 'restart_resume',
@@ -4591,7 +4596,7 @@ describe('SessionRecoveryCoordinator', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     const disposal = coordinator.dispose();
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(RECOVERY_SHUTDOWN_SETTLEMENT_MS);
     await disposal;
 
     expect(

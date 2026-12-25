@@ -220,18 +220,18 @@ export function ConnectionBannerSource() {
     }
     if (status === 'connected') {
       notice.connected = true;
-      // A terminal stream has no catch-up pending. Clear the stale reconnect
-      // notice without claiming that event delivery recovered.
-      if (notice.lost && stream.phase === 'closed') {
+      // The Station answers, so nothing may still say that it does not.
+      if (notice.lost && notice.message) {
         toastStore.dismiss(notice.toast);
-        notice.lost = false;
+        notice.message = '';
       }
+      // A terminal stream has no catch-up pending, and nothing to claim.
+      if (stream.phase === 'closed') notice.lost = false;
       // Health recovery alone cannot declare an interrupted stream live.
       if (
         notice.lost &&
         (stream.phase === 'caught-up' || stream.phase === 'unknown')
       ) {
-        toastStore.dismiss(notice.toast);
         notice.toast = toastStore.upsert({
           dedupeKey: `connection:${scope}`,
           message: 'Server connection restored.',
@@ -248,13 +248,19 @@ export function ConnectionBannerSource() {
       failureStreak >= 3 &&
       notice.connected
     ) {
+      // A Station that cannot be reached, or is busy, is said by its button on
+      // every page. A toast adds only what the button does not say.
+      if (!blocked && reason !== 'authentication-rate-limited') {
+        if (notice.lost) toastStore.dismiss(notice.toast);
+        notice.lost = false;
+        notice.message = '';
+        return;
+      }
       const name = activeStationName || 'Station';
       const explanation =
         reason === 'authentication-rate-limited' || reason === 'timeout'
           ? connectionFailureCopy(reason, name).summary
-          : reason === 'busy'
-            ? `${name} is busy.`
-            : `Connection to ${name} lost.`;
+          : `Connection to ${name} lost.`;
       const message = blocked
         ? `${explanation} Reconnect needs attention.`
         : `${explanation} Reconnecting…`;

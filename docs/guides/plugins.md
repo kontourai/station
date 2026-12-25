@@ -271,7 +271,9 @@ A direct server launch can set
 `STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
 operator leaves Safe mode or the server starts without it.
 
-If the initial recovery check fails, choose **Retry** to check again.
+Station can't open before it knows whether to start in Safe mode. If that check
+fails, it asks again by itself and opens as soon as it has an answer. After a
+few seconds without one it says so and offers **Try now**, which asks at once.
 
 The recovery screen uses normal sign-in and Station access checks. The
 operator can see installed packages and choose **Disable browser code**
@@ -1021,6 +1023,13 @@ does. The CLI prints the same
 outcome. A removal saved this way needs nothing from you: Station finishes
 unloading the plugin in the background.
 
+Updating or removing a plugin replaces or removes the Agents it added, never your
+chats with them, nor what the Agents know of those chats.
+After a removal you still find them in **Chats**, and installing the same plugin again
+brings its Agent back to them. Until then no other plugin can add an Agent with the
+same ID, so none can read them. Chats from an older Station that no longer say which
+plugin they belong to are put aside in `agents/.set-aside`, where no Agent reads them.
+
 A **Needs recovery** plugin retains its code and data while its runtime
 contributions remain unavailable. Open **Apps › Library** and select it: the recovery
 review loads with the row. Review the permissions and retained dependencies,
@@ -1214,6 +1223,16 @@ export default Main;
   isolated frames use the supported host-message contract rather than the
   host's React context
 - `@tanstack/react-query` hooks share the host's QueryClient
+
+### Styles
+
+CSS that `index.tsx` imports is built into `dist/bundle.css`. Station provides
+the shared `--k-*` tokens and the light and dark skin on every page. It does not
+load the product themes of `@kontourai/ui`. A plugin that sets a class such as
+`theme-survey` imports those styles itself, from `@kontourai/ui/themes.css` or
+from a package that contains them. The
+[Survey example](../../examples/survey-review-workbench/src/index.tsx) gets its
+theme from `@kontourai/survey/review-workbench.css`.
 
 ### Optional desktop reminders
 
@@ -1845,7 +1864,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | What you see | What to check |
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
-| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
+| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. **chats with the agent of …** means that another plugin's removed Agent had this ID and its chats are still here. |
 | No sidebar entry | Look under **What it adds** for **Add to my apps**. For a Project-only pane, open the Project and choose **Files → Add a pane**. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
@@ -2134,8 +2153,8 @@ still being current. Install, update, reload, and removal coordinate runtime
 configuration activation; Station waits for displaced provider adapters to
 stop before reporting completion. An accepted mutation that still needs runtime
 reconciliation returns HTTP `202` with a `configurationActivation` receipt.
-Replacement removes owned Agent definitions no longer declared and refuses a
-changed manifest name.
+Replacement removes owned Agent definitions no longer declared, keeps what those
+Agents know of their chats, and refuses a changed manifest name.
 
 A portable [update](../../src-server/routes/plugins/plugin-lifecycle-routes.ts)
 captures the expected installation identity, generation, artifact, materialization,
@@ -2599,7 +2618,8 @@ updating to the current schema. Older Agent definitions still load. Layouts
 can continue passing an explicit `AgentQuickPrompt` to `onLaunchPrompt`.
 
 Installed Agent IDs remain clean and globally unique; the installer refuses an
-existing ID rather than adding a namespace prefix. Choose a unique ID if the
+existing ID, or one whose Agent of another plugin left chats here, rather than adding a
+namespace prefix. Choose a unique ID if the
 scaffold's `assistant` is already owned. The `'<plugin>:<agent>'` form accepted
 by `useSendToChat` is an ownership-checked reference, not the stored Agent ID.
 

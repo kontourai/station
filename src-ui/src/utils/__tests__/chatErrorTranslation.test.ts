@@ -770,7 +770,8 @@ describe('engine OAuth / sign-in classification', () => {
       code: 'engine-turn-failed',
       message: raw,
     });
-    expect(result.title).toMatch(/signed in/i);
+    expect(result.title).toBe('This engine’s sign-in has expired');
+    expect(result.signIn).toBe(true);
     expect(result.retryable).toBe(false);
     expect(result.disclosureRaw).toBe(true);
     expect(result.body).not.toContain(raw);
@@ -807,6 +808,28 @@ describe('attachment refusal (attachment_input_unsupported)', () => {
     expect(translated.hint).not.toContain('temporary');
     expect(translated.retryable).toBe(false);
   });
+});
+
+describe('a file that wasn’t added', () => {
+  it.each([
+    ['attachment_disk_low', 'Not enough free space'],
+    ['attachment_limit_reached', 'File limit reached'],
+  ])(
+    '%s keeps the server’s reason and says what to do for the text',
+    (code, title) => {
+      const translated = translateChatError({
+        status: 400,
+        code,
+        message: 'There is no room for it.',
+      });
+      expect(translated).toMatchObject({
+        title,
+        body: 'There is no room for it. Nothing was sent.',
+        hint: 'To send your text now, remove the file.',
+        retryable: false,
+      });
+    },
+  );
 });
 
 describe('approval governance refusal (acp_approval_governance_refused, #3290)', () => {

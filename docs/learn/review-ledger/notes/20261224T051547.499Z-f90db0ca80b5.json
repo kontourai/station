@@ -1,0 +1,17 @@
+{
+  "revision": "fe1343c35cca23deb2212f0cf66a6a3a97dc5598",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The refused upload's text now goes through the shared errorMessage boundary; the answer is unchanged.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"The refused upload's text now goes through the shared errorMessage boundary; the answer is unchanged.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The refused upload's text now goes through the shared errorMessage boundary; the answer is unchanged.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/station-topology.md","note":"The refused upload's text now goes through the shared errorMessage boundary; the answer is unchanged.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The refused upload's text now goes through the shared errorMessage boundary; the answer is unchanged.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The refused upload's text now goes through the shared errorMessage boundary; the answer is unchanged.","inputs":["src-server/routes/orchestration/project-task-rooms.ts"]}
+  ]
+}

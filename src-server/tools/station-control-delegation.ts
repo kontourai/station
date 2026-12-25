@@ -17,6 +17,7 @@ import {
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   type PeerStationReadiness,
+  STATION_CONNECTION_REFUSED_CODE,
   STATION_READINESS_STATUSES,
   stationReadinessIsReady,
   stationReadinessReason,
@@ -94,6 +95,7 @@ import {
 import {
   type AgentConnectionView,
   type ConnectionConfig,
+  connectionMayTryAgain,
   describeConnectionBlockers,
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
@@ -1286,9 +1288,7 @@ async function decideParallelWriterPlacement(
         policy,
         reason,
       });
-    throw Object.assign(new Error(reason), {
-      code: PARALLEL_WRITER_REFUSED_CODE,
-    });
+    throw projectFolderBusy(reason, activeWriters);
   }
   return {
     decision: reserved ?? {
@@ -1300,6 +1300,14 @@ async function decideParallelWriterPlacement(
     },
     activeWriters,
   };
+}
+
+/** `activeWriters` are for the server: which Sessions keep the folder. */
+function projectFolderBusy(reason: string, activeWriters: string[]): Error {
+  return Object.assign(new Error(reason), {
+    code: PARALLEL_WRITER_REFUSED_CODE,
+    activeWriters,
+  });
 }
 
 /** What each writer already in a busy folder records about a new one. */
@@ -2026,7 +2034,20 @@ function answerText(
 export const REMOTE_FOLDER_NOT_GRANTED_MESSAGE =
   "The selected Station did not allow this Station's device to choose a working folder. Name a Project instead (for example --project), or ask that Station's operator to allow this Station's device to run commands (the coding:exec grant). Nothing was started.";
 
-function remoteFolderRefusal(
+/** The other Station lets no connected Station do this. */
+const REMOTE_STATION_REFUSED_MESSAGE =
+  "The selected Station doesn't let another Station do this. Update both Stations, or do it on that Station.";
+const REMOTE_REFUSALS: ReadonlyMap<unknown, string> = new Map([
+  [WORKING_DIRECTORY_NOT_GRANTED_CODE, REMOTE_FOLDER_NOT_GRANTED_MESSAGE],
+  [STATION_CONNECTION_REFUSED_CODE, REMOTE_STATION_REFUSED_MESSAGE],
+  [
+    'receiver_execution_forwarding_refused',
+    "The selected Station doesn't reach a third Station for another one. Connect to it directly.",
+  ],
+]);
+
+/** This Station's own sentence for a refusal it knows; never the peer's text. */
+function remoteRefusal(
   endpoint: StationEndpoint,
   status: number,
   payload: unknown,
@@ -2034,9 +2055,8 @@ function remoteFolderRefusal(
   return endpoint.kind !== 'current' &&
     status === 403 &&
     typeof payload === 'object' &&
-    payload !== null &&
-    Reflect.get(payload, 'code') === WORKING_DIRECTORY_NOT_GRANTED_CODE
-    ? REMOTE_FOLDER_NOT_GRANTED_MESSAGE
+    payload !== null
+    ? REMOTE_REFUSALS.get(Reflect.get(payload, 'code'))
     : undefined;
 }
 
@@ -2232,7 +2252,7 @@ async function readJson<T>(
   }
   if (!response.ok) {
     const message =
-      remoteFolderRefusal(endpoint, response.status, payload) ??
+      remoteRefusal(endpoint, response.status, payload) ??
       answerText(endpoint, payload.error, unavailableMessage, response.status);
     const cause = localRefusalOf(endpoint, payload, message);
     throw new Error(message, cause ? { cause } : undefined);
@@ -2780,7 +2800,7 @@ async function postForegroundMessage(
       if (refusal) throw refusal;
     }
     const message =
-      remoteFolderRefusal(target, response.status, payload) ??
+      remoteRefusal(target, response.status, payload) ??
       answerText(target, payload.error, unavailableMessage, response.status);
     // #2708/#2795: only this Station's own answer is relayed to the agent,
     // as a `LocalStationRefusal` cause; `code` below is the route contract.
@@ -3313,7 +3333,8 @@ async function readConnection(
     throw new Error(`Engine connection '${id}' is disabled`);
   }
   if (
-    connection.status === 'missing_prerequisites' ||
+    (connection.status === 'missing_prerequisites' &&
+      !connectionMayTryAgain(connection)) ||
     connection.status === 'error' ||
     !connection.capabilities.includes('agent-runtime')
   ) {
@@ -7150,6 +7171,13 @@ export async function delegateTask(
         parallelWriterDecision = placement.decision;
         activeWriters = placement.activeWriters;
         if (parallelWriterDecision?.policy === 'isolate') {
+          // A Task-room start cannot take its own worktree, so the folder
+          // it needs is busy rather than misconfigured.
+          if (input.taskRoomInvocationAdmission)
+            throw projectFolderBusy(
+              "Another agent is working in this Project's folder. Nothing was sent.",
+              activeWriters,
+            );
           if (attachments)
             throw Object.assign(
               new Error(
@@ -7582,8 +7610,11 @@ export async function delegateTask(
         if (started.status === 'indeterminate') {
           if (input.stagedFiles)
             throw new DelegationFileRefusal('delegation_files_outcome_unknown');
-          throw new Error(
-            `${started.message} Session ${started.session?.threadId ?? sessionId} may already be running; do not retry automatically.`,
+          throw Object.assign(
+            new Error(
+              `${started.message} Session ${started.session?.threadId ?? sessionId} may already be running; do not retry automatically.`,
+            ),
+            { outcome: 'indeterminate' as const },
           );
         }
         retainFiles = false;
@@ -9213,9 +9244,9 @@ export async function continueExecutionTargetMessage(
       `/api/orchestration/chat/${encodeURIComponent(input.conversationId)}/continue`,
       {
         message: input.message,
-        ...(selectedTarget.relayEnvironmentId
-          ? { environment: relayEnvironment(selectedTarget) }
-          : {}),
+        // Always said: another Station continues a chat only when told that it
+        // means one of its own.
+        environment: relayEnvironment(selectedTarget),
         ...(input.attachments ? { attachments: input.attachments } : {}),
         ...(input.ambientContext
           ? { ambientContext: input.ambientContext }

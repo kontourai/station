@@ -15,10 +15,32 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import { SIGNED_IN_AGAIN_CONTINUE_PROMPT } from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
+vi.mock('../components/engine-sign-in/EngineAccountSignInSheet', () => ({
+  EngineAccountSignInSheet: ({
+    engineId,
+    onSignedIn,
+  }: {
+    engineId: string;
+    onSignedIn: () => void;
+  }) => (
+    <button type="button" onClick={onSignedIn}>
+      Finish the sign-in of {engineId}
+    </button>
+  ),
+}));
+const mayNotSignIn = vi.hoisted(() => ({ current: false }));
+vi.mock('../components/engine-sign-in/useMayNotSignIn', () => ({
+  useMayNotSignIn: () => mayNotSignIn.current,
+}));
+beforeEach(() => {
+  mayNotSignIn.current = false;
+  navigateSpy.mockClear();
+});
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
     activeConnection: { id: 'test', name: 'Test Station' },
@@ -160,6 +182,7 @@ function buildChatInput() {
     slashCommands: [],
     handleInputChange: vi.fn(),
     handleSend: vi.fn(async () => {}),
+    sendComposedMessage: vi.fn(async () => true),
     handleCancel: vi.fn(),
     handleClearInput: vi.fn(),
     handleAddAttachments: vi.fn(),
@@ -377,6 +400,173 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     expect(navigateSpy).toHaveBeenCalledWith('/customize/tools');
   });
 
+  test('an expired login is signed in again right in the chat, and the message can then be sent again', async () => {
+    const session = buildSession({
+      provider: 'claude',
+      agentConnectionId: engineConnectionId('claude'),
+      messages: [
+        { role: 'user', content: 'hello', timestamp: 1 } as any,
+        {
+          role: 'user',
+          content:
+            '[SYSTEM_EVENT] [CHAT_ERROR:engine-sign-in-required] Failed to authenticate: OAuth session expired and could not be refreshed',
+          timestamp: 2,
+        } as any,
+      ],
+    });
+    renderDock(session, vi.fn());
+
+    const signIn = await screen.findByRole(
+      'button',
+      { name: 'Sign in' },
+      { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+    );
+    expect(screen.getByText(/Claude Code’s sign-in has expired/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Switch agent' })).toBeNull();
+    fireEvent.click(signIn);
+    expect(navigateSpy).not.toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Finish the sign-in of claude' },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Send again' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    // Nobody may read “expired” once it's signed in.
+    expect(screen.getByText(/Signed in to Claude Code/)).toBeTruthy();
+    expect(screen.queryByText(/has expired/)).toBeNull();
+  });
+
+  test('the refusal’s own words in the chat are not work the agent began', async () => {
+    const session = buildSession({
+      provider: 'claude',
+      agentConnectionId: engineConnectionId('claude'),
+      messages: [
+        { role: 'user', content: 'hello', timestamp: 1, turnId: 't1' } as any,
+        {
+          role: 'assistant',
+          content: '',
+          contentParts: [
+            {
+              type: 'text',
+              content: '**Claude Code needed a sign-in**',
+              failureText: true,
+            },
+          ],
+          timestamp: 2,
+          turnId: 't1',
+        } as any,
+        {
+          role: 'user',
+          content:
+            '[SYSTEM_EVENT] [CHAT_ERROR:engine-sign-in-required] Failed to authenticate: OAuth session expired and could not be refreshed',
+          timestamp: 3,
+        } as any,
+      ],
+    });
+    renderDock(session, vi.fn());
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Sign in' },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    );
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Finish the sign-in of claude' },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Send again' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
+  test('a device that may not sign engines in reads who can, and gets no button', async () => {
+    mayNotSignIn.current = true;
+    const session = buildSession({
+      provider: 'claude',
+      agentConnectionId: engineConnectionId('claude'),
+      messages: [
+        { role: 'user', content: 'hello', timestamp: 1 } as any,
+        {
+          role: 'user',
+          content:
+            '[SYSTEM_EVENT] [CHAT_ERROR:engine-sign-in-required] Failed to authenticate: OAuth session expired and could not be refreshed',
+          timestamp: 2,
+        } as any,
+      ],
+    });
+    renderDock(session, vi.fn());
+    expect(
+      await screen.findByText(
+        /Whoever runs this Station can/,
+        {},
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Troubleshoot this' }),
+    ).toBeNull();
+  });
+
+  test('a login that expired in the middle of the work goes on instead of starting over', async () => {
+    const session = buildSession({
+      provider: 'claude',
+      agentConnectionId: engineConnectionId('claude'),
+      messages: [
+        { role: 'user', content: 'hello', timestamp: 1, turnId: 't1' } as any,
+        {
+          role: 'assistant',
+          content: 'Working on it.',
+          contentParts: [{ type: 'text', content: 'Working on it.' }],
+          timestamp: 2,
+          turnId: 't1',
+        } as any,
+        {
+          role: 'user',
+          content:
+            '[SYSTEM_EVENT] [CHAT_ERROR:engine-sign-in-required] Failed to authenticate: OAuth session expired and could not be refreshed',
+          timestamp: 3,
+        } as any,
+      ],
+    });
+    const chatInput = buildChatInput();
+    renderDock(session, vi.fn(), chatInput);
+
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Sign in' },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    );
+    expect(screen.getByText(/The agent stopped halfway/)).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Finish the sign-in of claude' },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    );
+    const go = await screen.findByRole('button', { name: 'Continue' });
+    expect(screen.queryByText(/Send it again/)).toBeNull();
+    fireEvent.click(go);
+    expect(chatInput.sendComposedMessage).toHaveBeenCalledWith(
+      SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+      'continue-signed-in:t1',
+    );
+    expect(chatInput.handleSend).not.toHaveBeenCalled();
+  });
+
   test('an expired OAuth session offers Switch agent, not Send again, and hides stderr behind Details', async () => {
     const onNewChat = vi.fn();
     const session = buildSession({
@@ -399,7 +589,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
 
     expect(
       await screen.findByText(
-        /needs to be signed in/i,
+        /This engine’s sign-in has expired/,
         {},
         { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
       ),

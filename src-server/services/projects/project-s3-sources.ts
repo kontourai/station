@@ -270,6 +270,20 @@ export class ProjectS3Sources {
       await release();
     }
   }
+  /** The Project is gone. Also what was disconnected before. */
+  async forgetProject(projectId: string): Promise<void> {
+    if (!this.file.holds(JSON.stringify(projectId))) return;
+    const release = await acquireFileMutationLockAsync(`${this.path}.mutation`);
+    try {
+      this.file.writeForGood(
+        registrySchema
+          .parse(this.file.read())
+          .filter((source) => source.projectId !== projectId),
+      );
+    } finally {
+      await release();
+    }
+  }
   private async loadClient(
     expected: ProjectS3Source,
     authority: ProjectS3Authority,

@@ -1,0 +1,9 @@
+{
+  "revision": "991a752e79912f0ae674b33f6228b2f416681880",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"One clause changed: only a stored true follows unattributed transcripts. ADR 0010 and event-content-spill.md cite the page for the managed chat route and for event storage, and say nothing about that setting.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"One clause changed: only a stored true follows unattributed transcripts. ADR 0010 and event-content-spill.md cite the page for the managed chat route and for event storage, and say nothing about that setting.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

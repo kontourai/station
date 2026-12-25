@@ -1,0 +1,79 @@
+{
+  "revision": "b467665735a2d4bbf210ea28c605e1ce72c9f891",
+
+  "notes": [
+    {"path":"README.md","note":"The Safe mode section now names the button Try now. The links and summaries that point to the guide stay correct.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The Safe mode section now names the button Try now. The links and summaries that point to the guide stay correct.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The Safe mode section now names the button Try now. The links and summaries that point to the guide stay correct.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Safe mode section now names the button Try now. The links and summaries that point to the guide stay correct.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"src-desktop/CLAUDE.md","note":"The native scope gained one paragraph: run the phone compile check after changing Rust. The routes and rules other documents point to are unchanged.","inputs":["src-desktop/AGENTS.md"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Read again after two functions of the saved-Station check moved out of the desktop-only part, because phones share the check that calls them. Behaviour, files and refusals as documented are unchanged; iPhone and Android compile again.","inputs":["src-desktop/src/lib.rs"]}
+  ]
+}

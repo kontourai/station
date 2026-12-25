@@ -47,9 +47,12 @@ import {
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
 import {
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
   errorCodeOf,
   isSteerConflictCode,
   MEMORY_CONTINUATION_CLIENT_TURN_PREFIX,
@@ -993,6 +996,18 @@ export function createSqliteThreadInboxStore(
 export type ThreadInboxStore = ReturnType<typeof createSqliteThreadInboxStore>;
 
 /**
+ * The files these entries name, by the hash of their content. Read from the
+ * text, so an entry Station can no longer decode still holds on to its files.
+ */
+export function threadInboxFiles(
+  entries: readonly InboxEntryRecord[],
+): string[] {
+  return entries.flatMap(
+    ({ payload }) => payload.match(/sha256-[0-9a-f]{64}/g) ?? [],
+  );
+}
+
+/**
  * Whether a stored inbox record proves its turn was never sent: refused, or
  * cancelled while still queued. Monument retains placement and outcome on
  * cancellation, so only queued entries have no placement; dismissing an
@@ -1055,6 +1070,8 @@ export interface ThreadInboxDeliveryPorts {
   conversationOf(threadId: string): string;
   /** A conversation's current execution Session. */
   currentSessionId(conversationId: string): string;
+  /** Whether two Sessions run the same Agent on the same engine and folder. */
+  sameSessionBinding?(threadId: string, otherThreadId: string): boolean;
   /**
    * Whether `userId` may send to the conversation now, by the same rule a
    * live `POST /chat` continuation applies (its recorded owner, or a reader
@@ -1240,6 +1257,18 @@ function refusalOf(error: unknown): PlacementOutcome {
       reasonCode: code,
       reason:
         'A file in this message is no longer stored on Station. Nothing was sent.',
+    };
+  if (code === ATTACHMENT_DISK_LOW_CODE)
+    return {
+      reasonCode: code,
+      reason:
+        'The computer Station runs on is almost full, so this message with its file wasn’t sent. Free up some space and send it again.',
+    };
+  if (code === ATTACHMENT_LIMIT_REACHED_CODE)
+    return {
+      reasonCode: code,
+      reason:
+        'A limit for files is reached, so this message with its file wasn’t sent. Start a new chat for more files, or raise this Station’s own limit.',
     };
   return {
     reasonCode: code && START_REFUSAL_CODES.has(code) ? code : 'start_refused',
@@ -1603,13 +1632,60 @@ export class ThreadInboxDelivery {
   /**
    * Whether a send to this conversation must wait in its inbox: its current
    * Session is running a turn, or earlier follow-ups are still waiting (a new
-   * one never overtakes them).
+   * one never overtakes them). Except after a refused sign-in: those wait
+   * until the engine answers again, and this send is the try.
    */
   mustQueue(conversationId: string): boolean {
     const inbox = this.personalInboxOf(conversationId);
     if (inbox === undefined) return true;
-    if (this.isBusy(this.ports.currentSessionId(inbox))) return true;
-    return this.hasWaitingFollowUp(inbox);
+    const current = this.ports.currentSessionId(inbox);
+    if (this.isBusy(current)) return true;
+    const waiting = this.ports.store
+      .list(inbox)
+      .filter((entry) => MAY_STILL_SEND.has(entry.state));
+    if (waiting.length === 0) return false;
+    return !(
+      waiting.every(({ state }) => state === 'queued') &&
+      this.awaitsSignIn(current)
+    );
+  }
+
+  /**
+   * The engine goes on with the same conversation in a new Session after it
+   * refused its sign-in, so a message written for the refused one is for the
+   * new one, as long as Agent, engine and folder are still the ones it was
+   * accepted for. Any other change of Session still stops it, and an
+   * automation's step stays with the Session of its run.
+   */
+  private pastRefusedSignIn(
+    payload: ThreadInboxPayload | undefined,
+    current: string,
+  ): ThreadInboxPayload | undefined {
+    const written = payload?.expectedInboxSessionId;
+    return payload &&
+      written &&
+      written !== current &&
+      !payload.serverAutomationIntentId &&
+      this.awaitsSignIn(written) &&
+      this.ports.sameSessionBinding?.(written, current)
+      ? { ...payload, expectedInboxSessionId: current }
+      : payload;
+  }
+
+  /**
+   * The engine refused this Session's latest turn for its sign-in. What waits
+   * behind it would only be refused as well, one after the other, and the
+   * refused message would come back after them.
+   */
+  private awaitsSignIn(threadId: string): boolean {
+    const events = this.ports.foldEvents(threadId);
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const { event } = events[index]!;
+      if (event.method === 'turn.started') return false;
+      if (event.method === 'runtime.error')
+        return event.code === ENGINE_SIGN_IN_REQUIRED_CODE;
+    }
+    return false;
   }
 
   /**
@@ -1940,11 +2016,15 @@ export class ThreadInboxDelivery {
     if (inbox === undefined) return false;
     const record = this.ports.store.read(inbox, clientTurnId);
     if (!record || record.state === 'placed') return false;
-    const payload = decodePayload(record.payload);
+    const current = this.ports.currentSessionId(inbox);
+    const payload = this.pastRefusedSignIn(
+      decodePayload(record.payload),
+      current,
+    );
     return (
       payload?.actor.userId === userId &&
       payload.expectedInboxSessionId !== undefined &&
-      payload.expectedInboxSessionId !== this.ports.currentSessionId(inbox)
+      payload.expectedInboxSessionId !== current
     );
   }
 
@@ -2497,6 +2577,8 @@ export class ThreadInboxDelivery {
       }
       attemptedKeys.add(head.key);
       const current = this.ports.currentSessionId(conversationId);
+      // The next turn of this chat, whoever starts it, drives this again.
+      if (head.state === 'queued' && this.awaitsSignIn(current)) return;
       if (head.kind === 'steer') {
         if (head.state === 'placing' && head.placement?.startsWith('{')) {
           const pinned = decodeSteerPlacement(head.placement);
@@ -2624,7 +2706,10 @@ export class ThreadInboxDelivery {
         }
         entry = claimed.entry;
       }
-      const payload = decodePayload(entry.payload);
+      const payload = this.pastRefusedSignIn(
+        decodePayload(entry.payload),
+        current,
+      );
       if (!payload) {
         settle(
           entry,

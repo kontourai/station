@@ -365,6 +365,11 @@ const SIDEBAR_FOOTER_CSS_PATH = resolve(
 );
 // The notification column under the toolbar's right end, where a pending
 // approval's pill sits — the competitor of the menus that end opens.
+// The panels this file opens over the chat bring their own styles.
+const PANEL_CSS_PATHS = [
+  '../components/chat-dock/ActiveWorkContextFrame.css',
+  '../components/chat-dock/CommandLauncher.css',
+].map((path) => resolve(HERE, path));
 const NOTIFICATION_CSS_PATH = resolve(
   HERE,
   '../components/notifications/NotificationContainer.css',
@@ -532,6 +537,7 @@ function buildFixtureCss(): string {
     resolveCssImports(SIDEBAR_CSS_PATH),
     resolveCssImports(SIDEBAR_FOOTER_CSS_PATH),
     resolveCssImports(NOTIFICATION_CSS_PATH),
+    ...PANEL_CSS_PATHS.map((path) => resolveCssImports(path)),
   ].join('\n');
   assertNoImportsSurvive(css);
   return css;

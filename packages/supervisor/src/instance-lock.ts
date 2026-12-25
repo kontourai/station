@@ -4,7 +4,8 @@
  * Why this is correct. Three earlier designs decided liveness by *reaching*
  * the holder (a probe, a socket connect); a holder that is alive but stopped,
  * backlogged, or missing its socket file looked dead to all of them. This one
- * never asks whether the holder can be reached, only whether it still exists:
+ * asks whether the holder still exists. Reaching it can only add life, never
+ * take it away:
  *
  * - Epochs. Lock files are `<run>/instance-<instance>.lock.<n>` with n written
  *   without leading zeros (`[1-9]\d*`; anything else is ignored). They are
@@ -26,6 +27,12 @@
  *   An empty or half-written file: LIVE-PENDING while younger than the pending
  *   grace (a winner between `wx` and its write), DEAD after it.
  *   A stopped, flooded, or unreachable holder is still LIVE: that is the point.
+ *   Our own pid is no exception. In a container every start gets the same
+ *   numbers, so a lock naming this pid is ours only if this process wrote its
+ *   nonce; otherwise a former process with this number left it.
+ *   Before a holder counts as DEAD by its pid, its recorded control address is
+ *   asked: another container on the same data folder has pids we cannot see.
+ *   A listener there is LIVE, and an address we cannot judge counts as LIVE.
  * - Acquire: read the top; none means create 1; LIVE or LIVE-PENDING means
  *   refuse; DEAD means create top+1, and on EEXIST start over (the winner of
  *   that epoch is now LIVE).
@@ -54,6 +61,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { probeSocket } from './control-server.ts';
 import {
   type Fingerprint,
   processCommandLine,
@@ -82,6 +90,9 @@ export interface InstanceLock {
 }
 
 type HolderState = 'live' | 'live-pending' | 'dead';
+
+/** The nonces this process wrote: what makes a lock naming our pid ours. */
+const ownNonces = new Set<string>();
 
 function epochPattern(instance: string): RegExp {
   const escaped = instance.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -142,8 +153,34 @@ interface Verdict {
   state: HolderState;
   pid: number | null;
   why: string;
-  /** True only when the holder is live by a known, matching fingerprint. */
+  /** True only when the holder is known to be live. */
   verified: boolean;
+  /** Set when it is live because something listens at its control address. */
+  listensAt?: string;
+}
+
+/** Dead by its pid, unless something still listens where it said it would. */
+async function deadUnlessListening(
+  content: LockContent,
+  why: string,
+): Promise<Verdict> {
+  const { pid, control } = content;
+  const found = await probeSocket(control);
+  if (found === 'nothing') return { state: 'dead', pid, why, verified: false };
+  return found === 'listening'
+    ? {
+        state: 'live',
+        pid,
+        why: 'it answers at its control address',
+        verified: true,
+        listensAt: control,
+      }
+    : {
+        state: 'live',
+        pid,
+        why: `cannot tell what is at its control address ${control}`,
+        verified: false,
+      };
 }
 
 function readReleased(path: string): boolean {
@@ -199,11 +236,15 @@ async function judge(
         };
   }
   const pid = content.pid;
-  if (!pidExists(pid))
-    return { state: 'dead', pid, why: 'pid is gone', verified: false };
   if (pid === process.pid) {
-    return { state: 'live', pid, why: 'held by this process', verified: true };
+    return ownNonces.has(content.nonce)
+      ? { state: 'live', pid, why: 'held by this process', verified: true }
+      : deadUnlessListening(
+          content,
+          'left by a former process with the same pid',
+        );
   }
+  if (!pidExists(pid)) return deadUnlessListening(content, 'pid is gone');
   if (content.startFingerprint === '') {
     return {
       state: 'live',
@@ -214,7 +255,7 @@ async function judge(
   }
   const current = await fingerprint(pid);
   if (current.status === 'gone')
-    return { state: 'dead', pid, why: 'pid is gone', verified: false };
+    return deadUnlessListening(content, 'pid is gone');
   if (current.status === 'unknown') {
     return {
       state: 'live',
@@ -225,17 +266,15 @@ async function judge(
   }
   return current.value === content.startFingerprint
     ? { state: 'live', pid, why: 'same process', verified: true }
-    : {
-        state: 'dead',
-        pid,
-        why: 'pid was reused by another process',
-        verified: false,
-      };
+    : deadUnlessListening(content, 'pid was reused by another process');
 }
 
 /** What to tell an operator about a holder that blocks a start. */
 function remedy(verdict: Verdict, breakLockCommand: string): string {
   const pid = verdict.pid ?? 'unknown';
+  if (verdict.listensAt) {
+    return `a Station is running on this data folder, maybe in another container: stop that one, then start again (it answers at ${verdict.listensAt})`;
+  }
   if (verdict.verified) {
     return `pid ${pid} is running as this instance's supervisor: stop it with SIGTERM to pid ${pid} or the control channel's stop request, then start again`;
   }
@@ -327,7 +366,10 @@ export async function acquireInstanceLock(options: {
       createdAt: Date.now(),
       control: options.control,
     };
-    if (create(path, content)) return { epoch: next, nonce, path };
+    if (create(path, content)) {
+      ownNonces.add(nonce);
+      return { epoch: next, nonce, path };
+    }
     // Another starter won epoch `next`; judge it on the next pass.
   }
   throw new SupervisorStartError(

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   countVisibleLoadingMarkers,
+  enablePreviews,
   settlePageReason,
 } from '../../tests/live/helpers/station-instance.mjs';
 
@@ -52,5 +53,49 @@ describe('fresh-home capture readiness', () => {
     const result = settlePageReason(pageFixture({ pending: [1] }), 1000);
     await vi.advanceTimersByTimeAsync(1000);
     expect(await result).toContain('still visible');
+  });
+});
+
+describe('fresh-home release previews', () => {
+  const station = (
+    previews: { id: string; enabled: boolean; transitional?: boolean }[],
+    put = { status: 200, payload: { success: true } },
+  ) =>
+    vi.fn(async (method: string, _path: string, _body?: unknown) =>
+      method === 'GET'
+        ? { status: 200, payload: { success: true, data: previews } }
+        : put,
+    );
+  test('switches an offered preview on', async () => {
+    const call = station([{ id: 'chat-workspace', enabled: false }]);
+    expect(await enablePreviews(call, ['chat-workspace'])).toEqual([
+      'chat-workspace',
+    ]);
+    expect(call).toHaveBeenLastCalledWith(
+      'PUT',
+      '/api/feature-previews/chat-workspace',
+      { enabled: true },
+    );
+  });
+  test('leaves alone what is on already, has ended, or is not offered', async () => {
+    const call = station([
+      { id: 'on', enabled: true },
+      { id: 'ended', enabled: false, transitional: true },
+    ]);
+    expect(await enablePreviews(call, ['on', 'ended', 'gone'])).toEqual([]);
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+  test('a refused switch or an unreadable list fails the walkthrough', async () => {
+    const refused = station([{ id: 'chat-workspace', enabled: false }], {
+      status: 403,
+      payload: { success: false },
+    });
+    await expect(enablePreviews(refused, ['chat-workspace'])).rejects.toThrow(
+      'could not be switched on: HTTP 403',
+    );
+    const unreadable = vi.fn(async () => ({ status: 500, payload: null }));
+    await expect(enablePreviews(unreadable)).rejects.toThrow(
+      'could not be read: HTTP 500',
+    );
   });
 });

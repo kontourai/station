@@ -847,9 +847,11 @@ layout binding", the `ChatPane` rule; the working directory falls back from
 the layout's to the project's).
 
 The Project pane picker uses the Coding layout when one exists. Without
-one, the built-in Files entry can open the Project's folder in the dock
-after the layout read settles and the Project binding matches. This leaves
-hidden views alone. A direct Files URL still requires its layout identity.
+one, the built-in Files, Changes and Terminal entries open in the dock after
+the layout read settles and the Project binding matches; an entry chosen
+sooner opens then. **Browse files** on the Files tab and the command palette
+follow the same rule. This leaves hidden views alone. A direct Files URL still
+requires its layout identity.
 Docked and direct Files each reuse a [related preview](pane-relationships.md).
 When the preview replaces the docked tree, **Up to Files** restores the row
 from that tree's transient preview. A direct route keeps the tree mounted
@@ -1991,8 +1993,11 @@ into from it.
   Coding host derives the same answer, so no frame mounts two Chat controllers.
   Until the layout record is known — the layout query `isPending`, which
   includes the idle frame while the persisted query cache restores — App
-  mounts no Chat anywhere: not the dock's, which the record could suspend a
-  frame later, and not a layout's, which has no layout yet.
+  mounts no new Chat: not the dock's, which the record could suspend a
+  frame later, and not a layout's, which has no layout yet. Away from a phone,
+  a dock that already held Chat keeps it through the wait, with what is typed
+  there, and gives way in the same commit when the record names a Chat of its
+  own.
 - **The ambient `chat` surface is suspended, not moved.** While the centre
   owns Chat, `RegionShells` and the toolbar wrap their readers in
   `SuspendRegionSurfaces` ([RegionModelContext.tsx](../../src-ui/src/contexts/RegionModelContext.tsx)):
@@ -2460,8 +2465,8 @@ pane, a region or a side panel of the Coding workbench, and it adds no
 server read beyond the pull request links Chat details already reads.
 
 - **Rows are facts the dock already holds.** Workspace (the session's
-  project and directory; opens Open in Coding under the composer menu's own gate,
-  otherwise the project page), Branch (`gitStatus`: branch, changed-file
+  project and directory; opens Open in Chats, or a plugin layout's own entry,
+  under the composer menu's own gate, otherwise the project page), Branch (`gitStatus`: branch, changed-file
   count, ahead/behind; opens the Active work Changed files panel), Activity
   (the inbox row's status-ladder line for this chat from
   `useOptionalObservedWorkStatus`, the Background tasks count and the

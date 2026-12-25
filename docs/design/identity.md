@@ -126,11 +126,10 @@ authz change is required when a new source is added.
 **Station MUST be fully functional with zero identity providers and zero
 network.** Identity — tailnet, a Kontour account, fleet federation — is strictly
 an *additive enhancement layer*, never a precondition for using Station. This is
-the same DNA the constitution makes non-negotiable: *"All runtime data lives in
-the user's home directory. No cloud account required."* (constitution belief #5,
-"Local-first, user owns their data") and *"No hardcoded vendor dependencies in
-core paths. The core runtime, SDK, and CLI work without any specific cloud or
-model provider."* (constitution non-negotiable #3). Identity is an adapter-layer
+what the [constitution](../strategy/constitution.md#rules) requires: *"With a
+model on that computer, it needs no cloud account and no hosted service."*
+(rule 2, "Your data is yours") and Station *"depends on no single model, cloud or
+vendor"* (rule 6). Identity is an adapter-layer
 concern, not a core-path dependency.
 
 Concretely:

@@ -175,11 +175,13 @@ describe('StartComposer file drops', () => {
       };
       expect(fireEvent.dragOver(field, { dataTransfer })).toBe(false);
       fireEvent.dragEnter(field, { dataTransfer });
-      expect(screen.getByRole('status').textContent).toContain('Drop images');
+      expect(screen.getByText(/^Drop images/).getAttribute('role')).toBe(
+        'status',
+      );
       expect(fireEvent.drop(field, { dataTransfer })).toBe(false);
       expect(onAdd).toHaveBeenCalledExactlyOnceWith([image]);
       expect(parent).not.toHaveBeenCalled();
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByText(/^Drop images/)).toBeNull();
       expect(field).toHaveProperty('value', 'Keep this draft');
       expect(document.activeElement).toBe(field);
     },

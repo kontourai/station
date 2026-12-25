@@ -676,9 +676,22 @@ Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
-`DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
-uploads, the Project's schedules), the running chats it stops, and what it
-keeps (Tasks, chats). The Task count includes records saved with the Project's
+`DELETE /api/projects/:slug` removes: Layouts, knowledge documents, memory
+notes, recordings, Project skills, app data, Library uploads, the Project's
+schedules, whether its Browser keeps logins and visited pages and its
+terminals what was typed and shown, a knowledge library stored inside the Project's folder, and any
+other file there. It also counts the running chats Delete stops and what it
+keeps: Tasks, chats, agents, automations, and the names of registered
+knowledge libraries. `channels` counts the channel messages Delete removes, how
+many of them other people wrote, the chats that began when an agent was asked
+in a channel (they stay, and are part of the chat count), and the people who
+lose access. It names copies on other Stations, which can't be deleted from
+here. `workRecords` says whether there are reviews, proposed changes or Factory
+runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+something else inside the Project's own. Documents of a category kept in a
+repository or a chosen folder stay and are not counted, unless their only text is
+in the search index, which goes. A count that can't be
+read is `null`, never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
@@ -689,10 +702,19 @@ deleting jobs or Library uploads. If the Project's Library folder changes while
 Delete moves it aside, Delete returns 409 and deletes nothing. A host that cannot
 resolve Library folders safely, or a folder Station may not move, returns 503
 and deletes nothing. After removal, Station attempts to clear the retired
-Library folder, remove each listed job by its recorded ID and end the Project's
-terminals. A Library cleanup failure does not skip the other steps: it is logged
-and an unfinished removal finishes in a later cleanup. A folder that changed
-identity is left untouched.
+Library folder, clear the search index of its knowledge documents, remove each
+listed job by its recorded ID and end the Project's terminals. A Library cleanup
+failure does not skip the other steps: it is logged and an unfinished removal
+finishes in a later cleanup. A folder that changed identity is left untouched.
+Delete answers 409 and changes nothing while this Station holds the safety copy
+of the Project's channels (`blocked: 'standby'`), while the channels are being
+moved (`'moving'`), while the last messages haven't reached the safety copy
+(`'unconfirmed'`), and when they can't be read. It also answers 409 while `guests`
+isn't empty, and while another Delete of the same Project runs. It answers
+`{ cleaned }`: `false` when something couldn't be removed yet. Before it removes
+anything, Delete writes down the Project. Mentions in notifications, channels with their
+files, and members with their invitations are removed after the Project itself,
+and again after a while and at the next start until nothing is left.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -926,9 +948,22 @@ reserved Project identity can be recovered even if publication completed before
 the final receipt write. A replacement at the same slug is never that result.
 
 The first POST returns the ordinary Project response on success. Repeating the
-same request returns that Project while it still exists; held or unavailable
-outcomes return 409 with the operation in `data`. Station does not replay an
-uncertain effect or resurrect a deleted Project. Receipts are corruption-checked;
+same request returns that Project while it still exists. While the first is
+still running, a repeat waits up to 10 seconds and then returns 409 with
+`code: "project_creation_running"`. Unresolved or unavailable outcomes return 409
+with the operation in `data`.
+
+An attempt keeps a mark (`attempt.json`) from before the Project is made until it
+exists. If Station stops in between, the next start finishes that Project under
+its reserved ID, without a repeat. When a Project can't be made, at that start or
+in the first request, Station removes the empty workspace folder the attempt made
+and then the request. It never removes a folder that was there before or that has
+something in it. The request then reads as absent (404): nothing was made, and
+the same UUID can be sent again.
+
+An `uncertain` request without the mark, saved by an older Station, may name a
+Project that was deleted since, so Station never makes it by itself. It never
+resurrects a deleted Project. Receipts are corruption-checked;
 unreadable storage fails rather than becoming an empty intent. These endpoints
 also cover a selected starter when `starterLayoutId` (or explicit `null`) is
 retained with the creation request. That selection is metadata, not Project
@@ -1521,7 +1556,7 @@ when a person accepts a chat proposal. The normal `title` carries the proposal t
 carries the Goal sentence, and `proposalBrief` carries the accepted markdown for the shared Task document. Station requires an authorized, normally completed
 assistant turn in the same Project (or a conversation without a Project), parses its `station-task-proposal` block using the shared contract, and requires an exact title, Goal and brief match. Inline edits are not supported; mismatches return 409 before creation. A brief longer than a Task document can hold (about 5,400 characters of plain text, against the 12,000-character proposal limit) returns 413 `task-document-full` before creation. Proposal seeding retains a replaceable revision candidate and does not consume the Station-wide receipt ledger. A full ledger therefore does not prevent Task creation or brief seeding. Missing document authority/runtime availability returns 503 before creation. Station then commits the Task and its `spawned_session` link together. Reaccepting the
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
-refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
+refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. Station repeats a seed that finds the document unavailable twice, after 0.3 and 1.2 seconds. If it stays unavailable, the response is 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
 ### A chat an automation rule started
 
@@ -2187,7 +2222,9 @@ reacted. The stored message row is never rewritten.
 - **When uploads are refused.** Every upload re-derives the store's health
   under the store's cross-process lock, by the same scan of `bindings/` that a
   release uses. While any record is unknown, new attachments are refused with
-  `503 project_room_files_unavailable`. Sending text, reading and downloading
+  `503 project_room_files_unavailable`. While the computer Station runs on is
+  almost full they are refused with `409 project_room_disk_low` (see
+  [chat attachments](config.md#chat-attachments)). Sending text, reading and downloading
   existing files keep working. Nothing is cached between uploads, so every
   Station process sharing the home refuses alike, and no file write is needed
   for the refusal. `reclamation-blocked.json` in the store names each problem
@@ -2347,7 +2384,12 @@ channel, and that admission is checked again before every frame about it.
 Losing access to one channel ends only its subscription with `revoked`; a
 channel the caller cannot read, or that does not exist, answers `unavailable`
 (the same frame for both); losing the Project refuses the whole request (403)
-or ends the stream. Frames are named by kind and carry `key`, the channel id:
+or ends the stream. When a check gets no answer, because storage or the
+sign-in service is unavailable, the stream sends nothing and asks again for up
+to 10 seconds. It then carries on, or closes without `revoked`, and a client
+reconnects; a new request answers 503 while the outage lasts. The per-room
+`/events` stream does the same. Frames are named by kind and carry `key`, the
+channel id:
 
 - `subscribed { roomId, lastSeq, activity }`: the room's checkpoint at
   subscription. Clients reconcile with history once on every (re)connection.
@@ -2668,6 +2710,16 @@ under an existing operation conflicts. This initial path
 admits current-Station execution in the exact Task Project, with the existing
 read/operate, readiness and provider-effect authority gates. A request receipt
 does not establish Task completion or result quality.
+
+A request that surely never reached its agent answers `409` with
+`data.kind: 'refused'` and one of these reasons. It can be sent again under a
+new `operationId`.
+
+| `data.reason` | Meaning |
+| --- | --- |
+| `folder-busy` | Another agent works in the Project's folder. `data.task` has the `id` and `title` of its Task when the requester may see it. |
+| `own-copy` | The Project gives each agent its own copy of the folder, which a Task room start cannot use yet. |
+| `not-started` | The agent could not be started. |
 
 Ordinary `POST /api/tasks/:taskId/room/messages` can include
 `expectedTaskCreatedAt`; the room's history grant rechecks that incarnation
@@ -4852,6 +4904,9 @@ The [route](../../src-server/routes/system/config.ts) applies the settings
 sanitizer and serialized config mutation. The response contains the public
 updated `data`, optional `ignoredKeys`, and an activation receipt when relevant.
 Ordinary success is 200; persisted changes awaiting activation can return 202.
+If the stored file is edited outside Station during the save, the edit is kept
+and the request is refused with 409, `code: "settings_file_changed"` and
+`persisted: false`. Nothing from it was saved, so it is safe to send again.
 A field being present in `AppConfig` does not mean this generic endpoint may
 write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
@@ -5542,7 +5597,7 @@ one and a refused new provider is never created.
 
 The body is a connection as the create route takes it (`kind: "model"`). The
 check uses only the key in the body: a saved provider's stored key is never
-read here, and an `apiKeyConfigured` marker is dropped. A saved provider is
+used here, and an `apiKeyConfigured` marker is dropped. A saved provider is
 re-checked with `POST /api/connections/:id/test`, which reads its stored
 address too.
 
@@ -7301,7 +7356,7 @@ level (Windows uses `This PC`). `selectable: false` identifies a navigation-only
 level. Entry paths use the server platform's separators. Non-dot directories
 sort before dot directories, alphabetically within each group.
 
-For the Station owner only (the authority New Project's own form needs), an
+For the Station operator only (the authority New Project's own form needs), an
 entry also carries `isGitRepository`. The owner is the operator in person and,
 on a personal Station, one of the owner's own paired devices that qualifies for
 owner-device standing. A read-only device credential, a device tied to another
@@ -8385,6 +8440,10 @@ and a separate `packageDirectory` when there is a known directory. Display the
 directory as labelled path data. Invalid input and missing Skills use HTTP 400
 and 404 respectively. Command word conflicts have their own HTTP 409 response.
 
+A local Skill's read returns a `revision`. Send it back to `PUT /api/skills/:name`
+as `expectedRevision` and a Skill saved since then is kept, with HTTP 409
+`code: "skill-changed"`. Without it, the save replaces what is stored.
+
 `DELETE /api/registry/skills/:id` uses the same ownership refusal code and
 details. The registry endpoint keeps its `message` field and reloads installed
 Skills after a successful removal.
@@ -9207,7 +9266,7 @@ stepped run that was not started because too many are open reads
 ### Open File with System Handler
 
 The former `POST /scheduler/open` route is not registered. Scheduled output is
-now opened in the [job-detail preview](../../src-ui/src/components/scheduler/JobDetail.tsx)
+now opened in the [run output dialog](../../src-ui/src/components/scheduler/RunOutputDialog.tsx)
 using its RunOutputRef and `/api/runs/output`; this does not ask the server to
 open an arbitrary path in an OS application.
 
@@ -9248,7 +9307,7 @@ and `storage` has a `level`: `fine`, `elevated` or `severe`. A level rises
 when work waits or space is short. A busy CPU with nothing waiting is `fine`.
 `memory.availableBytes` is what the system can still hand out, so it is
 higher than `memory.freeBytes`, most of all on a Mac. `storage` appears only
-for the Station owner. A resource that could not be read is absent. Hosted
+for the Station operator. A resource that could not be read is absent. Hosted
 deployments and older hosts omit `load`. Nothing uses these readings to
 decide where work runs.
 
@@ -10128,9 +10187,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   installed, is refused with 409 and the reason.
 
 Deleting a Project (`DELETE /api/projects/:slug`) ends its running terminal
-sessions in every binding, keeping their records and journals until retention
-expires them. A session that will not end is logged and does not fail the
-delete.
+sessions in every binding, then deletes their records and journals. A session
+that will not end is logged and does not fail the delete; Station tries again
+later.
 
 Ingress explicitly requires `terminal:observe` for GET/HEAD list and journal
 reads, and `terminal:operate` for POST/DELETE operations. Operate also satisfies
@@ -10365,7 +10424,12 @@ path yet. Station has no other terminal listener; see the
 `GET /api/system/voice-port` returns the analogous configured base plus 2. To a
 page on an added allowed address (which holds no voice socket) it answers
 `{ success: true, voice: false }` and no port, and the SDK's `fetchVoicePort`
-rejects with the fixed sentence the voice control shows.
+rejects with the fixed sentence the voice control shows. When the port could
+not be opened, the answer also has `unavailable: { port, portInUse }`
+(`portInUse` is true when another program has it), and `fetchVoicePort` rejects
+with the code `voice_port_unavailable`. Station starts without voice then,
+tries the port again every ten seconds, and answers with the port once it has
+it.
 Provider/device capability and WebSocket admission are separate from this
 number. Both handlers are in the [status owner](../../src-server/routes/system/system-status-routes.ts).
 
@@ -10670,7 +10734,11 @@ either way: its login state is not read and no sign-in starts there.
 `OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
 Station launches ignores both and still requires the stored login, so they leave
 the default account sign-in available. The default account's own login state is still read there. A default
-account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
+account that is already signed in is refused, as a profile is, unless the engine
+has refused a message on that account because its login expired: its status cannot
+tell then, so only a login that ends well counts as signed in. With `expired` in
+the query as well, `GET .../accounts` reads such an account as `unauthenticated`
+with `signInExpired: true`; without it, the answer keeps its earlier shape. `GET .../accounts` reads the default
 account's status with the same resolver (never the connection's saved
 environment overlay), so a connection with a config home of its own answers
 `unknown` with no status process run. The sign-in fields are opt-in: with `?fields=sign-in` the read also

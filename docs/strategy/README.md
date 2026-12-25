@@ -15,7 +15,7 @@
 
 | Document | Purpose | When to read |
 |----------|---------|-------------|
-| [constitution.md](constitution.md) | Project identity, core beliefs, non-negotiables | First. Always. |
+| [constitution.md](constitution.md) | What Station is, who directs which agent, four questions for every feature, ten rules | First. Always. |
 | [differentiators.md](differentiators.md) | Durable differentiation and proof boundaries | When evaluating features or positioning |
 | [kontour-integration-surface.md](kontour-integration-surface.md) | Verified public contracts of the Kontour products Station consumes | Before implementing against any `@kontourai/*` package |
 | [local-merge-readiness.md](local-merge-readiness.md) | Historical CI-outage evidence policy | When investigating that period; use root AGENTS.md and the testing guide for current delivery |
@@ -29,13 +29,31 @@
 
 ## How These Docs Work
 
-- **Anyone can update** (AI or human) — except `constitution.md`, which requires
-  human approval.
+- **Anyone can update** (AI or human) — except `constitution.md`. A change there
+  needs a public pull request that gives the reason, and the approval of the
+  project's owner.
 - **Note your reasoning** — when changing strategy, briefly explain why.
 - **Keep it honest** — if a durable claim no longer matches reality, update the
   owning document.
 - **Keep live state out** — issue status, assignees, priority, and merge state
   belong in GitHub, not in a strategy snapshot.
+
+## Old numbers of the constitution
+
+The constitution used to have seven core beliefs and seven non-negotiables. It
+now has ten [rules](constitution.md#rules). Decision records and older pull
+requests still cite the old numbers:
+
+| Old | Now |
+| --- | --- |
+| Belief 1, evidence over confidence; non-negotiable 2, "done" is a gate verdict | Rule 1 |
+| Belief 5, local-first | Rule 2 |
+| Non-negotiable 7, security at boundaries | Rule 5 |
+| Belief 4, engine choice; non-negotiable 3, no hardcoded vendor | Rule 6 |
+| Belief 3, public contracts; non-negotiable 4, same primitives for plugins | Rule 7 |
+| Beliefs 2, 6 and 7, portable primitives, products of their own, standards; non-negotiable 1, no privileged access | Rule 8 |
+| Non-negotiable 5, CLI, API and UI | Rule 9, with two exceptions |
+| Non-negotiable 6, CI gates | No longer a rule here, because it says how Station is built and not what it is. [Contributing](../../CONTRIBUTING.md#make-a-change) says which checks a change needs |
 
 ## For AI Agents: Quick Start
 

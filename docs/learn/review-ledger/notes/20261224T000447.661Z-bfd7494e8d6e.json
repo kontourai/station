@@ -1,0 +1,7 @@
+{
+  "revision": "f0b6a6391b7a99382bfc91bc339e836cef6ae077",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics after the ProjectRoom section gained its side tables. The page describes how topics are served, not their text; the topic count and lookup claims still hold.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

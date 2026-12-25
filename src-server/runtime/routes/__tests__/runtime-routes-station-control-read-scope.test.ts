@@ -112,6 +112,26 @@ import {
 } from '../../mcp/station-knowledge-native-tools.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
+
 vi.mock(
   '@kontourai/station-contracts/terminal-transport',
   async (importOriginal) => {
@@ -934,7 +954,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     ['delegated', { kind: 'delegation' }],
   ] as const)(
     'production terminal ticket mint refuses a current %s device with terminal scope',
-    async (_name, difference) => {
+    async (name, difference) => {
+      stationGate.open = true;
       const { base, security } = await setup(true);
       vi.spyOn(security, 'verifyOperatorCredential').mockReturnValue(false);
       vi.spyOn(security, 'resolveGrantedScope').mockReturnValue(
@@ -951,7 +972,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       present(own);
       expect((await mintTicket(base, OPERATOR_CREDENTIAL)).status).toBe(200);
       const device = { ...own, ...difference };
-      expect(refusedOnWebSocket(device as never)).toBe(false);
+      // A Station opens no socket at all; the route refuses it a ticket too.
+      expect(refusedOnWebSocket(device as never)).toBe(name === 'delegated');
       present(device);
       const response = await fetch(`${base}/api/terminal/tickets`, {
         method: 'POST',

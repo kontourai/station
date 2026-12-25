@@ -144,8 +144,6 @@ const SCAN_EXCLUSIONS = {
     '#2374 (epic #2323 S6). Operator-only (`operatorOnly` refuses every other caller before the body is read), and it reads no installed plugin: it publishes the manifest in the Project\u2019s own folder and answers with that manifest\u2019s name. A collaborator cannot reach it, and the operator already sees the whole inventory. The `pluginName` signal is its audit log field.',
   'POST /api/projects/:slug/layouts/from-plugin':
     'A mutation applying a plugin layout the caller named to a project. Its lookup is now projected through `projectLayoutCatalogItems` (#2103) — it used to search `listLayouts()` unprojected and answer 404-by-name, which is an existence oracle for a caller guessing names; a hidden plugin and an uninstalled one now get the identical 404. Kept here rather than in the inventory because it is a POST whose 404-vs-201 the inventory test (which drives a bare GET and asserts 200) cannot express.',
-  'GET /api/projects/:slug/deletion-preview':
-    '#5069. Answers counts only (Layouts, knowledge documents, schedules, running chats, Tasks, chats) for the one Project in the URL, never a Layout, plugin or other name. A shared member is refused 404 before anything is read, and the operator already lists the Project\u2019s Layouts. The `listLayouts()` signal is that count.',
   'POST /api/plugins/:name/fetch':
     "A stub that always refuses. Its first refusal names the plugin the caller sent; a plugin outside the caller's projection gets exactly the refusal a plugin nobody installed gets (no network.fetch grant), so it reveals nothing about which plugins exist.",
   'PUT /api/plugins/:name/settings': 'Addressed by name, and a mutation.',

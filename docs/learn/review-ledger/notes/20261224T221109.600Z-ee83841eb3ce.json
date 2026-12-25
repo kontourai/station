@@ -1,0 +1,37 @@
+{
+  "revision": "1fff6dd6bbff193cb3410da6248e726bacd05641",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task message box, the brief editor and saved requests. It names owners only; none describes how a request is followed after its page was left.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Read the lines on navigation. They describe which state a route owns; that a guard may let a way out pass without naming its target changes none of them.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the line on new chats after navigation guards admit the route. It still holds: guards decide as before, only a request on its way lets every way out pass.","inputs":["docs/design/chat-composer.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Read the unsaved-guard lines. A dialog still asks before it closes past unsaved input; the rule for a way out without a target only applies to a surface that declares what it keeps.","inputs":["docs/design/modality-ladder.md","src-ui/src/hooks/useUnsavedGuard.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the paragraphs on unsaved-changes guards per surface. Owners and the order of questions are unchanged; a surface that keeps its work is now also not asked when the way out names no page.","inputs":["docs/design/placement.md","src-ui/src/contexts/navigation-store.ts","src-ui/src/hooks/useUnsavedGuard.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Rewrote what becomes of a request from the press on Send: the mark beingSent, what this window is still sending, an unclear end, and the way out after thirty seconds. Checked against the message box and its tests.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/task-room-draft-recovery.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the lines that cite the agents view. They concern grants and switching Stations; the changed line there only allows for a missing destination.","inputs":["docs/guides/connections.md","src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the lines on navigation and Back on phones. Back still asks the pane it leaves; nothing on the page depends on whether a target is named.","inputs":["docs/guides/responsive-ui.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the lines on uncertain responses and the message box. They concern starter work; the Task box's look-up is not described there.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the steps that cite the brief editor. They cover saving and reading it, not how a failed room reading is judged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Read the lines on draft and uncertain-operation recovery. The bounded journal in the tab stays; its entries gained one mark, and sending after a reload is still explicit.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/task-room-draft-recovery.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the lines on editor drafts and the navigation guard predicate. The changed line in the agents view alters no route and no payload.","inputs":["docs/reference/api.md","src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched for access, retry and saving. The page reports convergence and access runs; that a failed reading is no refusal changes none of them.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the Task chat and unsaved edits paragraphs. Drafts per room and the questions before leaving still hold; the page does not describe a request sent while leaving.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/navigation-store.ts","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read the rule on useUnsavedGuard and navigate. It still holds as written; the hook's third argument is optional and unchanged for its callers.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts","src-ui/src/hooks/useUnsavedGuard.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Looked at the picture: the Task Plan tab with the saved brief in reading mode. The change concerns only when the brief is called read-only after a refusal.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]}
+  ]
+}
