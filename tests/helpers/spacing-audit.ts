@@ -411,7 +411,9 @@ export const SPACING_AUDIT = `(() => {
   }
   // --- Text over text -----------------------------------------------------
   const inBox = (el) => { let a = el; while (a && a !== document.body && !boxed.has(a)) a = a.parentElement; return a; };
-  const written = textEls.flatMap((el) => lines(el).filter((l) => l.el === el).map((l) => ({ el, l, host: inBox(el) }))).sort((a, b) => a.l.top - b.l.top);
+  // Text cut with "…" is as wide as its box, not as its words.
+  const visible = (el, l) => { let { left, right } = l; for (let a = el; a && a !== document.body; a = a.parentElement) { if (css(a).overflowX !== 'visible') { const r = a.getBoundingClientRect(); left = Math.max(left, r.left); right = Math.min(right, r.right); } if (boxed.has(a)) break; } return { ...l, left, right }; };
+  const written = textEls.flatMap((el) => lines(el).filter((l) => l.el === el).map((l) => ({ el, l: visible(el, l), host: inBox(el) }))).sort((a, b) => a.l.top - b.l.top);
   for (let i = 0; i < written.length; i++) for (let j = i + 1; j < written.length && written[j].l.top < written[i].l.bottom - 3; j++) {
     const a = written[i], b = written[j];
     if (a.host !== b.host || a.el.contains(b.el) || b.el.contains(a.el)) continue;

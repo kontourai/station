@@ -194,11 +194,17 @@
   padding: var(--page-section-inset);
 }
 
-/* The card's own padding is the inset; an empty or failed list adds no more, so
-   its text starts under the title. */
-.page-section__body > .empty.empty--compact,
-.page-section__body > .error-state > .empty.empty--compact {
-  padding-inline: 0;
+/* On a page and in a card an empty or failed list starts where its heading
+   starts: the page or the card is the inset. A list drawn as a box of its own
+   keeps the row's. */
+.page-frame__body,
+.page-section__body {
+  --empty-inset: 0px;
+}
+.page-group__list,
+.split-pane,
+.log-stream {
+  --empty-inset: var(--st-row-x);
 }
 
 /* Inspectors already provide a frame and gutters. Keep the shared header
