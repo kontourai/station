@@ -1308,7 +1308,11 @@ middleware, never scattered per-handler checks. Every authenticated HTTP route
 family and both the terminal and voice WebSocket upgrade paths are listed;
 Ordinary GET/HEAD routes require `orchestration:read` and ordinary mutating
 methods require `orchestration:operate`; explicit family and leaf rules can
-require a different tier. All `/api/registry/sources` methods require
+require a different tier. Another Station's connection is also held to a fixed
+[list of calls](../../src-server/security/station-connection-calls.ts), checked
+before any route; any other request gets `403 station_connection_refused`, and
+the connection opens no terminal or voice socket.
+All `/api/registry/sources` methods require
 `access:manage` plus a separate Station operator principal check in the handlers.
 Child-work instruction history inherits `orchestration:read`, but the bounded,
 separately paged read also checks current principal and Session/child ownership
@@ -3199,6 +3203,17 @@ Use it only for identity
 compromise or intentional re-provisioning: clients see a new environment and
 must be bootstrapped again. Keep local shell access until remote recovery
 succeeds to avoid lockout.
+
+A running Station creates its identity record (`security/environment.json`) only
+when it starts, and reads it without a lock on every request. A rotation or reset
+counts at the next request. If the record goes missing while Station runs,
+discovery answers 503 with `station_identity_missing`, and nothing is created.
+Restarting creates the record again. It keeps the identity the paired devices
+belong to, so they and other Stations keep their access. The operator credential
+is new, and the old one is refused. If the paired-device file is damaged too,
+Station does not start, writes nothing and names both files. Restore both from
+the same backup only, and then review the paired devices: one that was removed
+after the backup was made has its access back.
 
 If remote access is lost, use loopback access or a local shell to inspect the
 environment, reveal/re-enter the credential, and check the public handshake.

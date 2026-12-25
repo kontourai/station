@@ -327,7 +327,7 @@ describe('Task review send over the durable inbox', () => {
       '> Also cover CRLF.',
       'task_thread_reply',
       'task_thread_resolve',
-      'Commit your changes before claiming a commit.',
+      'Commit only the files you changed, before claiming a commit.',
     ])
       expect(text).toContain(value);
     expect(w.committedAtSubmit).toEqual([['comment', 'reply', 'sent']]);

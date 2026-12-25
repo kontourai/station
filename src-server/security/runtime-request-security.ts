@@ -288,6 +288,18 @@ export function isRuntimeNativeDeviceProofCurrent(request: Request): boolean {
  * credential already accepted at the runtime security seam.
  */
 /**
+ * Requests of another Station, as the gate decided once for each
+ * (`station-connection-gate.ts`). Everything after it reads that decision, so
+ * no later rule can come to another answer: not when a Station is connected as
+ * an ordinary device and only its call says what it is, and not when its
+ * connection is removed while the request runs.
+ */
+const requestsOfStations = new WeakSet<Request>();
+export function markRequestOfStation(request: Request): void {
+  requestsOfStations.add(request);
+}
+
+/**
  * #484 no-onward-hop: the inbound credential's server-owned paired-device
  * kind, read off the verified credential's device record — never body,
  * userId, or metadata. Returns the record's kind only for a request the
@@ -303,10 +315,14 @@ export function resolveInboundDeviceKindForRequest(
   request: Request,
   identifyDevice: (credential: string) => { kind?: string } | null | undefined,
 ): 'device' | 'delegation' | undefined {
+  if (requestsOfStations.has(request)) return 'delegation';
   const principal = getRuntimeAuthenticatedRequestPrincipal(request);
   if (principal?.authority !== 'device-credential') return undefined;
   const kind = identifyDevice(principal.credential)?.kind;
-  return kind === 'delegation' || kind === 'device' ? kind : undefined;
+  if (kind === 'delegation' || kind === 'device') return kind;
+  // Removed since it signed in: a Station stays one for this request, so no
+  // rule for Stations is skipped because its record is gone.
+  return principal.deviceKind === 'delegation' ? 'delegation' : undefined;
 }
 
 /**

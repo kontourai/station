@@ -1,13 +1,26 @@
 import {
+  CODING_FOLDER_MAX,
+  type CodingFolder,
+  type CodingLocation,
   type CodingFileEntry as FileEntry,
-  useCodingFilesQuery,
+  useCodingFileSearchQuery,
+  useCodingFolderQuery,
   useCreateCodingFileMutation,
   useDeleteCodingFileMutation,
   useRenameCodingFileMutation,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { previewProjectWorkspaceFile } from '@kontourai/station-sdk/workspace-file-preview';
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
@@ -48,9 +61,12 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
-import { filterTree } from './fileTreeFilter';
+import { AttachedNotice } from '../state/AttachedNotice';
+import { listedMatches, treeOfMatches } from './fileTreeFilter';
 
 const EMPTY_TREE: FileEntry[] = [];
+const NO_FOLDER: CodingFolder = { entries: EMPTY_TREE, truncated: false };
+const NOTHING_FILTERED = { tree: EMPTY_TREE, expanded: new Set<string>() };
 
 function fileMutationMessage(error: Error | null) {
   if (!error) return null;
@@ -82,18 +98,232 @@ type PromptState = {
   origin: HTMLElement;
 };
 
+/**
+ * A folder that could not be read is read again until it can be, so nobody
+ * has to ask. A refusal is an answer: asking again would not change it.
+ */
+const READ_AGAIN_MS = 10_000;
+const isReadAgain = (error: unknown): boolean =>
+  !(
+    error instanceof StationHttpError &&
+    error.status < 500 &&
+    error.status !== 429
+  );
+const folderReadOptions = {
+  ...stationViewReadQueryOptions,
+  refetchIntervalForError: (error: Error | null) =>
+    error && isReadAgain(error) ? READ_AGAIN_MS : undefined,
+};
+
+/** Rows drawn at once; more follow as the list is scrolled to its end. */
+const ROWS_AT_ONCE = 200;
+const NO_COUNT =
+  'There may be more here than this Station lists. Update it, or use the filter.';
+const COUNT = new Intl.NumberFormat('en');
+
+/**
+ * The entries of one folder. A long list is drawn as far as it is scrolled,
+ * and whatever is not on screen yet is counted: nothing is left out silently.
+ */
+function FolderRows({
+  folder,
+  selectedPath,
+  loadingMore = false,
+  onMore,
+  depth,
+  children,
+}: {
+  folder: CodingFolder;
+  selectedPath: string | null;
+  loadingMore?: boolean;
+  onMore?: () => void;
+  depth: number;
+  children: (entry: FileEntry) => ReactNode;
+}) {
+  const { entries, total, truncated } = folder;
+  const [room, setRoom] = useState(ROWS_AT_ONCE);
+  // The open file is always among the rows, however far down it is.
+  const selectedAt = selectedPath
+    ? entries.findIndex(
+        ({ path }) =>
+          path === selectedPath || selectedPath.startsWith(`${path}/`),
+      )
+    : -1;
+  const drawn = Math.min(entries.length, Math.max(room, selectedAt + 1));
+  const waiting = drawn < entries.length;
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = end.current;
+    if (!waiting || !row || typeof IntersectionObserver === 'undefined') return;
+    const seen = new IntersectionObserver((changes) => {
+      if (changes.some(({ isIntersecting }) => isIntersecting))
+        setRoom(drawn + ROWS_AT_ONCE);
+    });
+    seen.observe(row);
+    return () => seen.disconnect();
+  }, [waiting, drawn]);
+
+  const all = total ?? entries.length;
+  const drawMore = () => setRoom(drawn + ROWS_AT_ONCE);
+  const readMore = () => {
+    onMore?.();
+    // Drawn when they arrive, without a second press.
+    drawMore();
+  };
+  const more = waiting
+    ? drawMore
+    : onMore && entries.length < CODING_FOLDER_MAX
+      ? readMore
+      : undefined;
+  return (
+    <>
+      {entries.slice(0, drawn).map(children)}
+      {(waiting || truncated) && (
+        <div
+          ref={end}
+          className="file-tree-row file-tree-row--note"
+          style={{ '--depth': depth } as React.CSSProperties}
+        >
+          {!waiting && total === undefined ? (
+            NO_COUNT
+          ) : (
+            <>
+              {`${COUNT.format(drawn)} of ${COUNT.format(all)} shown.`}
+              {more ? (
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  size="sm"
+                  pending={loadingMore}
+                  onClick={more}
+                >
+                  Show more
+                </Button>
+              ) : (
+                ' Use the filter to find the rest.'
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Twice as much of a folder as is here now, as far as one read goes. */
+const twiceAsMuch = (folder: CodingFolder | undefined) =>
+  Math.min(CODING_FOLDER_MAX, (folder?.entries.length ?? 0) * 2);
+
+/**
+ * What an open folder shows. A folder the listing did not go into is read now;
+ * one that is empty, or that Station may not read, says so in its place.
+ */
+function FolderContents({
+  folder,
+  location,
+  apiBase,
+  depth,
+  selectedPath,
+  onRead,
+  children,
+}: {
+  folder: FileEntry;
+  location: CodingLocation;
+  apiBase: string;
+  depth: number;
+  selectedPath: string | null;
+  onRead: (folder: string, entries: FileEntry[]) => void;
+  children: (entry: FileEntry) => ReactNode;
+}) {
+  const unread = folder.contents === 'not-loaded';
+  const [limit, setLimit] = useState<number>();
+  const read = useCodingFolderQuery(location, folder.path, apiBase, {
+    ...folderReadOptions,
+    enabled: unread,
+    limit,
+  });
+  const failure = useRetainedReadFailure(read);
+  const readEntries = read.data?.entries;
+  useEffect(() => {
+    if (readEntries) onRead(folder.path, readEntries);
+  }, [folder.path, readEntries, onRead]);
+  const note = (content: ReactNode) => (
+    <div
+      className="file-tree-row file-tree-row--note"
+      style={{ '--depth': depth } as React.CSSProperties}
+    >
+      {content}
+    </div>
+  );
+  if (
+    folder.contents === 'unreadable' ||
+    (read.error instanceof StationHttpError &&
+      read.error.code === 'folder-unreadable')
+  )
+    return note('Station may not read this folder.');
+  const listed = unread
+    ? read.data
+    : { entries: folder.children ?? [], truncated: false };
+  if (listed)
+    return listed.entries.length > 0 ? (
+      <FolderRows
+        folder={listed}
+        selectedPath={selectedPath}
+        depth={depth}
+        loadingMore={read.isPlaceholderData}
+        onMore={() => setLimit(twiceAsMuch(read.data))}
+      >
+        {children}
+      </FolderRows>
+    ) : (
+      note('Empty folder')
+    );
+  if (failure)
+    return note(
+      <>
+        {isReadAgain(failure.error)
+          ? "Couldn't load this folder yet. Station keeps trying."
+          : (failure.detail ?? "Couldn't load this folder.")}
+        {isReadAgain(failure.error) && (
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            pending={failure.retrying}
+            onClick={() => void read.refetch()}
+          >
+            Try now
+          </Button>
+        )}
+      </>,
+    );
+  return note(
+    <SkeletonList
+      count={2}
+      withIcon={false}
+      label={`Loading ${folder.name}`}
+    />,
+  );
+}
+
 const FileTreeNode = memo(function FileTreeNodeView({
   entry,
-  projectSlug,
+  location,
+  apiBase,
+  openAtFirst,
   depth,
   forceOpen,
   selectedPath,
   attachedPaths,
   onSelect,
   onContextMenu,
+  onRead,
 }: {
   entry: FileEntry;
-  projectSlug: string;
+  location: CodingLocation;
+  apiBase: string;
+  /** Whether a top folder shows its contents before anyone opened it. */
+  openAtFirst: boolean;
   depth: number;
   forceOpen: Set<string>;
   selectedPath: string | null;
@@ -104,8 +334,10 @@ const FileTreeNode = memo(function FileTreeNodeView({
     at: ContextMenuPoint,
     origin: HTMLElement,
   ) => void;
+  onRead: (folder: string, entries: FileEntry[]) => void;
 }) {
-  const [open, setOpen] = useState(depth === 0);
+  const { projectSlug } = location;
+  const [open, setOpen] = useState(depth === 0 && openAtFirst);
 
   const isOpen =
     open ||
@@ -135,6 +367,16 @@ const FileTreeNode = memo(function FileTreeNodeView({
   };
 
   if (entry.type === 'directory') {
+    const shared = {
+      location,
+      apiBase,
+      openAtFirst,
+      forceOpen,
+      attachedPaths,
+      onSelect,
+      onContextMenu,
+      onRead,
+    };
     return (
       <div>
         <button
@@ -151,25 +393,31 @@ const FileTreeNode = memo(function FileTreeNodeView({
             {entry.name}
           </span>
         </button>
-        {isOpen &&
-          entry.children?.map((child) => (
-            <FileTreeNode
-              key={child.path}
-              entry={child}
-              projectSlug={projectSlug}
-              depth={depth + 1}
-              forceOpen={forceOpen}
-              selectedPath={
-                selectedPath === child.path ||
-                selectedPath?.startsWith(`${child.path}/`)
-                  ? selectedPath
-                  : null
-              }
-              attachedPaths={attachedPaths}
-              onSelect={onSelect}
-              onContextMenu={onContextMenu}
-            />
-          ))}
+        {isOpen && (
+          <FolderContents
+            folder={entry}
+            location={location}
+            apiBase={apiBase}
+            depth={depth + 1}
+            selectedPath={selectedPath}
+            onRead={onRead}
+          >
+            {(child) => (
+              <FileTreeNode
+                key={child.path}
+                entry={child}
+                depth={depth + 1}
+                {...shared}
+                selectedPath={
+                  selectedPath === child.path ||
+                  selectedPath?.startsWith(`${child.path}/`)
+                    ? selectedPath
+                    : null
+                }
+              />
+            )}
+          </FolderContents>
+        )}
       </div>
     );
   }
@@ -213,13 +461,23 @@ const FileTreeNode = memo(function FileTreeNodeView({
 export function FileTreePanel({
   projectSlug,
   workingDir,
+  thread,
   selectedPath = null,
   onFileSelect,
+  onFolderMissing,
 }: {
   projectSlug: string;
   workingDir: string;
+  /**
+   * The Session working in `workingDir`, when that is a separate copy of the
+   * Project: Add to chat then reads the file there. A thread id, never a
+   * conversation id.
+   */
+  thread?: string;
   selectedPath?: string | null;
   onFileSelect: (intent: OpenFilePreviewIntent) => void;
+  /** Station answered that `workingDir` is not on the disk. */
+  onFolderMissing?: () => void;
 }) {
   const { apiBase } = useApiBase();
   // #2412: file reads and edits name the Project they act in.
@@ -227,12 +485,22 @@ export function FileTreePanel({
     () => ({ projectSlug, workingDir }),
     [projectSlug, workingDir],
   );
-  const files = useCodingFilesQuery(
-    location,
-    apiBase,
-    stationViewReadQueryOptions,
-  );
-  const tree = files.data ?? EMPTY_TREE;
+  // More of a huge project folder, asked for in the folder shown now.
+  const [asked, setAsked] = useState<{ in: CodingLocation; limit: number }>();
+  const files = useCodingFolderQuery(location, '', apiBase, {
+    ...folderReadOptions,
+    limit: asked?.in === location ? asked.limit : undefined,
+  });
+  const tree = files.data?.entries ?? EMPTY_TREE;
+  const folderMissing =
+    files.error instanceof StationHttpError &&
+    files.error.code === 'folder-missing';
+  useEffect(() => {
+    if (folderMissing) onFolderMissing?.();
+  }, [folderMissing, onFolderMissing]);
+  // A project whose whole tree came at once opens its top folders; in a
+  // larger one they stay closed and are read when opened.
+  const whole = !tree.some((entry) => entry.contents === 'not-loaded');
   const loadError = useRetainedReadFailure(files, { held: true });
   const loading = files.isLoading && !loadError;
 
@@ -250,10 +518,13 @@ export function FileTreePanel({
     () =>
       new Set(
         attachedFiles
-          .filter((file) => file.projectSlug === projectSlug)
+          .filter(
+            (file) =>
+              file.projectSlug === projectSlug && file.thread === thread,
+          )
           .map((file) => file.path),
       ),
-    [attachedFiles, projectSlug],
+    [attachedFiles, projectSlug, thread],
   );
 
   const [search, setSearch] = useState('');
@@ -263,14 +534,68 @@ export function FileTreePanel({
   const [deleteTarget, setDeleteTarget] = useState<FileEntry | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const wanted = deferredSearch.trim();
+  // Folders read one by one, for the filter: the search over the whole
+  // project leaves out what Git ignores, and a file in the list must not
+  // disappear from its own filter.
+  const [readFolders, setReadFolders] = useState<{
+    in: CodingLocation;
+    entries: ReadonlyMap<string, FileEntry[]>;
+  }>({ in: location, entries: new Map() });
+  const keepRead = useCallback(
+    (folder: string, entries: FileEntry[]) =>
+      setReadFolders((kept) => {
+        if (kept.in === location && kept.entries.get(folder) === entries)
+          return kept;
+        return {
+          in: location,
+          entries: new Map(kept.in === location ? kept.entries : []).set(
+            folder,
+            entries,
+          ),
+        };
+      }),
+    [location],
+  );
+  // Every file of the project, not only the folders opened so far. What is
+  // already here is filtered at once and stands until the answer comes.
+  const found = useCodingFileSearchQuery(location, wanted, apiBase);
+  /** A closed folder keeps what was read, but not a file that is gone. */
+  const forget = (path: string) =>
+    setReadFolders((kept) => ({
+      in: kept.in,
+      entries: new Map(
+        [...kept.entries].map(([folder, entries]) => [
+          folder,
+          entries.filter(
+            (entry) =>
+              entry.path !== path && !entry.path.startsWith(`${path}/`),
+          ),
+        ]),
+      ),
+    }));
   const { tree: visibleTree, expanded } = useMemo(
-    () => filterTree(tree, deferredSearch),
-    [tree, deferredSearch],
+    () =>
+      wanted
+        ? treeOfMatches([
+            ...(found.data?.entries ?? []),
+            ...listedMatches(tree, wanted),
+            ...(readFolders.in === location
+              ? [...readFolders.entries.values()].flatMap((entries) =>
+                  listedMatches(entries, wanted),
+                )
+              : []),
+          ])
+        : NOTHING_FILTERED,
+    [wanted, tree, found.data, readFolders, location],
   );
 
+  /** Said in the dialog while it is open, and over the list otherwise. */
+  const nameRefused = fileMutationMessage(createMut.error ?? renameMut.error);
   const opError =
     actionError ??
-    fileMutationMessage(createMut.error ?? renameMut.error ?? deleteMut.error);
+    (prompt ? null : nameRefused) ??
+    fileMutationMessage(deleteMut.error);
 
   const openMenu = useCallback(
     (entry: FileEntry | null, at: ContextMenuPoint, origin: HTMLElement) =>
@@ -292,8 +617,9 @@ export function FileTreePanel({
     try {
       const preview = await previewProjectWorkspaceFile(apiBase, projectSlug, {
         path: intent.path,
+        ...(thread ? { thread } : {}),
       });
-      if (!addFile(intent, preview)) {
+      if (!addFile(intent, preview, thread)) {
         setActionError(
           'This preview cannot be added to the active conversation.',
         );
@@ -325,7 +651,7 @@ export function FileTreePanel({
     // wrong", so a successful copy must not leave a stale sentence from an
     // earlier failure sitting under the tree.
     setActionError(
-      (await copyToClipboard(entry.path)) ? null : 'Clipboard unavailable',
+      (await copyToClipboard(entry.path)) ? null : "Couldn't copy the path.",
     );
   };
 
@@ -333,7 +659,7 @@ export function FileTreePanel({
   const sendToTerminal = (entry: FileEntry) => {
     setActionError(null);
     if (!activeTerminalWriter.write(`${entry.path} `)) {
-      setActionError('No active terminal');
+      setActionError('Open a terminal first, then send the path to it.');
     }
   };
 
@@ -344,12 +670,12 @@ export function FileTreePanel({
     const actions: ContextMenuAction[] = [
       {
         key: 'new-file',
-        label: 'New File',
+        label: 'New file',
         onSelect: () => setPrompt({ mode: 'create-file', entry, origin }),
       },
       {
         key: 'new-folder',
-        label: 'New Folder',
+        label: 'New folder',
         onSelect: () => setPrompt({ mode: 'create-folder', entry, origin }),
       },
     ];
@@ -357,7 +683,9 @@ export function FileTreePanel({
       if (entry.type === 'file') {
         const attachmentsForPath = attachedFiles.filter(
           (file) =>
-            file.projectSlug === projectSlug && file.path === entry.path,
+            file.projectSlug === projectSlug &&
+            file.path === entry.path &&
+            file.thread === thread,
         );
         const hasWholeFile = attachmentsForPath.some((file) => !file.lineRange);
 
@@ -375,7 +703,8 @@ export function FileTreePanel({
                 attachmentsForPath.length === 1
                   ? 'Remove from chat'
                   : 'Remove whole file from chat',
-              onSelect: () => removeFile({ projectSlug, path: entry.path }),
+              onSelect: () =>
+                removeFile({ projectSlug, path: entry.path }, thread),
             });
           }
           if (attachmentsForPath.length > (hasWholeFile ? 1 : 0)) {
@@ -384,7 +713,8 @@ export function FileTreePanel({
             actions.push({
               key: 'remove-all-from-chat',
               label: `Remove all ${attachmentsForPath.length} ${attachmentNoun} from chat`,
-              onSelect: () => removeFilesAtPath(projectSlug, entry.path),
+              onSelect: () =>
+                removeFilesAtPath(projectSlug, entry.path, thread),
             });
           }
         }
@@ -433,20 +763,30 @@ export function FileTreePanel({
     if (!prompt) return;
     clearWriteErrors();
     const { mode, entry } = prompt;
+    // The dialog closes once the name worked; a refused one stays in it.
+    const onSuccess = () =>
+      setPrompt((current) => (current === prompt ? null : current));
     if (mode === 'rename' && entry) {
       const base = parentDir(entry.path);
-      renameMut.mutate({
-        from: entry.path,
-        to: base ? `${base}/${name}` : name,
-      });
+      renameMut.mutate(
+        { from: entry.path, to: base ? `${base}/${name}` : name },
+        {
+          onSuccess: () => {
+            forget(entry.path);
+            onSuccess();
+          },
+        },
+      );
     } else {
       const base = createBase(entry);
-      createMut.mutate({
-        target: base ? `${base}/${name}` : name,
-        type: mode === 'create-folder' ? 'directory' : 'file',
-      });
+      createMut.mutate(
+        {
+          target: base ? `${base}/${name}` : name,
+          type: mode === 'create-folder' ? 'directory' : 'file',
+        },
+        { onSuccess },
+      );
     }
-    setPrompt(null);
   };
 
   // Inside a host that draws the pane's head itself (the Coding layout's
@@ -490,8 +830,10 @@ export function FileTreePanel({
       : prompt?.mode === 'create-folder'
         ? 'New folder'
         : 'New file';
-  const cancelPrompt = () =>
+  const cancelPrompt = () => {
+    clearWriteErrors();
     setPrompt((current) => (current === prompt ? null : current));
+  };
 
   return (
     <div className="file-tree-panel">
@@ -521,11 +863,16 @@ export function FileTreePanel({
         </div>
       )}
 
-      {opError && (
-        <div role="status" className="file-tree-panel__error">
-          {opError}
-        </div>
-      )}
+      <div className="file-tree-panel__answer">
+        <AttachedNotice
+          place="over"
+          notice={
+            opError
+              ? { tone: 'warning', text: opError, onDismiss: clearWriteErrors }
+              : null
+          }
+        />
+      </div>
 
       <section
         className="file-tree-panel__scroll"
@@ -584,29 +931,62 @@ export function FileTreePanel({
         {!loading &&
           !loadError &&
           tree.length > 0 &&
-          visibleTree.length === 0 && (
+          wanted &&
+          visibleTree.length === 0 &&
+          (found.isFetching ? (
+            <SkeletonList count={3} withIcon={false} label="Searching files" />
+          ) : (
             <div className="file-tree-panel__hint">
-              No files match “{deferredSearch}”
+              No files match “{wanted}”. Files that Git ignores are found only
+              in folders you have opened.
             </div>
+          ))}
+        {wanted && found.isError && (
+          <div className="file-tree-panel__hint">
+            Couldn't search the whole project. These are the folders already
+            open.
+          </div>
+        )}
+        <FolderRows
+          folder={
+            wanted
+              ? { entries: visibleTree, truncated: false }
+              : (files.data ?? NO_FOLDER)
+          }
+          selectedPath={selectedPath}
+          depth={0}
+          loadingMore={files.isPlaceholderData}
+          onMore={() =>
+            setAsked({ in: location, limit: twiceAsMuch(files.data) })
+          }
+        >
+          {(entry) => (
+            <FileTreeNode
+              key={entry.path}
+              entry={entry}
+              location={location}
+              apiBase={apiBase}
+              openAtFirst={whole}
+              depth={0}
+              forceOpen={expanded}
+              selectedPath={
+                selectedPath === entry.path ||
+                selectedPath?.startsWith(`${entry.path}/`)
+                  ? selectedPath
+                  : null
+              }
+              attachedPaths={attachedPaths}
+              onSelect={onFileSelect}
+              onContextMenu={openMenu}
+              onRead={keepRead}
+            />
           )}
-        {visibleTree.map((entry) => (
-          <FileTreeNode
-            key={entry.path}
-            entry={entry}
-            projectSlug={projectSlug}
-            depth={0}
-            forceOpen={expanded}
-            selectedPath={
-              selectedPath === entry.path ||
-              selectedPath?.startsWith(`${entry.path}/`)
-                ? selectedPath
-                : null
-            }
-            attachedPaths={attachedPaths}
-            onSelect={onFileSelect}
-            onContextMenu={openMenu}
-          />
-        ))}
+        </FolderRows>
+        {wanted && found.data?.truncated && (
+          <div className="file-tree-panel__hint">
+            There may be more matches. Type more of the name to find them.
+          </div>
+        )}
         {loadError?.held && (
           <HeldReadNote
             since={files.dataUpdatedAt}
@@ -643,7 +1023,9 @@ export function FileTreePanel({
               prompt.mode === 'create-folder' ? 'components' : 'file.ts',
             confirmLabel: prompt.mode === 'rename' ? 'Rename' : 'Create',
             validate: (value) =>
-              value.includes('/') ? 'Name cannot contain a slash' : null,
+              value.includes('/') ? 'A name can’t contain a slash.' : null,
+            pending: createMut.isPending || renameMut.isPending,
+            refused: nameRefused,
             onConfirm: confirmPrompt,
             onCancel: cancelPrompt,
           }}
@@ -672,7 +1054,13 @@ export function FileTreePanel({
         variant="danger"
         onConfirm={() => {
           clearWriteErrors();
-          if (deleteTarget) deleteMut.mutate({ target: deleteTarget.path });
+          if (deleteTarget) {
+            const { path } = deleteTarget;
+            deleteMut.mutate(
+              { target: path },
+              { onSuccess: () => forget(path) },
+            );
+          }
           setDeleteTarget(null);
         }}
         onCancel={() => setDeleteTarget(null)}

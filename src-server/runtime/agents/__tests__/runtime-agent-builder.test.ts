@@ -109,3 +109,25 @@ test('Station-built prompts expand defaults before the authored Agent instructio
     'S1 Demo\n\nBe helpful.',
   );
 });
+
+test('instructions name the skills there are now, not those at set-up', async () => {
+  let catalog = '';
+  const { context, createAgent } = fakeContext({
+    skillService: {
+      getSkillCatalogPrompt: () => catalog,
+      getSkillTool: () => undefined,
+    },
+  });
+  await prepareRuntimeAgentInstance(context);
+  const options = createAgent.mock.calls[0]![3] as unknown as {
+    processedPrompt: () => string;
+    templatePrompt: { instructions: string };
+  };
+  expect(options.templatePrompt.instructions).toBe('Be helpful.');
+  catalog = 'Skills: hand-over';
+  expect(options.processedPrompt()).toBe('Be helpful.\n\nSkills: hand-over');
+  // The live chat reads this one.
+  expect(options.templatePrompt.instructions).toBe(
+    'Be helpful.\n\nSkills: hand-over',
+  );
+});
