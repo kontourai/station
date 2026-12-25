@@ -6222,7 +6222,8 @@ content, while retaining the observed HTTP status (usually 200).
 - `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
   for an In progress Task without a lead Session. When
   `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
-  Task's graph alongside the request journal and Task lists. This refreshes
+  Task's graph alongside the request journal and Task lists, and settles
+  without waiting for them. This refreshes
   the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)
