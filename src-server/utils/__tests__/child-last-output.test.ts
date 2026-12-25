@@ -16,14 +16,14 @@ function endingChild() {
     said += chunk;
   });
   child.stderr.resume();
-  const heard: Array<[number | null, string | null, string]> = [];
+  const heard: Array<[number | null, string]> = [];
   onExitAfterLastOutput(
     child,
     [
       (closed) => child.stdout.once('close', closed),
       (closed) => child.stderr.once('close', closed),
     ],
-    (code, signal) => heard.push([code, signal, said]),
+    (code) => heard.push([code, said]),
   );
   return { child, heard };
 }
@@ -46,7 +46,7 @@ describe('onExitAfterLastOutput', () => {
     expect(heard).toEqual([]);
     child.stderr.end();
     await read();
-    expect(heard).toEqual([[1, null, 'last words']]);
+    expect(heard).toEqual([[1, 'last words']]);
     vi.advanceTimersByTime(LAST_OUTPUT_GRACE_MS);
     expect(heard).toHaveLength(1);
   });
@@ -57,7 +57,7 @@ describe('onExitAfterLastOutput', () => {
     child.stderr.end();
     await read();
     child.emit('exit', 0, null);
-    expect(heard).toEqual([[0, null, 'all of it']]);
+    expect(heard).toEqual([[0, 'all of it']]);
   });
 
   test('waits no longer than the limit for output something else holds open', async () => {
@@ -66,7 +66,7 @@ describe('onExitAfterLastOutput', () => {
     vi.advanceTimersByTime(LAST_OUTPUT_GRACE_MS - 1);
     expect(heard).toEqual([]);
     vi.advanceTimersByTime(1);
-    expect(heard).toEqual([[null, 'SIGKILL', '']]);
+    expect(heard).toEqual([[null, '']]);
     child.stdout.end('too late');
     child.stderr.end();
     await read();

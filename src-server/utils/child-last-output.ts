@@ -5,10 +5,7 @@ export const LAST_OUTPUT_GRACE_MS = 200;
 type OutputEnd = (ended: () => void) => unknown;
 
 interface EndingChild {
-  once(
-    event: 'exit',
-    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
-  ): unknown;
+  once(event: 'exit', listener: (code: number | null) => void): unknown;
 }
 
 /**
@@ -23,7 +20,7 @@ interface EndingChild {
 export function onExitAfterLastOutput(
   child: EndingChild,
   outputs: readonly OutputEnd[],
-  listener: (code: number | null, signal: NodeJS.Signals | null) => void,
+  listener: (code: number | null) => void,
 ): void {
   let open = outputs.length;
   let deliver: (() => void) | undefined;
@@ -32,12 +29,12 @@ export function onExitAfterLastOutput(
       open -= 1;
       if (open === 0) deliver?.();
     });
-  child.once('exit', (code, signal) => {
+  child.once('exit', (code) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     deliver = () => {
       deliver = undefined;
       clearTimeout(timer);
-      listener(code, signal);
+      listener(code);
     };
     if (open === 0) deliver();
     else timer = setTimeout(deliver, LAST_OUTPUT_GRACE_MS);
