@@ -1,8 +1,5 @@
-import { type ComponentProps, type ComponentType, createElement } from 'react';
-import {
-  type LazyBoundaryLoad,
-  renewableLazy,
-} from '../components/LazyBoundary';
+import type { ComponentProps, ComponentType } from 'react';
+import { renewableLazy } from '../components/LazyBoundary';
 
 type Module<T> = { default: T };
 
@@ -40,7 +37,7 @@ export function preloadableLazy<T extends ComponentType<any>>(
     );
     return pending;
   };
-  const page = renewableLazy(preload as LazyBoundaryLoad, () => {
+  const page = renewableLazy<T>(preload, () => {
     const module = loaded;
     if (!module) return undefined;
     return {
@@ -48,8 +45,5 @@ export function preloadableLazy<T extends ComponentType<any>>(
       then: (resolve: (value: Module<T>) => void) => resolve(module),
     } as Promise<Module<T>>;
   });
-  return Object.assign(
-    (props: ComponentProps<T>) => createElement(page.current, props),
-    { preload },
-  );
+  return Object.assign(page, { preload });
 }

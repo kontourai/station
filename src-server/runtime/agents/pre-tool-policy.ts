@@ -34,6 +34,14 @@ import {
   type QuotedDenialText,
   stationDenial,
 } from './denial-message.js';
+import { noteUnallowedCall } from './unattended-principal-context.js';
+
+/** Refused only because nobody was there to say yes. */
+const NOBODY_TO_ASK: ReadonlySet<ToolDenialReason> = new Set([
+  'guardian_deferred_unattended',
+  'unattended_grant_denied',
+  'no_approval_channel',
+] as const);
 
 type ToolDenialReason =
   | 'stale_generation'
@@ -81,6 +89,8 @@ export type PreToolPolicyDecision =
   | {
       behavior: 'deny';
       denial: ToolCallDenial;
+      /** A person could have allowed it, and none was there. */
+      nobodyToAsk?: true;
       staleGeneration?: true;
       /** A change is still being applied: the text says to retry. */
       generationSettling?: true;
@@ -222,6 +232,7 @@ function deny(
   toolDenials.add(1, { reason });
   return {
     behavior: 'deny',
+    ...(NOBODY_TO_ASK.has(reason) ? { nobodyToAsk: true as const } : {}),
     // archive#3091: `policyDenied` marks this as an evaluator-produced
     // denial (as opposed to a human declining via an approval requester,
     // which agent-hooks.ts constructs without this flag) — the client's
@@ -968,17 +979,26 @@ export function createStagedPreToolPolicyEvaluator(
   return async (tool, invocation, options) => {
     try {
       const decision = await evaluate(tool, invocation, options);
+      const source =
+        tool.mcp?.provenance ??
+        deps.toolNameMapping.get(tool.toolName)?.provenance;
+      const toolName =
+        options.identity?.configProtectionToolName ??
+        source?.originalToolName ??
+        tool.toolName;
+      if (decision.behavior === 'deny' && decision.nobodyToAsk)
+        noteUnallowedCall({
+          reason: decision.denial.reason,
+          toolName,
+          ...(source ? { serverId: source.integrationId } : {}),
+          command: shellToolCommand(toolName, tool.toolArgs) !== undefined,
+        });
       if (
         decision.behavior === 'deny' ||
         invocation.delegation ||
         invocation.unattendedPrincipal
       )
         return decision;
-      const toolName =
-        options.identity?.configProtectionToolName ??
-        tool.mcp?.provenance.originalToolName ??
-        deps.toolNameMapping.get(tool.toolName)?.provenance?.originalToolName ??
-        tool.toolName;
       const command = shellToolCommand(toolName, tool.toolArgs)?.trim();
       const pitfall = await readMemoryPitfall(
         invocation.sessionId ?? invocation.conversationId,

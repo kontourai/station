@@ -185,6 +185,8 @@ const DESKTOP_RUST_FILES = new Set([
   'scripts/lib/desktop-node-runtime.mjs',
   'scripts/lib/portable-server-archive.mjs',
   'config/portable-server-node-runtime.json',
+  // The case table unsettled_update.rs shares with the shared check.
+  'packages/shared/src/__tests__/fixtures/station-home-update-hold-cases.json',
 ]);
 const DESKTOP_RUST_PREFIXES = Object.freeze([
   'src-desktop/',

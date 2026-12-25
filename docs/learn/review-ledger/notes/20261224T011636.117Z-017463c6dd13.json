@@ -1,0 +1,7 @@
+{
+  "revision": "fd6a936668984973e0f0807de0def0891af1164c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Read the change: the New automation form shows a placeholder instead of a destination until the Station has said whether results can go to a chat, the repair link is left-aligned, and the example is spelled Summarize. The page describes opening Automations and its starting points, and makes no claim about those.","inputs":["docs/user/getting-started.md","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/views/ScheduleView.css"]}
+  ]
+}
