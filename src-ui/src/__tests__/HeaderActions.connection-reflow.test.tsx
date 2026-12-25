@@ -332,8 +332,8 @@ describe.skipIf(!chromiumAvailable)(
       ];
       const clusterWidths: number[] = [];
       const chipWidths: number[] = [];
-      // Every state again with a Station notice: its "!" mark must not
-      // widen the chip either.
+      // Every state again with a Station notice: its "!" takes the
+      // dot's place, and must not widen the chip either.
       const cases = [0, 1].flatMap((notices) =>
         states.map((state) => ({ state, notices })),
       );
@@ -377,6 +377,7 @@ describe.skipIf(!chromiumAvailable)(
                 chip
                   .querySelector('.app-toolbar__conn-notice')
                   ?.getClientRects().length ?? 0,
+              marks: chip.querySelectorAll('[role="img"]').length,
               accessibleName: chip.getAttribute('aria-label'),
             };
           });
@@ -386,8 +387,12 @@ describe.skipIf(!chromiumAvailable)(
           ).toBe(0);
           expect(
             measured.noticeBoxes,
-            `the ${state} chip with ${notices} notice(s) shows its notice mark`,
+            `the ${state} chip with ${notices} notice(s) shows its notice mark in the dot's place`,
           ).toBe(notices);
+          expect(
+            measured.marks,
+            `the ${state} chip with ${notices} notice(s) says one thing, not two`,
+          ).toBe(1);
           expect(
             measured.chipWidth,
             `the ${state} chip must meet the 44px touch floor on a phone`,

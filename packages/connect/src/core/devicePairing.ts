@@ -174,6 +174,8 @@ export interface PendingPairingExchange {
   requiredAccountBinding?: DeviceAccountBindingCandidate;
   /** Server acknowledgment that exchange cannot mint a personal Device. */
   requireAccountBinding?: true;
+  /** The signed-in account that asked. Only that account's page resumes it. */
+  accountId?: string;
   /** Exact saved Station row that owns this request once it leaves the chooser. */
   targetConnectionId?: string;
   /** Snapshot of that row's user-facing label, retained across active-host changes. */
@@ -347,6 +349,8 @@ export function loadPendingExchange(
       !validPendingTarget(parsed) ||
       (parsed.deviceName !== undefined &&
         typeof parsed.deviceName !== 'string') ||
+      (parsed.accountId !== undefined &&
+        typeof parsed.accountId !== 'string') ||
       (parsed.operatorCli !== undefined &&
         knownOperatorCli(parsed.operatorCli) === undefined)
     ) {

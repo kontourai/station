@@ -972,6 +972,17 @@ describe('invitation entry through real account SDK requests', () => {
     ).toMatchObject({ requireAccountBinding: true });
   });
 
+  test('names the Station for somebody signed in, and its address for anybody else', async () => {
+    const page = mount({});
+    expect(await screen.findByText(new URL(apiBase).origin)).toBeTruthy();
+    page.unmount();
+    signedIn = true;
+    sessionAccount = { ...account, stationName: 'Studio' } as typeof account;
+    mount({});
+    expect(await screen.findByText('Studio')).toBeTruthy();
+    expect(screen.queryByText(new URL(apiBase).origin)).toBeNull();
+  });
+
   test('provider uncertainty offers retry instead of Device approval', async () => {
     signedIn = true;
     projectFailureStatus = 503;

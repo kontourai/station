@@ -101,6 +101,8 @@ export interface AccountSessionView {
   issuer: string;
   expiresAt: string;
   contacts: { kind: 'email'; value: string; verifiedAt: string }[];
+  /** The name its owner gave the Station; absent when they gave none. */
+  stationName?: string;
 }
 export async function getAccountSession(
   apiBase: string,
@@ -132,6 +134,7 @@ export async function getAccountSession(
             .strict(),
         )
         .max(16),
+      stationName: z.string().min(1).optional(),
     })
     .strict()
     .safeParse(await read(response));

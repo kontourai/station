@@ -898,7 +898,9 @@ or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. Stopping clears that request's number from the toolbar,
 even during a check. A newer request for the same Station keeps its number.
 If a check was already sent and its outcome is unknown, the device keeps
-the attempt for review. A hidden or offline page waits until it is visible
+the attempt for review. A signed-in guest's own request is asked again
+instead, after a second: the Station spends a request once and refuses it
+afterwards. A hidden or offline page waits until it is visible
 and online to start the next check. Once the Station refuses cookie delivery
 for an added address, subsequent checks for this request use bearer delivery
 directly. On approval during a normal wait, the device connects

@@ -489,7 +489,7 @@ export function JoinDevicePairingPanel({
   /** Safe parser-authored rejection copy displayed beside an accepted review. */
   onReviewDismissed?: () => void;
   /** Guest onboarding: require an account-bound grant under this fresh correlation. */
-  accountBoundDeviceRequest?: { clientInstanceId: string };
+  accountBoundDeviceRequest?: { clientInstanceId: string; accountId?: string };
   /**
    * Where the Station's own address opens when this page may not ask for
    * access itself. A new tab by default; the unpaired screen has nowhere else
@@ -596,11 +596,14 @@ export function JoinDevicePairingPanel({
         ? initialManualEndpoint
         : undefined;
   const [recoveryWarning, setRecoveryWarning] = useState(false);
-  const [pending, setPending] = useState<PendingPairingExchange | null>(() =>
-    restorableEndpoint && !reviewCode
-      ? loadPendingExchange(restorableEndpoint, 'direct')
-      : null,
-  );
+  const [pending, setPending] = useState<PendingPairingExchange | null>(() => {
+    if (!restorableEndpoint || reviewCode) return null;
+    const kept = loadPendingExchange(restorableEndpoint, 'direct');
+    // Somebody else's request in the same browser is not this person's wait.
+    if (kept?.accountId !== accountBoundDeviceRequest?.accountId) return null;
+    // A guest's question that was cut off is asked again, not reviewed.
+    return kept?.accountId ? { ...kept, exchangeAttempt: undefined } : kept;
+  });
   const requestLabel = directLabel || pending?.targetConnectionLabel;
   const pendingLabel =
     requestLabel === 'Default' || requestLabel === pending?.endpoint
@@ -616,7 +619,7 @@ export function JoinDevicePairingPanel({
           entry.requestKind === (reviewCode ? 'code' : 'direct') &&
           new URL(entry.endpoint).origin === new URL(restorableEndpoint).origin,
       );
-      if (!disposed && current) setPending(current);
+      if (!disposed && current && !current.accountId) setPending(current);
     });
     return () => {
       disposed = true;
@@ -1177,6 +1180,7 @@ export function JoinDevicePairingPanel({
         ...(accountBoundDeviceRequest
           ? {
               clientInstanceId: accountBoundDeviceRequest.clientInstanceId,
+              accountId: accountBoundDeviceRequest.accountId,
               requiredAccountBinding: accountCandidate!,
               requireAccountBinding: true as const,
             }
@@ -1392,7 +1396,7 @@ export function JoinDevicePairingPanel({
           <span className="pairing-wait__timer" aria-live="off">
             {requestExpiryLabel(pending.expiresAt, now)}
           </span>
-          {pending.browserSession && (
+          {pending.browserSession && !accountBoundDeviceRequest && (
             <span>Keep this page open until you’re connected.</span>
           )}
         </div>
@@ -1464,7 +1468,7 @@ export function JoinDevicePairingPanel({
             </div>
           </details>
         )}
-        {pending.browserSession && (
+        {pending.browserSession && !accountBoundDeviceRequest && (
           <span className="pairing-wait__help">
             If you close this tab, you may need to pair again.
           </span>
