@@ -216,8 +216,11 @@ export function LazyBoundaryError({
   onRetry,
   onClose,
   surface,
+  gone = false,
 }: {
   onRetry: () => void;
+  /** The file belongs to an older version, so only a reload helps. */
+  gone?: boolean;
   /** For a message that floats over the page. */
   onClose?: () => void;
   surface?: LazySurface;
@@ -286,10 +289,13 @@ export function LazyBoundaryError({
     >
       <span className={onClose && 'lazy-boundary__closable'}>
         Couldn't load {thing}.
+        {gone && ' Station was updated since you opened it.'}
       </span>
-      <button type="button" onClick={onRetry}>
-        Retry
-      </button>
+      {!gone && (
+        <button type="button" onClick={onRetry}>
+          Retry
+        </button>
+      )}
       <button type="button" onClick={reloadStation}>
         Reload Station
       </button>
@@ -312,15 +318,15 @@ export class LazyImportErrorBoundary extends Component<
     children: ReactNode;
     load: LazyBoundaryLoad;
     onError: () => void;
-    renderError: () => ReactNode;
+    renderError: (gone: boolean) => ReactNode;
     retry: () => void;
   },
-  { failed: boolean }
+  { failed: boolean; gone: boolean }
 > {
-  state = { failed: false };
+  state = { failed: false, gone: false };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, gone: isGone(error) };
   }
 
   componentDidCatch(error: Error) {
@@ -333,7 +339,9 @@ export class LazyImportErrorBoundary extends Component<
   }
 
   render() {
-    return this.state.failed ? this.props.renderError() : this.props.children;
+    return this.state.failed
+      ? this.props.renderError(this.state.gone)
+      : this.props.children;
   }
 }
 
@@ -389,11 +397,11 @@ export function LazyBoundary<Props extends object>({
       load={load}
       retry={retry}
       onError={() => forgetLazy(load, component)}
-      renderError={() =>
+      renderError={(gone) =>
         unavailable ? (
           unavailable(retry)
         ) : (
-          <LazyBoundaryError onRetry={retry} surface={surface} />
+          <LazyBoundaryError onRetry={retry} surface={surface} gone={gone} />
         )
       }
     >

@@ -6,7 +6,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from '@testing-library/react';
 import { type ComponentType, useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -246,11 +245,9 @@ describe('parts that nobody announces are back', () => {
       chunk(`part-${index}`, () => <p>{`Part ${index}`}</p>),
     );
     render(
-      <>
-        {parts.map((part, index) => (
-          <Failed key={index} name={`part-${index}`} load={part.load} />
-        ))}
-      </>,
+      parts.map((part, index) => (
+        <Failed key={index} name={`part-${index}`} load={part.load} />
+      )),
     );
     await failure('part-29');
     const asked = () =>
@@ -296,7 +293,12 @@ describe('parts that nobody announces are back', () => {
       throw Object.assign(new TypeError('Failed to fetch'), { gone: true });
     });
     render(<Failed name="inbox" load={load} />);
-    await failure('inbox');
+    const card = await screen.findByRole('alert');
+    expect(card.textContent).toContain(
+      "Couldn't load inbox. Station was updated since you opened it.",
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
     load.mockClear();
     await pass(300_000);
     expect(load).not.toHaveBeenCalled();

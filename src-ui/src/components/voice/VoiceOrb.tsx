@@ -15,6 +15,7 @@ import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderCon
 import { Dialog } from '../Dialog';
 import { CloseGlyph, MicGlyph, TalkGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { PRESSED_PART_MISSING } from '../latePart';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -62,6 +63,18 @@ function GuidedOrb(props: VoiceOrbProps) {
         <LazyBoundary
           load={loadDictationSetup}
           pending={null}
+          unavailable={() => (
+            <ResponsiveDialogSurface
+              ariaLabel="Set up dictation"
+              onClose={entry.closeSetup}
+            >
+              <ResponsiveDialogHeader
+                title="Set up dictation"
+                onClose={entry.closeSetup}
+              />
+              <p role="status">{PRESSED_PART_MISSING}</p>
+            </ResponsiveDialogSurface>
+          )}
           componentProps={{
             supported: props.supported && !props.disabled,
             onRecord: props.onStart,

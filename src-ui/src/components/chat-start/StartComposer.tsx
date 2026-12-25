@@ -52,6 +52,8 @@ const loadStartDictation = () => import('./StartDictation');
 const JUST_LEFT_MS = 700;
 /** A press on Start that begins something shows as pending well before. */
 const NOTHING_BEGAN_MS = 400;
+/** Nobody asked for it: while its code is missing, only it is missing. */
+const nothing = () => null;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
@@ -788,6 +790,7 @@ export function StartComposer({
                     load={loadStartFileThumbnail}
                     shareAcrossMounts
                     pending={null}
+                    unavailable={nothing}
                     componentProps={{ file }}
                   />
                 )}
@@ -843,6 +846,7 @@ export function StartComposer({
                   load={loadVoiceOrb}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={nothing}
                   componentProps={ownVoice}
                 />
               )}
@@ -851,6 +855,7 @@ export function StartComposer({
                   load={loadStartDictation}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={nothing}
                   componentProps={{
                     ...voice,
                     starts,

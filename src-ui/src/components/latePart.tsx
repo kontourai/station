@@ -52,27 +52,25 @@ export function latePart<T extends ComponentType<any>>(
   };
 }
 
+/** What a press gets while the code it needs is missing. */
+export const PRESSED_PART_MISSING = "Couldn't load this. Trying again.";
+
 /**
  * For a part somebody opened: it says that it is on its way, and opens by
- * itself when it is here. Closing it, or going on elsewhere, ends the wait.
- * Its parent must be `position: relative`.
+ * itself when it is here. Closing it, or going on elsewhere, ends the wait. It
+ * hangs below what stands before it and takes no room of its own.
  */
-export function PressedPartMissing({
-  onClose,
-  side = 'top',
-}: {
-  onClose?: () => void;
-  side?: 'top' | 'bottom';
-}) {
+export function PressedPartMissing({ onClose }: { onClose?: () => void }) {
   return (
-    <AttachedNotice
-      place="over"
-      side={side}
-      notice={{
-        tone: 'warning',
-        text: "Couldn't load this. Trying again.",
-        onDismiss: onClose,
-      }}
-    />
+    <div className="late-part-missing">
+      <AttachedNotice
+        place="over"
+        notice={{
+          tone: 'warning',
+          text: PRESSED_PART_MISSING,
+          onDismiss: onClose,
+        }}
+      />
+    </div>
   );
 }

@@ -131,13 +131,30 @@ import {
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
-import { latePart } from '../latePart';
+import { latePart, PRESSED_PART_MISSING } from '../latePart';
 import { SkeletonBlock, SkeletonList } from '../state';
 
-const AgentModelPicker = latePart(() =>
-  import('../agent-model/AgentModelPicker').then((module) => ({
-    default: module.AgentModelPicker,
-  })),
+const AgentModelPicker = latePart(
+  () =>
+    import('../agent-model/AgentModelPicker').then((module) => ({
+      default: module.AgentModelPicker,
+    })),
+  ({ onClose, anchorRef, composerTextareaRef }) => (
+    <ResponsiveDialogSurface
+      layer="popover"
+      ariaLabel={AGENT_MODEL_LABEL}
+      onClose={onClose}
+      anchorRef={anchorRef}
+      composerTextareaRef={composerTextareaRef}
+      initialFocusPolicy="desktop"
+      overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+      panelClassName="composer-popover-panel chat-input__model-popover-panel"
+    >
+      <p className="session-model-picker__loading" role="status">
+        {PRESSED_PART_MISSING}
+      </p>
+    </ResponsiveDialogSurface>
+  ),
 );
 
 const PortableDraftsMenu = latePart(() =>
@@ -167,10 +184,38 @@ const PullRequestLinkOffer = latePart(() =>
     default: module.PullRequestLinkOffer,
   })),
 );
-const ComposerAttachmentStrip = latePart(() =>
-  import('./ComposerAttachmentStrip').then((module) => ({
-    default: module.ComposerAttachmentStrip,
-  })),
+const ComposerAttachmentStrip = latePart(
+  () =>
+    import('./ComposerAttachmentStrip').then((module) => ({
+      default: module.ComposerAttachmentStrip,
+    })),
+  // The person's own files stay named, and each can still be taken out.
+  ({ attachments, stages = [], onRemove }) => (
+    <ul className="chat-input__attachment-notice" aria-label="Attached files">
+      {[
+        ...attachments.map(({ id, name }) => ({ id, name })),
+        ...stages
+          .filter(
+            (stage) =>
+              !attachments.some(({ id }) => id === stage.clientAttachmentId),
+          )
+          .map((stage) => ({ id: stage.clientAttachmentId, name: stage.name })),
+      ].map(({ id, name }) => (
+        <li key={id}>
+          {name}{' '}
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            aria-label={`Remove ${name}`}
+            onClick={() => onRemove(id)}
+          >
+            Remove
+          </Button>
+        </li>
+      ))}
+    </ul>
+  ),
 );
 const FileAttachmentInput = latePart(() =>
   import('./FileAttachmentInput').then((module) => ({

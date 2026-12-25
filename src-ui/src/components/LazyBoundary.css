@@ -91,3 +91,9 @@
 .lazy-boundary__row[data-lazy-surface="sidebar-account"] {
   padding-inline: var(--k-space-2);
 }
+
+/* Holds the notice of a part somebody opened; it takes no room itself. */
+.late-part-missing {
+  position: relative;
+  height: 0;
+}

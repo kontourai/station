@@ -4044,6 +4044,7 @@ function LiveConversationBody({
                   ])}
                   load={loadChatVoiceCall}
                   pending={null}
+                  unavailable={() => null}
                   componentProps={{
                     agent,
                     busy: isExecutionActive || turnInFlight,

@@ -372,9 +372,14 @@
 }
 
 .project-settings__title h2 {
-  outline-offset: var(--k-space-1);
   margin: 0;
   font-size: var(--st-heading);
+}
+
+/* Opening a section puts the focus here for screen readers. It is a heading,
+   not a control, so it draws no ring; Tab goes on to the first control. */
+.project-settings__title h2:focus {
+  outline: none;
 }
 
 .project-settings__fields .page-section {

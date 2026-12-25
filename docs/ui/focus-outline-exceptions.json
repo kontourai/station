@@ -210,6 +210,11 @@
       "path": "src-ui/src/components/room/RoomReactions.css",
       "selector": ".room-emoji-picker__search input:focus, .room-emoji-picker__search input:focus-visible",
       "reason": "The emoji picker's search frame (.room-emoji-picker__search) is the visible field and draws the focus border and ring while its input has focus (:focus-within), as the room composer frame does; the room-reaction-picker gallery scenes show the focused search at 1440 in both themes."
+    },
+    {
+      "path": "src-ui/src/views/ProjectSettingsView.css",
+      "selector": ".project-settings__title h2:focus",
+      "reason": "Opening a section moves focus to its heading for screen readers. The heading is not a control and is not in the Tab order; every control keeps its ring."
     }
   ]
 }
