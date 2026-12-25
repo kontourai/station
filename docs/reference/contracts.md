@@ -1498,6 +1498,7 @@ non-retryable.
 | `create_request_conflict` | `conflict` | `false` |
 | `create_request_indeterminate` | `indeterminate` | `false` |
 | `continuation_place_refused` | `input_unsupported` | `false` |
+| `tool_not_allowed` | `permission_denied` | `false` |
 | `acp-approval-takeover-failed` | `warning` | `false` |
 | `acp_approval_governance_refused` | `permission_denied` | `false` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
@@ -1622,7 +1623,9 @@ running, `parallel_writer_workspace` records a workspace decision on an
 affected Session, and person/native-title control codes do not represent
 turn execution or session startup. The knowledge index's
 `no_embedding_provider` code refuses a request when no embedding provider is
-configured, so it is a request refusal, not a turn or start failure. Class-field exclusions separately name application
+configured, so it is a request refusal, not a turn or start failure. So is
+`settings_file_changed`, which refuses a settings save when the file was edited
+meanwhile. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.

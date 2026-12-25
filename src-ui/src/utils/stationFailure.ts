@@ -1,3 +1,7 @@
+import {
+  SETTINGS_FILE_CHANGED_CODE,
+  SETTINGS_FILE_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/config';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
@@ -139,6 +143,15 @@ export function describeStationFailure(
     : code
       ? translateChatError({ code, message })
       : undefined;
+  if (code === SETTINGS_FILE_CHANGED_CODE)
+    return {
+      title: 'Not saved',
+      body: SETTINGS_FILE_CHANGED_MESSAGE,
+      retryable: true,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'retry',
+    };
   if (code === 'storage_full')
     return {
       title: 'Not saved',

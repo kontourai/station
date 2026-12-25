@@ -9,6 +9,8 @@ const MAX_FILE_PREVIEW_CONVERSATION_CONTEXT_BYTES = 64 * 1024;
 export interface FilePreviewConversationContext
   extends WorkspaceOpenFilePreviewIntent {
   content: string;
+  /** The Session whose separate copy it was read in; else the Project. */
+  thread?: string;
 }
 
 const utf8 = new TextEncoder();
@@ -21,6 +23,7 @@ const utf8 = new TextEncoder();
 export function filePreviewConversationContext(
   intent: WorkspaceOpenFilePreviewIntent,
   preview: WorkspaceFilePreview,
+  thread?: string,
 ): FilePreviewConversationContext | null {
   const normalized = parseWorkspaceOpenFilePreviewIntent(intent);
   if (
@@ -36,7 +39,11 @@ export function filePreviewConversationContext(
         preview.lineRange?.end !== normalized.lineRange.end))
   )
     return null;
-  return { ...normalized, content: preview.content };
+  return {
+    ...normalized,
+    content: preview.content,
+    ...(thread ? { thread } : {}),
+  };
 }
 
 export function formatFilePreviewConversationContext(
@@ -45,5 +52,6 @@ export function formatFilePreviewConversationContext(
   const range = context.lineRange
     ? ` (lines ${context.lineRange.start}-${context.lineRange.end})`
     : '';
-  return `Project file: ${context.projectSlug}/${context.path}${range}\n\`\`\`\n${context.content}\n\`\`\``;
+  const copy = context.thread ? ' from a chat’s separate copy' : '';
+  return `Project file: ${context.projectSlug}/${context.path}${range}${copy}\n\`\`\`\n${context.content}\n\`\`\``;
 }

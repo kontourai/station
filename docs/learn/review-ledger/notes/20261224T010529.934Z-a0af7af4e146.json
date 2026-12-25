@@ -1,0 +1,7 @@
+{
+  "revision": "52c9af079233e85e51a272809ece81857556ae69",
+
+  "notes": [
+    {"path":"deployment/telemetry/README.md","note":"Cites the receiver README for deployment and routes. Only the description of the sender diagnostic changed there; no claim on this page depends on it.","inputs":["deployment/telemetry/README.md","packages/telemetry-broker/README.md"]}
+  ]
+}

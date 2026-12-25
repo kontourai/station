@@ -114,7 +114,8 @@ export function StationConnectingScreen({
             load={loadStationConnectionActions}
             componentProps={{
               onRetry: retry,
-              retryLabel: recovery ? 'Retry' : 'Try again',
+              retryLabel: recovery ? 'Try now' : 'Try again',
+              retriesItself: Boolean(recovery),
             }}
             pending={manage}
             unavailable={() => manage}

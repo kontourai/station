@@ -82,6 +82,9 @@ export const BrainGlyph = /* @__PURE__ */ glyph(
 export const CalendarGlyph = /* @__PURE__ */ glyph(
   'M3 3.5h10v10H3v-10Zm0 3h10M5.5 2v3m5-3v3',
 );
+export const ClockGlyph = /* @__PURE__ */ glyph(
+  'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM8 5v3.2l2.2 1.3',
+);
 export const CameraGlyph = /* @__PURE__ */ glyph(
   'M2.5 5h2l1-1.5h5L11.5 5h2v7h-11V5ZM8 6.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
 );

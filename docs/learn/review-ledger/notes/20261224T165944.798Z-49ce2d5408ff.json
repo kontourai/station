@@ -1,0 +1,7 @@
+{
+  "revision": "27caca95f68fe6eedd74f3f0b02647fd2d5ef401",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Only the width of one choice in the automation form changed in ScheduleView.css (a long chat name on a phone). Read this page's passages about scheduled jobs, drafts and automations: none describes that width, and all still hold.","inputs":["docs/user/getting-started.md","src-ui/src/views/ScheduleView.css"]}
+  ]
+}

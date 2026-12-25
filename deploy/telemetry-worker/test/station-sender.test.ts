@@ -50,7 +50,10 @@ test('a Stable Station sends only a confirmed daily report to the Lite-only Kont
         return response;
       },
     });
+    // Answered the day before: only the days after an answer are reported.
+    vi.setSystemTime('2026-10-11T10:00:00Z');
     await live.stationStarted();
+    vi.setSystemTime('2026-10-12T10:00:00Z');
     const shown = await live.disclosure('kontour');
     await writeFile(
       join(home, 'config', 'usage-telemetry-disclosure-kontour.json'),

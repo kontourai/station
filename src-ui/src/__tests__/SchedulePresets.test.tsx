@@ -33,9 +33,9 @@ test('each preset writes the schedule kind it names, with the time zone', () => 
   fireEvent.change(screen.getByLabelText('Hours between runs'), {
     target: { value: '6' },
   });
-  fireEvent.change(screen.getByLabelText(`Time in ${timezone}`), {
-    target: { value: '21:15' },
-  });
+  const time = screen.getByLabelText(`Time in ${timezone}`);
+  fireEvent.change(time, { target: { value: '21:15' } });
+  fireEvent.blur(time);
   expect(onChange).toHaveBeenLastCalledWith({
     kind: 'cron',
     expr: '15 3,9,15,21 * * *',

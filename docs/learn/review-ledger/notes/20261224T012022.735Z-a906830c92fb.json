@@ -1,0 +1,7 @@
+{
+  "revision": "75553d805f144052d0fce385a2dd4236fae09bd5",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"The confirmation sheet now has one whole sentence with a number and one without, and Cancel in its own sentence. The steps, the number check and Cancel on the passkey page are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/ConfirmWithPasskey.tsx"]}
+  ]
+}

@@ -1,8 +1,9 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import { Field, Select } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { SearchableChoice } from '../../components/SearchableChoice';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useStats } from '../../contexts/StatsContext';
 import { sessionTitle } from '../../utils/sessionDisplay';
@@ -97,14 +98,16 @@ export function ContextDiagnostics({
         ) : (
           <>
             <Field label="Conversation" htmlFor={conversationFieldId}>
-              <Select
+              <SearchableChoice
                 id={conversationFieldId}
+                label="Conversation"
+                noun="conversations"
                 value={session.threadId}
-                onChange={(event) => setSelected(event.target.value)}
                 options={candidates.map((candidate) => ({
-                  value: candidate.threadId,
+                  id: candidate.threadId,
                   label: sessionTitle(candidate),
                 }))}
+                onChange={setSelected}
               />
             </Field>
             {loading ? (

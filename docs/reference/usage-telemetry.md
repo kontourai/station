@@ -183,7 +183,8 @@ Station and do the following. It restores what the journal's undo would have.
 6. **Delete the journal**, then start Station.
 
 Station then sends whatever the restored choice allows. If the restored choice
-was a saved anonymous-counts choice, counts resume on the next day's send; if
+was a saved anonymous-counts choice, counts resume with the first full UTC day
+of sharing; if
 nothing was saved, or the choice was Don't share, nothing is sent until a
 choice is saved on Home or in Privacy & sharing.
 
@@ -366,8 +367,8 @@ acknowledgements were reset because the earlier lede overstated anonymity; the
 accurate pseudonymous disclosure must be acknowledged again before Full resumes.
 Under DNT, the disclosure offers Off, Lite, and Full saves without writing an
 acknowledgement. Full saved this way remains pending; after DNT is removed the
-card appears again on Home and sends only what a notice allows (anonymous
-counts) until Full is allowed. The acknowledgement
+card appears again on Home, and only the confirmed choice's anonymous counts are
+sent until Full is allowed. The acknowledgement
 API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).
@@ -500,6 +501,18 @@ in `STATION_HOME/config/telemetry-daily.json`, before network I/O. It checks on
 the service flush interval. Reopening the service or concurrent flushes reuse
 that reservation. A failed transport attempt is recorded and is not retried
 that day. This deliberately favors avoiding duplicate counts over delivery.
+**Reports start the day after the answer.** Station counts locally from its first
+start, but a report covers only a UTC day after the one on which sharing was
+turned on. A yes on day 1 makes day 2 the first reported day, sent on day 3. Day 1
+and everything before it stay on this computer. The same applies when sharing
+was off in between: turned off, held by Do Not Track, or held by a managed
+policy. An earlier saved choice, including the older `telemetryEnabled: true`,
+counts as an answer, and confirming again or switching between Lite and Full
+causes no gap. `sharingSince` in `config/telemetry-daily.json` records the day per
+destination and is never sent. Full events are kept only while Full is
+confirmed, and the installation code's turn counts start at zero on enrollment,
+so neither holds anything from before its own answer.
+
 Only the completed previous UTC day's snapshot is eligible: observations on
 day 1 can be sent on day 2. Idle days have no daily ping, so idle-but-running
 installs are no longer counted as active. After a gap, only yesterday can be
@@ -518,7 +531,7 @@ The contract validator checks every outgoing daily field. Current sources are:
 | version | The running package version when it is valid SemVer within the 64-character bound; otherwise `custom`. Receivers default to a configured release list; an explicit SemVer policy can admit valid versions plus `custom` without expanding the public version domain. Version alone cannot establish an official build: source/fork builds can reuse a release version. |
 | channel/platform/arch | `captureBuildProvenance(env)?.channel` (baked `__STATION_SERVER_BUILD__.channel`, then existing runtime metadata), server OS and CPU. At daily serialization, the shared `mapRuntimeChannelToTelemetryChannel` preserves permitted telemetry labels; retired runtime `beta` is unmapped. Missing or unrecognized provenance becomes `unknown`. The historical `preview` schema value remains readable, and RCs use `stable`. |
 | surfaces_today | Reported web/desktop/CLI origin on an authenticated general-events connection, either `/events` or the shared orchestration stream. This is reported metadata, not device attestation. Missing/unknown/mobile origins are omitted because the current mobile header does not distinguish iOS and Android. |
-| first_active_this_week/month, install_age_bucket | Local observed activity dates. Age starts when this telemetry state is first created; an existing install without that state starts at `0d`. This is not historical OS/package installation age. |
+| first_active_this_week/month, install_age_bucket | Local observed activity dates. The first report after sharing was turned on says yes for its week and month unless one was already reported for them, so it does not reveal earlier use. Age starts when this telemetry state is first created; an existing install without that state starts at `0d`. This is not historical OS/package installation age. |
 | engines_used_today | Existing engine-turn terminal observations. |
 | engine_tokens_today | Up to eight unique `{engine, bucket}` entries for positive tokens from **conversations run in Station**; outside CLI use is excluded, including read-only-attached/followed transcripts. Canonical allocations use Station observation UTC dates through yesterday, read outside the daily-state lock. `cacheInclusivePromptTokens` adds separate cache components only for declared disjoint providers (Claude/Bedrock); other providers retain reported input. Output is added once, without separately adding reasoning. Codex cache inclusivity remains declared unverified. Buckets: `1-10k` (1–10,000), `10k-100k` (10,001–100,000), `100k-1M` (100,001–1,000,000), `1M-10M` (1,000,001–10,000,000), `10M+` (above 10,000,000). Cumulative restatements and child summaries are not added again. Cumulative decreases can undercount: 500k then 20k then 40k contributes only the later 20k increase because the shared fold discards earlier dates when it cannot distinguish reset from correction. Every repeated cumulative-engine session start, including a fresh start after a lost native session, withholds the whole first reported figure of each token component as an undated baseline. An initially recorded native resume is treated the same. Conversations taken over from an outside Codex CLI session currently contribute no tokens: the Codex adapter withholds every usage update for sessions that run from the outside CLI's home. The fold also baselines inherited-counter metadata on either start or configuration (including native forks) as a backstop. Only later increases count. This excludes outside-session jumps and can undercount the whole first turn when the engine reports once per turn, or part of it when it reports more often. The repeated-fresh-start case undercounts rather than leaking outside usage; the reset/correction undercount is separate. Lifetime accounting is unchanged. Missing/undated usage, undeclared scopes and hosted home-wide totals are omitted. The field is omitted when empty or unavailable, including on accounting-read failure; the remaining ping still sends. Upgrade receivers before senders emit nonempty buckets; older strict receivers reject the key. |
 | paired_devices_bucket | The pairing service's current device store. |

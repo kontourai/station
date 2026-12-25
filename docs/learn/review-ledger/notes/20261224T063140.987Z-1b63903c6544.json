@@ -1,0 +1,7 @@
+{
+  "revision": "56d6de44d5b0d1ac59b22531e56ae21f409a831d",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"The confirmation sheet keeps its instruction and the way to cancel in one paragraph. The steps, the number check and Cancel on the passkey page are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/ConfirmWithPasskey.tsx"]}
+  ]
+}

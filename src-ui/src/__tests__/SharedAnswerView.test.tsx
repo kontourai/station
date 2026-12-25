@@ -448,7 +448,7 @@ describe('SharedAnswerView', () => {
     render(<SharedAnswerView />);
     expect(
       await screen.findByText(
-        /4 further block\(s\) of this answer are not shown/,
+        '4 more parts of this answer are not shown here.',
       ),
     ).toBeTruthy();
   });

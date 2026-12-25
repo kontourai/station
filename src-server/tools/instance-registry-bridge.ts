@@ -4,8 +4,9 @@
  * I/O: the shared module owns registry validation, locking, and atomic publish.
  */
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type ClaimHostOwnerResult,
@@ -18,11 +19,26 @@ import {
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
+import { reportStationHomeProgressOnStderr } from '@kontourai/station-shared/station-home-progress';
 import {
   ensureStationHomeSchemaSync,
   StationHomeResetRequiredError,
   StationHomeSchemaDowngradeError,
 } from '@kontourai/station-shared/station-home-schema';
+import { describeStationHomeUpdateChoices } from '@kontourai/station-shared/station-home-update-copy';
+import {
+  readStationHomeUpdateHold,
+  type StationHomeUpdateHold,
+  StationHomeUpdateUnfinishedError,
+} from '@kontourai/station-shared/station-home-update-hold';
+import {
+  finishStationHomeUpdateChoiceWhenReleased,
+  readStationHomeUpdateChoices,
+  StationHomeUpdateAlreadySettledError,
+  type StationHomeUpdateChoice,
+  StationUpdateLauncherBusyError,
+  settleStationHomeUpdateWhenReleased,
+} from '@kontourai/station-shared/station-home-update-settle';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -35,7 +51,9 @@ type Operation =
   | 'ensureHomeSchema'
   | 'prepareRuntime'
   | 'supervisorIdentity'
-  | 'profileLockIdentity';
+  | 'profileLockIdentity'
+  | 'readUpdateChoices'
+  | 'settleUpdate';
 const OPERATIONS = new Set<Operation>([
   'read',
   'publishSidecar',
@@ -47,6 +65,8 @@ const OPERATIONS = new Set<Operation>([
   'prepareRuntime',
   'supervisorIdentity',
   'profileLockIdentity',
+  'readUpdateChoices',
+  'settleUpdate',
 ]);
 const CONFIG_KEYS = new Set([
   'port',
@@ -180,6 +200,7 @@ function input(operation: Operation): Record<string, unknown> {
     operation === 'ensureHomeSchema' ||
     operation === 'prepareRuntime' ||
     operation === 'supervisorIdentity' ||
+    operation === 'readUpdateChoices' ||
     operation === 'profileLockIdentity'
       ? operation === 'prepareRuntime' || operation === 'prepareDesktopRuntime'
         ? ['home', 'root']
@@ -188,7 +209,9 @@ function input(operation: Operation): Record<string, unknown> {
           : ['home']
       : operation === 'publishSidecar' || operation === 'claimSidecar'
         ? ['home', 'id', 'instance']
-        : ['home', 'id'];
+        : operation === 'settleUpdate'
+          ? ['home', 'id', 'choice']
+          : ['home', 'id'];
   exactKeys(parsed, allowed);
   return parsed;
 }
@@ -199,6 +222,9 @@ function redactedCode(
   | 'REGISTRY_UNTRUSTED'
   | 'INVALID_INPUT'
   | 'HOME_SCHEMA_INCOMPATIBLE'
+  | 'HOME_UPDATE_UNFINISHED'
+  | 'UPDATE_SERVICE_RUNNING'
+  | 'UPDATE_ALREADY_SETTLED'
   | 'SUPERVISOR_IDENTITY_UNAVAILABLE'
   | 'OPERATION_FAILED' {
   if (
@@ -213,6 +239,12 @@ function redactedCode(
     error instanceof StationHomeSchemaDowngradeError
   )
     return 'HOME_SCHEMA_INCOMPATIBLE';
+  if (error instanceof StationHomeUpdateUnfinishedError)
+    return 'HOME_UPDATE_UNFINISHED';
+  if (error instanceof StationUpdateLauncherBusyError)
+    return 'UPDATE_SERVICE_RUNNING';
+  if (error instanceof StationHomeUpdateAlreadySettledError)
+    return 'UPDATE_ALREADY_SETTLED';
   const message = error instanceof Error ? error.message : '';
   if (message === 'invalid input') return 'INVALID_INPUT';
   if (
@@ -295,6 +327,82 @@ export function readRegistryInstances(
   });
 }
 
+function liveServices(stationHome: string) {
+  return readRegistryInstances(stationHome).filter(
+    (instance) =>
+      instance.type === 'service' &&
+      typeof instance.port === 'number' &&
+      typeof instance.pid === 'number' &&
+      instance.pidAlive === true,
+  );
+}
+
+/**
+ * Refuses a home whose failed update still has to be settled. While an update
+ * is under way its launcher holds the home as a live service, and the desktop
+ * reports that service; a launcher that has given up is a decision to make,
+ * whether or not it is still running.
+ */
+function refuseUnsettledHome(stationHome: string): void {
+  const hold = readStationHomeUpdateHold(stationHome);
+  if (!hold) return;
+  if (hold.state === 'pending' && liveServices(stationHome).length > 0) return;
+  throw new StationHomeUpdateUnfinishedError(hold);
+}
+
+/**
+ * Starts or stops the held update's service with its own installed version,
+ * which knows its service manager. The launcher must be stopped that way: one
+ * that is only killed is started again, and restores.
+ */
+function runInstalledService(
+  hold: StationHomeUpdateHold,
+  action: 'start' | 'stop',
+): boolean {
+  const current = join(hold.installRoot, 'current');
+  const node = join(
+    current,
+    'runtime',
+    process.platform === 'win32' ? 'node.exe' : join('bin', 'node'),
+  );
+  const { status } = spawnSync(
+    node,
+    [
+      join(current, 'bin', 'station.mjs'),
+      'service',
+      action,
+      `--instance=${hold.instance}`,
+      `--base=${hold.homeDir}`,
+    ],
+    // stdout is this bridge's one reply.
+    {
+      stdio: ['ignore', 'ignore', 'inherit'],
+      timeout: 5 * 60_000,
+      windowsHide: true,
+    },
+  );
+  return status === 0;
+}
+
+/**
+ * The person's choice, made in the desktop's dialog. The service is started
+ * again when its version can use the chosen data; the desktop then finds the
+ * home as it was before the update, with its service running.
+ */
+async function settleUpdate(
+  hold: StationHomeUpdateHold,
+  choice: StationHomeUpdateChoice,
+): Promise<{ keptCopy: string | null; serviceStarted: boolean }> {
+  const serviceCanUseIt = !readStationHomeUpdateChoices(hold, 'service')
+    .problems[choice];
+  runInstalledService(hold, 'stop');
+  const { keptCopy } = await settleStationHomeUpdateWhenReleased(hold, choice);
+  return {
+    keptCopy,
+    serviceStarted: serviceCanUseIt && runInstalledService(hold, 'start'),
+  };
+}
+
 /**
  * Compatibility entry point for the native bridge.  The transaction itself is
  * isolated so this protocol adapter cannot grow another filesystem authority.
@@ -322,6 +430,8 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     operation === 'ensureHomeSchema' ||
     operation === 'ensureHomeSchemaAndIdentity'
   ) {
+    // First: ensuring the schema can migrate the home.
+    refuseUnsettledHome(stationHome!);
     ensureStationHomeSchemaSync(stationHome!);
     if (operation === 'ensureHomeSchemaAndIdentity') {
       const birth = desktopParentBirth();
@@ -337,14 +447,47 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     }
     return;
   }
-  if (operation === 'prepareDesktopRuntime') {
-    const services = readRegistryInstances(stationHome!).filter(
-      (instance) =>
-        instance.type === 'service' &&
-        typeof instance.port === 'number' &&
-        typeof instance.pid === 'number' &&
-        instance.pidAlive === true,
+  if (operation === 'readUpdateChoices') {
+    // The app waits for as long as this gets somewhere.
+    reportStationHomeProgressOnStderr();
+    const finished = await finishStationHomeUpdateChoiceWhenReleased(
+      stationHome!,
     );
+    // The service was stopped for the choice, and this was its last step.
+    if (finished?.serviceCanUseIt) runInstalledService(finished.hold, 'start');
+    const hold = readStationHomeUpdateHold(stationHome!);
+    if (!hold) {
+      process.stdout.write('{"ok":true,"settled":true}\n');
+      return;
+    }
+    const choices = readStationHomeUpdateChoices(hold, 'this-station');
+    process.stdout.write(
+      `${JSON.stringify({
+        ok: true,
+        id: hold.updateId,
+        keptDir: choices.keptDir,
+        ...describeStationHomeUpdateChoices(choices),
+      })}\n`,
+    );
+    return;
+  }
+  if (operation === 'settleUpdate') {
+    const { choice } = inputValue;
+    // The app waits for as long as this gets somewhere.
+    reportStationHomeProgressOnStderr();
+    if (choice !== 'earlier' && choice !== 'current') fail('invalid input');
+    const hold = readStationHomeUpdateHold(stationHome!);
+    // The dialog showed one update; act on that one only.
+    if (hold?.updateId !== requiredString(inputValue.id))
+      throw new StationHomeUpdateAlreadySettledError();
+    process.stdout.write(
+      `${JSON.stringify({ ok: true, ...(await settleUpdate(hold, choice)) })}\n`,
+    );
+    return;
+  }
+  if (operation === 'prepareDesktopRuntime') {
+    refuseUnsettledHome(stationHome!);
+    const services = liveServices(stationHome!);
     if (services.length > 1)
       fail('instance registry has ambiguous service owners');
     if (services.length === 1) {
@@ -416,6 +559,22 @@ export async function runInstanceRegistryBridge(): Promise<void> {
     process.ppid,
     operation === 'publishSidecar',
   );
+  if (claim.won) {
+    // Read only once the claim is ours: a service that was updating when this
+    // desktop looked earlier may have failed since, and from here no launcher
+    // that holds the home can be running.
+    try {
+      refuseUnsettledHome(stationHome!);
+    } catch (error) {
+      removeOwnedInstance(id, {
+        home: stationHome!,
+        pid: process.ppid,
+        ownTypes: ['sidecar'],
+        removeWhenOwnerGone: true,
+      });
+      throw error;
+    }
+  }
   process.stdout.write(
     `${JSON.stringify({ ok: true, ...sidecarClaimOutput(claim) })}\n`,
   );

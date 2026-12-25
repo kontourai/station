@@ -1,0 +1,7 @@
+{
+  "revision": "b9017947b8643b20d9f9224231ce5c2ec26bea88",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"ChatDock change only renames built-in Open in Coding to Open in Chats (preview off) and hides it with the Chat workspace preview on; this page makes no claim about that entry (shell-plugins-distributions: an absent Coding plugin still removes its entries), so nothing here changes.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

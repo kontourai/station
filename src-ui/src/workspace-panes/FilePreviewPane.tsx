@@ -1258,10 +1258,10 @@ export function FilePreviewPane({
   const directLink = intent
     ? openFilePreviewDirectLink(intent, selectedProjectLayout)
     : null;
-  const attachedToConversation = intent ? has(intent) : false;
+  const attachedToConversation = intent ? has(intent, state.thread) : false;
 
   const addToConversation = () => {
-    if (!intent || !query.data || !addFile(intent, query.data)) {
+    if (!intent || !query.data || !addFile(intent, query.data, state.thread)) {
       setContextNotice(
         'This preview cannot be added to the active conversation.',
       );
@@ -1272,7 +1272,7 @@ export function FilePreviewPane({
 
   const removeFromConversation = () => {
     if (!intent) return;
-    removeFile(intent);
+    removeFile(intent, state.thread);
     setContextNotice('Removed from the active conversation.');
   };
 

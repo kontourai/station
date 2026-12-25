@@ -34,30 +34,31 @@ const fsPort: WorkspaceFilePreviewFsPort = {
   read: readSync,
   close: closeSync,
 };
-async function patch(f: ReturnType<typeof fixture>) {
-  const response = await f.request();
+async function patch(f: ReturnType<typeof fixture>, query = '') {
+  const response = await f.request(query);
   const body = (await response.json()) as {
     success: boolean;
-    data?: { diff: string };
+    data?: { diff: string; undrawn?: string[]; nested?: string[] };
     error?: string;
   };
   return { response, body };
 }
 
 describe('bounded worktree additions', () => {
-  test('clean stays empty; tracked unstaged bytes stay compatible; staged-only stays excluded; ignored files stay excluded', async () => {
+  test('clean stays empty; staged and unstaged edits read against the last commit; ignored files stay excluded', async () => {
     const f = fixture();
     expect((await patch(f)).body.data?.diff).toBe('');
     f.put('tracked.txt', 'staged\n');
     f.git(['add', 'tracked.txt']);
-    expect((await patch(f)).body.data?.diff).toBe('');
+    // Commit records it, so the person has to see it.
+    expect((await patch(f)).body.data?.diff).toContain('+staged');
     f.put('tracked.txt', 'unstaged\n');
     f.put('ignored/.env', 'secret ignored\n');
     writeFileSync(join(f.root, '.git/info/exclude'), 'private.txt\n');
     f.put('private.txt', 'private excluded\n');
     const before = f.state();
     expect((await patch(f)).body.data?.diff).toBe(
-      f.git(['diff', '--no-color']),
+      f.git(['diff', '--no-color', 'HEAD']),
     );
     expect(f.state()).toEqual(before);
   });
@@ -135,6 +136,9 @@ describe('bounded worktree additions', () => {
       expect(response.status).toBe(400);
       expect(body.success).toBe(false);
       expect(body.error).toContain('Worktree diff unavailable:');
+      // The files are still named, so they can be chosen and committed.
+      expect(body).toMatchObject({ code: 'patch-unavailable' });
+      expect((body as { files?: unknown[] }).files?.length).toBeGreaterThan(0);
       expect(body.data).toBeUndefined();
       expect(f.state()).toEqual(before);
     },
@@ -191,6 +195,34 @@ describe('bounded worktree additions', () => {
       expect(f.state()).toEqual(before);
     },
   );
+
+  test('a caller that names what is missing gets the rest of the patch, without a credential or a large file', async () => {
+    const f = fixture();
+    f.put('fine.txt', 'drawn\n');
+    f.put('.env.local', 'credential secret\n');
+    f.put('large.txt', Buffer.alloc(256 * 1024 + 1, 65));
+    const before = f.state();
+    const { response, body } = await patch(f, '&undrawn=named');
+    expect(response.status).toBe(200);
+    expect(body.data!.diff).toContain('+drawn');
+    expect(body.data!.diff).not.toContain('credential secret');
+    expect(body.data).toMatchObject({ undrawn: ['.env.local', 'large.txt'] });
+    expect(f.state()).toEqual(before);
+  });
+
+  test('an untracked repository git recognizes does not hide the other changes', async () => {
+    const f = fixture();
+    f.put('fine.txt', 'drawn\n');
+    f.put('vendor/map/tiles.txt', 'its own\n');
+    execFileSync('git', ['init', '-q', join(f.root, 'vendor/map')], {
+      windowsHide: true,
+    });
+    const { response, body } = await patch(f);
+    expect(response.status).toBe(200);
+    expect(body.data!.diff).toContain('+drawn');
+    expect(body.data!.diff).not.toContain('its own');
+    expect(body.data).toMatchObject({ nested: ['vendor/map'] });
+  });
 
   test('indexed submodule contents are never entered even with an invalid marker', async () => {
     const f = fixture();

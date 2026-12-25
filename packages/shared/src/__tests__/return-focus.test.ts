@@ -223,6 +223,25 @@ describe('applyReturnFocus — the tabindex it writes', () => {
     expect(section.getAttribute('tabindex')).toBe('-1');
   });
 
+  test('a substitute takes focus without moving the page; the trigger comes into view', () => {
+    const root = mount(`
+      <main id="main"><section id="section">
+        <button id="trigger" type="button">Move</button>
+      </section></main>
+    `);
+    const trigger = root.querySelector<HTMLElement>('#trigger')!;
+    const section = root.querySelector<HTMLElement>('#section')!;
+    const chain = captureReturnFocus(trigger);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    applyReturnFocus(chain);
+    expect(focus.mock.lastCall).toEqual([]);
+    trigger.remove();
+    applyReturnFocus(chain);
+    expect(document.activeElement).toBe(section);
+    expect(focus.mock.lastCall).toEqual([{ preventScroll: true }]);
+    focus.mockRestore();
+  });
+
   test('leaves a natively focusable trigger untouched', () => {
     const root = mount(`
       <main id="main"><button id="trigger" type="button">Open</button></main>

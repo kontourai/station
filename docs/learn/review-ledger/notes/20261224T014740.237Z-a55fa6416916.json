@@ -1,0 +1,15 @@
+{
+  "revision": "39e3d71792e8048f78cc370eda27e496572c449f",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reread the git status paragraph with the new unpushed count; it matches the route and its test. The other status fields hold.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/gitStatus.ts","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The status read answers one more count, unpushed. The page's claims about panes and the folder they read hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The status read answers one more count. The page cites coding.ts for other behaviour, which is unchanged.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference it cites names one more status count. This page makes no claim about it.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference it cites names one more optional status field, as this page asks. Its rules hold.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

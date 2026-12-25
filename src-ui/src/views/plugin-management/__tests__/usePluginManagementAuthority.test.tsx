@@ -24,7 +24,7 @@ vi.mock('@kontourai/station-sdk/client', () => ({ authenticatedFetch }));
 import { useShellRecovery } from '../../../app-shell/useShellRecovery';
 import {
   usePluginManagementAuthority,
-  usePluginManagementAuthorityRetry,
+  usePluginManagementAuthorityTryNow,
 } from '../usePluginManagementAuthority';
 
 const consoleError = vi.spyOn(console, 'error');
@@ -43,7 +43,7 @@ async function afterShellCheck(response: Response) {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const shell = renderHook(() => useShellRecovery(scope), { wrapper });
-  await waitFor(() => expect(shell.result.current.isFetched).toBe(true));
+  await waitFor(() => expect(shell.result.current.isPending).toBe(false));
   return renderHook(() => usePluginManagementAuthority(), { wrapper }).result
     .current;
 }
@@ -76,30 +76,46 @@ test('an answer the shell has not read yet is unknown, not "not the operator"', 
   expect(authenticatedFetch).not.toHaveBeenCalled();
 });
 
-test('a failed shell check offers a retry that re-runs it, instead of loading forever', async () => {
-  authenticatedFetch.mockResolvedValue(new Response(null, { status: 500 }));
-  const client = new QueryClient();
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  // The shell's own check, failed (it does not retry by itself).
-  const shell = renderHook(() => useShellRecovery(scope), { wrapper });
-  await waitFor(() => expect(shell.result.current.isError).toBe(true));
-  const view = renderHook(
-    () => ({
-      canManage: usePluginManagementAuthority(),
-      retry: usePluginManagementAuthorityRetry(),
-    }),
-    { wrapper },
-  );
-  expect(view.result.current.canManage).toBeUndefined();
-  expect(view.result.current.retry).toBeTypeOf('function');
+test('a check that goes on without an answer offers to ask now, instead of loading in silence', async () => {
+  vi.useFakeTimers();
+  try {
+    authenticatedFetch.mockImplementation(
+      async () => new Response(null, { status: 500 }),
+    );
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    // The shell's own check, asking again by itself.
+    const shell = renderHook(() => useShellRecovery(scope), { wrapper });
+    const view = renderHook(
+      () => ({
+        canManage: usePluginManagementAuthority(),
+        tryNow: usePluginManagementAuthorityTryNow(),
+      }),
+      { wrapper },
+    );
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(view.result.current.tryNow).toBeUndefined();
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    // Told together with the shell, by the same count.
+    expect(shell.result.current.unanswered).toBe(true);
+    expect(view.result.current.canManage).toBeUndefined();
+    expect(view.result.current.tryNow).toBeTypeOf('function');
 
-  authenticatedFetch.mockResolvedValue(
-    Response.json({ bootRequested: false, canManage: true }),
-  );
-  await act(async () => view.result.current.retry!());
-  await waitFor(() => expect(view.result.current.canManage).toBe(true));
-  expect(view.result.current.retry).toBeUndefined();
-  expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+    const asked = authenticatedFetch.mock.calls.length;
+    authenticatedFetch.mockImplementation(async () =>
+      Response.json({ bootRequested: false, canManage: true }),
+    );
+    // Well within the current pause of 8 s.
+    await act(async () => {
+      view.result.current.tryNow!();
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(view.result.current.canManage).toBe(true);
+    expect(view.result.current.tryNow).toBeUndefined();
+    expect(authenticatedFetch).toHaveBeenCalledTimes(asked + 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -151,6 +151,10 @@ describe('EventStore session projection cache (#4992)', () => {
   });
 
   test('a scan larger than the cache returns every projection and keeps the same warm set', () => {
+    // Only the reads are tested, and they are the same in memory. Writing the
+    // events to a file, each its own transaction, took nearly all the time.
+    store.close();
+    store = new EventStore(':memory:');
     const threads = Array.from({ length: 2050 }, (_, index) => `scan-${index}`);
     for (const threadId of threads)
       append({

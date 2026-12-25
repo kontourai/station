@@ -201,7 +201,7 @@ for (const [device, options] of [
     ]);
     try {
       await page.locator('#agent').click();
-      const list = page.locator('.agent-picker__options');
+      const list = page.locator('.searchable-choice__options');
       const inView = (selector: string) =>
         page.locator(selector).evaluate((element) => {
           const box = element.getBoundingClientRect();
@@ -214,13 +214,13 @@ for (const [device, options] of [
       await expect.poll(() => list.evaluate((el) => el.scrollTop)).not.toBe(0);
       // A phone sheet is still sliding in when its list has scrolled.
       await expect
-        .poll(() => inView('.agent-picker__option--selected'))
+        .poll(() => inView('.searchable-choice__option--selected'))
         .toBe(true);
-      expect(await inView('.agent-picker__filter')).toBe(true);
+      expect(await inView('.searchable-choice__filter')).toBe(true);
 
-      await page.locator('.agent-picker__filter').fill('agent 1');
+      await page.locator('.searchable-choice__filter').fill('agent 1');
       await expect
-        .poll(() => page.locator('.agent-picker__option').count())
+        .poll(() => page.locator('.searchable-choice__option').count())
         .toBe(11);
       expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
       expect(errors).toEqual([]);

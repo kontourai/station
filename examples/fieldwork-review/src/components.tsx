@@ -2,7 +2,36 @@ import { type FormEvent, useCallback, useEffect, useRef } from 'react';
 import { errorText, type RunSummary, refusalText } from './api';
 import { useHostTheme } from './theme';
 
+type Tone = 'plain' | 'done' | 'failed';
+
+/**
+ * The one line a card keeps for what it has to say. It is always there and
+ * always the same height, so a message that arrives moves nothing.
+ */
+function CardMessage({
+  tone = 'plain',
+  children,
+}: {
+  tone?: Tone;
+  children: string;
+}) {
+  return (
+    // One lasting region whose text changes: a region that arrives already
+    // filled is not announced reliably.
+    <p className="fieldwork-review__message" data-tone={tone} role="status">
+      {/* A new message is a new element, so it fades in. */}
+      <span key={`${tone}:${children}`}>
+        {tone === 'plain' ? null : (
+          <b aria-hidden="true">{tone === 'failed' ? '!' : '✓'}</b>
+        )}
+        {children}
+      </span>
+    </p>
+  );
+}
+
 export function LaunchCard({
+  error,
   pending,
   sourcePath,
   taskPath,
@@ -10,6 +39,7 @@ export function LaunchCard({
   setTaskPath,
   submit,
 }: {
+  error: unknown;
   pending: boolean;
   sourcePath: string;
   taskPath: string;
@@ -36,7 +66,9 @@ export function LaunchCard({
           />
         </label>
         <label htmlFor="fieldwork-source-path">
-          Source file <span>(optional)</span>
+          <span className="fieldwork-review__label">
+            Source file <span>(optional)</span>
+          </span>
           <input
             id="fieldwork-source-path"
             data-testid="fieldwork-source-path"
@@ -49,6 +81,9 @@ export function LaunchCard({
           {pending ? 'Starting…' : 'Start review'}
         </button>
       </form>
+      <CardMessage tone={error ? 'failed' : 'plain'}>
+        {error ? errorText(error) : 'Use files inside this Project.'}
+      </CardMessage>
     </section>
   );
 }
@@ -89,12 +124,14 @@ function RunList({
 }
 
 export function RunsCard({
+  error,
   loading,
   refresh,
   runs,
   selectedRunId,
   selectRun,
 }: {
+  error: unknown;
   loading: boolean;
   refresh: () => void;
   runs: RunSummary[] | undefined;
@@ -116,12 +153,15 @@ export function RunsCard({
           Refresh
         </button>
       </div>
-      {loading ? <p>Loading reviews…</p> : null}
-      {!loading && runs?.length === 0 ? (
-        <p className="fieldwork-review__muted">
-          No reviews yet. Task and source files must be inside this Project.
-        </p>
-      ) : null}
+      <CardMessage tone={error ? 'failed' : 'plain'}>
+        {error
+          ? errorText(error)
+          : loading
+            ? 'Loading reviews…'
+            : runs?.length
+              ? `${runs.length} in this Project`
+              : 'No reviews yet.'}
+      </CardMessage>
       <RunList
         runs={runs}
         selectedRunId={selectedRunId}
@@ -175,6 +215,8 @@ export function ReviewCard({
   outputAvailable,
   close,
   closePending,
+  error,
+  notice,
   open,
   openPending,
   reviewUrl,
@@ -186,6 +228,8 @@ export function ReviewCard({
   outputAvailable: boolean;
   close: () => void;
   closePending: boolean;
+  error: unknown;
+  notice: string | null;
   open: () => void;
   openPending: boolean;
   reviewUrl: string | null;
@@ -200,6 +244,11 @@ export function ReviewCard({
         : outputAvailable
           ? 'Reviewed output is available.'
           : 'Reviewed output has not been checked.';
+  const message: { tone: Tone; text: string } = error
+    ? { tone: 'failed', text: errorText(error) }
+    : notice
+      ? { tone: 'done', text: notice }
+      : { tone: outputError ? 'failed' : 'plain', text: status };
   const heading = useRef<HTMLHeadingElement>(null);
   const reviewing = reviewUrl !== null;
   const wasReviewing = useRef(reviewing);
@@ -223,9 +272,7 @@ export function ReviewCard({
           <h3 id="fieldwork-review-title" ref={heading} tabIndex={-1}>
             {selectedRun?.name ?? 'Review'}
           </h3>
-          <p className="fieldwork-review__muted" role="status">
-            {status}
-          </p>
+          <CardMessage tone={message.tone}>{message.text}</CardMessage>
         </div>
         {selectedRun ? (
           <div className="fieldwork-review__actions">
@@ -258,28 +305,4 @@ export function ReviewCard({
       <ReviewFrame reviewUrl={reviewUrl} />
     </section>
   );
-}
-
-export function Feedback({
-  mutationError,
-  notice,
-  runsError,
-}: {
-  mutationError: unknown;
-  notice: string | null;
-  runsError: unknown;
-}) {
-  // One outcome at a time: a failure replaces the message before it.
-  const error = mutationError || runsError;
-  if (error)
-    return (
-      <p className="fieldwork-review__error" role="alert">
-        {errorText(error)}
-      </p>
-    );
-  return notice ? (
-    <p className="fieldwork-review__notice" role="status">
-      {notice}
-    </p>
-  ) : null;
 }

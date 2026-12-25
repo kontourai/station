@@ -8,7 +8,9 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -529,16 +531,9 @@ describe('a service updates itself across two real archives (#2675 D)', {
     expect(fixtureLog(install)).not.toContain('1.0.0 term');
   });
 
-  it.each([
-    ['pending', 'a supervised Station update is unfinished'],
-    // #2675 D review F4: the refusal names the recovery.
-    [
-      'needs-operator',
-      'Fix the cause, then retry the restore with: station service stop --instance=<name> && station service start --instance=<name>',
-    ],
-  ])(
-    'install.sh refuses to touch an install whose supervised update is %s',
-    async (status, message) => {
+  it.each(['pending', 'needs-operator'])(
+    'install.sh switches nothing under a %s update, and names a command that can settle it',
+    async (status) => {
       const { install, launcher, env, manifestPath } =
         await twoArchiveInstall('prepare');
       launcher.process.kill('SIGTERM');
@@ -561,6 +556,15 @@ describe('a service updates itself across two real archives (#2675 D)', {
           },
         }),
       );
+      mkdirSync(
+        join(
+          install.installRoot,
+          'runtime',
+          'update-backups',
+          '00000000-0000-4000-8000-000000000000',
+        ),
+        { recursive: true },
+      );
       const before = readFileSync(state, 'utf8');
       const upgraded = spawnSync('sh', [installScript], {
         encoding: 'utf8',
@@ -572,13 +576,72 @@ describe('a service updates itself across two real archives (#2675 D)', {
         },
       });
       expect(upgraded.status).not.toBe(0);
-      expect(upgraded.stderr).toContain(message);
+      // The installed version may be too old to offer the choice.
+      const unpacked = join(install.installRoot, 'versions', '1.1.0');
+      expect(upgraded.stderr).toContain(
+        `${join(realpathSync(unpacked), 'bin', 'station')} service recover --base=`,
+      );
+      expect(existsSync(join(unpacked, '.station-install-complete'))).toBe(
+        true,
+      );
+      expect(upgraded.stderr).toContain('Do not restart the service');
+      expect(upgraded.stderr).not.toMatch(/service (stop|start) /);
       expect(readFileSync(state, 'utf8')).toBe(before);
       expect(realpathSync(join(install.installRoot, 'current'))).toBe(
         realpathSync(join(install.installRoot, 'versions', '1.0.0')),
       );
     },
   );
+
+  it('install.sh leaves alone an update that a launcher is still finishing, and offers a damaged record for settling only with an earlier copy', async () => {
+    const { install, launcher, env, manifestPath } =
+      await twoArchiveInstall('prepare');
+    launcher.process.kill('SIGTERM');
+    await launcher.exited;
+    const runtime = join(install.installRoot, 'runtime');
+    const upgrade = () =>
+      spawnSync('sh', [installScript], {
+        encoding: 'utf8',
+        timeout: 120_000,
+        windowsHide: true,
+        env: {
+          ...env,
+          STATION_INSTALL_PUBLIC_MANIFEST_URL: pathToFileURL(manifestPath).href,
+        },
+      }).stderr;
+    const state = join(runtime, 'service-state.json');
+    const lock = join(runtime, 'service-state.lock');
+    const id = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    writeFileSync(
+      state,
+      JSON.stringify({ protocol: 1, update: { id, status: 'pending' } }),
+    );
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    expect(upgrade()).toContain('is still finishing its last update');
+    // Taken long before the process that has this id now was started.
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(upgrade()).toContain('left no earlier data to put back');
+    writeFileSync(state, '{}');
+    expect(upgrade()).toContain('launcher state is unreadable');
+    mkdirSync(join(runtime, 'update-backups', id), { recursive: true });
+    for (const damaged of ['{}', '{"protocol":1,"act']) {
+      writeFileSync(state, damaged);
+      expect(upgrade()).toContain('service recover --base=');
+    }
+    // The record is gone, but not the earlier copy.
+    rmSync(state);
+    expect(upgrade()).toContain('service recover --base=');
+    // A choice that was cut off right before its last step.
+    rmSync(join(runtime, 'update-backups', id), { recursive: true });
+    writeFileSync(
+      state,
+      JSON.stringify({ protocol: 0, update: { id, status: 'needs-operator' } }),
+    );
+    expect(upgrade()).toContain('service recover --base=');
+    expect(realpathSync(join(install.installRoot, 'current'))).toBe(
+      realpathSync(join(install.installRoot, 'versions', '1.0.0')),
+    );
+  });
 
   it('install.sh records the version a stopped launcher service runs under the launcher lock (#2675 D review F9)', async () => {
     const { install, launcher, env, manifestPath } =

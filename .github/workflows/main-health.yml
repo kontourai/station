@@ -526,12 +526,33 @@ jobs:
             }
             if (failures.length) throw new Error(`Could not check ${failures.length} schedule(s): ${failures.join('; ')}`);
 
+  # A run cannot restart itself. The Nightly's last job decides and leaves an
+  # artifact; without one, nothing happens here. The first attempt only.
+  retry-nightly:
+    if: ${{ github.event.workflow_run.name == 'Nightly' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - name: Rerun the jobs GitHub never started, once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=nightly-retry-$RUN_ID" --jq .total_count)
+          case "$count" in
+            0) echo 'The Nightly did not ask for a retry; its summary says why.' ;;
+            1) gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" ;;
+            *) echo "::error::unreadable artifact count '$count'"; exit 1 ;;
+          esac
+
   # Main: Health cannot watch itself through workflow_run, so its own red
   # reaches a person here: one tracker, opened or rewritten by the smallest
   # code path, with no checkout and no module. It is closed by hand once
   # Main: Health runs green again.
   report-own-failure:
-    needs: [report-failure, close-after-success, overdue-schedules]
+    needs: [report-failure, close-after-success, overdue-schedules, retry-nightly]
     if: ${{ failure() }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2604' || 'ubuntu-latest' }}
     timeout-minutes: 3

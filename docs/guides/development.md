@@ -1207,10 +1207,11 @@ gh api repos/kontourai/station/rules/branches/main
   The dequeue report records each automatic attempt, up to two per head.
   Convert the PR to draft to opt out. If another candidate is still classifying
   its iOS changes, automation checks again after 30, 60 and 90 seconds.
-  The two eligibility checks share this three-minute limit. Automation skips the retry
-  for that removal if the other iOS build is active, its classification is
-  still unresolved, or the app already has a queue entry. Read the report
-  before requeuing manually.
+  The two eligibility checks share this three-minute limit. If the other
+  iOS build is still active, its classification is unresolved, or the app already
+  has a queue entry, the retry waits for up to
+  [two hours](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow).
+  Read the report before requeuing manually.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its

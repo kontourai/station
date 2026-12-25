@@ -1130,6 +1130,26 @@
   position: relative;
   padding-inline-start: var(--inbox-row-selection-inset);
 }
+/* The box takes room from the title's line, never height from the row: the
+   hold that shows it still has a finger on the list. The hidden copy that
+   sizes the title keeps the width it had without a box, and the title itself
+   fits the lines that gives it (`inboxSelectionStill.ts` counts them). */
+.inbox-row
+  .inbox-row__open:has(> .inbox-row__selection-mark)
+  .inbox-row__title[data-title]::after {
+  margin-inline-end: calc(
+    var(--inbox-row-pad-inline) -
+    var(--inbox-row-selection-inset)
+  );
+}
+.inbox-row
+  .inbox-row__open:has(> .inbox-row__selection-mark)
+  .inbox-row__title[data-title]
+  > .inbox-row__title-text {
+  position: absolute;
+  inset: 0;
+  -webkit-line-clamp: var(--inbox-row-title-lines, 2);
+}
 .inbox-row__selection-mark {
   position: absolute;
   top: var(--k-space-4);
@@ -1142,7 +1162,15 @@
   border: var(--k-border-thin) solid var(--k-text-muted);
   border-radius: var(--k-radius-sm);
 }
-.inbox-row__open[aria-pressed="true"] {
+/* While choosing, the tint and the tick alone say which rows are chosen, so
+   every chosen row looks the same. A phone keeps `:hover` on the row last
+   touched, and the open chat's row has a mark of its own; neither stands in
+   for the tint. The keyboard's ring is an outline and stays. */
+.inbox-row--touch:has(> .inbox-row__open[aria-pressed]) {
+  border-color: transparent;
+  background: transparent;
+}
+.inbox-row.inbox-row .inbox-row__open[aria-pressed="true"] {
   background: color-mix(in srgb, var(--st-accent) 11%, var(--k-panel));
 }
 .inbox-row__open[aria-pressed="true"] .inbox-row__selection-mark {
