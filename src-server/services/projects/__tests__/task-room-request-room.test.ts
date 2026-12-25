@@ -9,6 +9,20 @@ import {
   type TaskRoomWorkScope,
 } from '../task-room-work-module.js';
 
+/** Checking a Brief hashes it, on the thread that answers everybody. */
+const checks = vi.hoisted(() => ({ briefs: 0 }));
+vi.mock('../task-room-context.js', async (original) => {
+  const real = await original<typeof import('../task-room-context.js')>();
+  const counted: typeof real.validTaskRoomContext = (
+    value,
+    scope,
+  ): value is TaskRoomContextSnapshot => {
+    checks.briefs += 1;
+    return real.validTaskRoomContext(value, scope);
+  };
+  return { ...real, validTaskRoomContext: counted };
+});
+
 const makeTempDir = trackTempDirs();
 const taskCreatedAt = '2026-09-30T12:00:00.000Z';
 const scope: TaskRoomWorkScope = {
@@ -171,9 +185,18 @@ test('the same Brief is stored once, and each request still shows its own', asyn
   );
   const stored = await readFile(join(folder, file!), 'utf8');
   expect(stored.split('High water').length - 1).toBe(2 * 400);
+  checks.briefs = 0;
   const records = await listed(module, 'task');
+  expect(checks.briefs).toBe(2);
   expect(records[0]!.context).toEqual(first);
   expect(records[11]!.context).toEqual(second);
+
+  // A Brief that was changed in the file is noticed, also under a digest
+  // that another entry has made good.
+  const forged = JSON.parse(stored);
+  forged.contexts[second.digest] = { ...second, digest: first.digest };
+  await writeFile(join(folder, file!), JSON.stringify(forged));
+  await expect(listed(module, 'task')).rejects.toThrow('corrupt');
 });
 
 test('a Task that is really full says so, and holds up no other Task', async () => {
@@ -181,6 +204,7 @@ test('a Task that is really full says so, and holds up no other Task', async () 
   const start = starts();
   const text = (n: number) => `${n} ${'tide '.repeat(3_000)}`;
   let refused: unknown;
+  let last = '';
   for (let n = 0; n < 1_001 && !refused; n += 1) {
     const context = brief('task', text(n), `r${n}`);
     const outcome = await module.submit(
@@ -195,8 +219,20 @@ test('a Task that is really full says so, and holds up no other Task', async () 
       async () => context,
     );
     if (outcome.kind === 'refused') refused = outcome;
+    else if (outcome.kind === 'recorded') last = outcome.record.sessionId;
   }
   expect(refused).toEqual({ kind: 'refused', reason: 'capacity' });
+  // What it took in still ends properly, and can be answered.
+  expect((await listed(module, 'task')).at(-1)!.state).toBe('dispatched');
+  for (let n = 0; n < 50; n += 1)
+    expect(
+      await module.admitReply({
+        taskId: 'task',
+        sessionId: last,
+        operationId: `reply-${n}`,
+        scope,
+      }),
+    ).toMatch(/^room-reply:/);
   expect(
     await module.submit('another', 'alice', ask('first'), authorize, start),
   ).toMatchObject({ kind: 'recorded' });

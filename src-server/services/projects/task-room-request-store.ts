@@ -30,6 +30,8 @@ export const MAX_REQUESTS = 256;
 /** One Task. */
 export const MAX_TASK_REQUESTS = 1_000;
 const MAX_TASK_BYTES = 8 * 1024 * 1024;
+/** Kept free for how accepted requests end, and for replies to them. */
+const TASK_BYTES_FOR_LATER = 1024 * 1024;
 const TASK_FILE_VERSION = 'station.task-room-work-task/v1' as const;
 
 export class TaskRoomWorkUnavailableError extends Error {}
@@ -68,7 +70,10 @@ export function validText(value: unknown, limit: number): value is string {
   );
 }
 
-function validRecord(value: unknown): value is StoredRecord {
+function validRecord(
+  value: unknown,
+  validContext: typeof validTaskRoomContext = validTaskRoomContext,
+): value is StoredRecord {
   if (!value || typeof value !== 'object') return false;
   const r = value as Record<string, unknown>;
   return (
@@ -108,7 +113,7 @@ function validRecord(value: unknown): value is StoredRecord {
     validText(r.projectId, 160) &&
     validText(r.taskCreatedAt, 40) &&
     (r.context === undefined ||
-      validTaskRoomContext(r.context, {
+      validContext(r.context, {
         taskId: r.taskId,
         projectId: r.projectId,
         taskCreatedAt: r.taskCreatedAt,
@@ -148,7 +153,7 @@ export function checkedStore(value: unknown): Store {
       store.version !== ATTACHMENT_STORE_VERSION) ||
     !Array.isArray(store.records) ||
     store.records.length + (store.shared?.length ?? 0) > MAX_REQUESTS ||
-    !store.records.every(validRecord) ||
+    !store.records.every((record) => validRecord(record)) ||
     (!shared &&
       store.version !== ATTACHMENT_STORE_VERSION &&
       store.records.some((record) => record.attachments !== undefined)) ||
@@ -215,13 +220,34 @@ function openTaskFile(value: unknown): StoredRecord[] {
   const records = file.records.map((stored) => {
     const { contextDigest, ...record } = stored ?? {};
     if (contextDigest === undefined) return record;
-    if (!Object.hasOwn(file.contexts, contextDigest))
+    const context = Object.hasOwn(file.contexts, contextDigest)
+      ? file.contexts[contextDigest]
+      : undefined;
+    if (context?.digest !== contextDigest)
       throw new TaskRoomWorkUnavailableError(
         'Agent request history is corrupt.',
       );
-    return { ...record, context: file.contexts[contextDigest] };
+    return { ...record, context };
   });
-  if (!records.every(validRecord))
+  // Checking a Brief hashes all of it. Many requests share one, so each is
+  // checked once for its Task, however often it is used.
+  const checked = new Set<string>();
+  const validContext: typeof validTaskRoomContext = (
+    context,
+    scope,
+  ): context is TaskRoomContextSnapshot => {
+    const key = JSON.stringify([
+      (context as TaskRoomContextSnapshot | null)?.digest,
+      scope.taskId,
+      scope.projectId,
+      scope.taskCreatedAt,
+    ]);
+    if (checked.has(key)) return true;
+    if (!validTaskRoomContext(context, scope)) return false;
+    checked.add(key);
+    return true;
+  };
+  if (!records.every((record) => validRecord(record, validContext)))
     throw new TaskRoomWorkUnavailableError('Agent request history is corrupt.');
   return checkedRecords(records);
 }
@@ -238,10 +264,10 @@ function closeTaskFile(records: readonly StoredRecord[]): TaskFile {
   return file;
 }
 
-/** Whether a Task can keep all of these. */
+/** Whether a Task can take a new request in, with room for what follows. */
 export const fitsOneTask = (records: readonly StoredRecord[]) =>
   records.length <= MAX_TASK_REQUESTS &&
-  journalBytes(closeTaskFile(records)) <= MAX_TASK_BYTES;
+  journalBytes(closeTaskFile(records)) <= MAX_TASK_BYTES - TASK_BYTES_FOR_LATER;
 
 export class TaskRequestFiles {
   private readonly folder: string;
