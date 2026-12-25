@@ -72,8 +72,73 @@ export function countBareMounts(
   return occurrences;
 }
 
+/** Where `lazy()` itself belongs: every other late part goes through these. */
+const LAZY_OWNER = 'src-ui/src/components/LazyBoundary.tsx';
+
+/**
+ * A plain `lazy()`. Its failure takes away whatever stands around it, up to
+ * the nearest boundary, and it never comes back by itself. `latePart`,
+ * `LazyBoundary` and `renewableLazy` (as `routeLazy`) keep the failure in the
+ * part's own place and ask for the file again when the connection is back.
+ */
+const PLAIN_LAZY = /(?<![\w.])(?:React\.)?lazy\(/g;
+
+export function countPlainLazy(
+  files,
+  read = (file) => readFileSync(file, 'utf8'),
+) {
+  return files
+    .filter((file) => file !== LAZY_OWNER)
+    .map((file) => ({
+      file,
+      count: read(file).match(PLAIN_LAZY)?.length ?? 0,
+    }))
+    .filter(({ count }) => count > 0);
+}
+
+/** The opening tags of one component, with `{…}` kept whole. */
+function openingTags(source, name) {
+  const tags = [];
+  for (const { index } of source.matchAll(new RegExp(`<${name}\\b`, 'g'))) {
+    let depth = 0;
+    let end = index;
+    for (; end < source.length; end += 1) {
+      const character = source[end];
+      if (character === '{') depth += 1;
+      else if (character === '}') depth -= 1;
+      else if (character === '>' && depth === 0) break;
+    }
+    tags.push(source.slice(index, end));
+  }
+  return tags;
+}
+
+/**
+ * A `LazyBoundary` that shows nothing while it loads, and says nothing about
+ * what shows when its file does not arrive: then a card appears where nobody
+ * saw anything missing. `unavailable` or `surface` answers that.
+ */
+export function countUnansweredQuietParts(
+  files,
+  read = (file) => readFileSync(file, 'utf8'),
+) {
+  return files
+    .map((file) => ({
+      file,
+      count: openingTags(read(file), 'LazyBoundary').filter(
+        (tag) =>
+          /\bpending=\{\s*null\s*\}/.test(tag) &&
+          !/\b(?:unavailable|surface)=/.test(tag),
+      ).length,
+    }))
+    .filter(({ count }) => count > 0);
+}
+
+export const sum = (occurrences) =>
+  occurrences.reduce((total, { count }) => total + count, 0);
+
 export function evaluate(occurrences, files, baseline) {
-  const total = occurrences.reduce((sum, entry) => sum + entry.count, 0);
+  const total = sum(occurrences);
   const missingSentinels = SCOPE_SENTINELS.filter(
     (sentinel) => !files.includes(sentinel),
   );
@@ -115,6 +180,31 @@ function main() {
       console.error(`  ${entry.file}: ${entry.count}`);
     }
     process.exit(1);
+  }
+  for (const [found, ceiling, what, advice] of [
+    [
+      countPlainLazy(files),
+      baseline.plainLazyCeiling,
+      'plain lazy() parts',
+      'Use latePart or LazyBoundary (src-ui/src/components/LazyBoundary.tsx), or routeLazy for a page:\na part whose file is lost then leaves its surroundings alone and comes back by itself.',
+    ],
+    [
+      countUnansweredQuietParts(files),
+      baseline.unansweredQuietPartsCeiling,
+      'LazyBoundary uses with pending={null} and no unavailable or surface',
+      'Say what stands there when the file does not arrive: unavailable={() => null} for a part\nnobody waits for, or a surface with the name people know.',
+    ],
+  ]) {
+    const count = sum(found);
+    if (count > ceiling) {
+      console.error(
+        `FAIL: ${count} ${what} exceeds the ceiling of ${ceiling}.\n${advice}`,
+      );
+      for (const entry of found)
+        console.error(`  ${entry.file}: ${entry.count}`);
+      process.exit(1);
+    }
+    console.log(`OK: ${count} ${what} (ceiling ${ceiling}); may only fall.`);
   }
   console.log(
     `OK: ${result.total} bare Suspense mounts (ceiling ${result.ceiling}); LazyBoundary adoption may only grow.`,

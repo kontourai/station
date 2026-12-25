@@ -1,3 +1,5 @@
 {
-  "bareSuspenseCeiling": 0
+  "bareSuspenseCeiling": 0,
+  "plainLazyCeiling": 63,
+  "unansweredQuietPartsCeiling": 91
 }

@@ -67,7 +67,9 @@ its upstream connection before Station does, rather than reusing one Station
 has just closed.
 
 The built shell preloads its `station-eager-entry` main module while the boot
-module prepares startup recovery. Page and highlight-worker builds share the
+module prepares startup recovery. The served page also carries a few lines of its
+own that wait for the entry file if the connection fails before it arrives, say
+so in one sentence, and open Station when it can be fetched. Page and highlight-worker builds share the
 same content-versioned Shiki grammar modules; each context still owns its own
 highlighter instance. The LAN phone helper uses the same static delivery owner.
 

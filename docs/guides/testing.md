@@ -2579,17 +2579,43 @@ loader's original promise separate from the tracing promise React receives.
 This lets a caller reuse its settled promise across mounts. A rejected import
 can be retried through the boundary, which creates a fresh lazy attempt.
 
-When the Station answers again after an outage or a restart, each failed import
-is requested once more, one at a time
-([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
-The failure row stays until its import succeeds, and one that fails again keeps
-Retry. A page whose own code failed ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts))
-is retried the same way, and Station never reloads the app for it. A surface
-that loaded and then threw is not retried. The build asks for
-a stylesheet only once, so every retry, by hand or automatic, first fetches the
-ones that failed. The
-[reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
-text half typed in another field.
+**A late file that does not arrive comes back by itself.** Three pieces share
+the work:
+
+- The build's import helper
+  ([vite-station-parts.mjs](../../scripts/vite-station-parts.mjs)) preloads
+  every script and stylesheet of a late part before the browser's module loader
+  sees it, and asks up to four times. The loader keeps a failure in some
+  browsers, a preload does not. Each file is asked for once when all goes well.
+  Its errors carry a mark, read with `missingFile(error)`
+  ([startup-wait.ts](../../src-ui/src/lib/startup-wait.ts)): `lost` did not
+  arrive, `gone` no longer exists, `stuck` is here but the loader keeps
+  refusing. Code that arrived and threw has no mark, and is never retried.
+- Everything on screen that is still missing shares one clock (`planRecovery`):
+  5, 15, 30, then every 60 seconds, at once when the network or the Station is
+  back, and not while the window is hidden. One pass asks for one part at a time
+  ([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts))
+  and ends early while nothing answers. A page's own code
+  ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts)) recovers the same way.
+- A start cannot go on without its first files, the shell, Home and Chat.
+  `untilHere` waits for them with one sentence on the start screen. If not even
+  the entry file arrives, a few lines in the page itself do that
+  ([entry-file-watch.ts](../../packages/cli/src/commands/entry-file-watch.ts)).
+
+Station reloads the page only where nothing else helps (`gone`, `stuck`), only
+once the server answers, never after a key or a press, and at most three times
+in two minutes. Otherwise the message offers **Reload Station**.
+
+A new late part uses `LazyBoundary`, or `latePart` when it stands inside
+something people are using, such as a message box: the box and its text stay,
+and what somebody pressed answers at once. The
+[lazy boundary ratchet](../../scripts/lazy-boundary-ratchet.mjs) counts plain
+`lazy()` parts, and quiet parts that do not say what stands there when their
+file is missing. Both numbers may only fall.
+
+The [reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers a
+return with text half typed in another field, and the
+[start spec](../../tests/home-placeholder.spec.ts) holds a first file back.
 
 The live first-run journey observes **Chat actions** and **Chats** by their
 stable `data-lazy-surface` IDs on visible failure rows. An unrelated failure
@@ -2606,8 +2632,8 @@ cover those contracts with controlled loaders and saved failure markup.
 
 #### Gallery app error states and the after-photo control record
 
-When a lazily loaded part of the product fails, it shows an error surface and
-does not retry on its own unless the Station connection drops and returns. Photographed and audited, that state produced
+When a lazily loaded part of the product fails, it can show an error surface
+until its file arrives. Photographed and audited, that state produced
 hit-target findings that attribution, which re-captures only on `main`, blamed
 on the pull request: 7 certain and 3 probable of 312 finished runs between
 2026-11-13 and 2026-11-15. `tests/screenshots.spec.ts` therefore checks every
@@ -3923,6 +3949,12 @@ artifacts, not visual-baseline comparisons. Keep mocked
 fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
+
+`tests/home-placeholder.spec.ts` owns what the start of Home holds in place: the
+start box at 1440, 390 and 320 pixels, the sidebar rows, the search pill and a
+sidebar that snaps. It also holds back a first file and expects one sentence and
+an opening without a press. It takes under a minute, and a pull request runs it
+when one of its `whenChanged` inputs changes.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
