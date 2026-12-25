@@ -206,7 +206,12 @@ export function TaskProposalCard({
         <p className="task-proposal__answer">
           <span>Not a Task for now: {proposal.title}</span>
         </p>
-        <Button ref={next} variant="ghost" onClick={() => decline(false)}>
+        <Button
+          ref={next}
+          variant="ghost"
+          size="sm"
+          onClick={() => decline(false)}
+        >
           Show again
         </Button>
       </section>

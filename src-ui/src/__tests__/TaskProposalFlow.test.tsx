@@ -6,13 +6,7 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError, taskQueries } from '@kontourai/station-sdk';
 import { QueryClient } from '@tanstack/react-query';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { TaskProposalCard } from '../components/chat/TaskProposalCard';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -226,32 +220,42 @@ test('the proposal card shows the goal and the Done when checklist', () => {
   ).toBeTruthy();
 });
 
-test('a proposal shows everything that goes into the Task, a long first step folded', () => {
-  const card = (firstStep: string) => (
-    <TaskProposalCard
-      proposal={{ ...proposal, firstStep }}
-      sessionId="session"
-      turnId="turn"
-      projectId="alpha"
-    />
-  );
-  const region = () => screen.getByRole('region', { name: 'Task proposal' });
-  const view = render(card(proposal.firstStep));
-  for (const part of [
-    proposal.title,
-    proposal.goal,
-    ...proposal.doneWhen,
-    `Starts with:${proposal.firstStep}`,
-  ])
-    expect(region().textContent).toContain(part);
-  expect(region().querySelector('details')).toBeNull();
+test('a proposal shows everything that goes into the Task, and that a first step goes on', () => {
+  const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get');
+  try {
+    const card = (firstStep: string) => (
+      <TaskProposalCard
+        proposal={{ ...proposal, firstStep }}
+        sessionId="session"
+        turnId="turn"
+        projectId="alpha"
+      />
+    );
+    const region = () => screen.getByRole('region', { name: 'Task proposal' });
+    const view = render(card(proposal.firstStep));
+    for (const part of [
+      proposal.title,
+      proposal.goal,
+      ...proposal.doneWhen,
+      `Starts with:${proposal.firstStep}`,
+    ])
+      expect(region().textContent).toContain(part);
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
 
-  const long = 'Read the installer first. '.repeat(8).trim();
-  view.rerender(card(long));
-  const folded = region().querySelector('details')!;
-  expect(folded.open).toBe(false);
-  expect(within(folded).getByText('Starts with…')).toBeTruthy();
-  expect(folded.textContent).toContain(long);
+    // More than its two lines hold: the beginning stays, and says there is more.
+    height.mockReturnValue(90);
+    const long = 'Read the installer first. '.repeat(20).trim();
+    view.rerender(card(long));
+    expect(region().textContent).toContain(`Starts with:${long}`);
+    const all = screen.getByRole('button', { name: 'Show all' });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    expect(region().querySelector('[data-folded]')).toBeTruthy();
+    fireEvent.click(all);
+    expect(region().querySelector('[data-folded]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+  } finally {
+    height.mockRestore();
+  }
 });
 
 test('opening a proposal creates no Task before acceptance', () => {

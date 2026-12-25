@@ -1,8 +1,7 @@
 import type { TaskProposal } from '@kontourai/station-contracts/task-graph';
-import type { ComponentType } from 'react';
-
-/** About two lines on a phone. */
-const SHORT_STEP = 120;
+import { type ComponentType, useId, useRef, useState } from 'react';
+import { useOverflows } from '../../hooks/useOverflows';
+import { Button } from '../Button';
 
 /**
  * Everything a person agrees to: the goal, when it is reached, and, quietly,
@@ -32,17 +31,49 @@ export function TaskProposalDetails({
           ))}
         </ul>
       </div>
-      {proposal.firstStep.length > SHORT_STEP ? (
-        <details className="task-proposal__first">
-          <summary>Starts with…</summary>
-          <Text>{proposal.firstStep}</Text>
-        </details>
-      ) : (
-        <div className="task-proposal__first">
-          <span>Starts with:</span>
-          <Text>{proposal.firstStep}</Text>
-        </div>
-      )}
+      <FirstStep step={proposal.firstStep} Text={Text} />
     </>
+  );
+}
+
+/** Two lines of it are always there, so nobody agrees to a hidden instruction. */
+function FirstStep({
+  step,
+  Text,
+}: {
+  step: string;
+  Text: 'p' | ComponentType<{ children: string }>;
+}) {
+  const [whole, setWhole] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const cut = useOverflows(body);
+  const id = useId();
+  return (
+    <div className="task-proposal__first">
+      <span>Starts with:</span>
+      <div>
+        <div
+          id={id}
+          ref={body}
+          data-folded={!whole || undefined}
+          // A link in the hidden part would take the focus out of sight.
+          onFocusCapture={() => cut && setWhole(true)}
+        >
+          <Text>{step}</Text>
+        </div>
+        {(cut || whole) && (
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            aria-controls={id}
+            aria-expanded={whole}
+            onClick={() => setWhole(!whole)}
+          >
+            {whole ? 'Show less' : 'Show all'}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
