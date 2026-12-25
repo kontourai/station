@@ -132,7 +132,7 @@ describe('ComposerActionsMenu', () => {
     ).toBeTruthy();
     expect(names(groups[1]!)).toEqual([
       'Open terminalBottom dock',
-      'Open in CodingMoves this chat',
+      'Open in ChatsMoves this chat',
       'Delegate…Resumable task',
     ]);
     // Reset is last and reads as the one row that costs something.
@@ -201,7 +201,7 @@ describe('ComposerActionsMenu', () => {
       screen.queryByRole('menuitem', { name: /Open terminal/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole('menuitem', { name: /Open in Coding/ }),
+      screen.queryByRole('menuitem', { name: /Open in Chats/ }),
     ).toBeNull();
     expect(screen.getAllByRole('group')).toHaveLength(1);
   });
