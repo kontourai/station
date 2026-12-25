@@ -1,0 +1,7 @@
+{
+  "revision": "9ec0b3c3e55f112e7e83f71be6c7f033a62f11d9",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"One test's helper call follows the helper's arguments after the retired preview argument was removed; what the page cites the test for is unchanged.","inputs":["src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]}
+  ]
+}
