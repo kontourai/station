@@ -1,0 +1,7 @@
+{
+  "revision": "57260ad5c5bdd68240b2aa239f16a763044dd5ee",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked what the page says about a chat whose engine failed to start, now that a start refused for a sign-in shows the sign-in card's title, hint and flag and keeps the failed start's own words: the client still shows the reason, a failed start is still never given the message and the card still says that nothing was sent, and that part of it may still be running when the start was held; no stated claim changed.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]}
+  ]
+}
