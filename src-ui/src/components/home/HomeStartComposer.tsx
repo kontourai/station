@@ -82,9 +82,16 @@ const StartPickerMenus = latePart(
     import('../chat-start/StartPickerMenus').then((module) => ({
       default: module.StartPickerMenus,
     })),
-  ({ setMenu }) => <PressedPartMissing onClose={() => setMenu(null)} />,
+  {
+    pending: () => <PressedPartPending />,
+    missing: ({ setMenu }) => (
+      <PressedPartMissing onClose={() => setMenu(null)} />
+    ),
+  },
 );
-const HomeChatSetupHelper = latePart(() => import('./HomeChatSetupHelper'));
+const HomeChatSetupHelper = latePart(() => import('./HomeChatSetupHelper'), {
+  pending: () => <SkeletonList count={1} label="Loading setup options" />,
+});
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -1137,52 +1144,46 @@ export function HomeStartComposer({
           </p>
         )}
         {!loading && setupAgent && (
-          <React.Suspense
-            fallback={<SkeletonList count={1} label="Loading setup options" />}
-          >
-            <HomeChatSetupHelper
-              agent={setupAgent}
-              connections={agentConnections}
-              busy={enabler.inFlight || setupFetching}
-              onRepair={repair}
-              onConnect={() => handOff({ kind: 'connections' })}
-              // A failed check leaves `setupError` saying so (with its own
-              // retry); feedback here would outlive a later success.
-              onCheck={() => void refreshSetup().catch(() => undefined)}
-            />
-          </React.Suspense>
+          <HomeChatSetupHelper
+            agent={setupAgent}
+            connections={agentConnections}
+            busy={enabler.inFlight || setupFetching}
+            onRepair={repair}
+            onConnect={() => handOff({ kind: 'connections' })}
+            // A failed check leaves `setupError` saying so (with its own
+            // retry); feedback here would outlive a later success.
+            onCheck={() => void refreshSetup().catch(() => undefined)}
+          />
         )}
       </StartComposer>
       {menu && (
-        <React.Suspense fallback={<PressedPartPending />}>
-          <StartPickerMenus
-            menu={menu}
-            setMenu={setMenu}
-            layer="popover"
-            selection={selection}
-            start={start}
-            context={context}
-            search={agentSearch}
-            onSearch={setAgentSearch}
-            onFeedbackClear={() => setFeedback(null)}
-            onSetup={(kind) => handOff({ kind })}
-            onRepair={repair}
-            enablePending={enabler.inFlight}
-            onChooseProject={chooseProject}
-            canCreateProject={stationFor(agent) === 'current'}
-            icons={
-              new Map(
-                menu.kind === 'project'
-                  ? projects.flatMap((project) => {
-                      const icon = storedProjectIcon(project);
-                      return icon ? [[project.slug, icon] as const] : [];
-                    })
-                  : [],
-              )
-            }
-            accents={accents}
-          />
-        </React.Suspense>
+        <StartPickerMenus
+          menu={menu}
+          setMenu={setMenu}
+          layer="popover"
+          selection={selection}
+          start={start}
+          context={context}
+          search={agentSearch}
+          onSearch={setAgentSearch}
+          onFeedbackClear={() => setFeedback(null)}
+          onSetup={(kind) => handOff({ kind })}
+          onRepair={repair}
+          enablePending={enabler.inFlight}
+          onChooseProject={chooseProject}
+          canCreateProject={stationFor(agent) === 'current'}
+          icons={
+            new Map(
+              menu.kind === 'project'
+                ? projects.flatMap((project) => {
+                    const icon = storedProjectIcon(project);
+                    return icon ? [[project.slug, icon] as const] : [];
+                  })
+                : [],
+            )
+          }
+          accents={accents}
+        />
       )}
     </div>
   );

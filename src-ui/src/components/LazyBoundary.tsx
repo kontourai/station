@@ -166,7 +166,7 @@ function createSharedLazy(load: AnyLoad): AnyLazy {
   return component;
 }
 
-export function lazyFor(load: AnyLoad): AnyLazy {
+function lazyFor(load: AnyLoad): AnyLazy {
   let component = sharedLazy.get(load);
   if (!component) {
     component = createSharedLazy(load);
@@ -180,7 +180,7 @@ export function lazyFor(load: AnyLoad): AnyLazy {
  * dropped: the next retry or mount, in this boundary or any other, imports
  * again instead of replaying the cached failure.
  */
-export function forgetLazy(load: AnyLoad, component: AnyLazy) {
+function forgetLazy(load: AnyLoad, component: AnyLazy) {
   if (sharedLazy.get(load) === component) sharedLazy.delete(load);
 }
 
@@ -313,7 +313,7 @@ export function LazyBoundaryError({
   );
 }
 
-export class LazyImportErrorBoundary extends Component<
+class LazyImportErrorBoundary extends Component<
   {
     children: ReactNode;
     load: LazyBoundaryLoad;

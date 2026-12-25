@@ -6,7 +6,6 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   failedLazyBoundaries,
@@ -47,16 +46,16 @@ describe('a part inside something people are using', () => {
     render(
       <form>
         <textarea aria-label="Message" />
-        <Suspense fallback={null}>
           <Menu name="Files" onClose={() => {}} />
-        </Suspense>
       </form>,
     );
     const box = screen.getByLabelText<HTMLTextAreaElement>('Message');
     fireEvent.change(box, { target: { value: 'Half a thought' } });
     box.focus();
     await wait(50);
-    expect(load).toHaveBeenCalled();
+    // Asked for once: a missing part does not start over on its own.
+    await wait(2_000);
+    expect(load).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByLabelText('Message')).toBe(box);
 
@@ -69,11 +68,10 @@ describe('a part inside something people are using', () => {
 
   test('answers a press at once, and opens by itself when it is here', async () => {
     const { state, load } = menu();
-    const Menu = latePart(load, ({ onClose }) => (
-      <PressedPartMissing onClose={onClose} />
-    ));
+    const Menu = latePart(load, {
+      missing: ({ onClose }) => <PressedPartMissing onClose={onClose} />,
+    });
     render(
-      <Suspense fallback={null}>
         <Menu name="Models" onClose={() => {}} />
       </Suspense>,
     );
@@ -89,14 +87,10 @@ describe('a part inside something people are using', () => {
   test('does not open for somebody who has gone on', async () => {
     const { state, load } = menu();
     const close = vi.fn();
-    const Menu = latePart(load, ({ onClose }) => (
-      <PressedPartMissing onClose={onClose} />
-    ));
-    const view = render(
-      <Suspense fallback={null}>
-        <Menu name="Models" onClose={close} />
-      </Suspense>,
-    );
+    const Menu = latePart(load, {
+      missing: ({ onClose }) => <PressedPartMissing onClose={onClose} />,
+    });
+    const view = render(<Menu name="Models" onClose={close} />);
     await screen.findByText("Couldn't load this. Trying again.");
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(close).toHaveBeenCalledTimes(1);

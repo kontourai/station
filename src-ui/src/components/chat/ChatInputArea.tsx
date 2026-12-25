@@ -13,6 +13,8 @@ import {
 import type { STTState as VoiceState } from '@kontourai/station-sdk';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import React, {
+  type ComponentProps,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -134,27 +136,51 @@ import '../control-surfaces.css';
 import { latePart, PRESSED_PART_MISSING } from '../latePart';
 import { SkeletonBlock, SkeletonList } from '../state';
 
+type ModelPickerFrame = Pick<
+  ComponentProps<
+    typeof import('../agent-model/AgentModelPicker')['AgentModelPicker']
+  >,
+  'anchorRef' | 'composerTextareaRef' | 'initialFocus' | 'onClose'
+>;
+/**
+ * The picker's own surface, never bare over the page: for the first open of a
+ * page load, which waits for its code, and for code that is missing.
+ */
+const modelPickerFrame = (
+  { onClose, anchorRef, composerTextareaRef, initialFocus }: ModelPickerFrame,
+  content: ReactNode,
+) => (
+  <ResponsiveDialogSurface
+    layer="popover"
+    ariaLabel={AGENT_MODEL_LABEL}
+    onClose={onClose}
+    anchorRef={anchorRef}
+    // As the picker it stands in for: a phone keeps the draft focused.
+    composerTextareaRef={composerTextareaRef}
+    preserveComposerFocus={
+      Boolean(composerTextareaRef) && initialFocus !== 'approvals'
+    }
+    initialFocusPolicy="desktop"
+    overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+    panelClassName="composer-popover-panel chat-input__model-popover-panel"
+  >
+    <div className="session-model-picker__loading">{content}</div>
+  </ResponsiveDialogSurface>
+);
 const AgentModelPicker = latePart(
   () =>
     import('../agent-model/AgentModelPicker').then((module) => ({
       default: module.AgentModelPicker,
     })),
-  ({ onClose, anchorRef, composerTextareaRef }) => (
-    <ResponsiveDialogSurface
-      layer="popover"
-      ariaLabel={AGENT_MODEL_LABEL}
-      onClose={onClose}
-      anchorRef={anchorRef}
-      composerTextareaRef={composerTextareaRef}
-      initialFocusPolicy="desktop"
-      overlayClassName="composer-popover-overlay composer-popover-overlay--start"
-      panelClassName="composer-popover-panel chat-input__model-popover-panel"
-    >
-      <p className="session-model-picker__loading" role="status">
-        {PRESSED_PART_MISSING}
-      </p>
-    </ResponsiveDialogSurface>
-  ),
+  {
+    pending: (props) =>
+      modelPickerFrame(
+        props,
+        <SkeletonList count={3} withIcon={false} label="Loading models" />,
+      ),
+    missing: (props) =>
+      modelPickerFrame(props, <p role="status">{PRESSED_PART_MISSING}</p>),
+  },
 );
 
 const PortableDraftsMenu = latePart(() =>
@@ -189,33 +215,39 @@ const ComposerAttachmentStrip = latePart(
     import('./ComposerAttachmentStrip').then((module) => ({
       default: module.ComposerAttachmentStrip,
     })),
-  // The person's own files stay named, and each can still be taken out.
-  ({ attachments, stages = [], onRemove }) => (
-    <ul className="chat-input__attachment-notice" aria-label="Attached files">
-      {[
-        ...attachments.map(({ id, name }) => ({ id, name })),
-        ...stages
-          .filter(
-            (stage) =>
-              !attachments.some(({ id }) => id === stage.clientAttachmentId),
-          )
-          .map((stage) => ({ id: stage.clientAttachmentId, name: stage.name })),
-      ].map(({ id, name }) => (
-        <li key={id}>
-          {name}{' '}
-          <Button
-            variant="ghost"
-            tone="link"
-            size="sm"
-            aria-label={`Remove ${name}`}
-            onClick={() => onRemove(id)}
-          >
-            Remove
-          </Button>
-        </li>
-      ))}
-    </ul>
-  ),
+  {
+    pending: () => <SkeletonBlock label="Attachment controls" />,
+    // The person's own files stay named, and each can still be taken out.
+    missing: ({ attachments, stages = [], onRemove }) => (
+      <ul className="chat-input__attachment-notice" aria-label="Attached files">
+        {[
+          ...attachments.map(({ id, name }) => ({ id, name })),
+          ...stages
+            .filter(
+              (stage) =>
+                !attachments.some(({ id }) => id === stage.clientAttachmentId),
+            )
+            .map((stage) => ({
+              id: stage.clientAttachmentId,
+              name: stage.name,
+            })),
+        ].map(({ id, name }) => (
+          <li key={id}>
+            {name}{' '}
+            <Button
+              variant="ghost"
+              tone="link"
+              size="sm"
+              aria-label={`Remove ${name}`}
+              onClick={() => onRemove(id)}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+      </ul>
+    ),
+  },
 );
 const FileAttachmentInput = latePart(() =>
   import('./FileAttachmentInput').then((module) => ({
@@ -237,10 +269,18 @@ const CitationEditor = latePart(() =>
     default: module.CitationEditor,
   })),
 );
-const ComposerMentionChips = latePart(() =>
-  import('./ComposerMentionChips').then((module) => ({
-    default: module.ComposerMentionChips,
-  })),
+const ComposerMentionChips = latePart(
+  () =>
+    import('./ComposerMentionChips').then((module) => ({
+      default: module.ComposerMentionChips,
+    })),
+  {
+    pending: () => (
+      <button type="button" disabled aria-label="Loading attachments">
+        Attach
+      </button>
+    ),
+  },
 );
 
 function isPortableDraftShortcut(event: {
@@ -2372,133 +2412,105 @@ function ChatInputAreaContent({
   const modelPicker = !childReply &&
     modelPickerOpen &&
     onModelRuntimeOptionChange && (
-      <React.Suspense
-        fallback={
-          // Only the first open of a page load waits for the picker's code;
-          // it waits on a surface of its own, never bare over the page.
-          <ResponsiveDialogSurface
-            layer="popover"
-            ariaLabel={AGENT_MODEL_LABEL}
-            onClose={closeModel}
-            anchorRef={modelButtonRef}
-            // As the picker it stands in for: a phone keeps the draft focused.
-            composerTextareaRef={phoneCompact ? textareaRef : undefined}
-            preserveComposerFocus={
-              phoneCompact && initialModelFocus !== 'approvals'
-            }
-            initialFocusPolicy="desktop"
-            overlayClassName="composer-popover-overlay composer-popover-overlay--start"
-            panelClassName="composer-popover-panel chat-input__model-popover-panel"
-          >
-            <div className="session-model-picker__loading">
-              <SkeletonList count={3} withIcon={false} label="Loading models" />
-            </div>
-          </ResponsiveDialogSurface>
+      <AgentModelPicker
+        key={sessionId}
+        entries={entries}
+        agentSlug={currentAgentSlug}
+        defaultAgentSlug={defaultModelAgentSlug}
+        modelKey={selectedModel ? modelChoiceKey(selectedModel) : undefined}
+        executionAgentId={currentExecutionAgentId}
+        anchorRef={modelButtonRef}
+        returnFocusTarget={modelReturnDraft.current}
+        composerTextareaRef={phoneCompact ? textareaRef : undefined}
+        initialFocus={initialModelFocus}
+        loading={modelsLoading}
+        stale={modelsStale}
+        runtimeOptions={modelRuntimeOptions}
+        defaultForNewChats={newChatDefaultModel}
+        engineNote={{
+          engine: executionEngineLabel
+            ? `${agentEngineMove?.nextTurn ? 'Previous engine' : 'Current engine'}: ${executionEngineLabel}`
+            : undefined,
+          connection: agentRoute ? `Connection: ${agentRoute}` : undefined,
+          move: agentEngineMove
+            ? agentEngineMove.nextTurn
+              ? `Next turn on ${agentEngineMove.to}`
+              : `Agent default: ${agentEngineMove.to}`
+            : undefined,
+        }}
+        // As before the shared picker: outside the Chat workspace preview
+        // the reset is always offered, so an override the source does not
+        // flag (the same model on another provider) can still be undone.
+        reset={
+          modelResetOffered &&
+          (!chatWorkspace || (isOverride && !currentExecutionAgentId)) &&
+          onModelReset
+            ? {
+                label: `Use ${modelResetSourceLabel(defaultModelSource)}`,
+                onReset: onModelReset,
+                disabledReason: modelResetDisabledReason,
+              }
+            : undefined
         }
-      >
-        <AgentModelPicker
-          key={sessionId}
-          entries={entries}
-          agentSlug={currentAgentSlug}
-          defaultAgentSlug={defaultModelAgentSlug}
-          modelKey={selectedModel ? modelChoiceKey(selectedModel) : undefined}
-          executionAgentId={currentExecutionAgentId}
-          anchorRef={modelButtonRef}
-          returnFocusTarget={modelReturnDraft.current}
-          composerTextareaRef={phoneCompact ? textareaRef : undefined}
-          initialFocus={initialModelFocus}
-          loading={modelsLoading}
-          stale={modelsStale}
-          runtimeOptions={modelRuntimeOptions}
-          defaultForNewChats={newChatDefaultModel}
-          engineNote={{
-            engine: executionEngineLabel
-              ? `${agentEngineMove?.nextTurn ? 'Previous engine' : 'Current engine'}: ${executionEngineLabel}`
-              : undefined,
-            connection: agentRoute ? `Connection: ${agentRoute}` : undefined,
-            move: agentEngineMove
-              ? agentEngineMove.nextTurn
-                ? `Next turn on ${agentEngineMove.to}`
-                : `Agent default: ${agentEngineMove.to}`
-              : undefined,
-          }}
-          // As before the shared picker: outside the Chat workspace preview
-          // the reset is always offered, so an override the source does not
-          // flag (the same model on another provider) can still be undone.
-          reset={
-            modelResetOffered &&
-            (!chatWorkspace || (isOverride && !currentExecutionAgentId)) &&
-            onModelReset
-              ? {
-                  label: `Use ${modelResetSourceLabel(defaultModelSource)}`,
-                  onReset: onModelReset,
-                  disabledReason: modelResetDisabledReason,
+        autopilot={phoneCompact ? autopilot : undefined}
+        approvals={
+          executionMode === EXECUTION_MODE.EXTERNAL &&
+          acpApproval?.control === 'engine' ? (
+            <span>
+              {acpApproval.engineName?.trim() || 'This engine'} decides which of
+              its actions ask before they run.
+            </span>
+          ) : showApprovalMode && onApprovalModeChange ? (
+            <PickerApprovals
+              key={sessionId}
+              control={approval}
+              engineConnectionId={approvalEngineId}
+              isNewSession={approvalModeIsNewSession}
+              onChange={onApprovalModeChange}
+            />
+          ) : undefined
+        }
+        engineModes={
+          modeChoices.length > 0 && onAcpSessionModeChange ? (
+            <AcpSessionModeFields
+              key={sessionId}
+              modes={modeChoices}
+              currentModeId={acpRequestedModeId ?? acpCurrentModeId}
+              disabledReason={
+                acpModeDisabledReason ??
+                (turnInFlight
+                  ? 'Wait for the current turn to finish.'
+                  : undefined)
+              }
+              feedback={engineModeError}
+              pendingName={
+                pendingMode && pendingMode !== acpCurrentModeId
+                  ? modeChoices.find((mode) => mode.id === pendingMode)?.name
+                  : undefined
+              }
+              onSelect={async (mode) => {
+                if (pendingMode) return;
+                const request = { sessionId, mode };
+                setRequestedEngineMode(request);
+                setEngineModeError(undefined);
+                try {
+                  const feedback = await onAcpSessionModeChange(mode);
+                  if (feedback && modelSession.current === sessionId)
+                    setEngineModeError(feedback);
+                } finally {
+                  setRequestedEngineMode((current) =>
+                    current === request ? undefined : current,
+                  );
                 }
-              : undefined
-          }
-          autopilot={phoneCompact ? autopilot : undefined}
-          approvals={
-            executionMode === EXECUTION_MODE.EXTERNAL &&
-            acpApproval?.control === 'engine' ? (
-              <span>
-                {acpApproval.engineName?.trim() || 'This engine'} decides which
-                of its actions ask before they run.
-              </span>
-            ) : showApprovalMode && onApprovalModeChange ? (
-              <PickerApprovals
-                key={sessionId}
-                control={approval}
-                engineConnectionId={approvalEngineId}
-                isNewSession={approvalModeIsNewSession}
-                onChange={onApprovalModeChange}
-              />
-            ) : undefined
-          }
-          engineModes={
-            modeChoices.length > 0 && onAcpSessionModeChange ? (
-              <React.Suspense fallback={null}>
-                <AcpSessionModeFields
-                  key={sessionId}
-                  modes={modeChoices}
-                  currentModeId={acpRequestedModeId ?? acpCurrentModeId}
-                  disabledReason={
-                    acpModeDisabledReason ??
-                    (turnInFlight
-                      ? 'Wait for the current turn to finish.'
-                      : undefined)
-                  }
-                  feedback={engineModeError}
-                  pendingName={
-                    pendingMode && pendingMode !== acpCurrentModeId
-                      ? modeChoices.find((mode) => mode.id === pendingMode)
-                          ?.name
-                      : undefined
-                  }
-                  onSelect={async (mode) => {
-                    if (pendingMode) return;
-                    const request = { sessionId, mode };
-                    setRequestedEngineMode(request);
-                    setEngineModeError(undefined);
-                    try {
-                      const feedback = await onAcpSessionModeChange(mode);
-                      if (feedback && modelSession.current === sessionId)
-                        setEngineModeError(feedback);
-                    } finally {
-                      setRequestedEngineMode((current) =>
-                        current === request ? undefined : current,
-                      );
-                    }
-                  }}
-                />
-              </React.Suspense>
-            ) : undefined
-          }
-          confirmation={confirmation}
-          onClose={closeModel}
-          onSelect={(choice, options) => selectModel(choice, options.keepOpen)}
-          onRuntimeOptionChange={onModelRuntimeOptionChange}
-        />
-      </React.Suspense>
+              }}
+            />
+          ) : undefined
+        }
+        confirmation={confirmation}
+        onClose={closeModel}
+        onSelect={(choice, options) => selectModel(choice, options.keepOpen)}
+        onRuntimeOptionChange={onModelRuntimeOptionChange}
+      />
     );
 
   const sendModeButton = showSendMode ? (
@@ -2593,14 +2605,12 @@ function ChatInputAreaContent({
           <p className="chat-input__composer-notice">{composerNotice}</p>
         )}
         {pullRequestLinkOffer && pullRequestTarget && (
-          <React.Suspense fallback={null}>
-            <PullRequestLinkOffer
-              key={`${pullRequestLinkOffer.repository.owner}/${pullRequestLinkOffer.repository.name}#${pullRequestLinkOffer.ref}`}
-              target={pullRequestTarget}
-              reference={pullRequestLinkOffer}
-              onDone={() => setPullRequestLinkOffer(null)}
-            />
-          </React.Suspense>
+          <PullRequestLinkOffer
+            key={`${pullRequestLinkOffer.repository.owner}/${pullRequestLinkOffer.repository.name}#${pullRequestLinkOffer.ref}`}
+            target={pullRequestTarget}
+            reference={pullRequestLinkOffer}
+            onDone={() => setPullRequestLinkOffer(null)}
+          />
         )}
         <div className="chat-input__activity">
           {activity}
@@ -2636,22 +2646,18 @@ function ChatInputAreaContent({
         {phoneCompact && (
           <div className="chat-input__phone-leading">
             {(!childReply || modelSupportsAttachments) && (
-              <React.Suspense fallback={null}>
-                <FileAttachmentInput
-                  attachments={attachments}
-                  onFilesSelected={selectAttachmentFiles ?? (async () => {})}
-                  disabled={attachDisabled}
-                  disabledDescriptionId={pendingDescription}
-                  supportsImages={modelSupportsAttachments}
-                  supportsFiles={fileAttachmentsSupported}
-                  unavailableReason={attachUnavailable}
-                  onUnavailable={onAttachUnavailable}
-                  hideTrigger={phoneAttachInMenu}
-                  openPickerRef={
-                    phoneAttachInMenu ? attachPickerOpen : undefined
-                  }
-                />
-              </React.Suspense>
+              <FileAttachmentInput
+                attachments={attachments}
+                onFilesSelected={selectAttachmentFiles ?? (async () => {})}
+                disabled={attachDisabled}
+                disabledDescriptionId={pendingDescription}
+                supportsImages={modelSupportsAttachments}
+                supportsFiles={fileAttachmentsSupported}
+                unavailableReason={attachUnavailable}
+                onUnavailable={onAttachUnavailable}
+                hideTrigger={phoneAttachInMenu}
+                openPickerRef={phoneAttachInMenu ? attachPickerOpen : undefined}
+              />
             )}
             {!startPending && (
               <ComposerActionsMenu
@@ -2693,22 +2699,18 @@ function ChatInputAreaContent({
           {(attachments.length > 0 ||
             attachmentStages.length > 0 ||
             Boolean(refusedAttachments?.length)) && (
-            <React.Suspense
-              fallback={<SkeletonBlock label="Attachment controls" />}
-            >
-              <ComposerAttachmentStrip
-                attachments={attachments}
-                disabledDescriptionId={pendingDescription}
-                stages={attachmentStages}
-                refusals={refusedAttachments}
-                onDismissRefusal={onDismissRefusedAttachment}
-                onRemove={removeAttachment}
-                onRetry={onRetryAttachmentStage}
-                onCancel={onCancelAttachmentStage}
-                onReplaceFile={onReplaceAttachmentFile}
-                imagesRefused={!modelSupportsAttachments}
-              />
-            </React.Suspense>
+            <ComposerAttachmentStrip
+              attachments={attachments}
+              disabledDescriptionId={pendingDescription}
+              stages={attachmentStages}
+              refusals={refusedAttachments}
+              onDismissRefusal={onDismissRefusedAttachment}
+              onRemove={removeAttachment}
+              onRetry={onRetryAttachmentStage}
+              onCancel={onCancelAttachmentStage}
+              onReplaceFile={onReplaceAttachmentFile}
+              imagesRefused={!modelSupportsAttachments}
+            />
           )}
           {/* Attachment state sits right under the chips it is about, above
               the draft: in a short dock the draft is what shrinks, so the
@@ -2789,187 +2791,166 @@ function ChatInputAreaContent({
             </div>
           )}
           {!startPending && composerTokens.length > 0 && (
-            <React.Suspense
-              fallback={
-                <button type="button" disabled aria-label="Loading attachments">
-                  Attach
-                </button>
-              }
-            >
-              <ComposerMentionChips
-                value={input}
-                onChange={(next) => {
-                  onInputChange(next);
-                  updateFromInput?.(next, commandQueryAt(next));
-                }}
-                onFocusInput={() => textareaRef.current?.focus()}
-                tokens={composerTokens}
-                citations={draftCitations}
-                onOpenCitation={citationEditor?.onOpen}
-              />
-            </React.Suspense>
+            <ComposerMentionChips
+              value={input}
+              onChange={(next) => {
+                onInputChange(next);
+                updateFromInput?.(next, commandQueryAt(next));
+              }}
+              onFocusInput={() => textareaRef.current?.focus()}
+              tokens={composerTokens}
+              citations={draftCitations}
+              onOpenCitation={citationEditor?.onOpen}
+            />
           )}
           {!startPending &&
             citationEditor &&
             openCitation &&
             openCitationAnchor && (
-              <React.Suspense fallback={null}>
-                <CitationEditor
-                  key={openCitation.id}
-                  citation={openCitation}
-                  commentsEnabled={citationEditor.comments}
-                  onSave={citationEditor.onSave}
-                  onClose={citationEditor.onClose}
-                />
-              </React.Suspense>
+              <CitationEditor
+                key={openCitation.id}
+                citation={openCitation}
+                commentsEnabled={citationEditor.comments}
+                onSave={citationEditor.onSave}
+                onClose={citationEditor.onClose}
+              />
             )}
           {!startPending && mentionQuery && mentionAutocompleteAvailable && (
-            <React.Suspense fallback={null}>
-              <MentionAutocomplete
-                files={
-                  mentionLocation && mentionRequestScope
-                    ? {
-                        location: mentionLocation,
-                        requestScope: mentionRequestScope,
-                      }
-                    : null
-                }
-                chats={
-                  chatMentionsAvailable && mentionRequestScope
-                    ? {
-                        scope: mentionRequestScope,
-                        activeConversationId,
-                        blockReason: (conversationId) =>
-                          sessionReferenceBlockReason({
-                            value: input,
-                            conversationId,
-                            activeConversationId,
-                            authority: mentionAuthority,
-                            isCurrent: mentionRequestScope.isCurrent,
-                          }),
-                      }
-                    : null
-                }
-                onChatsUnavailable={() =>
-                  setChatMentionsRefusedFor(chatMentionScopeKey)
-                }
-                query={mentionQuery.query}
-                listboxId={mentionListboxId}
-                keyboardController={mentionKeyboardController}
-                onActiveDescendantChange={setMentionActiveDescendant}
-                anchorRef={textareaRef}
-                onSelectFile={(entry) => {
-                  if (!mentionLocation) return;
-                  const next = insertComposerMention(
-                    input,
-                    mentionQuery.start,
-                    mentionQuery.end,
-                    {
-                      label: entry.name,
-                      path: entry.path,
-                      workspace: mentionLocation.workingDir,
-                      authority: mentionAuthority ?? '',
-                      type: entry.type,
-                    },
-                  );
-                  commitMention(
-                    next,
-                    mentionQuery.start + entry.name.length + 2,
-                  );
-                }}
-                onSelectChat={(chat) => {
-                  if (
-                    !mentionAuthority ||
-                    sessionReferenceBlockReason({
-                      value: input,
-                      conversationId: chat.id,
+            <MentionAutocomplete
+              files={
+                mentionLocation && mentionRequestScope
+                  ? {
+                      location: mentionLocation,
+                      requestScope: mentionRequestScope,
+                    }
+                  : null
+              }
+              chats={
+                chatMentionsAvailable && mentionRequestScope
+                  ? {
+                      scope: mentionRequestScope,
                       activeConversationId,
-                      authority: mentionAuthority,
-                      isCurrent: mentionRequestScope?.isCurrent,
-                    })
-                  )
-                    return;
-                  const next = insertComposerSessionReference(
-                    input,
-                    mentionQuery.start,
-                    mentionQuery.end,
-                    {
-                      label: chat.title,
-                      conversationId: chat.id,
-                      projectSlug: chat.projectSlug,
-                      authority: mentionAuthority,
-                    },
-                  );
-                  const inserted = parseComposerTokens(next).find(
-                    (token) =>
-                      'conversationId' in token &&
-                      token.conversationId === chat.id,
-                  );
-                  commitMention(
-                    next,
-                    mentionQuery.start + (inserted?.label.length ?? 0) + 2,
-                  );
-                }}
-              />
-            </React.Suspense>
+                      blockReason: (conversationId) =>
+                        sessionReferenceBlockReason({
+                          value: input,
+                          conversationId,
+                          activeConversationId,
+                          authority: mentionAuthority,
+                          isCurrent: mentionRequestScope.isCurrent,
+                        }),
+                    }
+                  : null
+              }
+              onChatsUnavailable={() =>
+                setChatMentionsRefusedFor(chatMentionScopeKey)
+              }
+              query={mentionQuery.query}
+              listboxId={mentionListboxId}
+              keyboardController={mentionKeyboardController}
+              onActiveDescendantChange={setMentionActiveDescendant}
+              anchorRef={textareaRef}
+              onSelectFile={(entry) => {
+                if (!mentionLocation) return;
+                const next = insertComposerMention(
+                  input,
+                  mentionQuery.start,
+                  mentionQuery.end,
+                  {
+                    label: entry.name,
+                    path: entry.path,
+                    workspace: mentionLocation.workingDir,
+                    authority: mentionAuthority ?? '',
+                    type: entry.type,
+                  },
+                );
+                commitMention(next, mentionQuery.start + entry.name.length + 2);
+              }}
+              onSelectChat={(chat) => {
+                if (
+                  !mentionAuthority ||
+                  sessionReferenceBlockReason({
+                    value: input,
+                    conversationId: chat.id,
+                    activeConversationId,
+                    authority: mentionAuthority,
+                    isCurrent: mentionRequestScope?.isCurrent,
+                  })
+                )
+                  return;
+                const next = insertComposerSessionReference(
+                  input,
+                  mentionQuery.start,
+                  mentionQuery.end,
+                  {
+                    label: chat.title,
+                    conversationId: chat.id,
+                    projectSlug: chat.projectSlug,
+                    authority: mentionAuthority,
+                  },
+                );
+                const inserted = parseComposerTokens(next).find(
+                  (token) =>
+                    'conversationId' in token &&
+                    token.conversationId === chat.id,
+                );
+                commitMention(
+                  next,
+                  mentionQuery.start + (inserted?.label.length ?? 0) + 2,
+                );
+              }}
+            />
           )}
           {pullRequestMenuOpen && pullRequestQuery && pullRequestTarget && (
-            <React.Suspense fallback={null}>
-              <PullRequestReferenceMenu
-                target={pullRequestTarget}
-                query={pullRequestQuery.query}
-                listboxId={menuListboxId}
-                keyboardController={menuKeyboardController}
-                onActiveDescendantChange={setMenuActiveDescendant}
-                anchorRef={textareaRef}
-                onSelect={selectPullRequest}
-              />
-            </React.Suspense>
+            <PullRequestReferenceMenu
+              target={pullRequestTarget}
+              query={pullRequestQuery.query}
+              listboxId={menuListboxId}
+              keyboardController={menuKeyboardController}
+              onActiveDescendantChange={setMenuActiveDescendant}
+              anchorRef={textareaRef}
+              onSelect={selectPullRequest}
+            />
           )}
           {modelArgumentMenuOpen && modelQuery !== null && (
-            <React.Suspense fallback={null}>
-              <ModelSelectorAutocomplete
-                query={modelQuery}
-                listboxId={menuListboxId}
-                keyboardController={menuKeyboardController}
-                onActiveDescendantChange={setMenuActiveDescendant}
-                models={entries.flatMap((entry) =>
-                  entry.models.map((route) => ({
-                    ...route,
-                    agentSlug: entry.slug,
-                    originalId: route.originalId || route.id,
-                  })),
-                )}
-                currentModel={currentModel}
-                agentDefaultModel={agentDefaultModel}
-                anchorRef={textareaRef}
-                onSelect={(route) => {
-                  const owner = route.agentSlug ?? currentAgentSlug;
-                  if (
-                    owner !== currentAgentSlug ||
-                    route.executionAgentId !== currentExecutionAgentId
-                  ) {
-                    onInputChange?.('');
-                  }
-                  selectModel({ agentSlug: owner, model: route }, false);
-                }}
-                onClose={onModelClose}
-              />
-            </React.Suspense>
+            <ModelSelectorAutocomplete
+              query={modelQuery}
+              listboxId={menuListboxId}
+              keyboardController={menuKeyboardController}
+              onActiveDescendantChange={setMenuActiveDescendant}
+              models={entries.flatMap((entry) =>
+                entry.models.map((route) => ({
+                  ...route,
+                  agentSlug: entry.slug,
+                  originalId: route.originalId || route.id,
+                })),
+              )}
+              currentModel={currentModel}
+              agentDefaultModel={agentDefaultModel}
+              anchorRef={textareaRef}
+              onSelect={(route) => {
+                const owner = route.agentSlug ?? currentAgentSlug;
+                if (
+                  owner !== currentAgentSlug ||
+                  route.executionAgentId !== currentExecutionAgentId
+                ) {
+                  onInputChange?.('');
+                }
+                selectModel({ agentSlug: owner, model: route }, false);
+              }}
+              onClose={onModelClose}
+            />
           )}
           {commandMenuOpen && commandQuery !== null && (
-            <React.Suspense fallback={null}>
-              <SlashCommandSelector
-                query={commandQuery}
-                commands={slashCommands}
-                anchorRef={textareaRef}
-                listboxId={menuListboxId}
-                keyboardController={menuKeyboardController}
-                onActiveDescendantChange={setMenuActiveDescendant}
-                onSelect={selectCommand}
-                onClose={onCommandClose}
-              />
-            </React.Suspense>
+            <SlashCommandSelector
+              query={commandQuery}
+              commands={slashCommands}
+              anchorRef={textareaRef}
+              listboxId={menuListboxId}
+              keyboardController={menuKeyboardController}
+              onActiveDescendantChange={setMenuActiveDescendant}
+              onSelect={selectCommand}
+              onClose={onCommandClose}
+            />
           )}
           {queueEditTargetRef && (
             <div
@@ -3376,22 +3357,20 @@ function ChatInputAreaContent({
         </ComposerMessageField>
         <div className="chat-controls-row">
           {!phoneCompact && (!childReply || modelSupportsAttachments) && (
-            <React.Suspense fallback={null}>
-              <FileAttachmentInput
-                attachments={attachments}
-                onFilesSelected={selectAttachmentFiles ?? (async () => {})}
-                // A running turn does not disable the paperclip: files join the
-                // draft for the next message (`busyAttachmentReason` says why
-                // they cannot steer or queue). Only a composer that cannot
-                // take input at all, or a model that takes nothing, refuses.
-                disabled={attachDisabled}
-                disabledDescriptionId={pendingDescription}
-                supportsImages={modelSupportsAttachments}
-                supportsFiles={fileAttachmentsSupported}
-                unavailableReason={attachUnavailable}
-                onUnavailable={onAttachUnavailable}
-              />
-            </React.Suspense>
+            <FileAttachmentInput
+              attachments={attachments}
+              onFilesSelected={selectAttachmentFiles ?? (async () => {})}
+              // A running turn does not disable the paperclip: files join the
+              // draft for the next message (`busyAttachmentReason` says why
+              // they cannot steer or queue). Only a composer that cannot
+              // take input at all, or a model that takes nothing, refuses.
+              disabled={attachDisabled}
+              disabledDescriptionId={pendingDescription}
+              supportsImages={modelSupportsAttachments}
+              supportsFiles={fileAttachmentsSupported}
+              unavailableReason={attachUnavailable}
+              onUnavailable={onAttachUnavailable}
+            />
           )}
           {/* A phone row has one voice control: Talk folds behind the mic. */}
           <ComposerVoice
@@ -3446,24 +3425,22 @@ function ChatInputAreaContent({
               )
             ))}
           {!startPending && (
-            <React.Suspense fallback={null}>
-              <PortableDraftsMenu
-                textOnly={!!childReply}
-                hideTrigger={isMobile || coarsePointer}
-                input={input}
-                quotes={quoteContext}
-                attachments={attachments}
-                open={portableDraftsOpen}
-                onOpenChange={setPortableDraftsOpen}
-                onRestore={(draft) => {
-                  onRestorePortableDraft?.(
-                    draft.text,
-                    draft.attachments,
-                    draft.quotes,
-                  );
-                }}
-              />
-            </React.Suspense>
+            <PortableDraftsMenu
+              textOnly={!!childReply}
+              hideTrigger={isMobile || coarsePointer}
+              input={input}
+              quotes={quoteContext}
+              attachments={attachments}
+              open={portableDraftsOpen}
+              onOpenChange={setPortableDraftsOpen}
+              onRestore={(draft) => {
+                onRestorePortableDraft?.(
+                  draft.text,
+                  draft.attachments,
+                  draft.quotes,
+                );
+              }}
+            />
           )}
           {!startPending && (isMobile || coarsePointer) && !phoneCompact && (
             <ActionOverflowMenu

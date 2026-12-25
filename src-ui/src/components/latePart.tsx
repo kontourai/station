@@ -1,17 +1,5 @@
-import {
-  type ComponentProps,
-  type ComponentType,
-  createElement,
-  type ReactNode,
-  useMemo,
-  useState,
-} from 'react';
-import {
-  forgetLazy,
-  type LazyBoundaryLoad,
-  LazyImportErrorBoundary,
-  lazyFor,
-} from './LazyBoundary';
+import type { ComponentProps, ComponentType, ReactNode } from 'react';
+import { LazyBoundary, type LazyBoundaryProps } from './LazyBoundary';
 import { AttachedNotice } from './state';
 
 /**
@@ -27,36 +15,38 @@ import { AttachedNotice } from './state';
  *   answer;
  * - a plain form of it (a file's name) for the person's own content.
  *
- * Keep a `Suspense` around it for the wait, as for `React.lazy`.
+ * `pending` is what shows until then. The wait belongs here and not to a
+ * `Suspense` around the part: React drops the state of what waits below one,
+ * so a failed part would start over instead of being missing.
  */
 export function latePart<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
-  missing: (props: ComponentProps<T>) => ReactNode = () => null,
+  {
+    pending = nothing,
+    missing = nothing,
+  }: {
+    pending?: (props: ComponentProps<T>) => ReactNode;
+    missing?: (props: ComponentProps<T>) => ReactNode;
+  } = {},
 ): ComponentType<ComponentProps<T>> {
-  const ask = load as LazyBoundaryLoad;
-  return function LatePart(props: ComponentProps<T>) {
-    const [attempt, setAttempt] = useState(0);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: each attempt looks up the component again, after a failed one was forgotten.
-    const component = useMemo(() => lazyFor(ask), [attempt]);
-    return (
-      <LazyImportErrorBoundary
-        key={attempt}
-        load={ask}
-        retry={() => setAttempt((current) => current + 1)}
-        onError={() => forgetLazy(ask, component)}
-        renderError={() => missing(props)}
-      >
-        {createElement(component, props)}
-      </LazyImportErrorBoundary>
-    );
-  };
+  return (props: ComponentProps<T>) => (
+    <LazyBoundary
+      load={load as LazyBoundaryProps<ComponentProps<T>>['load']}
+      componentProps={props}
+      shareAcrossMounts
+      pending={pending(props)}
+      unavailable={() => missing(props)}
+    />
+  );
 }
+
+const nothing = () => null;
 
 /** What a press gets while the code it needs is missing. */
 export const PRESSED_PART_MISSING = "Couldn't load this. Trying again.";
 
 /**
- * The wait for a part somebody opened, for the `Suspense` around it. A part
+ * The wait for a part somebody opened. A part
  * that is nearly here draws nothing (LazyBoundary.css holds it back a moment);
  * one that is slow says so, because its first tries can take seconds.
  */
