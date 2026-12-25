@@ -14,8 +14,8 @@
 
 *Last updated: 2026-08-27 (rewritten to reflect the MCP Apps host, workspace
 panes, and the engine-unified orchestration layer; the original 2026-04 draft
-proposed a bespoke UI-block system that Belief 7 of the constitution —
-standards over opinions — has since resolved in favor of MCP Apps)*
+proposed a bespoke UI-block system that rule 8 of the constitution —
+open standards — has since resolved in favor of MCP Apps)*
 
 ---
 
@@ -38,7 +38,8 @@ agent did to the workspace is as inspectable as what it said.
 ### Standards carry the rendering surface
 
 Where the original vision drafted a bespoke `UIBlock` component system, the
-constitution's Belief 7 (adopt standards where they exist) decided otherwise:
+constitution's rule 8 (use a fitting open standard where one exists) decided
+otherwise:
 **MCP Apps is the rendering surface.** Station ships a native MCP Apps host —
 on by default (`mcpUiHost`), targeting MCP core `2026-07-28` and the MCP Apps
 extension `2026-01-26` — rendering declared interactive UI from installed MCP

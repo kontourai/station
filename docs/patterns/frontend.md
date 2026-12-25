@@ -274,8 +274,12 @@ with its feature. A new rule should have real consumers and one style owner.
   recipe honors the shell's 44px mobile target floor.
 - Use `Field` for form labels and hints. The kit's `Select` still opens a
   native picker. For new shell controls use a shared choice menu or a visual
-  segmented control. Use a searchable picker for long lists. Check focus
+  segmented control. Use `SearchableChoice` for long lists. Check focus
   return, keyboard navigation and the selected value after reopening.
+- Use `TimeField` for a time and `DateField` for a date, or a date and time.
+  With a mouse `TimeField` takes a typed time and offers half hours; with touch
+  it opens the system's own picker. `raw-picker` in
+  `npm run lint:component-style` fails a time or date input anywhere else.
 
 These patterns remove duplicated presentation without making status or
 authority decisions globally. For example, a header can show a verified

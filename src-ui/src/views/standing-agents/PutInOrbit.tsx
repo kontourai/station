@@ -11,6 +11,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { ErrorState } from '../../components/state';
+import { TimeField } from '../../components/TimeField';
 import type { OrbitChatHandoff } from '../../lib/put-in-orbit';
 import type { AgentSummary } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -336,13 +337,11 @@ export function PutInOrbit({
                   </Select>
                 </Field>
                 <Field label="Time on this device" htmlFor={`${id}-time`}>
-                  <input
+                  <TimeField
                     id={`${id}-time`}
-                    type="time"
-                    required
                     disabled={pending || Boolean(saved.scheduled)}
                     value={time}
-                    onChange={(event) => setTime(event.target.value)}
+                    onChange={setTime}
                   />
                 </Field>
               </div>

@@ -18,7 +18,6 @@ import {
   rmSync,
   statfsSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import {
@@ -37,6 +36,7 @@ import {
   acquireStationHomeMaintenanceLease,
   type StationHomeLifecycleHooks,
 } from './station-home-lifecycle.js';
+import { copyHomeFile, stationHomeProgress } from './station-home-progress.js';
 import {
   type DetachedRecoveryRecord,
   prepareDetachedRecoveryCandidate,
@@ -55,6 +55,7 @@ import {
   isLiveStationHomeRoot,
   STATION_HOME_SQLITE_STORES,
 } from './station-home-store-registry.js';
+import { describeBytesToFree } from './station-home-update-copy.js';
 import { isWithin } from './workspace-package-io.js';
 
 export const STATION_HOME_BACKUP_SCHEMA = 'station.home-backup/v2' as const;
@@ -536,6 +537,7 @@ function hashFile(path: string): string {
       const count = readSync(descriptor, buffer, 0, buffer.length, null);
       if (count === 0) break;
       hash.update(buffer.subarray(0, count));
+      stationHomeProgress();
     }
     const digest = hash.digest('hex');
     const after = lstatSync(path);
@@ -558,6 +560,7 @@ function syncDirectoryTree(
   skip?: (segments: readonly string[]) => boolean,
   parentSegments: readonly string[] = [],
 ): void {
+  stationHomeProgress();
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     if (entry.isSymbolicLink()) fail('archive staging contains a symlink');
@@ -1069,12 +1072,13 @@ export function createStationHomeBackup(
  * occupies whole blocks, so its size is rounded up to the block size: a home
  * of many small files needs far more than the sum of their bytes.
  */
-function assertFreeSpace(
+function missingSpace(
   directory: string,
   sizes: readonly number[],
+  margin: number,
   statfs: (directory: string) => { bavail: number; bsize: number } = (path) =>
     statfsSync(path),
-): void {
+): { needed: number; available: number } | null {
   let available: number;
   let block: number;
   try {
@@ -1083,16 +1087,27 @@ function assertFreeSpace(
     block = stats.bsize > 0 ? stats.bsize : 1;
   } catch {
     // No statfs here: the copy's own ENOSPC is the check.
-    return;
+    return null;
   }
   const bytes = sizes.reduce(
     (total, size) => total + Math.ceil(size / block) * block,
     0,
   );
-  const needed = bytes + UPDATE_BACKUP_FREE_SPACE_MARGIN_BYTES;
-  if (available < needed)
+  const needed = bytes + margin;
+  return available < needed ? { needed, available } : null;
+}
+
+function assertFreeSpace(
+  directory: string,
+  sizes: readonly number[],
+  statfs?: (directory: string) => { bavail: number; bsize: number },
+  purpose = 'the update backup',
+  margin = UPDATE_BACKUP_FREE_SPACE_MARGIN_BYTES,
+): void {
+  const short = missingSpace(directory, sizes, margin, statfs);
+  if (short)
     fail(
-      `not enough free space for the update backup: it needs ${needed} bytes and ${available} are free`,
+      `not enough free space for ${purpose}: free at least ${describeBytesToFree(short.needed - short.available)} on the disk of ${directory}`,
     );
 }
 
@@ -1154,10 +1169,7 @@ function createBackup(
       const source = pathFor(homeDir, file.path);
       const target = pathFor(contentRoot, file.path);
       mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-      (
-        options.copyFile ??
-        ((from, to) => copyFileSync(from, to, constants.COPYFILE_EXCL))
-      )(source, target);
+      (options.copyFile ?? copyHomeFile)(source, target);
       if (process.platform !== 'win32') chmodSync(target, file.mode);
       const copied = lstatSync(target);
       if (
@@ -1439,17 +1451,6 @@ export function createStationHomeUpdateBackup(
   };
 }
 
-export interface StationHomeUpdateRestoreOptions
-  extends Pick<
-    StationHomeRestoreOptions,
-    'maxFiles' | 'maxBytes' | 'maxFileBytes' | 'lifecycleHooks'
-  > {
-  homeDir: string;
-  backupDir: string;
-  /** Private fault seam: runs after the state entries are removed. */
-  afterRemove?: () => void;
-}
-
 /** Whether an update leaves this home path to its owner (live or external). */
 function outsideUpdate(
   segments: readonly string[],
@@ -1458,33 +1459,6 @@ function outsideUpdate(
   return (
     isTransient(segments) || isExternalStationHomePath(segments, isDirectory)
   );
-}
-
-/**
- * Removes copied `state` entries, preserving the newly published recovery
- * fence at the root and descending only into a
- * real directory that holds an `external` path (so `browser/` loses its
- * Station files but keeps `browser/profiles`). rmSync never follows a link.
- */
-function removeUpdateState(directory: string, parentSegments: string[]): void {
-  for (const name of readdirSync(directory)) {
-    const segments = [...parentSegments, name];
-    if (
-      parentSegments.length === 0 &&
-      (isLiveStationHomeRoot(name) || name === STATION_HOME_RECOVERY_RECORD)
-    )
-      continue;
-    const path = join(directory, name);
-    const stats = lstatSync(path);
-    if (isExternalStationHomePath(segments, stats.isDirectory())) continue;
-    if (containsExternalStationHomePath(segments)) {
-      if (stats.isDirectory() && !stats.isSymbolicLink()) {
-        removeUpdateState(path, segments);
-        continue;
-      }
-    }
-    rmSync(path, { recursive: true, force: true });
-  }
 }
 
 function updateRestorePathKey(segments: readonly string[]): string {
@@ -1538,170 +1512,106 @@ function symlinkType(link: StationHomeBackupSymlink) {
   return isAbsolute(link.target) ? ('junction' as const) : ('dir' as const);
 }
 
-/**
- * Puts a home back to an update backup IN PLACE (#2675 slice D): every
- * `state` entry is removed, then every file the backup holds is copied back
- * and verified against its hash, and every symbolic link it recorded is
- * created again with its recorded text. `live` entries (the service
- * manifests, the process registry, logs) and `external` ones (users'
- * repositories, the browser's bytes) are never touched, which is why this is
- * not `restoreStationHomeBackup`: that one swaps the whole home directory for
- * the backup and would drop them.
- *
- * Links are created last, after every file and directory: no copy can ever
- * write through one, whatever its target. Their targets are restored as
- * recorded, not checked for containment: they are the home's own links from
- * before the trial (a plugin draft's `node_modules` links into the version
- * that built it, outside the home, by design), and nothing here follows them.
- *
- * Copied state is idempotent, so an interrupted rollback can be retried. Each
- * attempt deliberately advances recovery activation before replacing state;
- * authority from the snapshot must never become current again. The backup is
- * only read, and each run removes what the previous run or trial left behind.
- */
-export function restoreStationHomeUpdateBackup(
-  options: StationHomeUpdateRestoreOptions,
-): { manifest: StationHomeBackupManifest } {
-  const limits = canonicalLimits(options, 'update');
-  const homeDir = canonicalStationHome(options.homeDir);
-  const backupDir = realpathSync(resolve(options.backupDir));
-  assertExternalPath(homeDir, backupDir);
-  const manifest = validateBackupDirectory(backupDir, limits, 'update');
-  // A backup written under another registry may hold an entry that is live
-  // or external now; those are this home's, so they are left as they are.
-  for (const entry of [...manifest.files, ...(manifest.symlinks ?? [])])
-    assertRecoveryMetadataPath(entry.path);
-  if (manifest.symlinks?.some((link) => recoveryPath(link.path)))
-    fail('backup recovery metadata must be a regular file');
-  const restorable = manifest.files.filter(
-    (file) => !outsideUpdate(file.path) && !recoveryPath(file.path),
-  );
-  const links = (manifest.symlinks ?? []).filter(
-    (link) => !outsideUpdate(link.path),
-  );
-  const directories = manifest.directories?.filter(
-    (path) => !outsideUpdate(path, true),
-  );
-  let release: () => void;
-  try {
-    release = acquireStationHomeMaintenanceLease(
-      homeDir,
-      options.lifecycleHooks,
-    ).release;
-  } catch (error) {
-    fail(
-      'Station home must be inactive before restore; stop every instance and retry',
-      error,
-    );
-  }
-  try {
-    const homeStats = lstatSync(homeDir);
-    if (!homeStats.isDirectory() || homeStats.isSymbolicLink())
-      fail('Station home must be a regular directory');
-    // Resolve and reconcile the whole plan before removing any Station state.
-    const contentRoot = join(backupDir, 'home');
-    const files = restorable.map((file) => ({
-      file,
-      source: pathFor(contentRoot, file.path),
-      target: pathFor(homeDir, file.path),
-    }));
-    const symlinks = links.map((link) => ({
-      link,
-      path: pathFor(homeDir, link.path),
-    }));
-    const directoryPaths = (directories ?? []).map((path) =>
-      pathFor(homeDir, path),
-    );
-    const targets = new Set<string>();
-    const directoryTargets = new Set(
-      (directories ?? []).map(updateRestorePathKey),
-    );
-    const targetAncestors = new Map<string, Set<string>>();
-    for (const entry of [
-      ...restorable,
-      ...links,
-      ...(directories ?? []).map((path) => ({ path })),
-    ]) {
-      targets.add(updateRestorePathKey(entry.path));
-      // Segment slices keep aliases bounded: checkout-1 never owns checkout-10.
-      const ancestorCount = directoryTargets.has(
-        updateRestorePathKey(entry.path),
-      )
-        ? entry.path.length
-        : entry.path.length - 1;
-      for (let length = 1; length <= ancestorCount; length += 1) {
-        const ancestor = entry.path.slice(0, length);
-        const key = updateRestorePathKey(ancestor);
-        const spellings = targetAncestors.get(key) ?? new Set<string>();
-        spellings.add(JSON.stringify(ancestor));
-        targetAncestors.set(key, spellings);
-      }
-    }
-    assertUpdateRestoreTargets(
-      homeDir,
-      targets,
-      targetAncestors,
-      directoryTargets,
-    );
-    const recovery = recoveryRecord(manifest);
-    publishRecoveryRecord(homeDir, recovery);
-    removeUpdateState(homeDir, []);
-    fsyncDirectorySync(homeDir);
-    options.afterRemove?.();
-    restoreDirectories(directoryPaths);
-    for (const { file, source, target } of files) {
-      mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-      copyFileSync(source, target, constants.COPYFILE_EXCL);
-      if (process.platform !== 'win32') chmodSync(target, file.mode);
-      syncFile(target);
-    }
-    for (const { link, path } of symlinks) {
-      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-      symlinkSync(link.target, path, symlinkType(link));
-    }
-    const expectedDirectories = new Set(
-      directories?.map((path) => JSON.stringify(path)),
-    );
-    const restored = collectEntries(homeDir, limits, {
-      kind: 'update',
-      expectedRecoveryRecord: recovery,
-      includeDirectories: directories !== undefined,
-      ...(directories === undefined ? {} : { expectedDirectories }),
-    });
-    // Trial-created ancestors of external work survive with that work.
-    assertDirectories(
-      directories,
-      restored.directories.filter(
-        (path) =>
-          expectedDirectories.has(JSON.stringify(path)) ||
-          !containsExternalStationHomePath(path),
-      ),
-    );
-    const restoredFiles = restored.files.filter(
-      (file) => !recoveryPath(file.path),
-    );
-    if (
-      restoredFiles.length !== restorable.length ||
-      restoredFiles.some((file, index) => {
-        const expected = restorable[index];
-        return (
-          !expected ||
-          JSON.stringify(file.path) !== JSON.stringify(expected.path) ||
-          file.sha256 !== expected.sha256
-        );
-      }) ||
-      JSON.stringify(
-        restored.symlinks.map((link) => [link.path, link.target]),
-      ) !== JSON.stringify(links.map((link) => [link.path, link.target]))
-    )
-      fail('restored home does not match the validated backup');
-    // Only what this restore wrote: never the user's repositories.
-    syncDirectoryTree(homeDir, (segments) => outsideUpdate(segments, true));
-    return { manifest };
-  } catch (error) {
-    if (error instanceof StationHomeArchiveError) throw error;
-    fail('update backup could not be restored', error);
-  } finally {
-    release();
-  }
+/** The paths a restore of an update backup writes, relative to the home. */
+export interface StationHomeRestoreTargets {
+  files: readonly StationHomeBackupFile[];
+  links: readonly StationHomeBackupSymlink[];
+  directories: readonly string[][] | undefined;
 }
+
+/** Resolve and reconcile the whole plan before any Station state moves. */
+function assertRestoreTargets(
+  homeDir: string,
+  { files, links, directories }: StationHomeRestoreTargets,
+): void {
+  const targets = new Set<string>();
+  const directoryTargets = new Set(
+    (directories ?? []).map(updateRestorePathKey),
+  );
+  const targetAncestors = new Map<string, Set<string>>();
+  for (const { path } of [
+    ...files,
+    ...links,
+    ...(directories ?? []).map((directory) => ({ path: directory })),
+  ]) {
+    pathFor(homeDir, path);
+    targets.add(updateRestorePathKey(path));
+    // Segment slices keep aliases bounded: checkout-1 never owns checkout-10.
+    const ancestorCount = directoryTargets.has(updateRestorePathKey(path))
+      ? path.length
+      : path.length - 1;
+    for (let length = 1; length <= ancestorCount; length += 1) {
+      const ancestor = path.slice(0, length);
+      const key = updateRestorePathKey(ancestor);
+      const spellings = targetAncestors.get(key) ?? new Set<string>();
+      spellings.add(JSON.stringify(ancestor));
+      targetAncestors.set(key, spellings);
+    }
+  }
+  assertUpdateRestoreTargets(
+    homeDir,
+    targets,
+    targetAncestors,
+    directoryTargets,
+  );
+}
+
+/** The home's state is the backup, by hash, and it is on disk. */
+function assertRestored(
+  homeDir: string,
+  { files, links, directories }: StationHomeRestoreTargets,
+  recovery: StationHomeRecoveryRecord,
+  limits: ReturnType<typeof canonicalLimits>,
+): void {
+  const expectedDirectories = new Set(
+    directories?.map((path) => JSON.stringify(path)),
+  );
+  const restored = collectEntries(homeDir, limits, {
+    kind: 'update',
+    expectedRecoveryRecord: recovery,
+    includeDirectories: directories !== undefined,
+    ...(directories === undefined ? {} : { expectedDirectories }),
+  });
+  // Trial-created ancestors of external work survive with that work.
+  assertDirectories(
+    directories,
+    restored.directories.filter(
+      (path) =>
+        expectedDirectories.has(JSON.stringify(path)) ||
+        !containsExternalStationHomePath(path),
+    ),
+  );
+  const listed = (entries: readonly StationHomeBackupFile[]) =>
+    JSON.stringify(entries.map(({ path, sha256 }) => [path, sha256]));
+  const linked = (entries: readonly StationHomeBackupSymlink[]) =>
+    JSON.stringify(entries.map(({ path, target }) => [path, target]));
+  if (
+    listed(restored.files.filter((file) => !recoveryPath(file.path))) !==
+      listed(files) ||
+    linked(restored.symlinks) !== linked(links)
+  )
+    fail('restored home does not match the validated backup');
+  // Only what this restore wrote: never the user's repositories.
+  syncDirectoryTree(homeDir, (segments) => outsideUpdate(segments, true));
+}
+
+/** For station-home-update-restore.ts, the other half of an update backup. */
+export const archiveInternals = {
+  assertExternalPath,
+  assertFreeSpace,
+  assertRecoveryMetadataPath,
+  assertRestored,
+  assertRestoreTargets,
+  canonicalLimits,
+  missingSpace,
+  outsideUpdate,
+  pathFor,
+  publishRecoveryRecord,
+  recoveryPath,
+  recoveryRecord,
+  restoreDirectories,
+  strictManifest,
+  symlinkType,
+  syncDirectoryTree,
+  validateBackupDirectory,
+} as const;

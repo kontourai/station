@@ -1,3 +1,4 @@
+import { DateField } from '../components/DateField';
 import { ErrorState } from '../components/state';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
 import {
@@ -27,8 +28,7 @@ export function PreviewFilters({
         <div className="notifications-page__date-filter">
           <label className="notifications-page__date-field">
             <span>From</span>
-            <input
-              type="date"
+            <DateField
               className="notifications-page__date-input"
               value={filters.from}
               max={filters.to || undefined}
@@ -40,8 +40,7 @@ export function PreviewFilters({
           </label>
           <label className="notifications-page__date-field">
             <span>To</span>
-            <input
-              type="date"
+            <DateField
               className="notifications-page__date-input"
               value={filters.to}
               min={filters.from || undefined}

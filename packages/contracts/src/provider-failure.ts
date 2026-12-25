@@ -254,6 +254,8 @@ export const PROVIDER_FAILURE_KINDS = {
   'acp-transport-closed': 'unavailable',
   sandbox_unavailable: 'permission_denied',
   provider_model_unavailable: 'model_unavailable',
+  // A scheduled run needed a tool nobody was there to allow.
+  tool_not_allowed: 'permission_denied',
   [CODEX_DECISION_UNACKNOWLEDGED_CODE]: 'warning',
   [CODEX_DECISION_REPLY_REFUSED_CODE]: 'warning',
   [TRANSCRIPT_LINE_SKIPPED_CODE]: 'warning',

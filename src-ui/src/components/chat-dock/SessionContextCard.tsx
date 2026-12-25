@@ -16,6 +16,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { agentPagePath } from '../../app-shell/agent-routes';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -266,8 +267,7 @@ function StationToolsRow({
   const engineName =
     engine ?? (provider ? engineDisplayLabel(provider) : null) ?? 'This engine';
   const onOpenAgent = agent
-    ? () =>
-        stationTools.onOpen(`/agents/${encodeURIComponent(agent)}?tab=tools`)
+    ? () => stationTools.onOpen(agentPagePath(agent, 'tools'))
     : undefined;
   const count = fact.tools.length;
   return (
