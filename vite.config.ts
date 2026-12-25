@@ -492,8 +492,8 @@ export default defineConfig(({ command, mode }) => {
         ]),
     },
     build: {
-      // Files are preloaded by `scripts/vite-station-parts.mjs`; nothing in a
-      // build uses `modulepreload`, so its polyfill has nothing to do.
+      // `scripts/vite-station-parts.mjs` preloads files and loads each one by
+      // other means if that fails, so Vite's polyfill has nothing to add.
       modulePreload: { polyfill: false },
       manifest: true,
       sourcemap: process.env.STATION_JOURNEY_PROFILE_DIR ? 'hidden' : false,
