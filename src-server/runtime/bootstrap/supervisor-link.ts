@@ -28,6 +28,7 @@ import type {
 } from 'node:http';
 import { Server as NetServer, Socket } from 'node:net';
 import {
+  type BootProgressMessage,
   type CoreHandoffOutcomeMessage,
   type CoreToSupervisorMessage,
   GENERATION_CAPABILITIES,
@@ -556,6 +557,11 @@ export class SupervisorLink implements ListenerLink {
     this.drainListeners.add(listener);
     if (this.drainRequest) listener(this.drainRequest);
     return () => this.drainListeners.delete(listener);
+  }
+
+  /** See `BootProgressMessage`: a new step, or a higher count in it. */
+  reportBootProgress(progress: Omit<BootProgressMessage, 'type'>): void {
+    this.send({ type: 'boot.progress', ...progress });
   }
 
   reportDrainProgress(voiceSessions: number): void {
@@ -1189,6 +1195,20 @@ export function requestSupervisorHandoff(
     return Promise.resolve({ status: 'unsupervised' });
   }
   return link.requestHandoff(options);
+}
+
+/**
+ * Tells the supervisor that this start moved, so it isn't ended as one that
+ * stands still. A step that can take long and can't count gives its own
+ * limit. A no-op when unsupervised or already ready.
+ */
+export function bootProgress(
+  step: string,
+  progress: Omit<BootProgressMessage, 'type' | 'step'> = {},
+): void {
+  const link = installedLink;
+  if (link instanceof SupervisorLink)
+    link.reportBootProgress({ step, ...progress });
 }
 
 /**

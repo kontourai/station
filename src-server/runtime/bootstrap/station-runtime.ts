@@ -693,6 +693,7 @@ import {
   stationKnowledgeRuntimeIdentity,
 } from './station-control-runtime-env.js';
 import { startStoreIntegrityVerification } from './store-integrity-verification.js';
+import { bootProgress } from './supervisor-link.js';
 
 interface PersistedAgentActivationTransaction {
   preparationState: RuntimeAgentPreparationState;
@@ -2311,6 +2312,8 @@ export class StationRuntime {
         () => stationKnowledgeRuntimeIdentity(this.port),
       );
       this.orchestrationDatabasePath = orchestrationDatabasePath;
+      // An update of a large history runs in one go, so it can't count.
+      bootProgress('opening-data', { limitMs: 15 * 60_000 });
       this.orchestrationEventStore = openedEventStore = new EventStore(
         orchestrationDatabasePath,
       );
@@ -6276,6 +6279,7 @@ export class StationRuntime {
           },
         }),
       );
+      bootProgress('earlier-work', { limitMs: 10 * 60_000 });
       await this.kitLifecycleReady;
     } catch (error) {
       return await this.cleanupFailedInitialization(error);
