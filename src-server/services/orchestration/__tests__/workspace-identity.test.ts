@@ -6,10 +6,12 @@ import {
   type GitFault,
   standInGitPath,
 } from '../../../__test-utils__/stand-in-git.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { execGit } from '../../../utils/git-exec.js';
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 const roots: string[] = [];
+const makeFaultDir = trackTempDirs();
 
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -56,10 +58,7 @@ describe
   'with a git that is %s',
   (fault) => {
     async function folders() {
-      const root = await realpath(
-        await mkdtemp(join(tmpdir(), 'workspace-git-fault-')),
-      );
-      roots.push(root);
+      const root = await realpath(makeFaultDir('workspace-git-fault-'));
       const [plain, repo, path] = ['plain', 'repo', 'path'].map((name) =>
         join(root, name),
       ) as [string, string, string];
