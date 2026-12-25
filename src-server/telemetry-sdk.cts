@@ -36,7 +36,9 @@ export function loadOtelSdkDependencies() {
     AwsInstrumentation,
     HttpInstrumentation,
     defaultResource,
-    envDetector,
+    // By its public type: the library exports no name for this one's class.
+    envDetector:
+      envDetector as import('@opentelemetry/resources').ResourceDetector,
     resourceFromAttributes,
     AggregationTemporality,
     PeriodicExportingMetricReader,

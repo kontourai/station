@@ -7,7 +7,6 @@ import { createStationTempDir } from '@kontourai/station-shared/temp-dir';
 import { context, metrics, propagation, trace } from '@opentelemetry/api';
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
-import { installStationEnvelopeMarker } from '../runtime/bootstrap/runtime-http.js';
 
 type Values = Array<{ key: string; value: Record<string, unknown> }>;
 interface ExportedSpan {
@@ -41,9 +40,6 @@ test('a request record says which kind of request it was, how it ended and how l
     response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
   });
   const app = new Hono();
-  installStationEnvelopeMarker(app as never);
-  app.get('/api/projects/:slug/files', (c) => c.json({ ok: true }));
-  app.post('/scheduler/jobs/:target/run', (c) => c.json({ ok: false }, 409));
   const station = http.createServer(getRequestListener(app.fetch));
   try {
     await Promise.all(
@@ -72,6 +68,15 @@ test('a request record says which kind of request it was, how it ended and how l
         appConfig: {},
         log: () => {},
       });
+      // Loaded after the providers, as Station does, so its counters count.
+      const { installStationEnvelopeMarker } = await import(
+        '../runtime/bootstrap/runtime-http.js'
+      );
+      installStationEnvelopeMarker(app as never);
+      app.get('/api/projects/:slug/files', (c) => c.json({ ok: true }));
+      app.post('/scheduler/jobs/:target/run', (c) =>
+        c.json({ ok: false }, 409),
+      );
       const { request: sendRequest }: typeof import('node:http') =
         createRequire(import.meta.url)('http');
       for (const [method, path] of [
@@ -107,6 +112,19 @@ test('a request record says which kind of request it was, how it ended and how l
           request.end();
         });
       }
+      // Measurements: a Project's name is not one of their labels.
+      const [{ FileStorageAdapter }, { ProjectService }] = await Promise.all([
+        import('../domain/file-storage-adapter.js'),
+        import('../services/projects/project-service.js'),
+      ]);
+      const projects = new ProjectService(new FileStorageAdapter(homeDir));
+      await projects.createProject({
+        name: 'Garden planner',
+        slug: 'garden-planner',
+      });
+      await projects.updateProject('garden-planner', { name: 'Robin' });
+      await projects.setProjectLifecycle('garden-planner', undefined);
+      await projects.deleteProject('garden-planner');
       const chat = trace.getTracer('station').startSpan('station.chat', {
         attributes: {
           'station.agent': 'planner',
@@ -200,6 +218,11 @@ test('a request record says which kind of request it was, how it ended and how l
         BigInt(span.startTimeUnixNano),
       );
     }
+    for (const operation of ['create', 'update', 'lifecycle', 'delete'])
+      expect(bodies.join('\n')).toMatch(
+        new RegExp(`"key":"operation","value":\\{"stringValue":"${operation}"`),
+      );
+    expect(bodies.join('\n')).toContain('station.project.operations');
     // Measurements go to the same collector, so they are read as well.
     expect(bodies.join('\n').match(PRIVATE)).toBeNull();
   } finally {
@@ -216,4 +239,4 @@ test('a request record says which kind of request it was, how it ended and how l
     vi.unstubAllEnvs();
     await rm(homeDir, { recursive: true, force: true });
   }
-});
+}, 30_000);

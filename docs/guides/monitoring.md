@@ -1442,8 +1442,8 @@ sends requests with made-up private values and reads what arrives;
 kept.
 
 Measurements are separate. They carry the labels their call sites give them, and
-some of those are names: Agent, tool, tool server, skill, plugin, model, and the
-short name of a Project when it is changed or deleted.
+some of those are names: Agent, tool, tool server, skill, plugin and model. They
+count what is used. A Project's name is not among them.
 
 ## Local Event History and Retention
 
@@ -1584,7 +1584,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.cost.estimated` | Positive primary-chat estimates with supported pricing; not total provider spending | `agent`, `plugin` |
 | <a id="plugins"></a>`station.plugin.installs`, `station.plugin.uninstalls`, `station.plugin.updates`, `station.plugin.settings_updates` | Their plugin lifecycle/settings operations | `plugin` |
 | <a id="crud-operations"></a>`station.agent.operations` | Agent route and service operations | `op` or `operation`, sometimes `agent` |
-| `station.project.operations` | Project route and service operations | `op` or `operation`, sometimes `project`, `outcome`, `source` |
+| `station.project.operations` | Project route and service operations | `op` or `operation`, sometimes `outcome`, `source` |
 | `station.tool.definitions.operations` | Tool-definition management, separate from tool execution | `op` |
 | <a id="providers--infrastructure"></a>`station.provider.operations` | Provider management and adapter outcomes | `op` or `operation`, plus `type`, `provider`, `reason`, `model_options`, `outcome`, `status` where supplied |
 | `station.notification.operations` | Notification service/route operations | `op` |
@@ -1610,7 +1610,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.auth.operations` | Auth status, renewal and user search operations | `operation` |
 | `station.filetree.operations` | Filesystem route and file-tree/preview service operations | `op` or `operation`, sometimes `outcome` |
 | `station.registry.operations` | Registry operations | `operation`, with `outcome`, `source`, `item` where supplied |
-| <a id="skills"></a>`station.skill.discoveries` | Discovery passes; the discovered count is an attribute | `count`, `projectSlug` |
+| <a id="skills"></a>`station.skill.discoveries` | Discovery passes; the discovered count is an attribute | `count`, `scope` (`project` or `global`) |
 | `station.skill.activations` | `activate_skill` tool calls, including failed reads; not proof an Agent executed a skill | `skill` |
 | <a id="other"></a>`station.analytics.operations` | Analytics route operations | `op` |
 | `station.bedrock.operations` | Model catalog and Bedrock operations | `op` |
