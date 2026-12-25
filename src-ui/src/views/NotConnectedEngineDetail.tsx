@@ -40,9 +40,11 @@ import './page-layout.css';
 function NotConnectedHeader({
   connection,
   slow,
+  signInNeeded,
 }: {
   connection: NotConnectedEngine['connection'];
   slow: boolean;
+  signInNeeded: boolean;
 }) {
   const { id, name, icon } = connection;
   // A saved registry engine shows the mark it showed while it was being added.
@@ -62,14 +64,18 @@ function NotConnectedHeader({
           }
           name={name}
           status={
-            <StatusChip tone={slow ? 'caution' : 'negative'}>
-              {slow ? ACP_SLOW_LABEL : 'Not connected'}
+            <StatusChip tone={slow || signInNeeded ? 'caution' : 'negative'}>
+              {slow
+                ? ACP_SLOW_LABEL
+                : signInNeeded
+                  ? 'Sign in required'
+                  : 'Not connected'}
             </StatusChip>
           }
         />
       ),
     }),
-    [id, name, icon, markId, slow],
+    [id, name, icon, markId, slow, signInNeeded],
   );
   useCustomizeDetailHeader(detail);
   return null;
@@ -128,7 +134,11 @@ export function NotConnectedEngineDetail({
 
   return (
     <>
-      <NotConnectedHeader connection={connection} slow={slow} />
+      <NotConnectedHeader
+        connection={connection}
+        slow={slow}
+        signInNeeded={signInNeeded}
+      />
       <PageFrameActions>
         <ActionRow
           primary={

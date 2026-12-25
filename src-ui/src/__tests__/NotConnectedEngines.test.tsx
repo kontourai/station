@@ -49,6 +49,24 @@ const unregistered = [
     mcpServers: [],
     currentModel: null,
   },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    command: 'cursor-agent',
+    argsConfigured: true as const,
+    icon: '🔌',
+    enabled: true,
+    status: 'unavailable',
+    modes: [],
+    sessionId: null,
+    mcpServers: [],
+    currentModel: null,
+    lastError: {
+      phase: 'session creation',
+      message: 'Authentication required',
+      code: 'engine-sign-in-required',
+    },
+  },
 ];
 
 let accessCurrent = true;
@@ -76,6 +94,14 @@ vi.mock('../views/CustomizeSectionFrame', () => ({
   }) => {
     published.last = detail;
   },
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../components/engine-sign-in/ChatSignIn', () => ({
+  ChatSignIn: ({ engineId }: { engineId: string }) => (
+    <div role="dialog" aria-label={`Signing in to ${engineId}`} />
+  ),
 }));
 vi.mock('../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -121,6 +147,7 @@ vi.mock('@kontourai/station-sdk', async (importActual) => ({
     return {
       splitACPArgs: actual.splitACPArgs,
       joinACPArgs: actual.joinACPArgs,
+      useQueryClient: () => ({ invalidateQueries: vi.fn() }),
     };
   })()),
   useCreateACPConnectionMutation: () => ({ mutateAsync: vi.fn() }),
@@ -154,6 +181,14 @@ function Page({ index, custom }: { index: number; custom: boolean }) {
 }
 
 describe('a saved engine that never connected', () => {
+  test('that only wants a sign-in offers it, and no check that cannot help', async () => {
+    render(<Page index={2} custom={false} />);
+    expect(frameTitle().textContent).toMatch(/Sign in required$/);
+    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Cursor' }));
+    await screen.findByRole('dialog', { name: 'Signing in to cursor' });
+  });
+
   test('reads as Not connected yet with safe recovery when launch fails', () => {
     render(<Page index={0} custom />);
 

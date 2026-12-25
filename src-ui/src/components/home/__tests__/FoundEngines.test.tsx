@@ -832,6 +832,40 @@ describe('Home — what Station found', () => {
     expect(alert.textContent).not.toContain('ENOENT');
   });
 
+  test('an Add that only wants a sign-in opens it, instead of saying it could not be added', async () => {
+    sdk.connections = [CLAUDE_SIGNED_IN];
+    sdk.detected = [
+      {
+        engineId: 'cursor',
+        name: 'Cursor',
+        detected: true,
+        ready: false,
+        source: null,
+        reason: 'not_connected',
+        registryEntryId: 'cursor',
+      } satisfies ExternalEngineReadinessProjection,
+    ];
+    sdk.add.mockImplementation(
+      (_id: string, options: { onError: (error: unknown) => void }) =>
+        options.onError(
+          Object.assign(new Error('Cursor did not connect.'), {
+            name: 'EngineDidNotConnectError',
+            engineName: 'Cursor',
+            connectionId: 'cursor',
+            lastError: {
+              phase: 'session creation',
+              message: 'Authentication required',
+              code: 'engine-sign-in-required',
+            },
+          }),
+        ),
+    );
+    await renderChoices(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Cursor' }));
+    await screen.findByRole('dialog', { name: 'Sign in to Cursor' });
+    expect(screen.queryByText(/couldn't be added/)).toBeNull();
+  });
+
   test('two plain links go on: Add a project and Connect something else', () => {
     const onAddProject = vi.fn();
     const onConnectElse = vi.fn();
