@@ -279,6 +279,7 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
+import { warmFoldedRegionMenu } from '../components/header/__tests__/warmFoldedRegionMenu';
 import { Header } from '../components/header/Header';
 import { SidebarAccountControl } from '../components/project-sidebar/SidebarAccountControl';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
@@ -785,6 +786,7 @@ interface Measured {
 }
 
 beforeAll(warmRegionTabs, 90_000);
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every dismiss backdrop outranks the chrome its own trigger sits in (#2112)',
   () => {

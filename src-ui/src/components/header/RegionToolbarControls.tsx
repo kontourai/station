@@ -1,10 +1,4 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   requestCenterChatPage,
   usePageOwnsChat,
@@ -21,8 +15,6 @@ import { useLongPress } from '../../hooks/useLongPress';
 import { panelHasFocus } from '../../regions/leave-panel';
 import { usePanelChat, usePanelNotice } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
-import { AnchoredMenu } from '../AnchoredMenu';
-import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import './HeaderMenu.css';
 import {
@@ -41,29 +33,13 @@ import {
 const loadRegionChooserPanel = () =>
   import('../../workspace-panes/RegionChooserPanel');
 
-/**
- * `RegisteredSurface.icon` → a glyph from the one factory, so every icon in this
- * control and its menu is drawn at the family's single stroke weight (#1552 D1).
- * An unknown key renders nothing rather than a placeholder: the slot is reserved
- * either way, so the labels still line up, and a surface with no glyph should
- * not be given a wrong one.
- */
-function SurfaceGlyph({ icon }: { icon: string }) {
-  if (icon === 'chat') return <MessageGlyph />;
-  if (icon === 'activity') return <ChartGlyph />;
-  if (icon === 'home') return <HomeGlyph />;
-  return null;
-}
+/** A touch tablet's one menu of panes, loaded with the press that opens it. */
+export const loadFoldedRegionMenu = () =>
+  import('./FoldedRegionMenu').then((module) => ({
+    default: module.FoldedRegionMenu,
+  }));
 
 const DOCK_WHEN = { not: 'composerFocused' } as const;
-
-/**
- * What a toolbar panel is. Both panels today are menus of commands; the type
- * is kept so a panel that is NOT one has to say so and gets no roving arrow
- * keys from `useMenuFocus` (#1552 review M1: a trigger once announced `menu`
- * while opening a `group`).
- */
-type PopupRole = 'menu' | 'group';
 
 /**
  * How a region's edge is drawn inside the frame — the three states a toggle
@@ -135,102 +111,6 @@ function RegionShortcut({
     DOCK_WHEN,
   );
   return null;
-}
-
-interface ToolbarMenuRow {
-  key: string;
-  label: string;
-  /** `RegisteredSurface.icon`, for the row's 16px glyph slot. */
-  icon: string;
-  /**
-   * Present for a Show/Hide toggle; ABSENT for a one-shot command — the
-   * "Move <title> to the dock" row a surface occupying `main` gets (#1523),
-   * which has no checked state to claim.
-   */
-  checked?: boolean;
-  onSelect: () => void;
-}
-
-function ToolbarMenuSurface({
-  ariaLabel,
-  dismissLabel,
-  anchorRight,
-  className,
-  role,
-  onClose,
-  children,
-}: {
-  ariaLabel: string;
-  dismissLabel: string;
-  anchorRight: number;
-  className?: string;
-  /**
-   * Never absent — the panel has an `aria-label`, and a labelled element with
-   * no role is not reachable by role from a test or an assistive technology's
-   * rotor. The trigger's `aria-haspopup` says the same thing.
-   */
-  role: PopupRole;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <AnchoredMenu
-      className={`menu-surface app-toolbar__overflow-menu app-toolbar__region-menu ${className ?? ''}`.trim()}
-      role={role}
-      label={ariaLabel}
-      backdropLabel={dismissLabel}
-      layer="--layer-toolbar-menu"
-      style={{ right: `${anchorRight}px` }}
-      onClose={onClose}
-    >
-      {children}
-    </AnchoredMenu>
-  );
-}
-
-/**
- * The folded device's flat list — one row per dock surface.
- *
- * Two row shapes, and the difference is #1523's: a surface in a dock region
- * gets a Show/Hide TOGGLE, while one occupying `main` gets a one-shot "Move
- * <title> to the dock" command, because a dock toggle can neither show it where
- * it already is nor hide the always-visible primary area. The role follows the
- * shape — `menuitemcheckbox` only where there is a checked state to report — so
- * the row never announces a state it does not have.
- */
-function FoldedRegionMenu({
-  items,
-  onClose,
-}: {
-  items: readonly ToolbarMenuRow[];
-  onClose: () => void;
-}) {
-  return (
-    <>
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className="menu-row"
-          {...(item.checked === undefined
-            ? { role: 'menuitem' as const }
-            : {
-                role: 'menuitemcheckbox' as const,
-                'aria-checked': item.checked,
-              })}
-          onClick={() => {
-            item.onSelect();
-            onClose();
-          }}
-        >
-          <span className="menu-row__glyph" aria-hidden="true">
-            <SurfaceGlyph icon={item.icon} />
-          </span>
-          {item.label}
-        </button>
-      ))}
-    </>
-  );
 }
 
 /**
@@ -452,15 +332,16 @@ function ConnectedRegionToolbarControls() {
           <RegionGlyph region="bottom" fill="none" />
         </button>
         {foldedMenuOpen ? (
-          <ToolbarMenuSurface
-            ariaLabel="Region surfaces"
-            dismissLabel="Close regions menu"
-            anchorRight={menuAnchorRight}
-            role="menu"
-            onClose={closeMenu}
-          >
-            <FoldedRegionMenu items={menuItems} onClose={closeMenu} />
-          </ToolbarMenuSurface>
+          <LazyBoundary
+            load={loadFoldedRegionMenu}
+            shareAcrossMounts
+            pending={null}
+            componentProps={{
+              items: menuItems,
+              anchorRight: menuAnchorRight,
+              onClose: closeMenu,
+            }}
+          />
         ) : null}
       </fieldset>
     );

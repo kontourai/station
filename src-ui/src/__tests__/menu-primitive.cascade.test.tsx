@@ -258,6 +258,7 @@ vi.mock('../contexts/NavigationContext', () => {
 
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
+import { warmFoldedRegionMenu } from '../components/header/__tests__/warmFoldedRegionMenu';
 import { HelpMenu } from '../components/header/HelpMenu';
 import OverflowMenu from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
@@ -801,6 +802,7 @@ async function measure(
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 
 beforeAll(warmRegionTabs, 90_000);
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every menu in the shell resolves to one spec (#1552 D4)',
   () => {

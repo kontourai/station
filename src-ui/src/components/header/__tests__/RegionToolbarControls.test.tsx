@@ -175,6 +175,7 @@ import { REGION_SURFACE_REGISTRY } from '../../../regions/region-model';
 import { ArrowDownGlyph } from '../../icons/Glyph';
 import { announcePanelBarHidden } from '../PanelBarNotice';
 import { RegionToolbarControls } from '../RegionToolbarControls';
+import { warmFoldedRegionMenu } from './warmFoldedRegionMenu';
 
 /** The fine pointer's three region toggles (#2143), by region label. */
 function regionToggle(label: 'Left' | 'Bottom' | 'Right') {
@@ -276,6 +277,7 @@ function chooserPanel(label: 'Left' | 'Bottom' | 'Right') {
   return screen.getByRole('menu', { name: `Add to ${label} region` });
 }
 
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe('RegionToolbarControls', () => {
   beforeEach(() => {
     Object.assign(harness.regions.main, {
