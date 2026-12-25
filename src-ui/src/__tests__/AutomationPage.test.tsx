@@ -582,11 +582,16 @@ describe('Runs', () => {
     ).toBeTruthy();
     expect(items[2]!.querySelector('svg')).toBeNull();
     expect(items[3]!.querySelector('svg')).toBeTruthy();
-    // The length and the link are one group, so they never part.
-    for (const item of items) {
-      const end = item.querySelector('.automation-page__run-end')!;
-      expect(end.querySelector('.automation-page__run-length')).toBeTruthy();
-    }
+    // The length and the link are one group, so they never part. A
+    // skipped run took no time, and one without a recorded length says none.
+    expect(
+      items.map(
+        (item) =>
+          item.querySelector(
+            '.automation-page__run-end .automation-page__run-length',
+          ) !== null,
+      ),
+    ).toEqual([true, true, false, false]);
     expect(
       items[0]!.querySelector('.automation-page__run-end button'),
     ).toBeTruthy();
@@ -1552,7 +1557,7 @@ describe('when its runs stop at a tool nobody could allow', () => {
   });
   const notice = () => screen.queryByLabelText('Why it stopped');
 
-  test('offers its own chat only once Station knows it can, and Edit at once', () => {
+  test('offers its own chat only once Station knows it can, and names Edit at once', () => {
     // Somebody who may change it, so that there is an Edit.
     state.scope = { apiBase: '', authorityKey: 'a' };
     state.chats = undefined;
@@ -1562,12 +1567,12 @@ describe('when its runs stop at a tool nobody could allow', () => {
     // The text and the own chat keep their place, there for nobody.
     const waiting = notice()!.querySelectorAll('.automation-page__finding');
     expect(waiting).toHaveLength(2);
+    // What the person can do meanwhile is there from the start.
     expect(
-      within(notice()!)
-        .getAllByRole('button')
-        .filter((button) => !button.closest('.automation-page__finding'))
-        .map((button) => button.textContent),
-    ).toEqual(['Edit']);
+      screen
+        .getByText('To change what it should do, choose Edit in the ⋯ menu.')
+        .closest('.automation-page__finding'),
+    ).toBeNull();
     state.chatsLoading = false;
     state.chats = false;
     view.rerender(<AutomationPage name="digest" />);
@@ -1582,12 +1587,12 @@ describe('when its runs stop at a tool nobody could allow', () => {
   test('says so and offers its own chat, which changes only the place', () => {
     render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    // Both ways on stand in the notice.
+    // A notice offers one step; the sentence names the other way on.
     expect(
       within(notice()!)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Use its own chat', 'Edit']);
+    ).toEqual(['Use its own chat']);
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
     const dialog = within(
       screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
