@@ -950,6 +950,8 @@ function TaskWorkspaceContent({
             question ? { createdAt: graph.task.createdAt, question } : undefined
           }
           automationSteps={graph.task.automation?.steps}
+          sessions={model.sessionsById}
+          agents={agents}
         />
         {tab === 'Plan' && supervisionAuthority && (
           <PublishedLessons
