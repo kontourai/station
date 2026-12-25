@@ -459,7 +459,12 @@ describe('Your projects', () => {
           work('Loose', { projectSlug: undefined }),
         ],
       },
-      { projects: [], projectsFailed: true, retryProjects },
+      {
+        projects: [],
+        projectsPending: true,
+        projectsFailed: true,
+        retryProjects,
+      },
     );
     const projects = part('Your projects');
     expect(projects.getByText('Projects not loaded')).toBeTruthy();
@@ -585,9 +590,11 @@ describe('The last 14 days', () => {
     const { client } = mount({
       needsYou: [work('Which region?', { lifecycleLabel: 'Needs attention' })],
     });
-    const stats = part('The last 14 days');
-    expect((await stats.findByRole('status')).textContent).toBe(
-      "Couldn't show this · Trying again",
+    // The part's own section gives way to one that says so.
+    await waitFor(() =>
+      expect(part('The last 14 days').getByRole('status').textContent).toBe(
+        "Couldn't show this · Trying again",
+      ),
     );
     expect(part(/^Needs you/).getByText('Which region?')).toBeTruthy();
     reads.usage.mockImplementation(async () => rollup(usageRows));

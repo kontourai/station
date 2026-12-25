@@ -106,6 +106,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useSchedulerJobs: () => ({ data: [] }),
   useTasksQuery: () => ({ data: [] }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
+  useConversationInventoryQuery: () => ({ data: [] }),
 }));
 vi.mock('../../../hooks/useScopedAttention', () => ({
   useScopedAttention: () => ({ attention: { items: [] }, query: {} }),
