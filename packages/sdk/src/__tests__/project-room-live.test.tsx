@@ -882,7 +882,7 @@ test('a browser that may only read still opens the room, and loses it only when 
   });
   await waitFor(() => expect(seqs(hook)).toEqual([1, 2, 3, 4]));
   roomAnswer = 403;
-  connections.at(-1)!.response.end();
+  connections[connections.length - 1]!.response.end();
   await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
     timeout: 5_000,
   });
