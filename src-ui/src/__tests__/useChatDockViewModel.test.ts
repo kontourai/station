@@ -1070,7 +1070,7 @@ describe('useChatDockViewModel — station#1146 session directory', () => {
     expect(result.current.activeOrchestrationSessionRead).toBe('present');
   });
 
-  test('git speaks about the folder the chat works in, its own copy too', () => {
+  test('git speaks about the folder the chat works in, its separate copy too', () => {
     const project = { workingDirectory: '~/dev/project-root' };
     render({
       project,

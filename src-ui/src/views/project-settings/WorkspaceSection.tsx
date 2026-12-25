@@ -75,7 +75,7 @@ export default function WorkspaceSection({
       workspaceModeCopy.worktree.label,
       notARepository
         ? 'Worktrees need a Git repository'
-        : 'Each chat works on its own branch in its own copy.',
+        : 'Each chat works on its own branch in a separate copy.',
     ],
   ] as const;
   return (

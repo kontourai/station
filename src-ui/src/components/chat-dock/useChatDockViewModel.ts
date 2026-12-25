@@ -312,7 +312,7 @@ export function useChatDockViewModel({
    *    still only reached when nothing better is known.
    *
    * The git badge, the composer "+" menu's file count, the mobile header's
-   * branch and Changed files read the same directory: a chat in its own copy
+   * branch and Changed files read the same directory: a chat in a separate copy
    * speaks about that copy, never about the project's folder. A file opens
    * from the directory its list was read in (`useChangedFileOpener`).
    */

@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
-import { userFacingErrorMessage } from '../../utils/errorText';
+import { ChatFolderUnknown } from '../../workspace-panes/ChatFolderStates';
 import { isSeparateCopy, PanelPlace } from '../../workspace-panes/PanelPlace';
 import { usePanelFolder } from '../../workspace-panes/usePanelFolder';
 import { usePanelThread } from '../../workspace-panes/usePanelThread';
 import { Button } from '../Button';
-import { ErrorState, SkeletonBlock } from '../state';
+import { SkeletonBlock } from '../state';
 import { CodingTerminalPane } from './CodingTerminalPane';
 import { useTerminalSessionStore } from './terminalSessionStore';
 
@@ -27,6 +27,7 @@ export function DockedTerminalPane(props: Props) {
   // leave one running that nobody asked for.
   if (chat?.pending)
     return <SkeletonBlock count={2} label="Loading terminals" />;
+  if (chat?.failed) return <ChatFolderUnknown {...chat.failed} />;
   return chat && chat.projectSlug === props.projectSlug ? (
     <ChatTerminal
       key={chat.conversationId}
@@ -63,14 +64,7 @@ function ChatTerminal({
   if (place.state === 'pending')
     return <SkeletonBlock count={2} label="Loading terminals" />;
   if (place.state === 'failed')
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn’t tell which folder this chat uses"
-        description={userFacingErrorMessage(place.error)}
-        action={<Button onClick={place.retry}>Try now</Button>}
-      />
-    );
+    return <ChatFolderUnknown error={place.error} retry={place.retry} />;
   return isSeparateCopy(place.folder, props.workingDir) ? (
     <CopyTerminals
       {...props}

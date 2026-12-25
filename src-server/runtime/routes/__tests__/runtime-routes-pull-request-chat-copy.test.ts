@@ -1,5 +1,5 @@
 /**
- * Pull requests beside a chat that works in its own copy, through the
+ * Pull requests beside a chat that works in a separate copy, through the
  * PRODUCTION composition. The Session list this route reads can leave out a
  * chat's Project, so the copy has to be found from the chat itself. The
  * resolver's own suite proves which folders it accepts; this proves that the
@@ -59,7 +59,7 @@ function stub(overrides: object) {
 
 const OPERATOR = 'operator-credential';
 
-describe('configureRuntimeRoutes — pull requests beside a chat in its own copy', () => {
+describe('configureRuntimeRoutes — pull requests beside a chat in a separate copy', () => {
   const tempDir = trackTempDirs();
 
   test('reads the copy of the chat’s current Session, for a caller who may read the chat', async () => {

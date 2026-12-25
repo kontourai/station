@@ -55,7 +55,7 @@ export function PanelPlace({
       <FolderGlyph />
       <strong>
         {copy
-          ? 'In this chat’s own copy'
+          ? 'In this chat’s separate copy'
           : inside
             ? `In the folder ${inside}`
             : 'In the Project folder'}

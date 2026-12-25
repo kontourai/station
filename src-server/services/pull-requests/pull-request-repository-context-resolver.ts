@@ -145,7 +145,7 @@ export class PullRequestRepositoryContextResolver {
     return result;
   }
 
-  /** The chat's own copy, unless the request names a folder elsewhere. */
+  /** The chat's separate copy, unless the request names a folder elsewhere. */
   private async sessionCopy(
     input: PullRequestRepositoryContextInput,
   ): Promise<string | undefined> {

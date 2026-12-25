@@ -110,13 +110,13 @@ import { useDerivedSessions } from '../hooks/useDerivedSessions';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { filesOpener } from '../regions/pane-opener';
 import type { PaneOpener } from '../regions/pane-relations';
-import { userFacingErrorMessage } from '../utils/errorText';
 import { BrowserPreviewWorkspacePane } from './BrowserPreviewWorkspacePane';
 import {
   type BuiltinWorkspacePaneRendererName,
   isCanonicalBuiltinCodingOccurrence,
   isCanonicalBuiltinWorkspacePaneDescriptor,
 } from './builtinWorkspacePaneCanonical';
+import { ChatFolderUnknown, GoneCopy } from './ChatFolderStates';
 import { CodingChatPane } from './CodingChatPane';
 import {
   createFilePreviewPaneInstance,
@@ -669,6 +669,7 @@ function DockedTool(props: DockedToolProps) {
   const thread = usePanelThread();
   if (thread?.pending)
     return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
+  if (thread?.failed) return <ChatFolderUnknown {...thread.failed} />;
   if (thread && thread.projectSlug === props.projectSlug)
     return <ChatTool conversationId={thread.conversationId} {...props} />;
   const { children, ...place } = props;
@@ -689,24 +690,16 @@ function ChatTool({
   if (place.state === 'pending')
     return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
   if (place.state === 'failed')
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn’t tell which folder this chat uses"
-        description={userFacingErrorMessage(place.error)}
-        action={<Button onClick={place.retry}>Try now</Button>}
-      />
-    );
+    return <ChatFolderUnknown error={place.error} retry={place.retry} />;
   const { folder, thread, chatTitle } = place;
   const copy = isSeparateCopy(folder, project.projectFolder);
   return (
     <PlacedTool {...project} folder={folder} chatTitle={chatTitle}>
       {copy && missing === folder ? (
-        // Never the main folder instead: it is not where this chat worked.
-        <Empty
-          variant="compact"
-          label="This chat’s own copy is gone"
-          description="Its folder was removed, so there are no files or changes to show."
+        <GoneCopy
+          projectSlug={project.projectSlug}
+          folder={folder}
+          onBack={() => setMissing(null)}
         />
       ) : (
         // One instance for each folder: a tool remembers what was chosen in

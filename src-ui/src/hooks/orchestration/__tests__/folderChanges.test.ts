@@ -166,7 +166,7 @@ describe('a folder an agent works in', () => {
 });
 
 describe('only that folder', () => {
-  test('a chat in its own copy leaves the main folder alone, and the other way round', async () => {
+  test('a chat in a separate copy leaves the main folder alone, and the other way round', async () => {
     h = harness({ first: MAIN, second: MAIN, copy: COPY });
     const main = await h.view(['git-status', MAIN, 'harbor']);
     const copy = await h.view(['git-status', COPY, 'harbor']);

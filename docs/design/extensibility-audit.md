@@ -74,7 +74,7 @@ no release, live provider, or device qualification claim.
 
 ## SDK export audit
 
-The [export map](../../packages/sdk/package.json) lists 97 source entry points
+The [export map](../../packages/sdk/package.json) lists 98 source entry points
 including the root. Exported means the package resolver can load a path. The
 [SDK reference](../reference/sdk.md) governs which APIs an author can rely on.
 [The build allowlist](../../packages/shared/src/build.ts) governs which exact
@@ -90,7 +90,7 @@ resolvable while the first-party consumers migrate.
 | Review and learning clients | `./shared-answer-review`, `./pull-request-review`, `./conversation-pull-request-links`, `./pull-request-feedback`, `./pull-request-watch`, `./client/learning-review`, `./learning-review-query` |
 | Host administration and platform clients | `./relay-management`, `./engine-setup`, `./engine-accounts`, `./engine-sign-in`, `./setup-imports`, `./setup-imports-query`, `./external-session-history-query`, `./external-session-history-settings-query`, `./linked-conversation-history-query`, `./plugin-local-sources-query`, `./secret-bindings`, `./secret-bindings-query`, `./client-origin`, `./app-config`, `./account-authentication`, `./local-accounts`, `./authority-observation`, `./application-session`, `./relay-enrollment`, `./native-device-proof`, `./application-session-native`, `./device-code-login`, `./core-update-restart-status` |
 | Scoped monitoring and host diagnostics clients | `./mobile-devices-query`, `./station-usage-query`, `./usage-rollup-query`, `./usage-export-query`, `./private-insights-query`, `./release-notes-query`, `./resource-posture`, `./storage-report` |
-| First-party query compatibility | `./coding-file-mentions-query`, `./developer-runtime` |
+| First-party query compatibility | `./coding-file-mentions-query`, `./developer-runtime`, `./folder-reads` |
 
 The existing root entry also exports [work lanes and Standing Agent inventory](../reference/sdk.md#work-lanes-and-standing-agents)
 for scoped, read-only work data. The host binds work lanes through

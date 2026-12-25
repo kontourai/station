@@ -455,7 +455,7 @@ test('phone workspace choices are full targets by touch and keyboard, clear of t
           document.getElementById(element.getAttribute('aria-describedby')!)
             ?.textContent,
       ),
-    ).toBe('Each chat works on its own branch in its own copy.');
+    ).toBe('Each chat works on its own branch in a separate copy.');
 
     // A press at the far end of the last tile chooses it. The save bar that
     // then appears leaves the choice in view.
