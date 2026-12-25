@@ -239,7 +239,7 @@ type WaitResult = 'ok' | 'exit' | 'timeout';
 export const FAILED_TRIAL_TERM_GRACE_MS = 250;
 
 /** "tasks, 40 of 125", for a log line. */
-export function bootPlace({
+function bootPlace({
   step,
   done,
   total,
