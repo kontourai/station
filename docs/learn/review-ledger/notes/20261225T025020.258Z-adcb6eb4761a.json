@@ -1,0 +1,19 @@
+{
+  "revision": "f965c1e9a1c98a3f839a02dc4ad0afe743b2a33c",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Read every place that cites the environment command: proof with the operator credential, loopback only, and the listed verbs are unchanged. Only the refusal in a folder without an identity now names the address and the folder, which this page does not describe.","inputs":["packages/cli/src/commands/environment.ts"]}
+  ]
+}

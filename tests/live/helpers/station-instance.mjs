@@ -138,6 +138,37 @@ export async function api(page, method, path, body) {
 }
 
 /**
+ * Previews that are on in the version Station will release, so a suite checks
+ * the pages people will get. `/chats` exists only with `chat-workspace` on.
+ * Remove an id when its preview ends; one Station no longer offers is skipped.
+ */
+const RELEASE_PREVIEWS = Object.freeze(['chat-workspace']);
+
+/** Switches the offered ones of `ids` on and returns those it switched. */
+export async function enablePreviews(call, ids = RELEASE_PREVIEWS) {
+  const listed = await call('GET', '/api/feature-previews');
+  const previews = listed.payload?.data;
+  if (listed.status !== 200 || !Array.isArray(previews))
+    throw new Error(
+      `feature previews could not be read: HTTP ${listed.status}`,
+    );
+  const switched = [];
+  for (const id of ids) {
+    const preview = previews.find((entry) => entry.id === id);
+    if (!preview || preview.transitional || preview.enabled) continue;
+    const { status, payload } = await call(
+      'PUT',
+      `/api/feature-previews/${id}`,
+      { enabled: true },
+    );
+    if (status !== 200 || payload?.success !== true)
+      throw new Error(`preview ${id} could not be switched on: HTTP ${status}`);
+    switched.push(id);
+  }
+  return switched;
+}
+
+/**
  * `acceptSaved`: a plugin lifecycle route's designed `202` (saved, not
  * applied) is returned rather than thrown. Only a caller that then takes the
  * step that applies it (for a plugin activation, recovery) and checks the

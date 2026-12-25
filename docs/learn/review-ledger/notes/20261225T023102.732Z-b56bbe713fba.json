@@ -1,0 +1,21 @@
+{
+  "revision": "5be3348d652c9f116547f7ed7d82469c322ad001",
+
+  "notes": [
+    {"path":"docs/design/private-cloud-environment.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["scripts/container-smoke.sh"]}
+  ]
+}

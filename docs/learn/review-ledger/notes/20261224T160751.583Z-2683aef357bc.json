@@ -1,0 +1,85 @@
+{
+  "revision": "9bc9759dcaa9c994d804c237557249ab3b271692",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Rewrote the map: 15 domains with what each owns and does not own, corrected entry points for Collaboration and Connectivity, and tests named with their gaps. Read each entry point and test title; ran no tests for it. The five contexts are gone.","inputs":["CONTEXT-MAP.md","docs/contexts/agent-runtime/CONTEXT.md","docs/contexts/evidence-governance/CONTEXT.md","docs/contexts/extension-ecosystem/CONTEXT.md","docs/contexts/operations/CONTEXT.md","docs/contexts/workspace-surfaces/CONTEXT.md","docs/glossary.md","src-server/services/projects/project-room-service.ts","src-server/services/remote-stations/remote-station-forwarder.ts","src-server/services/agents/agent-service.ts","src-ui/src/app-shell/destination-registry.ts","tests/station-connection-chat.spec.ts","tests/knowledge-onboarding.spec.ts","tests/native-conversation-restart.spec.ts","packages/contracts/src/engine-capability-matrix.ts","packages/contracts/src/session-lifecycle.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Its evidence context moved unchanged into the verification guide; the retirement claims do not depend on the move.","inputs":["docs/strategy/station-delivery-retirement.md","docs/contexts/evidence-governance/CONTEXT.md","docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Repointed two reading routes from the removed context pages to the verification and plugin guides, which hold the same text.","inputs":["docs/strategy/kontour-integration-surface.md","docs/contexts/evidence-governance/CONTEXT.md","docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/strategy/task-experience-composition.md","note":"Repointed the link to current composition at the workspace guide. The dated record itself is unchanged.","inputs":["docs/strategy/task-experience-composition.md"]},
+
+    {"path":"README.md","note":"Changed one link from the removed CONTEXT.md to the domain map. Nothing else was changed or reviewed here.","inputs":["README.md"]},
+
+    {"path":"docs/README.md","note":"Replaced the entries for CONTEXT.md and the contexts folder with the domain map. The documentation guide change only swaps an example file name.","inputs":["docs/README.md","docs/guides/documentation.md"]},
+
+    {"path":"docs/adr/0005-require-a-second-consumer-before-extraction.md","note":"Broken-link repair only: the Tier 2 criteria it cites moved word for word from CONTEXT.md to the module map.","inputs":["docs/adr/0005-require-a-second-consumer-before-extraction.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added the codebase design and verification rules, moved from CONTEXT.md. The plugin guide it cites gained a reading route; no index claim changed.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Moved the operations owners, relationships and evidence limits here from the operations context; checked that every linked owner exists.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Moved the execution route, continuation rules and durability package text here from the agent runtime context. The recovery paragraph was already in CredentialRecoveryModule, so only its independent retry was added.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Moved the package route and provider seams here from the extension context. Checked that plugin composition still has only test callers (its source says UNWIRED) and that the scheduler interface stays internal.","inputs":["docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Moved the evidence route, product ownership and gate card behavior here from the evidence context and CONTEXT.md; linked owners exist.","inputs":["docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Moved the region, pane contract, File Preview and Changes rules here word for word from the workspace context.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/glossary.md","note":"Added evidence, extension, operations and pane words from the removed contexts with one meaning each, qualified Capability, and corrected Registry against the registry routes and the Apps and Skills pages.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Repointed the custom engine route to the execution section of the orchestration guide.","inputs":["docs/guides/agent-development.md"]},
+
+    {"path":"docs/guides/documentation.md","note":"Entry-point examples name the domain map instead of the removed CONTEXT.md. The reference gate, its tests and corpus.json only dropped the removed paths; the described checks are unchanged.","inputs":["docs/guides/documentation.md","corpus.json","scripts/__tests__/docs-reference-gate.test.ts","scripts/__tests__/guardrail-process-boundary.test.ts","scripts/docs-reference-gate.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"The atlas gained six module sections in existing groups; its build and maintenance steps are unchanged.","inputs":["docs/learn/README.md","docs/learn/atlas.json"]},
+
+    {"path":"docs/pages/README.md","note":"Dropped the removed contexts folder from the exclude list, matching corpus.json.","inputs":["docs/pages/README.md","corpus.json"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Corrected four statements against current pages: a Project opens on Overview, setup is under Customize, the registry is not a page and has no agent catalogue, and updates are in Apps, Library. Regenerated the shipped content. The pane contract change is a comment.","inputs":["docs/reference/station-docs.md","docs/learn/atlas.json","packages/contracts/src/workspace-pane.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"The atlas gained module sections; the example reads the catalog and makes no claim about its contents.","inputs":["examples/repository-knowledge-graph/README.md","docs/learn/atlas.json"]},
+
+    {"path":".veritas/README.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/README.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/development.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Only an example of entry-point file names changed (CONTEXT-MAP.md instead of CONTEXT.md). No citing page depends on it.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"New words were added and Capability was qualified. The Task, tracker and status words the citing pages use did not change.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"New words were added and Capability was qualified. The Task, tracker and status words the citing pages use did not change.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"New words were added and Capability was qualified. The Task, tracker and status words the citing pages use did not change.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Text moved in from the removed agent runtime context; event storage and content spill are unchanged.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Design rules moved in from CONTEXT.md; the module entries the citing pages use are unchanged.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/design/placement.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only a comment changed: it names the page that now holds the vocabulary. No type or behavior changed.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Link repair only; the decision and its criteria are unchanged.","inputs":["docs/adr/0005-require-a-second-consumer-before-extraction.md"]}
+  ]
+}
