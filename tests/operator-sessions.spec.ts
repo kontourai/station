@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
@@ -25,6 +26,8 @@ test('paired browser signs in and changes access only after consent-origin passk
 }, testInfo) => {
   test.setTimeout(300_000);
   const home = mkdtempSync(join(tmpdir(), 'station-operator-s3-browser-'));
+  // The CLI refuses a home that has files and no schema mark.
+  ensureStationHomeSchemaSync(home);
   let fixture: ChildProcess | undefined;
   const contexts: BrowserContext[] = [];
 
