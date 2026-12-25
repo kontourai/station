@@ -268,7 +268,16 @@ export function useProjectTaskRoomHistoryQuery(
     // Keep an admitted page visible and let the owner retry the failed page.
     retry: false,
     // Without any page there is nothing to keep, and nobody has to ask again.
-    refetchInterval: ({ state: { data, error } }) => {
+    refetchInterval: ({
+      state: { data, error },
+    }: {
+      state: {
+        data?: {
+          pages: Awaited<ReturnType<typeof fetchProjectTaskRoomHistory>>[];
+        };
+        error: unknown;
+      };
+    }) => {
       const last = data?.pages[data.pages.length - 1];
       return last && last.kind !== 'unavailable'
         ? false

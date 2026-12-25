@@ -2516,7 +2516,7 @@ test('leaving while a file still uploads sends the request with the file', async
 });
 
 test.each([
-  ['text', /You can send it now/],
+  ['text', /Send it now\?/],
   ['files', /Choose your files again/],
 ] as const)(
   'a reload while a request with %s is prepared gives the text back and says so',

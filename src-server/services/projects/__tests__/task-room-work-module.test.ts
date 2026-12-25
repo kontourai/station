@@ -286,9 +286,9 @@ describe('a Task room that cannot be read for a moment', () => {
       ),
     ).toEqual({ kind: 'refused', reason: 'not-started' });
     expect(start).not.toHaveBeenCalled();
-    expect(JSON.parse(await readFile(path, 'utf8')).records[0].state).toBe(
-      'refused',
-    );
+    expect(
+      JSON.parse(await readFile(taskFile(path), 'utf8')).records[0].state,
+    ).toBe('refused');
   });
 });
 
