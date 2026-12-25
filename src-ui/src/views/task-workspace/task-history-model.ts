@@ -20,6 +20,8 @@ export interface HistoryWho {
   look: 'person' | 'agent' | 'station';
   /** Whose initials the mark has, when that is not `name`. */
   initialsOf?: string;
+  /** The person looking at it. */
+  you?: true;
 }
 
 const personName = (person: TaskHistoryPerson): string =>
@@ -47,6 +49,7 @@ export function historyWho(
       return {
         name: personName(by),
         look: 'person',
+        ...(by.you ? { you: true as const } : {}),
         ...(by.you && by.name ? { initialsOf: by.name } : {}),
       };
     case 'agent':
@@ -64,6 +67,7 @@ export type HistoryMark =
   | 'made'
   | 'text'
   | 'state'
+  | 'review'
   | 'back'
   | 'done'
   | 'pull-request'
@@ -176,7 +180,13 @@ export function historyLine(
     if (status && !handedOver)
       say(
         movedTo(status.after, back),
-        back ? 'back' : group(status.after) === 'done' ? 'done' : 'state',
+        back
+          ? 'back'
+          : group(status.after) === 'done'
+            ? 'done'
+            : status.after === 'review'
+              ? 'review'
+              : 'state',
       );
     const priority = text('priority');
     if (priority?.after) say(`set the priority to ${priority.after}`, 'state');
@@ -243,17 +253,19 @@ export function historyLine(
       ? `Text removed by ${lowerYou(historyWho(entry.textsRemovedBy, agents).name)}`
       : undefined,
   ].filter((note) => note !== undefined);
+  // The first text of a new Task is nothing anybody replaced. A later change
+  // shows it, and there it can be removed.
+  const texts = made ? [] : line.texts;
   return {
     ...line,
-    // The first text of a new Task is nothing anybody replaced.
-    texts: made ? [] : line.texts,
+    texts,
     did: listed(said) || (handedOver ? '' : 'changed this Task'),
     mark: mark ?? 'state',
     ...(handedOver ? { to: handedOver } : {}),
     ...(notes.length ? { note: notes.join(' · ') } : {}),
     removable:
       canRemoveTexts &&
-      line.texts.some(
+      texts.some(
         (change) =>
           !change.removed &&
           (change.before !== undefined || change.after !== undefined),

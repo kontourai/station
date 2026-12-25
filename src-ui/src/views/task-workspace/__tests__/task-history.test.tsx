@@ -28,6 +28,10 @@ vi.mock('@kontourai/station-sdk/task-relationships', () => ({
   }),
 }));
 
+vi.mock('../../../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { alias: 'casey', name: 'Casey Moss' } }),
+}));
+
 const AGENTS = new Map([['scout', 'Scout']]);
 const entry = (
   value: Partial<TaskHistoryEntry> & Pick<TaskHistoryEntry, 'by'>,
@@ -354,6 +358,39 @@ describe('the section', () => {
     expect(mocks.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Remove text' }));
     expect(mocks.remove).toHaveBeenCalledWith('described', expect.anything());
+  });
+
+  test('offers no removal where no text is shown', () => {
+    show(
+      history({
+        entries: [
+          entry({
+            id: 'made',
+            by: MAYA,
+            texts: [{ field: 'created' }, { field: 'title', after: 'Berths' }],
+          }),
+        ],
+      }),
+    );
+    expect(screen.getByText('Maya').closest('p')?.textContent).toContain(
+      'made this Task',
+    );
+    expect(screen.queryByRole('button', { name: /More about/ })).toBeNull();
+  });
+
+  test('marks your own changes with your initials, as the rest of the app does', () => {
+    show(
+      history({
+        entries: [
+          entry({
+            by: { kind: 'person', you: true },
+            texts: [{ field: 'created' }],
+          }),
+        ],
+      }),
+    );
+    const line = screen.getByText('You').closest('li')!;
+    expect(line.querySelector('.task-room-avatar')?.textContent).toBe('CM');
   });
 
   test('offers no removal to somebody who may only read', () => {

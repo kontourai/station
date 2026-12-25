@@ -17,14 +17,6 @@
   border-radius: var(--k-radius-sm);
   background: var(--k-panel);
 }
-.task-history__stage:first-child {
-  border-start-start-radius: var(--k-radius-lg);
-  border-end-start-radius: var(--k-radius-lg);
-}
-.task-history__stage:last-child {
-  border-start-end-radius: var(--k-radius-lg);
-  border-end-end-radius: var(--k-radius-lg);
-}
 .task-history__stage[data-look="ahead"] {
   border-style: dashed;
   background: none;
@@ -79,6 +71,9 @@
   gap: var(--k-space-3);
   padding-block-end: var(--k-space-4);
 }
+.task-history__line:last-child {
+  padding-block-end: 0;
+}
 /* From one face to the next, not beyond the last one of a day. */
 .task-history__line:not(:last-child)::before {
   position: absolute;
@@ -118,9 +113,16 @@
   display: grid;
   flex: 1;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   column-gap: var(--k-space-2);
+}
+/* The time and the menu stand beside the first line of a longer sentence. */
+.task-history__side {
+  display: flex;
+  min-block-size: var(--room-avatar-size);
+  align-items: center;
+  gap: var(--k-space-2);
 }
 .task-history__said {
   min-block-size: var(--room-avatar-size);
@@ -135,13 +137,14 @@
 }
 .task-history__arrow {
   color: var(--k-active);
-  vertical-align: -0.15em;
+  vertical-align: middle;
 }
 .task-history__to {
   --room-avatar-size: 24px;
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
+  vertical-align: middle;
 }
 .task-history__note,
 .task-history__text {

@@ -18,12 +18,14 @@ import {
   PlusGlyph,
   PullRequestGlyph,
   ReturnGlyph,
+  SearchGlyph,
 } from '../../components/icons/Glyph';
 import { StationMarkGlyph } from '../../components/icons/StationMarkGlyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { roomDayLabel, roomShortTime } from '../../components/room/groupRows';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
 import { ErrorState, SkeletonList } from '../../components/state';
+import { useAuth } from '../../contexts/AuthContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { changedWords } from './changed-words';
 import {
@@ -43,6 +45,7 @@ const MARKS: Record<HistoryMark, ComponentType> = {
   made: PlusGlyph,
   text: EditGlyph,
   state: PlayGlyph,
+  review: SearchGlyph,
   back: ReturnGlyph,
   done: CheckGlyph,
   'pull-request': PullRequestGlyph,
@@ -205,6 +208,7 @@ function Stages({ stages }: { stages: readonly HistoryStage[] }) {
 }
 
 function Avatar({ who }: { who: HistoryWho }) {
+  const { user } = useAuth();
   return who.look === 'station' ? (
     <span
       className="task-room-avatar task-room-avatar--agent task-history__station"
@@ -214,7 +218,9 @@ function Avatar({ who }: { who: HistoryWho }) {
     </span>
   ) : (
     <RoomAvatar
-      name={who.initialsOf ?? who.name}
+      name={
+        who.initialsOf ?? ((who.you && (user?.name || user?.alias)) || who.name)
+      }
       agent={who.look === 'agent'}
     />
   );
@@ -250,17 +256,23 @@ function Line({ line, onRemove }: { line: HistoryLine; onRemove(): void }) {
           )}
           <span className="sr-only"> at </span>
         </p>
-        <time className="task-history__time" dateTime={line.at}>
-          {roomShortTime(line.at)}
-        </time>
-        {line.removable && (
-          <ActionOverflowMenu
-            label={`More about: ${line.who.name} ${line.did}`}
-            actions={[
-              { key: 'remove', label: 'Remove this text…', onSelect: onRemove },
-            ]}
-          />
-        )}
+        <div className="task-history__side">
+          <time className="task-history__time" dateTime={line.at}>
+            {roomShortTime(line.at)}
+          </time>
+          {line.removable && (
+            <ActionOverflowMenu
+              label={`More about: ${line.who.name} ${line.did}`}
+              actions={[
+                {
+                  key: 'remove',
+                  label: 'Remove this text…',
+                  onSelect: onRemove,
+                },
+              ]}
+            />
+          )}
+        </div>
         {line.note && <p className="task-history__note">{line.note}</p>}
         {line.texts.map((text) =>
           text.removed ? null : (
