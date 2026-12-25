@@ -779,7 +779,9 @@ describe('the client secret is used only with its declared authorization server 
         integrationId: SERVER,
         expectedRevision: created.revision,
       }),
-    ).rejects.toThrow("Declare the client's authorization server");
+    ).rejects.toThrow(
+      "Add the authorization server to the tool server's OAuth client",
+    );
     await createIntegration(env, {
       oauthClient: { clientId: CLIENT_ID, issuer: ORIGIN },
     });

@@ -7356,7 +7356,7 @@ level (Windows uses `This PC`). `selectable: false` identifies a navigation-only
 level. Entry paths use the server platform's separators. Non-dot directories
 sort before dot directories, alphabetically within each group.
 
-For the Station owner only (the authority New Project's own form needs), an
+For the Station operator only (the authority New Project's own form needs), an
 entry also carries `isGitRepository`. The owner is the operator in person and,
 on a personal Station, one of the owner's own paired devices that qualifies for
 owner-device standing. A read-only device credential, a device tied to another
@@ -9307,7 +9307,7 @@ and `storage` has a `level`: `fine`, `elevated` or `severe`. A level rises
 when work waits or space is short. A busy CPU with nothing waiting is `fine`.
 `memory.availableBytes` is what the system can still hand out, so it is
 higher than `memory.freeBytes`, most of all on a Mac. `storage` appears only
-for the Station owner. A resource that could not be read is absent. Hosted
+for the Station operator. A resource that could not be read is absent. Hosted
 deployments and older hosts omit `load`. Nothing uses these readings to
 decide where work runs.
 

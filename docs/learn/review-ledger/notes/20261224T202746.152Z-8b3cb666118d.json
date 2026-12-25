@@ -1,0 +1,9 @@
+{
+  "revision": "02d61a4cf22847b103d5ffd59ca1fe71b334b128",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Carried over the worktree diff and commit chooser text that #7020 wrote into the removed context page. Checked against the code: the diff is taken against the last commit, limits match the constants, new files that cannot be drawn are named only on request, and a commit is built in an index of its own and refused when the list moved.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/glossary.md","note":"Added Commit chooser from #7020, checked against CommitChooser and the commit action.","inputs":["docs/glossary.md"]}
+  ]
+}
