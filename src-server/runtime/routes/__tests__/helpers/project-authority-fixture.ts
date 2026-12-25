@@ -343,6 +343,7 @@ export async function projectAuthorityFixture() {
       },
     });
   return {
+    restart,
     app,
     membership,
     scope,
@@ -357,6 +358,5 @@ export async function projectAuthorityFixture() {
     featurePreviews,
     checkout,
     graph,
-    restart,
   };
 }
