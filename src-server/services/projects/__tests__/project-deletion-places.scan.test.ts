@@ -5,9 +5,10 @@ import { expect, test } from 'vitest';
 import { GOES, WITH_THE_PROJECT } from './helpers/project-deletion-places.js';
 
 /**
- * Every source file that writes to disk and names a Project, with the decision
- * what happens to it when the Project is deleted. A new one fails this test
- * until somebody has decided.
+ * Every source file that writes to disk and names a Project or a Task, with the
+ * decision what happens to it when the Project is deleted. A new one fails this
+ * test until somebody has decided. What belongs to a Task stays with it, and
+ * goes when the Task is deleted.
  *
  * It must go? Give the store a way to forget a Project, add a step to
  * `projectStoreSteps` and fill it in `helpers/fill-project-stores.ts`. Then add
@@ -18,7 +19,7 @@ const src = fileURLToPath(new URL('../../../', import.meta.url));
 const WRITES =
   /JsonFileStore|DatabaseSync\(|CREATE TABLE|writeJson[A-Z]\w*\(|mutateJsonFile|appendFile(Sync)?\(|writeFile(Sync)?\(|createWriteStream\(|publishThroughOwnedFile|publishJsonFile|openPrivateSqlite|renameSync\(|INSERT (OR \w+ )?INTO/;
 const NAMES =
-  /projectId|projectSlug|projectFileProjects|project_id|project_slug|localProjectId|local_project/i;
+  /projectId|projectSlug|projectFileProjects|project_id|project_slug|localProjectId|local_project|taskId|task_id/i;
 
 const TASKS = 'Tasks stay, and so does what belongs to one';
 const CHATS = 'chats stay, and so does what belongs to one';
@@ -43,6 +44,12 @@ const STAYS: Record<string, string> = {
   'services/orchestration/sqlite-revision-evidence-persistence.ts': TASKS,
   'services/walkthroughs/task-walkthrough-store.ts': TASKS,
   'services/evidence/task-answer-support-module.ts': TASKS,
+  'services/benchmarks/task-benchmark-replay-store.ts': TASKS,
+  'services/orchestration/home-transfer-room-binding.ts': TASKS,
+  'services/projects/task-worktree-store.ts': TASKS,
+  'services/work-item-providers/task-follow-up-store.ts': TASKS,
+  'services/projects/work-follow-up.ts':
+    "a person's own reminders, about Tasks and chats, which stay",
   'services/orchestration/event-store.ts': CHATS,
   'services/orchestration/delegation-attempt-claim-store.ts': CHATS,
   'services/evidence/answer-assessment-module.ts': CHATS,
@@ -52,6 +59,12 @@ const STAYS: Record<string, string> = {
   'services/orchestration/project-supervision.ts': CHATS,
   'services/search/transcript-search-worker.ts': CHATS,
   'services/identity/linked-conversation-history.ts': CHATS,
+  'services/orchestration/cli-session-group.ts': CHATS,
+  'services/orchestration/create-request-claims.ts': CHATS,
+  'services/orchestration/ownership-tree.ts': CHATS,
+  'services/orchestration/peer-delegation-recovery.ts': CHATS,
+  'services/remote-task-engines/stores.ts': CHATS,
+  'services/session-summary/session-summary-store.ts': CHATS,
   'domain/config-loader-agents.ts':
     'agents stay, and say which Project they come from',
   'services/automation/automation-ledger.ts':
@@ -60,6 +73,8 @@ const STAYS: Record<string, string> = {
   'services/automation/automation-store.ts': 'as the automations',
   'services/automation/repair-controller.ts': 'as the automations',
   'services/automation/repair-store.ts': 'as the automations',
+  'services/orchestration/automation-rule-session-starts.ts':
+    'as the automations',
   'services/webhooks/inbound-webhook-store.ts': 'as the automations',
   'knowledge-store/memory-review-store.ts':
     "a person's own memories stay, with the ID of the Project they are about",
@@ -83,6 +98,9 @@ const STORES_NOTHING: Record<string, string> = {
     'only read, to take over the terminals of an earlier Station',
   'domain/migration.ts': 'moves files of an earlier Station once',
   'runtime/routes/runtime-route-support.ts': 'passes stores on',
+  'providers/adapters/muse-adapter.ts':
+    "hands a picture to the engine; the Task IDs are the engine's own",
+  'services/browser/browser-human-recording.ts': 'writes into the Task',
   'services/browser/browser-human-task-clip.ts': 'writes into the Task',
   'services/computer/computer-access-service.ts':
     'saves one switch; who has access is only in memory',
