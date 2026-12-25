@@ -24,6 +24,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useOwnFailure } from '../hooks/useOwnFailure';
 import {
   browserEpochMs,
   emitReconnectCheckpointPerformanceMark,
@@ -117,7 +118,10 @@ export function ProjectTaskRoomProvider({
     useState<RoomContextValue['stream']>('connecting');
   const [live, setLive] = useState<ProjectTaskRoomBrowserLiveSnapshot>();
   const [ownActorId, setOwnActorId] = useState<string>();
-  const [presenceError, setPresenceError] = useState<string>();
+  const [missedPresence, setPresenceError] = useState<string>();
+  // While Station cannot be reached, the app already says so for everything.
+  const ownFailure = useOwnFailure(missedPresence !== undefined);
+  const presenceError = ownFailure ? missedPresence : undefined;
   // A tab hidden for a while gives up this stream (#6937) and goes quiet, so
   // its viewer lapses from the room unless another tab still shows the Task.
   const released =
