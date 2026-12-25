@@ -96,8 +96,8 @@ src-ui/src/components/flow/WorkflowPlanPanel.tsx|exception|Workflow plan actions
 src-ui/src/components/header/AccountIdentity.tsx|covered|Initials render inside the HeaderActions trigger. 390px Chromium preview verified the updated avatar and 44px button. src-ui/src/pages/AccountWorkspace.test.tsx exercises local appearance changes.
 src-ui/src/components/header/AccountRows.tsx|covered|Standard anchored menu rows in the phone toolbar and desktop sidebar. src-ui/src/components/header/__tests__/OverflowMenu.regions.test.tsx exercises phone navigation. Chromium exercised the shared rows at 390px and 1380px.
 src-ui/src/components/header/Header.tsx|covered|tests/header-responsive.spec.ts
-src-ui/src/components/header/HeaderActions.tsx|covered|tests/header-responsive.spec.ts
-src-ui/src/components/header/HeaderBell.tsx|covered|tests/header-responsive.spec.ts
+src-ui/src/components/header/HeaderActions.tsx|covered|tests/toolbar-reachability.spec.ts
+src-ui/src/components/header/HeaderBell.tsx|covered|tests/toolbar-reachability.spec.ts
 src-ui/src/components/header/HeaderBreadcrumb.tsx|covered|src-ui/src/__tests__/HeaderChrome.test.tsx drives the route-specific breadcrumb links and layout picker. src-ui/src/components/header/__tests__/HeaderPaneCrumb.browser.test.tsx checks the pane name across desktop and phone widths and both themes.
 src-ui/src/components/header/NavigationHistoryControls.tsx|covered|tests/settings.spec.ts exercises the preview, toolbar buttons, shortcut and unsaved changes on desktop, and verifies that browser Back and Forward work at 390px with the toolbar group absent.
 src-ui/src/components/header/StationSwitcherMenu.tsx|exception|src-ui/src/__tests__/StationSwitcherMenu.test.tsx drives current/inactive selection, guarded cancellation, asynchronous failures and dismissal through the real chooser. It reuses menu-surface/menu-row and declares a 44px row floor with bounded scrolling; jsdom interaction tests do not measure layout. Chooser-specific narrow viewport and native gesture geometry remain separate verification work.
