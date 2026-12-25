@@ -1578,14 +1578,15 @@ describe('the bottom button of a closed panel without a bar', () => {
     expect(mark()).toBeNull();
   });
 
-  test('leaves the count to the bar while there is one, or the panel is open', () => {
+  test('leaves the count to the bar while there is one, and all of it to an open panel', () => {
     harness.closedPanelBar = true;
     const { rerender } = render(<RegionToolbarControls />);
     expect(mark()?.textContent).toBe('');
     harness.closedPanelBar = false;
     harness.regions.bottom.visible = true;
     rerender(<RegionToolbarControls />);
-    expect(mark()?.textContent).toBe('');
+    expect(mark()).toBeNull();
+    expect(button().title).not.toContain('Needs you');
   });
 
   test('says once where the panel opens, when its bar was hidden from its menu', async () => {

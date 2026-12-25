@@ -496,7 +496,11 @@ function ConnectedRegionToolbarControls({
         <RegionToggleButton
           key={toggle.region}
           toggle={toggle}
-          needsYou={panelWork.get(toggle.region)?.needsYou ?? false}
+          // An open panel says it itself, on the tab and in the chat.
+          needsYou={
+            !toggle.visible &&
+            (panelWork.get(toggle.region)?.needsYou ?? false)
+          }
           working={
             toggle.region === 'bottom' && !toggle.visible && withoutBar
               ? (panelWork.get('bottom')?.working ?? 0)
