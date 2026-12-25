@@ -58,7 +58,8 @@ export function lockHome(
   const locked = file();
   const database = new DatabaseSync(path, { timeout: patienceMs });
   try {
-    database.exec('BEGIN EXCLUSIVE');
+    // Nothing is ever written, so no journal either: one file, no more.
+    database.exec('PRAGMA journal_mode = MEMORY; BEGIN EXCLUSIVE');
   } catch (error) {
     database.close();
     if ((error as { errcode?: number }).errcode === SQLITE_BUSY) return null;

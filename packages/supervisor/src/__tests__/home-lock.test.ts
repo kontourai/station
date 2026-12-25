@@ -64,6 +64,7 @@ describe('one data folder, one running Station', () => {
     await kill(first.child);
     const mine = lockHome(home, 0);
     expect(mine).not.toBeNull();
+    expect(readdirSync(home)).toEqual([HOME_LOCK_FILE]);
     mine?.release();
     // Looking is no holding, and the file alone means nothing.
     expect(homeIsLocked(home)).toBe(false);
