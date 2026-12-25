@@ -5,6 +5,30 @@
   padding: var(--k-space-2);
   flex-shrink: 0;
 }
+/* The quiet sidebar's footer: labelled Customize and Settings rows pinned to
+   the bottom, the account control beside Settings. */
+.sidebar__footer--quiet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+
+.sidebar__quiet-settings {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+/* The narrow panel has every row as an icon, one under another. Updates and
+   the account come after the first paint; their room is there from the start. */
+.sidebar--collapsed :is(.sidebar__footer--quiet, .sidebar__quiet-settings) {
+  gap: 0;
+}
+.sidebar--collapsed .sidebar__quiet-settings {
+  flex-direction: column;
+  min-height: 104px;
+}
+
 .sidebar__update {
   display: flex;
 }

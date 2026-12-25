@@ -283,13 +283,10 @@ test('the shell skips ineligible remote work reads across reloads while Home che
   ).toBeVisible();
   expect(reads).toEqual([]);
 
-  // Home owns the explicit remote work notice. Its request must still
-  // reach the server, including when the server refuses it.
+  // Home owns remote work. Its request must still reach the server, including
+  // when the server refuses it. It says so only if another computer is set up.
   await page.goto('/');
-  await expect(
-    page.getByText('Ask the Station operator for access to remote work.'),
-  ).toBeVisible();
-  expect(reads).toEqual(['GET']);
+  await expect.poll(() => reads).toEqual(['GET']);
 
   const host = await openDeviceClassContext(
     browser,

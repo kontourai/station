@@ -42,6 +42,7 @@ import {
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
@@ -70,10 +71,12 @@ import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
 import { PinAnnouncer } from './pinAnnouncer';
+import { SidebarFixedPlaces } from './SidebarFixedPlaces';
 import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
 import { buildSidebarClassName } from './utils';
 import './ProjectSidebar.css';
+import './ProjectSidebarFooter.css';
 
 // The expanded sidebar's default width is `calc(var(--k-space-5) * 9)`
 // (ProjectSidebar.css) at the kit's 24px unit. A width dragged on this device
@@ -118,6 +121,7 @@ function ProjectSidebarImpl() {
   // both, so the read's own outcome decides what the Projects section says.
   const projectsRead = useProjectsRead();
   const projectsFailure = useRetainedReadFailure(projectsRead, { held: true });
+  const ownProjectsFailure = useOwnFailure(Boolean(projectsFailure));
   // Offline with nothing held is neither empty nor loading: one "Offline" row,
   // which asks again as soon as the connection is back.
   const online = useOnline();
@@ -127,7 +131,7 @@ function ProjectSidebarImpl() {
     online &&
     projects.length === 0 &&
     projectsRead.data !== undefined &&
-    !projectsFailure;
+    !ownProjectsFailure;
   // The rows under this component are not memoized, so this subscription is
   // what decides whether they re-render: a whole-snapshot read re-rendered
   // every mounted row on every dock toggle, font-size write and
@@ -423,6 +427,7 @@ function ProjectSidebarImpl() {
       onClick={newProject}
     />
   ) : null;
+  const fixedPlaces = <SidebarFixedPlaces {...quietProps} />;
   const projectRows = (
     <>
       {offlineNothingHeld &&
@@ -430,7 +435,11 @@ function ProjectSidebarImpl() {
       !effectiveCollapsed ? (
         <HeldReadNote since={0} />
       ) : null}
-      {online && isLoading && projects.length === 0 && !projectsFailure ? (
+      {online &&
+      projects.length === 0 &&
+      (projectsFailure
+        ? !ownProjectsFailure && projectsRead.data === undefined
+        : isLoading) ? (
         // Cold start: hold the list shape with pulsing rows instead of a
         // blank gap until projects resolve.
         <SkeletonList
@@ -443,7 +452,10 @@ function ProjectSidebarImpl() {
       {projectsConfirmedEmpty && !effectiveCollapsed && !emptyOrbitProjects ? (
         <Empty variant="compact" mark="glyph" label="No projects yet" />
       ) : null}
-      {online && projectsFailure && projects.length === 0 ? (
+      {online &&
+      projectsFailure &&
+      ownProjectsFailure &&
+      projects.length === 0 ? (
         // One compact row, never a card: a 216px sidebar has no room
         // for one, and an empty-looking list would say there are none.
         <ReadFailure
@@ -486,7 +498,10 @@ function ProjectSidebarImpl() {
       {projectsRead.data !== undefined && !effectiveCollapsed && (
         <HideableHeldReadNote
           since={projectsRead.dataUpdatedAt}
-          failed={Boolean(projectsFailure?.held && projects.length)}
+          failed={
+            ownProjectsFailure &&
+            Boolean(projectsFailure?.held && projects.length)
+          }
           warning={{
             id: 'sidebar-projects',
             label: 'Projects could not be refreshed',
@@ -696,7 +711,17 @@ function ProjectSidebarImpl() {
                   !effectiveCollapsed &&
                   sidebarSections?.shortcuts,
               }}
-              pending={null}
+              // Fixed places: only their extras wait for this code.
+              pending={fixedPlaces}
+              unavailable={(onRetry) => (
+                <>
+                  <LazyBoundaryError
+                    onRetry={onRetry}
+                    surface={{ id: 'sidebar-account', label: 'account' }}
+                  />
+                  {fixedPlaces}
+                </>
+              )}
               surface={{ id: 'sidebar-account', label: 'account' }}
             />
             {resizable && (

@@ -239,6 +239,7 @@ export function composeProjectRoomCoordinatorRuntime(
   interval.unref();
   return {
     coordinator,
+    store: opened.store,
     enabled,
     async close(): Promise<void> {
       clearInterval(interval);

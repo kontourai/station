@@ -1,17 +1,3 @@
-/* The quiet sidebar's footer: labelled Customize and Settings rows pinned to
-   the bottom, the account control beside Settings. */
-.sidebar__footer--quiet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-}
-
-.sidebar__quiet-settings {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
 .sidebar__footer--quiet .sidebar__project-btn {
   position: relative;
 }
@@ -25,16 +11,7 @@
   background: var(--k-caution);
 }
 
-/* The rail keeps every row as an icon, one under another. */
-.sidebar--collapsed :is(.sidebar__footer--quiet, .sidebar__quiet-settings) {
-  gap: 0;
-}
-.sidebar--collapsed .sidebar__quiet-settings {
-  flex-direction: column;
-}
-
-/* On the rail the Apps header becomes a rule, so Discover's `+` does not sit
-   straight under New Project's `+` with nothing between them. */
+/* On the rail the Apps header becomes a rule between Projects and apps. */
 .sidebar--collapsed:has(.sidebar__footer--quiet)
   .sidebar__section-label--boards {
   display: block;

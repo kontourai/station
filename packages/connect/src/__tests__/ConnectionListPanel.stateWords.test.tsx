@@ -243,7 +243,7 @@ describe('a saved Station row in the dialog', () => {
     ).toBe('Reachable');
     expect(
       row('Home Server').querySelector('.station-connect-chip')?.textContent,
-    ).toBe("Can't connect");
+    ).toBe('Offline');
     expect(within(row('Home Server')).getByRole('status').textContent).toMatch(
       /Can.t reach/,
     );

@@ -32,7 +32,16 @@ import {
   parseProjectRoomReactionInput,
 } from '@kontourai/station-contracts/project-room';
 import { parseProjectRoomNote } from '@kontourai/station-contracts/project-room-browser';
+import { eraseRows, overwriteDeletedText } from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import {
+  countProjectRoomMessages,
+  type DeletedProject,
+  deleteProjectRoomRows,
+  type ProjectRoomRemains,
+  projectRoomCopies,
+  projectRoomRemains,
+} from './project-room-deletion.js';
 import {
   PROJECT_ROOM_REPLICAS,
   ProjectRoomReplicas,
@@ -140,6 +149,8 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
   private pendingRoom: string | undefined;
   constructor(db: DatabaseSync) {
     super(db);
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     this.migrate();
   }
   private schemaVersion() {
@@ -273,6 +284,22 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
     return result;
   }
 
+  /** What lies outside this file and must go before its messages do. */
+  remainsOf(project: DeletedProject): ProjectRoomRemains {
+    return projectRoomRemains(this.db, project);
+  }
+  countOf(project: DeletedProject, ownerId: string) {
+    return countProjectRoomMessages(this.db, project, ownerId);
+  }
+  copiesOf(project: DeletedProject) {
+    return projectRoomCopies(this.db, project);
+  }
+  /** Deletes the Project's channels with everything in them (`eraseRows`). */
+  deleteProject(project: DeletedProject): boolean {
+    if (this.inReplicaOperation())
+      throw new ProjectRoomRefusal('writer_unavailable');
+    return eraseRows(this.db, () => deleteProjectRoomRows(this.db, project));
+  }
   /** The default room without `channelId`; otherwise that channel's room. */
   lookupRoom(
     scope: ProjectMembershipScope,

@@ -14,7 +14,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const agentCatalog = vi.hoisted(() => ({
   agents: [] as EnrichedAgentProjection[],
@@ -60,8 +60,10 @@ const mutationState = vi.hoisted(() => ({
 /** The host's `scheduledConversationTarget` answer; `undefined` is unanswered. */
 const hostCapability = vi.hoisted(() => ({
   conversationTarget: false as boolean | null | undefined,
-  /** The answer is still on its way. */
-  conversationTargetPending: false,
+  /** The question is on its way for the first time. */
+  asking: false,
+  /** How often it failed. */
+  failures: 0,
   /** `schedulerJobDisplayName`; `undefined` is unanswered. */
   displayName: true as boolean | null | undefined,
 }));
@@ -70,7 +72,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useScheduledConversationTargetCapability: () => ({
     data: hostCapability.conversationTarget,
-    isPending: hostCapability.conversationTargetPending,
+    isLoading: hostCapability.asking,
+    errorUpdateCount: hostCapability.failures,
   }),
   useSchedulerJobDisplayNameCapability: () => ({
     data: hostCapability.displayName,
@@ -144,7 +147,7 @@ describe('JobFormModal schedule compatibility', () => {
     agentCatalog.retry = () => {};
     agentCatalog.useRealPicker = false;
     hostCapability.conversationTarget = false;
-    hostCapability.conversationTargetPending = false;
+    hostCapability.asking = false;
     hostCapability.displayName = true;
   });
 
@@ -1959,9 +1962,145 @@ describe('Run in: external engines only where the host runs chat automations', (
     },
   );
 
+  describe('while Station has not said yet whether it runs chats', () => {
+    beforeEach(() => {
+      hostCapability.conversationTarget = undefined;
+      hostCapability.asking = true;
+      agentCatalog.agents = [
+        { slug: 'station', name: 'Station' } as EnrichedAgentProjection,
+      ];
+    });
+    afterEach(() => {
+      hostCapability.conversationTarget = false;
+      hostCapability.asking = false;
+      hostCapability.failures = 0;
+    });
+    const create = () =>
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Create automation',
+      });
+
+    test.each([
+      {
+        answer: 'yes',
+        arrives: { conversationTarget: true, asking: false },
+        shows: 'Its own chat',
+        stores: { target: { kind: 'dedicated', agent: 'station' } },
+      },
+      {
+        answer: 'no',
+        arrives: { conversationTarget: false, asking: false },
+        shows: 'An output file',
+        stores: { agent: 'station' },
+      },
+      {
+        // A read that could not reach Station answers `null`, not an error.
+        answer: 'a failure',
+        arrives: { conversationTarget: null, asking: false },
+        shows: 'An output file',
+        stores: { agent: 'station' },
+      },
+    ])(
+      'a late answer, $answer: Create waits for it, and what the form shows is stored',
+      ({ arrives, shows, stores }) => {
+        const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+        // Everything else can be filled in meanwhile.
+        fill();
+        expect(create().disabled).toBe(true);
+        fireEvent.click(create());
+        expect(addMutate).not.toHaveBeenCalled();
+        expect(screen.getByLabelText('Loading where results go')).toBeTruthy();
+        expect(screen.queryByText('An output file')).toBeNull();
+        expect(screen.queryByText('Its own chat')).toBeNull();
+
+        Object.assign(hostCapability, arrives);
+        rerender(<JobFormModal onClose={vi.fn()} />);
+        expect(screen.getByText(shows)).toBeTruthy();
+        expect(create().disabled).toBe(false);
+        fireEvent.click(create());
+        const [body] = addMutate.mock.calls[0]!;
+        expect(body).toMatchObject({
+          displayName: 'repo-digest',
+          prompt: 'Summarize the repo',
+          ...stores,
+        });
+        if (!('target' in stores)) expect(body).not.toHaveProperty('target');
+      },
+    );
+
+    test.each([
+      {
+        first: true,
+        later: [null, false],
+        shows: 'Its own chat',
+        stores: { kind: 'dedicated', agent: 'station' },
+      },
+      {
+        first: null,
+        later: [true],
+        shows: 'An output file',
+        stores: undefined,
+      },
+    ])(
+      'the first answer ($first) counts while the form is open, whatever comes later',
+      ({ first, later, shows, stores }) => {
+        const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
+        fill();
+        for (const answer of [first, ...later]) {
+          Object.assign(hostCapability, {
+            conversationTarget: answer,
+            asking: false,
+          });
+          rerender(<JobFormModal onClose={vi.fn()} />);
+          expect(screen.getByText(shows)).toBeTruthy();
+          expect(create().disabled).toBe(false);
+        }
+        fireEvent.click(create());
+        expect(addMutate.mock.calls[0]![0].target).toEqual(stores);
+      },
+    );
+
+    test('a question that failed with an error does not hold Create off while it is asked again', () => {
+      hostCapability.failures = 1;
+      render(<JobFormModal onClose={vi.fn()} />);
+      fill();
+      expect(screen.getByText('An output file')).toBeTruthy();
+      expect(create().disabled).toBe(false);
+    });
+
+    test('a place the person has already picked needs no answer, and stays when one comes', () => {
+      // A new element each time: React skips one it has already rendered.
+      const form = () => (
+        <JobFormModal
+          onClose={vi.fn()}
+          prefill={{ conversationId: 'conversation-1' }}
+        />
+      );
+      const { rerender } = render(form());
+      fireEvent.click(screen.getByRole('button', { name: 'Its own chat' }));
+      fill();
+      expect(create().disabled).toBe(false);
+
+      Object.assign(hostCapability, {
+        conversationTarget: false,
+        asking: false,
+      });
+      rerender(form());
+      expect(
+        screen
+          .getByRole('button', { name: 'Its own chat' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      fireEvent.click(create());
+      expect(addMutate.mock.calls[0]![0]).toMatchObject({
+        target: { kind: 'dedicated', agent: 'station' },
+      });
+    });
+  });
+
   test('names no destination or Agent fault until the host has answered', () => {
     hostCapability.conversationTarget = undefined;
-    hostCapability.conversationTargetPending = true;
+    hostCapability.asking = true;
     const { rerender } = render(<JobFormModal onClose={vi.fn()} />);
     fill();
     const guesses = /An output file|Its own chat|^Automations need an agent/;
@@ -1976,7 +2115,7 @@ describe('Run in: external engines only where the host runs chat automations', (
     expect(submit().disabled).toBe(true);
 
     hostCapability.conversationTarget = true;
-    hostCapability.conversationTargetPending = false;
+    hostCapability.asking = false;
     rerender(<JobFormModal onClose={vi.fn()} />);
     expect(screen.getByText('Its own chat')).toBeTruthy();
     expect(submit().disabled).toBe(false);
@@ -2000,6 +2139,108 @@ describe('Run in: external engines only where the host runs chat automations', (
     expect(body).not.toHaveProperty('monitor');
     expect(body).not.toHaveProperty('agent');
     expect(screen.queryByLabelText('Retries')).toBeNull();
+  });
+
+  test('another place for a saved automation is sent apart from its name', () => {
+    hostCapability.conversationTarget = true;
+    render(
+      <JobFormModal
+        onClose={vi.fn()}
+        job={{
+          name: 'check',
+          provider: 'built-in',
+          cron: '0 8 * * *',
+          prompt: 'Check',
+          enabled: true,
+          agent: 'claude',
+          target: { kind: 'conversation', conversationId: 'conversation-1' },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Its own chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate.mock.lastCall?.[0]).toMatchObject({
+      target: 'check',
+      changes: { target: { kind: 'dedicated' } },
+    });
+  });
+
+  describe('moved from a chat to its own', () => {
+    const inChat = {
+      name: 'check',
+      provider: 'built-in',
+      cron: '0 8 * * *',
+      prompt: 'Check',
+      enabled: true,
+      target: {
+        kind: 'conversation' as const,
+        conversationId: 'conversation-1',
+      },
+    };
+    beforeEach(() => {
+      hostCapability.conversationTarget = true;
+      agentCatalog.agents = [
+        { slug: 'station', name: 'Station Assistant' },
+        { slug: 'release-notes', name: 'Release notes' },
+      ] as EnrichedAgentProjection[];
+    });
+
+    test("it goes on with that chat's Agent, and nothing is saved before it is known", () => {
+      const form = (props: object) => (
+        <JobFormModal onClose={vi.fn()} job={inChat} {...props} />
+      );
+      const { rerender } = render(form({ findingChatAgent: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Its own chat' }));
+      expect(screen.queryByLabelText('Agent')).toBeNull();
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Save changes',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+
+      rerender(form({ chatAgentSlug: 'release-notes' }));
+      expect((screen.getByLabelText('Agent') as HTMLInputElement).value).toBe(
+        'release-notes',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      expect(editMutate.mock.lastCall?.[0]).toMatchObject({
+        changes: { target: { kind: 'dedicated', agent: 'release-notes' } },
+      });
+    });
+
+    test("while it stays in the chat, the form names that chat's Agent", () => {
+      render(
+        <JobFormModal
+          onClose={vi.fn()}
+          job={{ ...inChat, agent: 'station' }}
+          chatAgentSlug="release-notes"
+          chatName="Notes for 2.4"
+        />,
+      );
+      expect(
+        screen
+          .getByRole('button', { name: '“Notes for 2.4”' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        screen.getByText(/^Uses this chat’s agent: Release notes/),
+      ).toBeTruthy();
+    });
+
+    test('an automation with its own chat keeps its own Agent', () => {
+      render(
+        <JobFormModal
+          onClose={vi.fn()}
+          job={{ ...inChat, target: { kind: 'dedicated', agent: 'station' } }}
+          chatAgentSlug="release-notes"
+        />,
+      );
+      expect((screen.getByLabelText('Agent') as HTMLInputElement).value).toBe(
+        'station',
+      );
+    });
   });
 
   test('opened from a chat, it runs in that chat', () => {

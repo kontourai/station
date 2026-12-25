@@ -14,6 +14,7 @@ import { hasPrincipalNotificationAudience } from '@kontourai/station-shared/noti
 import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import {
+  type AutomationRunRef,
   NotificationDedupeSourceConflictError,
   NotificationReservedFieldError,
   type NotificationService,
@@ -40,6 +41,10 @@ export function createNotificationRoutes(
       sessionId: string,
       authority: SessionReadAuthority,
     ) => boolean;
+    /** Which automation runs this request's person may open now. */
+    automationRunReader?: (
+      c: Context,
+    ) => Promise<(run: AutomationRunRef) => boolean>;
     /**
      * #2584: whether the request declares itself a station-control agent
      * tool call (`isAgentOriginatedRequest`). Such a request may not create
@@ -103,7 +108,11 @@ export function createNotificationRoutes(
     };
     const rows =
       c.req.query('inbox') === '1'
-        ? await notificationService.listInbox(filters)
+        ? await notificationService.listInbox(
+            filters,
+            options.automationRunReader &&
+              (() => options.automationRunReader!(c)),
+          )
         : await notificationService.list(filters);
     const data = rows.filter((row) => canReadNotification(row, c.req.raw));
     return c.json({ success: true, data });

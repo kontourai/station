@@ -196,6 +196,7 @@
     "./project-chat-defaults": "./src/project-chat-defaults.ts",
     "./project-checkout-freshness": "./src/project-checkout-freshness.ts",
     "./project-open-factory": "./src/project-open-factory.ts",
+    "./project-deletion": "./src/project-deletion.ts",
     "./project-lifecycle": "./src/project-lifecycle.ts",
     "./registry-lifecycle": "./src/registry-lifecycle.ts",
     "./runtime": "./src/runtime.ts",

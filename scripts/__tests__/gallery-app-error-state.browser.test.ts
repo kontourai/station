@@ -9,7 +9,7 @@ import {
 } from '@playwright/test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXTENSIONS_UNAVAILABLE_LABEL } from '../../src-ui/src/core/pluginRegistryCopy';
 import { enUSCatalog } from '../../src-ui/src/i18n/catalog.en-US';
 import {
@@ -41,6 +41,13 @@ import { judge } from '../gallery-ui-findings.mjs';
 // tests/screenshots.spec.ts wires it (observeGalleryRequests feeding the
 // document tracker and the failed-request log, captureScreens running the
 // real attemptScreen) against a small real page.
+
+// A sidebar part says that it failed only once it has stayed failed with the
+// Station in reach (`useOwnFailure`, which has its own tests). A static render
+// runs no effects, so the fixture shows the state it settles in.
+vi.mock('../../src-ui/src/hooks/useOwnFailure', () => ({
+  useOwnFailure: (failed: boolean) => failed,
+}));
 
 let browser: Browser;
 let page: Page;

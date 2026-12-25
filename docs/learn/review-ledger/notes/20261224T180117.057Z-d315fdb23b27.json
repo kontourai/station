@@ -1,0 +1,15 @@
+{
+  "revision": "7d24e91503840872e7bb840da75c5d66f4e52ab2",
+
+  "notes": [
+    {"path":"CONTRIBUTING.md","note":"Added which checks a change must pass. Checked: the fast checks behind the required Source verification policy status run lint, typecheck, tests and veritas readiness.","inputs":["CONTRIBUTING.md"]},
+
+    {"path":"README.md","note":"Lessons need no preview, only recorded decisions and a knowledge store, read in TaskLearningPanel and its design. The personal lead moved to not yet, as the owner decided on 2026-12-24.","inputs":["README.md"]},
+
+    {"path":"docs/strategy/README.md","note":"The old CI rule points to Contributing, which now names the checks.","inputs":["docs/strategy/README.md"]},
+
+    {"path":"docs/guides/contributing.md","note":"One sentence on required checks was added; the routes and rules the citing page repeats are unchanged.","inputs":["CONTRIBUTING.md"]},
+
+    {"path":"docs/user/contributing.md","note":"One sentence on required checks was added; the routes and rules the citing page repeats are unchanged.","inputs":["CONTRIBUTING.md"]}
+  ]
+}

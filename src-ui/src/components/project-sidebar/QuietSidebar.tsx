@@ -21,7 +21,6 @@ import { SIDEBAR_ICONS } from './nav-items';
 import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
-import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
 
 /**

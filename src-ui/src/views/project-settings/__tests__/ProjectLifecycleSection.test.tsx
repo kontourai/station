@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   preview: undefined as unknown,
   previewError: null as unknown,
+  refetch: vi.fn(async () => {}),
 }));
 
 beforeEach(() => {
@@ -55,17 +56,21 @@ vi.mock('@kontourai/station-sdk', () => {
             data: mocks.previewError ? undefined : mocks.preview,
             error: mocks.previewError,
             isError: Boolean(mocks.previewError),
-            refetch: vi.fn(),
+            refetch: mocks.refetch,
           }
-        : { data: undefined, error: null, isError: false, refetch: vi.fn() },
+        : {
+            data: undefined,
+            error: null,
+            isError: false,
+            refetch: mocks.refetch,
+          },
   };
 });
 
-const {
-  ProjectLifecycleSection,
-  deletionPreviewLines,
-  lifecycleResultSummary,
-} = await import('../ProjectLifecycleSection');
+const { toastStore } = await import('../../../contexts/ToastContext');
+const { ProjectLifecycleSection, lifecycleResultSummary } = await import(
+  '../ProjectLifecycleSection'
+);
 
 describe('ProjectLifecycleSection', () => {
   it('pauses and says how many running chats it stopped', async () => {
@@ -154,17 +159,66 @@ describe('ProjectLifecycleSection', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent).toContain(
-      'Project settings, saved views, 1 knowledge document, 3 schedules',
+    const lines = [...dialog.querySelectorAll('li')].map((item) =>
+      item.textContent?.trim(),
     );
-    expect(dialog.textContent).toContain('4 running chats');
-    expect(dialog.textContent).toContain(
-      '7 Tasks, 12 chats, the repository checkout, pushed branches and pull requests',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(lines).toEqual([
+      '1 knowledge document',
+      '3 schedules',
+      '2 saved views',
+      'Project settingsSuch as tools, agent teams and invitations',
+      '7 TasksFind them with Search. Only title and status can still be opened',
+      '12 chats',
+      'Checkout, branches and pull requests',
+      '4 running chats',
+    ]);
+    // A second, deliberate step before anything can go.
+    const confirm = screen.getByRole('button', { name: 'Delete Project' });
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.click(confirm);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    const accept = () =>
+      screen.getByRole('checkbox', { name: 'Delete all of this for good' });
+    fireEvent.click(accept());
+    expect(confirm).toHaveProperty('disabled', false);
+    // The tick belongs to one question: closing it takes the tick away.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+    expect(accept()).toHaveProperty('checked', false);
+    fireEvent.click(accept());
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(mocks.remove).toHaveBeenCalledWith('atlas');
   });
+});
+
+it.each([
+  ['says so while some of its data is still there', false, 1],
+  ['says nothing more when all of it is gone', true, 0],
+])('after a Delete %s', async (_, cleaned, notices) => {
+  const show = vi.spyOn(toastStore, 'show').mockReturnValue('');
+  mocks.preview = {
+    removes: { layouts: 0, knowledgeDocuments: 0, schedules: 0 },
+    stops: { runningSessions: 0 },
+    keeps: { tasks: 0, sessions: 0 },
+  };
+  mocks.remove.mockResolvedValue({ cleaned });
+  const onDeleted = vi.fn();
+  render(
+    <ProjectLifecycleSection
+      slug="atlas"
+      name="Atlas"
+      lifecycle={undefined}
+      onDeleted={onDeleted}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Delete Project' }),
+  );
+  await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+  expect(show).toHaveBeenCalledTimes(notices);
+  show.mockRestore();
 });
 
 describe('copy helpers', () => {
@@ -179,13 +233,87 @@ describe('copy helpers', () => {
     ).toBe('Archived. Stopped 2 running chats. 1 chat still finishing.');
   });
 
-  it('leaves out Stops when nothing is running', () => {
+  const empty = {
+    removes: { layouts: 0, knowledgeDocuments: 0, schedules: 0 },
+    stops: { runningSessions: 0 },
+    keeps: { tasks: 0, sessions: 0 },
+  };
+
+  it('says why it can’t be deleted now, and offers nothing to press', async () => {
+    mocks.preview = {
+      ...empty,
+      channels: {
+        messages: 3,
+        byOtherPeople: 0,
+        agentChats: 0,
+        copies: [{ station: 'Home', goesOn: true }],
+        blocked: 'standby',
+        losingAccess: 0,
+      },
+    };
+    render(
+      <ProjectLifecycleSection
+        slug="atlas"
+        name="Atlas"
+        lifecycle={undefined}
+        onDeleted={vi.fn()}
+      />,
+    );
+    const why = 'This is the safety copy for the Project on Home.';
+    fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: '“Atlas” can’t be deleted now',
+    });
+    expect(dialog.textContent).toContain(why);
+    // It doesn't list what goes while nothing can go.
+    expect(screen.queryByText('Gone for good')).toBeNull();
+    expect(dialog.querySelector('input')).toBeNull();
     expect(
-      deletionPreviewLines({
-        removes: { layouts: 1, knowledgeDocuments: 0, schedules: 0 },
-        stops: { runningSessions: 0 },
-        keeps: { tasks: 1, sessions: 1 },
-      }).stops,
-    ).toEqual([]);
+      [...dialog.querySelectorAll('.button')].map((b) => b.textContent),
+    ).toEqual(['Close']);
+  });
+
+  it('asks for the second step only when more than settings goes', async () => {
+    const ask = async () => {
+      const view = render(
+        <ProjectLifecycleSection
+          slug="atlas"
+          name="Atlas"
+          lifecycle={undefined}
+          onDeleted={vi.fn()}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+      await screen.findByRole('alertdialog');
+      const state = {
+        tick: screen.queryByRole('checkbox') !== null,
+        ready: !(
+          screen.getByRole('button', {
+            name: 'Delete Project',
+          }) as HTMLButtonElement
+        ).disabled,
+        text: screen.getByRole('alertdialog').textContent,
+      };
+      view.unmount();
+      return state;
+    };
+    mocks.preview = empty;
+    expect(await ask()).toMatchObject({ tick: false, ready: true });
+    mocks.preview = {
+      ...empty,
+      removes: { ...empty.removes, knowledgeDocuments: null },
+    };
+    const unknown = await ask();
+    expect(unknown).toMatchObject({ tick: true, ready: false });
+    expect(unknown.text).toContain(
+      'Knowledge documentsStation couldn’t count these yet',
+    );
+    expect(unknown.text).not.toContain('0 knowledge');
+    mocks.previewError = new Error('Unavailable');
+    expect(await ask()).toMatchObject({ tick: true, ready: false });
+    // Still counting: nothing to agree to yet.
+    mocks.previewError = null;
+    mocks.preview = undefined;
+    expect(await ask()).toMatchObject({ tick: false, ready: false });
   });
 });

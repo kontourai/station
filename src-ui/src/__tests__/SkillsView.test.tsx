@@ -614,7 +614,7 @@ describe('SkillsView', () => {
     expect(about.getByText('Every agent')).toBeTruthy();
     expect(
       about.getByRole('link', { name: 'Station' }).getAttribute('href'),
-    ).toBe('/agents/station?tab=skills');
+    ).toBe('/agents/station/skills');
     expect(about.getByText('Added').nextElementSibling?.textContent).toMatch(
       /14/,
     );

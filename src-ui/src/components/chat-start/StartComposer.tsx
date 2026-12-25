@@ -30,7 +30,6 @@ import {
   MODEL_NOT_REPORTED,
   modelOptionLabel,
   type SelectableModel,
-  shortModelLabel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
@@ -41,7 +40,7 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { Skeleton } from '../state';
+import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
@@ -355,6 +354,7 @@ export function StartComposer({
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
+  notice = null,
   note,
   files,
   voice,
@@ -437,6 +437,8 @@ export function StartComposer({
    * work" cards stand where they would).
    */
   hideHeading?: boolean;
+  /** What just happened to Start, on the box's own bottom edge. */
+  notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
@@ -566,53 +568,11 @@ export function StartComposer({
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
     : undefined;
-  // Agent & model gives its width up to keep the bar one row: the model's
-  // name ends in an ellipsis, then leaves the control (ComposerRunControl.css).
-  // Where the control does not show the whole name, the location line does:
-  // a phone shows no tooltip.
-  const [modelCut, setModelCut] = useState(false);
-  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentModel}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
-  useLayoutEffect(() => {
-    const name = rootRef.current?.querySelector('.composer-run-control__model');
-    if (!name || typeof ResizeObserver === 'undefined') {
-      setModelCut(false);
-      return;
-    }
-    // Updating the location line can resize the same control in WebKit.
-    // Measure its settled width after resize delivery.
-    let frame: number | undefined;
-    const observer = new ResizeObserver(() => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        setModelCut(name.scrollWidth > name.clientWidth);
-      });
-    });
-    observer.observe(name);
-    return () => {
-      observer.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [modelNameKey]);
-  const locationModel =
-    modelCut && !firstRun && agentModel
-      ? shortModelLabel(agentModel, offeredModelLabels)
-      : undefined;
-  const modelName = locationModel ? (
-    <span
-      className="start-composer__folder start-composer__model"
-      title={agentModel}
-    >
-      Uses {locationModel}
-    </span>
-  ) : null;
   const folderTip =
     project.status === 'ready' && project.folder && project.folderIsHelp ? (
       <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
     ) : null;
-  // With no workspace choice between them, the folder's help follows the name.
-  const tipBesideModel = Boolean(modelName && folderTip && !workspace);
+  const hasLocation = !hideLocation || Boolean(workspace);
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -1041,83 +1001,88 @@ export function StartComposer({
             </StartRunGroup>
           </div>
         </div>
+        {/* The box's last line: where the chat runs, and in its place what
+            just happened to Start. A box without that line has the notice over
+            its edge instead, so nothing moves there either. */}
+        <AttachedNotice
+          notice={notice}
+          place={hasLocation ? 'line' : 'over'}
+          className="start-composer__edge"
+        >
+          {hasLocation && (
+            <div className="start-composer__location">
+              {!hideLocation && stationControl}
+              {/* Where the chat runs is one line: the Station, the checkout or
+                  worktree, then the folder. In the bar this choice took a row of
+                  its own on a phone and pushed Start off the tools' row. */}
+              {workspace && (
+                // The row's compact picker, like the Station's beside it, shows
+                // the choice. The select over it takes the press and the keys
+                // and keeps the phone field size, so focus does not zoom a page.
+                <span className="choice-trigger start-composer__workspace">
+                  <span aria-hidden="true">
+                    {WORKSPACE_LABELS[workspace.mode]}
+                  </span>
+                  <ArrowDownGlyph className="choice-caret" />
+                  <Select
+                    aria-label="Workspace"
+                    aria-describedby={
+                      pending || promptReadOnly
+                        ? pendingReasonId
+                        : workspaceReason
+                          ? workspaceReasonId
+                          : undefined
+                    }
+                    disabled={
+                      pending ||
+                      promptReadOnly ||
+                      Boolean(workspace.lockedReason)
+                    }
+                    value={workspace.mode}
+                    onChange={(event) =>
+                      workspace.onChange(
+                        event.target.value === 'worktree'
+                          ? 'worktree'
+                          : 'shared',
+                      )
+                    }
+                  >
+                    <option value="shared">{WORKSPACE_LABELS.shared}</option>
+                    <option
+                      value="worktree"
+                      disabled={Boolean(workspace.unavailableReason)}
+                    >
+                      {WORKSPACE_LABELS.worktree}
+                    </option>
+                  </Select>
+                </span>
+              )}
+              {workspaceReason ? (
+                <span id={workspaceReasonId} className="start-composer__folder">
+                  {workspaceReason}
+                </span>
+              ) : workspace?.mode === 'worktree' ? (
+                <span className="start-composer__folder">
+                  Runs in a new worktree
+                </span>
+              ) : (
+                project.status === 'ready' &&
+                project.folder &&
+                (project.folderIsHelp ? (
+                  folderTip
+                ) : (
+                  <span
+                    className="start-composer__folder"
+                    title={project.folderTitle ?? project.folder}
+                  >
+                    {project.folder}
+                  </span>
+                ))
+              )}
+            </div>
+          )}
+        </AttachedNotice>
       </div>
-      {(!hideLocation || workspace || locationModel) && (
-        <div className="start-composer__location">
-          {!hideLocation && stationControl}
-          {locationModel &&
-            (tipBesideModel ? (
-              // The folder's "i" moves with the name: alone it took a line.
-              <span className="start-composer__model-help">
-                {modelName}
-                {folderTip}
-              </span>
-            ) : (
-              modelName
-            ))}
-          {/* Where the chat runs is one line: the Station, the checkout or
-              worktree, then the folder. In the bar this choice took a row of
-              its own on a phone and pushed Start off the tools' row. */}
-          {workspace && (
-            // The row's compact picker, like the Station's beside it, shows
-            // the choice. The select over it takes the press and the keys
-            // and keeps the phone field size, so focus does not zoom a page.
-            <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">{WORKSPACE_LABELS[workspace.mode]}</span>
-              <ArrowDownGlyph className="choice-caret" />
-              <Select
-                aria-label="Workspace"
-                aria-describedby={
-                  pending || promptReadOnly
-                    ? pendingReasonId
-                    : workspaceReason
-                      ? workspaceReasonId
-                      : undefined
-                }
-                disabled={
-                  pending || promptReadOnly || Boolean(workspace.lockedReason)
-                }
-                value={workspace.mode}
-                onChange={(event) =>
-                  workspace.onChange(
-                    event.target.value === 'worktree' ? 'worktree' : 'shared',
-                  )
-                }
-              >
-                <option value="shared">{WORKSPACE_LABELS.shared}</option>
-                <option
-                  value="worktree"
-                  disabled={Boolean(workspace.unavailableReason)}
-                >
-                  {WORKSPACE_LABELS.worktree}
-                </option>
-              </Select>
-            </span>
-          )}
-          {workspaceReason ? (
-            <span id={workspaceReasonId} className="start-composer__folder">
-              {workspaceReason}
-            </span>
-          ) : workspace?.mode === 'worktree' ? (
-            <span className="start-composer__folder">
-              Runs in a new worktree
-            </span>
-          ) : (
-            project.status === 'ready' &&
-            project.folder &&
-            (project.folderIsHelp ? (
-              !tipBesideModel && folderTip
-            ) : (
-              <span
-                className="start-composer__folder"
-                title={project.folderTitle ?? project.folder}
-              >
-                {project.folder}
-              </span>
-            ))
-          )}
-        </div>
-      )}
       {note && <p className="start-composer__note">{note}</p>}
       {children}
     </form>
