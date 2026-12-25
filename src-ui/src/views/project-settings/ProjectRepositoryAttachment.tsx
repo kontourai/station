@@ -137,7 +137,7 @@ export function ProjectRepositoryAttachment({
       ) : identity.isError && !missing ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t load this Project’s repositories"
+          title="Couldn't load this Project's repositories"
           description={errorText(identity.error)}
           action={
             <Button onClick={() => void identity.refetch()}>Try again</Button>
