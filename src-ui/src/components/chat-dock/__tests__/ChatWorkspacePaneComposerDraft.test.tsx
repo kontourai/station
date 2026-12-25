@@ -1081,6 +1081,58 @@ test('the open pane records the chat on screen as viewed (#4266)', async () => {
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
 });
 
+test.each([
+  { where: 'page', stays: 'chat' },
+  { where: 'dock', stays: 'list' },
+] as const)(
+  'a $where that gets narrow beside its list keeps the $stays',
+  async ({ where }) => {
+    dockProbe.chatWorkspace = true;
+    let width = 1000;
+    const measured = new Set<() => void>();
+  const observerBefore = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {
+          measured.add(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {
+          measured.delete(this.callback);
+        }
+      },
+    );
+    const clientWidth = vi
+      .spyOn(Element.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => width);
+    try {
+      openChatA();
+      act(() => deviceSettingsStore.set('inboxOpen', true));
+      navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+      if (where === 'page') renderPane('pulse');
+      else renderDockedPane();
+      await screen.findByTestId('active-chat-body');
+      // A panel opened beside it.
+      width = 480;
+      act(() => {
+        for (const measure of [...measured]) measure();
+      });
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('region', { name: 'Chats' }) !== null).toBe(
+        where === 'dock',
+      );
+    } finally {
+      clientWidth.mockRestore();
+      vi.stubGlobal('ResizeObserver', observerBefore);
+      dockProbe.chatWorkspace = false;
+    }
+  },
+);
+
 test('a phone opens its dock at the inbox without adding a modal layer', async () => {
   dockProbe.mobile = true;
   openChatA();

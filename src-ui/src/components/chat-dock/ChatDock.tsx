@@ -1599,13 +1599,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     } else if (
       isInboxOpen &&
       !bookPanels &&
+      // A page's own chat stays when a panel opens beside it, as in Chats.
+      !(isFullscreenPlacement && activeChat) &&
       !readerRef.current?.contains(document.activeElement)
     ) {
       setMobileInboxOpen(true);
     }
   }, [
+    activeChat,
     bookPanels,
     chatWorkspace,
+    isFullscreenPlacement,
     isInboxOpen,
     isMobile,
     mobileInboxOpen,
