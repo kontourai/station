@@ -346,7 +346,7 @@ claiming a live turn. Manual links alone supply no dispatch evidence.
 The projection does not open the chats, because that
 reads each one's whole history. It checks the lineage, the Project in the
 start/configuration metadata of every Session, and the reader's access to each.
-Only a chat in the conversation archive is opened, which restores it.
+A chat in the conversation archive is read there and stays in it.
 A reserved or failed continuation's unstarted lineage tail keeps
 the chat associated when its earlier Sessions pass;
 the tail must still have no start/configuration metadata. A persisted control

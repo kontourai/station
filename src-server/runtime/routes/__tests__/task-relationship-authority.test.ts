@@ -591,7 +591,7 @@ test('a list shows a chat that waits for its next start, and none that is not th
   expect(await chats('other')).toEqual([]);
 });
 
-test('a list still shows a chat whose history was put into the archive', async () => {
+test('a list shows a chat whose history is in the archive, and leaves it there', async () => {
   const h = await fixture();
   expect((await h.link('chat')).status).toBe(200);
   await h.store.runConversationRetention({
@@ -606,6 +606,7 @@ test('a list still shows a chat whose history was put into the archive', async (
       expect.objectContaining({ workChatConversationIds: ['chat'] }),
     ]);
   }
+  expect(h.store.isConversationArchived('chat')).toBe(true);
 });
 
 test('task list omits chats whose Task admission disappeared and propagates unexpected failures', async () => {

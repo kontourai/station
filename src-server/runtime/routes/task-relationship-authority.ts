@@ -37,10 +37,7 @@ export function createTaskRelationshipAuthority(deps: {
   >;
   events?: Pick<
     EventStore,
-    | 'conversationSessions'
-    | 'conversationForSession'
-    | 'isConversationArchived'
-    | 'latestEventByMethods'
+    'conversationSessions' | 'conversationForSession' | 'listEventPayloads'
   >;
   readAuthority(request: Request): SessionReadAuthority;
   current(request: Request): boolean;
@@ -129,20 +126,20 @@ export function createTaskRelationshipAuthority(deps: {
           },
         );
       }
+      // Also finds them in the archive, without bringing the chat back.
       const start = (sessionId: string) =>
-        deps.events!.latestEventByMethods(sessionId, [
-          'session.started',
-          'session.configured',
-        ]);
+        deps
+          .events!.listEventPayloads(sessionId, [
+            'session.started',
+            'session.configured',
+          ])
+          .at(-1);
       for (const id of candidates) {
         // Opening a chat reads and folds all of it. A list asks for every chat
         // of every Task, and needs none of that: who may read a chat and whose
         // Project it is are checked below, for a list and for one chat alike.
-        // Only an archived chat is opened, which brings it back.
-        const byFacts =
-          target !== undefined && !deps.events?.isConversationArchived(id);
         let openedSession: string | undefined;
-        if (!byFacts) {
+        if (!target) {
           const opened = await deps.sessions.resolveConversationOpen(
             id,
             reader,
@@ -172,10 +169,10 @@ export function createTaskRelationshipAuthority(deps: {
           tail?.sessionId === child ? tail.predecessorSessionId : undefined;
         // Conversation open may describe the authorized predecessor of an
         // unstarted continuation. Only that exact reserved tail lacks scope metadata.
-        const reservedChild = byFacts
+        const reservedChild = target
           ? reserved !== undefined && !start(child)
           : openedSession !== child && reserved === openedSession;
-        if (!byFacts && openedSession !== child && !reservedChild) continue;
+        if (!target && openedSession !== child && !reservedChild) continue;
         const lineage = JSON.stringify(links);
         const ownership = () => {
           if (
@@ -188,9 +185,8 @@ export function createTaskRelationshipAuthority(deps: {
             .map((link) => link.sessionId);
           if (!ids.length) ids.push(id);
           return ids.every((sessionId) => {
-            const event = start(sessionId);
-            if (reservedChild && sessionId === child) return !event;
-            const payload = event?.payload;
+            const payload = start(sessionId);
+            if (reservedChild && sessionId === child) return !payload;
             if (
               !payload ||
               (payload.method !== 'session.started' &&
