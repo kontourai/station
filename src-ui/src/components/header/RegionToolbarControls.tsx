@@ -332,13 +332,14 @@ function RegionToggleButton({
         region={toggle.region}
         fill={toggle.visible ? 'filled' : holds ? 'outlined' : 'none'}
       />
-      {(needsYou || working > 0) && (
-        <span
-          className="app-toolbar__region-mark"
-          data-needs-you={needsYou || undefined}
-          aria-hidden="true"
-        >
-          {working || null}
+      {/* Two facts, two signs: a number in the need's colour would read as
+          that many chats needing the person. */}
+      {needsYou && (
+        <span className="app-toolbar__region-mark" aria-hidden="true" />
+      )}
+      {working > 0 && (
+        <span className="app-toolbar__region-count" aria-hidden="true">
+          {working}
         </span>
       )}
     </button>
