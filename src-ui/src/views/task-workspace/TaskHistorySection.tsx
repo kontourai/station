@@ -149,7 +149,7 @@ export function TaskHistorySection({
       <ConfirmModal
         isOpen={removing !== null}
         title="Remove this text?"
-        message="The old and the new text go for good, here and wherever the same text stands in this Task's history. The line stays and says who removed it. The Task itself does not change."
+        message="The old and the new text go for good, also where the same text stands elsewhere in this history. The line stays and says who removed it. The Task itself does not change. Backups made before now still have the text."
         confirmLabel="Remove text"
         variant="danger"
         pending={remove.isPending}
