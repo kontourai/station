@@ -1,6 +1,7 @@
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
+  SIGNED_IN_AGAIN_CONTINUE_PROMPT,
   stoppedTurnReason,
   TURN_ENGINE_ENDED_CONTINUE_PROMPT,
   TURN_ENGINE_ENDED_MESSAGE,
@@ -9,6 +10,7 @@ import {
 } from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatMessage } from '../../../types';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
+import { oncePerMessage } from '../oncePerMessage';
 import {
   isToolCallPart,
   type RunBlock,
@@ -199,6 +201,12 @@ function interruptedContinuationNote(
   };
 }
 
+/** The prompt Continue sends after a sign-in; only its text tells it. */
+const continuesAfterSignIn = oncePerMessage(
+  (msg: Pick<ChatMessage, 'content'>) =>
+    msg.content?.trim() === SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+);
+
 /**
  * The marker for a message Station sent into the chat itself, or undefined
  * for any other row: the prompt Continue sends, a check-back the agent
@@ -222,6 +230,12 @@ export function stationSentNote(
   const continued = interruptedContinuationNote(msg);
   if (continued) return { kind: 'continued', ...continued };
   if (msg.role !== 'user') return;
+  if (continuesAfterSignIn(msg))
+    return {
+      kind: 'continued',
+      label: 'Continued after signing in',
+      summary: 'Station asked the agent to check its work first',
+    };
   if (msg.stationMemoryContinuation)
     return {
       kind: 'continued',

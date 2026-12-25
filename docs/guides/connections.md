@@ -203,6 +203,16 @@ confirms authentication. **Cancel** stops a pending login. Returning to the
 account resumes status checks. Login capabilities come from the installed CLI;
 unsupported or unreadable installations remain unavailable.
 
+A login can also expire while the engine still reports the account signed in. The
+engine then refuses the next message. The chat says **Claude Code’s sign-in has
+expired** with **Sign in** right there, Engines and the Agent say the same, and
+the Inbox shows one row for the engine however many chats and automations met it.
+After signing in, the refused message is one press away (**Send again**), or
+**Continue** when the Agent had already begun. Messages that were waiting stay
+in their order and go out after it, unless the chat has moved to another Agent,
+engine or folder. Signing in anywhere else works too: just send a message, and
+the engine's answer clears it.
+
 If Station cannot confirm that a device-code sign-in process stopped, it keeps
 the host slot reserved. Ask the Station host operator to verify that the
 launcher and all its descendants have stopped before restarting Station. If the
@@ -235,7 +245,8 @@ approval.
 Relayed login signs in saved credential profiles from this page, and the default
 account of Claude Code and Codex, here and from Home's first run (the
 account-login routes with no profile reference). Station starts the engine's own
-login only when the engine reports the account signed out. It runs the program
+login only when the engine reports the account signed out, or when it refused a
+message on that account because its login has expired. It runs the program
 Station resolves for the engine under Station's own scrubbed environment plus
 the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
