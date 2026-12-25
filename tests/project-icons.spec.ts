@@ -223,8 +223,7 @@ test.describe('project icons', () => {
     // --- Set the icon in settings: upload a generic image, Save ----------
     const png = genericIconPng();
     const expectedIcon = `data:image/png;base64,${png.toString('base64')}`;
-    await page.goto(`/projects/${projectSlug}/edit`);
-    await page.getByRole('link', { name: 'Basic info', exact: true }).click();
+    await page.goto(`/projects/${projectSlug}/settings?section=general`);
     await page.getByRole('button', { name: 'Choose project icon' }).click();
     await page
       .getByTestId('project-settings-icon-upload')
