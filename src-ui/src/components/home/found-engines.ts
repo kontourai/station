@@ -52,11 +52,10 @@ export interface FoundEngine {
   /** `add` rows only: what the explicit add connects. */
   registryEntryId?: string;
   /**
-   * `add` rows only: a built-in engine (Claude Code, Codex) that is on the
-   * computer but that Station has not added. The engine page's own Add flow
-   * adds it and goes on to its sign-in; `id` is the connection that flow opens.
+   * `add` rows only: an engine Station knows by its program (Claude Code,
+   * Codex) that is on the computer but was never added.
    */
-  addOnEnginePage?: true;
+  nativeEngineId?: string;
   /** Engines with a sign-in check and an allowance meter. */
   allowanceEngine?: 'claude' | 'codex';
   /**
@@ -192,7 +191,7 @@ export function buildFoundEngines({
       ...target,
       name: entry.name,
       step: 'add',
-      ...(target.registryEntryId ? {} : { addOnEnginePage: true }),
+      ...(target.registryEntryId ? {} : { nativeEngineId: entry.engineId }),
       detail: `Found ${currentDeviceNoun().onStationComputer}`,
     });
     added.add(target.id);

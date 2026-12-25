@@ -43,10 +43,31 @@ export interface LoginPin {
   readonly homeEnv?: Record<string, string>;
 }
 
-/** A sign-in for an account whose login the engine itself has refused. */
-export interface SignInAgain {
-  /** Called once the engine's login ended well. */
-  onSignedIn(): void;
+/** What a sign-in starts from, and what Station does once it has worked. */
+export interface SignInOutcome {
+  /** The engine refused a message on this account, whatever its status says. */
+  readonly refused: boolean;
+  /** Waited for before the sign-in reads as done. */
+  onSignedIn(): void | Promise<void>;
+}
+
+/** Longer than Station needs to add an engine's Agent; never a hang. */
+const AFTER_SIGN_IN_MS = 20_000;
+
+/** The engine is signed in either way: what follows may fail or be slow. */
+export async function afterSignIn(
+  outcome: SignInOutcome | undefined,
+  waitMs = AFTER_SIGN_IN_MS,
+): Promise<void> {
+  if (!outcome) return;
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    (async () => outcome.onSignedIn())().catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, waitMs);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 export class LoginAttemptRegistry {

@@ -151,6 +151,8 @@ export function HomeSurface({
   const [installing, setInstalling] = useState<NativeInstallEngine | null>(
     null,
   );
+  // Outlives the dialog: closing it does not stop the install.
+  const [installedHere, setInstalledHere] = useState<string>();
   const [checking, setChecking] = useState(false);
   // The look saw nothing (it failed, ran out of time, or the host reported no
   // look): that is not "no engine is installed", so Home says it could not check.
@@ -178,9 +180,7 @@ export function HomeSurface({
       found={found}
       onAddProject={() => onNavigate({ type: 'project-new' })}
       onConnectElse={() => onNavigate({ type: 'connections-engines' })}
-      onSetUpEngine={(providerId) =>
-        onNavigate({ type: 'connections-engine-new', providerId })
-      }
+      installedHere={installedHere}
       nothingInstalled={
         choosingEngine
           ? { onCheckAgain: checkAgain, checking, failed: checkFailed }
@@ -317,7 +317,10 @@ export function HomeSurface({
         <EngineChoice
           hostName={found.hostName}
           installCheck={installCheck}
-          onInstall={setInstalling}
+          onInstall={(engine) => {
+            setInstalling(engine);
+            setInstalledHere(engine.id);
+          }}
           onConnectProvider={() =>
             onNavigate({ type: 'connections-model-edit', id: 'new' })
           }

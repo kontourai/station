@@ -36,6 +36,7 @@ const sdk = vi.hoisted(() => ({
     > => ({ observed: false }),
   ),
   add: vi.fn(),
+  addNative: vi.fn(),
   current: true,
   usageWindows: undefined as
     | Array<{
@@ -101,6 +102,7 @@ vi.mock('@kontourai/station-sdk', async () => {
       refetch: sdk.refetch,
     }),
     useConnectAndMaterializeEngineMutation: () => ({ mutate: sdk.add }),
+    useMaterializeEngineAgentMutation: () => ({ mutate: sdk.addNative }),
     useModelPickerCatalogQuery: () => ({
       data: { agentConnections: sdk.catalog, modelConnections: [] },
       isLoading: false,
@@ -275,11 +277,11 @@ async function renderChoices(element: React.ReactElement) {
 function Harness({
   onAddProject = vi.fn(),
   onConnectElse = vi.fn(),
-  onSetUpEngine = vi.fn(),
+  installedHere,
 }: {
   onAddProject?: () => void;
   onConnectElse?: () => void;
-  onSetUpEngine?: (connectionId: string) => void;
+  installedHere?: string;
 }) {
   const found = useFoundEngines();
   return (
@@ -289,7 +291,7 @@ function Harness({
         found={found}
         onAddProject={onAddProject}
         onConnectElse={onConnectElse}
-        onSetUpEngine={onSetUpEngine}
+        installedHere={installedHere}
       />
     </FirstRunStartProvider>
   );
@@ -327,7 +329,6 @@ function Nothing({
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={onConnectElse}
-        onSetUpEngine={vi.fn()}
         nothingInstalled={{ onCheckAgain, checking, failed }}
       />
     </FirstRunStartProvider>
@@ -358,6 +359,7 @@ beforeEach(() => {
   sdk.releaseRecord = null;
   sdk.current = true;
   sdk.add.mockReset();
+  sdk.addNative.mockReset();
   sdk.refetch.mockReset();
 });
 afterEach(cleanup);
@@ -652,23 +654,34 @@ describe('Home — what Station found', () => {
     reason: 'sign_in_required',
   } satisfies ExternalEngineReadinessProjection;
 
-  test('a built-in engine on the computer that Station has not added is found: Home says so and Add opens the engine page’s own add flow', async () => {
+  test('a built-in engine on the computer that Station has not added is added with one press', async () => {
     sdk.connections = [];
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
-    const onSetUpEngine = vi.fn();
-    await renderChoices(<Harness onSetUpEngine={onSetUpEngine} />);
+    await renderChoices(<Harness />);
 
     expect(screen.getByTestId('lede').textContent).toBe(
       'Station found one coding engine on Studio Mac. Add it to start.',
     );
-    expect(screen.getByTestId('home-found-engines')).toBeTruthy();
-    const row = screen.getByRole('button', { name: 'Add Codex' });
     expect(screen.getByText('Found on this computer')).toBeTruthy();
-    fireEvent.click(row);
-    // The same Add flow the engine page's catalogue opens for this engine,
-    // not the registry connect: nothing is written from Home.
-    expect(onSetUpEngine).toHaveBeenCalledWith('codex');
+    expect(sdk.addNative).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Codex' }));
+    expect(sdk.addNative).toHaveBeenCalledExactlyOnceWith(
+      { engineId: 'codex', explicitAdd: true },
+      expect.anything(),
+    );
     expect(sdk.add).not.toHaveBeenCalled();
+  });
+
+  test('an engine installed from here is added by itself, once', async () => {
+    sdk.connections = [];
+    sdk.detected = [CODEX_DETECTED_UNREGISTERED];
+    const view = await renderChoices(<Harness installedHere="codex" />);
+    expect(sdk.addNative).toHaveBeenCalledExactlyOnceWith(
+      { engineId: 'codex', explicitAdd: true },
+      expect.anything(),
+    );
+    view.rerender(<Harness installedHere="codex" />);
+    expect(sdk.addNative).toHaveBeenCalledOnce();
   });
 
   test('that engine ends the nothing-installed state: Home stops asking for an install and lists it', async () => {
@@ -678,7 +691,7 @@ describe('Home — what Station found', () => {
     expect(screen.getByRole('button', { name: 'Add Codex' })).toBeTruthy();
   });
 
-  test('the connection Station lists as available for that engine is what the add flow opens', async () => {
+  test('the connection Station lists as available for that engine does not keep it from being added', async () => {
     sdk.connections = [
       engine({
         id: 'codex-native',
@@ -689,10 +702,12 @@ describe('Home — what Station found', () => {
       }),
     ];
     sdk.detected = [CODEX_DETECTED_UNREGISTERED];
-    const onSetUpEngine = vi.fn();
-    await renderChoices(<Harness onSetUpEngine={onSetUpEngine} />);
+    await renderChoices(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Codex' }));
-    expect(onSetUpEngine).toHaveBeenCalledWith('codex-native');
+    expect(sdk.addNative).toHaveBeenCalledExactlyOnceWith(
+      { engineId: 'codex', explicitAdd: true },
+      expect.anything(),
+    );
   });
 
   test('an engine Station has already added is listed once, whatever the status also says', async () => {

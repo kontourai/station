@@ -430,6 +430,7 @@ import {
   UNKNOWN_CLIENT_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
   type DevicePairingExchangeAccess,
@@ -514,10 +515,12 @@ import {
   servesTaskResume,
 } from '../../capabilities/station-capability-flags.js';
 import {
+  addSignedInEngine,
   loadOrCreateAgentRegistry,
   materializeEngineAgent,
   registerEngineConnection,
   replacePluginEngineConnections,
+  signedInEngineIsAdded,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
@@ -13925,6 +13928,27 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      engineSignedIn: async (engine) => {
+        const name = engineDisplayLabel(engine) ?? engine;
+        try {
+          if (await signedInEngineIsAdded(context.configLoader, engine, name))
+            return;
+          await context.applyAgentConfigurationMutation(
+            (beginMutation) => {
+              beginMutation();
+              return addSignedInEngine(context.configLoader, engine, name);
+            },
+            { resolveAgentSlug: ({ slug }) => slug },
+          );
+          context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED);
+        } catch (error) {
+          context.logger.warn('A signed-in engine could not be added', {
+            engine,
+            error: errorMessage(error),
+          });
+          throw error;
+        }
+      },
       loadProviderAllowanceReceipts: async () =>
         (await context.configLoader.loadStoredAppConfig())
           .providerAllowanceReceipts,

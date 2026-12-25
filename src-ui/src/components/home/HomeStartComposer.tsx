@@ -934,12 +934,13 @@ export function HomeStartComposer({
 
   // "Use …" on a row: that engine becomes the chip's choice for this message.
   const chosen = firstRun?.chosen;
+  // The Agent of an engine that was just added may arrive a moment later.
+  const chosenSlug =
+    chosen && engineAgentFor(chosen.connectionId, viewModel.flatList)?.slug;
   // biome-ignore lint/correctness/useExhaustiveDependencies: one choice per click, keyed by its token.
   useEffect(() => {
-    if (!chosen) return;
-    const target = engineAgentFor(chosen.connectionId, viewModel.flatList);
-    if (target) start.chooseAgent(target.slug);
-  }, [chosen?.token]);
+    if (chosenSlug) start.chooseAgent(chosenSlug);
+  }, [chosen?.token, chosenSlug]);
 
   const firstHeading =
     firstSession && !chooseEngineFirst

@@ -17,11 +17,12 @@ import {
   mechanismEvidence,
 } from './engine-login-capabilities.js';
 import {
+  afterSignIn,
   type LoginAttemptRegistry,
   type LoginPin,
   LoginRefusedError,
   loginAttempts,
-  type SignInAgain,
+  type SignInOutcome,
 } from './login-attempts.js';
 
 const logger = createLogger({ name: 'browser-code-login' });
@@ -264,7 +265,7 @@ export class BrowserCodeLoginManager {
    * account passes the environment its sessions run under (nothing, when it has
    * no override), so Claude signs in where a chat will look for the credential.
    *
-   * `again`: Claude itself refused a message on this account for its sign-in.
+   * `outcome.refused`: Claude itself refused a message on this account for its sign-in.
    * Its status still answers "signed in" then, so that answer protects
    * nothing any more and doesn't stop the sign-in.
    */
@@ -274,7 +275,7 @@ export class BrowserCodeLoginManager {
     homeEnv?: Record<string, string>,
     attemptId?: string,
     pin?: LoginPin,
-    again?: SignInAgain,
+    outcome?: SignInOutcome,
   ) {
     const key = this.keyFor(dir, homeEnv);
     if (this.attempts.isCancelled(attemptId, key))
@@ -319,7 +320,7 @@ export class BrowserCodeLoginManager {
       const auth = await this.deps.verify('claude', dir, undefined, homeEnv);
       if (
         auth.state !== 'unauthenticated' &&
-        !(again && auth.state === 'authenticated')
+        !(outcome?.refused && auth.state === 'authenticated')
       )
         throw new LoginRefusedError(
           auth.state === 'authenticated'
@@ -443,7 +444,7 @@ export class BrowserCodeLoginManager {
             homeEnv,
           );
           if (code === 0 && verified.state === 'authenticated')
-            again?.onSignedIn();
+            await afterSignIn(outcome);
           this.finish(
             session,
             code === 0 && verified.state === 'authenticated'

@@ -98,6 +98,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     isError: false,
   }),
+  useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
   useConnectAndMaterializeEngineMutation: () => ({
     mutate: (id: string, options?: { onError?: (error: Error) => void }) => {
       addEngine(id);

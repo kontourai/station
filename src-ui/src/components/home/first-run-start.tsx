@@ -115,6 +115,8 @@ interface FirstRunStart {
   declineDefault: () => void;
   chosen: EngineChoice | null;
   chooseEngine: (row: FoundEngine) => void;
+  /** Station has added this engine: on to its sign-in, or ready to start. */
+  engineAdded: (engineId: string) => void;
 }
 
 const FirstRunStartContext = createContext<FirstRunStart | null>(null);
@@ -316,6 +318,7 @@ export function FirstRunStartProvider({
             declineDefault,
             chosen,
             chooseEngine,
+            engineAdded: setAdded,
           }
         : null,
     [
@@ -335,6 +338,18 @@ export function FirstRunStartProvider({
       chooseEngine,
     ],
   );
+  // An engine that was just added goes on by itself: its sign-in opens when it
+  // needs one, and the message waiting in the composer goes to it.
+  const [added, setAdded] = useState<string>();
+  const addedRow = found.rows.find(
+    (entry) => entry.id === added && entry.step !== 'add',
+  );
+  useEffect(() => {
+    if (!addedRow) return;
+    setAdded(undefined);
+    chooseEngine(addedRow);
+    if (addedRow.step === 'sign-in-needed' && addedRow.signIn) signIn(addedRow);
+  }, [addedRow, chooseEngine, signIn]);
   // A switch during the import must never start a login on the new Station.
   const switched = signing !== null && signing.stationKey !== stationKey;
   useEffect(() => {

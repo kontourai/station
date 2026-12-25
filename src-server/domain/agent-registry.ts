@@ -1201,6 +1201,33 @@ export async function materializeEngineAgent(
   }
 }
 
+/**
+ * A person signed in to a native engine: Station has it, with an Agent of its
+ * own, wherever the sign-in was made. Find-or-create for both, so signing in
+ * again adds nothing.
+ */
+export async function addSignedInEngine(
+  configLoader: ConfigLoader,
+  id: string,
+  name: string,
+): Promise<{ slug: string; created: boolean }> {
+  await registerEngineConnection(configLoader, id, { kind: 'native' });
+  return materializeEngineAgent(configLoader, id, name);
+}
+
+/** Whether `addSignedInEngine` has nothing left to do. */
+export async function signedInEngineIsAdded(
+  configLoader: ConfigLoader,
+  id: string,
+  name: string,
+): Promise<boolean> {
+  const registry = await loadOrCreateAgentRegistry(configLoader);
+  return (
+    registry.engineConnections.some((item) => item.id === id) &&
+    (await findEngineAgent(configLoader, id, name)) !== null
+  );
+}
+
 export async function unregisterEngineConnection(
   configLoader: ConfigLoader,
   id: string,
