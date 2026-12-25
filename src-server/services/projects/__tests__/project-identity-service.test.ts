@@ -83,7 +83,10 @@ function project(): ProjectConfig {
 const readRemotes: CheckoutRemoteReader = async () => ({
   ok: true,
   remotes: [{ name: 'origin', url: 'alice@git.example:acme/repo.git' }],
-});
+}); /** The real reader on a computer without Git. */
+const withoutGit: CheckoutRemoteReader = (path, options) =>
+  readCheckoutRemotes(path, { ...options, env: { PATH: directory() } });
+
 function harness(
   options: {
     home?: string;
@@ -684,6 +687,8 @@ describe('portable Project attachment', () => {
         })),
       });
     const folder = directory();
+    const checkout = directory();
+    mkdirSync(join(checkout, '.git'));
     const cases: [
       string,
       Partial<ProjectConfig>,
@@ -721,6 +726,12 @@ describe('portable Project attachment', () => {
         'repository_unreadable',
       ],
       [
+        'there is no Git, and the folder holds a repository',
+        { workingDirectory: checkout },
+        withoutGit,
+        'git_missing',
+      ],
+      [
         'the source belongs to the repository in the folder',
         { workingDirectory: folder, ...anchored('git.example/origin/repo') },
         remotes('origin'),
@@ -752,7 +763,20 @@ describe('portable Project attachment', () => {
       });
       // Whoever asks may not be allowed to know where the folder is.
       expect.soft(body, name).not.toContain(folder);
+      expect.soft(body, name).not.toContain(checkout);
     }
+  });
+
+  test('a computer without Git makes a whole Project of a plain folder', async () => {
+    const { projects, manifests } = harness({ reader: withoutGit });
+    await projects.createProject({
+      name: 'Trail Notes',
+      slug: 'trail-notes',
+      workingDirectory: directory(),
+    });
+    expect(manifests.readRecord('trail-notes')?.repos).toEqual([
+      { kind: 'local-only', id: 'local:trail-notes' },
+    ]);
   });
 
   test('HTTP identity read discriminates not-prepared from a removed Project', async () => {

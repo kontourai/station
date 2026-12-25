@@ -64,8 +64,8 @@
  *    copy of a value that has an owner. The resolver falls back to
  *    `workingDirectory` for a manifest resource that has no binding; the
  *    binding store's write path exists for the explicit bind action (slice 4).
- * 5. **A derivation that cannot be performed writes NOTHING.** If `git` cannot
- *    be run, or the checkout advertises several remotes and none is `origin`,
+ * 5. **A derivation that cannot be performed writes NOTHING.** If a repository
+ *    cannot be read, or the checkout advertises several remotes and none is `origin`,
  *    the backfill returns `unavailable` instead of recording a `local-only`
  *    resource. Recording local-only there would permanently mark a portable
  *    project non-portable on the strength of a transient failure — a default
@@ -650,12 +650,14 @@ export class ProjectManifestStore {
             reason: `folder ${absolute} is not there`,
           };
 
-    const result = await this.readRemotes(absolute);
+    const result = await this.readRemotes(absolute, {
+      checkFolderAfterTimeout: true,
+    });
     if (!result.ok) {
       // Decision 5: refuse to record an identity we could not read.
       return {
         ok: false,
-        obstacle: 'repository_unreadable',
+        obstacle: result.cause ?? 'repository_unreadable',
         reason: result.reason,
       };
     }

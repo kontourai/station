@@ -392,6 +392,8 @@ export const PROJECT_SETUP_OBSTACLES = {
     'One of its sources belongs to a repository that isn’t the one in its folder. Choose the folder with that repository in the Project’s settings.',
   origin_unclear:
     'The repository in its folder has several remotes, and none is called origin. Rename the one to use to origin, then try again.',
+  git_missing:
+    'Its folder holds a repository, and Git isn’t installed on the computer Station runs on. Install Git, then try again.',
   repository_unreadable:
     'Station couldn’t read the repository in its folder. Check that Git works there, then try again.',
 } as const;

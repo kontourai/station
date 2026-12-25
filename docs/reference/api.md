@@ -954,7 +954,10 @@ name what is in the way in `details.obstacle`:
 | `folder_missing` | The Project's folder is not there | Put it back, or choose another folder in the Project's settings |
 | `source_repository_missing` | A source is anchored to a repository other than the one in the Project's folder | Choose the folder with that repository |
 | `origin_unclear` | The repository has several remotes and none is called `origin` | Rename the one to use to `origin` |
-| `repository_unreadable` | Git gave no answer for the folder | Make Git work there |
+| `git_missing` | The folder holds a repository, and Git isn't installed on the computer Station runs on | Install Git |
+| `repository_unreadable` | Git gave no answer for the repository in the folder | Make Git work there |
+
+A folder without a repository needs no Git.
 
 The answer names no path of this computer; the log has the details.
 
