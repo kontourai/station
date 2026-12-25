@@ -132,6 +132,27 @@ export class DiscordGatewayConfigurationStore {
     }
   }
 
+  /** The Project is gone: a new one with its name isn't open to anybody. */
+  forgetProject(slug: string): void {
+    const configuration = this.read();
+    const { identities = [] } = configuration;
+    if (!identities.some((one) => one.projectFileProjects?.includes(slug)))
+      return;
+    this.write({
+      ...configuration,
+      identities: identities.map((one) =>
+        one.projectFileProjects
+          ? {
+              ...one,
+              projectFileProjects: one.projectFileProjects.filter(
+                (project) => project !== slug,
+              ),
+            }
+          : one,
+      ),
+    });
+  }
+
   /** Local configuration seam for future owner-authenticated management UI/CLI. */
   write(configuration: DiscordGatewayConfiguration): void {
     if (!isDiscordGatewayConfiguration(configuration)) {

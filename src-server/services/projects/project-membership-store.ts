@@ -17,6 +17,12 @@ import {
 } from '@kontourai/station-contracts/project-membership';
 import { z } from 'zod/v3';
 import {
+  eraseRows,
+  overwriteDeletedText,
+  tableExists,
+} from '../../utils/erase-rows.js';
+import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
+import {
   type ChannelHead,
   PROJECT_MEMBER_JOINS,
   recordJoined,
@@ -30,6 +36,8 @@ export class ProjectMembershipRefusal extends Error {
       | 'forbidden'
       | 'conflict'
       | 'invitation_invalid'
+      /** The invitation was good until its Project was deleted. */
+      | 'project_gone'
       | 'unavailable',
   ) {
     super(`Project access ${code}.`);
@@ -60,6 +68,14 @@ const invitationSchema = z
   .strict();
 type MemberRecord = z.infer<typeof memberSchema>;
 type InvitationRecord = z.infer<typeof invitationSchema>;
+/** Damaged stays removable: it must not hold up a deletion. */
+function safeJson(value: unknown): unknown {
+  try {
+    return JSON.parse(String(value));
+  } catch {
+    return undefined;
+  }
+}
 const digest = (token: string) =>
   createHash('sha256').update(token).digest('hex');
 
@@ -72,6 +88,8 @@ export class ProjectMembershipStore {
   ) {
     if (!stationId.trim()) throw new ProjectMembershipRefusal('unavailable');
     db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+    // Edited and deleted text is overwritten, so that deleting is final.
+    overwriteDeletedText(db);
     this.transaction(() => {
       const tables = db
         .prepare(
@@ -104,6 +122,83 @@ export class ProjectMembershipStore {
         PROJECT_MEMBERSHIP_VERSION,
       );
       db.exec(PROJECT_MEMBER_JOINS);
+    });
+    // Only a link's fingerprint and its end: no name, address or Project.
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS ended_project_invitations (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL) STRICT',
+    );
+  }
+
+  /**
+   * Everybody who ever was a member of this Project, whether or not they still
+   * are and whether or not the Project still exists. It answers no question
+   * about access.
+   */
+  everMembers(localProjectId: string): string[] {
+    return this.db
+      .prepare(
+        'SELECT principal_id FROM project_members WHERE project_id=? ORDER BY principal_id',
+      )
+      .all(localProjectId)
+      .map((row) => String(row.principal_id));
+  }
+  /**
+   * How many people besides `ownerId` lose this Project with it. Membership
+   * lets in accounts only: the Station's owner is a member too, under any of
+   * their own devices, and needs no membership.
+   */
+  countMembers(localProjectId: string, ownerId: string): number {
+    return this.db
+      .prepare('SELECT record FROM project_members WHERE project_id=?')
+      .all(localProjectId)
+      .map((row) => this.parseMember(row.record))
+      .filter(
+        ({ status, principal }) =>
+          status === 'active' &&
+          principal.id !== ownerId &&
+          isDeploymentAccountPrincipalId(principal.id),
+      ).length;
+  }
+  /**
+   * Removes a deleted Project's invitations, members and shared Tasks. An open
+   * invitation keeps its fingerprint until it would have run out, so that
+   * whoever opens it learns that the Project is gone, and nothing else. The slug
+   * is free again: a new Project of that name has another id, so nobody who was
+   * let into the old one is let into it.
+   */
+  deleteProject(localProjectId: string): boolean {
+    return eraseRows(this.db, () => {
+      const now = new Date(this.now()).toISOString();
+      this.db
+        .prepare('DELETE FROM ended_project_invitations WHERE expires_at<=?')
+        .run(now);
+      for (const row of this.db
+        .prepare(
+          'SELECT token_hash, record FROM project_invitations WHERE project_id=?',
+        )
+        .all(localProjectId)) {
+        const { data: invitation } = invitationSchema.safeParse(
+          safeJson(row.record),
+        );
+        if (invitation?.status === 'pending' && invitation.expiresAt > now)
+          this.db
+            .prepare(
+              'INSERT OR REPLACE INTO ended_project_invitations VALUES (?, ?)',
+            )
+            .run(String(row.token_hash), invitation.expiresAt);
+      }
+      if (tableExists(this.db, 'project_shared_tasks'))
+        this.db
+          .prepare('DELETE FROM project_shared_tasks WHERE local_project_id=?')
+          .run(localProjectId);
+      // Both refer to the shared Project, so it goes last.
+      for (const table of ['project_invitations', 'project_members'])
+        this.db
+          .prepare(`DELETE FROM ${table} WHERE project_id=?`)
+          .run(localProjectId);
+      this.db
+        .prepare('DELETE FROM shared_projects WHERE local_id=?')
+        .run(localProjectId);
     });
   }
 
@@ -586,6 +681,8 @@ export class ProjectMembershipStore {
         'SELECT i.record, p.local_id, p.portable_id, p.local_slug FROM project_invitations i JOIN shared_projects p ON p.local_id=i.project_id WHERE token_hash=?',
       )
       .get(digest(token));
+    if (!row && this.endedInvitation(token))
+      throw new ProjectMembershipRefusal('project_gone');
     if (
       !row ||
       typeof row.local_id !== 'string' ||
@@ -608,6 +705,14 @@ export class ProjectMembershipStore {
       },
       invitation,
     };
+  }
+  private endedInvitation(token: string): boolean {
+    const expiresAt = this.db
+      .prepare(
+        'SELECT expires_at FROM ended_project_invitations WHERE token_hash=?',
+      )
+      .get(digest(token))?.expires_at;
+    return typeof expiresAt === 'string' && Date.parse(expiresAt) > this.now();
   }
   private requireGrant(
     scope: ProjectMembershipScope,
