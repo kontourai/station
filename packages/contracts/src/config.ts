@@ -124,6 +124,8 @@ export interface AppConfig {
   telemetryTier?: TelemetryTierChoices;
   /** Operator receipts keyed by the account binding. Null removes a receipt in a patch. */
   providerAllowanceReceipts?: Record<string, string | null>;
+  /** Absent is on: the computer does not idle to sleep while work runs. */
+  keepAwakeWhileAgentsWork?: boolean;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
   /**

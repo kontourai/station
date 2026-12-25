@@ -145,7 +145,10 @@ import {
   StationSettingFields,
   settingsStationAccess,
 } from './settings/SettingsStationAccess';
-import { StationConfigSection } from './settings/StationConfigSection';
+import {
+  AGENT_RUNS_KEYS,
+  StationConfigSection,
+} from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StationSettingsFailure } from './settings/StationSettingsFailure';
 import { StorageReportPanel } from './settings/StorageReport';
@@ -1755,6 +1758,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 onRegionChange={(value) =>
                   setConfig({ ...config, region: value })
                 }
+                first={
+                  <StationConfigSection
+                    section="agent-runs"
+                    settingKeys={AGENT_RUNS_KEYS.first}
+                    embedded
+                    config={config}
+                    provenance={provenance}
+                    onChange={setConfig}
+                    containerScope="station"
+                  />
+                }
               >
                 {/* #2182: what a run starts with and what bounds it —
             which engine carries the built-in agent, its step and
@@ -1762,6 +1776,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             whether it is checkpointed. */}
                 <StationConfigSection
                   section="agent-runs"
+                  settingKeys={AGENT_RUNS_KEYS.rest}
                   embedded
                   config={config}
                   provenance={provenance}

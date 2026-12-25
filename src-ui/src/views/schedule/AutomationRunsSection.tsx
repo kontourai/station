@@ -136,6 +136,11 @@ function RunRow({
           {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
           {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
         </span>
+        {row.dueAt && (
+          <span className="automation-page__muted">
+            Was due {runMoment(Date.parse(row.dueAt))}.
+          </span>
+        )}
         {row.outcome === 'skipped' && (
           <span className="automation-page__muted">{skippedReason()}</span>
         )}

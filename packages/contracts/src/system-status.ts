@@ -697,3 +697,34 @@ export function parseStationMachineFacts(
   };
   return Object.keys(facts).length > 0 ? facts : undefined;
 }
+
+/** What this Station is running that keeps its computer awake. */
+export interface KeepAwakeWork {
+  /** Chats writing a reply or with an agent's background task running. */
+  chats: number;
+  automations: number;
+  /** Station's own long jobs, such as installs and clones. */
+  jobs: number;
+}
+
+/**
+ * `GET /api/system/keep-awake`: whether Station is keeping its computer awake
+ * now, and for what. The state is one of:
+ *
+ * - `awake`: held; the screen may still turn off.
+ * - `idle`: nothing that counts is running.
+ * - `off`: the setting is off.
+ * - `battery`: work is running on battery at or below `batteryFloorPercent`.
+ * - `starting`: asked for, not confirmed yet.
+ * - `unavailable`: this computer refused or has no way to do it; Station
+ *   tries again by itself.
+ */
+export interface KeepAwakeStatus {
+  state: 'awake' | 'idle' | 'off' | 'battery' | 'starting' | 'unavailable';
+  work: KeepAwakeWork;
+  batteryFloorPercent: number;
+  /** The computer's own battery; absent when it has none or cannot say. */
+  battery?: { discharging: boolean; percent: number };
+  /** Node's name for the Station computer's system, such as `darwin`. */
+  platform: string;
+}

@@ -1845,6 +1845,9 @@ collector cases execute the generated PowerShell with a substituted event
 provider, rather than reading the machine's Application log.
 A second real process also keeps replacing the Station identity record while
 Station reads it, because Windows can refuse either side of that.
+The floor also starts the system's real keep-awake request and kills its owner,
+so the hidden PowerShell that holds it must end too. The battery suite there
+reads sample answers, not the machine's own battery.
 The adapter suite also runs in the floor: its owned children cover
 concurrent native exits/resizes, paused silent-reader retirement, and vendor
 cancellation. Issue #4626 records the captured access violation, handle-table

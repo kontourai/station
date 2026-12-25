@@ -5,7 +5,12 @@ An automation is work Station runs for you on a schedule: every weekday at
 (it was called Schedule; old `/schedule` links still work).
 
 For a one-time job, the built-in scheduler sets a timer for the scheduled
-time as it approaches. Keep the host running and awake. A busy host, the
+time as it approaches. Keep the host running and awake: Station holds off
+sleep while something runs
+([Keep this computer awake](settings.md#keep-this-computer-awake)), but it does
+not wake a sleeping computer. An automation due during sleep runs once, within
+about a minute of waking, unless it belongs to a chat or a Project and is more
+than 6 hours late. A run that started late says when it was due. A busy host, the
 agent and notification delivery can all add delay. The regular minute check
 picks up jobs if the timer is missed.
 
@@ -26,8 +31,8 @@ tell how it ended, or that you can't open that run. The status reads **Active**,
 **Waiting for you** when a run asks something in its chat, **Needs a decision**
 when it stopped at a tool only you can allow (both list first), or **Done** for a one-time automation that has had its run (it lists last, says
 when it ran, and has no Pause or Resume; **Run now** still runs it again), or
-**Missed** when its time came while Station was off and it was more than 6
-hours late, so it never ran. A
+**Missed** when its time came while Station was off or its computer was asleep
+and it was more than 6 hours late, so it never ran. A
 row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
@@ -327,9 +332,9 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   that repair, such as enabling its engine, in Customize. **Resume** sits where
   **Pause** was. A run that retried counts once. A successful run resets the count, and
   so does resuming the automation.
-- If Station was not running when a chat automation was due and it is more
-  than **6 hours** late, that run is recorded as missed instead of running
-  late.
+- If Station was not running, or its computer was asleep, when a chat
+  automation was due and it is more than **6 hours** late, that run is
+  recorded as missed instead of running late.
 - Station never repeats a run that may already have reached the engine. If a
   run's outcome is unknown (Station restarted, could not record how the turn
   ended, or the turn ran longer than 30 minutes), the run says so; open the
