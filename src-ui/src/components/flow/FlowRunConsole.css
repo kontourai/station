@@ -239,6 +239,15 @@
   flex-wrap: wrap;
 }
 
+/* How a check stands wraps below its name on a phone, on the same edge. */
+.flow-run-console .flow-gate-card__header {
+  justify-content: space-between;
+}
+
+.flow-run-console .flow-gate-card__attempt {
+  margin-inline-start: 0;
+}
+
 /* What is missing is said in words, unlike the ids in the details. */
 .flow-run-console .flow-gate-card__missing--words li {
   font-family: inherit;

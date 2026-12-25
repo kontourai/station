@@ -138,7 +138,7 @@ test('the Inbox and the exception route agree about the owner, members of two Pr
   }
 
   // Another Station holds the owner's approval to run Tasks here, and still is
-  // no reader of any Project.
+  // refused before the Inbox is even asked.
   const pairing = fixture.security.devicePairing;
   const offer = pairing.createOffer({
     endpoint: fixtureOrigin,
@@ -163,13 +163,12 @@ test('the Inbox and the exception route agree about the owner, members of two Pr
     proof: offer.challenge,
     requestId: pending.requestId,
   });
-  const station = await read(
-    fixture.app.request(`${fixtureOrigin}/api/attention`, {
-      headers: { Authorization: `Bearer ${credential}` },
-    }),
-  );
-  expect(station).toMatchObject(nothing);
-  expect(await readable()).toEqual(new Set());
+  const asked = viewers.length;
+  const station = await fixture.app.request(`${fixtureOrigin}/api/attention`, {
+    headers: { Authorization: `Bearer ${credential}` },
+  });
+  expect(station.status).toBe(403);
+  expect(viewers).toHaveLength(asked);
 
   const owner = await read(fixture.operatorRequest('/api/attention'));
   expect(owner.items).toMatchObject([
