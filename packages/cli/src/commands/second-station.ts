@@ -88,9 +88,13 @@ const isFree = (port: number) =>
     server.listen(port, '127.0.0.1', () => server.close(() => done(true)));
   });
 
-/** The usual ports, or the next ones that nobody listens on. */
+/**
+ * The usual ports, or the next ones that nobody listens on. `reserved` are
+ * those a running Station will still open, for voice for example.
+ */
 export async function freeStationPorts(
   wanted: { serverPort?: number; uiPort?: number } = {},
+  reserved: readonly number[] = [],
 ): Promise<{ serverPort: number; uiPort: number; consentPort: number }> {
   const server = wanted.serverPort ?? DEFAULT_SERVER_PORT;
   const ui = wanted.uiPort ?? DEFAULT_UI_PORT;
@@ -100,6 +104,7 @@ export async function freeStationPorts(
     // The server's own, terminals, voice and consent, then the page.
     const all = [0, 1, 2, 3].map((n) => serverPort + n).concat(uiPort);
     if (new Set(all).size < all.length) continue;
+    if (all.some((port) => reserved.includes(port))) continue;
     if ((await Promise.all(all.map(isFree))).every(Boolean))
       return { serverPort, uiPort, consentPort: serverPort + 3 };
   }

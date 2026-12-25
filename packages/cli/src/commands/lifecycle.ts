@@ -4772,7 +4772,16 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     statePath,
   } = resolveStartTarget(
     opts.chooseFreePorts
-      ? { ...opts, ...(await freeStationPorts(opts)) }
+      ? {
+          ...opts,
+          ...(await freeStationPorts(
+            opts,
+            listRunningInstances({
+              projectHome: resolveLifecycleHomeTarget({ baseDir: opts.baseDir })
+                .projectHome,
+            }).flatMap(getReservedPorts),
+          )),
+        }
       : opts,
   );
   const hasExplicitLogFile = opts.logFile !== undefined;

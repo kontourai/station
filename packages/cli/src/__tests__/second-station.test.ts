@@ -87,6 +87,9 @@ test('a second Station gets the next free ports, all of them', async () => {
     expect((got.serverPort - wanted.serverPort) % 10).toBe(0);
     expect(got.uiPort - wanted.uiPort).toBe(got.serverPort - wanted.serverPort);
     expect(got.consentPort).toBe(got.serverPort + 3);
+    // Nor one that a running Station has reserved and doesn't listen on yet.
+    const next = await freeStationPorts(wanted, [got.uiPort]);
+    expect(next.uiPort).toBeGreaterThan(got.uiPort);
   } finally {
     taken.close();
   }
