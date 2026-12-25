@@ -14,6 +14,7 @@ import {
 } from '@kontourai/station-supervisor/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  bootProgress,
   closeStableListener,
   DIRECT_LISTENER_LINK,
   type DrainRequest,
@@ -728,6 +729,23 @@ describe('handoff requests', () => {
     flushed?.(null);
     await pending;
     expect(done).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('progress of a start (protocol 1.5)', () => {
+  afterEach(() => installListenerLink(null));
+
+  it('names each step to the supervisor, and says nothing without one', async () => {
+    bootProgress('apps');
+    const channel = new FakeChannel();
+    installListenerLink(await promoted(channel));
+    const before = channel.sent.length;
+    bootProgress('opening-data', { limitMs: 60_000 });
+    bootProgress('tasks', { done: 40, total: 125 });
+    expect(channel.sent.slice(before).map((entry) => entry.message)).toEqual([
+      { type: 'boot.progress', step: 'opening-data', limitMs: 60_000 },
+      { type: 'boot.progress', step: 'tasks', done: 40, total: 125 },
+    ]);
   });
 });
 
