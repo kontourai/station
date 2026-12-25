@@ -32,6 +32,7 @@ import {
   type SupervisorToCoreMessage,
   type WorkloadEventMessage,
 } from './protocol.ts';
+import type { FailedStart } from './start-record.ts';
 import type { WorkloadReply } from './workload-host.ts';
 
 export interface Clock {
@@ -188,14 +189,6 @@ const HOLD_LIMIT_PER_LISTENER = 511;
  * count limit still bounds what is held meanwhile.
  */
 const HOLD_DEADLINE_MS = 60_000;
-
-/** Why a start did not come to serve, and how far it had come. */
-export interface FailedStart {
-  readonly reason: 'stood-still' | 'exited' | 'refused' | 'never-loaded';
-  readonly step?: string;
-  readonly done?: number;
-  readonly total?: number;
-}
 
 const BOOT_STEP = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 

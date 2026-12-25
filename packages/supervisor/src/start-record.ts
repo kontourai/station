@@ -13,8 +13,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { FailedStart } from './generation-manager.ts';
 import { supervisorRunDir } from './protocol.ts';
+
+/** Why a start did not come to serve, and how far it had come. */
+export interface FailedStart {
+  readonly reason: 'stood-still' | 'exited' | 'refused' | 'never-loaded';
+  readonly step?: string;
+  readonly done?: number;
+  readonly total?: number;
+}
 
 export interface StartRecord extends FailedStart {
   readonly version: 1;
