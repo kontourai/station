@@ -92,6 +92,30 @@ describe('fitDocument', () => {
 });
 
 describe('ProjectChatDefaultsService record', () => {
+  test('remembers whom each person used last in a Project, also without a model', async () => {
+    const project = { id: 'p1', slug: 'garden' } as ProjectConfig;
+    const service = new ProjectChatDefaultsService({
+      homeDir: makeTempDir('last-agent-'),
+      getProject: () => project,
+    });
+    const last = (userId: string) =>
+      service.view(project, userId, { mayGrantFullAccess: false }).lastAgent;
+    expect(last('kim')).toBeUndefined();
+    const start = (userId: string, agentSlug: string, second: number) =>
+      service.recordStart({
+        projectSlug: 'garden',
+        userId,
+        agentSlug,
+        startedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString(),
+      });
+    await start('kim', 'goose', 1);
+    await start('kim', 'claude', 3);
+    // Written late, but started earlier.
+    await start('kim', 'goose', 2);
+    await start('alex', 'goose', 4);
+    expect([last('kim'), last('alex')]).toEqual(['claude', 'goose']);
+  });
+
   test('many people and Agents never grow the file past what it can read back', async () => {
     const root = makeTempDir('station-chat-defaults-fit-');
     const projects = new Map<string, ProjectConfig>();

@@ -371,16 +371,20 @@ export function useNewChatSelectionModel({
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
     preferredAgentSlug: firstStartableAgentSlug(
       listedAgents,
-      [
-        rememberedAgentSlug,
-        ...getRecentAgentSlugsForContext(
-          activeChatsSnapshot,
-          selectedContext,
-          [],
-        ),
-        selectedProjectConfig?.defaultAgent,
-        layout?.defaultAgent,
-      ],
+      selectedProjectSlug
+        ? projectAgentOrder({
+            projectDefault: selectedProjectConfig?.defaultAgent,
+            lastUsedHere: projectChatDefaults?.lastAgent,
+            layoutDefault: layout?.defaultAgent,
+          })
+        : [
+            rememberedAgentSlug,
+            ...getRecentAgentSlugsForContext(
+              activeChatsSnapshot,
+              selectedContext,
+              [],
+            ),
+          ],
       newChatDefaultSlug,
     ),
 
@@ -559,6 +563,19 @@ export function useNewChatSelectionModel({
     modelChoiceKey,
     defaultEffectiveModelForAgent,
   };
+}
+
+/**
+ * Which Agent a new chat in a Project starts with, best first. The same on
+ * every device: the Project's own choice, then the one Station remembers this
+ * person used last in the Project. What a browser remembers has no say here.
+ */
+export function projectAgentOrder(choices: {
+  projectDefault?: string;
+  lastUsedHere?: string;
+  layoutDefault?: string;
+}): readonly (string | undefined)[] {
+  return [choices.projectDefault, choices.lastUsedHere, choices.layoutDefault];
 }
 
 /**
