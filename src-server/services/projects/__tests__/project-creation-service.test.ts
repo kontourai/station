@@ -107,7 +107,7 @@ test('publication before a lost response is recovered without recreating, and de
   await restarted.finishInterrupted(async (projectId) => {
     publications += 1;
     return f.projects.createProject(f.request, projectId);
-  });
+  }, f.complete);
   expect(publications).toBe(1);
   const receipt = join(f.home, 'project-creation-requests', id);
   for (const name of ['operation.json', 'operation.json.previous'])
