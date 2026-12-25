@@ -770,7 +770,7 @@ test.describe('Settings', () => {
       name: 'Shortcut for Toggle settings',
     });
     await settingsShortcut.click();
-    await page.keyboard.press('Meta+K');
+    await page.keyboard.press('ControlOrMeta+K');
 
     const conflict = page.getByRole('dialog', {
       name: 'Shortcut already in use',
@@ -779,7 +779,7 @@ test.describe('Settings', () => {
     await conflict.getByRole('button', { name: 'Cancel' }).click();
 
     await settingsShortcut.click();
-    await page.keyboard.press('Meta+K');
+    await page.keyboard.press('ControlOrMeta+K');
     await page
       .getByRole('dialog', { name: 'Shortcut already in use' })
       .getByRole('button', { name: 'Replace' })

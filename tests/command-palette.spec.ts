@@ -4,6 +4,7 @@ import {
   LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
   waitForLocalUiAccessReadiness,
 } from './helpers/local-ui-access-readiness';
+import { dispatchPrimaryShortcut } from './helpers/primary-shortcut';
 
 import {
   enableChatWorkspacePreview,
@@ -56,25 +57,13 @@ function json(body: unknown, status = 200) {
 
 // Minimal boot mocking so the app shell renders (ChatDock + CommandPalette are
 // global). Mirrors the seed approach used by tests/project-lifecycle.spec.ts.
-// Open the palette via its real registered ⌘K shortcut. A genuine
-// `keyboard.press('Meta+k')` is swallowed by Chromium's native Cmd+K binding on
-// macOS before our handler can act on it, so we dispatch the same keydown the
-// global KeyboardShortcutsContext listens for on `window`.
+// Open the palette via its real registered ⌘K / Ctrl+K shortcut.
 async function openPalette(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Command palette' });
   // Retry the dispatch until the palette mounts — the global shortcut is only
   // registered once the app shell has rendered.
   await expect(async () => {
-    await page.evaluate(() => {
-      window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'k',
-          metaKey: true,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
+    await dispatchPrimaryShortcut(page, 'k');
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15000 });
 }
