@@ -27,22 +27,31 @@ const canHold =
   process.platform === 'darwin' ||
   process.platform === 'win32' ||
   (process.platform === 'linux' &&
-    spawnSync('systemd-inhibit', ['--what=idle', 'true']).status === 0);
+    spawnSync('systemd-inhibit', ['--what=idle', 'true'], { windowsHide: true })
+      .status === 0);
 
 /** The hold alone: the loader for this file's TypeScript is a child as well. */
 function holdsOf(pid: number): number[] {
   const output =
     process.platform === 'win32'
-      ? execFileSync('powershell', [
-          '-NoProfile',
-          '-Command',
-          `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid} and Name='powershell.exe'" | ForEach-Object { $_.ProcessId }`,
-        ])
-      : spawnSync('pgrep', [
-          '-P',
-          String(pid),
-          basename(awakeCommand(process.platform, pid)!.file),
-        ]).stdout;
+      ? execFileSync(
+          'powershell',
+          [
+            '-NoProfile',
+            '-Command',
+            `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid} and Name='powershell.exe'" | ForEach-Object { $_.ProcessId }`,
+          ],
+          { windowsHide: true },
+        )
+      : spawnSync(
+          'pgrep',
+          [
+            '-P',
+            String(pid),
+            basename(awakeCommand(process.platform, pid)!.file),
+          ],
+          { windowsHide: true },
+        ).stdout;
   return String(output).split(/\s+/).filter(Boolean).map(Number);
 }
 
@@ -57,7 +66,10 @@ function alive(pid: number): boolean {
 
 function systemSays(pid: number): boolean | undefined {
   if (process.platform === 'darwin')
-    return execFileSync('pmset', ['-g', 'assertions'], { encoding: 'utf8' })
+    return execFileSync('pmset', ['-g', 'assertions'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    })
       .split('\n')
       .some(
         (line) =>
@@ -66,6 +78,7 @@ function systemSays(pid: number): boolean | undefined {
       );
   if (process.platform === 'linux')
     return execFileSync('systemd-inhibit', ['--list', '--no-pager'], {
+      windowsHide: true,
       encoding: 'utf8',
     })
       .split('\n')
@@ -87,7 +100,7 @@ describe.skipIf(!canHold)('the system’s own program', () => {
     const station = spawn(
       process.execPath,
       ['--import', 'tsx', '--input-type=module', '-e', HOLDER],
-      { stdio: ['ignore', 'pipe', 'inherit'] },
+      { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
     );
     try {
       const [line] = await once(station.stdout, 'data');
