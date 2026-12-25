@@ -1,0 +1,189 @@
+{
+  "revision": "fd963068af297f5ed9a956959995c97d06f6afd7",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The page's own events now also refresh the folders they name. The transport and how it resumes are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"The SDK gained the subpath ./folder-reads. What the page says about exports and how to use them holds.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"The SDK gained the subpath ./folder-reads. What the page says about exports and how to use them holds.","inputs":["docs/architecture.md","packages/sdk/package.json#/exports","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The cited test file gained a case for terminals of a conversation. The cases this page relies on are unchanged.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The cited test file gained a case for terminals of a conversation. The cases this page relies on are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reread the terms for panes and docked tools. None says which folder a tool uses; they hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Read the changed paragraph of the terminal design it cites: a new kind of binding, no change to where the socket is served.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Changed with this branch: Open terminal follows the open chat when it works in a separate copy. The other claims about the menu hold.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/useChatDockViewModel.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Changed with this branch: 98 source entry points, with ./folder-reads under first-party query compatibility. Counted against the export map.","inputs":["docs/design/extensibility-audit.md","packages/sdk/package.json"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Two removed properties made a chat read its own folder in one preview only; now it always does. The relationships described hold.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reread the parts on what a dock pane binds. It still binds the Project; within it a tool now works in the open chat’s folder. Nothing on the page says otherwise.","inputs":["docs/design/placement.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The cited test file changed one expected sentence in Workspace settings. What this page takes from it is unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/app-shell/ProjectLayoutRenderer.tsx","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Read the changed paragraphs of the reference it cites: a terminal binding and folder reads. What this page says holds.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Two properties went from the chat dock because a chat always reads its own folder. The page makes no claim about them.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reread for Project settings and layouts. The change tells the panes whether they stand beside a chat; the claims hold.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The event stream now marks folders as changed on the events it already gets. Connecting, resuming and falling back are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Changed with this branch: a terminal binding can be a conversation, which starts where its current Session works. The authority every operation needs is unchanged.","inputs":["docs/design/terminal.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts","docs/reference/api.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/design/troubleshoot-in-app.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"The SDK gained the subpath ./folder-reads. What the page says about exports and how to use them holds.","inputs":["docs/guides/agent-development.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"The SDK gained the subpath ./folder-reads. What the page says about exports and how to use them holds.","inputs":["docs/guides/build-your-first-plugin.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The cited test file changed one expected sentence in Workspace settings. What this page takes from it is unchanged.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the changed paragraphs of the reference it cites: a terminal binding and folder reads. What this page says holds.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Two properties went from the chat dock because a chat always reads its own folder. The page makes no claim about them.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The cited test file gained a case for terminals of a conversation. The cases this page relies on are unchanged.","inputs":["docs/guides/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Two properties went from the chat dock because a chat always reads its own folder. The page makes no claim about them.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reread the chat and pane rows. The changed line only names a missing folder; layout and sizes are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx","src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"The cited test file gained a case for terminals of a conversation. The cases this page relies on are unchanged.","inputs":["docs/plans/memory-and-sources.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The built-in panes changed only in which folder Files, Changes and Terminal use beside a chat. The page makes no claim about that.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Changed with this branch: the conversation binding of terminal sessions. Reread the pull request context and Git routes; their claims hold.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Two properties went from the chat dock because a chat always reads its own folder. The page makes no claim about them.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reread for the folder a chat’s tools work in. The claims hold.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The cited test file changed one expected sentence in Workspace settings. What this page takes from it is unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Changed with this branch: folder-reads, the missing-folder answer of the Git status query and the binding of terminal runs. Compared with the exported code.","inputs":["docs/reference/sdk.md","packages/sdk/package.json","packages/sdk/package.json#/exports","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx","packages/sdk/src/query-domains/gitStatus.ts","packages/sdk/src/query-domains/projectData.ts","src-server/services/projects/coding-git-actions.ts","src-ui/src/components/chat/CheckpointRestoreButton.tsx","packages/sdk/src/query-domains/chatRuntimeCoding.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reread its claims on terminals, Git and pull requests. A conversation binding asks the same terminal authority, and a copy is read only after the caller may read the chat and Git names it a worktree of the Project.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reread for chats, Projects and their folders. The claims hold.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Changed with this branch: a new paragraph says that Files, Changes and Terminal beside a chat work in its separate copy. Checked in the running app.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Two properties went from the chat dock because a chat always reads its own folder. The page makes no claim about them.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reread for the pull request list, which now also reads a chat's separate copy. The page describes guides and reviews; its claims hold.","inputs":["docs/user/pull-request-guides.md","src-ui/src/components/coding-layout/PullRequestsPanel.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"One sentence in Workspace settings now says separate copy. The page does not quote it; its claims hold.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/views/project-settings/WorkspaceSection.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Restoring now refreshes the folder through one shared function instead of four keys. What the page says about restoring holds.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/CheckpointRestoreButton.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Searched and reread for terminals, pull requests and the folder a chat works in, which is all that changed in the routes file. The page makes no claim about them that this contradicts.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK gained the subpath ./folder-reads. What the page says about exports and how to use them holds.","inputs":["packages/sdk/AGENTS.md","packages/sdk/package.json#/exports","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"The SDK gained the subpath ./folder-reads. What the page says about exports and how to use them holds.","inputs":["packages/sdk/README.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Looked at the picture: paired devices and the review of an access change. The changed routes concern terminals and pull requests, which it does not show.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Looked at the picture: paired devices and the review of an access change. The changed routes concern terminals and pull requests, which it does not show.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Looked at the picture: paired devices and the review of an access change. The changed routes concern terminals and pull requests, which it does not show.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Looked at the picture: paired devices and the review of an access change. The changed routes concern terminals and pull requests, which it does not show.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Looked at the picture: People and access of a Project. The changed test line is about another section of the same settings.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Looked at the picture: People and access of a Project. The changed test line is about another section of the same settings.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Looked at the picture: People and access of a Project. The changed test line is about another section of the same settings.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Looked at the picture: People and access of a Project. The changed test line is about another section of the same settings.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}
