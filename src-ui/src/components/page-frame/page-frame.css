@@ -101,6 +101,11 @@
   flex-shrink: 0;
 }
 
+/* A page without an action: no place, and so no gap, for one. */
+.page__actions:empty {
+  display: none;
+}
+
 /* One height for everything beside the title, whatever size a page asked for.
    "⋯" stands there like the other buttons. */
 .page__actions

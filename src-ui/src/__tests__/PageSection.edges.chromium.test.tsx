@@ -22,6 +22,9 @@ import { Empty, ErrorState } from '../components/state';
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/page-frame/page-frame.css',
+  // Before the host's rules, as a lazy page can load them.
+  '../../../packages/sdk/src/components/ErrorState.css',
   '../views/page-layout.css',
   '../components/state/state-family.css',
 ]
@@ -155,6 +158,79 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
       }
     },
   );
+
+  test.each([
+    { width: 390, inline: false },
+    { width: 1440, inline: true },
+  ])(
+    'a part that shows nothing keeps no gap at $width px',
+    async ({ width, inline }) => {
+      const { container, unmount } = render(
+        <>
+          <div className="page__header">
+            <div className="page__header-text">
+              <h1 className="page__title">Engines</h1>
+            </div>
+            <div className="page__actions" />
+          </div>
+          <PageSection title="This Station">
+            <PageRow
+              title="People"
+              description="Who may come in"
+              to="/station"
+            />
+          </PageSection>
+        </>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const measured = await page.evaluate(() => {
+          const box = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const row = box('.page-row');
+          const content = box('.page-row__content');
+          return {
+            header: box('.page__header').height - box('.page__title').height,
+            aside: box('.page-row__aside').width,
+            above: content.top - row.top,
+            below: row.bottom - content.bottom,
+          };
+        });
+        expect(measured.header).toBeCloseTo(0, 0);
+        // A computer shows the arrow; a phone taps the whole row.
+        expect(measured.aside > 0).toBe(inline);
+        if (!inline) expect(measured.below).toBeCloseTo(measured.above, 0);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  test('an error’s mark stands on the danger tint, whichever stylesheet comes last', async () => {
+    const { container, unmount } = render(
+      <>
+        <ErrorState variant="compact" title="Could not clone" />
+        <i style={{ background: 'var(--st-danger-soft)' }} />
+      </>,
+    );
+    const html = container.innerHTML;
+    unmount();
+    const page = await browser.newPage();
+    try {
+      await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+      const [mark, tint] = await page.$$eval('.empty__icon, body > i', (all) =>
+        all.map((el) => getComputedStyle(el).backgroundColor),
+      );
+      expect(mark).toBe(tint);
+    } finally {
+      await page.close();
+    }
+  });
 });
 
 test.skipIf(chromiumIsInstalled(REPO_ROOT))(

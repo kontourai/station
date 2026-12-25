@@ -490,8 +490,10 @@
     flex-direction: column;
   }
 
-  /* A phone taps the whole row and draws no chevron. */
-  .page-row__chevron {
+  /* A phone taps the whole row and draws no chevron. An aside with nothing
+     else in it goes too, or its gap would stay under the text. */
+  .page-row__chevron,
+  .page-row__aside:not(:has(> :not(.page-row__chevron))) {
     display: none;
   }
 
