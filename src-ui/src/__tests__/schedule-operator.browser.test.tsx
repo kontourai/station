@@ -199,9 +199,10 @@ test('Automations: Next 7 days and the list fit a phone, a desktop and a page be
         expect(await triggers.count()).toBe(4);
         const title = await page.getByTestId('next-title').innerText();
         expect(title.trim()).toBe(narrow ? 'Next up' : 'Next 7 days');
-        // A name has room for its words, never a letter to a line.
-        for (const main of await page.locator('.automations-row__main').all())
-          expect((await main.boundingBox())!.width).toBeGreaterThan(200);
+        // A name has room for its words, never a letter to a line: the longest
+        // one takes three lines at most.
+        for (const name of await page.locator('.automations-row__name').all())
+          expect((await name.boundingBox())!.height).toBeLessThan(75);
         await expect
           .poll(() =>
             page
@@ -221,16 +222,15 @@ test('Automations: Next 7 days and the list fit a phone, a desktop and a page be
               menuBox.y + menuBox.height / 2 - (rowBox.y + rowBox.height / 2),
             );
             expect(offset, 'menu centred in its row').toBeLessThanOrEqual(4);
-            // A full strip of twelve keeps clear of the status dot.
-            const strip = await row.locator('.automations-strip').boundingBox();
-            const dot = (await row
-              .locator('.automations-row__status-dot')
+            // The state stands under the name, on every row.
+            const name = (await row
+              .locator('.automations-row__name')
               .boundingBox())!;
-            if (strip && strip.y + strip.height > dot.y)
-              expect(
-                dot.x - (strip.x + strip.width),
-                'room between strip and status',
-              ).toBeGreaterThanOrEqual(8);
+            const status = (await row
+              .locator('.automations-row__status')
+              .boundingBox())!;
+            expect(status.y - (name.y + name.height)).toBeGreaterThanOrEqual(0);
+            expect(status.y - (name.y + name.height)).toBeLessThan(8);
           }
           expect(await week.isVisible()).toBe(false);
           expect(

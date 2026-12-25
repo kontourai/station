@@ -127,16 +127,11 @@ export function ToolNotAllowedNotice({
       }
     >
       {paused && <p>{reason}</p>}
-      {ownChat ? (
-        <>
-          <p className={whileFinding}>In its own chat, it can ask you.</p>
-          {onEdit && (
-            <p>To change what it should do, choose Edit in the ⋯ menu.</p>
-          )}
-        </>
-      ) : (
-        <p>Change what it should do, so that it can work without this.</p>
-      )}
+      <p className={whileFinding}>
+        {ownChat
+          ? 'In its own chat, it can ask you.'
+          : 'Change what it should do, so that it can work without this.'}
+      </p>
     </PageCallout>
   );
 }
