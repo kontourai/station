@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 import { useOwnFailure } from '../hooks/useOwnFailure';
+import { missingFile } from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
@@ -52,15 +53,6 @@ export const failedLazyBoundaries = new Set<{
     retry: () => void;
   };
 }>();
-
-/**
- * A file that is gone for good, which an update of the Station explains. The
- * build's import helper marks it (`scripts/vite-station-parts.mjs`); only a
- * reload brings the new version's files.
- */
-export function isGone(error: unknown): boolean {
-  return (error as { gone?: boolean } | null)?.gone === true;
-}
 
 /** How long to wait before each try for what is missing; the last repeats. */
 export const RECOVERY_WAITS_MS = [5_000, 15_000, 30_000, 60_000] as const;
@@ -105,7 +97,7 @@ export function addFailedPart(
   part: Parameters<(typeof failedLazyBoundaries)['add']>[0],
   error: unknown,
 ) {
-  if (isGone(error)) return;
+  if (missingFile(error) === 'gone') return;
   // The first one after everything was here: the waits start over.
   if (!failedLazyBoundaries.size) {
     tries = 0;
@@ -341,7 +333,7 @@ class LazyImportErrorBoundary extends Component<
   state = { failed: false, gone: false };
 
   static getDerivedStateFromError(error: unknown) {
-    return { failed: true, gone: isGone(error) };
+    return { failed: true, gone: missingFile(error) === 'gone' };
   }
 
   componentDidCatch(error: Error) {

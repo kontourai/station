@@ -10,6 +10,8 @@ const page = globalThis as unknown as {
   Event: any;
 };
 const reload = vi.fn();
+let storage: unknown;
+let visit = 'navigate';
 const ask = vi.fn();
 const text = () => page.document.getElementById('root').textContent;
 
@@ -18,12 +20,13 @@ const listeners: [string, (event: any) => void, any][] = [];
 /** Runs what the page is really sent, in a window whose reload is counted. */
 function startPage() {
   const body = buildUiBootstrapScript({}).replace(/^<script>|<\/script>$/g, '');
-  const { document, window, sessionStorage } = page;
+  const { document, window } = page;
   new Function('document', 'window', 'fetch', body)(
     { currentScript: { remove() {} } },
     {
       document,
-      sessionStorage,
+      sessionStorage: storage,
+      performance: { getEntriesByType: () => [{ type: visit }] },
       location: { reload },
       addEventListener(type: string, listener: () => void, capture: any) {
         listeners.push([type, listener, capture]);
@@ -46,6 +49,8 @@ const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 beforeEach(() => {
   vi.useFakeTimers();
   page.sessionStorage.clear();
+  storage = page.sessionStorage;
+  visit = 'navigate';
   page.document.body.innerHTML = '<div id="root">Station</div>';
   reload.mockClear();
   ask.mockReset().mockRejectedValue(new TypeError('Failed to fetch'));
@@ -98,9 +103,32 @@ test('a page that keeps failing with a good connection says so instead of reload
     await pass(500);
   }
   expect(reload).toHaveBeenCalledTimes(3);
-  expect(text()).toContain('Reload the page to try again.');
+  expect(text()).toContain('although the connection works.');
+  page.document.querySelector('button').click();
+  expect(reload).toHaveBeenCalledTimes(4);
+  reload.mockClear();
   await pass(120_000);
-  expect(reload).toHaveBeenCalledTimes(3);
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test('without storage to count in, it reloads once and never a second round', async () => {
+  storage = {
+    getItem() {
+      throw new Error('storage is blocked');
+    },
+  };
+  ask.mockResolvedValue({ ok: false, status: 404 });
+  startPage();
+  entryIsLost();
+  await pass(500);
+  expect(reload).toHaveBeenCalledTimes(1);
+
+  visit = 'reload';
+  startPage();
+  entryIsLost();
+  await pass(120_000);
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(text()).toContain('although the connection works.');
 });
 
 test('once the app runs, the page leaves every failure to it', async () => {

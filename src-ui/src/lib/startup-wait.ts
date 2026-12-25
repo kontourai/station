@@ -1,3 +1,21 @@
+/**
+ * Why a file of Station's own is not here, or `undefined` for every other
+ * error: code that arrived and failed is not a missing file. The build's import
+ * helper sets the marks (`scripts/vite-station-parts.mjs`).
+ *
+ * - `lost`: it did not arrive; it comes with the connection.
+ * - `gone`: it no longer exists, usually after an update.
+ * - `stuck`: it is here, but the browser's module loader keeps a failure.
+ *
+ * Only a new document helps for the last two.
+ */
+export function missingFile(
+  error: unknown,
+): 'lost' | 'gone' | 'stuck' | undefined {
+  const marks = (error ?? {}) as Record<string, unknown>;
+  return (['gone', 'stuck', 'lost'] as const).find((mark) => marks[mark]);
+}
+
 /** How long to wait before each try for the start; the last repeats. */
 const WAITS_MS = [500, 2_000, 5_000, 15_000, 30_000] as const;
 
@@ -75,8 +93,10 @@ export async function untilHere<T>(open: () => Promise<T>): Promise<T> {
       try {
         return await open();
       } catch (error) {
-        if (await reloadForStart(error)) return new Promise(() => {});
-        if (!(error as { lost?: boolean }).lost) throw error;
+        if (!missingFile(error)) throw error;
+        const reloads = await reloadForStart(error);
+        if (reloads) return new Promise(() => {});
+        if (reloads === false) throw error;
         // A single lost file is usually here again before this is read.
         if (tries) arrived ??= sayWaiting();
         await nextTry(WAITS_MS[Math.min(tries, WAITS_MS.length - 1)]!);
@@ -104,15 +124,16 @@ export const pageWasTouched = () => touched;
 const RELOADS_KEY = 'station-entry-reloads';
 
 /**
- * A start that only a new document can help: a file that is gone after an
- * update, or a module loader that keeps a failure although the file is here.
- * Nothing has been typed yet, so the page loads itself anew, at most three
- * times in two minutes. False when a reload would not help or is used up.
+ * Loads the page anew where only a new document can help: a file that is gone
+ * after an update, or a module loader that keeps refusing. Several files are
+ * usually missing together, and one reload serves them all. `false` when the
+ * reloads are used up, `undefined` when this error needs none or the page
+ * itself cannot be fetched now: a reload would lose this one.
  */
-export async function reloadForStart(error: unknown): Promise<boolean> {
-  const { gone, stuck } = error as { gone?: boolean; stuck?: boolean };
-  if (!gone && !stuck) return false;
-  // Several files are usually missing together: one reload serves them all.
+export async function reloadForStart(
+  error: unknown,
+): Promise<boolean | undefined> {
+  if (!['gone', 'stuck'].includes(missingFile(error)!)) return undefined;
   reloading ??= loadPageAnew().then((reloads) => {
     if (!reloads) reloading = undefined;
     return reloads;
@@ -120,26 +141,32 @@ export async function reloadForStart(error: unknown): Promise<boolean> {
   return reloading;
 }
 
-let reloading: Promise<boolean> | undefined;
+let reloading: Promise<boolean | undefined> | undefined;
 
-async function loadPageAnew(): Promise<boolean> {
-  let reloads: number[];
+async function loadPageAnew(): Promise<boolean | undefined> {
+  const page = await fetch(window.location.href, { cache: 'no-store' }).catch(
+    () => undefined,
+  );
+  if (!page?.ok) return undefined;
+  if (!countReload()) return false;
+  window.location.reload();
+  return true;
+}
+
+/** At most three reloads in two minutes; one where nothing can be counted. */
+function countReload(): boolean {
   try {
-    reloads = (
+    const reloads = (
       JSON.parse(sessionStorage.getItem(RELOADS_KEY) ?? '[]') as number[]
     ).filter((at) => Date.now() - at < 120_000);
     if (reloads.length >= 3) return false;
-    // Never into a page that cannot be fetched: that would lose this one.
-    const page = await fetch(window.location.href, { cache: 'no-store' });
-    if (!page.ok) return false;
     sessionStorage.setItem(
       RELOADS_KEY,
       JSON.stringify([...reloads, Date.now()]),
     );
+    return true;
   } catch {
-    // No connection, or no storage to count in: a reload could repeat for ever.
-    return false;
+    const [visit] = performance.getEntriesByType('navigation');
+    return (visit as PerformanceNavigationTiming)?.type !== 'reload';
   }
-  window.location.reload();
-  return true;
 }

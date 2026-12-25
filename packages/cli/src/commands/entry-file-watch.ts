@@ -4,6 +4,8 @@ interface PageElement {
   style: { cssText: string };
   setAttribute(name: string, value: string): void;
   replaceChildren(child: PageElement): void;
+  append(child: PageElement): void;
+  addEventListener(type: 'click', listener: () => void): void;
 }
 export interface Page {
   document: {
@@ -12,6 +14,9 @@ export interface Page {
     createElement(name: string): PageElement;
   };
   location: { reload(): void };
+  performance: {
+    getEntriesByType(type: 'navigation'): { type?: string }[];
+  };
   sessionStorage: {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
@@ -45,6 +50,7 @@ export interface Page {
  */
 export function watchEntryFile(page: Page): void {
   const key = 'station-entry-reloads';
+  const root = () => page.document.getElementById('root') ?? page.document.body;
   const say = (text: string) => {
     const line = page.document.createElement('p');
     line.setAttribute('role', 'status');
@@ -76,22 +82,30 @@ export function watchEntryFile(page: Page): void {
       fetch(file, { cache: 'reload' }).then((response) => {
         // Gone means a newer version is there, and the page itself is old.
         if (!response.ok && response.status !== 404) return later();
-        let reloads: number[] = [];
+        let mayReload = true;
         try {
-          reloads = JSON.parse(page.sessionStorage.getItem(key) ?? '[]').filter(
-            (at: number) => Date.now() - at < 120_000,
-          );
-          page.sessionStorage.setItem(
-            key,
-            JSON.stringify([...reloads, Date.now()]),
-          );
+          const reloads = JSON.parse(
+            page.sessionStorage.getItem(key) ?? '[]',
+          ).filter((at: number) => Date.now() - at < 120_000);
+          mayReload = reloads.length < 3;
+          if (mayReload)
+            page.sessionStorage.setItem(
+              key,
+              JSON.stringify([...reloads, Date.now()]),
+            );
         } catch {
-          // Without storage the reloads cannot be counted; one is right.
+          // Nothing can be counted without storage: one reload, never a second.
+          mayReload =
+            page.performance.getEntriesByType('navigation')[0]?.type !==
+            'reload';
         }
-        if (reloads.length < 3) return page.location.reload();
-        say(
-          'Station could not start, although the connection works. Reload the page to try again.',
-        );
+        if (mayReload) return page.location.reload();
+        say('Station could not start, although the connection works.');
+        const button = page.document.createElement('button');
+        button.textContent = 'Reload Station';
+        button.style.cssText = 'display:block;margin:16px auto;padding:12px';
+        button.addEventListener('click', () => page.location.reload());
+        root().append(button);
       }, later);
     };
     page.addEventListener('online', ask);

@@ -1,9 +1,9 @@
-import { pageWasTouched, reloadForStart } from '../lib/startup-wait';
 import {
-  failedLazyBoundaries,
-  isGone,
-  type LazyBoundaryLoad,
-} from './LazyBoundary';
+  missingFile,
+  pageWasTouched,
+  reloadForStart,
+} from '../lib/startup-wait';
+import { failedLazyBoundaries, type LazyBoundaryLoad } from './LazyBoundary';
 
 /** Long enough for a loaded surface to mount and run its effects. */
 const MOUNT_WINDOW_MS = 500;
@@ -64,12 +64,13 @@ export async function recoverLazyBoundaries(): Promise<void> {
       await load();
       unanswered = 0;
     } catch (error) {
+      const missing = missingFile(error);
       failedAgain.add(load);
       if (pass !== latest) return;
       // Where only a new document helps, it costs nothing while nobody has
       // touched this one; after that the card offers the reload.
       if (
-        (error as { stuck?: boolean }).stuck &&
+        missing === 'stuck' &&
         !pageWasTouched() &&
         (await reloadForStart(error))
       )
@@ -79,7 +80,7 @@ export async function recoverLazyBoundaries(): Promise<void> {
       );
       for (const part of waiting) failedLazyBoundaries.delete(part);
       // A file that is gone does not come back; the others wait their turn.
-      if (isGone(error)) continue;
+      if (missing === 'gone') continue;
       for (const part of waiting) failedLazyBoundaries.add(part);
       unanswered += 1;
       if (unanswered >= GIVE_UP_AFTER) return;

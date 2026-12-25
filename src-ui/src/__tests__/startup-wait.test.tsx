@@ -152,10 +152,52 @@ describe('a start that needs a new document', () => {
   test('never reloads into a page that cannot be fetched', async () => {
     const needsReload = start.reloadForStart;
     online.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    expect(await needsReload(gone())).toBe(false);
+    expect(await needsReload(gone())).toBeUndefined();
     online.mockResolvedValueOnce(new Response(null, { status: 503 }));
-    expect(await needsReload(gone())).toBe(false);
+    expect(await needsReload(gone())).toBeUndefined();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  test('waits with a gone file while the page cannot be fetched, then reloads', async () => {
+    online.mockRejectedValue(new TypeError('Failed to fetch'));
+    void start.untilHere(late(gone).load);
+    await pass(3_000);
+    expect(splash()).toBe(SENTENCE);
+    expect(reload).not.toHaveBeenCalled();
+    online.mockResolvedValue(new Response('page'));
+    await pass(30_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test('without storage to count in, reloads once and then hands the failure on', async () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem() {
+        throw new Error('storage is blocked');
+      },
+    });
+    let visit = 'navigate';
+    vi.spyOn(performance, 'getEntriesByType').mockImplementation(
+      () => [{ type: visit }] as never,
+    );
+    expect(await start.reloadForStart(gone())).toBe(true);
+    visit = 'reload';
+    await nextDocument();
+    await expect(start.untilHere(late(gone).load)).rejects.toMatchObject({
+      gone: true,
+    });
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  test('tells a missing file from code that arrived and failed', () => {
+    const marked = (marks: object) => Object.assign(new Error('x'), marks);
+    expect(start.missingFile(marked({ lost: true }))).toBe('lost');
+    expect(start.missingFile(marked({ lost: true, stuck: true }))).toBe(
+      'stuck',
+    );
+    expect(start.missingFile(marked({ gone: true }))).toBe('gone');
+    for (const other of [new Error('broken'), 'text', null, undefined])
+      expect(start.missingFile(other)).toBeUndefined();
   });
 
   test.each([

@@ -189,6 +189,25 @@ test('a Chat file that did not arrive is waited for, never Safe mode', async () 
   expect(screen.queryByText(/opens by itself/)).toBeNull();
 });
 
+test('a Chat file that no longer exists opens the App, never Safe mode', async () => {
+  // Three reloads did not bring it: Chat says so in its own place.
+  sessionStorage.setItem(
+    'station-entry-reloads',
+    JSON.stringify([Date.now(), Date.now(), Date.now()]),
+  );
+  vi.stubGlobal('fetch', async () => new Response('page'));
+  vi.spyOn(
+    await import('../builtinViewLoaders'),
+    'loadBuiltinChat',
+  ).mockRejectedValue(Object.assign(new Error('gone'), { gone: true }));
+
+  renderShell();
+
+  expect(await screen.findByRole('textbox', { name: 'Draft' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
+  sessionStorage.clear();
+});
+
 test('explicit Safe mode prompts for sign-in when there is no request scope', async () => {
   mocks.authorityKey = undefined;
   vi.stubGlobal('location', { ...window.location, pathname: '/safe-mode' });

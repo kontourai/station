@@ -19,7 +19,7 @@ import {
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { initialStartupIsActive } from '../lib/startup-presentation';
-import { untilHere } from '../lib/startup-wait';
+import { missingFile, untilHere } from '../lib/startup-wait';
 import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
 import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
@@ -45,7 +45,8 @@ async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
   // Check the actual module imports before admitting plugins, so the recovery
   // screen can still open in a document that has never run a plugin bundle.
   // A file that did not arrive is the connection's doing, not a broken slot:
-  // it is waited for, and only code that is here and wrong opens Safe mode.
+  // it is waited for, and only code that is here and wrong opens Safe mode. One
+  // that never comes is the slot's own to say, with a reload, in the App.
   const defaults = await Promise.allSettled([
     untilHere(loadBuiltinHome).then(
       (module) =>
@@ -63,7 +64,10 @@ async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
       return (
         resolveRequiredSlot(slot, {
           id: REQUIRED_SLOT_DEFAULTS[slot],
-          available: result.status === 'fulfilled' && result.value,
+          available:
+            result.status === 'fulfilled'
+              ? result.value
+              : Boolean(missingFile(result.reason)),
           value: slot,
         }).state === 'safe-mode'
       );
