@@ -213,7 +213,7 @@ describe('StartStationControl', () => {
 
   test('after a rename it names the Station by its new name', () => {
     device.current = { hostName: 'kontour', stationName: 'Studio Mac' };
-    render(<StartStationControl onOpen={() => {}} />);
+    render(<StartStationControl canChoose onOpen={() => {}} />);
     expect(screen.getByText('Runs on Studio Mac')).toBeTruthy();
     expect(screen.queryByText(/kontour/)).toBeNull();
   });
