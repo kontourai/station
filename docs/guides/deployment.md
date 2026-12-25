@@ -100,9 +100,9 @@ forwarded through this proxy to the API listener. The dedicated voice listener
 is separate; this proxy has no upgrade bridge to it, and the default mapping
 does not publish its port.
 The image runs as Node's unprivileged UID/GID `1000` and persists its home
-in the `station-data` volume. Run one Station per data volume. After a crash or
-a power cut the container starts again by itself. A second container on the same
-volume and host refuses to start while the first one answers.
+in the `station-data` volume. Run one Station per data volume: a second
+container on the same volume takes it over and stops the first one's work.
+After a crash or a power cut the container starts again by itself.
 
 While Station starts, its address says "Station is starting" and opens Station
 by itself when it is ready. After three failed starts in a row the page also
