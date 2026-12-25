@@ -3,10 +3,9 @@ import {
   usePluginsQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
-import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
+import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import { Button } from '../Button';
 import { PageRow } from '../PageRow';
 import { PageSection } from '../PageSection';
@@ -34,12 +33,11 @@ export default function AddViewMenu({
   onClose(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const capability = useQuery({
-    queryKey: ['project-settings-capabilities', scope?.apiBase],
-    queryFn: () => readProjectSettingsCapabilities(scope!.apiBase),
-    enabled: !!scope?.isCurrent(),
-  });
-  const canUpdateViews = capability.data?.views === true;
+  const capability = useProjectSettingsCapabilities(
+    scope?.apiBase,
+    !!scope?.isCurrent(),
+  );
+  const outdated = capability.data?.views === false;
   const layouts = useProjectLayoutsQuery(project.slug);
   const detail = useScopedProjectQuery(project.slug);
   const apps = usePluginsQuery();
@@ -97,7 +95,7 @@ export default function AddViewMenu({
                 name={row.label}
                 state={row.hidden ? 'Show' : 'Shown'}
                 onClick={row.hidden ? () => void show(row.slug) : undefined}
-                disabled={write.pending || !canUpdateViews}
+                disabled={write.pending || outdated}
               />
             ))}
           </PageSection>
@@ -131,7 +129,7 @@ export default function AddViewMenu({
               onClick={
                 offer.state === 'add' ? () => void add(offer) : undefined
               }
-              disabled={write.pending || !canUpdateViews || !layouts.isSuccess}
+              disabled={write.pending || outdated || !layouts.isSuccess}
             />
           ))
         ) : (
@@ -140,7 +138,7 @@ export default function AddViewMenu({
             label="None of your apps has a project view yet."
           />
         )}
-        {!canUpdateViews && (
+        {outdated && (
           <p className="editor-hint">Update Station to manage project views.</p>
         )}
         <WriteOutcome

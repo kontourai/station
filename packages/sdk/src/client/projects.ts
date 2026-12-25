@@ -55,10 +55,22 @@ import {
   type ProjectEnvelope,
   unwrapProjectResponse as unwrapOrThrow,
 } from './project-response';
-import { fetchPublicStationCapabilities } from './publicStationCapabilities';
+import {
+  fetchPublicStationCapabilities,
+  invalidatePublicStationCapabilities,
+} from './publicStationCapabilities';
 
+/**
+ * Which Project settings this Station can save. Rejects when Station gave no
+ * answer: `false` means an older Station, and only that may ask for an update.
+ */
 export async function readProjectSettingsCapabilities(apiBase: string) {
   const handshake = await fetchPublicStationCapabilities(apiBase);
+  if (!handshake) {
+    // The shared cache keeps a missing answer for 30 s; the next ask is new.
+    invalidatePublicStationCapabilities(apiBase);
+    throw new Error("Station didn't say which project settings it supports.");
+  }
   return {
     instructions: hasCapability(handshake, 'projectAgentInstructions'),
     views: hasCapability(handshake, 'projectViewPreferences'),
