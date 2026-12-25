@@ -161,7 +161,7 @@ describe('supervisor workloads (real processes)', () => {
       WAIT,
     );
     const status = await supervisor.status();
-    expect(status.supervisor.protocol).toEqual({ major: 1, minor: 4 });
+    expect(status.supervisor.protocol).toEqual({ major: 1, minor: 5 });
     // `station doctor` reads the grant and the host from status (#3994).
     expect(status.active?.capabilities).toEqual(['workloads']);
     expect(status.workloadHost).toEqual({ available: true });

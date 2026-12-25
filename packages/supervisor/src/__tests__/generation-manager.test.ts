@@ -15,7 +15,10 @@ import {
   type HeldConnection,
   type ListenerHandle,
 } from '../generation-manager.ts';
-import type { SupervisorToCoreMessage } from '../protocol.ts';
+import {
+  BOOT_STEP_LIMIT_MAX_MS,
+  type SupervisorToCoreMessage,
+} from '../protocol.ts';
 
 type CatcherFactory = NonNullable<
   GenerationManagerOptions['catchConnections']
@@ -336,6 +339,87 @@ describe('GenerationManager', () => {
     expect(manager.status().active).toMatchObject({
       generation: 2,
       entry: '/core/b.js',
+    });
+  });
+
+  describe('a slow start', () => {
+    const slow = (more: Partial<GenerationManagerOptions> = {}) => {
+      const failed: unknown[] = [];
+      let served = 0;
+      const made = setup(() => ({ ready: false }), {
+        onFailedStart: (value) => failed.push(value),
+        onServing: () => {
+          served += 1;
+        },
+        ...more,
+      });
+      void made.manager.start();
+      const say = (message: Record<string, unknown>, generation = 0) =>
+        made.generations[generation]!.emit({
+          type: 'boot.progress',
+          ...message,
+        });
+      return { ...made, failed, served: () => served, say };
+    };
+
+    it('that counts gets through, however long it takes', async () => {
+      const { say, generations, failed, served, manager } = slow();
+      await vi.advanceTimersByTimeAsync(10);
+      // 125 Tasks, two seconds each: four times the readiness time.
+      for (let done = 1; done <= 125; done += 1) {
+        say({ step: 'tasks', done, total: 125 });
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      generations[0]!.emit({ type: 'ready', bootId: 'b', port: 1 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(manager.status().state).toBe('serving');
+      expect(generations).toHaveLength(1);
+      expect([failed, served()]).toEqual([[], 1]);
+    });
+
+    it('that only says "still here" is ended, and its step is named', async () => {
+      const { say, generations, failed, log } = slow();
+      await vi.advanceTimersByTimeAsync(10);
+      say({ step: 'database', limitMs: 1 });
+      say({ step: 'tasks', done: 40, total: 125 });
+      for (let i = 0; i < 13; i += 1) {
+        await vi.advanceTimersByTimeAsync(5_000);
+        // The same count, a lower one, a step it has left, and nonsense.
+        say({ step: 'tasks', done: 40, total: 125 });
+        say({ step: 'tasks', done: 3, total: 125 });
+        say({ step: 'tasks' });
+        say({ step: 'database' });
+        say({ step: '/home/somebody' });
+      }
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(failed[0]).toEqual({
+        reason: 'stood-still',
+        step: 'tasks',
+        done: 40,
+        total: 125,
+      });
+      expect(generations.length).toBeGreaterThan(1);
+      expect(log.join(' ')).not.toContain('somebody');
+    });
+
+    it('a step that can’t count has its own limit, and not a longer one', async () => {
+      const { say, failed } = slow();
+      await vi.advanceTimersByTimeAsync(10);
+      say({ step: 'database-update', limitMs: 5 * 60_000 });
+      await vi.advanceTimersByTimeAsync(5 * 60_000 - 100);
+      expect(failed).toEqual([]);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(failed).toEqual([
+        { reason: 'stood-still', step: 'database-update' },
+      ]);
+    });
+
+    it('no step may ask for more than half an hour', async () => {
+      const { say, failed } = slow();
+      await vi.advanceTimersByTimeAsync(10);
+      say({ step: 'database-update', limitMs: Number.MAX_SAFE_INTEGER });
+      await vi.advanceTimersByTimeAsync(BOOT_STEP_LIMIT_MAX_MS + 20_000);
+      expect(failed).toHaveLength(1);
     });
   });
 

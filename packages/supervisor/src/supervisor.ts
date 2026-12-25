@@ -37,6 +37,11 @@ import {
   type SupervisorEvent,
 } from './protocol.ts';
 import { startSelfCheck } from './self-check.ts';
+import {
+  clearStartRecord,
+  describeFailedStart,
+  recordFailedStart,
+} from './start-record.ts';
 import { WorkloadHost } from './workload-host.ts';
 
 export const SUPERVISOR_VERSION: string = packageJson.version;
@@ -306,6 +311,13 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     onEvent: (event) => {
       for (const subscriber of [...subscribers]) subscriber(event);
     },
+    onFailedStart: (failed) =>
+      log(
+        describeFailedStart(
+          recordFailedStart(runDir, options.instance, failed, clock.now()),
+        ),
+      ),
+    onServing: () => clearStartRecord(runDir, options.instance),
     onGiveUp: () => void shutdown(1),
   });
 
