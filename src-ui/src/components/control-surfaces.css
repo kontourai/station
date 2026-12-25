@@ -190,13 +190,13 @@
   inset-inline-end: -3px;
   box-sizing: border-box;
   min-inline-size: 16px;
-  padding-inline: 4px;
+  padding-inline: var(--k-space-1);
   border-radius: var(--st-radius-pill);
   background: var(--k-panel);
   color: var(--k-text);
   outline: 1px solid var(--k-line-strong);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--st-label);
+  font-weight: var(--st-w-strong);
   line-height: 16px;
   text-align: center;
 }

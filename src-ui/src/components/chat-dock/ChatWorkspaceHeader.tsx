@@ -510,17 +510,15 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
     </div>
   );
+  // The row belongs to the panel; the chat fills the places it has there.
+  const inRow = (place: HTMLElement | null | undefined, content: ReactNode) =>
+    place && createPortal(content, place);
   const inlineHeader =
-    model.docked && model.slots
-      ? model.slots.leading && createPortal(header, model.slots.leading)
-      : header;
+    model.docked && model.slots ? inRow(model.slots.leading, header) : header;
   return (
     <>
       {inlineHeader}
-      {model.panel &&
-        !folded &&
-        model.slots?.start &&
-        createPortal(chatsToggle, model.slots.start)}
+      {model.panel && !folded && inRow(model.slots?.start, chatsToggle)}
       {props.notice}
     </>
   );

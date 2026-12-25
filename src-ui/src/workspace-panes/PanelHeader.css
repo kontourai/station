@@ -167,8 +167,8 @@
 .panel-header
   :is(.panel-header__more, .chat-workspace-header__more)
   > span:first-child {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--st-lead);
+  font-weight: var(--st-w-strong);
   line-height: 1;
   translate: 0 1px;
 }
@@ -275,12 +275,10 @@
   min-inline-size: 5.5rem;
 }
 
-@container (max-width: 560px) {
-  .panel-tab__main {
-    gap: var(--k-space-1);
-  }
+.panel-header[data-tight] .panel-tab__main {
+  gap: var(--k-space-1);
+}
 
-  .panel-tab__close {
-    inline-size: 20px;
-  }
+.panel-header[data-tight] .panel-tab__close {
+  inline-size: 20px;
 }

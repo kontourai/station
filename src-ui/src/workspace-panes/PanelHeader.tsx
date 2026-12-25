@@ -2,6 +2,7 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type Ref,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -192,6 +193,25 @@ export function PanelHeader({
     return () => observer.disconnect();
   }, [selectedSurfaceId, tabs]);
 
+  // Beside the tabs the row answers for the open one. Native, because the row
+  // itself is no control; everything here has a button or a key as well.
+  useEffect(() => {
+    const row = strip.current?.closest<HTMLElement>('.panel-header');
+    if (!row || !selectedTab) return;
+    const open = (event: MouseEvent) => {
+      // A tab answers for itself, and a button has no menu of its own.
+      if ((event.target as Element).closest('button')) return;
+      event.preventDefault();
+      setMenu({
+        tab: selectedTab,
+        origin: row,
+        at: { x: event.clientX, y: event.clientY },
+      });
+    };
+    row.addEventListener('contextmenu', open);
+    return () => row.removeEventListener('contextmenu', open);
+  }, [selectedTab]);
+
   const onTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -232,22 +252,6 @@ export function PanelHeader({
       data-dock-drag-surface=""
       onPointerDown={onDragPointerDown}
       onClickCapture={chrome.onHeaderDragClickCapture}
-      // Beside the tabs the row answers for the open one.
-      onContextMenu={(event) => {
-        const row = event.currentTarget;
-        if (
-          event.defaultPrevented ||
-          !selectedTab ||
-          !row.contains(event.target as Node)
-        )
-          return;
-        event.preventDefault();
-        setMenu({
-          tab: selectedTab,
-          origin: row,
-          at: { x: event.clientX, y: event.clientY },
-        });
-      }}
     >
       <span className="panel-header__start" ref={startSlotRef} />
       {tabs.length === 0 && (
