@@ -1,6 +1,9 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { EngineAccountLogin } from '@kontourai/station-contracts/engine-accounts';
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   spawnOwnedChild,
@@ -93,7 +96,8 @@ function spawnOwnedLogin(
   args: string[],
   options: { env: NodeJS.ProcessEnv },
 ): ChildProcessWithoutNullStreams {
-  const { proc, release } = spawnOwnedChild(command, args, {
+  const start = cliProgramInvocation(command, args);
+  const { proc, release } = spawnOwnedChild(start.command, start.args, {
     env: options.env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });

@@ -42,7 +42,10 @@ import {
   codexAppHomeEnv,
   museAppHomeEnv,
 } from '../../providers/app-home/app-home-profiles.js';
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import {
   MUSE_UNATTENDED_LAUNCHER_ENV,
   withoutAmbientMuseApiKey,
@@ -93,11 +96,13 @@ export interface EnrolmentDeps {
 
 export function defaultEnrolmentDeps(): EnrolmentDeps {
   return {
-    execFile: (command, args, options) =>
-      execFileAsync(command, args, options) as Promise<{
+    execFile: async (command, args, options) => {
+      const start = cliProgramInvocation(command, args);
+      return execFileAsync(start.command, start.args, options) as Promise<{
         stdout: string;
         stderr: string;
-      }>,
+      }>;
+    },
   };
 }
 

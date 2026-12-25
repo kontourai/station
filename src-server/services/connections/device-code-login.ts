@@ -28,7 +28,10 @@
  *    fails with that as its stated reason; it never sits in `starting`
  *    pretending a code is coming.
  */
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   spawnOwnedChild,
@@ -140,7 +143,8 @@ export interface DeviceCodeLoginDeps {
 function defaultDeviceCodeLoginDeps(): DeviceCodeLoginDeps {
   return {
     spawnLogin: (command, args, options) => {
-      const { proc, release } = spawnOwnedChild(command, args, {
+      const start = cliProgramInvocation(command, args);
+      const { proc, release } = spawnOwnedChild(start.command, start.args, {
         env: options.env,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
