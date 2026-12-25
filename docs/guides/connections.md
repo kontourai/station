@@ -243,7 +243,8 @@ checked live against Muse Code 1.4.18 up to the code, then cancelled before
 approval.
 
 Relayed login signs in saved credential profiles from this page, and the default
-account of Claude Code and Codex, here and from Home's first run (the
+account of Claude Code and Codex, here, from Home's first run, and wherever a refused
+sign-in is shown: the chat, the Inbox, the Engines list and the engine's page (the
 account-login routes with no profile reference). Station starts the engine's own
 login only when the engine reports the account signed out, or when it refused a
 message on that account because its login has expired. It runs the program

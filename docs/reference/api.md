@@ -590,7 +590,8 @@ default, then the Station's, without the Project layer; the composer shows the
 same.
 
 "Last used" is what a successful start recorded
-(`<home>/project-chat-last-used.json`, per Project id and person); a failed
+(`<home>/project-chat-last-used.json`, per Project id and person: the Agent, its
+model and the approval mode); a failed
 start records nothing. Only a person's own interactive chat records or
 inherits it: the `/chat` route marks a request as one unless it may be an
 agent's, comes from a paired Station's delegation credential, carries a

@@ -607,8 +607,9 @@ for each engine. Choose **Sign in** for an installed engine that is signed
 out or **Add** for one that is detected but unconnected. Other rows show
 the engine’s status. The links below offer **Add a project** and **Connect
 something else**. Once a default for new chats is saved, **Change default**
-opens the same chooser as **New chats start on …** in Customize. Only
-selecting a new default saves a change. A default that no listed row carries (Station's own
+opens the same chooser as **New chats start on …** in Customize. A saved default
+changes only there; while none is saved, the only engine ready or the person's answer to
+**Who should do this?** is saved as the first one. A default that no listed row carries (Station's own
 assistant, or an Agent on a connection Station did not find) is
 named under the links instead of by the tag, and says when it cannot start. The
 line waits for the list: while it loads or could not be read, Station does not
