@@ -1,3 +1,5 @@
+/** @vitest-environment jsdom */
+
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
