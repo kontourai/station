@@ -165,6 +165,21 @@ test('the next start finishes an interrupted creation once, without being asked'
   expect(f.storage.listProjects()).toHaveLength(1);
 });
 
+test("a creation finished at the next start still leaves other tools' chats out", async () => {
+  const f = fixture();
+  const id = randomUUID();
+  await cutOff(f, id, { ...f.request, copyEngineChats: false });
+  await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+    requestedProjectPublisher(f.projects, {
+      projectSource: async () => {
+        throw new Error('nothing was cloned');
+      },
+    }),
+  );
+  expect(f.service.get(id)?.phase).toBe('created');
+  expect(f.storage.getProject('research').copyEngineChats).toBe(false);
+});
+
 test.each([
   ['the mark was written', 'attempt'],
   ['the request was saved', 'request'],
