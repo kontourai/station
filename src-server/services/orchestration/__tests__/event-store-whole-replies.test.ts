@@ -5,7 +5,11 @@ import { DatabaseSync } from 'node:sqlite';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { EventStore } from '../event-store.js';
-import { queryTranscriptMessagePage } from '../transcript-search-queries.js';
+import {
+  messageSearchExcerpt,
+  queryTranscriptMessagePage,
+  queryTranscriptMessages,
+} from '../transcript-search-queries.js';
 
 const AT = '2026-12-01T10:00:00.000Z';
 const FIRST = 'I worked out the climb from the map.';
@@ -55,7 +59,7 @@ function answer(
   pieces.forEach((piece, item) => {
     // Engines send a text in pieces that end anywhere, also inside a word.
     for (const [part, delta] of (
-      piece.match(/^.{7}|[^]{1,40000}/g) ?? []
+      piece.match(/^.{7}|[\s\S]{1,40000}/g) ?? []
     ).entries())
       store.appendEvent({
         ...base,
@@ -141,6 +145,28 @@ describe('the message search finds everything an agent wrote', () => {
     answer('long', { pieces: [`${FIRST} ${'x'.repeat(200_000)}`, LAST] });
     answer('short');
     expect(found('worked out').sort()).toEqual(['long-answer', 'short-answer']);
+  });
+});
+
+describe('the excerpt shows what was found', () => {
+  test('in a very long message, also with punctuation between the words', () => {
+    const filler = 'x'.repeat(150_000);
+    answer('long', { pieces: [`${filler} cobalt, albatross and more`] });
+    const database = new DatabaseSync(path, { readOnly: true });
+    try {
+      for (const query of ['albatross and', 'cobalt albatross']) {
+        const [match] = queryTranscriptMessages(
+          database,
+          { query, ownerUserId: 'sam', limit: 5 },
+          true,
+        );
+        expect(messageSearchExcerpt(match.content, query)).toContain(
+          'albatross',
+        );
+      }
+    } finally {
+      database.close();
+    }
   });
 });
 

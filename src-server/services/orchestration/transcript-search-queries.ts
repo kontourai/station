@@ -95,7 +95,7 @@ export function queryTranscriptMessages(
   const rows = db
     .prepare(
       `SELECT ${column('s.thread_id')} AS thread_id, ${column('s.event_id')} AS event_id,
-                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${bounded ? `CASE WHEN length(CAST(s.content AS BLOB)) <= 131072 THEN s.content ELSE substr(s.content, max(1, instr(lower(s.content), lower(?)) - 1000), 32768) END` : 's.content'} AS content,
+                ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${bounded ? `CASE WHEN length(CAST(s.content AS BLOB)) <= 131072 THEN s.content ELSE substr(s.content, max(1, coalesce(nullif(instr(lower(s.content), lower(?)), 0), instr(lower(s.content), lower(?))) - 1000), 32768) END` : 's.content'} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
                 ${column(`COALESCE(${personName}, h.title)`, 1024)} AS title,
@@ -118,8 +118,10 @@ export function queryTranscriptMessages(
           LIMIT ?`,
     )
     .all(
-      // One very long message is read around its match, not refused.
-      ...(bounded ? [options.query] : []),
+      // One very long message is read around its match, or else its first word.
+      ...(bounded
+        ? [options.query, options.query.trim().split(/\s+/)[0]!]
+        : []),
       matchTerms.join(' AND '),
       ...ownerIds,
       options.tenantId ?? null,
@@ -308,7 +310,6 @@ export function querySessionOwner(
   return typeof row?.user_id === 'string' ? row.user_id : undefined;
 }
 
-/** ACP completions can carry their reply only in preceding text deltas. */
 /** Indexed text per message: the search covers its first 256 KiB. */
 export const MESSAGE_SEARCH_MAX_INDEXED_BYTES = 256 * 1024;
 
@@ -372,6 +373,7 @@ export function olderRepliesPending(db: TranscriptQueryDatabase): boolean {
   return row?.pending === 1;
 }
 
+/** ACP completions can carry their reply only in preceding text deltas. */
 export const ACP_TRANSCRIPT_REPLY_SQL = `CASE WHEN e.provider = 'acp' THEN (
   SELECT CASE WHEN sum(length(CAST(delta AS BLOB))) <= 131072
               THEN group_concat(delta, '' ORDER BY sequence) END
@@ -603,10 +605,13 @@ function nonCjkSearchTerms(value: string): string {
 }
 
 export function messageSearchExcerpt(content: string, query: string): string {
-  const normalized = query.trim();
-  const matchAt = content
-    .toLocaleLowerCase()
-    .indexOf(normalized.toLocaleLowerCase());
+  const text = content.toLocaleLowerCase();
+  const whole = query.trim().toLocaleLowerCase();
+  // With punctuation between the words: from the first one that is found.
+  const matchAt =
+    [whole, ...whole.split(/\s+/)]
+      .map((words) => text.indexOf(words))
+      .find((at) => at >= 0) ?? -1;
   if (matchAt < 0 || content.length <= 240) return content.slice(0, 240);
   const start = Math.max(0, matchAt - 80);
   const end = Math.min(content.length, start + 240);
