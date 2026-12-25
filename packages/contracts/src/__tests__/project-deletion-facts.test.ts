@@ -4,7 +4,7 @@ import {
   type ProjectDeletionPreview,
   projectDeletionHasContent,
   projectDeletionRefusal,
-} from '../project-lifecycle.js';
+} from '../project-deletion.js';
 
 const empty: ProjectDeletionPreview = {
   removes: { layouts: 0, knowledgeDocuments: 0, schedules: 0 },

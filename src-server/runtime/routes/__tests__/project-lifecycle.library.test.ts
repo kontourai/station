@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import type { ProjectDeletionPreview } from '@kontourai/station-contracts/project-lifecycle';
+import type { ProjectDeletionPreview } from '@kontourai/station-contracts/project-deletion';
 import {
   principalToolServerCredentialBucket,
   TOOL_SERVER_OAUTH_CREDENTIAL_KEYS,

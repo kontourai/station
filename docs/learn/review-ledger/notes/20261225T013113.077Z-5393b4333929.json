@@ -1,0 +1,47 @@
+{
+  "revision": "329ab67f76c49e0ed966e043f96f48d33f456d11",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/architecture/module-map.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/architecture/modules/background-services.md","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/glossary.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/guides/deployment-authentication.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/guides/distribution-profiles.md","packages/sdk/src/query-domains/workspaceProjects.ts","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/guides/local-collaboration-lab.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/guides/machine-relationships.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/guides/workspace-packages.md","packages/sdk/src/client/projects.ts","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts","src-server/routes/projects/projects.ts","src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Describes `project-deletion` as its own subpath (counts, lines, refusal, answer) and `project-lifecycle` as Pause and Archive only; compared both rows with the exports of the two modules.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"The deletion preview entry names `@kontourai/station-contracts/project-deletion`, where `describeProjectDeletion` and `projectDeletionRefusal` are exported now; the hook and `deleteProject` are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/projects.ts","packages/sdk/src/query-domains/workspaceProjects.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/security/remote-access-threat-model.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The cited sources changed only where they import Delete's shapes and texts from: `project-deletion` instead of `project-lifecycle`, or the added export. Searched this page for both modules and the moved names: it mentions none of them, and no route, type shape or behaviour changed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

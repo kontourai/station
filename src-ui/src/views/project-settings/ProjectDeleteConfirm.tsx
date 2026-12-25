@@ -4,7 +4,7 @@ import {
   type ProjectDeletionLine,
   projectDeletionHasContent,
   projectDeletionRefusal,
-} from '@kontourai/station-contracts/project-lifecycle';
+} from '@kontourai/station-contracts/project-deletion';
 import {
   useDeleteProjectMutation,
   useProjectDeletionPreviewQuery,

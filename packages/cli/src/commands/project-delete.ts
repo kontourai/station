@@ -3,7 +3,7 @@ import {
   PROJECT_STILL_CLEARING,
   type ProjectDeletionLine,
   projectDeletionRefusal,
-} from '@kontourai/station-contracts/project-lifecycle';
+} from '@kontourai/station-contracts/project-deletion';
 import {
   deleteProject,
   getProjectDeletionPreview,
