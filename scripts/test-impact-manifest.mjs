@@ -1013,6 +1013,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  // Reads every workflow for the browser specs it starts: a call the runner
+  // would refuse, or a spec no workflow runs, can come with any of them.
+  'scripts/__tests__/e2e-runner-callers.scan.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
   // Reads the Gallery's scenes and every helper they import for a cleanup that

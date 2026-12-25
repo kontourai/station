@@ -24,7 +24,37 @@ function normalizeSpecPath(spec) {
   return posix.normalize(portable);
 }
 
+const VALUE_OPTIONS = ['suite', 'spec', 'grep', 'screens'];
+/** Print the selection and stop; `--` is what some package runners pass on. */
+const PLAIN_OPTIONS = ['--list', '--dry-run', '--'];
+
+/**
+ * An argument the runner does not know would otherwise be dropped, and without
+ * a `--spec` that means the whole suite: a bare file name once started all 233
+ * extended tests instead of one file.
+ */
+function refuseUnknownArguments(argv) {
+  for (const argument of argv) {
+    if (PLAIN_OPTIONS.includes(argument)) continue;
+    if (
+      VALUE_OPTIONS.some(
+        (name) => argument === `--${name}` || argument.startsWith(`--${name}=`),
+      )
+    )
+      continue;
+    throw new Error(
+      /\.spec\.ts$/.test(argument) && !argument.startsWith('-')
+        ? `'${argument}' is not an option. To run one spec, use --spec=${normalizeSpecPath(argument)}.`
+        : `Unknown argument '${argument}'. Use ${VALUE_OPTIONS.map((name) => `--${name}=`).join(', ')}, --list or --dry-run.`,
+    );
+  }
+}
+
 export function resolveE2ERunnerSelection(argv, suite, suiteSpecs) {
+  refuseUnknownArguments(argv);
+  if (readOptionValues(argv, 'suite').length > 1) {
+    throw new Error('--suite may be provided only once.');
+  }
   const requestedSpecs = readOptionValues(argv, 'spec').map(normalizeSpecPath);
   const grepValues = readOptionValues(argv, 'grep');
   if (grepValues.length > 1) {

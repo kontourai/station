@@ -1511,10 +1511,19 @@ npm run screenshot:baseline       # write tests/screenshots.baseline.json from a
 npm run screenshot:diff           # compare a completed gallery run against the committed baseline
 npm run verify:e2e:full           # public coordinated E2E escalation across all buckets plus Android
 npm run sync:e2e:latest            # install newest compatible Tool: CI extended E2E projection locally
-npm run test:e2e:product -- --spec=tests/foo.spec.ts          # focused spec with the canonical lifecycle
-npm run test:e2e:product -- --spec=tests/foo.spec.ts --grep='delegated work'  # focused test name
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts  # focused spec with the canonical lifecycle
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts --grep='Escape or Back'  # focused test name
 npm run test:connected-agents         # focused connected-agents server suite
 ```
+
+A browser spec in a suite is not yet a spec that runs. Every spec needs a
+workflow that starts by itself; one started only by hand does not count.
+`e2e-runner-callers.scan.test.ts` refuses any other spec unless
+[`e2e-not-run-by-a-workflow.json`](../../tests/e2e-not-run-by-a-workflow.json)
+lists it with a reason and an owner. Its `before` list holds the specs nothing
+ran when the check was added and may only become shorter. The runner refuses an
+argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
+`--spec=` runs nothing.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -2419,6 +2428,17 @@ and browser on the same revision. Missing, skipped, duplicated, retried or
 expected-failing cases cannot qualify. Add a new critical outcome to the
 journey list with its spec path and exact title. Use the full command to
 verify selection and execution.
+
+Every check of the weekly workflow runs even when an earlier one is red; any red
+one still fails its job. The screenshots and traces of failed specs are kept for
+14 days as `daily-driver-failures-*` and `ui-journeys-failures-*`. Those artifacts
+are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
+leaves out specs about connections, sign-in, devices, approvals and similar areas
+and says only that they are red.
+[`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
+log: a check that may include such a spec prints counts and names, not its output.
+Reproduce such a failure locally and take it to
+the area's owner, not to an issue.
 
 To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.

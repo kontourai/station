@@ -1,0 +1,21 @@
+{
+  "revision": "baa439427a3d5b0750719e44f3b39b42a1f4e88c",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the example spec in the browser runner commands changed; no statement on this page depends on that name.","inputs":["docs/guides/testing.md"]}
+  ]
+}
