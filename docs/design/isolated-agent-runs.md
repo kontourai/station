@@ -23,8 +23,11 @@ Missing refs and non-commit objects refuse before the worktree directory or
 branch is created. Existing configuration, path and ownership checks still
 apply. A worktree start refuses a Project folder with uncommitted changes, and
 the refusal names up to three of them, because the new checkout would not
-include them. The one exception is a writer isolated from another writer,
-described under [Parallel Station writers](#parallel-station-writers).
+include them. A repository that uses jj is refused too, whatever its state: the
+checkout would have no `.jj`, so jj could not work in it. The one exception to
+both is a writer isolated from another writer, described under
+[Parallel Station writers](#parallel-station-writers). In a jj repository that
+writer works with Git in its own checkout, and jj sees its branch as a bookmark.
 
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The

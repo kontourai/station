@@ -733,6 +733,18 @@ describe('WorktreeProvisioningService', () => {
     writeFileSync(join(repoPath, 'README.md'), '# in progress\n');
     await expect(provision()).rejects.toThrow(reason);
     expect(branches()).toBe(before);
+
+    // Kept apart from another writer, an agent still gets its own, with git.
+    const apart = await service.provision({
+      repoPath,
+      threadId: 'jj-second-writer',
+      providerKind: 'codex',
+      isolation: { mode: 'worktree' },
+      excludeUncommittedSource: true,
+    });
+    tmpRoots.push(apart!.path);
+    expect(existsSync(join(apart!.path, 'README.md'))).toBe(true);
+    expect(existsSync(join(apart!.path, '.jj'))).toBe(false);
   });
 
   test('a dirty-repository refusal names at most three paths and counts the rest (#5960)', async () => {

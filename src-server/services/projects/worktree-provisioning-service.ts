@@ -2935,7 +2935,9 @@ export class WorktreeProvisioningService {
 
       // Before the changes are counted: git calls nearly all work in progress
       // in a jj repository uncommitted, and committing it is not the way out.
-      if (await usesJj(repoRoot))
+      // A copy Station makes to keep two writers apart is still made: its
+      // branch reaches jj through git, and refusing would stop the writer.
+      if (!request.excludeUncommittedSource && (await usesJj(repoRoot)))
         throw new WorktreePreparationError(
           { code: 'task-worktree-uses-jj' },
           'This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
