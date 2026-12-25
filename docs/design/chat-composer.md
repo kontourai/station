@@ -701,7 +701,8 @@ first session; loading and failed reads retain their status and recovery.
 
 The **Runs on <Station>** control names where this start runs: the explicit
 Station choice, else the Project's saved default environment, else the
-answering Station's host projection. When the server reports another Station
+answering Station. That one is called by the name its operator gave it, else its
+computer's own (`computerName`), as on every other surface. When the server reports another Station
 this caller may run on, it opens a **Where this work runs** list with
 the current Station marked. The list offers only what the task launcher
 accepts. A failed Station-list read keeps the chooser reachable, with an

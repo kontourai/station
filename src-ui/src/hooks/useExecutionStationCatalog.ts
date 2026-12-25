@@ -10,6 +10,7 @@ import {
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { computerName } from '../utils/computerName';
 import {
   executionRoutes,
   peerPlacementRefusals,
@@ -112,9 +113,7 @@ export function useExecutionStations({
     saved,
     peers.isSuccess && environments.isSuccess ? peers.data : undefined,
   );
-  // The name the Station button shows: one name for one computer.
-  const currentName =
-    device?.stationName?.trim() || device?.hostName || 'This Station';
+  const currentName = computerName(device) ?? 'This Station';
   const stations: ExecutionStation[] = [
     { id: 'current', name: currentName, kind: 'current' },
   ];

@@ -43,6 +43,12 @@ const reads = vi.hoisted(() => ({
   ssh: { isSuccess: true, isError: false, data: [] as unknown[] },
   peers: { isSuccess: true, isError: false, data: [] as unknown[] },
 }));
+const device = vi.hoisted(() => ({
+  current: { hostName: 'kontour' } as {
+    hostName: string;
+    stationName?: string;
+  },
+}));
 const previews = vi.hoisted(() => new Set<string>());
 const observation = vi.hoisted(() => ({ dataUpdatedAt: 0, isFetching: false }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
@@ -119,7 +125,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('../../../hooks/useDevicePresentation', () => ({
-  useDevicePresentation: () => ({ hostName: 'kontour' }),
+  useDevicePresentation: () => device.current,
 }));
 /** Each peer-list read's options, to see who keeps readiness current. */
 const peerQueryConfigs: Array<Record<string, unknown> | undefined> = [];
@@ -157,6 +163,7 @@ const sshEnvironment = (verifiedProjectPath: string | null, id = 'ssh-1') => ({
 
 beforeEach(() => {
   previews.clear();
+  device.current = { hostName: 'kontour' };
   observation.dataUpdatedAt = Date.now();
   observation.isFetching = false;
   retries.ssh.mockClear();
@@ -202,6 +209,13 @@ describe('StartStationControl', () => {
     render(<StartStationControl canChoose onOpen={open} />);
     fireEvent.click(screen.getByRole('button', { name: /Runs on kontour/ }));
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  test('after a rename it names the Station by its new name', () => {
+    device.current = { hostName: 'kontour', stationName: 'Studio Mac' };
+    render(<StartStationControl canChoose onOpen={() => {}} />);
+    expect(screen.getByText('Runs on Studio Mac')).toBeTruthy();
+    expect(screen.queryByText(/kontour/)).toBeNull();
   });
 
   test('a refused paired-Station read keeps the chooser reachable for recovery', () => {
