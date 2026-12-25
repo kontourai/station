@@ -89,6 +89,10 @@ needs approval, review it on the Task’s **Overview** or in **Inbox**. Return t
 **Chat** to read the answer or reply in the same thread. **Linked chats** on
 **Overview** lists the conversations attached to the Task.
 
+Agents asked in Tasks share the Project's folder, so only one of them works in
+it at a time. If another agent is busy there, Station names its Task, sends
+nothing and keeps your text. Send again when that agent has finished.
+
 ### 6. Answer from your phone
 
 Open the Station menu (the Station name at the top of the computer’s window)
@@ -751,7 +755,7 @@ start, Station tells you where to find the message.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
-**Runs on <Station>** sits below the message box.
+**Runs on <Station>** is the last line of the message box.
 
 To add your first destination, turn on **Station Fleet** in **Settings →
 Advanced → Feature previews**. For a local desktop or launcher sign-in,
@@ -1772,7 +1776,9 @@ or use a screen reader, for its words):
 
 When something needs your attention instead, the bubble opens one short line:
 
-- **Sends when connected**: kept on this device until Station can be reached
+- **Sends when connected**: kept on this device until Station can be reached.
+  Home can't start a new chat then: the text stays in its box, whose last line
+  says so and offers **Try again**
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
   sent once only if it never arrived
@@ -1885,10 +1891,13 @@ text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
-(**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves
-the chat into the project's coding layout; **Delegate…**), and change the
+(**Open terminal** opens a shell in the bottom dock; **Open in Chats** opens
+the chat on the Chats page, filtered to its project, where its panels sit
+beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
-unavailable row says why. **Changed files** and **Task context** are in the
+unavailable row says why. With the Chat workspace preview on, the chat and its
+panels already sit side by side, so **Open in Chats** is not offered. A plugin
+layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
 

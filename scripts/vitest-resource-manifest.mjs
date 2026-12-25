@@ -246,6 +246,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
 
   // Generates a synthetic frame and encodes a private WebM with real FFmpeg when available.
   'src-server/services/browser/__tests__/browser-human-recording.test.ts',
+  // Starts one idle Node child that holds a browser profile, and waits until
+  // the system no longer lists it, before the profile may go.
+  'src-server/services/browser/__tests__/browser-project-deletion.test.ts',
   // Explicit opt-in ffmpeg fixture; owns its video, children and Project home.
   'src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts',
   'src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts',
@@ -1003,6 +1006,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // bash against disposable Git repositories (merge, worktree, judge child,
   // a fake npm standing in for the capture).
   'scripts/__tests__/gallery-pr-composition.test.ts',
+  // Starts the wrapper and a stand-in runner, once through a bash pipe.
+  'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.
   'scripts/__tests__/gallery-ui-audit.browser.test.ts',
   // Launches one headless Chromium for the gallery error-surface probe's
@@ -1464,9 +1469,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Executes the Station three-state readiness boundary as a real child so
   // its JSON and 0/1/2 process contract cannot be mistaken for a unit mock.
   'scripts/__tests__/veritas-readiness-evidence.test.ts',
+  'scripts/__tests__/veritas-repo-map.test.ts',
   'scripts/__tests__/verification-stress.test.ts',
   'scripts/__tests__/verify-desktop-clean-checkout.test.ts',
   // Vite's real page/worker fixture owns an esbuild service child.
+  'scripts/__tests__/vite-import-helper.test.ts',
   'scripts/__tests__/vite-ui-assets.test.ts',
   // Same real Vite build fixture shape, so the same esbuild service child.
   'scripts/__tests__/vite-third-party-licenses.test.ts',

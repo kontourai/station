@@ -1,0 +1,25 @@
+{
+  "revision": "b0343ca537f661b9658eba9b419cd3a355764427",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. This page names no browser suite or its schedule.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. This page describes gates before a push, none of which changed.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. Checked each sentence against the runner's option parser, e2e-runner-callers.scan.test.ts, e2e-public-failures.mjs and daily-driver.yml. The repository scan list is not counted or listed here.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/path-read-pin-boundary.test.ts","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Scoped review, not a full reread. The E2E runner now refuses arguments it does not know. Every runner command on this page uses --spec= and is still accepted.","inputs":["docs/plans/multiplayer-validation.md","scripts/lib/e2e-runner-options.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. The page's lanes, commands and pass conditions are unchanged; only the order rule changed, that a red check no longer stops the later ones.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. Its rules for scripts and workflows still hold.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. It lists no E2E runner option.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. It does not describe browser suites.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. Its links into the guide still resolve and the linked sections did not change.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained: a browser spec needs a workflow that starts by itself or an entry in e2e-not-run-by-a-workflow.json, the E2E runner refuses unknown arguments, and the weekly daily-driver run finishes every check and publishes failed specs of private areas only as red. Its fixture and cleanup rules agree with it.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

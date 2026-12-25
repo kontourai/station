@@ -60,6 +60,8 @@ export interface BrowserServiceOptions {
   recordingResolver?: Pick<MediaToolsResolver, 'resolveFfmpeg'>;
   recordingLimiter?: RecordingLimiter;
   experienceEnabled?: () => boolean;
+  /** Whether a Project exists and is not being deleted, by its id. */
+  projectExists?: (projectId: string) => boolean;
   /**
    * More Station-owned listener ports, read LIVE on every check and never
    * cached: the managed device hub and its stream helpers (#1970), whose
@@ -108,6 +110,14 @@ export interface BrowserService {
     after?: number,
     limit?: number,
   ): Promise<BrowserNetworkSnapshot | undefined>;
+  /**
+   * Close and delete what the browser keeps for a Project: every person's
+   * profile (cookies, logins, page storage), its sessions, local addresses
+   * and settings. Call it while `projectExists` already answers false, or an
+   * open right after it would start a new profile. It rejects while anything
+   * is left; call it again then, also after a restart.
+   */
+  removeProject(projectId: string): Promise<void>;
   shutdown(): Promise<void>;
 }
 
@@ -168,11 +178,13 @@ export function createBrowserService(
   const listeners = (): StationListeners =>
     withExtraListenerPorts(baseListeners(), options.extraListenerPorts?.());
   const localTargets = new LocalTargetStore(options.stationHome);
+  const projectSettings = new BrowserProjectSettingsStore(options.stationHome);
   const registry = new BrowserSessionRegistry({
     stationHome: options.stationHome,
     ...(options.experienceEnabled
       ? { experienceEnabled: options.experienceEnabled }
       : {}),
+    ...(options.projectExists ? { projectExists: options.projectExists } : {}),
     isStationAddress: (url) =>
       isStationSelfUrl(url, listeners(), localInterfaceAddresses()),
     // #90 D13: the resolver is the one path to a host; local only today.
@@ -242,7 +254,7 @@ export function createBrowserService(
     registry,
     acquisition,
     localTargets,
-    projectSettings: new BrowserProjectSettingsStore(options.stationHome),
+    projectSettings,
     portScanner: new LocalPortScanner(() => listeners().ports),
     listeners,
     surfaceIdFor: (browserSessionId) =>
@@ -257,6 +269,11 @@ export function createBrowserService(
       surfaces?.consoleFor(browserSessionId, after),
     networkFor: async (browserSessionId, after, limit) =>
       surfaces?.networkFor(browserSessionId, after, limit),
+    removeProject: async (projectId) => {
+      await registry.removeProjectProfiles(projectId);
+      localTargets.removeProject(projectId);
+      projectSettings.removeProject(projectId);
+    },
     shutdown: async () => {
       await humanRecordings?.dispose();
       // Surfaces first: no viewer keeps streaming from a browser being shut.

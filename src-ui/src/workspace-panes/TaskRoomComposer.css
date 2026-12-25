@@ -90,6 +90,10 @@
   font: var(--k-text-xs) / var(--k-leading-normal) var(--k-font-ui);
   overflow-wrap: anywhere;
 }
+/* The notice on the brief says it now; the line keeps its place. */
+.task-room-inline-status--said-below {
+  visibility: hidden;
+}
 .task-room-inline-status[role="alert"] {
   color: var(--k-negative);
 }

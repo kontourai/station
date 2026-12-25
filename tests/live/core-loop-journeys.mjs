@@ -1099,13 +1099,16 @@ async function journeyPairingLoop(note, shared) {
   });
 
   try {
-    // The CLI prints "Request id: <id>" the moment the host accepted the
-    // pending request.
+    // The moment the host accepted the pending request, the CLI prints the
+    // number the approver types and the command that approves it.
     let requestId;
-    await poll('the access request id to be printed', 60_000, () => {
-      const match = /Request id: (\S+)/.exec(requesterOutput);
-      if (match) requestId = match[1];
-      return Boolean(requestId);
+    let matchNumber;
+    await poll('the number and approve command to be printed', 60_000, () => {
+      requestId = /environment access approve (\S+)/.exec(requesterOutput)?.[1];
+      matchNumber = /Your number: ([\d ]+)/
+        .exec(requesterOutput)?.[1]
+        .replaceAll(' ', '');
+      return Boolean(requestId && matchNumber);
     });
     note(`access request pending on the host: ${requestId}`);
 
@@ -1176,6 +1179,7 @@ async function journeyPairingLoop(note, shared) {
         'access',
         'approve',
         requestId,
+        `--number=${matchNumber}`,
         '--force',
         `--api-base=${apiBase}`,
       ],

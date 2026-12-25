@@ -1545,6 +1545,7 @@ async function runVitest(
   selection,
   {
     beforeCleanup = () => {},
+    continueAfterFailure = false,
     discoverRelated,
     failedReportDir,
     partition,
@@ -1588,8 +1589,8 @@ async function runVitest(
     };
   }
   // An execution record is evidence that a child was actually started. Keep
-  // the plan separate: a non-zero related run is fail-fast, so later planned
-  // commands never acquire an exit status or a JSON report. Recording those
+  // the plan separate: a non-zero related run is fail-fast (a shard is not:
+  // `continueAfterFailure`), so later planned commands never acquire an exit status or a JSON report. Recording those
   // plans as executions made an otherwise truthful failing diagnostic look
   // corrupt to its consumer (#701).
   const executions = [];
@@ -1712,7 +1713,7 @@ async function runVitest(
             };
           }
         }
-        break;
+        if (!continueAfterFailure || execution.infrastructureError) break;
       }
     }
     beforeCleanup(executions, preparation);
@@ -2899,6 +2900,9 @@ export async function runChangedVerificationShard(
       planned,
       env: childEnv,
       failedReportDir,
+      // One run names every failure of the slice. A child that was killed or
+      // did not start still ends it: the next one would meet the same fault.
+      continueAfterFailure: true,
       ...(readReport ? { readReport } : {}),
     },
   );

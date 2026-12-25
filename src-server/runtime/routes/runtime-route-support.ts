@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
 import {
@@ -92,6 +93,7 @@ import type {
 import { MonitorTaskTurnSupervisor } from '../../services/scheduling/monitor-task-supervisor.js';
 import type { ScheduledConversationRunner } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { SchedulerService } from '../../services/scheduling/scheduler-service.js';
+import { unallowedToolMessage } from '../../services/scheduling/unallowed-tool-words.js';
 import { DevicePairingNotificationProvider } from '../../services/ssh/device-pairing-notifications.js';
 import { publicIngressOriginResolver } from '../../services/tailscale/public-ingress-origin.js';
 import { GhGitHubFollowUpReader } from '../../services/work-item-providers/github-follow-up-reader.js';
@@ -105,7 +107,10 @@ import { resolveTaskDispatchAgentStart } from '../../tools/station-control-deleg
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
-import { runWithUnattendedPrincipal } from '../agents/unattended-principal-context.js';
+import {
+  runWithUnattendedPrincipal,
+  unallowedCallOf,
+} from '../agents/unattended-principal-context.js';
 import { createAutomationActionsRuntime } from '../automation-actions-runtime.js';
 import { isHostedTenantExecutionRequired } from '../bootstrap/runtime-tenant-context.js';
 import { canUseTaskSource } from '../context-efficiency-runtime.js';
@@ -206,12 +211,25 @@ export function createScheduledTurnAdapter(
           { signal },
         );
       try {
-        const result = await runWithUnattendedPrincipal(
+        return await runWithUnattendedPrincipal(
           { kind: 'scheduled-job', jobId: principal.jobId },
           principal.runId,
-          () => (run ? run.run(generate) : generate()),
+          async () => {
+            try {
+              const result = await (run ? run.run(generate) : generate());
+              return { kind: 'completed' as const, output: result.text ?? '' };
+            } catch (error) {
+              const call = unallowedCallOf(error);
+              if (!call) throw error;
+              // Refused before the tool ran, so this is no open question.
+              return {
+                kind: 'failed' as const,
+                error: unallowedToolMessage(call),
+                failureCode: SCHEDULER_TOOL_NOT_ALLOWED_CODE,
+              };
+            }
+          },
         );
-        return { kind: 'completed' as const, output: result.text ?? '' };
       } catch (error) {
         // #4515: refused by the managed policy before the model was called.
         if (isManagedEngineRefusal(error))
@@ -1338,7 +1356,14 @@ export function configureRuntimeSupportServices(
           'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
       }),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      signInWorkingSince: (chat) =>
+        context.connectionService.chatSignInWorkingSince?.(chat),
+      errorCutOffWork: (threadId) =>
+        context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
+        false,
+    },
   );
   return {
     schedulerService,

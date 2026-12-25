@@ -120,7 +120,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { getPathForView } from '../../app-shell/routing';
+import { getPathForView, legacyCodingChatPath } from '../../app-shell/routing';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -504,6 +504,9 @@ export async function startNewChatWithMessage({
  * budget in scripts/ui-bundle-budget.mjs is tight enough that this matters (see
  * the note there).
  */
+/** Built-in Coding's entry: it opens this chat on the Chats page. */
+const OPEN_IN_CHATS_LABEL = 'Open in Chats';
+
 const loadCommandLauncher = () =>
   import('./CommandLauncher').then((module) => ({
     default: module.CommandLauncher,
@@ -2818,6 +2821,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [collapseDockForNavigation, setLayout],
   );
+  // This chat on the Chats page, filtered to its Project: where the retired
+  // Coding layout's address leads once it names the chat.
+  const openChatInChats = useCallback(
+    (projectSlug: string, chatId: string) => {
+      collapseDockForNavigation();
+      navigate(legacyCodingChatPath(chatId), { project: projectSlug });
+    },
+    [collapseDockForNavigation, navigate],
+  );
   const worktreeFacts = useSessionWorktreeFacts(
     activeSession?.replay || importedSessionId
       ? undefined
@@ -2859,11 +2871,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    * #1536 F: rows whose subject is the active CONVERSATION rather than the
    * dock's chrome, so the header takes them as data instead of deriving them.
    *
-   * "Open in Coding" is here because the project-context row lost the
-   * start-truncated path it used to hang that link off — the path was eating
-   * the conversation title, and deleting the link with it would have removed
-   * the dock's only route to a session's coding layout when the shell is not
-   * already on a project page.
+   * "Open in Chats" (once "Open in Coding") is here because the
+   * project-context row lost the start-truncated path it used to hang that
+   * link off — the path was eating the conversation title, and deleting the
+   * link with it would have removed the dock's only route to a session's full
+   * page when the shell is not already on a project page.
    *
    * It carries BOTH halves of the gate the retired link had, and they were
    * different things: the project is the SESSION's own (`activeSession`), which
@@ -3123,23 +3135,36 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     showSurface('coding:terminal', undefined, { region: 'bottom' });
   };
 
+  // Built-in Coding is no longer a place of its own: its address redirects to
+  // Chats. Without the Chat workspace preview the entry opens this chat there
+  // ("Open in Chats"); with it, the chat and its panels already sit side by
+  // side, so the entry is not offered. A plugin layout that owns Chat is a
+  // place of its own and keeps its entry.
+  const builtinCodingEntry = sessionCodingLayout && !sessionCodingLayout.plugin;
   const codingLayoutAction =
     hostConversation &&
     !scopedProjectSlug &&
     sessionCodingLayout &&
-    activeSession?.projectSlug
+    activeSession?.projectSlug &&
+    !(
+      builtinCodingEntry &&
+      (chatWorkspace || !(activeSession.conversationId ?? activeSession.id))
+    )
       ? {
-          // The built-in Coding row keeps its name; a contributed layout
-          // that owns Chat is named by its own layout name.
-          label: sessionCodingLayout.plugin
-            ? `Open in ${sessionCodingLayout.name}`
-            : 'Open in Coding',
+          label: builtinCodingEntry
+            ? OPEN_IN_CHATS_LABEL
+            : `Open in ${sessionCodingLayout.name}`,
           // The layout shows the active chat, so switching moves this chat.
           onSelect: () =>
-            handleOpenLayout(
-              activeSession.projectSlug as string,
-              sessionCodingLayout.slug,
-            ),
+            builtinCodingEntry
+              ? openChatInChats(
+                  activeSession.projectSlug as string,
+                  (activeSession.conversationId ?? activeSession.id) as string,
+                )
+              : handleOpenLayout(
+                  activeSession.projectSlug as string,
+                  sessionCodingLayout.slug,
+                ),
         }
       : undefined;
 
@@ -4975,6 +5000,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    */
   const sessionContextActions = {
     openLayout: handleOpenLayout,
+    openChatInChats,
     setProject,
     setActiveWorkPanel,
     showBackgroundTasks,
@@ -5009,10 +5035,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         outboxCount: activeSession.outboundQueuedTurns?.length ?? 0,
       })
     : 0;
+  // As the menu: built-in Coding opens this chat in Chats, and is not offered
+  // with the Chat workspace preview on (the card then offers the project).
+  const sessionContextOpensChats = Boolean(builtinCodingEntry);
+  const sessionContextChatId =
+    activeSession?.conversationId ?? activeSession?.id;
+  // Without the chat's own id there is nothing to open in Chats: the card
+  // offers the project instead.
   const sessionContextLayoutSlug =
-    !scopedProjectSlug && sessionContextProjectSlug
+    !scopedProjectSlug &&
+    sessionContextProjectSlug &&
+    !(sessionContextOpensChats && (chatWorkspace || !sessionContextChatId))
       ? (sessionCodingLayout?.slug ?? null)
       : null;
+  // A plugin layout is named by its own name, as in the composer's menu.
+  const sessionContextLayoutName = sessionCodingLayout?.name;
   const sessionInventoryPressable =
     sessionInventoryOffered && sessionInventoryReady;
   /**
@@ -5048,15 +5085,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         projectName: projectSlug ? (sessionProjectName ?? projectSlug) : null,
         directory: sessionDisplayCwd ?? null,
         managed: sessionCwdManaged,
-        // The composer menu's own gate for Open in Coding (#1536 F), else the
-        // session's project page.
+        // The composer menu's own gate (#1536 F): this chat in Chats, or a
+        // plugin layout that owns Chat, else the session's project page.
         action:
           projectSlug && sessionContextLayoutSlug
-            ? {
-                label: 'Open in Coding',
-                onSelect: () =>
-                  actions().openLayout(projectSlug, sessionContextLayoutSlug),
-              }
+            ? sessionContextOpensChats
+              ? {
+                  label: OPEN_IN_CHATS_LABEL,
+                  onSelect: () =>
+                    sessionContextChatId &&
+                    actions().openChatInChats(
+                      projectSlug,
+                      sessionContextChatId,
+                    ),
+                }
+              : {
+                  label: `Open in ${sessionContextLayoutName}`,
+                  onSelect: () =>
+                    actions().openLayout(projectSlug, sessionContextLayoutSlug),
+                }
             : projectSlug
               ? {
                   label: 'Open project',
@@ -5131,6 +5178,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionDisplayCwd,
     sessionCwdManaged,
     sessionContextLayoutSlug,
+    sessionContextOpensChats,
+    sessionContextChatId,
+    sessionContextLayoutName,
     gitStatus,
     sessionContextStatus,
     backgroundTasksRunningCount,

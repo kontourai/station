@@ -171,6 +171,14 @@ export function integrationConfigExists(
   return existsSync(integrationConfigPath(projectHomeDir, id));
 }
 
+/** No tool server is saved under this id (not: one that can't be read). */
+export class IntegrationNotFoundError extends Error {
+  constructor(id: string, path: string) {
+    super(`Tool '${id}' not found at ${path}`);
+    this.name = 'IntegrationNotFoundError';
+  }
+}
+
 export async function loadIntegrationConfig(
   projectHomeDir: string,
   id: string,
@@ -179,7 +187,7 @@ export async function loadIntegrationConfig(
   const path = join(projectHomeDir, 'integrations', id, 'integration.json');
 
   if (!existsSync(path)) {
-    throw new Error(`Tool '${id}' not found at ${path}`);
+    throw new IntegrationNotFoundError(id, path);
   }
 
   const release = await acquireFileMutationLockAsync(

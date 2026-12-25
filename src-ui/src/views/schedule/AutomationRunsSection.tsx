@@ -1,11 +1,14 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
-import { JobDetail } from '../../components/scheduler/JobDetail';
+import { jobLabel } from '../../components/scheduler/jobName';
+import { RunOutputDialog } from '../../components/scheduler/RunOutputDialog';
+import { occurrenceOf } from '../../components/scheduler/runLink';
 import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
+import { useRunOutput } from '../../components/scheduler/useRunOutput';
 import {
   Empty,
   ReadFailure,
@@ -19,12 +22,15 @@ import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { runMoment } from './AutomationFacts';
 import { AutomationMonitor } from './AutomationMonitor';
 import {
+  ANSWER_IN_CHAT,
   type AutomationRun,
   automationRuns,
   findRunTarget,
+  isWaiting,
   runDestination,
   runsSummary,
   skippedReason,
+  WAITING_FOR_YOU,
 } from './automationRuns';
 import { OutcomeCells, OutcomeLegend } from './ScheduleAutomationList';
 import type { useRunDestinations } from './useAutomationActions';
@@ -32,6 +38,7 @@ import type { useRunDestinations } from './useAutomationActions';
 /** Runs the log shows before "Show more". */
 const LOG_PREVIEW_ROWS = 5;
 const STRIP_RUNS = 16;
+const CHAT_ARRIVES_MS = 2_000;
 
 const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
@@ -41,7 +48,14 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   running: WORK_STATUS_WORDS.working,
 };
 
-function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
+function RunOutcomeGlyph({
+  outcome,
+  waiting,
+}: {
+  outcome: AutomationRun['outcome'];
+  waiting: boolean;
+}) {
+  if (waiting) return <LiveStatusGlyph kind="needs-you" />;
   if (outcome === 'worked') return <CheckGlyph />;
   if (outcome === 'failed')
     return <LiveStatusGlyph kind="failed" animate={false} />;
@@ -69,6 +83,17 @@ export function useAutomationRunRows(job: SchedulerJob) {
     () => automationRuns(query.data ?? [], job),
     [job, query.data],
   );
+  // The first run in a chat of its own is listed before that chat exists.
+  // Until the row names it, nothing leads there and nobody sees it wait.
+  const chatToCome =
+    Boolean(job.target) &&
+    rows.some((row) => row.outcome === 'running' && !row.conversationId);
+  const { refetch } = query;
+  useEffect(() => {
+    if (!chatToCome) return;
+    const timer = setInterval(() => void refetch(), CHAT_ARRIVES_MS);
+    return () => clearInterval(timer);
+  }, [chatToCome, refetch]);
   return { query, rows };
 }
 
@@ -78,14 +103,21 @@ function RunRow({
   focused,
   focusRef,
   destinations,
+  waiting,
+  onOutput,
 }: {
   row: AutomationRun;
   job: SchedulerJob;
   focused: boolean;
   focusRef: React.RefObject<HTMLLIElement | null>;
   destinations: ReturnType<typeof useRunDestinations>;
+  /** Its chat asks something, and the run goes on once that is answered. */
+  waiting: boolean;
+  onOutput: (row: AutomationRun) => void;
 }) {
   const destination = runDestination(row, job);
+  const outcome = waiting ? WAITING_FOR_YOU : OUTCOME_WORDS[row.outcome];
+  const step = waiting ? ANSWER_IN_CHAT : destination?.label;
   const when = runMoment(Date.parse(row.startedAt));
   return (
     <li
@@ -95,12 +127,13 @@ function RunRow({
       data-run-id={row.id}
     >
       <span className="automation-page__run-glyph">
-        <RunOutcomeGlyph outcome={row.outcome} />
+        <RunOutcomeGlyph outcome={row.outcome} waiting={waiting} />
       </span>
       <span className="automation-page__run-when">{when}</span>
       <span className="automation-page__run-what">
-        <strong>{OUTCOME_WORDS[row.outcome]}</strong>
+        <strong>{outcome}</strong>
         {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
+        {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
         {row.outcome === 'skipped' && (
           <span className="automation-page__muted">{skippedReason()}</span>
         )}
@@ -118,20 +151,24 @@ function RunRow({
           <Button
             variant="ghost"
             tone="link"
-            aria-label={`${when}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}, ${destination.label.toLowerCase()}`}
+            aria-label={`${when}, ${outcome.toLowerCase()}, ${step?.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
                 ? void destinations.openChat(destination.conversationId)
-                : void destinations.openTask(row)
+                : destination.kind === 'output'
+                  ? onOutput(row)
+                  : void destinations.openTask(row)
             }
           >
-            {destination.label}
+            {step}
           </Button>
         ) : null}
       </span>
     </li>
   );
 }
+
+const NO_CHATS: ReadonlySet<string> = new Set();
 
 /** The Runs card: the strip, its legend and the log. */
 export function AutomationRunsSection({
@@ -141,6 +178,7 @@ export function AutomationRunsSection({
   runTarget,
   linkArrival,
   destinations,
+  waitingChats = NO_CHATS,
 }: {
   job: SchedulerJob;
   rows: readonly AutomationRun[];
@@ -149,7 +187,10 @@ export function AutomationRunsSection({
   /** The page's `useLinkArrival` for `runTarget`. */
   linkArrival: number;
   destinations: ReturnType<typeof useRunDestinations>;
+  /** Chats that ask this person something. */
+  waitingChats?: ReadonlySet<string>;
 }) {
+  const output = useRunOutput();
   const [showAll, setShowAll] = useState(false);
   const focusRef = useRef<HTMLLIElement | null>(null);
   const target = findRunTarget(rows, runTarget);
@@ -166,9 +207,6 @@ export function AutomationRunsSection({
   const outcomes = finished
     .map((row) => row.outcome as Exclude<AutomationRun['outcome'], 'running'>)
     .reverse();
-  // A file-output or monitor automation has no chat to open: its log is the
-  // run table, which also shows each run's output.
-  const plainLog = !(job.target || job.projectId) || Boolean(job.monitor);
   // A read that failed stays a failure while it is retried (the card does not
   // flicker to a skeleton), and neither it nor a read still on the wire is
   // ever said as "hasn't run yet": only a read that answered empty is.
@@ -227,40 +265,29 @@ export function AutomationRunsSection({
           />
           <span className="automation-page__muted">{summary}</span>
         </div>
-        {plainLog ? (
-          <JobDetail
-            name={job.name}
-            displayName={job.displayName}
-            providerId={job.provider}
-            autoOpenRun={runTarget}
-            showHistoryNotice={false}
-            linkArrival={linkArrival}
-          />
-        ) : (
-          <>
-            <ul className="automation-page__runs" aria-label="Runs">
-              {visible.map((row) => (
-                <RunRow
-                  key={row.id}
-                  row={row}
-                  job={job}
-                  focused={row.id === targetId}
-                  focusRef={focusRef}
-                  destinations={destinations}
-                />
-              ))}
-            </ul>
-            {rows.length > LOG_PREVIEW_ROWS && !expanded && (
-              <Button
-                variant="ghost"
-                tone="link"
-                className="automation-page__more"
-                onClick={() => setShowAll(true)}
-              >
-                {`Show ${rows.length - LOG_PREVIEW_ROWS} more`}
-              </Button>
-            )}
-          </>
+        <ul className="automation-page__runs" aria-label="Runs">
+          {visible.map((row) => (
+            <RunRow
+              key={occurrenceOf(row.run)}
+              row={row}
+              job={job}
+              focused={row.id === targetId}
+              focusRef={focusRef}
+              destinations={destinations}
+              waiting={isWaiting(row, waitingChats)}
+              onOutput={({ run }) => void output.open(run)}
+            />
+          ))}
+        </ul>
+        {rows.length > LOG_PREVIEW_ROWS && !expanded && (
+          <Button
+            variant="ghost"
+            tone="link"
+            className="automation-page__more"
+            onClick={() => setShowAll(true)}
+          >
+            {`Show ${rows.length - LOG_PREVIEW_ROWS} more`}
+          </Button>
         )}
       </>
     );
@@ -293,6 +320,7 @@ export function AutomationRunsSection({
         />
       )}
       {body}
+      <RunOutputDialog output={output} subtitle={jobLabel(job)} />
     </PageSection>
   );
 }

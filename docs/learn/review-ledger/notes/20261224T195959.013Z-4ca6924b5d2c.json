@@ -1,0 +1,15 @@
+{
+  "revision": "1d5616a9ac60468e8e28efabe6db3bdfefc8a378",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task message box, saved requests and leaving a page. It names owners only; none describes what becomes of a request whose page was left.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Read the recovery paragraphs and rewrote them: leaving while a request is sent asks nothing and sends it on; a request missing from the complete list after five looks comes back as text under its old operation ID; the person is asked only while Station cannot be read.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the lines on uncertain responses. They concern starter work, whose retry identity did not change; the message box is not described.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Read the lines on draft and uncertain-operation recovery across reload. The bounded journal in the tab and explicit sending after a reload are unchanged.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the Task chat paragraphs: a draft is kept for each room in this tab, and losing the connection does not clear it. Both still hold; the page does not describe a request sent while leaving.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]}
+  ]
+}

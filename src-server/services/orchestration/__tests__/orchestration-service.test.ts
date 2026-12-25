@@ -195,10 +195,15 @@ import {
   wireInternalStopRedispatchFailureNotifications,
   wireTurnCompletionNotifications,
 } from '../turn-completion-notifications.js';
+import {
+  type GitFault,
+  standInGitPath,
+} from '../../../__test-utils__/stand-in-git.js';
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
+const makeGitFaultDir = trackTempDirs();
 
 // Instrument the actual worker connection in the two SQL-shape tests. The
 // preload reports statement execution on the same message as the result,
@@ -1459,6 +1464,30 @@ describe('OrchestrationService', () => {
             async () => undefined,
           ),
         ).rejects.toThrow('workspace_has_active_turn');
+      },
+    );
+
+    test.each<GitFault>(['missing', 'no developer tools', 'other owner'])(
+      'with a git that is %s a message goes out, and only a repository holds up a restore',
+      async (fault) => {
+        const repo = createGitWorkspace();
+        const other = createGitWorkspace();
+        const restoreKey = await workspaceKey(other.root);
+        vi.stubEnv('PATH', standInGitPath(makeGitFaultDir('git-'), fault));
+        try {
+          await startAndSend('plain', makeGitFaultDir('plain-'));
+          await expect(
+            service.runWorkspaceRestore(restoreKey, async () => 'restored'),
+          ).resolves.toBe('restored');
+
+          await startAndSend('in-repository', repo.child);
+          expect(bedrock.sendTurn).toHaveBeenCalledTimes(2);
+          await expect(
+            service.runWorkspaceRestore(restoreKey, async () => 'restored'),
+          ).rejects.toThrow('workspace_of_active_turn_unknown');
+        } finally {
+          vi.unstubAllEnvs();
+        }
       },
     );
 
