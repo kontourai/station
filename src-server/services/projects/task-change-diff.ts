@@ -83,6 +83,13 @@ const text = (value: unknown): string | undefined =>
       ? value
       : JSON.stringify(value);
 
+export const keptPullRequestReference = ({
+  host,
+  repository: { owner, name },
+  ref,
+}: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>) =>
+  `${host}/${owner}/${name}#${ref}`;
+
 /** What a save changes that a person can see, for each Task. */
 export function taskChanges(
   before: TaskChangeState,
@@ -193,11 +200,9 @@ const LISTS: Record<
     listed(state.dispatches.map((sent) => [sent.taskId, sent.sessionId])),
   kept_pull_request: (state) =>
     listed(
-      state.declaredPullRequestKeeps.map(
-        ({ taskId, host, repository: { owner, name }, ref }) => [
-          taskId,
-          `${host}/${owner}/${name}#${ref}`,
-        ],
-      ),
+      state.declaredPullRequestKeeps.map((keep) => [
+        keep.taskId,
+        keptPullRequestReference(keep),
+      ]),
     ),
 };

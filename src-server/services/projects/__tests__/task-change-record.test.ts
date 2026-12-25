@@ -73,6 +73,26 @@ describe('who changed a Task', () => {
     expect(JSON.stringify(chain)).not.toMatch(/maya|tailscale/i);
   });
 
+  test('one save that links two things of a kind is saved, with both', async () => {
+    const { store } = open();
+    const task = { id: 'task-1', createdAt: '2026-12-25T08:00:00.000Z' };
+    const [id] = store.begin('station-1', [
+      {
+        projectId: 'harbor',
+        task,
+        texts: [
+          { field: 'link', after: 'first' },
+          { field: 'link', after: 'second' },
+        ],
+        author: MAYA,
+      },
+    ]);
+    expect(store.texts(id!).map(({ after }) => after)).toEqual([
+      'first',
+      'second',
+    ]);
+  });
+
   test('refuses a change that names no author, and saves nothing', async () => {
     const { store, graph } = open();
     await expect(
@@ -661,6 +681,14 @@ describe('the list of people', () => {
     person,
   });
 
+  test('taking something away for good changes nothing for other tables', () => {
+    const { store } = open();
+    const usual = () => db.prepare('PRAGMA secure_delete').get();
+    const before = usual();
+    store.forget({ person: LOGIN });
+    expect(usual()).toEqual(before);
+  });
+
   test('learns whose a device is, also later, and the entries stay', async () => {
     const { store, graph } = open();
     const task = await graph
@@ -697,9 +725,25 @@ describe('the list of people', () => {
     expect(store.knows(number)).toBe(false);
     expect(store.person(LOGIN)).toBe(number);
 
+    // Invited again, and at work: a member like any other.
+    await graph
+      .by(as({ id: LOGIN, name: 'Maya', device: PHONE }))
+      .updateTaskTitle(task.id, 'Back', task.createdAt);
+    expect(store.knows(number)).toBe(true);
+    expect(store.names(before[0]!.id)).toEqual({});
+    const after = chainOf(store, task);
+    await graph
+      .by(as({ id: PHONE }))
+      .updateTaskTitle(task.id, 'From the phone', task.createdAt);
+    expect(one(PHONE)).toBeDefined();
+
     store.forget({ person: LOGIN, number: true });
     expect(one(LOGIN)).toBeUndefined();
-    expect(chainOf(store, task)).toEqual(before);
+    // Nothing leads back to them through what they used.
+    expect(people().some(({ belongs_to }) => belongs_to === number)).toBe(
+      false,
+    );
+    expect(chainOf(store, task).slice(0, after.length)).toEqual(after);
     // The same sign-in would be somebody new.
     await graph.by(MAYA).updateTaskTitle(task.id, 'B', task.createdAt);
     expect(one(LOGIN)?.number).not.toBe(number);

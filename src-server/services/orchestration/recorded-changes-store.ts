@@ -224,9 +224,17 @@ export function createSqliteRecordedChangesStore(
   /** For what is taken away: the bytes leave the files, too. */
   const forGood = <T>(write: () => T): T => {
     // SQLite otherwise leaves them in the file until something else needs the
-    // space.
-    db.exec('PRAGMA secure_delete = ON');
-    const result = inOneSave(write);
+    // space. Only for this save: it slows every delete on the connection.
+    const { secure_delete: usual } = db
+      .prepare('PRAGMA secure_delete')
+      .get() as { secure_delete: number };
+    db.prepare('PRAGMA secure_delete = ON').all();
+    let result: T;
+    try {
+      result = inOneSave(write);
+    } finally {
+      db.prepare(`PRAGMA secure_delete = ${Number(usual)}`).all();
+    }
     // The write-ahead file holds them until it is emptied. Another reader can
     // hold that up; then the next checkpoint does it.
     db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
@@ -242,9 +250,13 @@ export function createSqliteRecordedChangesStore(
       return numberOfPerson(who);
     };
     let row: Row = {};
-    if (author.kind === 'person')
+    if (author.kind === 'person') {
       row = { person: person('person', author.person) };
-    else if (author.kind === 'agent') {
+      // They are here again. The names they had taken away stay away.
+      db.prepare(
+        'UPDATE recorded_people SET forgotten_at = NULL WHERE number = ? AND forgotten_at IS NOT NULL',
+      ).run(row.person);
+    } else if (author.kind === 'agent') {
       names.push(['agent', author.name]);
       row = {
         agent: author.agent ?? null,
@@ -646,9 +658,10 @@ export function createSqliteRecordedChangesStore(
                SELECT change_id FROM recorded_changes WHERE ${column} = ?)`,
           ).run(role, known.number);
         if (what.number)
-          db.prepare('DELETE FROM recorded_people WHERE number = ?').run(
-            known.number,
-          );
+          // Their devices too, which would lead back to them.
+          db.prepare(
+            'DELETE FROM recorded_people WHERE number = ? OR belongs_to = ?',
+          ).run(known.number, known.number);
         else
           db.prepare(
             'UPDATE recorded_people SET forgotten_at = ? WHERE number = ?',
@@ -669,7 +682,7 @@ export function createSqliteRecordedChangesStore(
       (
         db
           .prepare(
-            'SELECT field, before, after, removed FROM recorded_change_texts WHERE change_id = ? ORDER BY rowid',
+            'SELECT field, before, after, removed FROM recorded_change_texts WHERE change_id = ? ORDER BY position',
           )
           .all(id) as {
           field: string;

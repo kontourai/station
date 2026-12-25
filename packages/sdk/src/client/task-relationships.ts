@@ -204,6 +204,7 @@ const history = z.object({
           before: z.string().optional(),
           after: z.string().optional(),
           removed: z.literal(true).optional(),
+          link: z.enum(['added', 'taken_off']).optional(),
         }),
       ),
       unconfirmed: z.literal(true).optional(),

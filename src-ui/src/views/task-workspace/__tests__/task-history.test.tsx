@@ -135,6 +135,17 @@ describe('a line', () => {
       'Scout | linked pull request #482 | for Maya',
     ],
     [
+      'something this reader may not open',
+      {
+        by: MAYA,
+        texts: [
+          { field: 'chat', link: 'added' },
+          { field: 'kept_pull_request', link: 'taken_off' },
+        ],
+      },
+      'Maya | linked a chat and unlinked a pull request',
+    ],
+    [
       'a start that failed',
       {
         by: { kind: 'station', reason: 'failed_start' },

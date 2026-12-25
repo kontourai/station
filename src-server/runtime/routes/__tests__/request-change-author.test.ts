@@ -30,7 +30,7 @@ const request = (principal: RuntimeAuthenticatedRequestPrincipal) => {
 const authorOf = (options: {
   signedIn?: { id: string; display: string };
   caller?: Partial<StationControlCaller>;
-  device?: { id: string; askedForBy?: string };
+  device?: { id: string; tiedTo?: string; askedForBy?: string };
 }) =>
   createRequestChangeAuthor({
     principalOf: () => ({
@@ -91,14 +91,26 @@ describe('who a request changes a Task as', () => {
         device: { id: device, askedForBy: asked },
       })(request(OPERATOR)),
     ).toEqual({ kind: 'person', person: { id: device, askedForBy: asked } });
+    const owner = 'human:local:operator';
     expect(
-      authorOf({ device: { id: device, askedForBy: asked } })(
+      authorOf({ device: { id: device, tiedTo: owner, askedForBy: asked } })(
         request(OPERATOR),
       ),
-    ).toEqual({
-      kind: 'person',
-      person: { id: 'human:local:operator', device },
-    });
+    ).toEqual({ kind: 'person', person: { id: owner, device } });
+  });
+
+  test('a guest who signs in on the owner’s device does not get it', () => {
+    const guest = 'human:deployment:tom';
+    expect(
+      authorOf({
+        signedIn: { id: guest, display: 'Tom' },
+        device: {
+          id: 'human:device:phone',
+          tiedTo: 'human:local:operator',
+          askedForBy: 'human:tailscale-serve:maya@example.test',
+        },
+      })(request(OPERATOR)),
+    ).toEqual({ kind: 'person', person: { id: guest, name: 'Tom' } });
   });
 
   test('a credential that may have been copied names no person it acts for, and says so', () => {

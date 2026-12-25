@@ -51,7 +51,17 @@ const change = (
   );
 const app = () =>
   createTaskHistoryRoutes({
-    graph: { readTask: (id) => (id === task.id ? (task as never) : null) },
+    graph: {
+      readTask: (id) => (id === task.id ? (task as never) : null),
+      listKeptDeclaredPullRequests: () =>
+        [482, 7].map((ref) => ({
+          host: 'github.com',
+          repository: { owner: 'harbor', name: 'plan' },
+          ref: String(ref),
+          provenance: { sessionId: ref === 7 ? 'private' : 'open' },
+        })) as never,
+    },
+    canReadSession: (_request, sessionId) => sessionId !== 'private',
     store,
     access: {
       isCurrent: () => true,
@@ -110,6 +120,29 @@ test('tells who did what, newest first, without a number or a sign-in', async ()
     store.person('human:tailscale-serve:maya@example.test'),
   );
   expect(text).not.toContain('session-1');
+});
+
+test('says that something was linked, and names only what this reader may open', async () => {
+  change(maya, [
+    { field: 'chat', after: 'conversation-secret' },
+    { field: 'given_to_agent', after: 'session-secret' },
+    { field: 'parent', before: '{"taskId":"task-secret"}' },
+    { field: 'link', after: 'spawned_session session-secret' },
+    { field: 'kept_pull_request', after: 'github.com/harbor/plan#482' },
+    { field: 'kept_pull_request', after: 'github.com/harbor/plan#7' },
+    { field: 'something_new', after: 'nobody decided on this yet' },
+  ]);
+  const { data, text } = await read();
+  expect(text).not.toMatch(/secret|nobody decided|plan#7/);
+  expect(data?.entries[0]?.texts).toEqual([
+    { field: 'chat', link: 'added' },
+    { field: 'given_to_agent', link: 'added' },
+    { field: 'parent', link: 'taken_off' },
+    { field: 'link', link: 'added' },
+    { field: 'kept_pull_request', after: 'github.com/harbor/plan#482' },
+    { field: 'kept_pull_request', link: 'added' },
+    { field: 'something_new', link: 'added' },
+  ]);
 });
 
 test('calls the reader "you"', async () => {

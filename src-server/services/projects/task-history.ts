@@ -2,6 +2,7 @@ import type {
   TaskHistory,
   TaskHistoryActor,
   TaskHistoryPerson,
+  TaskHistoryText,
   TaskStatus,
 } from '@kontourai/station-contracts/task-graph';
 import type {
@@ -11,6 +12,22 @@ import type {
   RecordedChange,
   RecordedChangesStore,
 } from '../orchestration/recorded-changes-store.js';
+
+/**
+ * The Task's own fields, which whoever reads the Task reads anyway. Every other
+ * text is an id of something with its own rules: a chat, a Session, a Task.
+ */
+const SAID = new Set([
+  'title',
+  'description',
+  'status',
+  'priority',
+  'agent',
+  'skill',
+  'work_item',
+  'close_on_merge',
+  'pull_request_watch',
+]);
 
 /** Old and new texts in one answer. A client reads no more than 2 MiB. */
 const TEXT_BYTES = 1024 * 1024;
@@ -28,6 +45,8 @@ export function readTaskHistory(input: {
   limit: number;
   before?: number;
   canRemoveTexts: boolean;
+  /** Whether this reader sees that kept pull request on the Task itself. */
+  showsPullRequest(reference: string): boolean;
 }): TaskHistory {
   const { store, task } = input;
   const reader = store.person(input.readerId);
@@ -105,11 +124,29 @@ export function readTaskHistory(input: {
     limit: input.limit,
     before: input.before,
   });
+  /** Everything a reader of the Task reads there; of the rest, only that it was. */
+  const said = (change: ChangeText): TaskHistoryText => {
+    if (
+      SAID.has(change.field) ||
+      (change.field === 'kept_pull_request' &&
+        input.showsPullRequest(change.after ?? change.before ?? ''))
+    )
+      return change;
+    return {
+      field: change.field,
+      ...(change.removed ? { removed: true } : {}),
+      ...(change.after !== undefined
+        ? { link: 'added' as const }
+        : change.before !== undefined
+          ? { link: 'taken_off' as const }
+          : {}),
+    };
+  };
   // Very long texts make a page shorter, never too large to read.
   let bytes = 0;
-  const rows: { row: HistoryRow; texts: ChangeText[] }[] = [];
+  const rows: { row: HistoryRow; texts: TaskHistoryText[] }[] = [];
   for (const row of page.rows) {
-    const texts = store.texts(row.id);
+    const texts = store.texts(row.id).map(said);
     bytes += Buffer.byteLength(JSON.stringify(texts));
     if (bytes > TEXT_BYTES && rows.length > 0) break;
     rows.push({ row, texts });

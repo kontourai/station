@@ -95,14 +95,17 @@ BEGIN
 END;
 
 CREATE TABLE IF NOT EXISTS recorded_change_texts (
+  -- In the order they were noted. One save can link two things of a kind.
+  position INTEGER PRIMARY KEY,
   change_id TEXT NOT NULL,
   field TEXT NOT NULL,
   before TEXT,
   after TEXT,
   removed INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0, 1)),
-  CHECK (removed = 0 OR (before IS NULL AND after IS NULL)),
-  PRIMARY KEY (change_id, field)
+  CHECK (removed = 0 OR (before IS NULL AND after IS NULL))
 ) STRICT;
+CREATE INDEX IF NOT EXISTS idx_recorded_change_texts_change
+  ON recorded_change_texts(change_id);
 CREATE TABLE IF NOT EXISTS recorded_change_names (
   change_id TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('person', 'agent', 'owner', 'acting_for', 'automation', 'about')),

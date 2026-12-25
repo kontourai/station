@@ -2627,6 +2627,10 @@ that its Session is only what the call said. `unconfirmed` means that Station st
 while saving. `kind` is `restored` or `gap` when a backup of the Task or of this
 history came back.
 
+A text is given only for the Task's own fields and for a kept pull request this
+reader sees on the Task. For a chat, a Session, another Task or any other link,
+`link` says `added` or `taken_off` and nothing about what it is.
+
 `states` has every change of state, oldest first, whatever page was asked for.
 `complete` is false for a Task older than its history.
 

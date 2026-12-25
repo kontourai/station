@@ -188,7 +188,7 @@ export function historyLine(
         'agent',
       );
     for (const change of entry.texts) {
-      const added = change.after !== undefined;
+      const added = change.after !== undefined || change.link === 'added';
       if (change.field === 'kept_pull_request')
         say(
           `${added ? 'linked' : 'unlinked'} ${pullRequest(change.after ?? change.before)}`,

@@ -4174,11 +4174,18 @@ export function configureRuntimeRoutes(
       if (signedIn?.kind !== 'credential' || !signedIn.deviceId)
         return undefined;
       const id = signedIn.deviceId;
-      const asked = context.environmentSecurityService.identifyDevice(
+      const device = context.environmentSecurityService.identifyDevice(
         signedIn.credential,
-      )?.requester;
+      );
+      const asked = device?.requester;
+      const tiedTo = device?.principalBinding
+        ? principalForDeviceBinding(device.principalBinding).id
+        : context.environmentSecurityService.deviceHasOwnerStanding(id)
+          ? LOCAL_OPERATOR_PRINCIPAL_ID
+          : undefined;
       return {
         id: deploymentHumanPrincipal('device', id, id).id,
+        ...(tiedTo ? { tiedTo } : {}),
         ...(asked
           ? {
               askedForBy: deploymentHumanPrincipal(
@@ -7331,6 +7338,11 @@ export function configureRuntimeRoutes(
         graph: context.taskGraphService,
         store: context.orchestrationEventStore.recordedChangesStore(),
         access: taskRelationshipAuthority,
+        canReadSession: (request, sessionId) =>
+          context.orchestrationService.canUserReadSession(
+            sessionId,
+            conversationReadAuthorityForRequest(request),
+          ),
         readerId: (request) =>
           conversationReadAuthorityForRequest(request).userId,
         operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,

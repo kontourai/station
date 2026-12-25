@@ -1528,6 +1528,11 @@ export interface TaskHistoryText {
   after?: string;
   /** Somebody removed both. */
   removed?: true;
+  /**
+   * Something was linked or taken off. What it is stays unsaid: this reader may
+   * not be allowed to open it.
+   */
+  link?: 'added' | 'taken_off';
 }
 
 /** One save of a Task. */

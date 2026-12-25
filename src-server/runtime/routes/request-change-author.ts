@@ -16,10 +16,18 @@ export function createRequestChangeAuthor(deps: {
   principalOf(request: Request): PrincipalRef;
   /** The Session whose tool call this is. */
   resolveCaller(request: Request): StationControlCaller | null | undefined;
-  /** The paired device a request came from, and who asked for its pairing. */
-  deviceOf(
-    request: Request,
-  ): { readonly id: string; readonly askedForBy?: string } | undefined;
+  /**
+   * The paired device a request came from: the person Station has tied it to,
+   * and who asked for its pairing. An account or a login merely seen on it is
+   * no tie; anybody can sign in on somebody else's device.
+   */
+  deviceOf(request: Request):
+    | {
+        readonly id: string;
+        readonly tiedTo?: string;
+        readonly askedForBy?: string;
+      }
+    | undefined;
   startedMetadata(sessionId: string): Record<string, unknown> | undefined;
   recordedOwner(sessionId: string): string | undefined;
 }): (request: Request, principal?: PrincipalRef) => ChangeAuthor {
@@ -50,8 +58,7 @@ export function createRequestChangeAuthor(deps: {
       person: {
         id,
         ...(CHOSEN_NAME.test(id) ? { name: display } : {}),
-        // A device tied to somebody already resolves to them.
-        ...(device && device.id !== id ? { device: device.id } : {}),
+        ...(device?.tiedTo === id ? { device: device.id } : {}),
         ...(device?.id === id && device.askedForBy
           ? { askedForBy: device.askedForBy }
           : {}),

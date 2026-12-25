@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
 import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
+import { keptPullRequestReference } from '../../services/projects/task-change-diff.js';
 import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import { readTaskHistory } from '../../services/projects/task-history.js';
 import type { TaskRelationshipRouteAdapters } from './task-relationships.js';
@@ -22,7 +23,9 @@ const removeInput = z.object({ taskCreatedAt: z.string().datetime() }).strict();
  * to edit the Task. No station-control tool names either route.
  */
 export function createTaskHistoryRoutes(deps: {
-  graph: Pick<AuthoredTaskGraph, 'readTask'>;
+  graph: Pick<AuthoredTaskGraph, 'readTask' | 'listKeptDeclaredPullRequests'>;
+  /** The rule of the Task's own list of kept pull requests. */
+  canReadSession(request: Request, sessionId: string): boolean;
   store: RecordedChangesStore;
   access: TaskRelationshipRouteAdapters;
   readerId(request: Request): string;
@@ -50,9 +53,18 @@ export function createTaskHistoryRoutes(deps: {
       return c.json({ success: false, error: 'Invalid history request' }, 400);
     const opened = await open(c, input.data.taskCreatedAt);
     if (!opened) return unavailable(c);
+    const pullRequests = new Set(
+      deps.graph
+        .listKeptDeclaredPullRequests(opened.task.id)
+        .filter((keep) =>
+          deps.canReadSession(c.req.raw, keep.provenance.sessionId),
+        )
+        .map(keptPullRequestReference),
+    );
     return c.json({
       success: true,
       data: readTaskHistory({
+        showsPullRequest: (reference) => pullRequests.has(reference),
         store: deps.store,
         task: opened.task,
         readerId: deps.readerId(c.req.raw),
