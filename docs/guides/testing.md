@@ -2424,6 +2424,7 @@ one still fails its job. The screenshots and traces of failed specs are kept for
 are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
 leaves out specs about connections, sign-in, devices, approvals and similar areas
 and says only that they are red.
+A suite that stops before its first test is named there as red too.
 [`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
 log: a check that may include such a spec prints counts and names, not its output.
 Reproduce such a failure locally and take it to

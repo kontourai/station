@@ -66,6 +66,22 @@ const COLOUR_CODES = /\u001b\[[0-9;]*m/g;
 const firstLine = (text = 'no error text') =>
   text.replace(COLOUR_CODES, '').split('\n')[0].slice(0, 300);
 
+/**
+ * Suites whose folder (`e2e-<suite>-<time>-<id>`) holds no test report. The
+ * results may be one such folder or the parent of several.
+ */
+function suitesWithoutReport(resultsDir, reports) {
+  if (!existsSync(resultsDir)) return [];
+  return [
+    resultsDir,
+    ...readdirSync(resultsDir).map((name) => join(resultsDir, name)),
+  ]
+    .filter((folder) => !reports.some((path) => path.startsWith(folder + sep)))
+    .flatMap(
+      (folder) => /^e2e-(.+)-\d+-\w+$/.exec(basename(folder))?.[1] ?? [],
+    );
+}
+
 export function collectPublicFailures(resultsDir, outputDir) {
   const lines = [];
   const redAndPrivate = new Set();
@@ -104,6 +120,10 @@ export function collectPublicFailures(resultsDir, outputDir) {
     }
   for (const path of [...redAndPrivate].sort())
     lines.push(`- ${privateFailure(path)}`);
+  for (const suite of suitesWithoutReport(resultsDir, reports))
+    lines.push(
+      `- suite \`${suite}\`: red, it stopped before its first test; run \`npm run test:e2e:${suite}\``,
+    );
   const summary = [
     '### Failed browser specs',
     '',
