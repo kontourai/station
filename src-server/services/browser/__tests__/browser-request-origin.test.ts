@@ -126,6 +126,7 @@ describe('the Browser pane routes refuse the internal principal (S4)', () => {
       resolveProject: () => ({ id: 'p-alpha', slug: 'alpha' }),
       isRequestPrincipalCurrent: () => true,
       isStationInternalRequest,
+      isAgentRequest: () => false,
     });
     return { app, registry, acquisition, authorizeProject };
   }

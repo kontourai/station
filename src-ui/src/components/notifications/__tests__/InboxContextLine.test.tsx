@@ -6,7 +6,10 @@ import { InboxContextLine, useInboxContext } from '../inboxContext';
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useDevicePresentation: () => ({ hostName: 'Fixture Station' }),
+  useDevicePresentation: () => ({
+    hostName: 'fixture-3',
+    stationName: 'Fixture Station',
+  }),
   useOrchestrationSessionsQuery: () => ({
     data: [
       {

@@ -7,6 +7,7 @@ import {
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import type { ClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -476,6 +477,41 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     signal();
     await settle();
     expect(requestsTo(apiBase)).toHaveLength(2);
+  });
+
+  test('coming back to the window reads a folder on screen once, however the browser says it', async () => {
+    const apiBase = 'http://recovery.test/folders';
+    const client = new QueryClient();
+    const read = vi.fn(async () => 'read');
+    const stop = new QueryObserver(client, {
+      queryKey: ['git-status', '/work/harbor', 'harbor'],
+      queryFn: read,
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => {});
+    const release = ensureOrchestrationEventStream(apiBase, client);
+    try {
+      await settle();
+      read.mockClear();
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+      // The page has only just loaded: there is nothing it could have missed.
+      window.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: false }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(read).not.toHaveBeenCalled();
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      release();
+      client.clear();
+    }
   });
 
   test('a hidden page is not re-ensured by a visibilitychange', async () => {

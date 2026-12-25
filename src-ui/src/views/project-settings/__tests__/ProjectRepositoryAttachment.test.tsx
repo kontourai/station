@@ -1,9 +1,16 @@
 /** @vitest-environment jsdom */
+
 import type { ProjectIdentityView } from '@kontourai/station-contracts/project-identity';
+import {
+  PROJECT_SETUP_OBSTACLES,
+  PROJECT_SETUP_UNFINISHED_CODE,
+  type ProjectSetupObstacle,
+} from '@kontourai/station-contracts/project-identity';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -39,6 +46,7 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 test('attachment is separately confirmed and a lost response retries the same identity and explicit code choice', async () => {
@@ -148,4 +156,124 @@ test('attachment is separately confirmed and a lost response retries the same id
     useForCode: true,
     acquisitionId: '11111111-1111-4111-8111-111111111111',
   });
+});
+
+/** A Station that has the Project but no identity for it until it is made. */
+function unprepared(prepare: () => Response) {
+  const authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+    isCurrent: () => true,
+  };
+  _setApiBase(authority.apiBase);
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
+  const at = '2026-10-22T00:00:00.000Z';
+  const answer = (status: number, body: object) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  const ready = () =>
+    answer(200, {
+      success: true,
+      data: {
+        identity: {
+          schemaVersion: 1,
+          id: 'portable-notes',
+          repos: [{ kind: 'local-only', id: 'local:notes' }],
+          createdAt: at,
+          updatedAt: at,
+        },
+        association: {
+          portableProjectId: 'portable-notes',
+          localProjectId: 'local-id',
+          localProjectSlug: 'notes',
+        },
+      },
+    });
+  let made = false;
+  const asked: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        asked.push(new URL(url).pathname);
+        const response = prepare();
+        made ||= response.ok;
+        return response.ok ? ready() : response;
+      }
+      return made
+        ? ready()
+        : answer(404, {
+            success: false,
+            error: 'This Project has no prepared portable identity.',
+            code: 'project_identity_not_prepared',
+          });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <ProjectRepositoryAttachment
+        slug="notes"
+        projectId="local-id"
+        authority={authority}
+      />
+    </QueryClientProvider>,
+  );
+  return { asked };
+}
+
+/** The server's refusal to guess an identity. */
+const refused = (obstacle: ProjectSetupObstacle) =>
+  Response.json(
+    {
+      success: false,
+      error: 'A sentence of the server, which is not what a page shows.',
+      code: PROJECT_SETUP_UNFINISHED_CODE,
+      details: { obstacle },
+    },
+    { status: 409 },
+  );
+
+test('a Project without an identity gets one by itself, and Station asks again while Git does not answer', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let busy = true;
+  const { asked } = unprepared(() =>
+    busy ? refused('repository_unreadable') : new Response('{}'),
+  );
+  // It says why, and that nobody has to press anything.
+  await screen.findByText(
+    `${PROJECT_SETUP_OBSTACLES.repository_unreadable} Station keeps trying.`,
+  );
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(asked).toEqual(['/api/projects/notes/identity/prepare']);
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  // The reason stays while Station asks: nothing on the page comes and goes.
+  expect(screen.getByText(/Station keeps trying\./)).toBeTruthy();
+  busy = false;
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await screen.findByRole('button', { name: 'Choose verified repository' });
+  expect(asked).toHaveLength(3);
+});
+
+test('a folder only a person can sort out says what to do and is asked again on request', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let named = false;
+  const { asked } = unprepared(() =>
+    named ? new Response('{}') : refused('origin_unclear'),
+  );
+  await screen.findByText(PROJECT_SETUP_OBSTACLES.origin_unclear);
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(asked).toHaveLength(1);
+  named = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByRole('button', { name: 'Choose verified repository' });
 });

@@ -1,0 +1,149 @@
+{
+  "revision": "3bf66f4267bf450c556ac2dbc4b7f156c06acbb7",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/README.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/adr/0017-browser-preview-host.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/architecture.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/architecture/module-map.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/__tests__/browser-agent-capture.test.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/routes/orchestration/task-review-captures.ts","src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/services/projects/task-browser-recording.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Names the module that decides which chat may use a session. The links and the summary hold.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"States that a session belongs to one chat and that sharing it is a person's decision. Matches the routes and the agent authority.","inputs":["docs/decisions/browser-agent-actions-and-bound-channel.md","docs/guides/browser-workspace.md","src-server/services/browser/__tests__/browser-automation.test.ts","src-server/services/browser/__tests__/browser-session-registry.test.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-session-registry.ts"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","src-server/services/browser/__tests__/browser-session-registry.test.ts","src-server/services/browser/browser-session-registry.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/decisions/device-agent-control.md","note":"Its capture test names the caller for the browser routes it mounts. The page is about devices and its claims hold.","inputs":["docs/decisions/device-agent-control.md","src-server/routes/__tests__/device-agent-capture.test.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/design/agent-interaction-capabilities.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/design/browser-preview-host-spike.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/design/browser-preview-pane-mvp.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/troubleshoot-in-app.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/design/verified-action-replay.md","docs/decisions/browser-agent-actions-and-bound-channel.md","docs/guides/browser-workspace.md","src-server/routes/browser-agent.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/design/walkthroughs.md","src-server/services/projects/task-browser-recording.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/glossary.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"States the rule that a Browser belongs to one chat, what one press shares and takes back, and what a page keeps when a drag ends. Matches the session registry, the pane and their tests.","inputs":["docs/guides/browser-workspace.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/__tests__/browser-agent-capture.test.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/routes/orchestration/task-review-captures.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/services/projects/task-browser-recording.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.css","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reread for the rule that a browser session belongs to one chat. The page's claims hold.","inputs":["docs/guides/mobile-device-workspace.md","packages/contracts/src/workspace-browser-pane.ts","src-server/routes/browser-agent.ts","src-server/routes/browser.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-automation.ts","src-server/services/browser/browser-live-surfaces.ts","src-server/services/browser/browser-session-registry.ts","src-server/tools/station-control-browser-tools.ts","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/walkthroughs.md","src-server/routes/__tests__/browser-agent-capture.test.ts","src-server/routes/orchestration/task-review-captures.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-browser-recording.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Describes the chat address of a browser session, what changes with it, and chatUnsaved. Matches the route and its tests.","inputs":["docs/reference/api.md","src-server/routes/__tests__/browser-agent-capture.test.ts","src-server/routes/orchestration/task-review-captures.ts","src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-browser-recording.ts","src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"States which sessions an agent tool finds and who may change that. Matches the agent authority and the tools.","inputs":["docs/reference/browser-and-devices.md","src-server/routes/__tests__/browser.routes.test.ts","src-server/routes/__tests__/device-agent-capture.test.ts","src-server/services/browser/browser-agent-authority.ts","src-server/services/browser/browser-session-registry.ts","src-server/services/projects/task-browser-recording.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/__tests__/browser-agent-capture.test.ts","src-server/routes/orchestration/task-review-captures.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-browser-recording.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reread for the browser session routes, which serve the pane. The page's claims hold.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Looked at the picture: it shows the device list before the operator signs in. The changed file touches only the browser session routes, which none of it uses.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Looked at the picture: it shows the device list after the operator signed in. The changed file touches only the browser session routes, which none of it uses.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Looked at the picture: it shows the review of an access change before the passkey. The changed file touches only the browser session routes, which none of it uses.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Looked at the picture: it shows the device list after the confirmed change. The changed file touches only the browser session routes, which none of it uses.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

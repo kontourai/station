@@ -961,6 +961,30 @@ and then the request. It never removes a folder that was there before or that ha
 something in it. The request then reads as absent (404): nothing was made, and
 the same UUID can be sent again.
 
+A Project appears with its portable identity (`manifest.json`) in one step. A
+requested Project without one, left by an earlier Station that was stopped
+between its two files, gets it at the next start.
+`POST /api/projects/:slug/identity/prepare` does the same on request; the app
+sends it once by itself when someone opens the channels of a Project without one.
+
+An identity is written once and for good, so Station doesn't guess it. At a
+start it logs why and leaves the Project as it is. `prepare`, and turning on
+sharing, answer 409 with code `project_setup_unfinished`, write nothing, and
+name what is in the way in `details.obstacle`:
+
+| `obstacle` | What it means | What a person can do |
+| --- | --- | --- |
+| `folder_missing` | The Project's folder is not there | Put it back, or choose another folder in the Project's settings |
+| `source_repository_missing` | A source is anchored to a repository other than the one in the Project's folder | Choose the folder with that repository |
+| `origin_unclear` | The repository has several remotes and none is called `origin` | Rename the one to use to `origin` |
+| `git_missing` | The folder holds a repository, and Git isn't installed on the computer Station runs on | Install Git |
+| `repository_unreadable` | Git gave no answer for the repository in the folder | Make Git work there |
+
+A folder without a repository needs no Git. When Git takes too long, the answer
+is `repository_unreadable` for any folder, and the next try settles it.
+
+The answer names no path of this computer; the log has the details.
+
 An `uncertain` request without the mark, saved by an older Station, may name a
 Project that was deleted since, so Station never makes it by itself. It never
 resurrects a deleted Project. Receipts are corruption-checked;
@@ -2141,7 +2165,9 @@ is that channel's room UUID. Messages, the shared note and Agent requests
 belong to one channel. A host that predates channels answers 404 for these paths.
 A Project that is not on this Station answers 404 `project_room_project_not_found`
 on every room and channel path, so clients show "no such Project", not an
-outage; a room the Project never opened answers 404 `project_room_not_found`,
+outage; a Project without a portable identity answers 409
+`project_identity_not_prepared`, because its setup was never finished; a room the
+Project never opened answers 404 `project_room_not_found`,
 and storage that cannot be read answers 503 `project_room_unavailable`.
 
 | Method and path | Input | Result |
@@ -9706,6 +9732,9 @@ then file-memory adapters, then the authorized orchestration reader. Hosted
 mode skips the two personal storage branches. File-memory Agent
 attribution comes from the stored resource ID, with the adapter key as fallback;
 response shape can also include Project and fork-provenance fields.
+`source` is `store` for a conversation kept as a file and for a fork nobody has
+continued, and `runtime` for one with Sessions. Only the second has a folder of
+its own to work in; clients read it from the Session.
 
 `GET /api/conversations/:id/open` resolves a conversation before a client
 treats it as writable (the SDK's `resolveConversationOpen`). Its result may
@@ -10144,7 +10173,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   so concurrent `adopt` requests on an empty binding share one new shell; an
   older host answers 400. Each shell record carries `ordinal`, its stable
   "Shell N" within the binding. `bindingKey` defaults to `project`; `thread:<id>` resolves
-  through the request-authorized session workspace. Absolute directories,
+  through the request-authorized session workspace. `conversation:<id>` starts where
+  that conversation's current Session works, and keeps its shells when the chat
+  changes engine. Every binding needs the same terminal authority. Absolute directories,
   traversal and symlink escapes are refused. There is no caller-selected cwd,
   executable or environment. `legacyTerminalId` imports the route Project's
   provenance-bound old history once. Unowned raw files are refused and retained
@@ -10335,8 +10366,8 @@ Project/binding authority through TerminalSessions.
   executable, argument or directory is ever taken from the request.
   `legacyTerminalId` (`[A-Za-z0-9_-]{1,128}`) imports the Project binding's
   provenance-bound pre-socket history once, as the HTTP route does; unowned
-  history is refused and no shell starts. A missing PTY backend returns
-  `error` with code `pty-unavailable` and the server's reason in `message`,
+  history is refused and no shell starts. A missing PTY backend, or a computer
+  with none of the shells Station looks for, returns `error` with code `pty-unavailable` and the server's reason in `message`,
   distinct from `terminal-refused`; `POST /api/coding/exec` remains the
   fallback.
 - `attach`: `{type, requestId, channel, projectId, bindingKey, terminalId,
@@ -12015,6 +12046,17 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
+`PUT /api/browser/sessions/:browserSessionId/chat` takes `{conversationId}` and
+lets that chat's Agents use the session; `null` takes it back. When the session
+had a chat, the open pages it led to that share it change with it; when it had
+none, only the session itself does. A page a session opens later starts with
+its chat. It needs drive
+authority and a chat the caller may read (else `404 chat-not-found`), and it
+refuses any request that may come from an Agent. A session answers its chat as
+`threadId`, absent when it belongs to none. The change is in force with the
+answer; `chatUnsaved: true` says that it isn't stored yet, so a restart would
+undo it. Station keeps trying, and the field goes when it is.
+
 Browser artifact routes on personal hosts require the `browser-artifacts`
 feature preview and Browser view authority:
 
@@ -12030,8 +12072,8 @@ feature preview and Browser view authority:
   credentials and fragments are redacted; bodies and headers are not retained.
   `seq` advances when a request changes; `requestSeq` identifies the request
   across updates. Advance the cursor through pages before using `latestSeq`.
-  Requests from an Agent also require **Let agents run JavaScript in this
-  Project's pages** (`browserEvaluate`).
+  Requests that may come from an Agent are refused, as on every session route;
+  Agents use `browser_network`.
 - `POST /api/browser/sessions/:browserSessionId/recordings` takes
   `{generation, taskSessionId?}` and starts a person-owned silent recording. A
   Task lead Session selector may establish a person-authorized clean-workspace
@@ -12061,8 +12103,9 @@ Browser capture routes on personal hosts:
   `{sourceKind:'browser', sourceSessionId, label?, operationId?}` and returns
   201 with `data.capture`. Both listing and capture require Browser view
   standing and Task authority; listing uses `orchestration:read`, while
-  persisting a capture requires `orchestration:operate`. Other source kinds are
-  refused. Omitted operation IDs are server-minted; stable caller IDs make
+  persisting a capture requires `orchestration:operate`. A request that may come
+  from an Agent gets 404 from both; Agents use `browser_capture_to_task`. Other
+  source kinds are refused. Omitted operation IDs are server-minted; stable caller IDs make
   identical retries return the original capture.
 - `GET /api/tasks/:taskId/review/captures/:captureId/content` requires current
   Task authority and read scope. It returns digest-verified image bytes with

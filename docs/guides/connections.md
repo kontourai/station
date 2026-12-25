@@ -2360,8 +2360,8 @@ binding and model. It does not edit the saved Agent.
 
 ## Start a Project from a repository
 
-In **New Project**, choose **Clone from Git**. Under **Clone from**, pick
-**URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
+In **New Project**, choose **Clone from Git**. Under **Where is the
+repository?**, pick **URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
 **GitLab** to choose from the repositories your signed-in account lists. Under
 **More options**, optionally choose a branch or tag and a repository-relative
 subfolder such as `apps/web`. Station uses the repository name for an untouched
@@ -2376,7 +2376,9 @@ deliberately choose the folder.
 
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
-fragments are refused. An absolute local mirror path is also supported.
+fragments are refused. An absolute local mirror path is also supported, except
+for a repository added to an existing Project: the Project names it by an
+address other Stations can reach, so a path is refused before it is copied.
 If Station refuses the source or the clone fails, the form stays open beside
 the URL with **Try again**, **Use a folder instead** (only where a folder can be
 chosen) and **Details** (the operation id and the server's record), and the
@@ -2417,7 +2419,7 @@ working directory while the receipt retains the repository root and exact commit
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
 
-The **GitHub** and **GitLab** choices under **Clone from** in New Project and **Sources → Add a repository** list accessible public/private
+The **GitHub** and **GitLab** choices under **Where is the repository?** in New Project and **Sources → Add a repository** list accessible public/private
 repositories through this host's signed-in `gh` or `glab` account. A page holds
 at most 30 entries and shows each repository's visibility and default branch.
 Choose HTTPS or SSH explicitly; selection fills editable URL/ref fields using
@@ -2426,7 +2428,7 @@ establish that the host's separate Git credentials can access that repository.
 Discovery checks the account before and after listing, withholds late results
 after Station authority changes, and never reads or returns provider tokens.
 If the CLI or sign-in is unavailable, sign in on the host with `gh auth login`
-or `glab auth login`, retry, or choose **Git URL** and paste the repository URL. Self-hosted forges remain an
+or `glab auth login`, retry, or choose **URL** and paste the address of the repository. Self-hosted forges remain an
 explicit-URL flow; the account pickers target `github.com` and `gitlab.com`.
 When Station can identify a missing CLI or a provider sign-in failure, the
 picker shows installation or sign-in steps for that Station. The sign-in
@@ -2441,12 +2443,18 @@ new chats start in with **Default**. A Project created before portable
 identity has no repository record yet: its identity read answers 404 with code
 `project_identity_not_prepared`, a verified state rather than a failure. The
 overview and Sources show **Repositories not recorded yet** ("This Project
-works from its folder. Repositories are recorded once the Project is
-prepared.") instead of **Couldn't load repositories**, and the read is not
-retried. Any other identity failure still shows the error with **Retry
-repositories**.
+works from its folder.") instead of **Couldn't load repositories**, and the
+read is not retried. Any other identity failure still shows the error with
+**Retry repositories**.
 
-**Find existing checkouts** lists up to 20 retained acquisitions matching the
+Sources then prepares the Project by itself, so **Add a repository** has what
+it needs. This also covers a Project whose folder Git could not read while it
+was created. While Git doesn't answer, the form says so and Station asks again
+every five seconds. A folder with several remotes and none named `origin`
+needs a person: the form asks for one of them to be named `origin` and offers
+**Try again**.
+
+**Look for a copy that's already here** lists up to 20 retained acquisitions matching the
 entered repository identity, requested ref and subdirectory. These are historical
 observations until **Check and reuse** rechecks the checkout's current origin,
 pinned commit and unchanged files. Reuse selects the retained operation without
@@ -2462,9 +2470,9 @@ saved operation. If Station restarted during the clone, **Finish setup** starts
 another attempt of the same acquisition. While a clone from a previous window is
 still running, Station checks its progress and offers **Cancel clone**.
 
-In Project settings, **Check operation** reads the recorded result and
-**Retry acquisition** explicitly starts a new attempt of a failed operation in a
-different owned directory. **Cancel acquisition** stops the Station's tracked
+In Project settings, **See how it went** reads the recorded result and
+**Try again** explicitly starts a new attempt of a failed operation in a
+different owned directory. **Cancel copying** stops the Station's tracked
 clone and removes its partial copy after the operation has settled. If a Project
 uses the folder or cleanup needs to wait, Station keeps the folder and checks
 again on startup. The acquisition remains cancelled. Startup also clears
@@ -2535,11 +2543,11 @@ Station. The metadata API and its legacy-compatible opt-in are described in the
 
 Sources combines repository repair with knowledge-store
 registration, refresh and disconnect. A repository repair row offers the same
-acquisition and retained-checkout picker. **Use this checkout** fills the repair
+acquisition and retained-checkout picker. **Use this copy** fills the repair
 path; the separate bind action verifies the current declared resource before
 recording its location. Selection does not change the primary resource. See [knowledge sources](knowledge.md#project-files--folder-and-repositories).
 **Add a repository** also works for blank and knowledge-first Projects. Acquire
-or reuse a copy, choose **Use this checkout**, then confirm **Attach repository**.
+or reuse a copy, choose **Use this copy**, then confirm **Attach repository**.
 The existing primary resource, working directory and knowledge configuration are
 preserved. The optional **Use this repository for code work in this Project**
 checkbox explicitly selects its verified repository-relative execution root;

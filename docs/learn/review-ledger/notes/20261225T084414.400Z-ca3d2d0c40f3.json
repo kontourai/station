@@ -1,0 +1,35 @@
+{
+  "revision": "d611e252ac3a4466407a2fe944313a53bb73f864",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":[".github/workflows/ci.yml"]}
+  ]
+}

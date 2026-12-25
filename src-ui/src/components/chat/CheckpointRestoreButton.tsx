@@ -3,6 +3,7 @@ import {
   confirmCheckpointRestore,
   previewCheckpointRestore,
 } from '@kontourai/station-sdk/client/checkpoint-restore';
+import { refreshFolderReads } from '@kontourai/station-sdk/folder-reads';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -143,13 +144,7 @@ export function CheckpointRestoreButton({
     }
     if (!current()) return;
     setPreview(undefined);
-    for (const queryKey of [
-      ['coding-files', preview.repoRoot],
-      ['coding-diff', preview.repoRoot],
-      ['git-status', preview.repoRoot],
-      ['git-log', preview.repoRoot],
-    ])
-      void queryClient.invalidateQueries({ queryKey });
+    void refreshFolderReads(queryClient, preview.repoRoot);
     showToast(undoTurn ? 'Turn changes undone.' : 'Workspace restored.');
   };
   const closePreview = () => {

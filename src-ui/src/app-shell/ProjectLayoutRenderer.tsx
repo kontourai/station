@@ -74,6 +74,7 @@ import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePa
 import { relatedPaneCaller } from '../workspace-panes/relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { TurnOnLayout } from '../workspace-panes/TurnOnLayout';
+import { PanesBesideChatContext } from '../workspace-panes/usePanelThread';
 import { WorkspacePaneHost } from '../workspace-panes/WorkspacePaneHost';
 import type {
   WorkspacePaneHostCatalogRequest,
@@ -1193,35 +1194,42 @@ function LayoutStackHost({
       }
     >
       {document ? (
-        <WorkspacePaneHost
-          document={document}
-          runtime={workspacePaneRuntime.current}
-          compact={compact}
-          // Past the wide fold a pane the host opens itself (a File Preview
-          // from Files) lands beside Chat like a rail pick: the entry is
-          // corrected in place, never pushed (#3040).
-          navigationSelection={wide ? 'replace' : 'explicit'}
-          // A drill-in is its page: the pane and nothing else. No tab strip, no
-          // save notice, no pane-actions chrome — the stack's breadcrumb, rail
-          // and ⋯ carry what the reader needs (`CodingWorkbench`).
-          presentation="chromeless"
-          onPersistenceStatusChange={onHostPersistenceChange}
-          onDocumentChange={handleHostDocumentChange}
-          onOpenCatalog={requestCatalog}
-          onOpenActionChange={captureHostOpen}
-          popOut={popOut}
-          operationalEventContext={operationalEventContext}
-          operationalAvailability={operationalAvailability}
-          admitRestoredInstance={admitRestoredInstance}
-          admitOpenInstance={admitOpenInstance}
-          onInstanceRemoved={onInstanceRemoved}
-          presentationLabel={presentationLabel}
-          renderPane={(instance, presentation) =>
-            hostRendersCodingPane(wide, renderPanes, instance.instanceId, null)
-              ? renderCodingPane(instance, presentation)
-              : null
-          }
-        />
+        <PanesBesideChatContext.Provider value={centerChat}>
+          <WorkspacePaneHost
+            document={document}
+            runtime={workspacePaneRuntime.current}
+            compact={compact}
+            // Past the wide fold a pane the host opens itself (a File Preview
+            // from Files) lands beside Chat like a rail pick: the entry is
+            // corrected in place, never pushed (#3040).
+            navigationSelection={wide ? 'replace' : 'explicit'}
+            // A drill-in is its page: the pane and nothing else. No tab strip, no
+            // save notice, no pane-actions chrome — the stack's breadcrumb, rail
+            // and ⋯ carry what the reader needs (`CodingWorkbench`).
+            presentation="chromeless"
+            onPersistenceStatusChange={onHostPersistenceChange}
+            onDocumentChange={handleHostDocumentChange}
+            onOpenCatalog={requestCatalog}
+            onOpenActionChange={captureHostOpen}
+            popOut={popOut}
+            operationalEventContext={operationalEventContext}
+            operationalAvailability={operationalAvailability}
+            admitRestoredInstance={admitRestoredInstance}
+            admitOpenInstance={admitOpenInstance}
+            onInstanceRemoved={onInstanceRemoved}
+            presentationLabel={presentationLabel}
+            renderPane={(instance, presentation) =>
+              hostRendersCodingPane(
+                wide,
+                renderPanes,
+                instance.instanceId,
+                null,
+              )
+                ? renderCodingPane(instance, presentation)
+                : null
+            }
+          />
+        </PanesBesideChatContext.Provider>
       ) : null}
       <ProjectWorkspacePaneModal
         show={catalogRequest !== null && hostOpen !== null}

@@ -1,0 +1,7 @@
+{
+  "revision": "efd568e770f3d796bbbf7f9f28a538454700a05d",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The folder-reads subpath is described as it is; the change only files it as a module with its own import path.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts"]}
+  ]
+}

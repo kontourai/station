@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
+import { gitCommand } from '@kontourai/station-shared/git';
 import { readInstanceRegistry } from '@kontourai/station-shared/instance-registry';
 import {
   inspectLock,
@@ -351,8 +352,10 @@ function buildFixCommands(input: {
   if (!input.gitVersion) {
     fixes.push({
       label: 'Install git',
-      command: 'git --version',
-      reason: 'git is required for repo-backed workflows and updates.',
+      command: GIT_INSTALL[process.platform] ?? 'https://git-scm.com/downloads',
+      reason: source
+        ? 'A source checkout updates itself with git.'
+        : 'Optional: only for what the git line above names.',
     });
   }
   if (source && !input.tsxVersion) {
@@ -423,6 +426,14 @@ const SOURCE_TOOLCHAIN_CHECKS = new Set([
   'Kontour package pins',
   'Rust',
 ]);
+
+const WITHOUT_GIT =
+  "Not found. Chats, files and terminals work without it. Comparing and undoing an agent's changes, separate worktrees, and anything from a Git address need it.";
+
+const GIT_INSTALL: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'xcode-select --install',
+  win32: 'winget install --id Git.Git -e',
+};
 
 /**
  * #2675: from a prebuilt archive, report the runtime it ships and its release
@@ -524,7 +535,7 @@ export async function collectDoctorReport(
     ? runtimeDeps.processRuntime.version
     : runtimeDeps.exec('node -v');
   const npmVersion = archive ? null : runtimeDeps.exec('npm -v');
-  const gitVersion = runtimeDeps.exec('git --version');
+  const gitVersion = runtimeDeps.exec(`${gitCommand()} --version`);
   const tsxVersion = archive
     ? null
     : parseTsxVersion(runtimeDeps.exec('tsx --version'));
@@ -647,8 +658,10 @@ export async function collectDoctorReport(
     },
     {
       label: 'git',
-      status: gitVersion ? 'pass' : 'fail',
-      detail: gitVersion ?? 'Not found',
+      // A source checkout updates itself with git; an installed Station runs
+      // without it.
+      status: gitVersion ? 'pass' : archive ? 'warn' : 'fail',
+      detail: gitVersion ?? (archive ? WITHOUT_GIT : 'Not found'),
     },
     {
       label: 'tsx',

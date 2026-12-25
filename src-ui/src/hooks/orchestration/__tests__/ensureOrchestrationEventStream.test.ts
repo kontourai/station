@@ -22,15 +22,26 @@ vi.mock('../eventHandlers', () => ({
   settleSemanticDeliveryBuffer: vi.fn(),
 }));
 
-const mocks = vi.hoisted(() => ({
-  clearConversationActivity: vi.fn(),
-  applyConversationActivity: vi.fn(),
-  capturedOnMessage: undefined as
-    | ((raw: { event: string; data: string; id?: string }) => void)
-    | undefined,
-  capturedOnError: undefined as ((error: unknown) => void) | undefined,
-  fetchSSE: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  let arrive = () => {};
+  const folderPart = new Promise<void>((resolve) => (arrive = resolve));
+  return {
+    folderPart,
+    folderPartArrives: () => arrive(),
+    clearConversationActivity: vi.fn(),
+    applyConversationActivity: vi.fn(),
+    capturedOnMessage: undefined as
+      | ((raw: { event: string; data: string; id?: string }) => void)
+      | undefined,
+    capturedOnError: undefined as ((error: unknown) => void) | undefined,
+    fetchSSE: vi.fn(),
+  };
+});
+// Arrives when a test says so, as it does over a slow connection.
+vi.mock('../folderChanges', async (original) => {
+  await mocks.folderPart;
+  return original<typeof import('../folderChanges')>();
+});
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   fetchSSE: mocks.fetchSSE,
@@ -113,6 +124,117 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
       release();
       client.clear();
     }
+  });
+
+  describe('views of a folder', () => {
+    const apiBase = 'https://folders.example.test';
+    const folderViews = () => {
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      client.setQueryData(
+        ['orchestration-sessions', apiBase, 'current'],
+        [{ threadId: 'chat', cwd: '/work/harbor' }],
+      );
+      const status = vi.fn(async () => 'read');
+      const stop = new QueryObserver(client, {
+        queryKey: ['git-status', '/work/harbor', 'harbor'],
+        queryFn: status,
+        staleTime: Number.POSITIVE_INFINITY,
+      }).subscribe(() => {});
+      const release = ensureOrchestrationEventStream(
+        apiBase,
+        client,
+        'current',
+      );
+      return {
+        status,
+        end: () => {
+          stop();
+          release();
+          client.clear();
+        },
+      };
+    };
+    const snapshot = (id: string) =>
+      capturedOnMessage()({
+        event: 'orchestration:snapshot',
+        data: JSON.stringify({ sessions: [] }),
+        id,
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      return () => vi.useRealTimers();
+    });
+
+    const edit = (id: string) =>
+      capturedOnMessage()({
+        event: SERVER_EVENTS.ORCHESTRATION_EVENT,
+        data: JSON.stringify({
+          event: {
+            method: 'tool.completed',
+            threadId: 'chat',
+            toolName: 'Edit',
+          },
+        }),
+        id,
+      });
+
+    // First here: the part loads once for the whole file.
+    test('an edit that comes in while the part still loads is read once it is there', async () => {
+      const { status, end } = folderViews();
+      try {
+        snapshot('1');
+        await vi.advanceTimersByTimeAsync(3_000);
+        status.mockClear();
+        edit('2');
+        edit('3');
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(status).not.toHaveBeenCalled();
+
+        mocks.folderPartArrives();
+        // The part is read on a later real tick, and a busy worker takes
+        // several. Wait for that read instead of guessing one tick.
+        await vi.waitFor(
+          async () => {
+            await vi.advanceTimersByTimeAsync(3_000);
+            expect(status).toHaveBeenCalledTimes(1);
+          },
+          { timeout: 5_000, interval: 20 },
+        );
+      } finally {
+        end();
+      }
+    });
+
+    test("an agent's edit on the stream reads its folder again", async () => {
+      const { status, end } = folderViews();
+      try {
+        snapshot('1');
+        await vi.advanceTimersByTimeAsync(3_000);
+        status.mockClear();
+        edit('2');
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(status).toHaveBeenCalledTimes(1);
+      } finally {
+        end();
+      }
+    });
+
+    test('a snapshot after a gap asks once', async () => {
+      const { status, end } = folderViews();
+      try {
+        snapshot('10');
+        await vi.advanceTimersByTimeAsync(3_000);
+        status.mockClear();
+        snapshot('20');
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(status).toHaveBeenCalledTimes(1);
+      } finally {
+        end();
+      }
+    });
   });
 
   test('replacement snapshots invalidate session lists and every inbox only for their authority', () => {
@@ -525,6 +647,7 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
 
   test('an epoch change clears stale activity and admits new low sequence events', () => {
     mocks.clearConversationActivity.mockClear();
+    handleOrchestrationEvent.mockClear();
     const apiBase = 'http://api-epoch-change';
     ensureOrchestrationEventStream(apiBase);
     capturedOnMessage()({

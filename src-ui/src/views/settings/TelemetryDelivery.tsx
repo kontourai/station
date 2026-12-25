@@ -194,7 +194,7 @@ function DeliveryForAuthority({
       </PageRow>
       <PageRow
         {...settingsRow('otel-delivery')}
-        description="Metrics and traces sent to the Station operator’s collector."
+        description="Measurements and request records sent to the Station operator’s collector. Agent and tool names are included."
         status={
           <span>
             {otel.managedDenial

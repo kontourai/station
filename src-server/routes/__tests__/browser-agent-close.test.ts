@@ -206,6 +206,7 @@ function harness(options: { now?: () => Date; cdpSend?: CdpSend } = {}) {
         request.headers.get('authorization') === 'Bearer operator',
       resolveProject: (slug) => PROJECTS.find((p) => p.slug === slug),
       isStationInternalRequest: isInternal,
+      isAgentRequest: () => false,
       isRequestPrincipalCurrent: () => true,
     }),
   );
@@ -253,12 +254,14 @@ function harness(options: { now?: () => Date; cdpSend?: CdpSend } = {}) {
       body: JSON.stringify({
         projectSlug: ALPHA.slug,
         url,
-        ...(threadId ? { threadId } : {}),
       }),
     });
     expect(response.status).toBe(201);
-    return ((await response.json()) as { data: BrowserSessionView }).data
+    const id = ((await response.json()) as { data: BrowserSessionView }).data
       .browserSessionId;
+    // The person lets that chat use it.
+    if (threadId) sessions.setSessionChat(id, threadId, { kind: 'operator' });
+    return id;
   };
   /** The Browser pane's session list, as a person's client reads it. */
   const paneList = async () =>
@@ -405,7 +408,7 @@ describe('browser_close: an agent closes only its own sessions (#90)', () => {
     expect(h.sessions.getSession(id)!.state).toBe('live');
   });
 
-  test('a session from another conversation is refused other-thread, though browser_status lists it', async () => {
+  test('a session of another chat is not listed, and closing it is session-not-found', async () => {
     const h = harness();
     const first = h.startAgent('exec-1', {
       principalId: OPERATOR_ID,
@@ -416,11 +419,11 @@ describe('browser_close: an agent closes only its own sessions (#90)', () => {
       principalId: OPERATOR_ID,
       conversationId: 'conv-Y',
     });
-    expect(await h.statusIds(second)).toEqual([id]);
+    expect(await h.statusIds(second)).toEqual([]);
 
     expect(
       await h.tool(second, 'close', { browserSessionId: id }),
-    ).toMatchObject({ ok: false, code: 'other-thread' });
+    ).toMatchObject({ ok: false, code: 'session-not-found' });
     expect(h.sessions.getSession(id)!.state).toBe('live');
     expect(h.sessions.getSession(id)!.threadId).toBe('conv-X');
   });
@@ -451,25 +454,17 @@ describe('browser_close: an agent closes only its own sessions (#90)', () => {
     expect(h.sessions.getSession(id)!.state).toBe('live');
   });
 
-  test('a caller with no usable conversation id is refused other-thread, even for a session another such caller opened', async () => {
+  test('a caller whose chat Station cannot tell opens nothing', async () => {
     const h = harness();
-    // Both conversation ids fail BROWSER_THREAD_ID_PATTERN, so neither caller
-    // has a thread, and neither session is bound to one.
-    const first = h.startAgent('exec 1!', {
+    // Neither id fits BROWSER_THREAD_ID_PATTERN, so the caller has no chat.
+    const token = h.startAgent('exec 1!', {
       principalId: OPERATOR_ID,
       conversationId: 'bad conv!',
     });
-    const id = await h.agentOpen(first, 'https://example.com/');
-    expect(h.sessions.getSession(id)!.threadId).toBeUndefined();
-    const second = h.startAgent('exec 2!', {
-      principalId: OPERATOR_ID,
-      conversationId: 'bad conv!',
-    });
-    for (const token of [second, first])
-      expect(
-        await h.tool(token, 'close', { browserSessionId: id }),
-      ).toMatchObject({ ok: false, code: 'other-thread' });
-    expect(h.sessions.getSession(id)!.state).toBe('live');
+    expect(
+      await h.tool(token, 'open', { url: 'https://example.com/' }),
+    ).toMatchObject({ ok: false, code: 'not-authorized' });
+    expect(h.sessions.listSessions()).toEqual([]);
   });
 
   test('close waits for an action already running on the session, then closes', async () => {

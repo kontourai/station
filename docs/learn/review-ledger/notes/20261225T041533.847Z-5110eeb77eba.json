@@ -1,0 +1,7 @@
+{
+  "revision": "bf0c40cab622080106558793c8e8d083fb52dc27",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Only a missing test prop was added; what the test proves about the name in Runs on is as the page says.","inputs":["src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx"]}
+  ]
+}

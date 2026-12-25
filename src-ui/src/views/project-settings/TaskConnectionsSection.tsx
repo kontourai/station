@@ -31,6 +31,7 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { copyToClipboard } from '../../lib/clipboard';
+import { projectSetupObstacle } from '../../lib/project-setup';
 
 interface Props {
   scope: ApiRequestScope;
@@ -81,6 +82,7 @@ export function TaskConnectionsSection(props: Props) {
             <ErrorState
               variant="compact"
               title="Couldn't prepare this Project"
+              description={projectSetupObstacle(prepare.error)?.text}
               action={
                 <Button
                   onClick={() => {

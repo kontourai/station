@@ -1,0 +1,21 @@
+{
+  "revision": "98866acc6eb7b8dcab4ed9fc6351199289e2b44b",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"ensureOrchestrationEventStream still dedupes by apiBase and keeps the resume rules. Only the part that reads folders again now loads with its first event.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read for claims about when folders are read again. The part that keeps folders true now loads with its first event and then reads every folder that waited; this page says nothing about how it is loaded.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Read for claims about when folders are read again. The part that keeps folders true now loads with its first event and then reads every folder that waited; this page says nothing about how it is loaded.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read for claims about when folders are read again. The part that keeps folders true now loads with its first event and then reads every folder that waited; this page says nothing about how it is loaded.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"The SSE owner and its connection rules are unchanged. Only the part that reads folders again now loads with its first event.","inputs":["docs/design/station-connection.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read for claims about when folders are read again. The part that keeps folders true now loads with its first event and then reads every folder that waited; this page says nothing about how it is loaded.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The git and coding write hooks still read the written folder again through refreshFolderReads, now loaded with the first write by refreshWrittenFolder. Names, imports and results described here are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","packages/sdk/src/query-domains/coding-write-response.ts","packages/sdk/src/query-domains/projectData.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read for claims about when folders are read again. The part that keeps folders true now loads with its first event and then reads every folder that waited; this page says nothing about how it is loaded.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]}
+  ]
+}

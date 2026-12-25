@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { envelopeError, envelopeSentence } from '../client/api-error-message';
 import { type JsonEnvelope, readJsonBody } from '../client/http';
 
@@ -16,4 +17,19 @@ export async function readCodingWriteResponse<T>(
     throw details === undefined ? error : Object.assign(error, { details });
   }
   return result.data;
+}
+
+/**
+ * Read a folder again after a write to it. Loaded with the first write: the
+ * start page shows no folder. A part that can't be loaded doesn't turn a write
+ * that worked into a failed one; then everything on screen is read.
+ */
+export async function refreshWrittenFolder(
+  client: QueryClient,
+  folder: string,
+): Promise<void> {
+  const reads = await import('./folderReads').catch(() => undefined);
+  await (reads
+    ? reads.refreshFolderReads(client, folder)
+    : client.invalidateQueries());
 }

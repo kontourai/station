@@ -18,6 +18,7 @@ export function loadOtelSdkDependencies() {
     require('@opentelemetry/instrumentation-http');
   const {
     defaultResource,
+    envDetector,
     resourceFromAttributes,
   }: typeof import('@opentelemetry/resources') =
     require('@opentelemetry/resources');
@@ -35,6 +36,9 @@ export function loadOtelSdkDependencies() {
     AwsInstrumentation,
     HttpInstrumentation,
     defaultResource,
+    // By its public type: the library exports no name for this one's class.
+    envDetector:
+      envDetector as import('@opentelemetry/resources').ResourceDetector,
     resourceFromAttributes,
     AggregationTemporality,
     PeriodicExportingMetricReader,

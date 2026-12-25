@@ -7,7 +7,10 @@ import {
   useApiQuery,
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
-import { readCodingWriteResponse } from './coding-write-response';
+import {
+  readCodingWriteResponse,
+  refreshWrittenFolder,
+} from './coding-write-response';
 
 /**
  * Where a coding request acts (#2412): the Project it belongs to and the
@@ -675,13 +678,11 @@ function requireCodingLocation(
   return location;
 }
 
-/** Invalidate the file tree for `workingDir` after a successful mutation. */
+/** A made, renamed or deleted file is also a change to commit. */
 function useInvalidateCodingFiles(workingDir: string | undefined) {
   const queryClient = useQueryClient();
   return () =>
-    queryClient.invalidateQueries({
-      queryKey: ['coding-files', workingDir ?? ''],
-    });
+    workingDir ? refreshWrittenFolder(queryClient, workingDir) : undefined;
 }
 
 export function useCreateCodingFileMutation(

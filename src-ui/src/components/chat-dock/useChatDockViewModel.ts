@@ -43,6 +43,7 @@ import {
   modelIdentityLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
+import { conversationWorkplace } from '../../workspace-panes/usePanelFolder';
 
 type ModelOption = { id: string; name: string };
 
@@ -99,7 +100,6 @@ function ensureActiveModelOption(
 interface UseChatDockViewModelArgs {
   connection?: StationConnection;
   activeSessionId: string | null;
-  readSessionGit?: boolean;
   availableModels: ModelOption[];
   globalModelsLoading?: boolean;
   globalModelsLiveConfirmed?: boolean;
@@ -139,7 +139,6 @@ interface UseChatDockViewModelArgs {
 export function useChatDockViewModel({
   connection,
   activeSessionId,
-  readSessionGit = false,
   availableModels,
   globalModelsLoading = false,
   globalModelsLiveConfirmed = false,
@@ -283,7 +282,17 @@ export function useChatDockViewModel({
         : orchestrationSessionsStatus === 'error'
           ? 'error'
           : 'absent';
-  const sessionCwd = activeOrchestrationSession?.cwd?.trim() ?? '';
+  // A Session that has just taken over may not name its folder yet: the chat
+  // then still works where it worked, as the tools beside it say
+  // (`usePanelFolder`), so the two never name different folders.
+  const sessionCwd =
+    (
+      activeOrchestrationSession?.cwd ||
+      conversationWorkplace(
+        orchestrationSessions,
+        activeSession?.conversationId ?? sessionThreadId ?? '',
+      )?.folder
+    )?.trim() ?? '';
   /**
    * What the dock's directory label shows, in order:
    *
@@ -302,23 +311,15 @@ export function useChatDockViewModel({
    *    still correct as a statement about what an unbound chat gets, and
    *    still only reached when nothing better is known.
    *
-   * In the original workspace the project's directory still owns
-   * the git badge, the composer "+" menu's file count, the
-   * mobile header's branch, and the Files panel. Those all emit or consume
-   * repo-RELATIVE paths that the Workspace File Preview pane resolves against
-   * the PROJECT's
-   * `workingDirectory` (the active-work file action opens a file from the
-   * directory its list was read in, `useChangedFileOpener`). Repointing them
-   * at a session cwd outside the project would list one repository's changed
-   * files while every deep link opened another's — the same class of lie this
-   * change removes, relocated one surface over. They are already gated on
-   * `activeSession?.projectSlug`, so they are coherently the project's git
-   * state, and they stay that way.
+   * The git badge, the composer "+" menu's file count, the mobile header's
+   * branch and Changed files read the same directory: a chat in a separate copy
+   * speaks about that copy, never about the project's folder. A file opens
+   * from the directory its list was read in (`useChangedFileOpener`).
    */
   const sessionDisplayCwd = sessionCwd || sessionWorkingDir;
   const { data: gitStatus } = useGitStatus(
     remote ? null : sessionProjectSlug,
-    remote ? null : readSessionGit ? sessionDisplayCwd : sessionWorkingDir,
+    remote ? null : sessionDisplayCwd,
   );
   // Whether that directory is a folder Station made for this chat rather than
   // one the user chose — the server's call (`cwdManagedWorkspace`), read only

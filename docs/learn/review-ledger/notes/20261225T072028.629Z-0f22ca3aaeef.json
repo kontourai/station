@@ -1,0 +1,19 @@
+{
+  "revision": "bc7fbedcf67aa302f065f2bb945501a958495480",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the ACP row of the spawn table against ACPProcess.start: same options and environment. New: on Windows the program behind an npm .cmd is started, now said there.","inputs":["docs/design/connections-onboarding.md","src-server/services/acp/acp-process.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked how Station drives ACP agents and OpenCode: same commands, arguments and channels; only the Windows start resolves npm's launcher first. Both line ranges updated.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/opencode-serve-pool.ts","src-server/services/acp/acp-process.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Added how a .cmd is started on Windows, checked against windows-cli-invocation.ts and its tests. The approval check still runs the engine's own debug command with the same arguments.","inputs":["docs/guides/acp.md","src-server/services/acp/acp-process.ts","src-server/services/acp/opencode-approval-verify.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Nothing here describes how the OpenCode approval check starts its command; only that start changed, on Windows.","inputs":["docs/guides/development.md","src-server/services/acp/opencode-approval-verify.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"One test that starts programs was entered in the list of resource groups. The description of that list still holds.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One entry was added to the test resource list; the rule that such tests are classified is unchanged and was followed.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One entry was added to the test resource list; its description is unchanged.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

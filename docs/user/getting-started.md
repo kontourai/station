@@ -1362,9 +1362,9 @@ row keeps that status and adds **Last message may not have arrived** with **Chec
 which asks Station once and says what it found. It never sends the message again.
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
-open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** to open the chat palette. Use **Filter chats** beside the
-sidebar search to set the scope or status. In the dock, the Chats toggle opens
+open **Chats** in the sidebar to see every chat in a list beside the
+conversation. The menus under its search set the scope and status. Press Ctrl+O
+(Command+O on Mac) to open the chat palette. In the dock, the Chats toggle opens
 a column beside the conversation or a full-height list in narrow spaces. Drag
 the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
@@ -1499,7 +1499,7 @@ monitoring chats and armed check-backs, which show **Waiting**; **Needs you** ta
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default
-(**Earlier** with the preview off).
+(**Earlier** with the preview off). A search opens every shelf until you clear it.
 
 With the preview on, **Mark done** settles your own conversations, so it
 syncs across your devices. Work still running, or waiting for an answer from
@@ -1513,9 +1513,12 @@ Sessions you dismissed on this browser before move to your hidden list once.
 for the rest. Search always finds everything.
 
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
-dock's own New chat does, and opens Chat when no dock is showing. **Home** and
-**Automations** sit above your Projects, with any item you pin from Customize
-under them. By default, **Apps** follows Projects, with an icon for each
+dock's own New chat does, and opens Chat when no dock is showing. **Home**,
+**Chats** and **Automations** sit above your Projects, with any item you pin from
+Customize under them. **Chats** counts the chats that need you. It opens the Chats
+page when **Chat workspace** is on, and otherwise the chat dock at its list. A
+dock on the left or right has no list: choose **Open chat…** from its **⋯** menu.
+By default, **Apps** follows Projects, with an icon for each
 app and **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs
@@ -1891,15 +1894,24 @@ text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
-(**Open terminal** opens a shell in the bottom dock; **Open in Chats** opens
-the chat on the Chats page, filtered to its project, where its panels sit
-beside it; **Delegate…**), and change the
+(**Open terminal** opens a shell in the bottom dock, where this chat works;
+**Open in Chats** opens the chat on the Chats page, filtered to its project,
+where its panels sit beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. With the Chat workspace preview on, the chat and its
 panels already sit side by side, so **Open in Chats** is not offered. A plugin
 layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
+
+A chat can work in a separate copy of the Project's folder. **Files**,
+**Changes** and **Terminal** beside it then work in that copy too, also while
+the chat is folded away, and so do Commit, Push and pull requests. The line
+**In this chat's separate copy** says so. With no chat open they work in the
+Project's folder. A commit message you haven't finished stays with the folder
+you wrote it for. If the copy was deleted, the pane says that instead of
+showing another folder. Beside an old conversation that never ran in a copy they
+work in the Project's folder and say so.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a

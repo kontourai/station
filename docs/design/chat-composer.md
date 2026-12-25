@@ -703,7 +703,8 @@ first session; loading and failed reads retain their status and recovery.
 
 The **Runs on <Station>** control names where this start runs: the explicit
 Station choice, else the Project's saved default environment, else the
-answering Station's host projection. When the server reports another Station
+answering Station. That one is called by the name its operator gave it, else its
+computer's own (`computerName`), as on every other surface. When the server reports another Station
 this caller may run on, it opens a **Where this work runs** list with
 the current Station marked. The list offers only what the task launcher
 accepts. A failed Station-list read keeps the chooser reachable, with an
@@ -1811,7 +1812,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
-   Terminal pane binds to the dock's Project). In a Project chat, the header also
+   Terminal pane binds to the dock's Project, and in it to the open chat when that
+   chat works in a separate copy). In a Project chat, the header also
    offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
    **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
@@ -2615,15 +2617,15 @@ for actual captures and remaining Terminal and pairing work.
 ## Chat workspace preview
 
 On desktop, the Chats page shows full inbox rows in a column beside the
-reader. The sidebar keeps project navigation and **New chat** on project rows.
+reader, with the scope and status filters under its search. The sidebar has a
+**Chats** row and lists no chats; a Project's **⋯** menu starts a chat in it.
 On phones, pick a chat from the list and use Back to return to it.
 When you scroll back in the transcript, a draft that is out of focus takes
 one line. Focus the draft to expand it and resume editing at your selection.
 The editor and Send stay above the software keyboard as the visible viewport
 shrinks.
 
-Select **Search chats** in the sidebar or press Ctrl+O (Command+O on Mac) to open the chat
-palette. Type to filter chats by title, use the arrow keys to move, and press
+Press Ctrl+O (Command+O on Mac) to open the chat palette. Type to filter chats by title, use the arrow keys to move, and press
 Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
 dock. Choose **Search messages** to search message contents. With **Side
 chats** enabled, the palette places a side chat beneath its parent when both

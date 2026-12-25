@@ -27,6 +27,16 @@ export function sidebarIcon(children: ReactNode): ReactNode {
  * `destination-icons.tsx`, which loads with the pages that draw them.
  */
 export const SIDEBAR_ICONS = {
+  // Apps: the grid of squares the Customize page's Overview row draws
+  // (`customize-glyphs.tsx`), so Apps no longer shares Customize's mark.
+  plugins: sidebarIcon(
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>,
+  ),
   chats: <MessageGlyph />,
   orbit: sidebarIcon(
     <g transform="rotate(-28 12 12)">

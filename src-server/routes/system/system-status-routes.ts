@@ -12,6 +12,7 @@ import type {
   CliPresenceEvidence,
   ExternalEngineReadinessProjection,
 } from '@kontourai/station-contracts/system-status';
+import { gitCommand } from '@kontourai/station-shared/git';
 import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import {
   describeTerminalPtyLoadFailure,
@@ -206,7 +207,7 @@ async function discoverDeveloperServices(
   signal?: AbortSignal,
 ): Promise<DeveloperServiceStatus[]> {
   const [git, github, gitlab] = await Promise.all([
-    execStatus('git', ['--version'], false, signal),
+    execStatus(gitCommand(), ['--version'], false, signal),
     execStatus('gh', ['auth', 'status'], true, signal),
     execStatus('glab', ['auth', 'status'], true, signal),
   ]);

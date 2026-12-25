@@ -19,11 +19,18 @@
   gap: var(--k-space-1);
 }
 
+/* The narrow panel has every row as an icon, one under another. Updates and
+   the account come after the first paint; their room is there from the start. */
+.sidebar--collapsed :is(.sidebar__footer--quiet, .sidebar__quiet-settings) {
+  gap: 0;
+}
+.sidebar--collapsed .sidebar__quiet-settings {
+  flex-direction: column;
+  min-height: 104px;
+}
+
 .sidebar__update {
   display: flex;
-}
-.sidebar--collapsed .sidebar__update {
-  justify-content: center;
 }
 .sidebar__footer-identity {
   display: flex;
@@ -43,8 +50,18 @@
 .sidebar__update .updates-control:hover {
   background: var(--k-panel-raised);
 }
+/* As wide as the rows above it, so everything stands on one centre line. */
+.sidebar--collapsed .sidebar__footer {
+  padding-inline: calc(var(--k-space-1) / 2);
+}
+.sidebar--collapsed .sidebar__update,
+.sidebar--collapsed .sidebar__update .updates-control {
+  width: 100%;
+}
 .sidebar--collapsed .sidebar__footer-identity {
   flex-direction: column;
+  gap: 0;
+  width: 100%;
   margin-left: 0;
 }
 .sidebar__footer-action {
@@ -74,6 +91,12 @@
   border-radius: 50%;
   font-size: var(--k-text-sm);
   font-weight: 600;
+}
+/* The size and the distance of a Project's tile. */
+.sidebar--collapsed .sidebar__account {
+  width: 28px;
+  height: 28px;
+  margin-block: 6px;
 }
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .sidebar__footer {

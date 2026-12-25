@@ -336,14 +336,66 @@ export function wakeOrchestrationEventStreams(): void {
   }
 }
 
-function reensureRequestedStreams(): void {
+function reensureRequestedStreams(event?: Event): void {
   if (
     (globalThis as { document?: { hidden?: boolean } }).document?.hidden ===
     true
   )
     return;
-  for (const apiBase of requestedBases)
+  // The first `pageshow` belongs to loading the page: nothing was missed yet,
+  // and the start stays free of the part that would look.
+  const loading =
+    event?.type === 'pageshow' && !(event as PageTransitionEvent).persisted;
+  for (const apiBase of requestedBases) {
     connectOrchestrationEventStream(apiBase);
+    const client = loading ? undefined : folderClient(apiBase);
+    if (client) noteFolders(client);
+  }
+}
+
+let folderChanges: typeof import('./folderChanges') | undefined;
+/** Clients that something happened for while the part was not there yet. */
+const folderChangesDue = new Set<QueryClient>();
+let folderChangesLoading = false;
+const FOLDER_CHANGES_AGAIN_MS = 10_000;
+
+/**
+ * Keeps the folders on screen true, for one event or, without one, after a time
+ * nobody watched. The part loads with the first call, because the start page
+ * shows no folder. Nothing from before it was there is lost: once it is, each
+ * client that waited reads its folders.
+ */
+function noteFolders(client: QueryClient, event?: OrchestrationEvent): void {
+  if (folderChanges) {
+    if (event) folderChanges.noteFolderChange(client, event);
+    else folderChanges.noteUnseenChanges(client);
+    return;
+  }
+  folderChangesDue.add(client);
+  if (folderChangesLoading) return;
+  folderChangesLoading = true;
+  void import('./folderChanges').then(
+    (part) => {
+      folderChanges = part;
+      for (const waiting of folderChangesDue) part.noteUnseenChanges(waiting);
+      folderChangesDue.clear();
+    },
+    // A Station that is away, or a page from before an update.
+    () =>
+      setTimeout(() => {
+        folderChangesLoading = false;
+        const [waiting] = folderChangesDue;
+        if (waiting) noteFolders(waiting);
+      }, FOLDER_CHANGES_AGAIN_MS),
+  );
+}
+
+/** The client whose views read folders of the Station behind `apiBase`. */
+function folderClient(apiBase: string): QueryClient | undefined {
+  return currentStreamQueryClient(
+    apiBase,
+    streamConnections.get(apiBase)?.requestScope.authorityKey,
+  );
 }
 
 function recoverAfterVisibilityChange(): void {
@@ -1157,6 +1209,8 @@ function connectOrchestrationEventStream(
               queryKey: ['conversation-inbox', ...scope],
             });
           }
+          // What agents did in the gap is not replayed.
+          if (client && basesWithSnapshot.has(apiBase)) noteFolders(client);
           hasReceivedSnapshot = true;
           basesWithSnapshot.add(apiBase);
         } else if (
@@ -1242,6 +1296,7 @@ function connectOrchestrationEventStream(
               payload.conversation.activity,
             );
           refreshSessionReadModelOnFact(apiBase, payload.event);
+          if (client) noteFolders(client, payload.event);
         } else if (
           raw.event ===
             SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED ||

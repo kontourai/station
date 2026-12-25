@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { lstat, mkdtemp, open, rm, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdtemp,
+  open,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { guardChildStdin } from '../../utils/child-stdin.js';
@@ -181,6 +188,9 @@ export async function readCommitFiles(
   const { changes, nested } = await readChangedPaths(runGit);
   const files = new Map<string, CommitFile>();
   const digest = createHash('sha256');
+  // The folder is part of it: two copies of one repository can hold the same
+  // change, and a commit shown for one must not record the other.
+  digest.update(`${await realpath(root)}\0`);
   digest.update(
     await runGit(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => ''),
   );

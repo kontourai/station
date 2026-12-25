@@ -1,0 +1,15 @@
+{
+  "revision": "aad0c74b73b5f57159a60d9f56f6bfa77b1478dc",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The resource groups work as described; two more suites that spawn Git are listed as process-heavy.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The rule that child-process tests are classified is followed for two suites; no gate or allowlist is widened.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The sentence on classifying tests that spawn a process still holds.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The route change is which folder a chat's pull requests are read from; the demo's tool calls and frames don't use it.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The route change is which folder a chat's pull requests are read from; the example's session reads and approval path are untouched.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

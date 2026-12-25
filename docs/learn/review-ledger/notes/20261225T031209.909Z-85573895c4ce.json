@@ -1,0 +1,21 @@
+{
+  "revision": "4594252aeb182c36a8822260de32863d83cfb2fe",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Runs on names the answering Station by computerName; the paragraph says so now. The order of choices, the list and its recovery are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx","src-ui/src/hooks/useExecutionStationCatalog.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The context line names this Station by its given name instead of the computer's own. Which parts the line has and when alerts are sent is unchanged.","inputs":["src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the name of the computer in two sentences changed. Accounts, sign-in and refresh are unchanged.","inputs":["src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the name of the computer in a failure sentence changed. The steps for adding an engine are unchanged.","inputs":["src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/user/engines.md","note":"Only the name of the computer in a failure sentence changed. The steps for adding an engine are unchanged.","inputs":["src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"A renamed Station is shown once by its given name. The Sources page's rows and actions are unchanged.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"A renamed Station is shown once by its given name. The Sources page's rows and actions are unchanged.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only the name of the computer in the failure of adding a found engine changed; the recording shows none.","inputs":["src-ui/src/views/engines/EnginesPage.tsx"]}
+  ]
+}

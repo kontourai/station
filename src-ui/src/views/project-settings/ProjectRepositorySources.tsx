@@ -165,7 +165,7 @@ export function ProjectRepositorySources({
           <Empty
             variant="compact"
             label="Repositories not recorded yet"
-            description="This Project works from its folder. Repositories are recorded once the Project is prepared."
+            description="This Project works from its folder."
           />
         ) : (
           !identity.isError && <SkeletonList count={2} />

@@ -220,7 +220,8 @@ records the admission and its residual risks.
 - **Server-resolved programs.** Socket `open` takes a launch profile name
   (`shell`, or an `agent` connection and live mode) that the server resolves
   from saved configuration, a `legacyTerminalId` for the one-time history
-  import, and nothing else. A missing PTY backend reports `pty-unavailable`
+  import, and nothing else. A missing PTY backend, or a host without any
+  shell Station looks for, reports `pty-unavailable`
   with the server's reason, so Coding falls back to `POST /api/coding/exec`.
   A `cwd` operation (operate authority) feeds Send to chat.
 - **Legacy consumers re-pointed.** Engine sign-in starts a server-owned
@@ -745,9 +746,11 @@ starts a plain child process. Owner-run sessions keep working as before.
 Every session has a server-generated `terminalId` that is unique across the
 instance; today's ids are unique only within a project and are replaced. The
 session also records `(projectId, bindingKey)`, its authorization scope, where
-`bindingKey` is a thread, a worktree, or the project itself. The server
-resolves the working directory from the binding: thread worktree, else the
-configured project working directory. A client may request a subdirectory,
+`bindingKey` is a thread, a conversation, a worktree, or the project itself.
+The server resolves the working directory from the binding: thread worktree, the
+folder a conversation's current Session works in, else the configured project
+working directory. A Terminal beside a chat with a separate copy uses that
+chat's conversation binding, and offers the Project's running shells beside it. A client may request a subdirectory,
 which is accepted only if it resolves inside that root. Every operation
 authorizes the caller's principal against the session's project, so a socket
 can never act on a session it was not granted.

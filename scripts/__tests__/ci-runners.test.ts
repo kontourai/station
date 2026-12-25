@@ -142,6 +142,7 @@ describe('CI runner switch', () => {
         'matrix',
         'format',
         'endsWith',
+        'startsWith',
         `return ${jobs[id].concurrency.group.replace(/^\$\{\{|\}\}$/g, '')};`,
       )(
         { STATION_CI_RUNNERS: setting },
@@ -170,6 +171,7 @@ describe('CI runner switch', () => {
             String(values[Number(index)] ?? ''),
           ),
         (value: unknown, suffix: string) => String(value).endsWith(suffix),
+        (value: unknown, prefix: string) => String(value).startsWith(prefix),
       );
     expect(Object.keys(PAID_PULL_REQUEST_SLOTS)).toEqual([
       'fast-checks-statics',

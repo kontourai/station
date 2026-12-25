@@ -29,6 +29,7 @@ import {
   failOtelTelemetryBootstrap,
   markOtelTelemetryManagedOff,
 } from './telemetry-delivery-state.js';
+import { requestRecordForExport } from './telemetry-request-records.js';
 import { loadOtelSdkDependencies } from './telemetry-sdk.cjs';
 import { resolveHomeDir } from './utils/paths.js';
 
@@ -77,6 +78,7 @@ function createSdk(
     AwsInstrumentation,
     HttpInstrumentation,
     defaultResource,
+    envDetector,
     resourceFromAttributes,
     AggregationTemporality,
     PeriodicExportingMetricReader,
@@ -115,7 +117,7 @@ function createSdk(
         const credential = await delivery.credential!();
         credential.assertCurrent();
         exportAuthority.run(credential, () =>
-          exportTraces(spans, (result) => {
+          exportTraces(spans.map(requestRecordForExport), (result) => {
             try {
               credential.assertCurrent();
             } catch {
@@ -174,6 +176,10 @@ function createSdk(
         ...resourceAttributes,
       }),
     ),
+    // Left out, the SDK also adds its process and host detectors. The collector
+    // gets the fields the monitoring guide lists, plus what the operator names
+    // in OTEL_RESOURCE_ATTRIBUTES.
+    resourceDetectors: [envDetector],
     traceExporter,
     // Station's durable logger is separate; NodeSDK otherwise enables OTLP logs.
     logRecordProcessors: [],
@@ -182,36 +188,7 @@ function createSdk(
       exportIntervalMillis: 30_000,
     }),
     instrumentations: [
-      new HttpInstrumentation({
-        requestHook: (span, request) => {
-          const method = ('method' in request ? request.method : '') || 'GET';
-          const url =
-            ('url' in request ? request.url : undefined) ||
-            ('path' in request ? request.path : undefined) ||
-            '/';
-          const pathname = new URL(url, 'http://station.invalid').pathname;
-          if (pathname.startsWith('/scheduler/jobs/')) {
-            const suffix = pathname.match(
-              /\/(logs|run|enable|disable)\/?$/,
-            )?.[1];
-            const route = `/scheduler/jobs/:target${suffix ? `/${suffix}` : ''}`;
-            span.updateName(`${method} ${route}`);
-            span.setAttributes({
-              'http.route': route,
-              'http.target': route,
-              'http.url': route,
-              'url.path': route,
-              'url.query': '',
-              'url.full': route,
-            });
-            return;
-          }
-          const route = (('url' in request ? request.url : undefined) || '/')
-            .split('?')[0]
-            .replace(/\/[0-9a-f]{8,}|\/[^/]*:[^/]+|\/[^/]+%3A[^/]*/gi, '/:id');
-          span.updateName(`${method} ${route}`);
-        },
-      }),
+      new HttpInstrumentation(),
       new AwsInstrumentation({ suppressInternalInstrumentation: true }),
     ],
   });
