@@ -1941,9 +1941,11 @@ required", the ACP SDK's `RequestError.authRequired` shape; any other `-32000`
 stays a generic error) is refused the same settled way, with the
 `engine-sign-in-required` code (kind `auth`): the announced session ends with
 that cause and the thread is not fenced. The same error on a prompt is that
-turn's `runtime.error` with the same code. Chat shows **Sign in to this engine**
-with the engine's own words, and a **Sign in** action that opens the engine's
-page. Any other `session/new` failure keeps the
+turn's `runtime.error` with the same code. Claude Code and Codex report a login
+they can no longer use with it too. Chat says that the engine needs you to sign
+in, or that its sign-in has expired, with a **Sign in** action: for Claude Code
+and Codex it opens the sign-in right there, for the others the engine's page.
+Any other `session/new` failure keeps the
 uncertain-start behaviour.
 
 OpenCode's own model listing and Station's ACP model listing are different

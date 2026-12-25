@@ -370,6 +370,7 @@ describe('e2e manifest', () => {
 
   describe('a journey that runs only when its files change', () => {
     const inbox = 'tests/notifications-inbox.spec.ts';
+    const signIn = 'tests/engine-sign-in-expired.spec.ts';
     const standing = PR_BROWSER_SMOKE_CONTRACT.journeys.map(({ path }) => path);
 
     it.each([
@@ -387,6 +388,14 @@ describe('e2e manifest', () => {
       ]);
     });
 
+    it('runs the expired sign-in for a file of its own only', () => {
+      expect(
+        getPrSmokeSpecs([
+          'src-ui/src/components/engine-sign-in/ChatSignInNotice.tsx',
+        ]),
+      ).toEqual([...standing, signIn]);
+    });
+
     it('leaves it out for other files, a longer name included', () => {
       expect(
         getPrSmokeSpecs([
@@ -399,10 +408,11 @@ describe('e2e manifest', () => {
     });
 
     it('runs it when the change is unknown', () => {
-      expect(getPrSmokeSpecs(null)).toEqual([...standing, inbox]);
+      expect(getPrSmokeSpecs(null)).toEqual([...standing, inbox, signIn]);
       expect(prSmokeSpecsForRun({ base: 'f'.repeat(40) })).toEqual([
         ...standing,
         inbox,
+        signIn,
       ]);
     });
 

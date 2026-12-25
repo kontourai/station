@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createProjectMembershipRoutes } from '../../../routes/projects/project-membership-routes.js';
 import {
@@ -20,11 +22,13 @@ import {
   ProjectMembershipStore,
 } from '../project-membership-store.js';
 import { guardProjectResponse } from '../project-response-guard.js';
+import { createProjectRoomRuntime } from '../project-room-store.js';
 import { ProjectService } from '../project-service.js';
 
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
 const invitee = humanPrincipal('deployment', 'invitee', 'Invitee');
 const roots: string[] = [];
+const tempDir = trackTempDirs();
 const databases: DatabaseSync[] = [];
 afterEach(() => {
   for (const db of databases.splice(0)) db.close();
@@ -653,6 +657,69 @@ test('enable notifies even when the post-commit administration read fails', asyn
   expect(changes).toEqual([
     { projectId: h.project.id, principalId: owner.id, revision: 1 },
   ]);
+});
+test('joining records where every channel stands, and still works when they are unreadable', async () => {
+  const h = await harness();
+  const { scope } = await h.service.enable('example', h.project.id, h.access);
+  const roomHome = tempDir('station-membership-rooms-');
+  const rooms = createProjectRoomRuntime(roomHome);
+  const current = () => {};
+  const main = rooms.store.ensureRoom(scope, current).roomId;
+  const quiet = rooms.store.createChannel(scope, { name: 'quiet' }, current);
+  const actor = { id: owner.id, kind: 'person' as const, displayName: 'Owner' };
+  for (const text of ['one', 'two'])
+    rooms.store.append(
+      scope,
+      actor,
+      { intentId: randomUUID(), text },
+      current,
+      main,
+    );
+  h.service.readChannelsFrom((of) => rooms.store.channelHeads(of));
+  const joinOnce = async () => {
+    h.setActor(owner, true);
+    const offer = await h.service.invite(scope, invitation(), h.access);
+    h.setActor(invitee);
+    await h.service.accept(offer.token, h.access);
+    h.setActor(owner, true);
+  };
+  await joinOnce();
+  await h.service.changeMember(
+    scope,
+    invitee.id,
+    1,
+    { role: 'viewer', status: 'revoked' },
+    h.access,
+  );
+  rooms.close();
+  await joinOnce();
+  const [first, second] = h.db
+    .prepare(
+      'SELECT record FROM project_member_joins WHERE principal_id=? ORDER BY seq',
+    )
+    .all(invitee.id)
+    .map((row) => JSON.parse(String(row.record)));
+  expect(
+    new Map(
+      first.joined.channels.map((head: { roomId: string; lastSeq: number }) => [
+        head.roomId,
+        head.lastSeq,
+      ]),
+    ),
+  ).toEqual(
+    new Map([
+      [main, 2],
+      [quiet.channelId, 0],
+    ]),
+  );
+  expect(first.left).toEqual({
+    at: expect.any(String),
+    channels: first.joined.channels,
+  });
+  expect(second.joined).toEqual({ kind: 'known', at: expect.any(String) });
+  // Nobody is shown it.
+  const view = await h.service.administration('example', h.access);
+  expect(JSON.stringify(view)).not.toMatch(/"joined"|lastSeq|"left"/);
 });
 test('accept notifies without a post-commit membership read', async () => {
   const h = await harness();

@@ -1,4 +1,5 @@
 import { isStationCheckBackTurn } from '@kontourai/station-contracts/agent-schedule';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ACP_AGENT_PROJECTION_UNAPPLIED_CODE,
@@ -40,7 +41,9 @@ import {
 } from '../../contexts/active-chats-store';
 import { toastStore } from '../../contexts/ToastContext';
 import {
+  engineNamedInRefusal,
   formatChatErrorDisplay,
+  signedInAgainTranslation,
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import { withDeliveryCheck } from '../../utils/messageDeliveryState';
@@ -759,14 +762,24 @@ export function handleRuntimeErrorEvent(
     event.code === ENGINE_TURN_FAILED_CODE
       ? translateChatError({ message: event.message, code: event.code })
       : undefined;
+  // This text stays in the chat's past. The card and the notice at the box
+  // say what to do now, and stop saying it once the engine is signed in.
+  const recorded = translation?.signIn
+    ? signedInAgainTranslation(
+        engineNamedInRefusal(event.message) ??
+          engineDisplayLabel(event.provider) ??
+          undefined,
+        true,
+      )
+    : translation;
   // The hint follows the server's last open-read answer on what this caller
   // may do here, the same rule the error card and reloaded bubble apply. It
   // is baked into the bubble's text at error time; an answer that changes
   // later shows once the chat is reloaded and the part is re-rendered from
   // the projection (MessageContent).
-  const errorPartPrefix = translation
+  const errorPartPrefix = recorded
     ? formatChatErrorDisplay(
-        translation,
+        recorded,
         chat?.conversationOpenState?.callerAccess,
       )
     : event.message;
@@ -787,7 +800,12 @@ export function handleRuntimeErrorEvent(
         ]
       : [
           ...(streamingMessage.contentParts || []),
-          { type: 'text' as const, content: errorPartPrefix },
+          {
+            type: 'text' as const,
+            content: errorPartPrefix,
+            // Not something the agent did: the message can still go out as it is.
+            ...(translation?.signIn ? { failureText: true } : {}),
+          },
         ];
   // archive#1827: the code rides along in the marker (`[CHAT_ERROR:code]`)
   // so `ChatDockBody`'s marker rendering can classify it the same way

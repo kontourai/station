@@ -1,0 +1,21 @@
+{
+  "revision": "19beed25e8f5b6228ac6a62fef916d495dd00591",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the paragraph that cites the Task view's tests. It describes which view owns the room; the test only expects one more optional argument of the request hook now.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Read the lines that cite the Task view's tests. They name owners and the kept views; the changed expectation concerns how one sending is ended.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Read the lines that cite the Task view. They concern whose Station a conversation belongs to; the style only lets the empty Task's hint give way to a notice.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the links to the SDK reference. The added optional signal of the Task request hook changes no integration step.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the steps that cite the Task view. They name views and saved results, not the hint of an empty Task.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched for layout, hint and notice. The page reports convergence and access runs; none depends on the empty Task's hint.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Read the rule on documenting public hooks. The new optional argument is described in the SDK reference and the changeset, as it asks.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Looked at the picture: the Task Plan tab with the saved brief in reading mode. The style only touches the Chat tab of an empty Task.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

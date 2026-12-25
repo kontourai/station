@@ -15,6 +15,7 @@ import { parseProjectPortableIdentity } from '../../domain/project-identity-reco
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { assertSafeLayoutPathSegment } from '../../domain/storage-adapter.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
+import type { ChannelHead } from './project-member-joins.js';
 import {
   ProjectMembershipRefusal,
   ProjectMembershipStore,
@@ -73,6 +74,22 @@ export class ProjectMembershipService {
       Partial<Pick<ProjectManifestStore, 'completeProjectManifest'>>,
     private readonly members: ProjectMembershipStore,
   ) {}
+
+  private channelHeads: (
+    scope: ProjectMembershipScope,
+  ) => readonly ChannelHead[] | undefined = () => undefined;
+
+  /** The channels live in a store of their own, opened after this one. */
+  readChannelsFrom(heads: (scope: ProjectMembershipScope) => ChannelHead[]) {
+    this.channelHeads = (scope) => {
+      try {
+        return heads(scope);
+      } catch {
+        // Joining doesn't wait for the channels; the time is recorded alone.
+        return undefined;
+      }
+    };
+  }
 
   isSharedForCatalogue(slug: string): boolean {
     return this.members.isSharedSlug(slug);
@@ -488,6 +505,7 @@ export class ProjectMembershipService {
         token,
         actor.principal,
         actor.verifiedEmails,
+        this.channelHeads(scope),
       );
       this.emitChange(
         scope.localProjectId,
@@ -541,6 +559,7 @@ export class ProjectMembershipService {
           targetId,
           revision,
           capturedChange,
+          this.channelHeads(capturedScope),
         );
         this.emitChange(capturedScope.localProjectId, targetId, revision + 1);
         return { changed: true as const };

@@ -281,7 +281,7 @@ describe('an approved check-back on an ACP chat reaches the engine', () => {
             SELECT 1, max(global_sequence), max(created_at) FROM orchestration_events;
           INSERT OR REPLACE INTO orchestration_message_search_backfill_v3
             SELECT 1, max(global_sequence), max(created_at) FROM orchestration_events;
-          DROP TABLE IF EXISTS orchestration_message_search_acp_backfill;
+          DROP TABLE orchestration_message_search_reply_backfill;
           COMMIT;
         `);
         } finally {

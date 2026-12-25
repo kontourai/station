@@ -328,7 +328,9 @@ function AccountCard({
           <div className="engine-account-overview__account">
             <strong>
               {account.authState === 'unauthenticated'
-                ? 'Signed out'
+                ? account.signInExpired
+                  ? 'Sign-in expired'
+                  : 'Signed out'
                 : engineOn
                   ? 'Status unavailable'
                   : 'Not checked'}

@@ -380,6 +380,10 @@ export function useModelPickerCatalogQuery(
         ...(Array.isArray(connection.config.modelOptions)
           ? { modelOptions: safeModelOptions(connection.config.modelOptions) }
           : {}),
+        // What `connectionMayTryAgain` reads, so a picker offers it.
+        ...(connection.config.signInRefused === true
+          ? { signInRefused: true }
+          : {}),
       });
       const baseProjection = (connection: ConnectionConfig) => ({
         id: connection.id,

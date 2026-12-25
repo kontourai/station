@@ -288,6 +288,8 @@ export function createProjectTaskRoomWorkingState(
       beforeCommit?: () => Promise<boolean>;
       /** The worker it was sent to, once one could take it. */
       target?: Worker;
+      /** The worker has taken it up; the ones after it wait their turn. */
+      begun?: true;
     }
   >();
   const watchers = new Set<() => void>();
@@ -402,6 +404,14 @@ export function createProjectTaskRoomWorkingState(
       notifyWatchers();
       return;
     }
+    if (value?.type === 'begun' && Number.isSafeInteger(value.id)) {
+      const entry = pending.get(value.id);
+      if (!entry) return;
+      entry.begun = true;
+      clearTimeout(entry.timer);
+      entry.timer = deadline(value.id, responseTimeoutMs);
+      return;
+    }
     if (value?.type === 'before-commit' && Number.isSafeInteger(value.id)) {
       const entry = pending.get(value.id);
       void Promise.resolve(entry?.beforeCommit?.() ?? true)
@@ -410,6 +420,7 @@ export function createProjectTaskRoomWorkingState(
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
+              question: value.question,
               allowed: allowed === true,
             });
         })
@@ -418,6 +429,7 @@ export function createProjectTaskRoomWorkingState(
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
+              question: value.question,
               allowed: false,
             });
         });
@@ -437,6 +449,25 @@ export function createProjectTaskRoomWorkingState(
       retireIfIdle();
     }
   };
+  /**
+   * The worker answers one request after another. A request's time counts from
+   * when the worker takes it up; while it waits behind another one, that
+   * one's own deadline notices a worker that hangs.
+   */
+  const deadline = (id: number, ms: number): ReturnType<typeof setTimeout> =>
+    setTimeout(() => {
+      const entry = pending.get(id);
+      if (!entry) return;
+      if (!entry.begun && [...pending.values()].some(({ begun }) => begun)) {
+        entry.timer = deadline(id, responseTimeoutMs);
+        return;
+      }
+      if (entry.target) return fail('response-deadline');
+      // The last worker is still ending, so nothing was sent.
+      pending.delete(id);
+      reportUnavailable(entry.operation, 'response-deadline');
+      entry.resolve({ kind: 'unavailable' });
+    }, ms);
   const request = <T>(
     value: { type: string },
     beforeCommit?: () => Promise<boolean>,
@@ -447,16 +478,8 @@ export function createProjectTaskRoomWorkingState(
         return resolve({ kind: 'unavailable' } as T);
       }
       const id = ++sequence;
-      const timer = setTimeout(
-        () => {
-          const entry = pending.get(id);
-          if (!entry) return;
-          if (entry.target) return fail('response-deadline');
-          // The last worker is still ending, so nothing was sent.
-          pending.delete(id);
-          reportUnavailable(value.type, 'response-deadline');
-          resolve({ kind: 'unavailable' } as T);
-        },
+      const timer = deadline(
+        id,
         answered ? responseTimeoutMs : responseTimeoutMs * WORKER_START_BUDGETS,
       );
       pending.set(id, { resolve, timer, beforeCommit, operation: value.type });

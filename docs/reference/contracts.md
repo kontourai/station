@@ -2034,7 +2034,14 @@ An engine that answers `session/new` (or `session/load`) with ACP's
 required", as the ACP SDK builds it) is refused the same way, carrying
 `ENGINE_SIGN_IN_REQUIRED_CODE` (`engine-sign-in-required`, kind `auth`, from
 `provider`); the same error on a prompt is that turn's `runtime.error` with the
-same code, and chat renders both as a prompt to sign in to the engine.
+same code, and chat renders both as a prompt to sign in to the engine. Claude
+Code (`authentication_failed`, but not a 403) and Codex (`unauthorized`) end a
+turn with it when they can no longer use a login, whatever their status says.
+Until a message is answered or the person signs in, the engine's connection
+carries `config.signInRefused`, and its account and Agents carry
+`signInExpired`. The Agent stays available: `connectionMayTryAgain` (from
+`tool`) is true when that refusal is all there is against a connection, and
+nothing that sends a message may stop at it.
 A start that asks for a credential profile other than `default` on a
 connection whose engine sign-in Station owns is refused before launch with
 `ENGINE_CREDENTIAL_PROFILE_UNSUPPORTED_CODE`
@@ -3247,7 +3254,8 @@ message and permanently fences v2/v3 writers. The private request journal advanc
 to `station.task-room-work-store/v4` when a request carries attachments; new readers
 retain support for previous versions, while older binaries refuse the upgraded
 journal. Reserving a shared request advances it to
-`station.task-room-work-store/v5` and preserves the personal records.
+`station.task-room-work-store/v5`. Personal records have moved to a file per Task
+(`station.task-room-work-task/v1`).
 Older readers refuse v5. See the [private reservation](../design/task-room-agent-requests.md#private-shared-reservation)
 for the combined journal limits.
 

@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Worker } from 'node:worker_threads';
 import { parseProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -25,6 +23,7 @@ const { DatabaseSync } = require('node:sqlite') as {
       run(...values: unknown[]): unknown;
       all(...values: unknown[]): unknown[];
     };
+    exec(sql: string): void;
     close(): void;
   };
 };
@@ -404,26 +403,41 @@ describe('ProjectTaskRoomRevisionEvidenceBridge production composition', () => {
     }
   });
 
-  test('a worker awaiting main-thread approval cannot stall evidence freeze or wedge later person saves', async () => {
+  test('a new Task still gets its brief when its first save was not possible', async () => {
+    const composed = await composition(makeTempDir('station-room-brief-seed-'));
+    try {
+      const settle = composed.working.settle;
+      const settled = vi
+        .spyOn(composed.working, 'settle')
+        .mockResolvedValueOnce({ kind: 'unavailable' })
+        .mockImplementation((input) => settle(input));
+      await expect(
+        composed.runtime.seedProposalBrief({
+          taskId: task.id,
+          request,
+          text: '# Goal\nTimes for the harbour mouth.',
+        }),
+      ).resolves.toBe(true);
+      const [first, second] = settled.mock.calls.map(([input]) => input);
+      expect(second!.intentId).toBe(first!.intentId);
+      await expect(
+        composed.runtime.document({ taskId: task.id, request }),
+      ).resolves.toMatchObject({
+        text: '# Goal\nTimes for the harbour mouth.',
+      });
+    } finally {
+      await composed.runtime.close();
+      composed.store.close();
+    }
+  });
+
+  test('a writer that needs this event loop to finish cannot stall evidence freeze or wedge later person saves', async () => {
     const home = makeTempDir('station-room-revision-lock-');
     const composed = await composition(home);
-    const worker = new Worker(
-      new URL('../project-task-room-history-worker.ts', import.meta.url),
-      {
-        execArgv: ['--import', 'tsx'],
-        workerData: {
-          databasePath: join(home, 'events.sqlite'),
-          retentionRecords: 100,
-          retentionBytes: 1024 * 1024,
-          maxIdentities: 100,
-          lockWaitMs: 5000,
-        },
-      },
-    );
+    const writer = new DatabaseSync(join(home, 'events.sqlite'));
     const livenessBoundMs = 1000;
     let approvalDelayMs = Number.POSITIVE_INFINITY;
     let approvalTimer: ReturnType<typeof setTimeout> | undefined;
-    let workerCommit: Promise<unknown[]> | undefined;
     const readPublication = composed.working.readRevisionPublication;
     vi.spyOn(
       composed.working,
@@ -431,41 +445,14 @@ describe('ProjectTaskRoomRevisionEvidenceBridge production composition', () => {
     ).mockImplementationOnce(async (input) => {
       const publication = await readPublication(input);
       expect(publication.kind).toBe('available');
-      const approval = once(worker, 'message');
-      worker.postMessage({
-        id: 1,
-        request: {
-          type: 'open',
-          scope: {
-            projectId: task.projectId,
-            projectSlug: 'project',
-            taskId: 'contending-room',
-          },
-          channelId: 'contending-room-channel',
-          policyRevision: 'pairing-v1',
-          authorizationId: 'lock-approval',
-        },
-      });
-      // The real worker sends this only after BEGIN IMMEDIATE succeeds.
-      const [message] = await approval;
-      expect(message).toEqual({
-        type: 'authorize',
-        id: 1,
-        authorizationId: 'lock-approval',
-        phase: 'authorize',
-      });
-      workerCommit = once(worker, 'message');
+      writer.exec('BEGIN IMMEDIATE');
       const started = performance.now();
       approvalTimer = setTimeout(() => {
         approvalDelayMs = performance.now() - started;
-        worker.postMessage({
-          ...message,
-          type: 'authorization',
-          disposition: 'admitted',
-        });
+        writer.exec('ROLLBACK');
       }, 25);
-      // Freeze now runs while the worker needs this event loop to release
-      // its write lock. A synchronous SQLite busy wait creates the inversion.
+      // Freeze now runs while the writer needs this event loop to release
+      // its lock. A synchronous SQLite busy wait creates the inversion.
       return publication;
     });
     try {
@@ -475,10 +462,8 @@ describe('ProjectTaskRoomRevisionEvidenceBridge production composition', () => {
         revisionEvidence: { kind: 'unavailable' },
       });
       expect(await freezeCurrent(composed.runtime)).toBe(false);
-      expect(workerCommit).toBeDefined();
-      expect(await workerCommit).toEqual([
-        { id: 1, result: { kind: 'opened' } },
-      ]);
+      // Freeze gave up at once; the writer still had to get its turn.
+      await vi.waitFor(() => expect(approvalDelayMs).toBeLessThan(Infinity));
       expect.soft(approvalDelayMs).toBeLessThan(livenessBoundMs);
 
       // There is still an un-frozen outbox row. The next person save must
@@ -500,7 +485,7 @@ describe('ProjectTaskRoomRevisionEvidenceBridge production composition', () => {
       expect(await browserRevisionLinks(composed.runtime)).toHaveLength(3);
     } finally {
       if (approvalTimer) clearTimeout(approvalTimer);
-      await worker.terminate();
+      writer.close();
       await composed.runtime.close();
       composed.store.close();
     }

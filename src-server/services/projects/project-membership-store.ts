@@ -23,6 +23,13 @@ import {
   tableExists,
 } from '../../utils/erase-rows.js';
 import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
+import {
+  type ChannelHead,
+  PROJECT_MEMBER_JOINS,
+  recordJoined,
+  recordLeft,
+  recordUnknownJoins,
+} from './project-member-joins.js';
 
 export class ProjectMembershipRefusal extends Error {
   constructor(
@@ -105,6 +112,8 @@ export class ProjectMembershipStore {
           authority.version !== PROJECT_MEMBERSHIP_VERSION
         )
           throw new ProjectMembershipRefusal('unavailable');
+        db.exec(PROJECT_MEMBER_JOINS);
+        recordUnknownJoins(db);
         return;
       }
       db.exec(`CREATE TABLE project_access_authority (singleton INTEGER PRIMARY KEY CHECK(singleton=1), station_id TEXT NOT NULL, version TEXT NOT NULL) STRICT;
@@ -115,6 +124,7 @@ export class ProjectMembershipStore {
         stationId,
         PROJECT_MEMBERSHIP_VERSION,
       );
+      db.exec(PROJECT_MEMBER_JOINS);
     });
     // Only a link's fingerprint and its end: no name, address or Project.
     db.exec(
@@ -221,7 +231,8 @@ export class ProjectMembershipStore {
           scope.portableProjectId,
           scope.localProjectSlug,
         );
-      return this.putMember(scope, owner, 'owner', 'active', owner).revision;
+      return this.putMember(scope, owner, 'owner', 'active', owner, 'beginning')
+        .revision;
     });
   }
 
@@ -530,6 +541,8 @@ export class ProjectMembershipStore {
     token: string,
     actor: PrincipalRef,
     verifiedEmails: readonly string[],
+    /** The Project's channels now, when they can be read. */
+    channels?: readonly ChannelHead[],
   ): { scope: ProjectMembershipScope; revision: number } {
     if (!isPrincipalRef(actor) || actor.kind !== 'human')
       throw new ProjectMembershipRefusal('forbidden');
@@ -552,6 +565,7 @@ export class ProjectMembershipStore {
         invitation.role,
         'active',
         invitation.invitedBy,
+        channels,
       );
       this.db
         .prepare('UPDATE project_invitations SET record=? WHERE id=?')
@@ -572,6 +586,7 @@ export class ProjectMembershipStore {
       role: Exclude<ProjectMemberRole, 'owner'>;
       status: 'active' | 'revoked';
     },
+    channels?: readonly ChannelHead[],
   ): void {
     this.transaction(() => {
       this.require(scope, actor, 'manage-members');
@@ -598,6 +613,7 @@ export class ProjectMembershipStore {
         change.role,
         change.status,
         actor,
+        channels,
       );
     });
   }
@@ -733,12 +749,15 @@ export class ProjectMembershipStore {
     role: ProjectMemberRole,
     status: MemberRecord['status'],
     grantedBy: PrincipalRef,
+    /** Where the channels stand, for somebody who joins or leaves with this. */
+    channels?: 'beginning' | readonly ChannelHead[],
   ): MemberRecord {
+    const before = this.member(scope, principal.id);
     const record = memberSchema.parse({
       principal,
       role,
       status,
-      revision: (this.member(scope, principal.id)?.revision ?? 0) + 1,
+      revision: (before?.revision ?? 0) + 1,
       grantedBy,
       updatedAt: new Date(this.now()).toISOString(),
     });
@@ -747,6 +766,22 @@ export class ProjectMembershipStore {
         'INSERT INTO project_members VALUES (?, ?, ?) ON CONFLICT(project_id, principal_id) DO UPDATE SET record=excluded.record',
       )
       .run(scope.localProjectId, principal.id, JSON.stringify(record));
+    // A change of role is neither joining nor leaving.
+    const now = {
+      at: record.updatedAt,
+      ...(channels && channels !== 'beginning' ? { channels } : {}),
+    };
+    if (status === 'active' && before?.status !== 'active')
+      recordJoined(
+        this.db,
+        scope.localProjectId,
+        principal.id,
+        channels === 'beginning'
+          ? { kind: channels }
+          : { kind: 'known', ...now },
+      );
+    if (status === 'revoked' && before?.status === 'active')
+      recordLeft(this.db, scope.localProjectId, principal.id, now);
     return record;
   }
   private actions(role: ProjectMemberRole): ProjectMemberAction[] {

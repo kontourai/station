@@ -584,6 +584,20 @@ Version 4 adds [Project-wide fences](../../../src-server/services/projects/proje
 Older servers reject that version. Every local writer must see the same file
 and host process identities. A copied database cannot establish a second writer.
 
+Two [side tables](../../../src-server/services/projects/project-room-facts.ts)
+record what cannot be worked out later. An Agent's answer keeps who asked, who
+wrote the question and whose Agent it is, each by ID with the Station that
+issued it. No name is stored; it's looked up when shown, so a later change of
+name applies everywhere. An answer the coordinator began by itself names who
+switched it on instead. The record is saved in the transaction that saves the
+answer and never changes.
+A channel keeps who it is for; `project` is the only audience, and a channel
+with any other is withheld. The tables sit outside the versioned migration, so
+an older server ignores them and still opens the file. Each start fills in what
+an older server left out: a missing audience, and who asked for an answer from
+its stored request. Whose Agent it was is then unknown and stays out. No route
+returns these records yet.
+
 The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
 adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
 and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
