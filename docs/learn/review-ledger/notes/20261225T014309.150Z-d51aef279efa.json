@@ -1,0 +1,7 @@
+{
+  "revision": "8816ff4efc6718b6f1dbd9045ede800b015b4b45",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Only where the two app hooks name their flag moved. What they read, the error for a missing answer and the repeat every five seconds are as the page says.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/personalLayouts.ts"]}
+  ]
+}
