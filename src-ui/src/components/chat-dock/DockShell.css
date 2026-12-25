@@ -160,13 +160,9 @@
   border-color: var(--st-accent);
 }
 
-/* The scene stays behind the page: a panel is a surface to read on. */
-.chat-dock:has(.panel-header, .panel-header-pending) .workspace-landscape {
-  display: none !important;
-}
-
-/* So is a hidden one's bar: see-through, its top line changed colour with the
-   scene behind it. The appearance sheet clears it with `!important`. */
+/* A panel's row is one plain surface in every panel; the scene shows below it,
+   in Chat. See-through, a hidden bar's top line changed colour with the scene
+   behind it. The appearance sheet clears it with `!important`. */
 .app__main > .chat-dock.is-collapsed:has(.panel-header, .panel-header-pending) {
   background-color: var(--k-panel) !important;
 }
