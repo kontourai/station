@@ -72,6 +72,8 @@ export interface TaskChange {
   readonly task: ChangedTask;
   readonly projectId: string;
   readonly texts: readonly ChangeText[];
+  readonly status?: { readonly before?: string; readonly after: string };
+  readonly heldByAgent?: string;
 }
 
 const text = (value: unknown): string | undefined =>
@@ -145,6 +147,17 @@ export function taskChanges(
             task: { id: task.id, createdAt: task.createdAt },
             projectId: task.projectId,
             texts: changes,
+            ...(changes.some(({ field }) => field === 'status')
+              ? {
+                  status: {
+                    ...(priorTasks.get(task.id)?.createdAt === task.createdAt
+                      ? { before: priorTasks.get(task.id)!.status }
+                      : {}),
+                    after: task.status,
+                  },
+                }
+              : {}),
+            ...(task.agentId ? { heldByAgent: task.agentId } : {}),
           },
         ]
       : [];

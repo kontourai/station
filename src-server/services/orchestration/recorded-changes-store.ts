@@ -36,6 +36,10 @@ export interface ChangeDraft {
   readonly task?: ChangedTask;
   readonly texts: readonly ChangeText[];
   readonly author: ChangeAuthor;
+  /** Set only when the state changed. A new Task has no state before. */
+  readonly status?: { readonly before?: string; readonly after: string };
+  /** The agent that has the Task after this change. */
+  readonly heldByAgent?: string;
 }
 
 /** A change another store saved together with this entry (Project access). */
@@ -66,6 +70,9 @@ export interface RecordedChange {
   readonly recordedAt: string;
   readonly what: readonly string[];
   readonly stateOf?: string;
+  readonly statusBefore?: string;
+  readonly statusAfter?: string;
+  readonly heldByAgent?: string;
   readonly authorKind?: ChangeAuthor['kind'];
   /** Numbers from the list of people, never a sign-in id. */
   readonly person?: string;
@@ -86,12 +93,24 @@ export interface RecordedChangesStore {
   abandon(ids: readonly string[]): void;
   add(stationId: string, change: FinishedChange): 'recorded' | 'already_there';
   settle(stationId: string, marks: readonly TaskChangeMark[]): void;
-  /** Oldest first, in the order they arrived. */
-  chain(of: { task: ChangedTask } | { projectId: string }): RecordedChange[];
+  /**
+   * Oldest first, in the order they arrived: the last `limit` entries, or
+   * those before `before`. A long history never has to be read whole.
+   */
+  chain(
+    of: { task: ChangedTask } | { projectId: string },
+    page?: { readonly limit?: number; readonly before?: number },
+  ): RecordedChange[];
+  /** Only the changes of the Task's state, oldest first. */
+  states(task: ChangedTask): RecordedChange[];
   texts(id: string): ChangeText[];
+  names(id: string): Readonly<Record<string, string>>;
 }
 
 type Row = Record<string, string | number | null>;
+
+/** One answer's worth. More is read page by page. */
+const MAX_PAGE = 500;
 
 const taskChain = (task: ChangedTask) => `task:${task.createdAt}:${task.id}`;
 const projectChain = (projectId: string) => `project:${projectId}`;
@@ -317,6 +336,9 @@ export function createSqliteRecordedChangesStore(
             what: JSON.stringify(draft.texts.map(({ field }) => field)),
             // The number the Task carries once this is saved.
             state_of: draft.task ? lastOf.get(taskChain(draft.task))! : id,
+            status_before: draft.status?.before ?? null,
+            status_after: draft.status?.after ?? null,
+            held_by_agent: draft.heldByAgent ?? null,
             ...describe(id, draft.author),
           });
           saveTexts(id, draft.texts);
@@ -376,14 +398,36 @@ export function createSqliteRecordedChangesStore(
       });
       compared = true;
     },
-    chain(of) {
+    chain(of, { limit = MAX_PAGE, before = Number.MAX_SAFE_INTEGER } = {}) {
       const rows = db
-        .prepare('SELECT * FROM recorded_changes WHERE chain = ? ORDER BY seq')
+        .prepare(
+          'SELECT * FROM recorded_changes WHERE chain = ? AND seq < ? ORDER BY seq DESC LIMIT ?',
+        )
         .all(
           'task' in of ? taskChain(of.task) : projectChain(of.projectId),
-        ) as Record<string, string | number | null>[];
-      return rows.map(parse);
+          before,
+          Math.min(limit, MAX_PAGE),
+        ) as Row[];
+      return rows.reverse().map(parse);
     },
+    states: (task) =>
+      (
+        db
+          .prepare(
+            'SELECT * FROM recorded_changes WHERE chain = ? AND status_after IS NOT NULL ORDER BY seq',
+          )
+          .all(taskChain(task)) as Row[]
+      ).map(parse),
+    names: (id) =>
+      Object.fromEntries(
+        (
+          db
+            .prepare(
+              'SELECT role, name FROM recorded_change_names WHERE change_id = ?',
+            )
+            .all(id) as { role: string; name: string }[]
+        ).map(({ role, name }) => [role, name]),
+      ),
     texts: (id) =>
       (
         db
@@ -405,6 +449,9 @@ export function createSqliteRecordedChangesStore(
 
 const OPTIONAL = {
   state_of: 'stateOf',
+  status_before: 'statusBefore',
+  status_after: 'statusAfter',
+  held_by_agent: 'heldByAgent',
   author_kind: 'authorKind',
   person: 'person',
   agent: 'agent',
@@ -418,7 +465,7 @@ const OPTIONAL = {
   about_invitation: 'aboutInvitation',
 } as const;
 
-function parse(row: Record<string, string | number | null>): RecordedChange {
+function parse(row: Row): RecordedChange {
   return {
     seq: row.seq,
     id: row.change_id,

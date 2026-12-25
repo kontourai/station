@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recorded-changes.js';
+import { EventStore } from '../../orchestration/event-store.js';
 import { createSqliteRecordedChangesStore } from '../../orchestration/recorded-changes-store.js';
 import type { ChangeAuthor } from '../task-change-author.js';
 import {
@@ -164,6 +165,94 @@ describe('who changed a Task', () => {
     await graph.by(MAYA).updateTaskTitle(task.id, 'Berth plan', task.createdAt);
     expect(chainOf(store, task)).toHaveLength(before);
   });
+});
+
+describe('reading the history of a Task', () => {
+  test('tells how long it was where, and who had it, without any text', async () => {
+    const { store, graph } = open();
+    const changes = graph.by(MAYA);
+    const task = await changes.createTask({
+      projectId: 'harbor',
+      title: 'Berth plan',
+      agentId: 'scout',
+    });
+    await changes.updateTaskStatus(task.id, 'ready');
+    await changes.updateTaskTitle(task.id, 'Berths', task.createdAt);
+    await changes.updateTaskStatus(task.id, 'in_progress');
+    db.exec('DELETE FROM recorded_change_texts');
+    expect(
+      store
+        .states(task)
+        .map(({ statusBefore, statusAfter, heldByAgent }) => [
+          statusBefore,
+          statusAfter,
+          heldByAgent,
+        ]),
+    ).toEqual([
+      [undefined, task.status, 'scout'],
+      [task.status, 'ready', 'scout'],
+      ['ready', 'in_progress', 'scout'],
+    ]);
+  });
+
+  test('names the agent asked in its chat, whom the Task itself does not name', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    await graph.by(MAYA).startTaskRoomWork(task.id, task.createdAt, 'scout');
+    expect(graph.readTask(task.id)?.agentId).toBeUndefined();
+    expect(store.states(task).at(-1)).toMatchObject({
+      statusAfter: 'in_progress',
+      heldByAgent: 'scout',
+      authorKind: 'person',
+    });
+  });
+
+  test('comes page by page, newest page first', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(MAYA)
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    for (const title of ['A', 'B', 'C'])
+      await graph.by(MAYA).updateTaskTitle(task.id, title, task.createdAt);
+    const all = chainOf(store, task);
+    const last = store.chain({ task }, { limit: 3 });
+    expect(last).toEqual(all.slice(-3));
+    expect(store.chain({ task }, { limit: 3, before: last[0]!.seq })).toEqual(
+      all.slice(-6, -3),
+    );
+  });
+});
+
+test('clearing a chat leaves the record of what its agent did', async () => {
+  const events = new EventStore(join(home, 'events.sqlite'));
+  try {
+    const store = events.recordedChangesStore();
+    const graph = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+      recordedChanges: { store, stationId: () => 'station-1' },
+    });
+    const task = await graph
+      .by({ kind: 'agent', agent: 'scout', sessionId: 'chat-1' })
+      .createTask({ projectId: 'harbor', title: 'Berth plan' });
+    events.appendEventIfAbsent({
+      eventId: 'started',
+      threadId: 'chat-1',
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: '2026-12-25T00:00:00.000Z',
+      sessionId: 'chat-1',
+    });
+    expect(events.countEventsByThreads(['chat-1']).get('chat-1')).toBe(1);
+    const before = store.chain({ task });
+    events.deleteThread('chat-1');
+    expect(events.countEventsByThreads(['chat-1']).get('chat-1') ?? 0).toBe(0);
+    expect(store.chain({ task })).toEqual(before);
+    expect(before[0]).toMatchObject({ agent: 'scout', sessionId: 'chat-1' });
+  } finally {
+    events.close();
+  }
 });
 
 describe('after a stop', () => {

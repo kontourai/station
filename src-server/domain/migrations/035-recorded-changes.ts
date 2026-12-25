@@ -6,6 +6,8 @@
  *   row of its own: `done`, or `not_done` when the file never got it.
  *   `restored` and `gap` say that a backup came back: `state_of` is the change
  *   the Task then stood at. A chain is one Task, or one Project.
+ *   The state before and after, and the agent the Task then has, stand in the
+ *   row itself: how long a Task was where is known without any text.
  * - `recorded_change_texts` and `recorded_change_names`: the old and new
  *   values, and what people were called then. They stand beside the row, so
  *   they can go without changing it.
@@ -36,6 +38,9 @@ CREATE TABLE IF NOT EXISTS recorded_changes (
   recorded_at TEXT NOT NULL,
   what TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(what)),
   state_of TEXT,
+  status_before TEXT,
+  status_after TEXT,
+  held_by_agent TEXT,
   author_kind TEXT CHECK (author_kind IN ('person', 'agent', 'automation', 'station', 'not_recorded')),
   person TEXT,
   agent TEXT,
@@ -56,6 +61,8 @@ CREATE TABLE IF NOT EXISTS recorded_changes (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS idx_recorded_changes_chain
   ON recorded_changes(chain, seq);
+CREATE INDEX IF NOT EXISTS idx_recorded_changes_status
+  ON recorded_changes(chain, seq) WHERE status_after IS NOT NULL;
 CREATE TRIGGER IF NOT EXISTS recorded_changes_no_update
 BEFORE UPDATE ON recorded_changes
 BEGIN

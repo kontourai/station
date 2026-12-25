@@ -172,7 +172,7 @@ export class TaskRoomConversationModule {
       return;
     const started = await this.deps.graph
       .by(this.deps.authorOf(request))
-      .startTaskRoomWork(record.taskId, record.taskCreatedAt);
+      .startTaskRoomWork(record.taskId, record.taskCreatedAt, record.agentId);
     if (started.changed)
       await room.message({
         taskId: record.taskId,

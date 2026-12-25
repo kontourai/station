@@ -2428,6 +2428,8 @@ export class TaskGraphService {
     transition: (data: TaskGraphStoreData) => {
       data: TaskGraphStoreData;
       result: T;
+      /** Who has the changed Task now, when the Task does not say it. */
+      heldByAgent?: string;
     },
   ): Promise<T> {
     const release = await this.acquireMutationLock(
@@ -2447,7 +2449,14 @@ export class TaskGraphService {
             taskChanges(loaded, data),
             { kind: 'station', reason: 'expired_start' },
           ],
-          [taskChanges(data, next.data), this.author.getStore()],
+          [
+            taskChanges(data, next.data).map((change) =>
+              next.heldByAgent
+                ? { ...change, heldByAgent: next.heldByAgent }
+                : change,
+            ),
+            this.author.getStore(),
+          ],
         ],
         () => {
           validateTaskGraphStoreData(next.data, this.storePath);
@@ -3460,6 +3469,8 @@ export class TaskGraphService {
   async startTaskRoomWork(
     taskId: string,
     expectedCreatedAt: string,
+    /** The agent asked in the Task's chat. The Task itself does not name it. */
+    agent?: string,
   ): Promise<{ task: TaskRecord; changed: boolean }> {
     return this.mutateStore<{ task: TaskRecord; changed: boolean }>((data) => {
       const task = data.tasks.find((item) => item.id === taskId);
@@ -3480,6 +3491,7 @@ export class TaskGraphService {
           tasks: data.tasks.map((item) => (item.id === taskId ? next : item)),
         },
         result: { task: next, changed: true },
+        ...(agent ? { heldByAgent: agent } : {}),
       };
     });
   }
