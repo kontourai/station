@@ -143,9 +143,27 @@
 </li>
 <li><strong>Archive</strong> does what Pause does and hides the Project from the sidebar. <strong>Archived (n)</strong> at the end of the Project list shows archived Projects; <strong>Unarchive</strong> returns one, active.
 </li>
-<li><strong>Delete</strong> first lists what it removes (Project settings, Layouts, knowledge documents, schedules), the running chats it stops, and what it keeps: Tasks, chats, the repository checkout, pushed branches and pull requests. Tasks and chats stay readable in history. If a chat is still running after 10 seconds, Station keeps the Project and its schedules on hold. Try <strong>Delete</strong> again when the chat stops. If a schedule remains after deletion, <a href="automations.html#project-schedules">remove it in Automations</a>.
+<li><strong>Delete…</strong> first asks. The question lists what is gone for good, what stays and what stops, with a count for each. This can't be undone, so when more than the settings goes you first tick <strong>Delete all of this for good</strong>.
+<ul>
+<li>Gone: knowledge documents, memory notes, recordings, Library files, Project skills, the data of the Project's Browser with its website logins and visited pages, what was typed and shown in its terminals, schedules with their history, saved views, reviews, proposed changes, Factory runs, and the messages in the Project's channels, also those other people wrote. With its settings go tool choices, agent teams, S3 connections, sign-ins made for this Project only, its Discord access and open invitations.
+</li>
+<li>Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout, pushed branches and pull requests. They're work and settings you may still need. Find the Tasks with Search; they stay linked to their pull requests. Their files, plan, screenshots and recordings stay stored, but the app shows them only while the Project exists; without it, only title and status.
+<ul>
+<li>A chat that began when an agent was asked in a channel keeps what was said there. Every chat also keeps what it started with: the Project's instructions and the titles of its memory notes at that time.
+</li>
+<li>An agent still says which Project it came from. If it was suspended, it stays suspended, so that it doesn't start working again by itself.
+</li>
+<li>A copy of the channels on another Station stays there.
 </li>
 </ul>
+</li>
+<li>Stops: running chats, and other people's access to the Project.
+</li>
+</ul>
+</li>
+</ul>
+<p>If a chat is still running after 10 seconds, Station keeps the Project and its schedules on hold. Try <strong>Delete</strong> again when the chat stops. A Project can't be deleted while its channels are being moved to another Station, while a safety copy still waits for the last messages, or on the Station that holds that copy. Nor while a checkout or another folder of yours lies inside the folder Station keeps for the Project: Station names it, so you can move it. If the Station with the safety copy never comes back, a Project whose last messages it hasn't got can't be deleted.</p>
+<p>If Station can't clear everything at once, for example because a file is in use, it says so and keeps trying by itself.</p>
 <p><strong>Schedules</strong> (the <code>project-schedules</code> Feature Preview) lists the Project's own automations. See <a href="automations.html#project-schedules">Project schedules</a>.</p>
 <h3 id="open-factory">Open Factory</h3>
 <p>Station reads the workflow from each Project’s checkout. Opening a Project grants nothing. These previews support a subset of <a href="https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md">Open Factory Spec 0.2.0</a> on personal Stations. Warp runtime files using <code>v1alpha1</code> have a different schema.</p>
