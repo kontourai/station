@@ -1,0 +1,7 @@
+{
+  "revision": "11187c63a68afe415eb5f534a024d003573711dd",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Read the lines on the generated bundle and its digest, then ran docs:mcp:check. The bundle was renewed because the API page changed one passage on proposal acceptance; topics, tools and their descriptions are the same.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
