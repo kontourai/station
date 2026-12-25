@@ -16,7 +16,7 @@ import { ChatWorkspaceHeader } from '../ChatWorkspaceHeader';
 const PANEL = 'panel-header';
 
 /** The chat's own toolbar is only as wide as its buttons; the row is not. */
-function showInPanel(rowWidth: number, props: object = {}) {
+function showInPanel(rowWidth: number, props: object = {}, open = true) {
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(
     function (this: Element) {
       return this.classList.contains(PANEL) ? rowWidth : 140;
@@ -24,14 +24,18 @@ function showInPanel(rowWidth: number, props: object = {}) {
   );
   const row = document.createElement('div');
   row.className = PANEL;
+  const start = document.createElement('span');
+  row.append(start);
   const onTitle = vi.fn();
+  const onMenu = vi.fn();
   document.body.append(row);
   const { unmount } = render(
     <RegionChromeSlotsContext.Provider
       value={{
+        start,
         leading: row,
         trailing: null,
-        panel: { onTitle, onMark: vi.fn() },
+        panel: { onTitle, onMenu, onMark: vi.fn() },
       }}
     >
       <ChatWorkspaceHeader
@@ -39,7 +43,7 @@ function showInPanel(rowWidth: number, props: object = {}) {
           {
             canMaximize: true,
             isDockMaximized: false,
-            isDockOpen: true,
+            isDockOpen: open,
             effectiveDockSlotPlacement: 'bottom',
             onHeaderDragPointerDown: vi.fn(),
             onHeaderDragClickCapture: vi.fn(),
@@ -55,7 +59,7 @@ function showInPanel(rowWidth: number, props: object = {}) {
       />
     </RegionChromeSlotsContext.Provider>,
   );
-  return { onTitle, unmount };
+  return { start, onMenu, onTitle, unmount };
 }
 
 afterEach(() => {
@@ -85,6 +89,45 @@ test('a side panel shortens the count, and only the narrowest folds it away', ()
   document.body.replaceChildren();
   showInPanel(320);
   expect(screen.queryByRole('button', { name: /^Changes/ })).toBeNull();
+});
+
+const inbox = (props: object = {}) => ({
+  column: true,
+  open: false,
+  needsYou: 0,
+  working: 2,
+  unread: 0,
+  trigger: createRef<HTMLButtonElement>(),
+  onToggle: vi.fn(),
+  ...props,
+});
+
+test('the way to the chats stands before the tabs', () => {
+  const { start } = showInPanel(1200, { inbox: inbox() });
+  expect(start.querySelectorAll('.chat-dock__inbox-toggle')).toHaveLength(1);
+  expect(document.querySelectorAll('.chat-dock__inbox-toggle')).toHaveLength(1);
+});
+
+test('the list in place of a chat has its own menu, so the row keeps the tab’s', () => {
+  const { onMenu, onTitle } = showInPanel(420, {
+    inbox: inbox({ column: false, open: true }),
+  });
+  expect(onTitle).toHaveBeenLastCalledWith('Chats');
+  expect(onMenu).toHaveBeenLastCalledWith(false);
+});
+
+test('a hidden panel says how many chats work and offers New chat, once', () => {
+  const { onTitle } = showInPanel(
+    1200,
+    { inbox: inbox(), showing: 'start', onNewChat: vi.fn(), title: 'New chat' },
+    false,
+  );
+  expect(screen.getByText('2 working')).toBeTruthy();
+  expect(
+    screen.getAllByRole('button').map((button) => button.ariaLabel),
+  ).toEqual(['New chat']);
+  // No chat yet, so its tab is plain Chat.
+  expect(onTitle).toHaveBeenLastCalledWith(null);
 });
 
 test('what leaves this chat is in the menu, once each, and still works', () => {

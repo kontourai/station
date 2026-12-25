@@ -64,6 +64,8 @@ export function panelTabMark(tone: string | undefined): PanelTabMark | null {
 export interface PanelHeaderSlot {
   /** The pane's own title for its tab; null gives the tab its plain name. */
   onTitle: (title: string | null) => void;
+  /** Whether the pane has put its own menu in the row. */
+  onMenu: (shown: boolean) => void;
   /** The pane's state for its tab and the toolbar's panel toggle. */
   onMark: (mark: PanelTabMark | null) => void;
 }

@@ -280,14 +280,18 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const mark = props.mark ?? null;
   const onMark = model.panel?.onMark;
   useLayoutEffect(() => onMark?.(mark), [mark, onMark]);
-  const tabTitle = childTrail && !compactInboxOpen ? null : title;
+  // A hidden panel's row: its tabs, how many chats work, and New chat.
+  const folded = model.panel !== undefined && !chrome.isDockOpen;
+  // The tab is plain Chat until there is a chat, or a list, to name.
+  const named = compactInboxOpen
+    ? !folded
+    : !childTrail && (props.showing ?? 'chat') === 'chat';
+  const tabTitle = named ? title : null;
   const onTitle = model.panel?.onTitle;
   useLayoutEffect(() => {
     onTitle?.(tabTitle);
     return () => onTitle?.(null);
   }, [onTitle, tabTitle]);
-  // A hidden panel's row: its tabs, the chats and New chat.
-  const folded = model.panel !== undefined && !chrome.isDockOpen;
   // Which of New chat, the size control and the menu, and in what order.
   const bar = dockChromeActions({
     dock: props.fullscreen || chrome.isDockOpen ? 'open' : 'collapsed',
@@ -298,6 +302,12 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     menuHasRows: model.rows.length > 0,
     inboxBeside: props.inboxBeside || Boolean(inbox?.column && inbox.open),
   });
+  const onMenu = model.panel?.onMenu;
+  const menuShown = bar.order.includes('menu') && !folded;
+  useLayoutEffect(() => {
+    onMenu?.(menuShown);
+    return () => onMenu?.(false);
+  }, [menuShown, onMenu]);
   // Drawn in `bar.order`, which is also their order in the document.
   const controls = {
     menu: (
@@ -338,6 +348,41 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </button>
     ),
   };
+  const chatsToggle = inbox && (
+    <button
+      ref={inbox.trigger}
+      type="button"
+      className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}`}
+      aria-label={inboxLabel}
+      aria-describedby={behind?.label ? chatsStatusId : undefined}
+      title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
+      aria-expanded={inbox.open}
+      data-unread={
+        !isMobile && !inbox.open && inbox.unread > 0 ? '' : undefined
+      }
+      data-reveal-chat=""
+      data-working-chat-origin=""
+      onClick={inbox.onToggle}
+    >
+      {behind ? (
+        <ChatsBackMark
+          working={behind.working}
+          unread={inbox.unread}
+          status={behind.label}
+          statusId={chatsStatusId}
+        />
+      ) : (
+        <>
+          {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+          {!inbox.open && inbox.working > 0 && (
+            <span className="chat-dock__inbox-working" aria-hidden="true">
+              {inbox.working}
+            </span>
+          )}
+        </>
+      )}
+    </button>
+  );
   const meta = (isMobile || props.showMeta) && props.meta;
   const header = (
     <div
@@ -363,40 +408,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       data-dock-drag-surface=""
     >
       {isMobile && !compactInboxOpen && hostLeading}
-      {inbox && (
-        <button
-          ref={inbox.trigger}
-          type="button"
-          className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}`}
-          aria-label={inboxLabel}
-          aria-describedby={behind?.label ? chatsStatusId : undefined}
-          title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
-          aria-expanded={inbox.open}
-          data-unread={
-            !isMobile && !inbox.open && inbox.unread > 0 ? '' : undefined
-          }
-          data-reveal-chat=""
-          data-working-chat-origin=""
-          onClick={inbox.onToggle}
-        >
-          {behind ? (
-            <ChatsBackMark
-              working={behind.working}
-              unread={inbox.unread}
-              status={behind.label}
-              statusId={chatsStatusId}
-            />
-          ) : (
-            <>
-              {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-              {!inbox.open && inbox.working > 0 && (
-                <span className="chat-dock__inbox-working" aria-hidden="true">
-                  {inbox.working}
-                </span>
-              )}
-            </>
-          )}
-        </button>
+      {!model.panel && chatsToggle}
+      {folded && inbox && inbox.working > 0 && (
+        <span className="panel-header__count">{inbox.working} working</span>
       )}
       {props.parentChat && !compactInboxOpen && (
         <div className="chat-workspace-header__leading">
@@ -491,6 +505,10 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   return (
     <>
       {inlineHeader}
+      {model.panel &&
+        !folded &&
+        model.slots?.start &&
+        createPortal(chatsToggle, model.slots.start)}
       {props.notice}
     </>
   );

@@ -10,6 +10,8 @@ export interface ContextMenuAction {
   key: string;
   label: string;
   tone?: 'danger';
+  /** Draw a line above this row: it starts another kind of command. */
+  separatorBefore?: boolean;
   onSelect: () => void;
 }
 
@@ -66,9 +68,11 @@ export function ContextMenu({
     >
       {ordered.map((action, index) => (
         <Fragment key={action.key}>
-          {action.tone === 'danger' &&
-            index === safe.length &&
-            safe.length > 0 && <hr className="action-overflow__separator" />}
+          {index > 0 &&
+            (action.separatorBefore ||
+              (action.tone === 'danger' && index === safe.length)) && (
+              <hr className="action-overflow__separator" />
+            )}
           <button
             type="button"
             role="menuitem"

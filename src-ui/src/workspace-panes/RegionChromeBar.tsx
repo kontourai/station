@@ -702,6 +702,7 @@ export function RegionChromeBar({
   regionActionsAbsorbed = false,
   backLabel = 'Chat',
   chatTitle,
+  chatHasMenu = false,
   marks,
 }: {
   chrome: DockShellChrome;
@@ -738,6 +739,7 @@ export function RegionChromeBar({
    */
   backLabel?: string | null;
   chatTitle?: string | null;
+  chatHasMenu?: boolean;
   marks?: ReadonlyMap<string, PanelTabMark>;
 }) {
   const panel = useOwnsPanelHeader(chrome, onBackToChat !== undefined);
@@ -910,11 +912,13 @@ export function RegionChromeBar({
           onAdd: onAddPane,
           addOpen: addPaneOpen,
           chatTitle,
+          chatHasMenu,
+          startSlotRef,
           toolbarSlotRef: leadingSlotRef,
           onDragPointerDown,
         }}
         // The row's own height, so nothing below it moves when it arrives.
-        pending={<div className="region-chrome" style={{ blockSize: 40 }} />}
+        pending={<div className="region-chrome" style={{ blockSize: 48 }} />}
       />
     );
 

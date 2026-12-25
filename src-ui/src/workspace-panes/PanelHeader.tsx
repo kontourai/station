@@ -63,6 +63,8 @@ export function PanelHeader({
   onAdd,
   addOpen,
   chatTitle,
+  chatHasMenu,
+  startSlotRef,
   toolbarSlotRef,
   onDragPointerDown,
 }: {
@@ -81,6 +83,10 @@ export function PanelHeader({
   addOpen: boolean;
   /** The open chat's own title, for its tab while it is the selected one. */
   chatTitle?: string | null;
+  /** Chat's own menu is in the row now; without it the tab's stands there. */
+  chatHasMenu: boolean;
+  /** Before the tabs: the way back to the open tab's list. */
+  startSlotRef?: (element: HTMLElement | null) => void;
   toolbarSlotRef: (element: HTMLElement | null) => void;
   onDragPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
@@ -223,6 +229,7 @@ export function PanelHeader({
       onPointerDown={onDragPointerDown}
       onClickCapture={chrome.onHeaderDragClickCapture}
     >
+      <span className="panel-header__start" ref={startSlotRef} />
       {tabs.length === 0 && (
         <span className="panel-header__name">{panelName}</span>
       )}
@@ -356,11 +363,11 @@ export function PanelHeader({
       )}
       <span className="panel-header__space" />
       <span className="panel-header__item" ref={toolbarSlotRef} />
-      {selectedTab && !chatShown && open && (
+      {selectedTab && !(chatShown && chatHasMenu) && open && (
         <ActionOverflowMenu
           label={`More for ${selectedTab.title}`}
           actions={actionsFor(selectedTab)}
-          triggerClassName="panel-header__button"
+          triggerClassName="panel-header__button panel-header__more"
         />
       )}
       {chrome.canMaximize && open && tabs.length > 0 && (

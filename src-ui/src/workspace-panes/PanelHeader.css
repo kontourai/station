@@ -4,10 +4,11 @@
   position: relative;
   justify-content: flex-start;
   gap: calc(var(--k-space-1) / 2);
-  block-size: 40px;
-  min-block-size: 40px;
+  /* A page's heading has this height and line, so one line runs across. */
+  block-size: 48px;
+  min-block-size: 48px;
   padding: 0 var(--k-space-2);
-  border-bottom: 1px solid var(--k-line);
+  border-bottom: 1px solid var(--k-line-strong);
   background: var(--k-panel) !important;
   font-size: var(--st-body);
   container-type: inline-size;
@@ -152,9 +153,15 @@
   block-size: 28px;
 }
 
-/* The three dots are a character, which sits above the middle of its box. */
-.panel-header .action-overflow__trigger {
-  padding-block-start: 6px;
+/* The three dots are a character: smaller and higher than the drawn icons
+   beside it unless told otherwise. */
+.panel-header
+  :is(.panel-header__more, .chat-workspace-header__more)
+  > span:first-child {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  translate: 0 1px;
 }
 
 .panel-tab__close:hover,
@@ -185,6 +192,23 @@
 .panel-header[data-crowded] .panel-tab[data-selected] {
   flex: 0 1 auto;
   min-inline-size: 0;
+}
+
+/* A hidden panel's bar keeps the height every folded bar has. */
+.is-collapsed .panel-header.chat-dock__header {
+  block-size: var(--chat-dock-header-height);
+  min-block-size: 0;
+}
+
+.panel-header__start {
+  display: contents;
+}
+
+.panel-header__count {
+  padding-inline: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  white-space: nowrap;
 }
 
 .panel-header__space {
@@ -249,17 +273,6 @@
     flex: 0 1 auto;
     min-inline-size: 5.5rem;
     max-inline-size: 9rem;
-  }
-}
-
-/* At its narrowest a side panel spends its room on names; "…" has Close. */
-@container (max-width: 360px) {
-  .panel-tab__close {
-    display: none;
-  }
-
-  .panel-tab[data-selected] .panel-tab__main {
-    padding-inline-end: var(--k-space-2);
   }
 }
 

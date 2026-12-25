@@ -38,7 +38,12 @@ export function panelTabActions({
       : []),
     ...(onClose
       ? [
-          { key: 'close', label: 'Close tab', onSelect: closeAll([tab]) },
+          {
+            key: 'close',
+            label: 'Close tab',
+            separatorBefore: true,
+            onSelect: closeAll([tab]),
+          },
           ...(others.length > 0
             ? [
                 {

@@ -61,12 +61,14 @@ function show({
   overrides = {},
   marks,
   chatTitle,
+  chatHasMenu = selected === 'chat',
 }: {
   selected?: string;
   tabs?: readonly RegionChromeTab[];
   overrides?: Partial<typeof chrome>;
   marks?: ReadonlyMap<string, 'running' | 'needs-you'>;
   chatTitle?: string | null;
+  chatHasMenu?: boolean;
 } = {}) {
   render(
     <PanelHeader
@@ -84,6 +86,7 @@ function show({
       moveTargets={() => ['right']}
       onAdd={on.add}
       addOpen={false}
+      chatHasMenu={chatHasMenu}
       toolbarSlotRef={() => {}}
       onDragPointerDown={() => {}}
     />,
@@ -164,6 +167,14 @@ describe('PanelHeader', () => {
       ]);
       cleanup();
     }
+  });
+
+  test('Chat without a menu of its own still ends with the tab’s', () => {
+    show({ selected: 'chat', chatHasMenu: false });
+    expect(screen.getByRole('button', { name: 'More for Chat' })).toBeTruthy();
+    cleanup();
+    show({ selected: 'chat', chatHasMenu: true });
+    expect(screen.queryByRole('button', { name: 'More for Chat' })).toBeNull();
   });
 
   test('hiding is not in the row: a hidden panel shows its tabs alone', () => {

@@ -678,6 +678,7 @@ export function RegionPaneHost({
   // What the shown pane tells the panel header: its own title, and whether
   // something in it waits for the person. A tab that closes takes its mark along.
   const [chatTitle, setChatTitle] = useState<string | null>(null);
+  const [chatHasMenu, setChatHasMenu] = useState(false);
   const [marks, setMarks] = useState<ReadonlyMap<string, PanelTabMark>>(
     () => new Map(),
   );
@@ -705,7 +706,11 @@ export function RegionPaneHost({
     return () => reportPanelMark(regionId, false);
   }, [needsYou, regionId]);
   const panelSlot = useMemo<PanelHeaderSlot>(
-    () => ({ onTitle: setChatTitle, onMark: markSelected }),
+    () => ({
+      onTitle: setChatTitle,
+      onMenu: setChatHasMenu,
+      onMark: markSelected,
+    }),
     [markSelected],
   );
   return (
@@ -739,6 +744,7 @@ export function RegionPaneHost({
             onSelectTab={selectTab}
             onCloseTab={regionId && model ? closePane : undefined}
             chatTitle={chatTitle}
+            chatHasMenu={chatHasMenu}
             marks={heldMarks}
             onReorderTab={reorderTab}
             onMoveTab={regionId && model ? moveTab : undefined}
