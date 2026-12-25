@@ -2,7 +2,13 @@
  * D12 share keys (#1970): Android shares are keyed by AVD name, because an
  * emulator serial is assigned by port and follows whichever AVD boots there.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -62,6 +68,47 @@ describe('device share store', () => {
         'operator',
       ).deviceId,
     ).toBe('Pixel_A');
+  });
+
+  test('a deleted Project is also out of the file, whatever its shares were', () => {
+    const stationHome = home();
+    const path = join(stationHome, 'devices', 'shares.json');
+    mkdirSync(join(stationHome, 'devices'));
+    // Refused on load, so the store itself doesn't know the Project.
+    const refused = { platform: 'android', deviceId: 'emulator-5554' };
+    writeFileSync(
+      path,
+      JSON.stringify({ version: 1, projects: { 'p-gone': [refused] } }),
+    );
+    const store = new DeviceShareStore(stationHome);
+    expect(store.list('p-gone')).toEqual([]);
+    store.forgetProject('p-gone');
+    expect(readFileSync(path, 'utf8')).not.toContain('p-gone');
+  });
+
+  test('deleting a Project keeps every other share, also those it can’t use', () => {
+    const stationHome = home();
+    const path = join(stationHome, 'devices', 'shares.json');
+    mkdirSync(join(stationHome, 'devices'));
+    const share = { platform: 'later', deviceId: 'x', label: 'Pier phone' };
+    // From a newer version, so this one shares nothing.
+    const stored = {
+      version: 2,
+      projects: { 'p-gone': [share], 'p-stays': [share] },
+    };
+    writeFileSync(path, JSON.stringify(stored));
+    new DeviceShareStore(stationHome).forgetProject('p-gone');
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      version: 2,
+      projects: { 'p-stays': [share] },
+    });
+
+    const damaged = '{"version":1,"projects":{"p-gone":[';
+    writeFileSync(path, damaged);
+    expect(() =>
+      new DeviceShareStore(stationHome).forgetProject('p-gone'),
+    ).toThrow();
+    expect(readFileSync(path, 'utf8')).toBe(damaged);
   });
 
   test('older serial-keyed shares are refused on load (re-shared by the operator)', () => {

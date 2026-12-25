@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
@@ -65,6 +66,7 @@ export function ProjectSidebarApps({
     { data: boards, error, errorUpdatedAt, fetchStatus },
     { held: true },
   );
+  const ownFailure = useOwnFailure(Boolean(failure));
   // Offline with nothing held is neither empty nor loading: one "Offline" row
   // that asks again when the connection returns.
   const online = useOnline();
@@ -133,15 +135,17 @@ export function ProjectSidebarApps({
       )}
       {/* One row at a row's height: the list answers with rows of that
           height or a one-line hint, so what follows it barely moves. */}
-      {online && isPending && !failure && (
-        <SkeletonList
-          count={1}
-          compact
-          iconOnly={collapsed}
-          label="Loading apps"
-        />
-      )}
-      {online && failure && visibleRows.length === 0 && (
+      {online &&
+        boards === undefined &&
+        (failure ? !ownFailure : isPending) && (
+          <SkeletonList
+            count={1}
+            compact
+            iconOnly={collapsed}
+            label="Loading apps"
+          />
+        )}
+      {online && failure && ownFailure && visibleRows.length === 0 && (
         <ReadFailure
           thing="apps"
           mark={collapsed ? 'rail' : 'glyph'}
@@ -152,7 +156,7 @@ export function ProjectSidebarApps({
       {!collapsed &&
         online &&
         Array.isArray(boards) &&
-        !failure &&
+        !ownFailure &&
         visibleRows.length === 0 && (
           <p className="sidebar__boards-description">
             Apps you add get their own screen here.
@@ -186,7 +190,7 @@ export function ProjectSidebarApps({
       {boards !== undefined && !collapsed && (
         <HideableHeldReadNote
           since={dataUpdatedAt}
-          failed={Boolean(failure?.held && visibleRows.length)}
+          failed={ownFailure && Boolean(failure?.held && visibleRows.length)}
           warning={{
             id: 'sidebar-apps',
             label: 'Apps could not be refreshed',

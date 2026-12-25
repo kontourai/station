@@ -755,7 +755,7 @@ start, Station tells you where to find the message.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
-**Runs on <Station>** sits below the message box.
+**Runs on <Station>** is the last line of the message box.
 
 To add your first destination, turn on **Station Fleet** in **Settings →
 Advanced → Feature previews**. For a local desktop or launcher sign-in,
@@ -1776,7 +1776,9 @@ or use a screen reader, for its words):
 
 When something needs your attention instead, the bubble opens one short line:
 
-- **Sends when connected**: kept on this device until Station can be reached
+- **Sends when connected**: kept on this device until Station can be reached.
+  Home can't start a new chat then: the text stays in its box, whose last line
+  says so and offers **Try again**
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
   sent once only if it never arrived
