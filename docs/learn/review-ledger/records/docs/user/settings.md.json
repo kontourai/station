@@ -22,14 +22,6 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
-    "config/feature-previews/native-attention-badge.json",
-
-    "config/feature-previews/linux-tray-actions.json",
-
-    "config/feature-previews/native-project-browser.json",
-
-    "config/feature-previews/plugin-updates.json",
-
     "src-ui/src/views/plugin-management/PluginUpdates.tsx",
 
     "docs/user/html-replies.md",
@@ -39,8 +31,6 @@
     "src-ui/src/components/task-references/TaskReferences.tsx",
 
     "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
-
-    "config/feature-previews/adaptive-skill-questions.json",
 
     "src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts",
 
@@ -282,10 +272,6 @@
 
     "src-ui/src/components/chat/reply-signature-fields.ts",
 
-    "config/feature-previews/owner-task-connections.json",
-
-    "config/feature-previews/linked-conversation-history.json",
-
     "src-ui/src/views/station/FleetMap.tsx",
 
     "src-ui/src/contexts/station-history.ts",
@@ -295,8 +281,6 @@
     "src-ui/src/components/ConnectionGraph.tsx",
 
     "src-ui/src/components/chat/SessionOutline.tsx",
-
-    "config/feature-previews/shared-task-agents.json",
 
     "src-server/services/projects/task-room-shared-host.ts",
 
@@ -322,15 +306,9 @@
 
     "src-ui/src/components/room/AgentProfileTrigger.tsx",
 
-    "config/feature-previews/task-inbox-actions.json",
-
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
-    "config/feature-previews/github-task-updates.json",
-
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
-
-    "config/feature-previews/installation-analytics.json",
 
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
@@ -365,8 +343,6 @@
     "src-ui/src/views/account/GuestTaskPresence.tsx",
 
     "src-ui/src/views/account/guest-task-presence.ts",
-
-    "config/feature-previews/shared-task-presence.json",
 
     "src-ui/src/views/account/GuestAnswerReview.tsx",
 
