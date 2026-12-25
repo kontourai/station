@@ -29,6 +29,7 @@ import {
   MODEL_NOT_ADVERTISED_CODE,
   MUSE_TURN_IDLE_TIMEOUT_CODE,
   MUSE_TURN_TOTAL_TIMEOUT_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
   MCP_SIGN_IN_REQUIRED_CODE,
@@ -438,6 +439,9 @@ export function translateChatError(
       hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
       retryable: false,
     };
+  if (code === PROVIDER_SESSION_START_FAILED_CODE)
+    return { title: 'Not sent', body: "The agent's session couldn't start." };
+
   if (code === TURN_START_BUSY_CODE)
     return {
       title: 'Another start is still in progress',
