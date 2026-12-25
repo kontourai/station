@@ -152,7 +152,7 @@ function useHomeWorkData(): HomeWorkData {
   const ownRemoteFailure = useOwnFailure(
     remoteSessions.isError && !remoteAccessRefused,
   );
-  const remoteReadError =
+  const remoteReadError: HomeRemoteReadError | undefined =
     remoteSessions.isError &&
     (remoteAccessRefused ? refusalMatters : ownRemoteFailure) &&
     !(remoteError instanceof StationHttpError && remoteError.status === 404)
