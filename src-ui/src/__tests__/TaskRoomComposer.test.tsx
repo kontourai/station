@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
   render as renderView,
   screen,
@@ -33,6 +34,9 @@ function render(ui: Parameters<typeof renderView>[0]) {
     ),
   });
 }
+
+// That a request stays open is said after a second.
+configure({ asyncUtilTimeout: 3_000 });
 
 /** A phone closing its keyboard, or a page, takes the focus while it sends. */
 function moveFocusToBody(expected: HTMLElement) {
@@ -818,6 +822,24 @@ describe('writing on while a message is sent', () => {
       screen.getByText(/Station hasn’t confirmed this message/),
     ).toBeTruthy();
     expect(messageBox().disabled).toBe(true);
+  });
+
+  test('a request without an answer is called unconfirmed only once that lasts', async () => {
+    mocks.agent.mockRejectedValueOnce(new Error('lost'));
+    requestsCannotBeRead();
+    vi.useFakeTimers();
+    try {
+      render(<TaskRoomComposer {...props} />);
+      write('@researcher Check the crane times');
+      enter();
+      await act(() => vi.advanceTimersByTimeAsync(900));
+      expect(mocks.agent).toHaveBeenCalledOnce();
+      expect(screen.queryByText(/hasn’t confirmed this request/)).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(screen.getByText(/hasn’t confirmed this request/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test.each([

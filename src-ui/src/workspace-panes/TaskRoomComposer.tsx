@@ -244,6 +244,8 @@ function plainRefusal(error: unknown) {
 }
 
 const NO_ANSWER_SHOWS_AFTER_MS = 6_000;
+/** Station looks a request up by itself, mostly at once. */
+const OPEN_REQUEST_SHOWS_AFTER_MS = 1_000;
 /** The Task room takes no longer text (`project-task-rooms.ts`). */
 const MESSAGE_MAX_CHARS = 16 * 1024;
 /** An Agent request takes no longer text (`task-room-work-module.ts`). */
@@ -706,6 +708,17 @@ export function TaskRoomComposer({
     );
     return () => window.clearTimeout(timer);
   }, [sending, inDoubt, number?.going]);
+  const [openForLonger, setOpenForLonger] = useState(false);
+  useEffect(() => {
+    setOpenForLonger(false);
+    if (sending || !unconfirmed) return;
+    const timer = window.setTimeout(
+      () => setOpenForLonger(true),
+      OPEN_REQUEST_SHOWS_AFTER_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [sending, unconfirmed]);
+  const leftOpen = !sending && (!unconfirmed || openForLonger);
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
@@ -1456,7 +1469,7 @@ export function TaskRoomComposer({
         </p>
       )}
       <div className="task-room-send-notices">
-        {(inDoubt ? noAnswerYet || stillStarting || !sending : noAnswerYet) && (
+        {(inDoubt ? noAnswerYet || stillStarting || leftOpen : noAnswerYet) && (
           <div className={sendNoticeClass(!sending && !stillStarting)}>
             {!sending && !stillStarting ? <WarningGlyph /> : <InfoGlyph />}
             <p role="status">
