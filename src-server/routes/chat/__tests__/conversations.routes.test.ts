@@ -4313,7 +4313,7 @@ describe('Global Conversation Routes', () => {
         { getConversation: vi.fn().mockReturnValue(inProject) } as any,
         mockLogger,
         undefined,
-        undefined,
+        emptyHistoryReader(),
       );
       return (await json(await app.request('/c1'))).data;
     };

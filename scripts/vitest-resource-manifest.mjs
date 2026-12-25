@@ -1749,6 +1749,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4771: the settlement route through the production runtime route
   // composition, discarding a real worktree with real git.
   'src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts',
+  // Pull requests of a chat's separate copy through the production route
+  // composition, over a real repository and worktree, spawning real git.
+  'src-server/runtime/routes/__tests__/runtime-routes-pull-request-chat-copy.test.ts',
+  // Reads which copy of a Project a folder is, from real git worktrees.
+  'src-server/services/pull-requests/__tests__/pull-request-repository-context-resolver.test.ts',
   // station#3278: builds the real watchdog bundle and spawns it through
   // symlinked paths to prove the entrypoint guard fires; the esbuild step and
   // child spawns keep it out of ordinary workers.
