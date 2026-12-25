@@ -22,19 +22,24 @@ vi.mock('../eventHandlers', () => ({
   settleSemanticDeliveryBuffer: vi.fn(),
 }));
 
-const mocks = vi.hoisted(() => ({
-  clearConversationActivity: vi.fn(),
-  applyConversationActivity: vi.fn(),
-  capturedOnMessage: undefined as
-    | ((raw: { event: string; data: string; id?: string }) => void)
-    | undefined,
-  capturedOnError: undefined as ((error: unknown) => void) | undefined,
-  fetchSSE: vi.fn(),
-  folderPart: Promise.withResolvers<void>(),
-}));
+const mocks = vi.hoisted(() => {
+  let arrive = () => {};
+  const folderPart = new Promise<void>((resolve) => (arrive = resolve));
+  return {
+    folderPart,
+    folderPartArrives: () => arrive(),
+    clearConversationActivity: vi.fn(),
+    applyConversationActivity: vi.fn(),
+    capturedOnMessage: undefined as
+      | ((raw: { event: string; data: string; id?: string }) => void)
+      | undefined,
+    capturedOnError: undefined as ((error: unknown) => void) | undefined,
+    fetchSSE: vi.fn(),
+  };
+});
 // Arrives when a test says so, as it does over a slow connection.
 vi.mock('../folderChanges', async (original) => {
-  await mocks.folderPart.promise;
+  await mocks.folderPart;
   return original<typeof import('../folderChanges')>();
 });
 vi.mock('@kontourai/station-sdk', async (original) => ({
@@ -188,7 +193,7 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
         await vi.advanceTimersByTimeAsync(30_000);
         expect(status).not.toHaveBeenCalled();
 
-        mocks.folderPart.resolve();
+        mocks.folderPartArrives();
         await vi.dynamicImportSettled();
         await vi.advanceTimersByTimeAsync(3_000);
         expect(status).toHaveBeenCalledTimes(1);
