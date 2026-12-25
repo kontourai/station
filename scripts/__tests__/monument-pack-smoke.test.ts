@@ -467,7 +467,6 @@ describe('monument pack smoke: bounds and credentials', () => {
     expect(Object.keys(env).sort()).toEqual([
       'HOME',
       'PATH',
-      'STATION_TYPECHECK_INCREMENTAL',
       'npm_config_registry',
     ]);
   });

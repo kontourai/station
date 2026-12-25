@@ -1,0 +1,21 @@
+{
+  "revision": "241f7981558462488a78044586cc4ab0e7dc5b44",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read every reference to the testing guide on this page: none points to or repeats the part on stored type-check results, which is all that changed there; the linked sections keep their headings.","inputs":["docs/guides/testing.md"]}
+  ]
+}

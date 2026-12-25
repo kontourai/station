@@ -866,15 +866,13 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
     });
-    // The recovery is logged right after the state is written.
+    // The recovery is logged right after the state is written. It names the
+    // home, and never a restart: that restores without asking.
     await waitFor('the recovery instruction', () =>
-      current.output().includes('station service stop --instance='),
+      current.output().includes(' service recover --base='),
     );
-    // The commands name the home, where a service installed with --base
-    // keeps its manifest (#3851 review round 3).
-    expect(current.output()).toContain(
-      `station service stop --instance=svc --base="${install.home}" && station service start --instance=svc --base="${install.home}"`,
-    );
+    expect(current.output()).toContain(install.home);
+    expect(current.output()).not.toMatch(/service (stop|start) /);
     // It waits, serving nothing, instead of exiting into a restart loop.
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     expect(current.process.exitCode).toBeNull();
@@ -940,7 +938,7 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
     });
   });
 
-  it('sweeps a staged backup copy and orphaned backups left by a killed launcher (F6)', async () => {
+  it('sweeps a staged backup copy left by a killed launcher, and never a completed one (F6)', async () => {
     const install = makeLauncherInstall(makeTempDir('station-launcher-'));
     addVersion(install, cli, '1.0.0');
     pointCurrent(install, '1.0.0');
@@ -951,12 +949,34 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
     );
     mkdirSync(join(stage, 'home'), { recursive: true });
     writeFileSync(join(stage, 'home', 'big.bin'), 'x'.repeat(1024));
-    mkdirSync(join(backups, '44444444-4444-4444-8444-444444444444'));
-    launch(install);
+    // The update it is of is not in the launcher's record.
+    const orphan = '44444444-4444-4444-8444-444444444444';
+    mkdirSync(join(backups, orphan));
+    writeFileSync(
+      join(install.installRoot, 'runtime', 'service-state.json'),
+      JSON.stringify({ protocol: 1, activeVersion: '1.0.0' }),
+    );
+    const launcher = launch(install);
     await waitFor('v1 ready', () =>
       fixtureLog(install).includes('1.0.0 ready'),
     );
-    expect(readdirSync(backups)).toEqual([]);
+    expect(readdirSync(backups)).toEqual([orphan]);
+    expect(launcher.output()).toContain('no record says what it is');
+  });
+
+  it('starts nothing and deletes nothing when its record is gone but a backup is there', async () => {
+    const install = makeLauncherInstall(makeTempDir('station-launcher-'));
+    addVersion(install, cli, '1.0.0');
+    pointCurrent(install, '1.0.0');
+    const runtime = join(install.installRoot, 'runtime');
+    const backup = '44444444-4444-4444-8444-444444444444';
+    mkdirSync(join(runtime, 'update-backups', backup), { recursive: true });
+    const launcher = launch(install);
+    expect((await launcher.exited).code).toBe(1);
+    expect(launcher.output()).toContain(' service recover --base=');
+    expect(readdirSync(join(runtime, 'update-backups'))).toEqual([backup]);
+    expect(existsSync(join(runtime, 'service-state.json'))).toBe(false);
+    expect(fixtureLog(install)).toEqual([]);
   });
 
   it('a stop during the liveness handoff does not wait for the handoff (F6)', async () => {
