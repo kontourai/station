@@ -89,8 +89,9 @@ from another Station shows where it was found if it cannot open here.
 
 With the [Chat workspace preview](https://github.com/kontourai/station/blob/main/docs/design/chat-composer.md#chat-workspace-preview)
 enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
-palette. Use the arrow keys to move and Enter to open the selected chat.
-Ctrl+Enter opens it in the dock. Escape closes the palette.
+palette, also while you write in a message box. Use the arrow keys to move and
+Enter to open the selected chat. Ctrl+Enter opens it in the dock. Escape closes
+the palette.
 
 On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
 **⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
