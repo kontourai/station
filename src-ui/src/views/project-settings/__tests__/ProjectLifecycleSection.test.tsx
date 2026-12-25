@@ -192,6 +192,36 @@ describe('ProjectLifecycleSection', () => {
   });
 });
 
+it('promises nothing for good while an older copy can still contain the Project', async () => {
+  mocks.preview = {
+    removes: { layouts: 2, knowledgeDocuments: 0, schedules: 0 },
+    stops: { runningSessions: 0 },
+    keeps: {
+      tasks: 0,
+      sessions: 0,
+      checkout: false,
+      olderCopies: 'in-updates',
+    },
+  };
+  render(
+    <ProjectLifecycleSection
+      slug="atlas"
+      name="Atlas"
+      lifecycle={undefined}
+      onDeleted={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog.textContent).toContain(
+    'Copies of older data from a failed update',
+  );
+  expect(dialog.textContent).toContain('Updates shows where they are');
+  expect(dialog.textContent).toContain('Gone from Station');
+  expect(dialog.textContent).toContain('Delete all of this from Station');
+  expect(dialog.textContent).not.toContain('for good');
+});
+
 it.each([
   ['says so while some of its data is still there', false, 1],
   ['says nothing more when all of it is gone', true, 0],

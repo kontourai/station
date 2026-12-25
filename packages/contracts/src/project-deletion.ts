@@ -86,6 +86,12 @@ export interface ProjectDeletionPreview {
     readonly agents?: ProjectDeletionCount;
     /** What the Project works in, `false` when it has no folder. */
     readonly checkout?: 'repository' | 'folder' | false | null;
+    /**
+     * Copies of all of Station's data that failed updates left, which can
+     * still contain the Project: `in-updates` when Updates shows the reader
+     * where they are.
+     */
+    readonly olderCopies?: 'in-updates' | 'somewhere' | false | null;
     /** Names of the Project's knowledge libraries. Their files stay. */
     readonly knowledgeLibraries?: readonly string[] | null;
   };
@@ -113,6 +119,10 @@ export interface ProjectDeletionLine {
  * precious first. A count that could not be read is still listed.
  */
 export interface ProjectDeletionFacts {
+  /** Not "for good" while an older copy can still contain it. */
+  readonly goneTitle: string;
+  /** What a person ticks when more than the settings goes. */
+  readonly tick: string;
   readonly gone: readonly ProjectDeletionLine[];
   readonly stays: readonly ProjectDeletionLine[];
   readonly stops: readonly ProjectDeletionLine[];
@@ -144,7 +154,12 @@ export function describeProjectDeletion(
   // Part of the chats, so they only get a line when that count can't hold them.
   const fromChannels = channels?.agentChats ?? 0;
   const included = keeps.sessions !== null && fromChannels <= keeps.sessions;
+  const { olderCopies } = keeps;
   return {
+    goneTitle: olderCopies ? 'Gone from Station' : 'Gone for good',
+    tick: olderCopies
+      ? 'Delete all of this from Station'
+      : 'Delete all of this for good',
     gone: [
       ...line(removes.knowledgeDocuments, 'knowledge document'),
       ...line(removes.memoryNotes, 'memory note'),
@@ -236,6 +251,17 @@ export function describeProjectDeletion(
                   : 'Repository, branches and pull requests',
             },
           ]),
+      ...(olderCopies
+        ? [
+            {
+              label: 'Copies of older data from a failed update',
+              note:
+                olderCopies === 'in-updates'
+                  ? 'They can still contain this Project. Updates shows where they are'
+                  : 'They can still contain this Project',
+            },
+          ]
+        : []),
     ],
     stops: [
       ...line(stops.runningSessions, 'running chat'),

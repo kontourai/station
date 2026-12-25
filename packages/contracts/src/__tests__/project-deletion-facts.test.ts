@@ -190,6 +190,34 @@ test('names a repository only when there is one', () => {
   expect(stays()).toEqual(line);
 });
 
+test('says that an older copy can still contain it, and then promises nothing for good', () => {
+  const facts = (olderCopies?: 'in-updates' | 'somewhere' | false) =>
+    describeProjectDeletion({
+      ...empty,
+      keeps: { ...empty.keeps, checkout: false, olderCopies },
+    });
+  const label = 'Copies of older data from a failed update';
+  expect(facts('in-updates')).toMatchObject({
+    goneTitle: 'Gone from Station',
+    tick: 'Delete all of this from Station',
+    stays: [
+      {
+        label,
+        note: 'They can still contain this Project. Updates shows where they are',
+      },
+    ],
+  });
+  // Somebody else learns no place.
+  expect(facts('somewhere').stays).toEqual([
+    { label, note: 'They can still contain this Project' },
+  ]);
+  for (const none of [undefined, false] as const)
+    expect(facts(none)).toMatchObject({
+      goneTitle: 'Gone for good',
+      stays: [],
+    });
+});
+
 test('is refused while a folder of something else would go too', () => {
   expect(projectDeletionRefusal({ guests: [] })).toBeUndefined();
   expect(projectDeletionRefusal({ guests: null })).toContain('can’t tell');

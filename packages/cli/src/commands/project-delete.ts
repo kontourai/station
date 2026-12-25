@@ -54,7 +54,7 @@ export async function approveProjectDelete(
     refusal = projectDeletionRefusal(preview);
     const facts = describeProjectDeletion(preview);
     for (const line of [
-      ...section('Gone for good', facts.gone),
+      ...section(facts.goneTitle, facts.gone),
       ...section('Stays', facts.stays),
       ...section('Stops', facts.stops),
     ])

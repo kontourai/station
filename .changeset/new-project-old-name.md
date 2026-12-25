@@ -15,3 +15,6 @@ on the command line.
 A document uploaded to a Project that was deleted meanwhile is refused with
 `404` and nothing of it is kept. The page of a deleted Project says so and leads
 home.
+
+The question before Delete names a repository only when there is one, and says
+when copies kept after a failed update can still contain the Project.

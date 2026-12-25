@@ -123,7 +123,7 @@ function ProjectDeletionSummary({
     );
   return facts ? (
     <div className="project-deletion">
-      <DeletionList title="Gone for good" lines={facts.gone} />
+      <DeletionList title={facts.goneTitle} lines={facts.gone} />
       <div className="project-deletion__side">
         <DeletionList title="Stays" lines={facts.stays} />
         <DeletionList title="Stops" lines={facts.stops} />
@@ -168,11 +168,9 @@ export function ProjectDeleteConfirm({
   const [accepted, setAccepted] = useState<string | null>(null);
   const counting = !preview.data && !preview.isError;
   const refusal = projectDeletionRefusal(preview.data ?? {});
+  const facts = preview.data && describeProjectDeletion(preview.data);
   const needsTick =
-    !counting &&
-    !refusal &&
-    (!preview.data ||
-      projectDeletionHasContent(describeProjectDeletion(preview.data)));
+    !counting && !refusal && (!facts || projectDeletionHasContent(facts));
   async function deleteProject() {
     setDeleteError(null);
     try {
@@ -202,7 +200,7 @@ export function ProjectDeleteConfirm({
                 disabled={deleteMutation.isPending}
                 onChange={(checked) => setAccepted(checked ? shown : null)}
               >
-                Delete all of this for good
+                {facts?.tick ?? 'Delete all of this for good'}
               </Checkbox>
             </div>
           )}

@@ -34,26 +34,42 @@ async function measure(path: string): Promise<number> {
 /** A copy never changes, so each is measured once. */
 const measured = new Map<string, number>();
 
+async function* keptCopies(homeDir: string): AsyncGenerator<string> {
+  const root = keptHomeDataRoot(homeDir);
+  // Not its records; see `listKeptHomeData`.
+  for (const id of await names(root))
+    for (const name of await names(join(root, id)))
+      if (!name.startsWith('record.')) yield join(root, id, name);
+}
+
 /** For the owner only: it names a folder on their computer. */
 export async function keptHomeDataSummary(
   request: Request,
   homeDir: string,
 ): Promise<KeptHomeDataSummary | undefined> {
   if (!isOperatorInPersonNotAgent(request)) return undefined;
-  const root = keptHomeDataRoot(homeDir);
   let bytes = 0;
-  for (const id of await names(root))
-    for (const name of await names(join(root, id))) {
-      // Its records; see `listKeptHomeData`.
-      if (name.startsWith('record.')) continue;
-      const path = join(root, id, name);
-      try {
-        const size = measured.get(path) ?? (await measure(path));
-        measured.set(path, size);
-        bytes += size;
-      } catch {
-        // Deleted meanwhile.
-      }
+  for await (const path of keptCopies(homeDir))
+    try {
+      const size = measured.get(path) ?? (await measure(path));
+      measured.set(path, size);
+      bytes += size;
+    } catch {
+      // Deleted meanwhile.
     }
-  return bytes > 0 ? { path: root, bytes } : undefined;
+  return bytes > 0 ? { path: keptHomeDataRoot(homeDir), bytes } : undefined;
+}
+
+/**
+ * Whether such copies are there, for whoever is about to delete something that
+ * they can still contain. Measures nothing, and names no place: `in-updates`
+ * when Updates shows this person where they are.
+ */
+export async function keptHomeDataFor(
+  request: Request,
+  homeDir: string,
+): Promise<'in-updates' | 'somewhere' | false> {
+  for await (const _ of keptCopies(homeDir))
+    return isOperatorInPersonNotAgent(request) ? 'in-updates' : 'somewhere';
+  return false;
 }

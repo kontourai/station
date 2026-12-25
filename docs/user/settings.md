@@ -389,6 +389,12 @@ always offered:
     - A chat that began when an agent was asked in a channel keeps what was
       said there. Every chat also keeps what it started with: the Project's
       instructions and the titles of its memory notes at that time.
+    - Copies that Station keeps after a failed update hold all of its older
+      data, so they can still contain the Project. The question says so while
+      there are some. Station never deletes them by itself: **Updates** shows
+      where they are, and [the command line](../reference/cli.md) can delete
+      them. A copy that had to stay with the install, in
+      `runtime/kept-update-backups/`, is not mentioned in the question.
     - An agent still says which Project it came from. If it was suspended, it
       stays suspended, so that it doesn't start working again by itself.
     - A copy of the channels on another Station stays there.

@@ -44,6 +44,8 @@ export interface ProjectDeletionSources {
   tasks?: Count;
   sessions?: Count;
   checkout?: () => Promise<'repository' | 'folder' | false>;
+  /** Copies of all data that failed updates left. */
+  olderCopies?: () => Promise<'in-updates' | 'somewhere' | false>;
   /** Folders of something else inside this Project's own. */
   guests?: () => Promise<string[]>;
   /** Absent when this Station has no channels. */
@@ -180,6 +182,9 @@ export async function readProjectDeletion(
       agents: await count('agents', sources.agents),
       ...(sources.checkout
         ? { checkout: await known('checkout', sources.checkout) }
+        : {}),
+      ...(sources.olderCopies
+        ? { olderCopies: await known('older copies', sources.olderCopies) }
         : {}),
       knowledgeLibraries: libraries?.kept ?? null,
     },

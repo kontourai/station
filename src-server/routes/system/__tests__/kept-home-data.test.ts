@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { keptHomeDataSummary } from '../kept-home-data.js';
+import { keptHomeDataFor, keptHomeDataSummary } from '../kept-home-data.js';
 
 const makeTempDir = trackTempDirs();
 const owner = new Request('http://station.test/');
@@ -32,8 +32,12 @@ test('counts the copies failed updates left, and nothing once they are gone', as
   // It names a folder on the owner's computer.
   const other = new Request('http://station.test/');
   expect(await keptHomeDataSummary(other, home)).toBeUndefined();
+  // Before a deletion anybody learns that they are there, and no more.
+  expect(await keptHomeDataFor(other, home)).toBe('somewhere');
+  expect(await keptHomeDataFor(owner, home)).toBe('in-updates');
   rmSync(join(root, 'a'), { recursive: true });
   expect((await keptHomeDataSummary(owner, home))?.bytes).toBe(100);
   rmSync(root, { recursive: true });
+  expect(await keptHomeDataFor(owner, home)).toBe(false);
   expect(await keptHomeDataSummary(owner, home)).toBeUndefined();
 });

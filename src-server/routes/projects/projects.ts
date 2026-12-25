@@ -204,6 +204,7 @@ import {
   projectUpdateSchema,
   validate,
 } from '../schemas/schemas.js';
+import { keptHomeDataFor } from '../system/kept-home-data.js';
 import {
   layoutRepositoryId,
   withDerivedWorkingDirectory,
@@ -1859,6 +1860,7 @@ export function createProjectRoutes(
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
         checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
+        olderCopies: () => keptHomeDataFor(c.req.raw, projectHomeDir),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
