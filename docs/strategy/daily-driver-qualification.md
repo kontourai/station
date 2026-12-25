@@ -3,7 +3,8 @@
 [Daily-driver baseline](../../.github/workflows/daily-driver.yml) runs weekly
 on Tuesdays at 05:17 UTC. Run it manually in Actions to check one revision.
 The workflow retains the three qualification reports, first-run measurement
-and completed review screenshots for 30 days. It also checks the
+and completed review screenshots for 30 days. It also checks a clean first
+start, the
 [combined-preview journey](../guides/testing.md#combined-preview-journey),
 mobile navigation, skill import, monitoring, automation saves, plugin recovery,
 connection setup, browser pairing, access decisions, history, held messages,
