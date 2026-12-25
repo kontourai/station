@@ -11,7 +11,6 @@ import {
   stationJson,
   test,
 } from './helpers/peer-chat-stations';
-import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 test.setTimeout(600_000);
 
@@ -223,37 +222,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
   expect(keyedSends).toHaveLength(1);
   expect(new Set(keyedSends).size).toBe(1);
   expect(streams).toHaveLength(5);
-  await composer.fill('Keep this draft when the preview is off.');
-  await stationJson(
-    source,
-    '/api/feature-previews/paired-station-chats',
-    'PUT',
-    { enabled: false },
-  );
-  await page.reload();
-  await expect(
-    page.getByText('The approved receiver tool completed.', { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText('Keep this draft when the preview is off.', { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Open Feature previews', exact: true }),
-  ).toBeVisible();
-  await expect(composer).toHaveCount(0);
-  await captureConnectionState(page, testInfo, 'relay-preview-off');
-  expect(streams).toHaveLength(5);
-  await stationJson(
-    source,
-    '/api/feature-previews/paired-station-chats',
-    'PUT',
-    { enabled: true },
-  );
-  await page.reload();
-  await expect(
-    page.getByRole('button', { name: 'Send', exact: true }),
-  ).toBeEnabled({ timeout: FIRST_RENDER_TIMEOUT_MS });
-  await expect(composer).toBeEditable();
+  // Paired Station chats graduated, so there is no off state to visit.
   // Narrow the actual receiver grant, keeping its read authority for definite refusal.
   await stationJson(
     receiver,

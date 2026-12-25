@@ -64,8 +64,18 @@ export async function readLocalServiceOffer(): Promise<LocalServiceOffer | null>
 // Shown only in the desktop app (the commands exist only there). Each names
 // what to run: the offer requires a Station running as a background service,
 // which the `station` CLI manages.
-const OPEN_PREVIEW =
-  'Run “station open”, then turn on Private connection for the Station app in Feature previews.';
+/**
+ * The browser way needs nothing more than `station open`; the app needs
+ * Private connection, a setting in Host options. A Station in another folder
+ * is reached with `--home`, quoted as the service commands quote `--base`.
+ */
+function openPreview({ folder }: RefusalSubject): string {
+  let home = '';
+  if (folder && /^[\w./:@+-]+$/.test(folder)) home = ` --home=${folder}`;
+  else if (folder && !/["`$!%\r\n]|\\$/.test(folder))
+    home = ` --home="${folder}"`;
+  return `To use this Station in your browser, run “station open${home}” in a terminal. To use it in this app, turn on Private connection for the Station app there, in Settings → Host options.`;
+}
 /**
  * The flags that make a service command reach the Station a refusal is about.
  * With a name alone the command looks in its own default folder, so the
@@ -109,8 +119,10 @@ const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
     // On its next start a Station takes a free address if its last is in use.
     'identity-mismatch': (subject) =>
       `Another program is using ${subject.address ?? 'this Station’s address'}. To get a free one, run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
-    unreachable: `The Station on this computer isn’t accepting the app yet. ${OPEN_PREVIEW}`,
-    'preview-disabled': `The Station on this computer has app connections off. ${OPEN_PREVIEW}`,
+    unreachable: (subject) =>
+      `The Station on this computer isn’t accepting the app yet. ${openPreview(subject)}`,
+    'preview-disabled': (subject) =>
+      `The Station on this computer has app connections off. ${openPreview(subject)}`,
     'enrollment-expired': 'Connecting took too long. Try again.',
     'enrollment-limited':
       'Too many connection attempts. Wait a minute, then try again.',

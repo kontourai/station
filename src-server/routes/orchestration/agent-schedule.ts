@@ -114,7 +114,7 @@ const JOB_PROPOSAL_REFUSAL_COPY: Record<
   job_proposal_agent_out_of_scope:
     'That agent is outside this chat’s Project. Name an agent from this Project, or none.',
   job_proposal_project_unavailable:
-    'Project schedules are off on this Station. A person can turn them on in Settings → Advanced → Feature previews.',
+    'Project schedules are off on this Station. A person can turn them on in Settings → Agent runs.',
   job_proposal_project_out_of_scope:
     'This chat cannot start work in that Project. Use the id of this chat’s own Project.',
   job_proposal_unavailable: "Job proposals aren't available on this Station.",

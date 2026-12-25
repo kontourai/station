@@ -567,7 +567,7 @@ describe('an Automation proposal waits for the person (#4830)', () => {
         watches: `New ${item}s in acme/widgets, from an existing source, when every condition the agent wrote below matches.`,
         opens: `A Task in Project A (local-project-a) for each matching ${item}, at most 2 per hour.`,
         startsAs: `Created observing: it records what it would have done for each matching ${item} but never starts a Task.`,
-        ifEnabled: `Live now: matching ${item}s open Tasks once its source is enabled and GitHub automation observations, GitHub automation Tasks and GitHub new issue and pull request triggers are on in Feature previews.`,
+        ifEnabled: `Live now: matching ${item}s open Tasks once its source is enabled and GitHub automation observations and GitHub automation Tasks are on in Settings → Agent runs.`,
       };
       schedule = {
         ...schedule,

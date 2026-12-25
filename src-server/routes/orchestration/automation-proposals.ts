@@ -535,7 +535,7 @@ export function createAutomationProposalRoutes(
             success: false,
             code: 'automation_proposal_invalid',
             error:
-              'This rule runs in steps, and Automation steps are off in Feature previews. Turn them on, or decline it.',
+              'This rule runs in steps, and GitHub automation Tasks are off in Settings → Agent runs. Turn them on, or decline it.',
           },
           409,
           NO_STORE,

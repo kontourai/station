@@ -368,19 +368,7 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
         slug: RECEIVER_PROJECT,
         workingDirectory: folder,
       });
-      await stationJson(
-        source,
-        '/api/feature-previews/paired-station-chats',
-        'PUT',
-        { enabled: true },
-      );
-      if (hostCheckpoints)
-        await stationJson(
-          receiver,
-          '/api/feature-previews/paired-station-chats',
-          'PUT',
-          { enabled: true },
-        );
+      // Paired Station chats graduated: every personal Station serves them.
       const scope = pairingScopePresetString('delegation');
       const offer = await stationJson<{ offerId: string; challenge: string }>(
         receiver,

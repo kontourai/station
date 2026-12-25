@@ -2,7 +2,6 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useId, useState } from 'react';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { InlineLink } from '../InlineLink';
 import { PageGroupList } from '../PageGroup';
 import { PageRow } from '../PageRow';
 import { ErrorState, Skeleton } from '../state';
@@ -72,14 +71,7 @@ export function SpeechReadiness({
     return (
       <PageRow
         label={`Local speech is off on ${station}`}
-        control={
-          <InlineLink
-            to="/settings?view=feature-previews&highlight=feature-previews"
-            className="button button--secondary"
-          >
-            Feature previews
-          </InlineLink>
-        }
+        description="Only a personal Station transcribes speech."
       />
     );
   if (readiness.status === 'incomplete')

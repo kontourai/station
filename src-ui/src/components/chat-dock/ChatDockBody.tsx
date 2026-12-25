@@ -7,7 +7,6 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
-import { useNavigationActions } from '../../contexts/NavigationContext';
 import { readRetainedChatTranscript } from '../../lib/retained-chat-transcript';
 import { ownerAttributionFromStation } from '../../utils/ownerAttribution';
 import { Button } from '../Button';
@@ -37,7 +36,6 @@ export function ChatDockBody({
   const requestScope = useHostRequestAuthorityScope();
   const connections = useStationConnectionsOptional();
   const { activeConnection } = useConnections();
-  const { navigate } = useNavigationActions();
   const { connection, resolving, unavailable, retry } =
     useChatStationConnection(props.activeSession, provided);
   const owner = useMemo(
@@ -79,15 +77,12 @@ export function ChatDockBody({
           }
           description={
             connections?.remoteEnabled === false
-              ? 'Enable Paired Station chats in Feature previews to continue.'
+              ? 'Only a personal Station continues chats on paired Stations.'
               : 'Reconnect to this chat’s Station to continue.'
           }
           action={
-            connections?.remoteEnabled === false ? (
-              <Button onClick={() => navigate('/settings/advanced')}>
-                Open Feature previews
-              </Button>
-            ) : (
+            // Off means this Station doesn't serve them: nothing turns it on.
+            connections?.remoteEnabled === false ? undefined : (
               <Button onClick={retry}>Reconnect</Button>
             )
           }
