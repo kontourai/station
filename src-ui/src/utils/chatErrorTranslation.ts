@@ -534,17 +534,23 @@ export function translateChatError(
         .replace(/^The agent's session couldn't start: /, ''),
     );
     const signIn = cause ? engineAuthTranslation(cause) : undefined;
+    // A start that failed sent nothing. The sign-in card's body is written
+    // for a sign-in lost in the middle of the work, so this card takes that
+    // one's title, hint and flag, and keeps saying what a failed start means.
+    // Its title names the sign-in as the cause.
+    const explained = signIn ? undefined : cause;
     return {
       title:
         signIn?.title ??
         `${input.agentName?.trim() || 'The agent'} couldn’t start`,
       body: [
-        signIn?.body ?? cause,
+        explained,
         ...(held ? ['Part of it may still be running.'] : []),
-        ...(held || !cause ? ['Your message wasn’t sent.'] : []),
+        ...(held || !explained ? ['Your message wasn’t sent.'] : []),
       ]
         .filter(Boolean)
         .join(' '),
+      ...(signIn?.signIn ? { signIn: true } : {}),
       ...(held
         ? { retryable: false }
         : { hint: signIn?.hint ?? 'Once that’s fixed, send it again.' }),

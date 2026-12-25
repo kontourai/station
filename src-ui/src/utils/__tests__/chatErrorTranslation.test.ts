@@ -83,13 +83,34 @@ describe('translateChatError', () => {
     });
 
     it('says to sign in when that is the cause', () => {
+      // The sign-in card's title names the cause. Its body is not borrowed:
+      // a start that failed sent nothing, so the card says that instead.
       const translation = translateChatError({
         code: 'session_start_held',
         message: `OAuth session expired and could not be refreshed. ${HELD}`,
         agentName: 'Harbor',
       });
-      expect(translation.title).toBe('This engine needs to be signed in');
-      expect(translation.body).toMatch(/Your message wasn’t sent\.$/);
+      expect(translation.title).toBe('This engine’s sign-in has expired');
+      expect(translation.body).toBe(
+        'Part of it may still be running. Your message wasn’t sent.',
+      );
+      expect(translation.signIn).toBe(true);
+      expect(translation.retryable).toBe(false);
+    });
+
+    it('keeps the sign-in card’s hint when the start failed outright', () => {
+      expect(
+        translateChatError({
+          code: 'provider_session_start_failed',
+          message: 'OAuth session expired and could not be refreshed.',
+          agentName: 'Harbor',
+        }),
+      ).toEqual({
+        title: 'This engine’s sign-in has expired',
+        body: 'Your message wasn’t sent.',
+        hint: 'Sign in, then send it again here.',
+        signIn: true,
+      });
     });
 
     it('keeps output out of the card and offers it in Details', () => {
