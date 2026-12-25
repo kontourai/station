@@ -44,7 +44,6 @@ function isAttentionProjection(data: unknown): data is AttentionProjection {
       (item: unknown) =>
         typeof item === 'object' &&
         item !== null &&
-        typeof (item as { id?: unknown }).id === 'string' &&
         typeof (item as { kind?: unknown }).kind === 'string',
     ) &&
     (needsYouCount === undefined || Number.isFinite(needsYouCount))
