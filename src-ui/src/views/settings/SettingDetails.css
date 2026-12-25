@@ -1,0 +1,33 @@
+/* What stands behind a settings row's first line (SettingDetails.tsx). */
+.settings__help-details {
+  margin-top: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.settings__help-details summary {
+  width: fit-content;
+  /* A finger's height on a phone, wherever this stands. */
+  padding-block: calc((max(1lh, var(--touch-target-min, 0px)) - 1lh) / 2);
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+.settings__help-details summary:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+.settings__help-details p {
+  margin: var(--k-space-2) 0 0;
+}
+.settings__copy-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-2);
+}
+.settings__copy-value > code {
+  min-width: 0;
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}

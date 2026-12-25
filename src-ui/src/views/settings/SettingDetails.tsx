@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { copyToClipboard } from '../../lib/clipboard';
+import './SettingDetails.css';
 
 /** A path, command or number to hand on, with its Copy beside it. */
 export function CopyValue({ label, value }: { label: string; value: string }) {
