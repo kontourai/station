@@ -68,7 +68,7 @@ describe
       return { plain, repo };
     }
 
-    test('a plain folder is still known, a repository is not', async () => {
+    test('a plain folder is known unless git hangs, a repository never', async () => {
       const { plain, repo } = await folders();
       const nested = join(repo, 'nested');
       await mkdir(nested);
@@ -76,11 +76,11 @@ describe
         resolveWorkspaceIdentity(plain),
         resolveWorkspaceIdentity(nested),
       ]);
-      expect(folder).toEqual({
-        kind: 'directory',
-        key: `directory:${plain}`,
-        root: plain,
-      });
+      expect(folder).toEqual(
+        fault === 'slow'
+          ? { kind: 'unknown', key: 'unknown', root: plain }
+          : { kind: 'directory', key: `directory:${plain}`, root: plain },
+      );
       expect(inRepository).toEqual({
         kind: 'unknown',
         key: 'unknown',

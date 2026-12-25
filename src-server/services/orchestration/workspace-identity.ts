@@ -44,7 +44,13 @@ export async function resolveWorkspaceIdentity(
   } catch (error) {
     const message = errorMessage(error);
     // Without a `.git` above it, a folder is no repository, whatever git says.
-    if (/not a git repository/i.test(message) || !findGitEntryOnPath(root))
+    // After a timeout nobody looks: the drive itself may hang, and this look
+    // would stop all of Station.
+    const timedOut = (error as { killed?: unknown }).killed === true;
+    if (
+      /not a git repository/i.test(message) ||
+      (!timedOut && !findGitEntryOnPath(root))
+    )
       return { kind: 'directory', key: `directory:${root}`, root };
     return { kind: 'unknown', key: UNKNOWN_WORKSPACE_KEY, root };
   }
