@@ -4171,10 +4171,10 @@ export function configureRuntimeRoutes(
         signedIn.credential,
       )?.requester;
       return {
-        id: humanPrincipal('device', id, id).id,
+        id: deploymentHumanPrincipal('device', id, id).id,
         ...(asked
           ? {
-              askedForBy: humanPrincipal(
+              askedForBy: deploymentHumanPrincipal(
                 asked.provider,
                 asked.login,
                 asked.login,

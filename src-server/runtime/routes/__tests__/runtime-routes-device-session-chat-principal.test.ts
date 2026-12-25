@@ -94,6 +94,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
@@ -640,9 +641,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       taskReferences || withMembership
         ? new TaskGraphService(roomHomeDir, {
             projectService: { getProject: () => project },
+            recordedChanges: {
+              store: store.recordedChangesStore(),
+              stationId: () => 'environment-local',
+            },
           })
         : undefined;
-    const referenceTask = await taskGraph?.createTask({
+    const referenceTask = await taskGraph?.by(TEST_AUTHOR).createTask({
       projectId: project.id,
       title: 'Kept answer',
     });
@@ -690,7 +695,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       projectSharedTasks: membership?.sharedTasks,
       ...(membershipStorage || orchestrationExtras.knowledge
         ? { storageAdapter: knowledgePersistence }
-        : {}),
+        : taskReferences && !withMembership
+          ? // A Task's own reads look its Project up here.
+            { storageAdapter: deepStub({ getProject: () => project }) }
+          : {}),
       featurePreviews,
       deploymentAuthentication: localAccounts ?? deploymentAuthentication,
       localAccounts,
@@ -1024,6 +1032,67 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         expected,
       );
     }
+  });
+
+  test('a change to a Task is recorded for the sign-in that made it, and read back by the one who may', async () => {
+    const { app, roomRuntime, paired, referenceTask, store } = await setup(
+      'device',
+      true,
+    );
+    searchCleanup.unshift(async () => {
+      await roomRuntime.close();
+    });
+    const rename = (credential: string, title: string, extra = {}) =>
+      app.request(
+        `/api/tasks/${referenceTask!.id}/title`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${credential}`,
+            ...extra,
+          },
+          body: JSON.stringify({
+            title,
+            expectedCreatedAt: referenceTask!.createdAt,
+          }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+    for (const [credential, title] of [
+      [paired.credential, 'From the phone'],
+      [OPERATOR_SECRET, 'From the desk'],
+    ] as const) {
+      const response = await rename(credential, title);
+      expect(response.status, await response.text()).toBe(200);
+    }
+    const record = store.recordedChangesStore();
+    const phone = record.person(`human:device:${paired.device.id}`);
+    const owner = record.person(LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(phone).toBeDefined();
+    expect(owner).toBeDefined();
+    expect(
+      record
+        .chain({ task: referenceTask! })
+        .filter(({ what }) => what.length === 1 && what[0] === 'title')
+        .map(({ person }) => person),
+    ).toEqual([phone, owner]);
+
+    const history = await app.request(
+      `/api/tasks/${referenceTask!.id}/history?taskCreatedAt=${encodeURIComponent(referenceTask!.createdAt)}`,
+      { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
+      REMOTE_TAILNET_ENV,
+    );
+    const text = await history.text();
+    expect(history.status, text).toBe(200);
+    expect(JSON.parse(text).data.entries[0]).toMatchObject({
+      by: { kind: 'person', you: true },
+      texts: [
+        { field: 'title', before: 'From the phone', after: 'From the desk' },
+      ],
+    });
+    // Whose phone it is is known here, and never told.
+    expect(text).not.toMatch(/owner@github|human:/);
   });
 
   test.each(['device', 'whois', 'home', 'operator'] as const)(
