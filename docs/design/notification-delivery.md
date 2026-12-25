@@ -30,7 +30,11 @@ in five minutes.
 outcomes, stable operation IDs, explicit deduplication keys, and async action
 feedback. Updating an ID changes the existing card. Actionable messages group
 only when a caller supplies a deduplication key; the current callbacks replace
-the earlier ones. Reading time pauses while a card is hovered, focused, expanded,
+the earlier ones. A chat that was just started has one notice: when its turn
+ends, that notice takes the place of **Started**, and **Started** does not appear
+once the turn has ended. The [turn notice](../../src-ui/src/hooks/orchestration/turnAttentionNotifications.ts)
+names the chat by the same [title rule](../../src-ui/src/utils/derive-session-title.ts)
+as the chat list. Reading time pauses while a card is hovered, focused, expanded,
 queued, or the app is hidden. Visibility uses viewport intersection and document
 visibility; it does not detect an overlapping dialog or another occluding surface.
 Actions that transfer from Station details close that dialog before reporting their
@@ -91,7 +95,10 @@ before the event stream connects refreshes once after the first connection
 catches up. This brings in updates saved during startup without replaying
 their alerts or sounds.
 
-The bell shows up to three **Needs you** rows and five **Updates**.
+The bell shows up to three **Needs you** rows and five **Updates**. When
+Station's answer about what needs the person cannot be read, the
+[bell](../../src-ui/src/components/header/HeaderBell.tsx) shows no number; a fault
+while it draws removes the bell, not the page around it.
 **Open inbox** opens the full list, where the person can filter by Project or
 search. The bell and the Inbox use the same viewer-scoped count and context
 line. Each row can include the Agent, Project and chat that Station recorded.
