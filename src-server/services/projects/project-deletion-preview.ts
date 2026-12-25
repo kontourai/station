@@ -5,7 +5,7 @@ import type {
   ProjectDeletionChannels,
   ProjectDeletionCount,
   ProjectDeletionPreview,
-} from '@kontourai/station-contracts/project-lifecycle';
+} from '@kontourai/station-contracts/project-deletion';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { countWalkthroughs } from '../walkthroughs/walkthrough-service.js';

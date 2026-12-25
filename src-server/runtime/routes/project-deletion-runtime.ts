@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
+import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-deletion';
 import { removeProjectToolServerCredentials } from '@kontourai/station-shared/tool-server-credential-store';
 import { emptyProjectTrash } from '../../domain/project-trash.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';

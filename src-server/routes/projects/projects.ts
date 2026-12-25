@@ -39,12 +39,12 @@ import {
   PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
   type ProjectCheckoutFreshness,
 } from '@kontourai/station-contracts/project-checkout-freshness';
-import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
 import {
-  PROJECT_LIFECYCLE_ACTIONS,
   type ProjectDeletionChannels,
   projectDeletionRefusal,
-} from '@kontourai/station-contracts/project-lifecycle';
+} from '@kontourai/station-contracts/project-deletion';
+import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
+import { PROJECT_LIFECYCLE_ACTIONS } from '@kontourai/station-contracts/project-lifecycle';
 import type {
   ProjectMemberAction,
   ProjectMembershipScope,
