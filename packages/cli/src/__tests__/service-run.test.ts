@@ -19,6 +19,8 @@ import {
 } from '@kontourai/station-shared/instance-registry';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { supervisorRunDir } from '@kontourai/station-supervisor/protocol';
+import { recordFailedStart } from '@kontourai/station-supervisor/start-record';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
@@ -61,6 +63,8 @@ const SERVICE_BASE = join(SERVICE_TEMP_ROOT, 'station-service');
 afterAll(() => {
   rmSync(SERVICE_TEMP_ROOT, { force: true, recursive: true });
 });
+
+const makeTempDir = trackTempDirs();
 
 const lifecycle = {
   baseDir: SERVICE_BASE,
@@ -219,6 +223,47 @@ describe('service supervisor', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  test.each([
+    { failures: 0, pause: 5_000 },
+    { failures: 2, pause: 5_000 },
+    { failures: 3, pause: 15_000 },
+    { failures: 6, pause: 120_000 },
+    { failures: 40, pause: 900_000 },
+  ])(
+    'after $failures failed starts in a row the next try waits $pause ms',
+    async ({ failures, pause }) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const baseDir = makeTempDir('service-run-pause-');
+      const runDir = supervisorRunDir(baseDir);
+      mkdirSync(runDir, { recursive: true });
+      // Written by the supervisors of earlier runs of the service.
+      for (let n = 0; n < failures; n += 1)
+        recordFailedStart(runDir, 'service-test', { reason: 'exited' }, 1_000);
+      const exit = vi.fn();
+      const setTimer = vi.fn((callback: () => void, _ms: number) => {
+        callback();
+        return 1 as never;
+      });
+      await superviseService(
+        { ...lifecycle, baseDir },
+        {
+          exit,
+          now: () => 1_000,
+          onSignal: vi.fn(),
+          publishServiceLiveness: vi.fn(),
+          claimServiceHost: () => ({ won: true, published: false }),
+          serviceHostIsOwned: () => true,
+          setTimer,
+          start: vi.fn().mockRejectedValue(new Error('did not start')),
+          stop: vi.fn(),
+        },
+      );
+      expect(setTimer.mock.calls[0]?.[1]).toBe(pause);
+      // It gives this run up, never the service: the manager starts it again.
+      expect(exit).toHaveBeenCalledWith(1);
+    },
+  );
 
   test('waits for an in-flight start to publish before SIGTERM cleanup exits', async () => {
     let finishStart: (() => void) | undefined;
@@ -1348,7 +1393,6 @@ describe('service supervisor', () => {
  * ever wrote a live service record.
  */
 describe('supervised service liveness (station#3064)', () => {
-  const makeTempDir = trackTempDirs();
   const serviceLifecycle = (baseDir: string) => ({
     baseDir,
     homeSource: '--base' as const,
@@ -1970,7 +2014,6 @@ describe('supervised service liveness (station#3064)', () => {
 });
 
 describe('supervisor generation cleanup through real lifecycle stop (#2961)', () => {
-  const makeTempDir = trackTempDirs();
   test.each(['loss tick', 'readiness refusal', 'SIGTERM'] as const)(
     '%s reaps only its spawned child and preserves the replacement records',
     async (trigger) => {

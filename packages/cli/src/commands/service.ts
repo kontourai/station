@@ -20,6 +20,10 @@ import {
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import {
+  lastFailedStart,
+  type StartRecord,
+} from '@kontourai/station-supervisor/start-record';
 import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   CWD,
@@ -1136,6 +1140,7 @@ function renderStatus(
   json: boolean,
   update: ServiceUpdateProgress | null = null,
   staleManifest: StaleServiceManifest | null = null,
+  failedStarts: StartRecord | null = null,
 ): void {
   const installed = state.installation !== 'absent';
   const schedulingHealthy = isSchedulingPolicyHealthy(scheduling);
@@ -1158,6 +1163,15 @@ function renderStatus(
     ...(servicePath === null ? {} : { servicePath }),
     unit: state.unit,
     ...(update === null ? {} : { update }),
+    ...(failedStarts === null
+      ? {}
+      : {
+          failedStarts: {
+            failures: failedStarts.failures,
+            lastAt: new Date(failedStarts.lastAt).toISOString(),
+            says: failedStarts.says,
+          },
+        }),
     ...(staleManifest === null
       ? {}
       : {
@@ -1219,6 +1233,7 @@ function renderStatus(
   console.log(
     `reachability   ${state.ready ? 'identity verified' : 'unhealthy'}`,
   );
+  if (failedStarts) console.log(`last starts    ${failedStarts.says}`);
   if (state.allowedOrigins.length) {
     console.log(`origins        ${state.allowedOrigins.join(', ')}`);
   }
@@ -2133,6 +2148,7 @@ export async function runServiceCommand(
       ? readServiceUpdateProgress(unitManifest.installRoot)
       : null,
     staleManifest,
+    lastFailedStart(lifecycle.baseDir) ?? null,
   );
   if (action === 'start' || action === 'stop') {
     if (observed.supervisor.error !== null) {

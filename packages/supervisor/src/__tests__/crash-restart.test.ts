@@ -1,8 +1,19 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
-import { startLoad, startSupervisor, writeCoreVariant } from './harness.ts';
+import { supervisorRunDir } from '../protocol.ts';
+import {
+  lastFailedStart,
+  readStartRecord,
+  recordFailedStart,
+} from '../start-record.ts';
+import {
+  FAKE_CORE,
+  startLoad,
+  startSupervisor,
+  writeCoreVariant,
+} from './harness.ts';
 
 const makeTempDir = trackTempDirs();
 
@@ -132,6 +143,74 @@ describe('supervisor crash restart (real processes)', () => {
     );
     expect(output).toContain('restarting in 20ms (failure 1)');
     expect(output).toContain('giving up after 3 failures');
+  }, 60_000);
+
+  // Real processes, in the shape of a start with many Tasks: the server
+  // listens and answers long before it is ready.
+  it('lets a slow start through while it counts, far past the limit for one step', async () => {
+    const home = makeTempDir('sup-counts-');
+    const entry = writeCoreVariant(makeTempDir('sup-entry-'), 'counting', {
+      FAKE_CORE_BOOT_COUNT: '40',
+    });
+    const runDir = supervisorRunDir(home);
+    mkdirSync(runDir, { recursive: true, mode: 0o700 });
+    recordFailedStart(runDir, 'test', { reason: 'exited' }, Date.now());
+    const supervisor = await startSupervisor({
+      home,
+      entry,
+      args: ['--readiness-timeout-ms', '1500'],
+    });
+    const status = await supervisor.status();
+    expect(status.active?.generation, supervisor.output()).toBe(1);
+    expect(status.restarts.consecutiveFailures).toBe(0);
+    // It took more than twice the limit, and what failed before is forgotten.
+    expect(readStartRecord(runDir, 'test')).toBeUndefined();
+  }, 60_000);
+
+  it('ends a start that stands still, names its step, and still knows it after a restart', async () => {
+    const home = makeTempDir('sup-stands-');
+    const dir = makeTempDir('sup-entry-');
+    const stands = writeCoreVariant(dir, 'standing', {
+      FAKE_CORE_BOOT_COUNT: '40',
+      FAKE_CORE_BOOT_STANDS_AT: '3',
+    });
+    const runDir = supervisorRunDir(home);
+    const start = (entry: string, waitForServing: boolean) =>
+      startSupervisor({
+        home,
+        entry,
+        args: [
+          '--readiness-timeout-ms',
+          '1000',
+          '--restart-backoff-ms',
+          '20',
+          '--restart-max-failures',
+          '2',
+        ],
+        waitForServing,
+      });
+    const says = (failures: number) =>
+      `Station has not started ${failures} times in a row: the last start stood still at “tasks” (3 of 40).`;
+
+    const first = await start(stands, false);
+    expect(await first.exited, first.output()).toMatchObject({ code: 1 });
+    expect(first.output()).toContain('stood still at tasks, 3 of 40');
+    expect(readStartRecord(runDir, 'test')).toMatchObject({
+      failures: 2,
+      reason: 'stood-still',
+      step: 'tasks',
+      says: says(2),
+    });
+
+    // A container or a service starts it again: a new supervisor goes on
+    // counting where the last one ended.
+    const second = await start(stands, false);
+    expect(await second.exited, second.output()).toMatchObject({ code: 1 });
+    expect(lastFailedStart(home)).toMatchObject({ failures: 4, says: says(4) });
+
+    const good = await start(FAKE_CORE, true);
+    expect((await good.status()).state).toBe('serving');
+    expect(lastFailedStart(home)).toBeUndefined();
   }, 60_000);
 
   it('gives up and exits nonzero after repeated failures', async () => {

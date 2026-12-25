@@ -66,6 +66,33 @@ describe('a page opened before its Station answers for the first time', () => {
     ).toBeTruthy();
   });
 
+  test('after a few failed starts it says why, and still opens by itself', async () => {
+    const says =
+      'Station has not started 3 times in a row: the last start stood still at “tasks” (40 of 125).';
+    let answer = () =>
+      Response.json(
+        {
+          ready: false,
+          status: 'unavailable',
+          starting: true,
+          failedStarts: says,
+        },
+        { status: 503 },
+      );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answer()),
+    );
+    renderGate(<p>The app</p>);
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(screen.getByText(/station doctor/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    answer = () => Response.json({ sha: 'a'.repeat(40) });
+    expect(
+      await screen.findByText('The app', {}, { timeout: 5_000 }),
+    ).toBeTruthy();
+  });
+
   test('one that answered before is reconnecting', async () => {
     vi.stubGlobal(
       'fetch',

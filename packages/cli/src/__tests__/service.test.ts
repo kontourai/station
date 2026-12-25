@@ -19,6 +19,11 @@ import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '@kontourai/station-shared/station-home-schema';
+import { supervisorRunDir } from '@kontourai/station-supervisor/protocol';
+import {
+  clearStartRecord,
+  recordFailedStart,
+} from '@kontourai/station-supervisor/start-record';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import type { CollectedInstanceStatus } from '../commands/lifecycle.js';
@@ -695,6 +700,50 @@ describe('station service dispatch', () => {
       expect(log.mock.calls.map((call) => call[0])).toContain(
         'origins        https://kontour.example.ts.net',
       );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test('service status says why the last starts failed, until one succeeds', async () => {
+    const { runServiceCommand } = await import('../commands/service.js');
+    const baseDir = makeTempDir('station-service-test-');
+    ensureStationHomeSchemaSync(baseDir);
+    const deps = {
+      fs: serviceFs,
+      now: () => new Date('2026-08-02T12:00:00.000Z'),
+      platform: 'darwin' as const,
+      run: vi.fn(() => ({ status: 0, stdout: '/usr/bin:/bin\n' })),
+    };
+    await runServiceCommand(['install'], lifecycle(baseDir), deps);
+    const runDir = supervisorRunDir(baseDir);
+    mkdirSync(runDir, { recursive: true });
+    const record = recordFailedStart(
+      runDir,
+      'service-test',
+      { reason: 'stood-still', step: 'tasks', done: 40, total: 125 },
+      Date.parse('2026-08-02T11:59:00.000Z'),
+    );
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const status = async (...flags: string[]) => {
+      log.mockClear();
+      await runServiceCommand(['status', ...flags], lifecycle(baseDir), deps);
+      return log.mock.calls.map((call) => String(call[0]));
+    };
+    try {
+      expect(await status()).toContain(`last starts    ${record.says}`);
+      expect(JSON.parse((await status('--json')).join('\n'))).toMatchObject({
+        failedStarts: {
+          failures: 1,
+          lastAt: '2026-08-02T11:59:00.000Z',
+          says: record.says,
+        },
+      });
+      clearStartRecord(runDir, 'service-test');
+      expect((await status()).join('\n')).not.toContain('last starts');
+      expect(
+        JSON.parse((await status('--json')).join('\n')),
+      ).not.toHaveProperty('failedStarts');
     } finally {
       log.mockRestore();
     }

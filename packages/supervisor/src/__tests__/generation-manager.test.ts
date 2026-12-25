@@ -414,6 +414,24 @@ describe('GenerationManager', () => {
       ]);
     });
 
+    it('a service never gives up, and pauses as long as it is told', async () => {
+      let pause = 0;
+      const { generations, giveUps, launchTimes } = slow({
+        keepTrying: true,
+        pauseAfterFailedStart: () => {
+          pause += 60_000;
+          return pause;
+        },
+      });
+      await vi.advanceTimersByTimeAsync(3 * 60 * 60_000);
+      expect(giveUps).toEqual([]);
+      expect(generations.length).toBeGreaterThan(6);
+      const gaps = launchTimes.slice(1).map((at, i) => at - launchTimes[i]!);
+      // Each pause is longer than the one before, on top of the start itself.
+      expect(gaps).toEqual([...gaps].sort((x, y) => x - y));
+      expect(gaps.at(-1)! - gaps[0]!).toBeGreaterThan(4 * 60_000);
+    });
+
     it('no step may ask for more than half an hour', async () => {
       const { say, failed } = slow();
       await vi.advanceTimersByTimeAsync(10);

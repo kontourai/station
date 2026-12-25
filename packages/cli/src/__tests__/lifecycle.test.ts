@@ -3911,6 +3911,131 @@ describe('lifecycle instance state', () => {
     expect(settled).toBe('resolved');
   });
 
+  describe('a supervised start: the supervisor judges, the command passes it on', () => {
+    const url = 'http://localhost:3246/api/system/identity';
+    const says = 'the last start stood still at “tasks” (40 of 125).';
+    const record = (failures: number, lastAt: number) => ({
+      version: 1 as const,
+      failures,
+      firstAt: 1,
+      lastAt,
+      reason: 'stood-still' as const,
+      says: `Failed ${failures}: ${says}`,
+    });
+    const waitFor = async (keepTrying: boolean) => {
+      vi.useFakeTimers();
+      let answering = false;
+      let alive = true;
+      let failed: ReturnType<typeof record> | undefined = record(7, 1);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+          answering
+            ? Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({ instanceId: 'i', sha: 's', bootId: 'b' }),
+              } as unknown as Response)
+            : Promise.reject(new TypeError('fetch failed')),
+        ),
+      );
+      const { lifecycle } = await loadLifecycleModule();
+      const log = vi.fn();
+      let settled: 'ok' | Error | null = null;
+      void lifecycle
+        .waitForIdentity(
+          url,
+          { instanceId: 'i', sha: 's', bootId: 'b' },
+          1_000,
+          undefined,
+          {
+            childAlive: () => alive,
+            extensionMs: 500,
+            maxExtensions: 2,
+            log,
+            keepTrying,
+            failedStarts: () => failed,
+          },
+        )
+        .then(
+          () => {
+            settled = 'ok';
+          },
+          (error: Error) => {
+            settled = error;
+          },
+        );
+      return {
+        log,
+        settled: () => settled,
+        answer: () => {
+          answering = true;
+        },
+        die: () => {
+          alive = false;
+        },
+        fail: (failures: number) => {
+          failed = record(failures, failures * 10);
+        },
+        pass: (ms: number) => vi.advanceTimersByTimeAsync(ms),
+      };
+    };
+
+    it('waits as long as the supervisor lets a start go on', async () => {
+      const start = await waitFor(false);
+      // Far past the deadline and its two extensions.
+      await start.pass(20 * 60_000);
+      expect(start.settled()).toBeNull();
+      start.answer();
+      await start.pass(1_000);
+      expect(start.settled()).toBe('ok');
+      // An older failure is not this start's.
+      expect(start.log).not.toHaveBeenCalledWith(
+        expect.stringContaining('Failed 7'),
+      );
+    });
+
+    it('says each failed try once, and stops at the third with the reason', async () => {
+      const start = await waitFor(false);
+      await start.pass(500);
+      start.fail(8);
+      await start.pass(1_000);
+      start.fail(9);
+      await start.pass(1_000);
+      expect(start.settled()).toBeNull();
+      expect(
+        start.log.mock.calls.flat().filter((line) => /Failed/.test(line)),
+      ).toEqual([
+        `Failed 8: ${says} Trying again.`,
+        `Failed 9: ${says} Trying again.`,
+      ]);
+      start.fail(10);
+      await start.pass(1_000);
+      expect(String(start.settled())).toContain(`Failed 10: ${says}`);
+      expect(String(start.settled())).toContain('`station doctor`');
+    });
+
+    it('a service goes on after the third', async () => {
+      const start = await waitFor(true);
+      for (const failures of [8, 9, 10, 11]) {
+        start.fail(failures);
+        await start.pass(60_000);
+      }
+      expect(start.settled()).toBeNull();
+      start.answer();
+      await start.pass(1_000);
+      expect(start.settled()).toBe('ok');
+    });
+
+    it('a supervisor that is gone ends the wait at once', async () => {
+      const start = await waitFor(true);
+      await start.pass(500);
+      start.die();
+      await start.pass(1_000);
+      expect(start.settled()).toBeInstanceOf(Error);
+    });
+  });
+
   it('never extends past an identity mismatch: the port answering with the wrong triple fails at the base deadline (#2646)', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(() =>
@@ -6803,6 +6928,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     backendPrefixes?: string[];
     backendNavigationPrefixes?: string[];
     readinessFile?: string;
+    startRecordFile?: string;
     identity?: {
       instanceId: string;
       sha: string;
@@ -6843,6 +6969,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         opts?.backendNavigationPrefixes ??
         lifecycle.UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
       readinessFile: opts?.readinessFile,
+      startRecordFile: opts?.startRecordFile,
       identity: opts?.identity,
       internalApiToken:
         opts?.internalApiToken ?? 'test-only-internal-api-token',
@@ -7446,6 +7573,39 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       const page = await navigate();
       expect(page.status).toBe(503);
       expect(await page.text()).toContain('Station is starting');
+    }, 15_000);
+
+    it('says why earlier starts failed, once there were three', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(() => {});
+      const startRecordFile = join(uiDir, 'start-t.json');
+      const write = (failures: number, says = 'It stood still at <tasks>.') =>
+        writeFileSync(
+          startRecordFile,
+          JSON.stringify({ version: 1, failures, says }),
+        );
+      serverModule = await startServer({
+        readinessFile,
+        identity,
+        startRecordFile,
+      });
+      await new Promise<void>((r) => {
+        upstream!.close(() => r());
+        (upstream as import('node:http').Server).closeAllConnections();
+      });
+      upstream = null;
+      const said = async () =>
+        ((await (await readiness()).json()) as { failedStarts?: string })
+          .failedStarts;
+      write(2);
+      expect(await said()).toBeUndefined();
+      write(3);
+      expect(await said()).toBe('It stood still at <tasks>.');
+      const page = await (await navigate()).text();
+      expect(page).toContain('Station is starting');
+      expect(page).toContain('<p>It stood still at &#60;tasks&#62;.</p>');
+      writeFileSync(startRecordFile, 'not json');
+      expect(await said()).toBeUndefined();
     }, 15_000);
 
     it('says recovering, not starting, once the host has answered', async () => {

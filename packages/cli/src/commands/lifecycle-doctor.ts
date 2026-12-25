@@ -19,6 +19,7 @@ import {
   type TerminalCapability,
   terminalPtyUnavailableReason,
 } from '@kontourai/station-shared/terminal-capability';
+import { lastFailedStart } from '@kontourai/station-supervisor/start-record';
 import {
   formatKontourDependencyState,
   inspectExactKontourDependencyPins,
@@ -532,6 +533,7 @@ export async function collectDoctorReport(
   const supervisorWedges = await runtimeDeps.inspectSupervisorWedges(
     runtimeDeps.projectHome,
   );
+  const failedStart = lastFailedStart(runtimeDeps.projectHome);
   const terminalCapability = runtimeDeps.probeTerminalPty(runtimeDeps.repoRoot);
   const shellHosts = runtimeDeps.inspectShellHosts(runtimeDeps.projectHome);
   const confinement = await runtimeDeps.inspectConfinement?.();
@@ -686,6 +688,15 @@ export async function collectDoctorReport(
           ? 'No failing managed identity probe is holding a service lifecycle lock.'
           : `Managed identity probe failing with a lifecycle lock present for: ${supervisorWedges.join('; ')}. Remedy per instance: station service start --instance=<id> (kickstart).`,
     },
+    ...(failedStart
+      ? [
+          {
+            label: 'Last starts',
+            status: 'fail' as const,
+            detail: `${failedStart.says} (${new Date(failedStart.lastAt).toISOString()}) Your data is left as it is.`,
+          },
+        ]
+      : []),
     {
       label: 'Configured chat providers',
       status: enabledLlmProviders.length > 0 ? 'pass' : 'warn',
