@@ -85,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GUARDIAN_INCIDENT_LABEL: ci:red
         run: |
-          node --input-type=module -e '
+          node --input-type=module <<'EOF'
             import { appendFileSync } from "node:fs";
             const repo = process.env.GITHUB_REPOSITORY;
             const label = process.env.GUARDIAN_INCIDENT_LABEL || "ci:red";
@@ -116,7 +116,7 @@ jobs:
               nextUrl = nextMatch ? nextMatch[1] : "";
             }
             appendFileSync(process.env.GITHUB_OUTPUT, `has_open=${hasOpen}\n`);
-          '
+          EOF
       - name: Setup pinned pnpm
         if: steps.open-incidents.outputs.has_open == 'true'
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
