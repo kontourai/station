@@ -459,6 +459,8 @@
 }
 .page-row__chevron {
   display: inline-flex;
+  /* The glyph's own margin, so the arrow ends where the row's line ends. */
+  margin-inline-end: calc(-1 * var(--k-space-1));
   color: var(--k-text-muted);
 }
 
