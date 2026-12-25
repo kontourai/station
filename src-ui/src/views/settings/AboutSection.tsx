@@ -203,7 +203,11 @@ export function AboutSection({
             />
           )}
           <p>
-            <Button variant="link" onClick={() => onOpenSection('system')}>
+            <Button
+              variant="ghost"
+              tone="link"
+              onClick={() => onOpenSection('system')}
+            >
               Build of the connected Station
             </Button>
           </p>
