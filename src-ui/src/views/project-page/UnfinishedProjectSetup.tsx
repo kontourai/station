@@ -83,7 +83,6 @@ export function UnfinishedProjectSetup({
       <ErrorState
         variant="compact"
         title="This Project’s setup isn’t finished, so its channels are closed."
-        description="Check that its folder is there, then finish it."
         action={
           <Button
             pending={finish.isPending}

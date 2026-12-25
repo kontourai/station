@@ -21,6 +21,7 @@
   overflow-wrap: anywhere;
 }
 .station-path__more {
+  position: relative;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -28,5 +29,17 @@
   color: inherit;
   font: inherit;
   text-align: inherit;
+  /* Dotted: more of it is behind a press, but it leads nowhere. */
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
   cursor: pointer;
+}
+/* As tall as a finger needs, without making the line taller. */
+.station-path__more::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: max(100%, var(--touch-target-min, 0px));
+  translate: 0 -50%;
+  content: "";
 }
