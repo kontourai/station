@@ -30,6 +30,10 @@ import {
 } from './eventHandlers';
 import { promptSuggestionKey } from './promptSuggestionKey';
 import {
+  openRelayedChatFeed,
+  type RelayedChatMessage,
+} from './relayedChatFeed';
+import {
   recordReplayConnection,
   recordReplaySnapshot,
 } from './replay/capture-tap';
@@ -921,7 +925,39 @@ function connectOrchestrationEventStream(
     }, ORCHESTRATION_STREAM_STALL_TIMEOUT_MS);
   }
   sharedOrchestrationStreamRetrying(apiBase);
-  const authenticatedStream = fetchSSE(
+  // A paired Station answers for one chat at a time. Its feed has each chat's
+  // stream behind it, drops what a chat already had, and names the chat.
+  const relay = station?.routeKind === 'relay' ? station : undefined;
+  const openStream = relay
+    ? (_url: string, options: Parameters<typeof fetchSSE>[1]) =>
+        openRelayedChatFeed(apiBase, relay, {
+          ...options,
+          onLook: (payload, about) => {
+            if (
+              activeSources.get(apiBase) !== owned ||
+              owned.connection.signal.aborted
+            )
+              return;
+            const client = currentStreamQueryClient(
+              apiBase,
+              relay.requestScope.authorityKey,
+            );
+            applyOrchestrationSnapshot(payload, {
+              apiBase,
+              station: relay,
+              about,
+              queryClient: client,
+            });
+            if (client)
+              for (const { conversationActivity } of payload.sessions)
+                if (conversationActivity)
+                  workObservation(client, relay).streamObserved(
+                    conversationActivity,
+                  );
+          },
+        })
+    : fetchSSE;
+  const authenticatedStream = openStream(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,
     {
       authentication: 'required',
@@ -972,7 +1008,7 @@ function connectOrchestrationEventStream(
           announceGeneralEventsResumed(apiBase);
         generalOpened.add(apiBase);
       },
-      onMessage: (raw) => {
+      onMessage: (raw: RelayedChatMessage) => {
         if (
           activeSources.get(apiBase) !== owned ||
           owned.connection.signal.aborted
@@ -1053,6 +1089,7 @@ function connectOrchestrationEventStream(
               {
                 apiBase,
                 station,
+                about: raw.about,
                 isReconnectFallback: hasReceivedSnapshot,
                 queryClient: currentStreamQueryClient(
                   apiBase,
@@ -1123,7 +1160,10 @@ function connectOrchestrationEventStream(
           applyOrchestrationSnapshot(payload, {
             apiBase,
             station,
-            isReconnectFallback: hasReceivedSnapshot,
+            about: raw.about,
+            // A chat's own stream opens only once the chat runs, so what it
+            // did before that is read again, as after a reconnect.
+            isReconnectFallback: relay ? true : hasReceivedSnapshot,
             queryClient: currentStreamQueryClient(
               apiBase,
               station?.requestScope.authorityKey,
@@ -1212,7 +1252,9 @@ function connectOrchestrationEventStream(
             );
           }
         } else if (raw.event === SERVER_EVENTS.ORCHESTRATION_EVENT) {
-          if (!cursor.admit(raw.id)) return;
+          // The feed of a paired Station has done this for each chat: their
+          // sequences arrive interleaved.
+          if (!relay && !cursor.admit(raw.id)) return;
           if (parseStreamSequence(raw.id) !== undefined)
             appliedCursors.set(apiBase, raw.id!);
           // archive#1410: the frame is a wrapper, not a bare event — the

@@ -1,6 +1,7 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { workObservation } from '../contexts/work-observation';
+import { viewRelayedChat } from '../hooks/orchestration/relayedChatViews';
 import { useStationConnectionsOptional } from './StationConnectionsContext';
 import type { StationConnection } from './station-connection';
 import { chatBelongsToStation, readChatStationBinding } from './station-state';
@@ -9,7 +10,7 @@ type ChatOwner = Parameters<typeof chatBelongsToStation>[0];
 
 /** Restored remote tabs retain their original principal; absence never selects host. */
 export function useChatStationConnection(
-  chat?: ChatOwner | null,
+  chat?: (ChatOwner & { id?: string }) | null,
   provided?: StationConnection,
 ) {
   const connections = useStationConnectionsOptional();
@@ -103,6 +104,17 @@ export function useChatStationConnection(
       ? connection
       : undefined;
   if (current && client) workObservation(client, current);
+  // A paired Station answers for one chat at a time: name the one shown here.
+  const relayed =
+    current?.routeKind === 'relay' ? current.targetApiBase : undefined;
+  const chatKey = chat?.id;
+  useEffect(
+    () =>
+      relayed !== undefined && chatKey
+        ? viewRelayedChat(relayed, chatKey)
+        : undefined,
+    [relayed, chatKey],
+  );
   const resolving = Boolean(
     remote &&
       !current &&
