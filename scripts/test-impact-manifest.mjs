@@ -475,9 +475,9 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/node-runtime-contract.test.ts',
       // Lists the workflows to find every full-regression.yml caller.
       'scripts/__tests__/promotion-full-regression-workflow.test.ts',
+      'scripts/__tests__/publish-oidc-exchange-status.test.ts',
       // Reads every workflow for a release that could become the latest one.
       'scripts/__tests__/publish-package-releases.test.ts',
-      'scripts/__tests__/publish-oidc-exchange-status.test.ts',
       'scripts/__tests__/release-cargo-producer.test.ts',
       'scripts/__tests__/release-ring-workflow.test.ts',
       'scripts/__tests__/release-workflow.test.ts',
