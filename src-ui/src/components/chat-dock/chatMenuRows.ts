@@ -39,7 +39,15 @@ const CHAT_MENU_GROUPS = [
   {
     id: 'chat',
     heading: 'This chat',
-    keys: ['details', 'folded-changes', 'rename', 'browse-turns', 'mark-done'],
+    // Making a Task keeps the person in this chat.
+    keys: [
+      'details',
+      'folded-changes',
+      'rename',
+      'browse-turns',
+      'turn-into-task',
+      'mark-done',
+    ],
   },
   {
     id: 'agent',
@@ -57,13 +65,7 @@ const CHAT_MENU_GROUPS = [
     id: 'continue',
     heading: 'Continue elsewhere',
     folds: true,
-    keys: [
-      'open-side-chat',
-      'fork',
-      'turn-into-task',
-      'continue-in-project',
-      'put-in-orbit',
-    ],
+    keys: ['open-side-chat', 'fork', 'continue-in-project', 'put-in-orbit'],
   },
   {
     id: 'view',

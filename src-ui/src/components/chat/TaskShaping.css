@@ -60,8 +60,12 @@
   flex: 1 1 14rem;
 }
 @media (max-width: 480px) {
+  .task-proposal__actions .task-proposal__note {
+    flex-basis: 100%;
+  }
   .task-proposal__actions > .button {
     flex: 1;
+    white-space: nowrap;
   }
 }
 .task-proposal__eyebrow,

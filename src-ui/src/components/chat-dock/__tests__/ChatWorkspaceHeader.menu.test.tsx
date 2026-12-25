@@ -238,19 +238,21 @@ beforeEach(() => {
 });
 
 describe('the phone chat menu opens on a short first screen', () => {
-  test('a chat whose first turn is running shows four chat rows, three folded groups, New chat and Close chat', () => {
+  test('a chat whose first turn is running shows what it can do now, two folded groups, New chat and Close chat', () => {
     const sheet = mount({ answered: false, working: true }, 'phone');
     expect(shown(sheet)).toEqual([
       'Details',
       'Rename',
       'Jump to a turn…',
+      'Make this a Task',
       'Agent',
-      'Continue elsewhere',
+      // Without a finished reply this is the one way on, so it stands alone.
+      'Put in Orbit…',
       'View',
       'New chat',
       'Close chat',
     ]);
-    for (const name of ['Agent', 'Continue elsewhere', 'View'])
+    for (const name of ['Agent', 'View'])
       expect(group(sheet, name).getAttribute('aria-expanded')).toBe('false');
     // The sheet is titled with the chat, so no heading repeats "This chat".
     expect(within(sheet).queryByText('This chat')).toBeNull();
@@ -261,10 +263,11 @@ describe('the phone chat menu opens on a short first screen', () => {
       { answered: true, working: false, settlement: 'open' },
       'phone',
     );
-    expect(shown(open).slice(0, 4)).toEqual([
+    expect(shown(open).slice(0, 5)).toEqual([
       'Details',
       'Rename',
       'Jump to a turn…',
+      'Make this a Task',
       'Mark done',
     ]);
     cleanup();
@@ -272,10 +275,11 @@ describe('the phone chat menu opens on a short first screen', () => {
       { answered: true, working: true, settlement: 'settled' },
       'phone',
     );
-    expect(shown(settled).slice(0, 4)).toEqual([
+    expect(shown(settled).slice(0, 5)).toEqual([
       'Details',
       'Rename',
       'Jump to a turn…',
+      'Make this a Task',
       'Reopen',
     ]);
   });
@@ -313,7 +317,6 @@ describe('each folded group holds its own rows, one group open at a time', () =>
     expect(unfold(sheet, 'Continue elsewhere')).toEqual([
       'Open a side chat',
       'New chat from here',
-      'Make this a Task',
       'Put in Orbit…',
     ]);
     // Opening one group folds the last one.
@@ -332,10 +335,9 @@ describe('each folded group holds its own rows, one group open at a time', () =>
 
   test('a chat with no finished reply leaves out the side chat and the fork, and explains Switch agent', () => {
     const sheet = mount({ answered: false, working: true }, 'phone');
-    expect(unfold(sheet, 'Continue elsewhere')).toEqual([
-      'Make this a Task',
-      'Put in Orbit…',
-    ]);
+    expect(shown(sheet)).toContain('Put in Orbit…');
+    for (const name of ['Open a side chat', 'New chat from here'])
+      expect(shown(sheet)).not.toContain(name);
     unfold(sheet, 'Agent');
     const blocked = within(sheet).getByRole('menuitem', {
       name: 'Switch agent…',
