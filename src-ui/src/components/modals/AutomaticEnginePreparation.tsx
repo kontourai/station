@@ -9,8 +9,10 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
 import {
   buildFirstRunEngineOptions,
+  type FirstRunEngineOption,
   isEngineStillStarting,
 } from '../first-run/first-run-engines';
 import { ErrorState, SkeletonList } from '../state';
@@ -62,16 +64,23 @@ export function AutomaticEnginePreparation({
       active.current = false;
     };
   }, []);
-  const prepare = useEffectEvent(async () => {
+  // More than one could do it and nobody chose: the person does.
+  const [choices, setChoices] = useState<readonly FirstRunEngineOption[]>();
+  const prepare = useEffectEvent(async (chosen?: FirstRunEngineOption) => {
     const current = () =>
       active.current && isCurrent() && requestScope?.isCurrent();
-    const candidates = buildFirstRunEngineOptions({
+    const found = buildFirstRunEngineOptions({
       engines: status.data?.externalEngines ?? [],
       agents,
     }).filter(
       (option) =>
         option.state === 'available' || option.state === 'detected_connect',
     );
+    if (!chosen && found.length > 1) {
+      setChoices(found);
+      return;
+    }
+    const candidates = chosen ? [chosen] : found;
     let lastEngine: string | undefined;
     let failureMessage: string | undefined;
     let startingNotice: string | undefined;
@@ -152,6 +161,26 @@ export function AutomaticEnginePreparation({
         }
         description={error ?? userFacingErrorMessage(status.error)}
       />
+    );
+  if (choices)
+    return (
+      <fieldset className="new-chat-modal__engine-choice">
+        <legend>Which engine should do this?</legend>
+        {choices.map((choice) => (
+          <Button
+            key={choice.engineId}
+            onClick={() => {
+              setChoices(undefined);
+              void prepare(choice).catch((failure) => {
+                if (active.current && isCurrent())
+                  setError(userFacingErrorMessage(failure));
+              });
+            }}
+          >
+            {engineDisplayLabel(choice.engineId) ?? choice.engineId}
+          </Button>
+        ))}
+      </fieldset>
     );
   return <SkeletonList count={1} label="Finding a working AI app" />;
 }

@@ -586,22 +586,31 @@ function newChatOrder(agents: readonly AgentData[]): AgentData[] {
     );
 }
 
+/** Shown when Start needs the person to choose between engines that are ready. */
+export const CHOOSE_AGENT_NOTICE =
+  'Choose who should do this. Your message is kept.';
+
+const STATION_ENGINE_KEY = 'station';
+
 /**
- * What a new chat starts on when nothing names an Agent: the first runnable
- * Agent in the fixed order, Station's own engine last. Never recorded by
- * itself; see `firstSignedInEngine` for what Station records.
+ * The Agent to start with when exactly one engine is ready: that engine's own
+ * Agent. With more, or none, Station doesn't choose for the person: it asks.
  */
-export function newChatFallbackAgent(
+export function onlyReadyAgent(
   agents: readonly AgentData[],
 ): AgentData | undefined {
-  return newChatOrder(agents)[0];
+  const order = newChatOrder(agents);
+  const engines = new Set(
+    order.map(
+      (agent) => agent.execution?.agentConnectionId ?? STATION_ENGINE_KEY,
+    ),
+  );
+  return engines.size === 1 ? order[0] : undefined;
 }
 
 /**
- * What Station records as the default for new chats when it has none: the
- * first engine in the fixed order whose sign-in Station has verified.
- * Station's own engine is never one (nothing signs it in), and an engine
- * whose sign-in Station cannot check stays only the fallback.
+ * The first of these engines whose sign-in Station has verified, in the fixed
+ * order. Station's own engine is never one (nothing signs it in).
  */
 export function firstSignedInEngine(
   agents: readonly AgentData[],
@@ -643,13 +652,17 @@ export function resolveNewChatDefaultSelection({
     ? listedAgents.find((candidate) => candidate.slug === preferredAgentSlug)
     : undefined;
   // Quick-start consumers need a runnable recommendation. The draft can show a preferred Agent needing repair.
-  // With nothing preferred, the fixed order, never list position: a list
-  // ordered by recency would move the default as engines come and go.
+  // With nothing preferred, only an engine that is the single one ready. Read
+  // from every Agent offered here, so typing a search never moves the default.
+  const folded = aliasFoldedAway(listedAgents);
+  const runnable = listedAgents.filter(
+    (candidate) => agentRunnability(candidate).runnable && !folded(candidate),
+  );
   const agent =
     preferredAgent && agentRunnability(preferredAgent).runnable
       ? preferredAgent
-      : (newChatFallbackAgent(listedAgents) ??
-        flatList.find((candidate) => agentRunnability(candidate).runnable));
+      : (onlyReadyAgent(listedAgents) ??
+        (runnable.length === 1 ? runnable[0] : undefined));
   const runtimeConnection = agentConnections.find(
     (connection) => connection.id === agent?.execution?.agentConnectionId,
   );
@@ -679,6 +692,8 @@ export function resolveNewChatDefaultSelection({
   return {
     agent,
     preferredAgent,
+    /** Several could start and nothing says which: the person chooses. */
+    needsChoice: !agent && runnable.length > 1,
     missingPreferredAgentSlug:
       preferredAgentSlug && !preferredAgent ? preferredAgentSlug : undefined,
     effectiveModel: guaranteeConcreteModel(effectiveModel),

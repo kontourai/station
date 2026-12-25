@@ -61,6 +61,7 @@ import {
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
 import {
+  CHOOSE_AGENT_NOTICE,
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
@@ -70,6 +71,7 @@ import {
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
 import { describeReadFailure, SkeletonList } from '../state';
+import { AttachedNotice } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 
@@ -465,6 +467,8 @@ export function HomeStartComposer({
       ? signInCandidate
       : undefined;
   const agent = signInTarget?.agent ?? start.agent;
+  // Several engines are ready and nobody chose one: Start asks.
+  const needsChoice = !agent && defaultSelection?.needsChoice === true;
   const promptLinkActions = usePromptLinkActions({ prompt, context });
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
@@ -711,6 +715,7 @@ export function HomeStartComposer({
     !runtimeFetching &&
     !modelsFetching &&
     (Boolean(signInTarget) ||
+      needsChoice ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
   const stationChoice = useStartStationChoice({
@@ -781,6 +786,8 @@ export function HomeStartComposer({
         // Started: the message is in its chat now, so the text that was
         // sent leaves the field (anything else there stays).
         if (outcome === 'started') {
+          if (target && start.agentSource === 'picked')
+            selection.recordAnswer?.(target);
           workspace.reset();
           clearSent(sentText);
           clearSentOptions();
@@ -1049,11 +1056,38 @@ export function HomeStartComposer({
             });
             return;
           }
+          if (needsChoice) {
+            setNotice({
+              text: CHOOSE_AGENT_NOTICE,
+              tone: 'status',
+            });
+            setAgentSearch('');
+            setMenu({ kind: 'agents', trigger: null });
+            return;
+          }
           startWith(agent);
         }}
         signInFirst={!onShapeTask && Boolean(signInTarget)}
         note={signInNote}
       >
+        <div className="start-composer__notice">
+          <AttachedNotice
+            place="over"
+            notice={
+              feedback
+                ? {
+                    tone: 'warning',
+                    text: feedback,
+                    onDismiss: () => setFeedback(null),
+                  }
+                : notice && {
+                    tone: notice.tone === 'alert' ? 'warning' : 'info',
+                    text: notice.text,
+                    onDismiss: () => setNotice(null),
+                  }
+            }
+          />
+        </div>
         {fixedProjectMissing && (
           <p role="alert">
             This Project is unavailable. Your message is kept; reconnect or
@@ -1066,7 +1100,6 @@ export function HomeStartComposer({
             an Agent to continue.
           </p>
         )}
-        {notice && <p role={notice.tone}>{notice.text}</p>}
         <p className="sr-only" aria-live="polite">
           {held.length > 0 ? heldAnnouncement : ''}
         </p>
@@ -1106,22 +1139,20 @@ export function HomeStartComposer({
             </div>
           </fieldset>
         )}
-        {(feedback || setupError) && (
+        {!feedback && setupError && (
           // A failed setup read offers its own retry beside the sentence; it
           // used to be bare text under the composer with no way forward.
           <p role="alert" className="start-composer__alert">
-            <span>{feedback ?? describeReadFailure(setupError)}</span>
-            {!feedback && (
-              <Button
-                variant="link"
-                // A retry that fails again leaves `setupError` saying so; the
-                // rethrown error's own message is the parser text this
-                // alert exists to hide.
-                onClick={() => void refreshSetup().catch(() => undefined)}
-              >
-                Retry
-              </Button>
-            )}
+            <span>{describeReadFailure(setupError)}</span>
+            <Button
+              variant="link"
+              // A retry that fails again leaves `setupError` saying so; the
+              // rethrown error's own message is the parser text this
+              // alert exists to hide.
+              onClick={() => void refreshSetup().catch(() => undefined)}
+            >
+              Retry
+            </Button>
           </p>
         )}
         {!loading && setupAgent && (
@@ -1152,7 +1183,10 @@ export function HomeStartComposer({
             context={context}
             search={agentSearch}
             onSearch={setAgentSearch}
-            onFeedbackClear={() => setFeedback(null)}
+            onFeedbackClear={() => {
+              setFeedback(null);
+              setNotice(null);
+            }}
             onSetup={(kind) => handOff({ kind })}
             onRepair={repair}
             enablePending={enabler.inFlight}

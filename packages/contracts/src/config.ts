@@ -406,10 +406,10 @@ export interface AppConfig {
 /**
  * Why the default for new chats is what it is.
  *
- * - `first-signed-in` — Station chose the first engine that could run a chat,
- *   in fixed order. Recorded once: an engine that becomes ready later does
- *   not replace it.
- * - `chosen` — a person chose it.
+ * - `first-signed-in` — it was the only engine ready to run a chat, so Station
+ *   chose it. Recorded once: an engine that becomes ready later does not
+ *   replace it. With several ready, Station asks instead.
+ * - `chosen` — a person chose it, here or because Station asked.
  */
 export type NewChatDefaultReason = 'first-signed-in' | 'chosen';
 
@@ -419,9 +419,10 @@ export type NewChatDefaultReason = 'first-signed-in' | 'chosen';
  * model the engine currently reports, so a model the engine retires is never
  * pinned here.
  *
- * Precedence, closest first: the person's own choice in this tab, the Agent
- * they last chose or chatted with in that context, the Project's default
- * Agent, the view's default Agent, then this. An Agent that cannot start
+ * Precedence, closest first: the person's own choice in this tab; in a
+ * Project, its default Agent, then the Agent that person last used there (on
+ * any device), then the view's default Agent; without a Project, the Agent
+ * last used on this device; then this. An Agent that cannot start
  * right now (signed out, deleted) is passed over for that chat and the
  * record is kept, so it applies again once the engine is back.
  */

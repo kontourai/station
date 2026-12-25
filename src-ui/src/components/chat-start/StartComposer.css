@@ -355,6 +355,17 @@
 .start-composer > :is(.start-composer__alert, .start-composer__note) {
   padding-inline: calc(var(--k-space-3) + var(--k-border-thin));
 }
+/* Holds what happened to the message, over what follows the box: it takes no
+   room of its own, so nothing moves when it comes or goes. */
+.start-composer__notice {
+  position: relative;
+  z-index: 2;
+  height: 0;
+  margin-block-start: calc(-1 * var(--k-space-3));
+}
+.start-composer__notice > .attached-notice {
+  inset-block-start: var(--k-space-1);
+}
 .start-composer__context {
   display: flex;
   flex-wrap: wrap;

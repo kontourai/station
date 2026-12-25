@@ -7398,6 +7398,22 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   padding: 20px;
 }
 
+/* One button per engine that is ready, when nobody chose one yet. */
+.new-chat-modal__engine-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.new-chat-modal__engine-choice legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
 /* Context picker */
 .new-chat-modal__context-picker {
   position: relative;

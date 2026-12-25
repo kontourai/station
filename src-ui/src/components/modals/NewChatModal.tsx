@@ -154,6 +154,7 @@ import {
   preparationFeedbackText,
 } from './AutomaticEnginePreparation';
 import {
+  CHOOSE_AGENT_NOTICE,
   GLOBAL_CONTEXT,
   modelPickerProviders,
   NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
@@ -641,6 +642,8 @@ export function NewChatModal({
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
+  // Several engines are ready and nobody chose one: Start asks.
+  const needsChoice = !draftAgent && defaultSelection?.needsChoice === true;
   const promptLinkActions = usePromptLinkActions({
     prompt,
     context: selectedContext,
@@ -1700,7 +1703,22 @@ export function NewChatModal({
       else refusePinnedStart();
       return;
     }
-    const ready = defaultSelection?.agent;
+    const ready =
+      defaultSelection?.agent ??
+      // Several are ready, and this is the one the person just set up here.
+      (preparedEngineId
+        ? flatList.find(
+            (agent) =>
+              agent.engineId === preparedEngineId &&
+              agentRunnability(agent).runnable,
+          )
+        : undefined);
+    if (!ready && defaultSelection?.needsChoice) {
+      automaticStartAttempted.current = true;
+      setShowChatOptions(true);
+      setSelectFeedback(CHOOSE_AGENT_NOTICE);
+      return;
+    }
     const prepare = ready
       ? undefined
       : flatList.find(
@@ -1734,6 +1752,9 @@ export function NewChatModal({
     selectedProject,
     projectsLoaded,
     defaultSelection?.agent,
+    defaultSelection?.needsChoice,
+    preparedEngineId,
+    setSelectFeedback,
     flatList,
     startBinding,
     startBindingInvalid,
@@ -1946,12 +1967,14 @@ export function NewChatModal({
     (!startSeveral || Boolean(prompt.trim())) &&
     !addedModelBlocked &&
     Boolean(
-      draftAgent &&
-        (agentRunnability(draftAgent).runnable ||
-          (targetStart.active &&
-            start.modelChoiceFor(draftAgent)?.executionAgentId &&
-            start.modelChoiceFor(draftAgent)?.expectedDefinitionFingerprint ===
-              draftAgent.definitionFingerprint)),
+      needsChoice ||
+        (draftAgent &&
+          (agentRunnability(draftAgent).runnable ||
+            (targetStart.active &&
+              start.modelChoiceFor(draftAgent)?.executionAgentId &&
+              start.modelChoiceFor(draftAgent)
+                ?.expectedDefinitionFingerprint ===
+                draftAgent.definitionFingerprint))),
     ) &&
     !contextPending &&
     selectedContextResolved &&
@@ -2623,7 +2646,8 @@ export function NewChatModal({
             )}
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
-            ) : !draftAgent || !agentRunnability(draftAgent).runnable ? (
+            ) : needsChoice ? null : !draftAgent ||
+              !agentRunnability(draftAgent).runnable ? (
               <React.Suspense
                 fallback={
                   <SkeletonList count={1} label="Loading setup options" />
@@ -2849,7 +2873,19 @@ export function NewChatModal({
               ) : undefined
             }
             onStart={() => {
-              if (draftAgent) handleSelect(draftAgent, { composer: true });
+              if (needsChoice) {
+                setSelectFeedback(CHOOSE_AGENT_NOTICE);
+                setChipMenu({ kind: 'agents', trigger: null });
+                return;
+              }
+              if (!draftAgent) return;
+              handleSelect(draftAgent, {
+                composer: true,
+                onOutcome: (accepted) => {
+                  if (accepted && start.agentSource === 'picked')
+                    selectionModel.recordAnswer?.(draftAgent);
+                },
+              });
             }}
             files={{
               list: startFiles,

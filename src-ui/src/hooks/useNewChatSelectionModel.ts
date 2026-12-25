@@ -339,10 +339,10 @@ export function useNewChatSelectionModel({
       selectedProjectConfig?.agents,
     ],
   );
-  // The Station's default for new chats (#5401), recorded once from the
-  // fixed order and read after every closer default below.
+  // The Station's default for new chats (#5401), recorded once when a single
+  // engine is ready and read after every closer default below.
   const storedNewChatDefaultSlug = appConfig?.newChatDefault?.agent;
-  useRecordNewChatDefault({
+  const recordChosen = useRecordNewChatDefault({
     stored: appConfig ? appConfig.newChatDefault : null,
     agents: modalAgents,
     agentConnections,
@@ -514,6 +514,21 @@ export function useNewChatSelectionModel({
     defaultSelection,
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
+    /**
+     * A chat was started on `agent`, which the person picked. When Station has
+     * no default and had asked who should do it, that answer is its default
+     * from now on, so an engine that turns up later changes nothing. A default
+     * that only can't start right now is left as it is.
+     */
+    recordAnswer: (agent: AgentData) => {
+      if (
+        !selectedProjectSlug &&
+        appConfig &&
+        !appConfig.newChatDefault &&
+        defaultSelection.needsChoice
+      )
+        recordChosen(agent);
+    },
     agentConnections,
     modelConnections,
     acpConnections,
