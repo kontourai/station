@@ -392,7 +392,7 @@
     {
       "id": "private-local-connection",
       "label": "Private connection for the Station app",
-      "help": "The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.",
+      "help": "Early version: after you remove this app under Devices, you have to connect it again from scratch.",
       "scope": "station",
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=private-local-connection",

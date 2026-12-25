@@ -736,6 +736,9 @@ Station could not stop.
 
 ## Private connection for the Station app
 
+This is an early version: after you remove the Station app under Devices
+with access, you have to connect it again from scratch.
+
 On a personal Station, **Settings → Advanced → Host options → Private
 connection for the Station app** adds an encrypted listener that accepts
 connections from this computer only, for the Station app and CLI. It is off

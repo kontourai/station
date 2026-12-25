@@ -670,12 +670,14 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'Private connection for the Station app',
-    help: 'The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.',
+    // Stays an early version in the first Stable (off by default): the first
+    // line says so; the technical part is the description, behind Details.
+    help: 'Early version: after you remove this app under Devices, you have to connect it again from scratch.',
     // Read at every listener check (every 5 s) and every request on it
     // (services/connections/pinned-host-listener.ts, composed in
     // station-runtime.ts). Replaced the `pinned-local-host` Feature Preview.
     description:
-      'Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Off by default. Uses one more local port. Once turned on, turning it off blocks new sign-ins through station open.',
+      'The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station and accepts connections from this computer only. Off by default. Uses one more local port. Once turned on, turning it off blocks new sign-ins through station open.',
     defaultValue: false,
   }),
   defineSetting({
