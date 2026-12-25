@@ -305,10 +305,10 @@
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 62,
+      "radius-literal": 48,
       "numeric-z-index": 9,
       "font-size-relative": 23,
-      "heavy-weight": 6,
+      "heavy-weight": 5,
       "shadow-literal": 5,
       "infinite-animation": 6,
       "gradient": 3
@@ -494,6 +494,19 @@
     },
     "src-ui/src/components/conversation/ConversationBody.tsx": {
       "font-size-relative": 2
+    },
+    "src-ui/src/components/chat-dock/ActiveWorkContextFrame.css": {
+      "radius-literal": 2,
+      "heavy-weight": 1
+    },
+    "src-ui/src/components/chat-dock/CommandLauncher.css": {
+      "radius-literal": 2
+    },
+    "src-ui/src/components/chat-dock/DelegationLauncher.css": {
+      "radius-literal": 7
+    },
+    "src-ui/src/components/modals/UserDetailModal.css": {
+      "radius-literal": 3
     }
   }
 }

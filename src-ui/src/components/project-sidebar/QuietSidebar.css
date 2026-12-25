@@ -1,17 +1,3 @@
-/* The quiet sidebar's footer: labelled Customize and Settings rows pinned to
-   the bottom, the account control beside Settings. */
-.sidebar__footer--quiet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-}
-
-.sidebar__quiet-settings {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
 .sidebar__footer--quiet .sidebar__project-btn {
   position: relative;
 }

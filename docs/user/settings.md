@@ -993,8 +993,10 @@ in the checkout. When you hide an allowance warning, the last reading stays
 labeled if Station has one. A hidden Chats refresh warning returns when a
 different list fails or the failed list's last answer changes; refreshing the
 other lists leaves it hidden. A hidden remote work or model list warning
-returns when its failure, environments or models change. Remote work you aren't
-allowed to read keeps its access steps and can't be hidden.
+returns when its failure, environments or models change. If this
+sign-in can't show work on your other Stations, that notice can't be hidden.
+It appears only when another computer is set up. On the Station's own
+computer, open Station with `station open` or the desktop app to see that work.
 
 Station saves the choice on this device for the signed-in person and Station.
 Each device grant has its own hidden choices. Changing its granted scopes

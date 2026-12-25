@@ -1,0 +1,21 @@
+{
+  "revision": "4382a93d736cd8104ba3df5d72711eb82642089f",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Home's model now passes on why remote work was refused; Recent work words it. This page does not quote that sentence, and when it shows is unchanged.","inputs":["docs/user/concepts.md","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home's model now passes on why remote work was refused; Recent work words it. This page does not quote that sentence, and when it shows is unchanged. The start box only changed where it imports the notice from.","inputs":["docs/user/getting-started.md","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The Gallery's check that Home's remote read was not refused now looks for the notice's title instead of an old sentence. What this page says about the Gallery is unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Gallery's check that Home's remote read was not refused now looks for the notice's title instead of an old sentence. What this page says about the Gallery is unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The Gallery's check that Home's remote read was not refused now looks for the notice's title instead of an old sentence. What this page says about the Gallery is unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Gallery's check that Home's remote read was not refused now looks for the notice's title instead of an old sentence. What this page says about the Gallery is unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The project suite's stand-in Station also answers its identity check now. What the matrix says the suite covers is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The paired-device suite's Home step now holds that the one remote read reaches the server; the refusal is worded only when another computer is set up. The access rules on this page are unchanged.","inputs":["docs/guides/machine-relationships.md","tests/paired-device-presentation.spec.ts"]}
+  ]
+}

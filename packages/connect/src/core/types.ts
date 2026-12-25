@@ -280,7 +280,7 @@ export type ConnectionFailureReason =
    * (`transport_capacity`), or the probe's public handshake ANSWERED and the
    * authenticated identity read that follows it then timed out. Neither is a
    * network claim — the second proves the address answered seconds earlier —
-   * so it must not read as "Can't connect". Transient; never a decision.
+   * so it must not read as "Offline". Transient; never a decision.
    */
   | 'busy'
   /**

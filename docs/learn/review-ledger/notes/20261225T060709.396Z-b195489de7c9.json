@@ -1,0 +1,9 @@
+{
+  "revision": "cdb7212c3cffec9ac34c8e4163551df773095bd4",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"One build script was added to the list of files that start the iOS check after a merge. How ranges are read and classified is unchanged.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"One build script was added to the list of files that start the iOS check after a merge. How ranges are read and classified is unchanged.","inputs":["scripts/classify-ci-change.mjs"]}
+  ]
+}
