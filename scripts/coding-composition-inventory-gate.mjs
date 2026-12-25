@@ -48,6 +48,9 @@ const expectedDependencies = new Map(
     'packages/sdk/src/query-domains/coding-write-response.ts':
       'sdk-route-adapter',
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
+    // Which cached reads belong to a folder. It names their query keys, asks no
+    // route and grants nothing.
+    'packages/sdk/src/query-domains/folderReads.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/gitStatus.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
@@ -186,6 +189,10 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/CodingDiffPaneBody.tsx':
       'aggregate-host',
+    // The terminal beside a chat: picks the chat's folder and renders the pane
+    // below for it.
+    'src-ui/src/components/coding-layout/DockedTerminalPane.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingTerminalPane.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingTerminalPanel.tsx':

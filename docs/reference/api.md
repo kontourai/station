@@ -9696,6 +9696,9 @@ then file-memory adapters, then the authorized orchestration reader. Hosted
 mode skips the two personal storage branches. File-memory Agent
 attribution comes from the stored resource ID, with the adapter key as fallback;
 response shape can also include Project and fork-provenance fields.
+`source` is `store` for a conversation kept as a file and for a fork nobody has
+continued, and `runtime` for one with Sessions. Only the second has a folder of
+its own to work in; clients read it from the Session.
 
 `GET /api/conversations/:id/open` resolves a conversation before a client
 treats it as writable (the SDK's `resolveConversationOpen`). Its result may
@@ -10134,7 +10137,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   so concurrent `adopt` requests on an empty binding share one new shell; an
   older host answers 400. Each shell record carries `ordinal`, its stable
   "Shell N" within the binding. `bindingKey` defaults to `project`; `thread:<id>` resolves
-  through the request-authorized session workspace. Absolute directories,
+  through the request-authorized session workspace. `conversation:<id>` starts where
+  that conversation's current Session works, and keeps its shells when the chat
+  changes engine. Every binding needs the same terminal authority. Absolute directories,
   traversal and symlink escapes are refused. There is no caller-selected cwd,
   executable or environment. `legacyTerminalId` imports the route Project's
   provenance-bound old history once. Unowned raw files are refused and retained

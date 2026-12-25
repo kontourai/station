@@ -72,6 +72,9 @@ export function CodingTerminalPanel({
   onTerminalOpened,
   projectSlug,
   projectId,
+  bindingKey = 'project',
+  stripAction,
+  place,
   workingDir,
   emptyStatus,
 }: {
@@ -109,6 +112,11 @@ export function CodingTerminalPanel({
   projectSlug: string;
   /** Absent while the Project is loading; terminals wait for it. */
   projectId?: string;
+  /** The server scope these tabs run in. */
+  bindingKey?: string;
+  stripAction?: ReactNode;
+  /** A line between the strip and the shell. */
+  place?: ReactNode;
   workingDir: string;
   /** Shown instead of the empty state while there are no tabs to show. */
   emptyStatus?: ReactNode;
@@ -260,6 +268,7 @@ export function CodingTerminalPanel({
           <PlusGlyph />
         </IconButton>
       )}
+      {stripAction}
       {presentation === 'layout' && (
         <button
           type="button"
@@ -309,6 +318,7 @@ export function CodingTerminalPanel({
           ? createPortal(bar, headSlots.leading)
           : null
         : bar}
+      {place}
       {notice ? (
         <div className="coding-layout__terminal-close-error" role="alert">
           <span>{notice}</span>
@@ -365,9 +375,7 @@ export function CodingTerminalPanel({
                 <TerminalPanel
                   projectSlug={projectSlug}
                   workingDir={workingDir}
-                  target={
-                    projectId ? { projectId, bindingKey: 'project' } : undefined
-                  }
+                  target={projectId ? { projectId, bindingKey } : undefined}
                   viewKey={tab.id}
                   terminalId={tab.terminalId}
                   {...(tab.type === 'script' && {

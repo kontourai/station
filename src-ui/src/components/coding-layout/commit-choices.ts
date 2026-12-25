@@ -14,6 +14,8 @@ type Choices = Readonly<Record<string, boolean>>;
 
 const NONE: Choices = {};
 const choicesByFolder = new Map<string, Choices>();
+/** A message somebody began is for the folder it was written above. */
+const messageByFolder = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -27,6 +29,8 @@ export function useCommitChoices(apiBase: string, location: GitReadLocation) {
     location.projectSlug,
     location.workingDir,
   ]);
+  const readMessage = () => messageByFolder.get(folder) ?? '';
+  const message = useSyncExternalStore(subscribe, readMessage, readMessage);
   const read = () => choicesByFolder.get(folder) ?? NONE;
   const choices = useSyncExternalStore(subscribe, read, read);
   const update = useCallback(
@@ -37,6 +41,17 @@ export function useCommitChoices(apiBase: string, location: GitReadLocation) {
     [folder],
   );
   return {
+    /** Which folder these are for, as one value. */
+    folder,
+    message,
+    setMessage: useCallback(
+      (next: string) => {
+        if (next) messageByFolder.set(folder, next);
+        else messageByFolder.delete(folder);
+        for (const listener of listeners) listener();
+      },
+      [folder],
+    ),
     choices,
     choose: useCallback(
       (list: readonly CodingChangedFile[], value: boolean) =>
@@ -60,4 +75,5 @@ export function useCommitChoices(apiBase: string, location: GitReadLocation) {
 /** Each test is a new visit. */
 export function forgetCommitChoices() {
   choicesByFolder.clear();
+  messageByFolder.clear();
 }
