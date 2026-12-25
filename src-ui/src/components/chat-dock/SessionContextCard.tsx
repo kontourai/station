@@ -16,6 +16,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { agentPagePath } from '../../app-shell/agent-routes';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -58,7 +59,7 @@ export interface SessionContextCardProps {
      * "Chat workspace" and keeps the path for the tooltip only.
      */
     managed?: boolean;
-    /** Open in Coding, or the project page where there is no coding layout. */
+    /** Open in Chats (or a plugin layout's entry), else the project page. */
     action?: { label: string; onSelect: () => void };
   } | null;
   gitStatus: GitStatusResult | null | undefined;
@@ -266,8 +267,7 @@ function StationToolsRow({
   const engineName =
     engine ?? (provider ? engineDisplayLabel(provider) : null) ?? 'This engine';
   const onOpenAgent = agent
-    ? () =>
-        stationTools.onOpen(`/agents/${encodeURIComponent(agent)}?tab=tools`)
+    ? () => stationTools.onOpen(agentPagePath(agent, 'tools'))
     : undefined;
   const count = fact.tools.length;
   return (

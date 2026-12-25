@@ -1,0 +1,7 @@
+{
+  "revision": "7d1a2c153fab44902059ef145950954c8f4d717e",
+
+  "notes": [
+    {"path":"README.md","note":"Shorter wording of the personal agent chat, checked against its guide: it is told when work needs the person and brings it to them, and it can delegate. The guide names the engines where delegating isn't possible.","inputs":["README.md"]}
+  ]
+}

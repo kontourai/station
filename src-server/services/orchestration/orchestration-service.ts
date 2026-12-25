@@ -768,7 +768,10 @@ import {
   snapshotTurnSubmissionValue,
   TurnSubmissionUnsupportedError,
 } from './turn-submission-digest.js';
-import { WorkspaceExecutionBarrier } from './workspace-execution-barrier.js';
+import {
+  WorkspaceExecutionBarrier,
+  WorkspaceExecutionUnknownError,
+} from './workspace-execution-barrier.js';
 import { resolveWorkspaceIdentity } from './workspace-identity.js';
 
 /** The open point read's one read of the current child, reused by the resolver. */
@@ -6153,6 +6156,11 @@ export class OrchestrationService {
             session.cwd,
             session.controlMode === 'read-only-attached' ? 'remote' : 'local',
           );
+          if (
+            identity.kind === 'unknown' &&
+            this.sessionExecutionCoordinator.hasActiveTurn(session.threadId)
+          )
+            throw new WorkspaceExecutionUnknownError();
           if (identity.kind !== 'remote' && identity.key === workspaceKey)
             sessionIds.push(session.threadId);
         }

@@ -425,6 +425,7 @@ const CHECKPOINT_RESTORE_REASONS = new Set([
   'workspace_changed',
   'workspace_checkpoint_unsupported',
   'workspace_has_active_turn',
+  'workspace_of_active_turn_unknown',
 ]);
 
 function checkpointRestoreReason(error: unknown): string {
