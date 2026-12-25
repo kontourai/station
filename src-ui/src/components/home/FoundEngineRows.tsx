@@ -158,11 +158,20 @@ export function FoundEngineRows({
   /** The engine this page just installed: choosing it was the Add. */
   installedHere?: string;
 }) {
+  const firstRun = useFirstRunStart();
   const { add, addNative, addingId, addError } = useAddFoundEngine(
     found.hostName,
     found.refetch,
+    firstRun
+      ? (id, name) =>
+          firstRun.signIn({
+            id,
+            name,
+            step: 'sign-in-needed',
+            signIn: { kind: 'panel' },
+          })
+      : undefined,
   );
-  const firstRun = useFirstRunStart();
   const isDefault = useDefaultRow();
   const { rows } = found;
   const offerUse = firstRun && installedButNoneSignedIn(rows);
@@ -198,7 +207,10 @@ export function FoundEngineRows({
             }
             onAdd={() => {
               if (row.nativeEngineId) return addFound(row);
-              if (row.registryEntryId) add(row.registryEntryId, row.name);
+              if (row.registryEntryId)
+                add(row.registryEntryId, row.name, () =>
+                  firstRun?.engineAdded(row.id),
+                );
             }}
           />
         ))}

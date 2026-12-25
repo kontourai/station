@@ -197,6 +197,8 @@ export function FirstRunStartProvider({
     return () => clearInterval(beat);
   }, [heldToken, refetch]);
   const [chosen, setChosen] = useState<EngineChoice | null>(null);
+  /** The engine that goes on once it is there, or once its sign-in shows. */
+  const [added, setAdded] = useState<{ id: string; signedIn?: true }>();
   const tokens = useRef(0);
 
   const signIn = useCallback(
@@ -294,24 +296,37 @@ export function FirstRunStartProvider({
         };
         tokens.current += 1;
         setPendingStart({ binding, token: tokens.current });
-      }
+      } else setAdded({ id: signing.row.id, signedIn: true });
       setSigning(null);
     },
     [signing, refetch],
   );
 
-  // An engine that was just added goes on by itself: its sign-in opens when it
-  // needs one, and the message waiting in the composer goes to it.
-  const [added, setAdded] = useState<string>();
+  // An engine that was just added or signed in goes on by itself: its sign-in
+  // opens when it needs one, and the message in the composer is for it. A
+  // connected engine is there a moment after its sign-in, so this looks again.
   const addedRow = found.rows.find(
-    (entry) => entry.id === added && entry.step !== 'add',
+    (entry) =>
+      entry.id === added?.id &&
+      entry.step !== 'add' &&
+      !(added.signedIn && entry.step === 'sign-in-needed'),
   );
+  useEffect(() => {
+    if (!added || addedRow) return;
+    const beat = setInterval(refetch, 2500);
+    const giveUp = setTimeout(() => setAdded(undefined), 60_000);
+    return () => {
+      clearInterval(beat);
+      clearTimeout(giveUp);
+    };
+  }, [added, addedRow, refetch]);
   useEffect(() => {
     if (!addedRow) return;
     setAdded(undefined);
     chooseEngine(addedRow);
     if (addedRow.step === 'sign-in-needed' && addedRow.signIn) signIn(addedRow);
   }, [addedRow, chooseEngine, signIn]);
+  const engineAdded = useCallback((id: string) => setAdded({ id }), []);
   const value = useMemo<FirstRunStart | null>(
     () =>
       enabled
@@ -330,7 +345,7 @@ export function FirstRunStartProvider({
             declineDefault,
             chosen,
             chooseEngine,
-            engineAdded: setAdded,
+            engineAdded,
           }
         : null,
     [
@@ -348,6 +363,7 @@ export function FirstRunStartProvider({
       declineDefault,
       chosen,
       chooseEngine,
+      engineAdded,
     ],
   );
   // A switch during the import must never start a login on the new Station.

@@ -403,6 +403,8 @@ export interface SessionFailedAttentionItem
    * branch already asks callers to do.
    */
   engine?: string;
+  /** The engine's name, for one the person connected themselves. */
+  engineName?: string;
   failureCode?: string;
   /** Delegation target, else the assigned agent slug — whichever the session recorded. */
   agent?: string;

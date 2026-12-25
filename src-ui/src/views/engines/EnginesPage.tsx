@@ -1,4 +1,5 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
@@ -255,7 +256,9 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
-  const signIn = row.connection ? asksForSignIn(row.connection) : false;
+  const signIn = row.connection
+    ? asksForSignIn(row.connection)
+    : row.signInNeeded === true;
   return (
     <PageRow
       {...(found ? {} : { to: engineRoute(row.id) })}
@@ -419,6 +422,8 @@ export function EnginesPage() {
           id: connection.id,
           name: connection.name,
           slow: connection.status === 'slow',
+          signInNeeded:
+            connection.lastError?.code === ENGINE_SIGN_IN_REQUIRED_CODE,
           enabled: connection.enabled,
           ...(connection.registryId
             ? { registryId: connection.registryId }

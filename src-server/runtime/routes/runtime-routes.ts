@@ -10930,6 +10930,14 @@ export function configureRuntimeRoutes(
   );
   // Sign-in terminals are server-owned TerminalSessions launches.
   const engineSignInService = new EngineSignInService({
+    onSignedIn: (config) => {
+      void context.acpBridge.contactAfterSignIn?.(config).catch((error) =>
+        context.logger.warn('Signed-in engine could not be contacted', {
+          id: config.id,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    },
     terminal: isPersonalHost
       ? {
           open: (input) => {

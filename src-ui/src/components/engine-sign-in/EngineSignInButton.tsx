@@ -4,10 +4,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
-import {
-  type AccountSignInEngine,
-  isAccountSignInEngine,
-} from './account-sign-in-engine';
+import { signsInHere } from './account-sign-in-engine';
 import { useMayNotSignIn } from './useMayNotSignIn';
 
 const loadChatSignIn = () =>
@@ -33,7 +30,7 @@ export function EngineSignInButton({
   const { navigate } = useNavigationActions();
   const queryClient = useQueryClient();
   const mayNot = useMayNotSignIn(engineId, true);
-  const [open, setOpen] = useState<AccountSignInEngine | null>(null);
+  const [open, setOpen] = useState(false);
   if (mayNot) return fallback;
   return (
     <>
@@ -42,8 +39,8 @@ export function EngineSignInButton({
         size={size}
         aria-label={`Sign in to ${engineName}`}
         onClick={() =>
-          isAccountSignInEngine(engineId)
-            ? setOpen(engineId)
+          signsInHere(engineId)
+            ? setOpen(true)
             : navigate(`/customize/engines/${encodeURIComponent(engineId)}`)
         }
       >
@@ -53,12 +50,12 @@ export function EngineSignInButton({
         <LazyBoundary
           load={loadChatSignIn}
           componentProps={{
-            engineId: open,
+            engineId,
             engineName,
             messageKept: false,
-            onClose: () => setOpen(null),
+            onClose: () => setOpen(false),
             onSignedIn: () => {
-              setOpen(null);
+              setOpen(false);
               void queryClient.invalidateQueries({
                 queryKey: ['engine-connections'],
               });

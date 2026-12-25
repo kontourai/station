@@ -233,7 +233,7 @@ export function AttentionCard({
           </div>
           <div className="attention-item__message">
             {signInNeeded
-              ? `${engineDisplayLabel(signInNeeded.engine ?? '') ?? signInNeeded.engine} needs a sign-in`
+              ? `${signInNeededName(signInNeeded)} needs a sign-in`
               : item.title}
           </div>
           {signInNeeded ? (
@@ -294,6 +294,12 @@ export function AttentionCard({
     </article>
   );
 }
+
+const signInNeededName = (item: SessionFailedAttentionItem): string =>
+  item.engineName ??
+  engineDisplayLabel(item.engine ?? '') ??
+  item.engine ??
+  'An engine';
 
 /**
  * archive#3203: the cause and the identity of a failed session. The cause is
@@ -1154,6 +1160,7 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
           variant="primary"
           size="sm"
           engineId={item.engine}
+          engineName={signInNeededName(item)}
         />
         <OpenSessionLink href={item.openHref} label="Open chat" />
       </>

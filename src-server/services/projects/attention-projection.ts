@@ -237,6 +237,35 @@ export class AttentionProjectionService {
     };
   }
 
+  /** Engines the person connected share one provider: name the one refused. */
+  private onItsEngine(item: AttentionItem | null): AttentionItem | null {
+    if (
+      item?.kind !== 'session-failed' ||
+      item.engine !== 'acp' ||
+      item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE
+    )
+      return item;
+    const engine = this.sources.connectedEngine?.(item.source.threadId);
+    return engine
+      ? { ...item, engine: engine.id, engineName: engine.name }
+      : item;
+  }
+
+  /** No agent can work on this engine until the person signs it in again. */
+  private withSignInNeeded(item: AttentionItem): AttentionItem {
+    if (
+      item.kind !== 'session-failed' ||
+      item.engine === undefined ||
+      item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE
+    )
+      return item;
+    // Nothing is known about a connected engine's refusal after a restart.
+    const refused = item.engineName
+      ? this.sources.connectedEngine?.(item.source.threadId)?.signInRefused
+      : item.engine !== 'acp';
+    return refused ? { ...item, signInNeeded: true } : item;
+  }
+
   /**
    * When the CURRENT setup requirement was first observed (#1536 review M2).
    * Reset when the requirement resolves or changes, so "since when" is a fact
@@ -368,6 +397,10 @@ export class AttentionProjectionService {
         provider: EngineId;
         threadId: string;
       }) => string | undefined;
+      /** The connected engine a chat runs on, and whether it refuses now. */
+      connectedEngine?: (
+        threadId: string,
+      ) => { id: string; name: string; signInRefused: boolean } | undefined;
       /** Whether the turn a chat's latest error ended had used a tool. */
       errorCutOffWork?: (threadId: string) => boolean;
     } = {},
@@ -552,9 +585,13 @@ export class AttentionProjectionService {
     const undecorated = [
       ...approvals,
       ...foldSupersededFailures(
-        lifecycle.map((item) => this.afterSignIn(item, sessionsById)),
+        lifecycle.map((item) =>
+          this.onItsEngine(this.afterSignIn(item, sessionsById)),
+        ),
         sessionsById,
-      ).map((item) => (viewer?.isOperator ? withSignInNeeded(item) : item)),
+      ).map((item) =>
+        viewer?.isOperator ? this.withSignInNeeded(item) : item,
+      ),
       ...gateItems,
       ...proposedChangeItems,
       ...pluginProposalItems,
@@ -2023,15 +2060,6 @@ function foldSignInRefusals(
     ]);
     visible.splice(visible.indexOf(item), 1);
   }
-}
-
-/** No agent can work on this engine until the person signs it in again. */
-function withSignInNeeded(item: AttentionItem): AttentionItem {
-  return item.kind === 'session-failed' &&
-    item.engine !== undefined &&
-    item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE
-    ? { ...item, signInNeeded: true }
-    : item;
 }
 
 /**

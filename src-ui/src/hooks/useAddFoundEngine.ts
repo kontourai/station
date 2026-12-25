@@ -4,7 +4,10 @@ import {
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { describeEngineSetupFailure } from '../utils/stationFailure';
+import {
+  connectionAwaitingSignIn,
+  describeEngineSetupFailure,
+} from '../utils/stationFailure';
 
 /**
  * Home and Engines offer the same one-click Add for a found engine: `add` for a
@@ -13,6 +16,8 @@ import { describeEngineSetupFailure } from '../utils/stationFailure';
 export function useAddFoundEngine(
   hostName: string | undefined,
   refresh: () => void,
+  /** The engine is saved and only wants its sign-in: that is the next step. */
+  onSignInNeeded?: (connectionId: string, name: string) => void,
 ) {
   const requestScope = useHostRequestAuthorityScope();
   const connect = useConnectAndMaterializeEngineMutation({ requestScope });
@@ -47,17 +52,23 @@ export function useAddFoundEngine(
         onAdded?.();
       },
       onError: (error) => {
-        if (requestScope.isCurrent())
-          setFailure({
-            authorityKey,
-            message: `${name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
-          });
+        if (!requestScope.isCurrent()) return;
+        const connectionId = connectionAwaitingSignIn(error);
+        if (connectionId && onSignInNeeded) {
+          refresh();
+          onSignInNeeded(connectionId, name);
+          return;
+        }
+        setFailure({
+          authorityKey,
+          message: `${name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
+        });
       },
     });
   };
   return {
-    add: (registryId: string, name: string) =>
-      start(name, (options) => connect.mutate(registryId, options)),
+    add: (registryId: string, name: string, onAdded?: () => void) =>
+      start(name, (options) => connect.mutate(registryId, options), onAdded),
     addNative: (engineId: string, name: string, onAdded?: () => void) =>
       start(
         name,
