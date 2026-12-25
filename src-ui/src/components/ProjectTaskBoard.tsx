@@ -363,7 +363,7 @@ function TaskShelf({
         controls={id}
       >
         {label} · {/* All of them waiting is one number, not two. */}
-        {waiting < count && (
+        {(waiting === 0 || waiting < count) && (
           <>
             <Count value={count} quiet />
             {waiting > 0 && ' · '}

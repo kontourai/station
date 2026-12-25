@@ -26,6 +26,7 @@ import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   rowReadStateUnknown,
   rowReadsUnread,
@@ -637,6 +638,17 @@ function ComparedChatModelLabel({
 }
 
 /**
+ * A Task's state beside its title, in the words of the chat rows below it:
+ * the column is narrow, and those rows show which agent it is.
+ */
+function taskColumnWord({ rung, word }: WorkStatus): string {
+  if (rung === 'running') return WORK_STATUS_WORDS.working;
+  if (rung === 'approval' || rung === 'answer')
+    return WORK_STATUS_WORDS.needsYou;
+  return word.replace(/^Task · /, '').replace(/ · nobody working$/, '');
+}
+
+/**
  * The row title. Unread sets it bold (#3075), and a weight change must not
  * move anything: a bolder title is wider, so it could re-wrap a two-line
  * phone title or shift an ellipsis. The title therefore always takes the
@@ -776,11 +788,13 @@ export function InboxRowSummary({
             status={status}
             animate={status.tone === 'active'}
           />
-          <span className="inbox-row__word">
-            {item.kind === 'task'
-              ? status.word.replace(/^Task · /, '')
-              : status.word}
-          </span>
+          {item.kind === 'task' ? (
+            <span className="inbox-row__word" title={status.word}>
+              {taskColumnWord(status)}
+            </span>
+          ) : (
+            <span className="inbox-row__word">{status.word}</span>
+          )}
         </span>{' '}
         {status.turnStartedAt !== undefined || quietSince !== undefined ? (
           <WorkRunDuration

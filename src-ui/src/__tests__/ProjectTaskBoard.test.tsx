@@ -248,6 +248,8 @@ describe('ProjectTaskBoard', () => {
       name: 'Blocked · 1 waiting on you',
     });
     expect(shelf.getAttribute('aria-expanded')).toBe('false');
+    // A shelf on which nothing waits still says how many it holds.
+    expect(screen.getByRole('button', { name: 'Backlog · 0' })).toBeTruthy();
     fireEvent.click(shelf);
     expect(screen.getByRole('link', { name: 'Work blocked' })).toBeTruthy();
   });
