@@ -37,7 +37,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 ### `station-13` Station chip states
 
-1. **The chip shows four states: Connected (dot only), Reconnecting…, Can't connect and Awaiting approval.** These are today's health labels, polled every 10 seconds. _(layout; slice 2.3)_
+1. **The chip shows four states: Connected (dot only), Reconnecting…, Offline and Awaiting approval.** These are today's health labels, polled every 10 seconds. _(layout; slice 2.3)_
 
 ### `station-14` Station chip menu
 
@@ -104,7 +104,7 @@ On a phone: A sticky "Request access" button.
 
 On a phone: This screen is phone only.
 
-1. **On a phone that is itself a device, the menu's state line reads "This phone’s access: {level}", as Devices with access names the level (for example "This phone’s access: Standard"). When the Station can't be reached, the state leads: "Can't connect · This phone’s access: Standard". The menu lists the Stations on this device and Manage Station.** It adds "Connect a device" only after the Station answers that this browser may invite devices: the browser holds the operator credential, or the Station's pairing authority accepts it, such as the browser the launcher signed in on the Station's own computer. _(layout; slice 2.3)_
+1. **On a phone that is itself a device, the menu's state line reads "This phone’s access: {level}", as Devices with access names the level (for example "This phone’s access: Standard"). When the Station can't be reached, the state leads: "Offline · This phone’s access: Standard". The menu lists the Stations on this device and Manage Station.** It adds "Connect a device" only after the Station answers that this browser may invite devices: the browser holds the operator credential, or the Station's pairing authority accepts it, such as the browser the launcher signed in on the Station's own computer. _(layout; slice 2.3)_
 
 ## Feature calls
 

@@ -62,7 +62,7 @@ export function ProjectOverviewComposer({
       renderProjectLayout={(composer, selection) =>
         renderLayout(
           <>
-            <div>
+            <div className="project-overview__start">
               <fieldset className="segmented" aria-label="What to start">
                 <button
                   type="button"

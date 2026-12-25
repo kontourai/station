@@ -82,7 +82,7 @@ describe('connectionIndicatorState', () => {
     ).toBe('error');
   });
 
-  // station#2327 — a Station answering slowly is not "Can't connect".
+  // station#2327 — a Station answering slowly is not "Offline".
   it('names a busy Station as busy, not a plain error', () => {
     expect(connectionIndicatorState({ status: 'error', reason: 'busy' })).toBe(
       'busy',
@@ -299,7 +299,7 @@ describe('connection indicator labels', () => {
     }
   });
 
-  // station#2327 — distinct copy from "Can't connect", and no action word:
+  // station#2327 — distinct copy from "Offline", and no action word:
   // nothing here needs the reader to decide anything.
   it('names busy distinctly from an unreachable Station, with no action word', () => {
     expect(connectionIndicatorLabel('busy')).toBe(

@@ -108,11 +108,6 @@
     },
     {
       "path": "src-ui/src/index.css",
-      "selector": ".form-group input:focus, .form-group textarea:focus, .form-group select:focus",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/index.css",
       "selector": ".new-chat-modal__dropdown-search",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },

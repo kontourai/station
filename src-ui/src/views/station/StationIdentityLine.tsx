@@ -56,7 +56,7 @@ export function StationIdentityLine({
   return (
     <span className="station-identity__line">
       <StatusChip tone={status.isError ? 'negative' : 'positive'}>
-        {status.isError ? 'Can’t connect' : 'Connected'}
+        {status.isError ? 'Offline' : 'Connected'}
       </StatusChip>{' '}
       {status.isSuccess && reach && (
         <span className="station-identity__reach">

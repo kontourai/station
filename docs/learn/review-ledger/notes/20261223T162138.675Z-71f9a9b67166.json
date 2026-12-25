@@ -1,0 +1,9 @@
+{
+  "revision": "8f7c9d1ff5e39d4e530c8529121b2c8fbde2b104",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"connect-reconnect-banner stays in the product suite on the same surface; it gained outage cases, including Start on Home.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The reconnect scenario still runs the same named case; the file gained outage cases beside it.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

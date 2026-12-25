@@ -305,9 +305,9 @@ function galleryFreshEngineRows(): ExternalEngineReadinessProjection[] {
 /**
  * `GET /api/environments/ssh/sessions` for a Station with no SSH computers:
  * the authorized empty inventory. Home reads it for its remote-work badge, and
- * the runner's host refuses the read, which Home answers with "Ask the Station
- * operator for access to remote work." A scene that photographs a refusal or an
- * unavailable computer registers its own handler after this one.
+ * the runner's host refuses the read, which Home can answer with "Remote work
+ * unavailable". A scene that photographs a refusal or an unavailable computer
+ * registers its own handler after this one.
  */
 function fulfillGalleryRemoteSessions(route: Route): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
@@ -557,9 +557,7 @@ async function assertGalleryEngineChoice(page: Page): Promise<void> {
     '/api/environments/ssh/sessions',
     "Home's remote-work read",
   );
-  await expect(
-    page.getByText('Ask the Station operator for access to remote work.'),
-  ).toHaveCount(0);
+  await expect(page.getByText('Remote work unavailable')).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
