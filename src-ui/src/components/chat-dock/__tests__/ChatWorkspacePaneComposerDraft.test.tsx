@@ -923,16 +923,16 @@ test('a foreign chat’s code layout is its own Project’s, not the future defa
   await act(async () => {});
 
   // The bar carries no branch badge any more (the context card's Branch row
-  // does); the composer menu's Open in Coding still follows the chat's Project.
+  // does); the composer menu's Open in Chats still follows the chat's own
+  // Project, never the Project the dock is bound to.
   expect(
     document.querySelector('.chat-dock__project-context .git-tooltip-anchor'),
   ).toBeNull();
 
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Open in Coding' }),
-  );
-  expect(navigationStore.getSnapshot().pathname).toBe(
-    '/projects/other/layouts/other-code',
+  fireEvent.click(await screen.findByRole('button', { name: 'Open in Chats' }));
+  expect(navigationStore.getSnapshot().pathname).toBe('/chats/chat-a');
+  expect(new URLSearchParams(window.location.search).get('project')).toBe(
+    'other',
   );
 });
 
