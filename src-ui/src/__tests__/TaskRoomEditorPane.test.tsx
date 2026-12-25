@@ -185,7 +185,11 @@ describe('TaskRoomEditorPane', () => {
     expect((editor() as HTMLTextAreaElement).value).toBe(
       mocks.document.data.text,
     );
-    expect(screen.getByText('Changes save automatically.')).toBeTruthy();
+    // The hint and the save status take turns on one line.
+    const line = screen.getByText('Changes save automatically.').parentElement!;
+    fireEvent.change(editor(), { target: { value: '## Goal\nSet a date.' } });
+    expect(line.textContent).toBe('Saving brief…');
+    expect(screen.getByRole('status').parentElement).toBe(line);
   });
 
   test('a linked issue brief keeps images inert and editing preserves the exact source', async () => {

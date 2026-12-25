@@ -1475,10 +1475,6 @@
   font: 600 var(--k-text-lg) / var(--k-leading-normal) var(--k-font-ui);
   margin: 0 0 var(--k-space-2);
 }
-.task-room-hint {
-  color: var(--k-text-muted);
-  margin: 0 0 var(--k-space-5);
-}
 .task-room-rail {
   border-left: 1px solid var(--k-line);
   padding: var(--k-space-5) var(--k-space-4);
@@ -1954,6 +1950,17 @@
 
 .task-room-editor > p:empty {
   display: none;
+}
+/* The hint and the save status take turns on one line, so nothing moves. */
+.task-room-save-line {
+  display: grid;
+  min-height: calc(var(--k-text-sm) * 1.5);
+}
+.task-room-save-line > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 /* Lies over the end of the brief, in view, and takes no room of its own. */
 .task-room-editor__note {

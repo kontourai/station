@@ -936,6 +936,16 @@ export function TaskRoomEditorPane({
                                   : dirty
                                     ? 'Saving brief…'
                                     : '';
+  const saidBelow = saveOverdue || (accessEnded && dirty);
+  const saveStatus = (hidden: string) => (
+    <p
+      className={`task-room-inline-status${saidBelow ? ` ${hidden}` : ''}`}
+      id={`task-room-editor-status-${id}`}
+      role="status"
+    >
+      {status}
+    </p>
+  );
   return (
     <section className="task-room-editor" aria-label="Task room editor">
       <div className="task-room-brief-heading">
@@ -969,16 +979,16 @@ export function TaskRoomEditorPane({
           />
         )}
       </div>
-      {startInPreview && editing && writable && (
-        <p className="task-room-hint">Changes save automatically.</p>
+      {startInPreview && editing ? (
+        <div className="task-room-save-line">
+          {writable && (!status || saidBelow) && (
+            <p>Changes save automatically.</p>
+          )}
+          {saveStatus('sr-only')}
+        </div>
+      ) : (
+        saveStatus('task-room-inline-status--said-below')
       )}
-      <p
-        className={`task-room-inline-status${saveOverdue || (accessEnded && dirty) ? ' task-room-inline-status--said-below' : ''}`}
-        id={`task-room-editor-status-${id}`}
-        role="status"
-      >
-        {status}
-      </p>
       {rejection ? (
         <p className="task-room-inline-status" role="alert">
           {rejection}
@@ -1001,7 +1011,12 @@ export function TaskRoomEditorPane({
         </div>
       )}
       <div hidden={!editing}>
-        <label htmlFor={`task-room-editor-${id}`}>Task brief</label>
+        <label
+          className={startInPreview ? 'sr-only' : undefined}
+          htmlFor={`task-room-editor-${id}`}
+        >
+          Task brief
+        </label>
         <textarea
           id={`task-room-editor-${id}`}
           ref={editorRef}
