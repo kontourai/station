@@ -1425,6 +1425,11 @@
   .empty__description {
   visibility: hidden;
 }
+/* On a phone the notice is taller, and takes the place of the whole welcome. */
+.task-room-messages:has(~ .task-room-composer--compact .task-room-send-notice)
+  .task-room-welcome {
+  visibility: hidden;
+}
 .task-room-messages:has(.task-room-welcome)
   ~ .task-room-composer
   .room-composer__frame {
