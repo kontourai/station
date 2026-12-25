@@ -809,7 +809,15 @@ export function HomeStartComposer({
               } else firstRun?.declineDefault();
             },
           }
-        : {}),
+        : target && start.agentSource === 'picked'
+          ? {
+              // Saving it makes Station update its Agents, so not before
+              // the message is in.
+              onBoundStart: (result: 'verified' | 'refused') => {
+                if (result === 'verified') selection.recordAnswer?.(target);
+              },
+            }
+          : {}),
       onClosed: (outcome, dockDraft) => {
         inFlight.current = false;
         // A bound start that was dismissed records nothing. One that started
@@ -833,8 +841,6 @@ export function HomeStartComposer({
         // Started: the message is in its chat now, so the text that was
         // sent leaves the field (anything else there stays).
         if (outcome === 'started') {
-          if (target && start.agentSource === 'picked')
-            selection.recordAnswer?.(target);
           workspace.reset();
           clearSent(sentText);
           clearSentOptions();

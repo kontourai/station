@@ -1294,8 +1294,8 @@ current layout default, then this Station’s **Default for new chats**. In a
 project, the Agent you last used there comes right after the project’s default,
 on every device. If only one engine is ready, Station uses it and, once it has
 checked its sign-in, records it as the default. If several are ready and nothing says
-which, **Start** asks who should do it. Without a project, your answer becomes the
-default. An engine signed in later does
+which, **Start** asks who should do it. Asked on Home without a project, your answer becomes
+the default once the chat has started. An engine signed in later does
 not change it, and the agent menu tags it. Any of these that
 is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays

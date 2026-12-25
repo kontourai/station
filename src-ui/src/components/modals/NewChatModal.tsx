@@ -2875,13 +2875,7 @@ export function NewChatModal({
                 return;
               }
               if (!draftAgent) return;
-              handleSelect(draftAgent, {
-                composer: true,
-                onOutcome: (accepted) => {
-                  if (accepted && start.agentSource === 'picked')
-                    selectionModel.recordAnswer?.(draftAgent);
-                },
-              });
+              handleSelect(draftAgent, { composer: true });
             }}
             files={{
               list: startFiles,
