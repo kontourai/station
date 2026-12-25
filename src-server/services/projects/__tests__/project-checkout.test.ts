@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -60,6 +61,16 @@ test('a drive that never answers holds the question for two seconds', async () =
   expect(settled).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(200);
   expect(settled).toHaveBeenCalledWith('folder');
+});
+
+test('a folder saved with ~ is looked for in the home folder', async () => {
+  const repository = vi.fn<FolderReader['repository']>(async () => undefined);
+  await projectCheckout(
+    home,
+    { id: 'id-atlas', workingDirectory: '~/atlas' },
+    folders(repository),
+  );
+  expect(repository).toHaveBeenCalledWith(join(homedir(), 'atlas'));
 });
 
 test('a folder that cannot be read is still a folder', async () => {

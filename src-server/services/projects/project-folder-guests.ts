@@ -33,7 +33,8 @@ export async function projectCheckout(
   folders: FolderReader = sharedAttachedPathProbe(),
   limitMs = REPOSITORY_LIMIT_MS,
 ): Promise<'repository' | 'folder' | false> {
-  const folder = project.workingDirectory;
+  const folder =
+    project.workingDirectory && resolve(expandTilde(project.workingDirectory));
   let bound: ProjectBinding[] = [];
   try {
     bound = new ProjectBindingsStore(homeDir)
