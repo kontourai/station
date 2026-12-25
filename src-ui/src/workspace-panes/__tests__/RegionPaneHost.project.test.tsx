@@ -144,8 +144,8 @@ function TerminalStub({ instance }: { instance: WorkspacePaneInstance }) {
   );
 }
 vi.mock('../builtinWorkspacePaneRegistry', () => ({
-  getBuiltinWorkspacePaneRenderer: (descriptorId: string) =>
-    descriptorId.includes('terminal') ? TerminalStub : CodingStub,
+  getBuiltinWorkspacePaneRenderer: ({ id }: { id: string }) =>
+    id === 'pane:builtin:coding:terminal' ? TerminalStub : CodingStub,
 }));
 
 const STORAGE_PREFIX = 'station:workspace-pane-host:v2:ambient:';
