@@ -65,6 +65,7 @@ import {
 } from './task-room-draft-recovery';
 import {
   keepRefusal,
+  pageIsClosing,
   type RequestSending,
   startSending,
   stopped,
@@ -1378,7 +1379,10 @@ export function TaskRoomComposer({
       sendInFlight.current = false;
       sent?.finished();
       sendingNow.current = undefined;
-      setNumber((kept) => (kept?.going ? { ...kept, going: undefined } : kept));
+      if (!pageIsClosing())
+        setNumber((kept) =>
+          kept?.going ? { ...kept, going: undefined } : kept,
+        );
       stopSending.current = undefined;
       setPreparing(false);
     }

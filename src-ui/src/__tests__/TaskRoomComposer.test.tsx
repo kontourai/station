@@ -2862,6 +2862,29 @@ test('a request that arrived after all is not started a second time', async () =
   );
 });
 
+test('readings that a reload cuts off do not hide that a request was on its way', async () => {
+  let cutOff!: () => void;
+  mocks.refetch.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        cutOff = () => resolve({ isError: true, data: undefined });
+      }),
+  );
+  render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  window.dispatchEvent(new Event('pagehide'));
+  await act(async () => cutOff());
+  cleanup();
+  // The next page: it knows of no sending, and the event is over.
+  window.dispatchEvent(new Event('pageshow'));
+  mocks.window += 1;
+  const box = comeBack();
+  expect(await screen.findByText(/wasn’t sent when you left/)).toBeTruthy();
+  expect(box.value).toBe('@researcher Check the crane times');
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
 describe('the same Task open twice in one window', () => {
   const boxIn = (view: ReturnType<typeof render>) =>
     within(view.container).getByRole('textbox') as HTMLTextAreaElement;

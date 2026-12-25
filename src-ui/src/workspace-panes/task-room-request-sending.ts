@@ -6,6 +6,19 @@ type Refusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
 /** Why a sending ended that nobody stopped. */
 export const TOO_LATE = 'too late';
 
+let closing = false;
+window.addEventListener('pagehide', () => {
+  closing = true;
+});
+window.addEventListener('pageshow', () => {
+  closing = false;
+});
+/**
+ * The browser ends every request of a page that closes. What fails then says
+ * nothing about Station, and must not change what the next page finds.
+ */
+export const pageIsClosing = () => closing;
+
 /** Discarded or taken back, so there is nothing to report about it. */
 export const stoppedByPerson = (stop: AbortSignal) =>
   stop.aborted && stop.reason !== TOO_LATE;
