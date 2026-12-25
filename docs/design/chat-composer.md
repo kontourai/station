@@ -375,17 +375,19 @@ a long model name at 360px, 390px and 1440px.
 [A third](../../src-ui/src/__tests__/start-composer-phone-row.browser.test.tsx)
 holds the start composer's one row at 320px, 360px, 390px, 525px and 1440px
 for a short name, a route and model id and a 40-character name.
-Toggle between **New worktree** and **Current checkout** before starting. A new
-worktree requires a Git commit. The chip explains when a worktree is unavailable
-or the organization has locked the choice.
-When Station refuses the worktree, because the folder has uncommitted changes or
-no commit yet, the card in the chat says why and offers **Start in the current
-checkout**, which sends the same message there, with **Retry** beside it. If the
+Toggle between **Separate copy** and **Current checkout** before starting. A
+separate copy is a Git worktree and requires a Git commit. The chip explains when
+one is unavailable or the organization has locked the choice. A repository that
+uses jj offers none: the worktree would have no `.jj`, so jj could not work in it.
+When Station refuses the copy, because the folder has uncommitted changes, no
+commit yet, or a repository that uses jj, the card in the chat says why and offers
+**Start without a separate copy**, which sends the same message in the folder,
+with **Retry** beside it. If the
 Project's settings chose the worktree, the card names **Work in the folder** in
 those settings and offers only **Retry**.
 The **Start on several models** preview adds **Add model** in **Run settings** so
 one request can start up to four chats in order. With **Chat workspace choice**
-enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
+enabled, the draft needs **Separate copy** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.

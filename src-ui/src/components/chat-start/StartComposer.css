@@ -83,6 +83,11 @@
 .start-composer__location > .start-composer__model {
   flex: 0 1 auto;
 }
+/* Why a choice is not there keeps its words the same way. */
+.start-composer__location > .start-composer__reason {
+  flex: 0 1 auto;
+  white-space: normal;
+}
 /* The name and the folder's "i" after it take a line together, so the "i"
    never stands on one alone; the name ends in an ellipsis before the pair
    outgrows a line. */

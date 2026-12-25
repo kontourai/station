@@ -469,6 +469,7 @@ describe('Project worktrees through the chat route', () => {
 
   test.each([
     { worktreeBase: 'not-git', locked: false },
+    { worktreeBase: 'jj', locked: false },
     { worktreeBase: 'commit', locked: false },
     { worktreeBase: 'commit', locked: true },
   ] as const)(
@@ -476,9 +477,10 @@ describe('Project worktrees through the chat route', () => {
     async ({ worktreeBase, locked }) => {
       const fixture = projectFixture();
       const workingDirectory =
-        worktreeBase === 'commit'
-          ? fixture.repo
-          : join(fixture.repo, '..', 'folder');
+        worktreeBase === 'not-git'
+          ? join(fixture.repo, '..', 'folder')
+          : fixture.repo;
+      if (worktreeBase === 'jj') mkdirSync(join(fixture.repo, '.jj'));
       if (worktreeBase === 'not-git') mkdirSync(workingDirectory);
       const runtime = new StationRuntime({
         projectHomeDir: fixture.home,

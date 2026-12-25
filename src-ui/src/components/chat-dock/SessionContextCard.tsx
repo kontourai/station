@@ -36,6 +36,7 @@ import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
+import { branchLabel } from '../../utils/branchLabel';
 
 /**
  * What the session context card shows. Every field is something the dock
@@ -556,7 +557,7 @@ export function SessionContextRows({
           actionHint={details ? undefined : 'Open changed files'}
         >
           <span className="session-context-card__primary">
-            {gitStatus.branch}
+            {branchLabel(gitStatus)}
           </span>
           <span className="session-context-card__secondary">
             {!details &&

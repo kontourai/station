@@ -17,6 +17,7 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatSession } from '../../types';
+import { branchLabel } from '../../utils/branchLabel';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
@@ -277,7 +278,7 @@ function Running({
     },
   ].filter(({ value }) => Boolean(value));
   const project = details.workspace?.projectName;
-  const branch = git?.isRepo && git.branch;
+  const branch = git?.isRepo && branchLabel(git);
   return (
     <>
       {title && (

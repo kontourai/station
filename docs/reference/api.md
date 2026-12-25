@@ -616,10 +616,11 @@ approval even without a cached answer.
 
 For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
 HEAD resolves to a commit and `no-commits` when it does not, as with a new
-repository or an orphan branch. `unchecked` covers a folder without a
+repository or an orphan branch. `jj` means the repository is worked with jj,
+where a Git worktree would have no `.jj`. `unchecked` covers a folder without a
 repository, a read that is refused or fails, a busy repository, and a read
 that reaches its deadline. Shared workspace mode and shared member reads
-omit the field. The composer blocks Start on `no-commits` when the draft runs
+omit the field. The composer blocks Start on `no-commits` and `jj` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
 When **Chat workspace choice** is enabled, an eligible local Project read
@@ -1673,8 +1674,8 @@ refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
 `task-worktree-project-dirty` carries up to three filenames in
 `details.changedPaths` and a `details.remainingChangedPathCount`.
 Station can also report `task-worktree-path-occupied`,
-`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
-`task-worktree-repository-config` when preparing the checkout.
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`,
+`task-worktree-uses-jj`, or `task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a

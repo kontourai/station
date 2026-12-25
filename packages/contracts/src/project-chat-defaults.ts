@@ -141,8 +141,10 @@ export interface ProjectChatDefaultsView {
   /**
    * Present for worktree mode. `no-commits` means HEAD names no commit.
    * `unchecked` means the repository was unavailable or the read could not finish.
+   * `jj` means the repository is worked with jj, where a git worktree would
+   * not be a jj one: the start is refused.
    */
-  worktreeBase?: 'commit' | 'no-commits' | 'unchecked';
+  worktreeBase?: 'commit' | 'no-commits' | 'unchecked' | 'jj';
   workspaceChoice?: {
     defaultMode: WorkspaceIsolationMode;
     locked: boolean;

@@ -190,6 +190,12 @@ staged or not. A new file that may hold a secret starts unticked. A file you
 untick stays unticked until you reload the page. If the folder changed after the
 list was shown, nothing is committed and the new list appears.
 
+In a repository that uses [jj](https://github.com/jj-vcs/jj), Station shows **jj**
+where it otherwise names the branch, and **Changes** still lists what you changed.
+Commit, switch and push with jj, or ask an agent: Station tells each agent that
+starts there to use jj. Chats work in the folder itself, because a separate copy
+would not be a jj repository.
+
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
 replayed. Reconnecting can reattach a retained shell; restarting Station may
@@ -932,7 +938,7 @@ Clearing **Workspace → Folder** and saving disconnects the folder from the
 Project. Its files stay on disk. A Project that requires worktree isolation
 still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
-back on its own so you can start the chat in a separate folder.
+back on its own so you can start the chat in a separate copy.
 
 Set how a Project's new chats start in Project settings → **Chat defaults**.
 **Model** applies wherever the chat's Agent offers it, ahead of your last pick
@@ -2266,8 +2272,8 @@ Project label. The label provides folder context and leaves Project membership
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
-When a Project gives each chat its own worktree, Station keeps that worktree
-and its branch until you discard them. Open the chat's details and choose
+When a Project gives each chat a separate copy (a Git worktree), Station keeps
+that worktree and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first lists what you would lose:
 changes that are not committed, commits that are not on the branch the
 worktree started from, and files Git ignores, such as build output and local

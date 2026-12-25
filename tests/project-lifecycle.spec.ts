@@ -864,10 +864,10 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
     modes.getByRole('radio', { name: 'Work in the folder' }),
   ).toBeEnabled();
   await expect(
-    modes.getByRole('radio', { name: 'A Git worktree per chat' }),
+    modes.getByRole('radio', { name: 'A separate copy per chat' }),
   ).toBeDisabled();
   await expect(
-    modes.getByText('Worktrees need a Git repository'),
+    modes.getByText('Separate copies need a Git repository.'),
   ).toBeVisible();
   const shared = modes.getByText('Work in the folder', { exact: true });
   const target = await shared.locator('xpath=ancestor::label').boundingBox();

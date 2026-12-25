@@ -952,7 +952,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
   });
 
   const worktreeReason =
-    'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.';
+    'This Project’s current branch has no commit yet. Make a first commit to start in a separate copy.';
 
   test.each([
     ['home', 'window focus'],
@@ -1093,41 +1093,50 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     expect(ui.dockSelect).not.toHaveBeenCalled();
   });
 
-  test('an empty worktree Project disables Start in Home and the dock and blocks Enter', async () => {
-    rememberProject('station');
-    state.agentConnections = [claudeConnection()];
-    state.chatDefaults = {
-      station: {
-        ...lastUsed('fixed', 'fixture-model'),
-        worktreeBase: 'no-commits',
-      },
-    };
-    const ui = renderBoth();
-    for (const composer of [ui.home(), within(ui.dock())]) {
-      const field = await composer.findByRole('textbox', {
-        name: 'What would you like done?',
-      });
-      fireEvent.change(field, { target: { value: 'Read the project' } });
-      const button = composer.getByRole<HTMLButtonElement>('button', {
-        name: 'Start',
-      });
-      expect(button.disabled).toBe(true);
-      expect(composer.getByText(worktreeReason).getAttribute('role')).toBe(
-        'status',
-      );
-      expect(
-        composer.getByRole('button', {
+  test.each([
+    ['no-commits', worktreeReason],
+    [
+      'jj',
+      'Separate copies don’t work with jj yet. Choose “Work in the folder” in the Project’s settings.',
+    ],
+  ])(
+    'a worktree Project with %s disables Start in Home and the dock and blocks Enter',
+    async (worktreeBase, reason) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.chatDefaults = {
+        station: {
+          ...lastUsed('fixed', 'fixture-model'),
+          worktreeBase,
+        },
+      };
+      const ui = renderBoth();
+      for (const composer of [ui.home(), within(ui.dock())]) {
+        const field = await composer.findByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Read the project' } });
+        const button = composer.getByRole<HTMLButtonElement>('button', {
           name: 'Start',
-          description: worktreeReason,
-        }),
-      ).toBe(button);
-      expect(composer.getByRole('group', { name: 'Chat setup' })).toBeTruthy();
-      fireEvent.click(button);
-      expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
-    }
-    expect(ui.starts).toHaveLength(0);
-    expect(ui.dockSelect).not.toHaveBeenCalled();
-  });
+        });
+        expect(button.disabled).toBe(true);
+        expect(composer.getByText(reason).getAttribute('role')).toBe('status');
+        expect(
+          composer.getByRole('button', {
+            name: 'Start',
+            description: reason,
+          }),
+        ).toBe(button);
+        expect(
+          composer.getByRole('group', { name: 'Chat setup' }),
+        ).toBeTruthy();
+        fireEvent.click(button);
+        expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+      }
+      expect(ui.starts).toHaveLength(0);
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    },
+  );
 
   test.each(['commit', 'unchecked', undefined])(
     'a worktree base of %s keeps the existing Start behavior',

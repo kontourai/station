@@ -89,7 +89,12 @@
   cursor: pointer;
 }
 
-.branch-toolbar__chip:hover:not(:disabled),
+/* A word in the chips' row, with nothing behind it to open. */
+.branch-toolbar__chip--fixed {
+  cursor: default;
+}
+
+.branch-toolbar__chip:hover:not(:disabled, .branch-toolbar__chip--fixed),
 .branch-toolbar__chip[aria-expanded="true"] {
   background: var(--bg-hover);
 }
@@ -358,6 +363,13 @@
 
 .branch-toolbar__commit-input:disabled {
   opacity: 0.6;
+}
+
+.branch-toolbar__jj {
+  margin: 0;
+  padding-bottom: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 .branch-toolbar__unpushed {

@@ -17,6 +17,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
 import './ActiveWorkContextFrame.css';
+import { branchLabel } from '../../utils/branchLabel';
 
 export type ActiveWorkPanel = 'files' | 'context';
 
@@ -285,7 +286,7 @@ function TaskContextPanel({
         </div>
         <div>
           <dt>Branch</dt>
-          <dd>{gitStatus?.isRepo ? gitStatus.branch : 'Unavailable'}</dd>
+          <dd>{gitStatus?.isRepo ? branchLabel(gitStatus) : 'Unavailable'}</dd>
         </div>
         <div>
           <dt>Changed files</dt>

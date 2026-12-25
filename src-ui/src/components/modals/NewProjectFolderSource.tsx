@@ -39,12 +39,14 @@ export function NewProjectFolderSource({
         <CheckGlyph aria-hidden="true" />
         <span>
           Git repository
-          {folder.branch && (
-            <>
-              {' · branch '}
-              <code>{folder.branch}</code>
-            </>
-          )}
+          {folder.versionControl
+            ? ` · ${folder.versionControl}`
+            : folder.branch && (
+                <>
+                  {' · branch '}
+                  <code>{folder.branch}</code>
+                </>
+              )}
           {` · ${changeCount(folder.uncommittedChanges)}`}
         </span>
       </p>

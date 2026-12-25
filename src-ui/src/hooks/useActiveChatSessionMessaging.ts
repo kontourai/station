@@ -2443,8 +2443,8 @@ export function useSendMessage(
         // transcript instead of next to the turn it belongs to).
         // A hint recommending a new chat follows the server's last answer on
         // whether this caller may start one (`callerAccess.startChat`).
-        // A new worktree was refused before anything started, and the person
-        // had chosen it for this chat: the current checkout is the other choice.
+        // A separate copy was refused before anything started, and the person
+        // had chosen it for this chat: working in the folder is the other choice.
         const checkoutHint =
           isFirstSend && startWorkspaceMode === 'worktree'
             ? (translated as ChatErrorTranslation).checkoutHint
@@ -2487,7 +2487,7 @@ export function useSendMessage(
         // The same message, in the other place: another request, so another id.
         const startInCheckout = checkoutHint
           ? {
-              label: 'Start in the current checkout',
+              label: 'Start without a separate copy',
               handler: () => {
                 if (options?.claimRetry && !options.claimRetry()) return;
                 updateChat(sessionId, { startWorkspaceMode: 'shared' });

@@ -446,6 +446,7 @@ import {
   TASK_BRIEF_VERSION,
   type TaskBriefSnapshot,
 } from '../projects/task-brief.js';
+import { usesJj } from '../projects/version-control.js';
 import { readWorkspaceFileCollisions } from '../projects/workspace-file-collisions.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
@@ -12127,6 +12128,16 @@ export class OrchestrationService {
             this.interruptedWorkNote(
               genuineFirstTurn ? predecessorId : submittedInput.threadId,
             );
+          // Git's writes are not jj's own (see `usesJj`), and nothing in a
+          // folder with both records tells an engine which one is meant.
+          const sessionFolder =
+            current && engineContextFirstTurn && !resumedNativeConversation
+              ? this.sessionReadModel.get(submittedInput.threadId)?.cwd
+              : undefined;
+          const jjNote =
+            sessionFolder && (await usesJj(sessionFolder))
+              ? 'This repository uses jj. Use jj, not git, to commit, switch or push.'
+              : undefined;
           const stationContext = [
             internal?.personAuthored &&
             adapter.provider !== 'claude' &&
@@ -12138,6 +12149,7 @@ export class OrchestrationService {
             workloadLimits
               ? workloadBudgetEngineContext(workloadLimits)
               : undefined,
+            jjNote,
             recoveryNote,
           ].filter((part): part is string => part !== undefined);
           // The Chat images from the host line, on the same first turn.

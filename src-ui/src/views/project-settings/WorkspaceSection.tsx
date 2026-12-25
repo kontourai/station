@@ -6,9 +6,11 @@ import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useGitStatus } from '../../hooks/useGitStatus';
 import {
+  NO_COPIES_WITH_JJ,
   stationWorkspaceModeLabel,
   workspaceModeCopy,
 } from '../../lib/workspace-mode-copy';
+import { branchPhrase } from '../../utils/branchLabel';
 import { ProjectCheckoutFreshnessNotice } from './ProjectCheckoutFreshnessNotice';
 import { ProjectKeptWorktrees } from './ProjectKeptWorktrees';
 import type { ProjectForm, SetProjectField } from './types';
@@ -42,7 +44,7 @@ export default function WorkspaceSection({
     : remoteDisplay;
   const gitLine = status?.isRepo
     ? [
-        status.branch && `Branch ${status.branch}`,
+        branchPhrase(status),
         remote
           ? `Remote ${remote}`
           : status.remote === 'absent'
@@ -54,6 +56,12 @@ export default function WorkspaceSection({
     : status?.isRepo === false
       ? 'This folder has no Git repository'
       : undefined;
+  const noCopies =
+    status?.isRepo === false
+      ? 'Separate copies need a Git repository.'
+      : status?.versionControl
+        ? NO_COPIES_WITH_JJ
+        : undefined;
   const options = [
     [
       'inherit',
@@ -71,9 +79,7 @@ export default function WorkspaceSection({
     [
       'worktree',
       workspaceModeCopy.worktree.label,
-      status?.isRepo === false
-        ? 'Worktrees need a Git repository'
-        : 'Each chat works on its own branch in its own copy.',
+      noCopies ?? 'Each chat works on its own branch in its own copy.',
     ],
   ] as const;
   return (
@@ -126,7 +132,7 @@ export default function WorkspaceSection({
                 type="radio"
                 name="project-workspace-mode"
                 checked={form.defaultWorkspaceIsolation === mode}
-                disabled={mode === 'worktree' && status?.isRepo === false}
+                disabled={mode === 'worktree' && noCopies !== undefined}
                 onChange={() => setField('defaultWorkspaceIsolation', mode)}
               />
               <span>

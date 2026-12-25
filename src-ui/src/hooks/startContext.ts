@@ -4,6 +4,7 @@ import type { RefetchOptions } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { resolveNewChatInitialContext } from '../components/modals/new-chat-modal-utils';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
+import { NO_COPIES_WITH_JJ } from '../lib/workspace-mode-copy';
 
 /**
  * The context a start opens in, from the project the start defaults to: a
@@ -64,9 +65,11 @@ function worktreeUnavailableReason(
 ): string | undefined {
   switch (base) {
     case 'no-commits':
-      return 'Make a first commit to start in a new worktree.';
+      return 'Make a first commit to start in a separate copy.';
     case 'not-git':
-      return 'A new worktree requires a Git repository.';
+      return 'A separate copy needs a Git repository.';
+    case 'jj':
+      return NO_COPIES_WITH_JJ;
     default:
       return undefined;
   }
@@ -79,8 +82,11 @@ export function worktreeBaseNoteForStation(
 ): string | undefined {
   if (stationId !== 'current' || mode === 'shared') return undefined;
   if (defaults?.worktreeBase === 'no-commits')
-    return 'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.';
+    return 'This Project’s current branch has no commit yet. Make a first commit to start in a separate copy.';
   const choice = defaults?.workspaceChoice;
+  // With no choice beside the message, the Project's setting is the way out.
+  if (defaults?.worktreeBase === 'jj' && !choice)
+    return `${NO_COPIES_WITH_JJ} Choose “Work in the folder” in the Project’s settings.`;
   return choice && (mode ?? choice.defaultMode) === 'worktree'
     ? worktreeUnavailableReason(choice.worktreeBase)
     : undefined;

@@ -3021,7 +3021,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(chat?.attachments).toEqual([stagedAttachment]);
   });
 
-  describe('a new worktree that could not be made', () => {
+  describe('a separate copy that could not be made', () => {
     const refuse = () =>
       sendExecutionMessageMock.mockRejectedValueOnce(
         new CodedOrchestrationError(
@@ -3042,16 +3042,16 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     const sent = (index: number) =>
       sendExecutionMessageMock.mock.calls[index]![1];
 
-    it('chosen for this chat, offers the current checkout first and sends the same message there', async () => {
+    it('chosen for this chat, offers the folder itself first and sends the same message there', async () => {
       activeChatsStore.updateChat(sessionId, {
         startWorkspaceMode: 'worktree',
       });
       refuse();
       const notice = await send();
       expect(notice?.content).toContain(
-        'Commit your changes, or start in the current checkout.',
+        'Commit or discard it, or start without a separate copy.',
       );
-      expect(notice?.action?.label).toBe('Start in the current checkout');
+      expect(notice?.action?.label).toBe('Start without a separate copy');
       expect(notice?.secondAction?.label).toBe('Retry');
       await act(async () => {
         await notice?.action?.handler();
@@ -3088,7 +3088,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(notice?.content).toContain(
         'choose “Work in the folder” in the Project’s settings.',
       );
-      expect(notice?.content).not.toContain('start in the current checkout');
+      expect(notice?.content).not.toContain('start without a separate copy');
       expect(notice?.action?.label).toBe('Retry');
       expect(notice?.secondAction).toBeUndefined();
     });

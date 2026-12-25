@@ -6,6 +6,11 @@ export type GitStatusResult =
   | { isRepo: false }
   | {
       isRepo: true;
+      /**
+       * `jj` where the repository is worked with jj (Jujutsu); absent for
+       * git. jj leaves git on no branch, so `branch` then names nothing.
+       */
+      versionControl?: 'jj';
       branch: string;
       changes: string[];
       staged: number;

@@ -178,10 +178,10 @@ describe('translateChatError', () => {
         'worktree_unavailable: Station could not resolve worktree base HEAD to a Git commit.',
     });
     expect(result).toMatchObject({
-      body: 'Station couldn’t set up a separate folder for this chat.',
+      body: 'Station couldn’t make a separate copy for this chat.',
       hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
       checkoutHint:
-        'Make a commit on the current branch, or start in the current checkout.',
+        'Make a commit on the current branch, or start without a separate copy.',
       disclosureRaw: true,
     });
     expect(result.retryable).not.toBe(false);
@@ -196,13 +196,38 @@ describe('translateChatError', () => {
       code: 'worktree_unavailable',
     });
     expect(result).toMatchObject({
-      body: 'A new worktree starts from the last commit, and this folder has 1 uncommitted change.',
-      hint: 'Commit your changes, or choose “Work in the folder” in the Project’s settings.',
-      checkoutHint: 'Commit your changes, or start in the current checkout.',
+      body: 'A separate copy starts from the last commit, and this folder has 1 uncommitted change.',
+      hint: 'Commit or discard it, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'Commit or discard it, or start without a separate copy.',
     });
     expect(result.disclosureRaw && message).toContain('draft.txt');
     expect(result.retryable).not.toBe(false);
     expect(result.hint).not.toMatch(/make a commit/i);
+    expect(
+      translateChatError({
+        status: 409,
+        message: message.replace(
+          '1 uncommitted change',
+          '2 uncommitted changes',
+        ),
+        code: 'worktree_unavailable',
+      }).hint,
+    ).toContain('Commit or discard them, or');
+  });
+
+  it('says that a jj repository has no separate copies, and where to work instead', () => {
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'worktree_unavailable',
+        message:
+          'worktree_unavailable: This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
+      }),
+    ).toMatchObject({
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
+    });
   });
 
   it('classifies a 401 status as a bad-credentials failure', () => {

@@ -446,7 +446,7 @@ describe.skipIf(!chromiumAvailable)(
               <ArrowDownGlyph className="choice-caret" />
               <Select aria-label="Workspace">
                 <option>Current checkout</option>
-                <option>New worktree</option>
+                <option>Separate copy</option>
               </Select>
             </span>,
           );
@@ -502,7 +502,7 @@ describe.skipIf(!chromiumAvailable)(
               )!.style.minInlineSize = '160px';
             });
           }
-          for (const label of ['Current checkout', 'New worktree']) {
+          for (const label of ['Current checkout', 'Separate copy']) {
             await workspace.selectOption({ label });
             const measurement = await workspace.evaluate(
               (select: HTMLSelectElement) => {

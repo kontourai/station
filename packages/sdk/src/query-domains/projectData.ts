@@ -101,6 +101,8 @@ export interface DiscoveredRepo {
    * `.git` is not the Project's own (the server lists it but reads nothing).
    */
   branch: string;
+  /** `jj` where the repository is worked with jj; absent for git. */
+  versionControl?: 'jj';
 }
 
 /** Result of `GET /api/coding/repos`. */
@@ -115,7 +117,11 @@ export interface ReposResult {
    * for a folder named without a Project; absent for a Project read, for a
    * folder that is not a repository root, and when git could not be read.
    */
-  workspaceStatus?: { branch: string; uncommittedChanges: number };
+  workspaceStatus?: {
+    branch: string;
+    versionControl?: 'jj';
+    uncommittedChanges: number;
+  };
   /**
    * `false` when this is the empty stand-in for a read that did not succeed,
    * so "no repositories" can be told from "could not read". Absent on a real

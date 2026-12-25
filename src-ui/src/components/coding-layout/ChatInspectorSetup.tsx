@@ -1,5 +1,6 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useState } from 'react';
+import { branchLabel } from '../../utils/branchLabel';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
@@ -107,7 +108,7 @@ export function ChatInspectorSetup({
           <h3>Folder</h3>
           <p title={directory}>
             {details.workspace?.projectName ?? directory}
-            {git?.isRepo && git.branch ? ` · ${git.branch}` : ''}
+            {git?.isRepo && branchLabel(git) ? ` · ${branchLabel(git)}` : ''}
           </p>
           <p>Set when the chat started.</p>
           <Button

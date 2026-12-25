@@ -67,6 +67,8 @@ const fixture = `
     const [mode, setMode] = useState('shared');
     const [start, setStart] = useState({model: 'zai-coding-plan/GLM-5.4', marked: false});
     window.setStart = setStart;
+    const [noCopies, setNoCopies] = useState();
+    window.setNoCopies = setNoCopies;
     return <div className="new-chat-modal new-chat-draft" style={{display:'flex',flexDirection:'column',height:'100vh'}}>
       <StartComposer
         layout="draft"
@@ -79,7 +81,7 @@ const fixture = `
         onOpenModel={noop}
         onOpenProject={noop}
         onClearProject={noop}
-        workspace={{mode, onChange: setMode}}
+        workspace={{mode, onChange: setMode, unavailableReason: noCopies}}
         stationControl={
           <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on brian-media. Choose where this work runs">
             <MonitorGlyph className="start-composer__station-mark" /><span>Runs on brian-media</span><ArrowDownGlyph className="choice-caret" />
@@ -687,14 +689,14 @@ for (const theme of ['dark', 'light'] as const)
       // The choice still works from where it sits, and reaching it from the
       // keyboard shows a focus ring.
       await page.setViewportSize({ width: 390, height: 844 });
-      await workspace.selectOption({ label: 'New worktree' });
-      await page.getByText('Runs in a new worktree').waitFor();
+      await workspace.selectOption({ label: 'Separate copy' });
+      await page.getByText('Runs in a separate copy').waitFor();
       // The picker's words follow the choice.
       expect(
         await page
           .locator('.start-composer__workspace > span:first-child')
           .textContent(),
-      ).toBe('New worktree');
+      ).toBe('Separate copy');
       expect((await box('.start-composer__actions')).height).toBe(44);
       await page.getByRole('textbox').focus();
       for (let step = 0; step < 10; step += 1) {
@@ -724,6 +726,26 @@ for (const theme of ['dark', 'light'] as const)
       ).toBe('none');
       await workspace.focus();
       await page.screenshot({ path: `${OUT}/390-${theme}-worktree-focus.png` });
+
+      // Why there is no separate copy is read whole, however narrow.
+      const noCopies = 'Separate copies don’t work with jj yet.';
+      await page.evaluate(
+        (reason) =>
+          (
+            window as unknown as { setNoCopies(reason: string): void }
+          ).setNoCopies(reason),
+        noCopies,
+      );
+      const reason = page.getByText(noCopies);
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const cut = await reason.evaluate((element) => ({
+          hidden: element.scrollWidth - element.clientWidth,
+          past: element.getBoundingClientRect().right - window.innerWidth,
+        }));
+        expect(cut.hidden, `${width}`).toBeLessThanOrEqual(0);
+        expect(cut.past, `${width}`).toBeLessThanOrEqual(0);
+      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -739,7 +761,10 @@ const helpFixture = fixture
     "project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}",
     "project={{status: 'ready', label: 'No project', isGlobal: true, folder: 'Chats without a project run in your home folder.', folderIsHelp: true}}",
   )
-  .replace('workspace={{mode, onChange: setMode}}', '')
+  .replace(
+    'workspace={{mode, onChange: setMode, unavailableReason: noCopies}}',
+    '',
+  )
   .replace(
     "useState({model: 'zai-coding-plan/GLM-5.4', marked: false})",
     "useState({model: 'Default (recommended)', marked: false})",

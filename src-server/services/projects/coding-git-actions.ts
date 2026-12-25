@@ -22,6 +22,7 @@ import {
   validateGitRemoteUrl,
 } from './git-guards.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
+import { usesJj } from './version-control.js';
 
 export type CodingGitRefusal =
   | { code: 'repository-config-refused'; keys: string[] }
@@ -34,6 +35,7 @@ export type CodingGitRefusal =
   | { code: 'no-author' }
   | { code: 'unresolved-conflicts' }
   | { code: 'too-many-changes' }
+  | { code: 'uses-jj' }
   | { code: 'detached-head' }
   | { code: 'invalid-branch' }
   | { code: 'invalid-remote-name' }
@@ -468,6 +470,7 @@ export async function commitRepository(
 ): Promise<CodingGitOutcome<CommitResult>> {
   const checked = await refuseByConfig(root, scope);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
+  if (await usesJj(root)) return { ok: false, refusal: { code: 'uses-jj' } };
 
   const all = await readWorkspaceChangedPaths((args) => git(root, args));
   if (all.length === 0) {
@@ -591,6 +594,7 @@ export async function pushRepository(
 ): Promise<CodingGitOutcome<{ output: string; remote: string }>> {
   const checked = await refuseByConfig(root, options);
   if ('refusal' in checked) return { ok: false, refusal: checked.refusal };
+  if (await usesJj(root)) return { ok: false, refusal: { code: 'uses-jj' } };
 
   let branch = request.branch;
   if (branch === undefined) {

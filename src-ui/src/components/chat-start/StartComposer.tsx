@@ -56,7 +56,7 @@ const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
-  worktree: 'New worktree',
+  worktree: 'Separate copy',
 };
 
 export function RemovableStartChip({
@@ -1095,12 +1095,15 @@ export function StartComposer({
             </span>
           )}
           {workspaceReason ? (
-            <span id={workspaceReasonId} className="start-composer__folder">
+            <span
+              id={workspaceReasonId}
+              className="start-composer__folder start-composer__reason"
+            >
               {workspaceReason}
             </span>
           ) : workspace?.mode === 'worktree' ? (
             <span className="start-composer__folder">
-              Runs in a new worktree
+              Runs in a separate copy
             </span>
           ) : (
             project.status === 'ready' &&

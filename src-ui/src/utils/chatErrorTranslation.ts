@@ -83,9 +83,9 @@ export interface ChatErrorTranslation {
    */
   retryable?: boolean;
   /**
-   * Set when a new worktree is what could not be made. It replaces `hint`
-   * where the caller can start the same message in the current checkout: only
-   * a person who chose the worktree for this chat may choose again there.
+   * Set when a separate copy is what could not be made. It replaces `hint`
+   * where the caller can start the same message in the folder itself: only
+   * a person who chose the copy for this chat may choose again there.
    */
   checkoutHint?: string;
   /**
@@ -677,10 +677,10 @@ export function translateChatError(
   ) {
     return {
       title: 'Chat could not start',
-      body: 'Station couldn’t set up a separate folder for this chat.',
+      body: 'Station couldn’t make a separate copy for this chat.',
       hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
       checkoutHint:
-        'Make a commit on the current branch, or start in the current checkout.',
+        'Make a commit on the current branch, or start without a separate copy.',
       disclosureRaw: true,
     };
   }
@@ -690,11 +690,25 @@ export function translateChatError(
     code === WORKTREE_UNAVAILABLE_CODE &&
     /: the Project folder has (\d+ uncommitted changes?) \(/.exec(text)?.[1];
   if (uncommitted) {
+    const those = uncommitted.startsWith('1 ') ? 'it' : 'them';
     return {
       title: 'Chat could not start',
-      body: `A new worktree starts from the last commit, and this folder has ${uncommitted}.`,
-      hint: 'Commit your changes, or choose “Work in the folder” in the Project’s settings.',
-      checkoutHint: 'Commit your changes, or start in the current checkout.',
+      body: `A separate copy starts from the last commit, and this folder has ${uncommitted}.`,
+      hint: `Commit or discard ${those}, or choose “Work in the folder” in the Project’s settings.`,
+      checkoutHint: `Commit or discard ${those}, or start without a separate copy.`,
+      disclosureRaw: true,
+    };
+  }
+
+  if (
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    text.includes('This repository uses jj')
+  ) {
+    return {
+      title: 'Chat could not start',
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
       disclosureRaw: true,
     };
   }

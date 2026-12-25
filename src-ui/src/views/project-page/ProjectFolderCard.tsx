@@ -6,6 +6,7 @@ import { Tag } from '../../components/Tag';
 import { useConfig } from '../../contexts/ConfigContext';
 import type { useGitStatus } from '../../hooks/useGitStatus';
 import { workspaceModeCopy } from '../../lib/workspace-mode-copy';
+import { branchLabel } from '../../utils/branchLabel';
 
 export function ProjectFolderCard({
   project,
@@ -54,11 +55,11 @@ export function ProjectFolderCard({
             <dd className="project-overview__pending">Checking</dd>
           </>
         )}
-        {status?.isRepo && status.branch && (
+        {status?.isRepo && branchLabel(status) && (
           <>
             <dt>Branch</dt>
             <dd>
-              <Tag>{status.branch}</Tag>
+              <Tag>{branchLabel(status)}</Tag>
             </dd>
           </>
         )}

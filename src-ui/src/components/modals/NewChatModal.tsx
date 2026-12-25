@@ -1857,7 +1857,9 @@ export function NewChatModal({
       (availability
         ? (workspaceMode ?? availability.defaultMode) === 'worktree' &&
           availability.worktreeBase === 'commit'
-        : worktreeBase !== undefined && worktreeBase !== 'no-commits') &&
+        : worktreeBase !== undefined &&
+          worktreeBase !== 'no-commits' &&
+          worktreeBase !== 'jj') &&
       stationIdForEnvironment(startEnvironmentId) === 'current' &&
       !startFiles.length &&
       !sanitizeChatInput(prompt).trimStart().startsWith('/') &&

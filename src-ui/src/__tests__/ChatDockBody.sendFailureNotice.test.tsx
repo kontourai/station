@@ -374,7 +374,7 @@ describe('stale send-failure actions', () => {
     const second = vi.fn();
     const message = {
       ...retryFailure(first),
-      action: { label: 'Start in the current checkout', handler: first },
+      action: { label: 'Start without a separate copy', handler: first },
       secondAction: { label: 'Retry', handler: second },
     };
     const names = () =>
@@ -386,7 +386,7 @@ describe('stale send-failure actions', () => {
       buildSession({ messages: [message] } as Partial<ChatSession>),
     );
     await screen.findByRole('button', { name: 'Retry' });
-    expect(names()).toEqual(['Start in the current checkout', 'Retry']);
+    expect(names()).toEqual(['Start without a separate copy', 'Retry']);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();

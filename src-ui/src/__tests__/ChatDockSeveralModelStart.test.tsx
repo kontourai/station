@@ -793,7 +793,7 @@ test.each(['worktree', 'refused'] as const)(
         ).toBe(true);
       } else {
         expect(notice?.message).toMatch(
-          /separate folder.*text is in the chat draft/i,
+          /separate copy.*text is in the chat draft/i,
         );
         expect(
           notice?.actions?.some((action) => action.label === 'Open chat'),
@@ -1391,7 +1391,7 @@ test.each(['refused', 'unconfirmed'] as const)(
     );
     await screen.findByText(
       outcome === 'refused'
-        ? /couldn.t set up a separate folder/i
+        ? /couldn.t make a separate copy/i
         : /start was not confirmed/i,
     );
     expect(draftField().value).toBe(message);
@@ -1437,7 +1437,7 @@ test.each([true, false])(
       ),
     );
     const result = stationAnswer
-      ? /couldn.t set up a separate folder/i
+      ? /couldn.t make a separate copy/i
       : /start was not confirmed/i;
     expect(await screen.findByText(result)).toBeTruthy();
     expect(draftField().value).toBe(message);
@@ -2012,7 +2012,7 @@ test('continues past a definite middle refusal', async () => {
 });
 
 test.each([
-  ['worktree', 'started in its own worktree', 2],
+  ['worktree', 'started in its own separate copy', 2],
   ['shared', 'started in the shared Project folder', 2],
   ['refused', 'did not start', 1],
 ] as const)(
@@ -2080,7 +2080,7 @@ test('a first-chat timeout waits for its late receipt and skips the other model'
     await act(async () => answer(0, 'worktree'));
     expect(
       screen.getByText(
-        /Model A started in its own worktree.*Model B.*did not start/i,
+        /Model A started in its own separate copy.*Model B.*did not start/i,
       ),
     ).toBeTruthy();
     expect(starts).toHaveLength(1);
@@ -2107,7 +2107,7 @@ test('a timed-out request is still checking and the next model is skipped', asyn
     await act(async () => answer(1, 'worktree'));
     expect(
       screen.getByText(
-        /Model B.*started in its own worktree.*Model C.*did not start/i,
+        /Model B.*started in its own separate copy.*Model C.*did not start/i,
       ),
     ).toBeTruthy();
     expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
@@ -2393,9 +2393,9 @@ test('starts a new worktree from a shared-default Project and offers Add model a
     target: { value: 'worktree' },
   });
   expect(
-    screen.getByRole('option', { name: 'New worktree', selected: true }),
+    screen.getByRole('option', { name: 'Separate copy', selected: true }),
   ).toBeTruthy();
-  expect(screen.getByText('Runs in a new worktree')).toBeTruthy();
+  expect(screen.getByText('Runs in a separate copy')).toBeTruthy();
   await openAddModel();
   expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -2406,8 +2406,13 @@ test('starts a new worktree from a shared-default Project and offers Add model a
 });
 
 test.each([
-  ['not-git', false, 'A new worktree requires a Git repository.'],
-  ['no-commits', false, 'Make a first commit to start in a new worktree.'],
+  ['not-git', false, 'A separate copy needs a Git repository.'],
+  ['no-commits', false, 'Make a first commit to start in a separate copy.'],
+  [
+    'jj',
+    false,
+    'Separate copies don’t work with jj yet.',
+  ],
   ['commit', true, 'Workspace is managed by your organization.'],
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
@@ -2425,7 +2430,7 @@ test.each([
       }),
     ).toBeTruthy();
     expect(
-      within(chip).getByRole('option', { name: 'New worktree' }),
+      within(chip).getByRole('option', { name: 'Separate copy' }),
     ).toHaveProperty('disabled', !locked);
     expect(chip.getAttribute('aria-describedby')).toBe(
       screen.getByText(reason).id,
@@ -2468,7 +2473,7 @@ test('blocks Start for a worktree-default Project in a non-Git folder', async ()
   const reason = document.getElementById(
     start.getAttribute('aria-describedby') ?? '',
   );
-  expect(reason?.textContent).toBe('A new worktree requires a Git repository.');
+  expect(reason?.textContent).toBe('A separate copy needs a Git repository.');
   expect(fixture.dispatchStart).toBeDefined();
   await act(async () => fixture.dispatchStart!());
   expect(starts).toHaveLength(0);
@@ -2491,7 +2496,7 @@ test('describes why the workspace choice is disabled during a pending start', as
   const chip = screen.getByRole('combobox', { name: 'Workspace' });
   expect(chip).toHaveProperty('disabled', true);
   expect(
-    within(chip).getByRole('option', { name: 'New worktree', selected: true }),
+    within(chip).getByRole('option', { name: 'Separate copy', selected: true }),
   ).toBeTruthy();
   const reason = screen.getByText(
     'Starting this chat. Wait before editing the draft.',

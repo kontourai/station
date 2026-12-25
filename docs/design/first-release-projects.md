@@ -228,7 +228,7 @@ On a phone: Navigation pushes: a list of sections, then a detail page with "‹ 
 
 1. **Folder: path, Browse, and a git line (branch, remote).** _(layout; slice 3.10)_
 2. **"Runs on" is the old "Default environment".** The same thing is called a computer elsewhere in Station. This setting chooses which computer runs the work. _(copy; slice 3.10)_
-3. **"How chats use the folder" has three plain options: Station default, the folder directly, or a Git worktree per chat.** The Station default option names what that is today. It replaces "Execution environment: Use the Station default (currently: the current checkout)". _(copy; slice 3.10)_
+3. **"How chats use the folder" has three plain options: Station default, the folder directly, or a separate copy per chat.** The Station default option names what that is today. It replaces "Execution environment: Use the Station default (currently: the current checkout)". _(copy; slice 3.10)_
 4. **The Files tab holds Folder and repositories, Library, and Knowledge.** Browse files opens the Files pane in Chats. Today the same panel appears twice. _(layout; slice 3.12)_
 
 ### `projects-15` Project settings: General

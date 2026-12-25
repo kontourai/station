@@ -46,6 +46,10 @@ import {
   resolveProjectRepositoryForRead,
 } from '../../services/projects/git-read-repository.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
+import {
+  usesJj,
+  versionControlFact,
+} from '../../services/projects/version-control.js';
 import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
@@ -267,11 +271,12 @@ async function scanWorkspaceRepos(
           () => '',
         ),
     );
-  const describeRepo = (root: string, branch: string) => ({
+  const describeRepo = async (root: string, branch: string) => ({
     root,
     name: basename(root),
     relativePath: relative(workspace, root) || '.',
     branch,
+    ...(await versionControlFact(root)),
   });
 
   const roots = await discoverRepos(workspace);
@@ -282,7 +287,7 @@ async function scanWorkspaceRepos(
     projectScoped && !workspaceHasMarker ? await readBranch(workspace) : null;
   const enclosing =
     enclosingRead?.ok && isCanonicalPathWithin(enclosingRead.top, workspace)
-      ? describeRepo(enclosingRead.top, enclosingRead.value)
+      ? await describeRepo(enclosingRead.top, enclosingRead.value)
       : undefined;
 
   const repos = await mapWithConcurrency(
@@ -328,14 +333,16 @@ async function readWorkspaceStatus(
         encoding: 'utf-8' as const,
         timeout: GIT_READ_TIMEOUT_MS,
       };
-      const [branch, status] = await Promise.all([
+      const [branch, status, versionControl] = await Promise.all([
         execGit(
           [...repository.repoArgs, 'rev-parse', '--abbrev-ref', 'HEAD'],
           opts,
         ),
         execGit([...repository.repoArgs, 'status', '--porcelain'], opts),
+        versionControlFact(repository.top),
       ]);
       return {
+        ...versionControl,
         branch: branch.stdout.trim(),
         uncommittedChanges: status.stdout
           .split('\n')
@@ -408,6 +415,10 @@ function repositoryRefused(c: Context, reason: string): Response {
   );
 }
 
+/** jj and git each keep their own record of a write; Station makes git's. */
+const USES_JJ_MESSAGE =
+  'This repository uses jj. Commit, switch and push with jj, or ask an agent';
+
 /** One sentence per refusal; the route never words git's own output. */
 function refusalMessage(refusal: CodingGitRefusal): string {
   switch (refusal.code) {
@@ -435,6 +446,8 @@ function refusalMessage(refusal: CodingGitRefusal): string {
       return 'Resolve and stage the conflicting files in Git, then commit again';
     case 'too-many-changes':
       return 'More than 5000 files would be committed. Add build output and dependencies to .gitignore, or commit from a terminal';
+    case 'uses-jj':
+      return USES_JJ_MESSAGE;
     case 'detached-head':
       return 'The repository is not on a branch (detached HEAD). Check out or create a branch, then try again';
     case 'invalid-branch':
@@ -999,26 +1012,33 @@ export function createCodingRoutes(
           const git = (args: string[]) =>
             execGit([...repository.repoArgs, ...args], opts);
 
-          const [branchOut, statusOut, logOut, trackingOut, remotes] =
-            await Promise.all([
-              git(['rev-parse', '--abbrev-ref', 'HEAD']),
-              git(['status', '--porcelain']),
-              git(['log', '-1', '--format=%H|%an|%ar|%s']).catch(() => ({
-                stdout: '',
-              })),
-              git([
-                'rev-list',
-                '--left-right',
-                '--count',
-                'HEAD...@{upstream}',
-              ]).catch(() => ({ stdout: '' })),
-              // #1536 G5: whether Push has anywhere to go. Through the shared
-              // reader, which is the one place that keeps "this checkout has
-              // no remotes" and "git could not be run" apart — collapsing
-              // them would disable Push over an unreadable config, which is
-              // a different fact.
-              readRemotes(repository.top, { gitArgs: repository.repoArgs }),
-            ]);
+          const [
+            branchOut,
+            statusOut,
+            logOut,
+            trackingOut,
+            remotes,
+            versionControl,
+          ] = await Promise.all([
+            git(['rev-parse', '--abbrev-ref', 'HEAD']),
+            git(['status', '--porcelain']),
+            git(['log', '-1', '--format=%H|%an|%ar|%s']).catch(() => ({
+              stdout: '',
+            })),
+            git([
+              'rev-list',
+              '--left-right',
+              '--count',
+              'HEAD...@{upstream}',
+            ]).catch(() => ({ stdout: '' })),
+            // #1536 G5: whether Push has anywhere to go. Through the shared
+            // reader, which is the one place that keeps "this checkout has
+            // no remotes" and "git could not be run" apart — collapsing
+            // them would disable Push over an unreadable config, which is
+            // a different fact.
+            readRemotes(repository.top, { gitArgs: repository.repoArgs }),
+            versionControlFact(repository.top),
+          ]);
 
           const changes = statusOut.stdout
             .split('\n')
@@ -1119,6 +1139,7 @@ export function createCodingRoutes(
             // workspace. Lets the UI know which repo the active path
             // belongs to.
             repoRoot: repository.top,
+            ...versionControl,
             branch: branchOut.stdout.trim(),
             unpushed,
             changes,
@@ -1462,6 +1483,11 @@ export function createCodingRoutes(
           env: repository.env,
         };
         const { repoArgs } = repository;
+        if (await usesJj(repository.top))
+          return c.json(
+            { success: false, error: USES_JJ_MESSAGE, code: 'uses-jj' },
+            409,
+          );
         const holder =
           !create &&
           (

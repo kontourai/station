@@ -441,7 +441,7 @@ test('phone workspace choices are full targets by touch and keyboard, clear of t
       exact: true,
     });
     const worktree = choices.getByRole('radio', {
-      name: 'A Git worktree per chat',
+      name: 'A separate copy per chat',
       exact: true,
     });
     for (const choice of [inherit, shared, worktree]) {
@@ -525,10 +525,20 @@ test('phone workspace choices are full targets by touch and keyboard, clear of t
     await saveBar(page).waitFor({ state: 'detached' });
     expect(await inherit.isChecked(), run).toBe(true);
 
-    // Without a repository the worktree choice is off and arrows skip it.
-    await setGit(page, { isRepo: false });
-    await selectSection(page, 'Workspace');
-    expect(await worktree.isDisabled(), run).toBe(true);
+    // Where no separate copy can be made the choice is off and says why.
+    for (const [git, reason] of [
+      [
+        { isRepo: true, branch: 'HEAD', versionControl: 'jj' },
+        'Separate copies don’t work with jj yet.',
+      ],
+      [{ isRepo: false }, 'Separate copies need a Git repository.'],
+    ] as const) {
+      await setGit(page, git);
+      await selectSection(page, 'Workspace');
+      await choices.getByText(reason, { exact: true }).waitFor();
+      expect(await worktree.isDisabled(), run).toBe(true);
+    }
+    // Arrows skip it.
     await worktree.scrollIntoViewIfNeeded();
     const off = (await worktree.boundingBox())!;
     await page.touchscreen.tap(off.x + off.width / 2, off.y + off.height / 2);

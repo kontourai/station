@@ -56,6 +56,7 @@ import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection'
 import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
+import { branchLabel, branchPhrase } from '../utils/branchLabel';
 
 const loadLibrary = () =>
   import('./project-page/ProjectLibrarySection').then(
@@ -159,7 +160,7 @@ function ProjectOperatorPage({
       : undefined;
   const git = useGitStatus(slug, project.workingDirectory);
   const gitStatus = git.isError ? undefined : git.data;
-  const branch = gitStatus?.isRepo ? gitStatus.branch : undefined;
+  const branch = gitStatus?.isRepo ? branchLabel(gitStatus) : undefined;
   // The header's branch tag arrives with the git read and pushed the views
   // right. While that read is out its slot holds the width the tag last
   // settled at on this device (lib/settled-height.ts). The memory lives here,
@@ -383,7 +384,9 @@ function ProjectOperatorPage({
                   slug={slug}
                   projectId={project.id}
                   folder={project.workingDirectory}
-                  branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+                  branch={
+                    gitStatus?.isRepo ? branchPhrase(gitStatus) : undefined
+                  }
                   actions={
                     <>
                       <Button onClick={() => setShowAddPane(true)}>
