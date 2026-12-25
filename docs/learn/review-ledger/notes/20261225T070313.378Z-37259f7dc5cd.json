@@ -1,0 +1,11 @@
+{
+  "revision": "b4b0e848b61a45f182de898b187558add684b04e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

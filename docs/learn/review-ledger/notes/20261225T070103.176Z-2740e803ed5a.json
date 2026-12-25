@@ -1,0 +1,15 @@
+{
+  "revision": "b4b0e848b61a45f182de898b187558add684b04e",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the pages citing this source: Private connection's first line now says it is an early version (details in its description), and Global find reads its chat list on each opening (refetchOnMount passed through the inventory query). The pages' claims still hold.","inputs":["packages/contracts/src/settings-registry.ts"]}
+  ]
+}
