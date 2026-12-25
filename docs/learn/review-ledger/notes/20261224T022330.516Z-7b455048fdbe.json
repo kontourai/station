@@ -1,0 +1,17 @@
+{
+  "revision": "3101fb315c91a40926184f273a25351c89d52007",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The output of a scheduled run opens in its own dialog now; the link follows it. How it is read is unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx","src-ui/src/components/scheduler/RunOutputDialog.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Checked the changed Runs and Where results go passages against the page, the form and a walk through the built app on desktop and phone.","inputs":["docs/user/automations.md","src-server/services/scheduling/__tests__/project-schedules.test.ts","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/AutomationPage.tsx","src-ui/src/views/schedule/AutomationRunsSection.tsx"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"A Project schedule whose Agent names Station's own engine starts on it like one that names none. The page describes how a job starts a Task, not which engine value it passes; unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/project-lifecycle-composition.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"The test it cites changed only the address of a link; what the page says about the panel is unchanged.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the automation and Skills steps against the changed form and link: steps and labels are unchanged. The start notice that is gone is not mentioned.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SchedulerJobDialogHost.authority.test.tsx","src-ui/src/__tests__/SkillsView.test.tsx","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/views/ScheduleView.css","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"A skill's link to an Agent opens that Agent's Skills tab now; the page does not say which tab opens.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]}
+  ]
+}

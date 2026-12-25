@@ -76,10 +76,14 @@ afterEach(() => {
 });
 
 describe('scheduler event invalidation', () => {
-  test('keeps started and missed events scheduler-only', () => {
+  test('a started run is read into the run list too', () => {
     expect(getSchedulerEventInvalidationKeys('job.started')).toEqual([
       ['scheduler'],
+      ['runs'],
     ]);
+  });
+
+  test('keeps missed and deferred events scheduler-only', () => {
     expect(getSchedulerEventInvalidationKeys('job.missed')).toEqual([
       ['scheduler'],
     ]);
@@ -175,6 +179,7 @@ describe('scheduler toasts name the automation by its display name', () => {
       id: 'run-2',
       error: 'boom',
     });
+    // A start is said by the page and the list, not by a floating notice.
     // The job is not in the cache: neutral words, never the slug.
     emitSchedulerEvent({ event: 'job.started', job: 'unlisted-job' });
     emitSchedulerEvent({ event: 'job.completed', job: 'unlisted-job' });
@@ -186,10 +191,8 @@ describe('scheduler toasts name the automation by its display name', () => {
 
     const messages = showToast.mock.calls.map((call) => call[0]);
     expect(messages).toEqual([
-      'Audit test scripted run started',
       'Audit test scripted run completed (3.2s)',
       'Audit test scripted run failed: boom',
-      'An automation started',
       'An automation completed',
       'An automation failed: timed out',
     ]);

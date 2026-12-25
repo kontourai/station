@@ -24,7 +24,6 @@ import {
   readStationHomeBackupManifest,
   readStationHomeRecovery,
   restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   StationHomeArchiveError,
@@ -35,6 +34,7 @@ import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '../station-home-schema.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 
 const roots: string[] = [];
 

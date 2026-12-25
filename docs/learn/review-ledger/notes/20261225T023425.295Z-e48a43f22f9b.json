@@ -1,0 +1,91 @@
+{
+  "revision": "ebfc773a791012b6f47377896587da753684a3c8",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read the row on the checkpoint restore command. It names the owner of the CLI code; the added refusal reason passes through it unchanged.","inputs":["docs/architecture/abstraction-review.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/workspace-identity.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Read the passage where a tightening restores the reported workspace baseline. That is an approval posture, not a restore of files.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/event-content-spill.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Read the passage on rewind that sets checkpoint restore apart. It stays true; only the list of refusal reasons grew.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Read the lines that mention git. They tell an agent to copy a commit id; none says that a message needs git.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/__tests__/orchestration.routes.test.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/contracts.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the new refusal to the section on workspace checkpoint restore and checked it against the client type and the barrier.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/checkpoint-restore.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat/CheckpointRestoreButton.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Read the passage that sets rewind apart from checkpoint restore. Neither the rewind nor its results changed.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the sentence that a rewind is no checkpoint restore. It stays true.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Added that chats work without git and that a restore is refused beside a chat in a repository meanwhile. Checked against the identity and barrier tests.","inputs":["docs/user/workspace-checkpoints.md","packages/sdk/src/client/checkpoint-restore.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/workspace-identity.ts","src-ui/src/components/chat/CheckpointRestoreButton.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Searched the page for restore, checkpoint, workspace identity and git as a condition of a message. It states none of them. The change only adds a refusal reason and lets a turn run when git gives no answer.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"It shows the inspection of a request, not a restore or a failed send. Neither changed.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"It shows the inspection of a request, not a restore or a failed send. Neither changed.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

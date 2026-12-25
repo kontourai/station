@@ -481,7 +481,13 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
-  the dock to its toolbar, since there is no chat behind it; a draft someone
+  the dock to its toolbar, since there is no chat behind it, also when the dock
+  is open only because this device remembers it. Going to another page is not a
+  dismissal: the dock's own draft stays, with its text and files, unless that
+  page opens a chat or brings its own. With something in it, it also stays with the
+  Project it was written for; an empty one follows the page, and a Project chosen
+  in it moves it there. The dock also stays while a layout route
+  is still loading (`App`'s `showAmbientChatDock`). A draft someone
   asked for (New chat, a Project or plugin request) puts the dock back as it
   was with its text kept: folded again if the draft unfolded it, else open on
   the chat behind it or the dock's own draft. A chat that was picked but
@@ -517,8 +523,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
   a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
-  same Project: the dock's Project when the draft closed (a Project
-  picked inside the draft does not move it), or none; a draft a sender opened hands
+  same Project: the one it was for when it closed (a Project
+  picked inside the draft moves it), or none; a draft a sender opened hands
   its text back to that sender instead. The text lives as long as the dock
   does: switching Station or signing out remounts the dock and drops it, and
   it is never sent by itself. Idle auto-hide
@@ -1780,15 +1786,16 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    caret, and Commands); **Work in this
    project** (Open terminal, which places the Project's Terminal in the bottom dock
    region with a shell open, adopting a running one, even where the pane would
-   otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
-   chat shows; Delegate…); and **This conversation** (Continue with another agent…,
+   otherwise show its kind picker (`requestProjectShell`); Open in Chats, which opens this chat on the Chats page filtered to
+   its Project (built-in Coding's address now redirects there), not offered with the Chat workspace preview on, where the chat and
+   its panels already sit side by side; a plugin layout that owns Chat keeps its own Open in entry; Delegate…); and **This conversation** (Continue with another agent…,
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
    Terminal pane binds to the dock's Project, and in it to the open chat when that
    chat works in a separate copy). In a Project chat, the header also
-   offers a direct **Open in Coding** button (and keeps **Open in Coding** / desktop
-   **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
+   offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
+   **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
    **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing

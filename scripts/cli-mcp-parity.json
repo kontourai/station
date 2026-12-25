@@ -977,6 +977,10 @@
       "exempt": "local-host",
       "reason": "Launchd/systemd/Windows service management."
     },
+    "service recover": {
+      "exempt": "person-only",
+      "reason": "A person chooses which copy of their data Station uses after a failed update; never an agent's decision."
+    },
     "service run": {
       "exempt": "local-host",
       "reason": "Launchd/systemd/Windows service management."

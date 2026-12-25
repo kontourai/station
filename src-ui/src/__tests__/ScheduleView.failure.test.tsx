@@ -174,6 +174,8 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => runMutation,
   useToggleJob: () => toggleMutation,
   useDeleteJob: () => deleteMutation,
+  useEditJob: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
+  useScheduledConversationTargetCapability: () => ({ data: true }),
   // Added when useScheduler gained it and the view adopted it. This
   // factory must name EVERY export the view reaches, so each new hook
   // reds this suite until listed (archive#4292). The partial-mock form
