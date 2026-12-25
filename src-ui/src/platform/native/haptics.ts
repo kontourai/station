@@ -5,6 +5,7 @@
  * `haptics` capability and never import Tauri or OS APIs directly.
  */
 
+import { nativePlatformPromise } from './host';
 import type { HapticFeedbackKind } from './types';
 
 export const STREAMING_HAPTIC_THROTTLE_MS = 320;
@@ -104,8 +105,6 @@ export function triggerHaptic(kind: HapticFeedbackKind): void {
   if (!hapticsUserEnabled) return;
   void (async () => {
     try {
-      // Dynamic import avoids a static cycle with `./index` (adapter factory).
-      const { nativePlatformPromise } = await import('./index');
       const adapter = await nativePlatformPromise;
       if (adapter.capability('haptics').state !== 'enabled') return;
       await adapter.hapticFeedback(kind);
