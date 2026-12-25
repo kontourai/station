@@ -220,9 +220,27 @@ const reviewLayout = {
   lifecycle: { state: 'installed' },
 };
 
+const gitFixture = vi.hoisted(() => ({
+  state: 'ready',
+  refetch: vi.fn(async () => undefined),
+}));
+afterEach(() => {
+  gitFixture.state = 'ready';
+  gitFixture.refetch.mockClear();
+});
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   mutateJson: (...args: unknown[]) => repositoryFixture.mutate(...args),
+  useSystemStatusForApiBaseQuery: (
+    _apiBase: string,
+    _poll: unknown,
+    config: { enabled: boolean },
+  ) => ({
+    data: config.enabled
+      ? { developerServices: [{ id: 'git', state: gitFixture.state }] }
+      : undefined,
+    refetch: gitFixture.refetch,
+  }),
   getJson: async (url: string) => {
     if (
       repositoryFixture.enabled &&
@@ -1878,7 +1896,7 @@ describe('NewProjectModal: one question, three sources', () => {
   function stationClones(
     ...outcomes: Array<
       | { kind: 'ready'; checkout: string }
-      | { kind: 'failed' }
+      | { kind: 'failed'; cause?: 'git-missing' }
       | { kind: 'refused'; reason: string }
     >
   ) {
@@ -1914,7 +1932,10 @@ describe('NewProjectModal: one question, three sources', () => {
                 request: body,
                 phase: 'failed',
                 error:
-                  'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+                  "Git couldn't copy this repository. Check the address, this computer's access to it, and the branch or tag, then try again.",
+                ...(outcome?.kind === 'failed' && outcome.cause
+                  ? { cause: outcome.cause }
+                  : {}),
               };
         repositoryFixture.records.set(body.requestId, record);
         return new Response(JSON.stringify({ success: true, data: record }));
@@ -2828,6 +2849,12 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.click(createProjectButton());
 
     await screen.findByText("Station couldn't clone this repository.");
+    // What can be wrong, in order: the address, or this Station's access to it.
+    expect(
+      screen.getByText(
+        "Check the address, and that Kontour Station's computer can open it.",
+      ),
+    ).toBeTruthy();
     // The record does not say why, so the form does not guess: not that the
     // repository is missing, and not that a sign-in is at fault.
     expect(screen.queryByText(/doesn't exist/)).toBeNull();
@@ -2843,12 +2870,10 @@ describe('NewProjectModal: one question, three sources', () => {
         .getByLabelText('Address of the repository')
         .getAttribute('aria-invalid'),
     ).toBe('true');
-    expect(
-      screen.getByText('Nothing was created. Fix the address and try again.'),
-    ).toBeTruthy();
-    // Try again is the footer's primary and the block's own action.
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
+    // One way to try again: the footer's.
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(
-      2,
+      1,
     );
     expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull();
     expect(
@@ -2863,6 +2888,60 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.getByText(/^Operation /)).toBeTruthy();
   });
 
+  test('without Git on the Station computer it says so before a clone is tried, and asks again by itself', async () => {
+    gitFixture.state = 'not_installed';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      expect(
+        screen.getByText("Git isn't installed on Kontour Station."),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Install it, or use a folder instead.'),
+      ).toBeTruthy();
+      // Nothing to fill in that could only fail, and no Create for it.
+      expect(screen.queryByLabelText('Address of the repository')).toBeNull();
+      expect(createProjectButton()).toHaveProperty('disabled', true);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(gitFixture.refetch).toHaveBeenCalled();
+      // Installed meanwhile: the form is back without a press.
+      gitFixture.state = 'ready';
+      view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
+      expect(screen.getByLabelText('Address of the repository')).toBeTruthy();
+      expect(screen.queryByText(/Git isn't installed/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+  });
+
+  test('without Git, Use a folder goes on with a folder', () => {
+    gitFixture.state = 'not_installed';
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a folder' }));
+    expect(screen.getByLabelText('Project folder')).toBeTruthy();
+    expect(screen.queryByText(/Git isn't installed/)).toBeNull();
+  });
+
+  test('a clone that failed for a missing Git does not blame the address', async () => {
+    stationClones({ kind: 'failed', cause: 'git-missing' });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    expect(
+      await screen.findByText("Git isn't installed on the Station computer."),
+    ).toBeTruthy();
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
+    expect(
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
+    ).not.toBe('true');
+  });
+
   test('Try again after a failed clone clones again and, on success, makes the project', async () => {
     stationClones(
       { kind: 'failed' },
@@ -2874,9 +2953,7 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.click(createProjectButton());
     await screen.findByText("Station couldn't clone this repository.");
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     expect(repositoryFixture.mutate).toHaveBeenCalledTimes(2);
@@ -2908,9 +2985,7 @@ describe('NewProjectModal: one question, three sources', () => {
       screen.getByText("Station couldn't clone this repository."),
     ).toBeTruthy();
     expect(createProjectMock).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('Nothing was created. Fix the address and try again.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
   });
 
   test('Use a folder instead moves to the folder source with nothing created', async () => {
@@ -2984,9 +3059,7 @@ describe('NewProjectModal: one question, three sources', () => {
     const firstId = firstRequest?.requestId;
     expect(firstId).toBeTruthy();
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() =>
       expect(repositoryFixture.mutate).toHaveBeenCalledTimes(2),
@@ -3034,18 +3107,14 @@ describe('NewProjectModal: one question, three sources', () => {
 
     // The operation question comes back 404: the Station never recorded it.
     await screen.findByText('Station has no record of this clone.');
-    expect(
-      screen.getByText('Nothing was created. Fix the address and try again.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
     const firstRequest = repositoryFixture.mutate.mock.calls[0]?.[3] as
       | { requestId: string }
       | undefined;
     const firstId = firstRequest?.requestId;
     expect(firstId).toBeTruthy();
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     const second = repositoryFixture.mutate.mock.calls[1];
@@ -3128,7 +3197,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(details.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(/^Operation /)).toBeTruthy();
     // The server's own record is there for whoever reports it.
-    expect(screen.getByText(/Repository acquisition failed/)).toBeTruthy();
+    expect(screen.getByText(/Git couldn't copy this repository/)).toBeTruthy();
   });
 
   function holdClone() {

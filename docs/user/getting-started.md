@@ -149,7 +149,8 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project** and watch the clone progress.
+   until you edit it. If the Station host has no Git, New Project says so first.
+   Choose **Create project** and watch the clone progress.
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.

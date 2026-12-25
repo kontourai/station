@@ -650,6 +650,8 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  /** Set when the Station computer has no git: the source is not at fault. */
+  cause?: 'git-missing';
   interrupted?: true;
   cleanup?: 'pending';
   updatedAt: string;

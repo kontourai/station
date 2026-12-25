@@ -24,6 +24,7 @@ import { z } from 'zod/v3';
 import {
   execGit,
   isLocalGitSource,
+  readGitPresence,
   spawnCancellableGit,
 } from '../../utils/git-exec.js';
 import { createLogger } from '../../utils/logger.js';
@@ -70,6 +71,7 @@ const recordSchema = z
       .optional(),
     canonicalRemote: z.string().min(1).optional(),
     error: z.string().max(256).optional(),
+    cause: z.literal('git-missing').optional(),
     interrupted: z.literal(true).optional(),
     cleanup: z.literal('pending').optional(),
     updatedAt: z.string().datetime(),
@@ -968,11 +970,16 @@ export class RepositoryAcquisitionService {
         await takeBack();
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
+        // The address is not at fault when there is no git to ask it with.
+        const gitMissing = (await readGitPresence()) === 'not_installed';
+        assertCurrent();
         const failed: RepositoryAcquisition = {
           ...acquiring,
           phase: 'failed',
-          error:
-            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+          error: gitMissing
+            ? "Git isn't installed on the Station computer. Install it, then try again."
+            : "Git couldn't copy this repository. Check the address, this computer's access to it, and the branch or tag, then try again.",
+          ...(gitMissing ? { cause: 'git-missing' as const } : {}),
           updatedAt: new Date().toISOString(),
           cleanup: 'pending',
         };
