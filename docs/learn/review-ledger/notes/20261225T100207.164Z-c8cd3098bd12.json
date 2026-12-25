@@ -1,0 +1,7 @@
+{
+  "revision": "f4b622808912dc61a641215901e7d074a6c18293",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only three refusal sentences of the Obsidian adapter's folder check changed. Read the map's entries for the knowledge store: paths, owners and links are as described; it names none of these sentences.","inputs":["docs/architecture/module-map.md","src-server/knowledge-store/adapters/obsidian-store.ts"]}
+  ]
+}
