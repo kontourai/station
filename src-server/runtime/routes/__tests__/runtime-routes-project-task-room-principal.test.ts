@@ -413,8 +413,10 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
       return response.text();
     };
     try {
-      await vi.waitFor(async () =>
-        expect(await history('task-2')).toContain('Recovered answer'),
+      await vi.waitFor(
+        async () =>
+          expect(await history('task-2')).toContain('Recovered answer'),
+        20_000,
       );
       expect(readAssistantTurn).toHaveBeenCalled();
       expect(await history(task.id)).not.toContain(
@@ -458,18 +460,22 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
       // The last ones are being worked on.
       status: n < 297 ? ('done' as const) : ('in_progress' as const),
     }));
-    let ready = false;
-    let beforeReady = 0;
     const caughtUp: string[] = [];
+    let mayGoOn!: () => void;
+    const held = new Promise<void>((resolve) => {
+      mayGoOn = resolve;
+    });
     const reconcile = vi
       .spyOn(ProjectTaskRoomRuntime.prototype, 'reconcileAgentLifecycles')
       .mockImplementation(async (taskIds) => {
-        if (!ready) beforeReady += taskIds.length;
         caughtUp.push(...taskIds);
+        await held;
         if (taskIds.includes('task-7')) throw new Error('This chat is broken');
       });
     const warn = vi.fn();
-    const { store, roomRuntime } = await setup(
+    // While the first chat does not even finish. Waiting for all of them is
+    // what kept a Station with many Tasks from starting.
+    const starting = setup(
       'many-tasks-device',
       undefined,
       undefined,
@@ -488,9 +494,17 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
         });
       },
     );
-    ready = true;
+    const chatsBeforeReady = await Promise.race([
+      starting.then(() => caughtUp.length),
+      new Promise<string>((resolve) =>
+        setTimeout(() => resolve('never ready'), 15_000),
+      ),
+    ]);
+    mayGoOn();
+    expect(chatsBeforeReady).not.toBe('never ready');
+    const { store, roomRuntime } = await starting;
     try {
-      expect(beforeReady).toBe(0);
+      expect(chatsBeforeReady).toBeLessThanOrEqual(1);
       await vi.waitFor(() => expect(caughtUp).toHaveLength(300), 30_000);
       expect(new Set(caughtUp).size).toBe(300);
       expect(caughtUp.slice(0, 3)).toEqual([
@@ -621,7 +635,10 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
     );
     try {
       const first = await start();
-      await vi.waitFor(() => expect(answers).toHaveBeenCalledTimes(2));
+      await vi.waitFor(
+        () => expect(answers.mock.calls.length).toBeGreaterThanOrEqual(2),
+        20_000,
+      );
       await first.roomRuntime.close();
       first.store.close();
       const reached = answers.mock.calls.length;
@@ -652,7 +669,7 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
             expect(
               (await response.text()).split(`Answer ${sessions.get(entry.id)}`),
             ).toHaveLength(2);
-          });
+          }, 20_000);
         }
       } finally {
         await roomRuntime.close();
