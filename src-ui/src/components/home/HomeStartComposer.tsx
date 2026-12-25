@@ -23,6 +23,7 @@ import {
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
@@ -73,6 +74,7 @@ import { describeReadFailure, SkeletonList } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
+import { publishHomeEngineAsk } from './homeEngineAsk';
 import { useSettlingEngine } from './useSettlingEngine';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
@@ -222,7 +224,9 @@ export function HomeStartComposer({
 }) {
   const { namespace, status } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
-  const { setDockState, isDockOpen, activeChat } = useNavigation();
+  const { setDockState, isDockOpen, isDockMaximized, activeChat } =
+    useNavigation();
+  const isMobile = useIsMobile();
   const dockDraftOpen = useDockNewChatDraftOpen();
   const [homePainted, setHomePainted] = useState(false);
   // An open dock showing a chat or its New chat draft has a composer of its
@@ -231,12 +235,14 @@ export function HomeStartComposer({
   const dockHoldsComposer =
     isDockOpen && (Boolean(activeChat) || dockDraftOpen);
   useEffect(() => {
-    if (projectSlug || dockHoldsComposer) return;
+    if (projectSlug) return;
     // The first callback runs before the browser paints the mounted form.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
+        // Beside an open New chat Home has no box, but it is still the first
+        // view: what waits for it (the engines' marks) must not wait for one.
         markHomeStartPainted();
-        setHomePainted(true);
+        if (!dockHoldsComposer) setHomePainted(true);
       });
     });
     return () => cancelAnimationFrame(frame);
@@ -672,6 +678,19 @@ export function HomeStartComposer({
     !agent &&
     !needsChoice &&
     firstRun?.found.rows.some(({ step }) => step === 'add') === true;
+  // A dock over the whole page (a phone's, or full screen) hides the cards.
+  const engineAsk =
+    projectSlug || isMobile || (isDockOpen && isDockMaximized)
+      ? undefined
+      : chooseEngineFirst
+        ? 'choose'
+        : addFirst
+          ? 'add'
+          : undefined;
+  useEffect(() => {
+    publishHomeEngineAsk(engineAsk);
+    return () => publishHomeEngineAsk(undefined);
+  }, [engineAsk]);
   const setupAgent = preparing ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(

@@ -144,6 +144,7 @@ import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
 import { HomeFolderLabel } from '../HomeFolderLabel';
+import { useHomeEngineAsk } from '../home/homeEngineAsk';
 import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import { ModelPickerDialogFrame } from '../session/ModelPickerDialogFrame';
@@ -674,6 +675,14 @@ export function NewChatModal({
         (station) => station.id === startEnvironmentId,
       )?.kind !== 'ssh',
   );
+  // Home, in view beside this draft, already asks for an engine: one question,
+  // and the box says where it is. An agent picked here, or a chat for another
+  // Station, is this draft's own matter.
+  const homeEngineAsk = useHomeEngineAsk();
+  const homeAsks =
+    targetStart.active || automaticMode || start.agentSource === 'picked'
+      ? undefined
+      : homeEngineAsk;
   const bindProject = useBindStartProject();
   // #3350: the dock names a project the list has not loaded yet. Until it
   // has, the chips wait and Start is unavailable. The same applies while
@@ -2657,7 +2666,7 @@ export function NewChatModal({
             )}
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
-            ) : needsChoice ? null : !draftAgent ||
+            ) : needsChoice || homeAsks ? null : !draftAgent ||
               !agentRunnability(draftAgent).runnable ? (
               <React.Suspense
                 fallback={
@@ -2858,6 +2867,12 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
+            startBlockedReason={
+              homeAsks &&
+              (homeAsks === 'choose'
+                ? 'Choose an engine on Home to start'
+                : 'Add an engine on Home to start')
+            }
             startUnavailableReason={
               memoryBlocked ??
               worktreeBaseNote ??

@@ -33,6 +33,10 @@ import {
 } from 'vitest';
 import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
 import { StartComposer } from '../components/chat-start/StartComposer';
+import {
+  publishHomeEngineAsk,
+  useHomeEngineAsk,
+} from '../components/home/homeEngineAsk';
 import { displayableProjectIcon } from '../components/icons/ProjectIcon';
 import { projectAccents } from '../components/project-sidebar/projectAccent';
 import type { AgentData } from '../contexts/AgentsContext';
@@ -89,6 +93,7 @@ const state = vi.hoisted(() => {
     /** App config as `useConfig` serves it; absent unless a test sets it. */
     config: undefined as Record<string, unknown> | undefined,
     dockOpen: false,
+    dockMaximized: false,
     /** The chat the dock shows (`?chat=`), or null for an empty dock. */
     activeChat: null as string | null,
     requestAuthority,
@@ -318,9 +323,22 @@ vi.mock('../components/session/SessionModelPicker', () => ({
     </>
   ),
 }));
+const firstView = vi.hoisted(() => ({ painted: vi.fn() }));
+vi.mock('../app-shell/after-home-paint', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../app-shell/after-home-paint')>();
+  return {
+    ...actual,
+    markHomeStartPainted: () => {
+      firstView.painted();
+      actual.markHomeStartPainted();
+    },
+  };
+});
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
     isDockOpen: state.dockOpen,
+    isDockMaximized: state.dockMaximized,
     activeChat: state.activeChat,
     selectedProject: null,
     selectedProjectLayout: null,
@@ -377,6 +395,7 @@ beforeEach(() => {
   // Two Agents are ready, and the person settled on one long ago.
   state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
   state.dockOpen = false;
+  state.dockMaximized = false;
   state.requestAuthority.epoch = 0;
   state.requestScope = {
     apiBase: 'http://station.test',
@@ -385,6 +404,7 @@ beforeEach(() => {
   };
   state.activeChat = null;
   publishDockNewChatDraftOpen(false);
+  publishHomeEngineAsk(undefined);
   resetStartChoicesForTests();
   localStorage.clear();
   sessionStorage.clear();
@@ -678,6 +698,7 @@ test('visiting Fleet keeps a hidden Home draft without replacing an active chat'
   expect(openFleet()).toBe(true);
   home.unmount();
   state.dockOpen = false;
+  state.dockMaximized = false;
   const other = renderHomeUnder('ns-2');
   expect(screen.queryByDisplayValue('Keep this private draft')).toBeNull();
   other.unmount();
@@ -850,6 +871,74 @@ describe('an Agent that is not set up is never selected for you', () => {
       home().queryByRole('region', { name: 'Set up an engine' }),
     ).toBeNull();
   }, 30_000);
+
+  test('Home beside an open New chat still counts as the first view', async () => {
+    // The engines' marks on Home's cards wait for it: without it they stayed
+    // empty for 30 seconds.
+    state.agents = [MUSE];
+    state.dockOpen = true;
+    publishDockNewChatDraftOpen(true);
+    firstView.painted.mockClear();
+    render(<HomeStartComposer firstSession chooseEngineFirst />);
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    await waitFor(() => expect(firstView.painted).toHaveBeenCalled());
+  });
+
+  test.each([
+    ['choose', 'Choose an engine on Home to start'],
+    ['add', 'Add an engine on Home to start'],
+  ] as const)(
+    'while Home in view asks to %s an engine, the dock asks nothing and says where',
+    async (ask, words) => {
+      state.agents = [MUSE];
+      publishHomeEngineAsk(ask);
+      const { dock } = renderBoth(undefined, { only: 'dock' });
+      expect(await within(dock()).findByText(words)).toBeTruthy();
+      expect(
+        within(dock()).queryByRole('region', { name: 'Set up an engine' }),
+      ).toBeNull();
+      // Home leaves, or stops asking: the dock asks itself again.
+      act(() => publishHomeEngineAsk(undefined));
+      await within(dock()).findByRole(
+        'region',
+        { name: 'Set up an engine' },
+        { timeout: 15_000 },
+      );
+      expect(within(dock()).queryByText(words)).toBeNull();
+    },
+    30_000,
+  );
+
+  test('Home says that it asks only while its cards are in view', () => {
+    const asked: Array<string | undefined> = [];
+    function Dock() {
+      asked.push(useHomeEngineAsk());
+      return null;
+    }
+    const home = (on: boolean) => (
+      <>
+        <Dock />
+        {on && <HomeStartComposer firstSession chooseEngineFirst />}
+      </>
+    );
+    state.agents = [MUSE];
+    state.dockOpen = true;
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderView(home(true), { wrapper });
+    expect(asked.at(-1)).toBe('choose');
+    // A full-screen dock covers them.
+    state.dockMaximized = true;
+    view.rerender(home(true));
+    expect(asked.at(-1)).toBeUndefined();
+    state.dockMaximized = false;
+    view.rerender(home(true));
+    expect(asked.at(-1)).toBe('choose');
+    view.rerender(home(false));
+    expect(asked.at(-1)).toBeUndefined();
+  });
 
   test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
     // #5401: the Station default names an Agent this Station no longer has,

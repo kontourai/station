@@ -423,6 +423,10 @@ stand above the composer and hold the page's heading, so the composer has none
 of its own (no heading, no lede, no Agent or model choice). Its Start is disabled
 and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
+The dock's New chat, open beside those cards, does not ask a second time: it
+leaves out its setup card and says "Choose an engine on Home to start". Where the
+dock covers Home (a phone, full screen), or an Agent was picked in it, it keeps
+the card.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
 work loads, then stays that size on established Home. While Home cannot yet
