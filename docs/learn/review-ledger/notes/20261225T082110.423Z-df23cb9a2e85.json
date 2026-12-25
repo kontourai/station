@@ -1,0 +1,21 @@
+{
+  "revision": "51052398c2303ff0231bd1facc9ad1d3ab580a47",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Only the comment on Vite's preload polyfill was made exact. No setting changed since the last review.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The browser's stand-in gives one reason for everything only the Station app can do. Which capabilities and commands exist, and that a browser has none but shared text, is unchanged.","inputs":["src-ui/src/platform/native/web.ts"]}
+  ]
+}
