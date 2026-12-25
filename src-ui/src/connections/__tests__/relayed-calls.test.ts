@@ -295,6 +295,7 @@ const PLACES: string[] = [
   'hooks/orchestration/dispatchQueuedMessage.ts',
   'hooks/orchestration/ensureOrchestrationEventStream.ts',
   'hooks/orchestration/hydrateOpenApprovalToasts.ts',
+  'hooks/orchestration/relayedChatFeed.ts',
   'hooks/orchestration/sendPendingMessageNow.ts',
   'hooks/orchestration/useActiveChatTranscript.ts',
   'hooks/useActiveChatSessionMessaging.ts',

@@ -169,6 +169,8 @@ const connect = async () => {
 /** A page that has not needed the feed yet. */
 const freshPage = async () => {
   vi.resetModules();
+  // The chats of an earlier test would be restored in place of this one's.
+  sessionStorage.clear();
   const [stream, views, chats, state] = await Promise.all([
     import('../ensureOrchestrationEventStream'),
     import('../relayedChatViews'),

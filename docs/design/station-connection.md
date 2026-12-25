@@ -130,8 +130,8 @@ one stream and one queue supervisor for that entry. Over a relay that
 [feed](../../src-ui/src/hooks/orchestration/relayedChatFeed.ts) has one stream for
 each chat on screen and asks every ten seconds about the others whose turn is
 running; it asks nothing while the page is hidden, and at once when it is seen
-again. Last-reader release stops
-the stream unless retained outbound work needs observation. Replaced entries
+again. It loads with the first relay, so the start page carries none of it.
+Last-reader release stops the stream unless retained outbound work needs observation. Replaced entries
 cancel old readers and cannot publish late results. Host authority change
 retires all leases, including direct leases composed under that host, and clears
 the old query namespace. It does not destroy durable drafts.
