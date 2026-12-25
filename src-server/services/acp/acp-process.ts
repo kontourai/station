@@ -34,6 +34,7 @@ import {
   augmentedSpawnEnv,
   findCliBinaryAsync,
 } from '../../providers/auth/cli-auth.js';
+import { cliInvocation } from '../../providers/auth/windows-cli-invocation.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineLaunch,
@@ -618,11 +619,17 @@ export class ACPProcess extends EventEmitter {
     // ENOSPC). The graceful destroy path below calls `release()` to drop the
     // record; the sweep is the fallback for the case where destroy never runs.
     const args = [...pinned.args, ...(this.outcomeProfile?.args ?? [])];
-    const { proc, release } = spawnOwnedChild(bin, args, {
-      cwd: this.opts.cwd,
-      env: withWorkloadSession(env, this.opts.workloadSessionId),
-      stdio: ['pipe', 'pipe', this.opts.onStderr ? 'pipe' : 'inherit'],
-    });
+    // On Windows npm installs an engine as a `.cmd`, which Node.js cannot start.
+    const invocation = cliInvocation(bin, args);
+    const { proc, release } = spawnOwnedChild(
+      invocation.command,
+      invocation.args,
+      {
+        cwd: this.opts.cwd,
+        env: withWorkloadSession(env, this.opts.workloadSessionId),
+        stdio: ['pipe', 'pipe', this.opts.onStderr ? 'pipe' : 'inherit'],
+      },
+    );
     this.proc = proc;
     if (this.opts.onStderr) {
       const onStderr = this.opts.onStderr;

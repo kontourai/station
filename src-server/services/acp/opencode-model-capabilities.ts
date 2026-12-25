@@ -32,6 +32,7 @@ import {
   augmentedSpawnEnv,
   findCliBinaryAsync,
 } from '../../providers/auth/cli-auth.js';
+import { cliInvocation } from '../../providers/auth/windows-cli-invocation.js';
 import {
   engineAllowedByManagedPolicy,
   managedEngineLaunch,
@@ -234,11 +235,15 @@ export async function runOpenCodeModelListing(
       // interpreted. The command is the connection's own configured binary.
       // Registered as an owned child (archive#1863) so a Station that dies
       // mid-listing has the engine reaped by the next startup sweep.
-      const owned = spawnOwnedChild(
-        resolved,
-        [...(options.argvPrefix ?? []), 'models', '--verbose'],
-        { env, stdio: ['ignore', 'pipe', 'ignore'] },
-      );
+      const invocation = cliInvocation(resolved, [
+        ...(options.argvPrefix ?? []),
+        'models',
+        '--verbose',
+      ]);
+      const owned = spawnOwnedChild(invocation.command, invocation.args, {
+        env,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
       child = owned.proc;
       release = owned.release;
     } catch {

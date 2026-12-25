@@ -19,6 +19,7 @@
  * (pattern `*`), only rules no looser than Station's may follow.
  */
 import { spawnChildWorkload as spawn } from '@kontourai/station-shared/child-workload';
+import { cliInvocation } from '../../providers/auth/windows-cli-invocation.js';
 import { assertEngineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import {
@@ -408,7 +409,12 @@ export function openCodeAgentReader(input: {
     new Promise((resolve, reject) => {
       // #4515: this runs the engine's own program.
       assertEngineAllowedByManagedPolicy('acp');
-      const child = spawn(input.command, ['debug', 'agent', agent], {
+      const invocation = cliInvocation(input.command, [
+        'debug',
+        'agent',
+        agent,
+      ]);
+      const child = spawn(invocation.command, invocation.args, {
         cwd: input.cwd,
         env: input.env,
         stdio: ['ignore', 'pipe', 'pipe'],
