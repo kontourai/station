@@ -1,0 +1,21 @@
+{
+  "revision": "c1b830df7443a323c3389f15af9e4720b27820b9",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The guide only gained the trains' own test places and that a train's shard takes one of them. Searched every page that cites it for claims about test slots, buckets or shards: none beyond the guides already corrected.","inputs":["docs/guides/testing.md"]}
+  ]
+}
