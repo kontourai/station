@@ -676,9 +676,22 @@ Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
-`DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
-uploads, the Project's schedules), the running chats it stops, and what it
-keeps (Tasks, chats). The Task count includes records saved with the Project's
+`DELETE /api/projects/:slug` removes: Layouts, knowledge documents, memory
+notes, recordings, Project skills, app data, Library uploads, the Project's
+schedules, whether its Browser keeps logins and visited pages and its
+terminals what was typed and shown, a knowledge library stored inside the Project's folder, and any
+other file there. It also counts the running chats Delete stops and what it
+keeps: Tasks, chats, agents, automations, and the names of registered
+knowledge libraries. `channels` counts the channel messages Delete removes, how
+many of them other people wrote, the chats that began when an agent was asked
+in a channel (they stay, and are part of the chat count), and the people who
+lose access. It names copies on other Stations, which can't be deleted from
+here. `workRecords` says whether there are reviews, proposed changes or Factory
+runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+something else inside the Project's own. Documents of a category kept in a
+repository or a chosen folder stay and are not counted, unless their only text is
+in the search index, which goes. A count that can't be
+read is `null`, never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
@@ -689,10 +702,19 @@ deleting jobs or Library uploads. If the Project's Library folder changes while
 Delete moves it aside, Delete returns 409 and deletes nothing. A host that cannot
 resolve Library folders safely, or a folder Station may not move, returns 503
 and deletes nothing. After removal, Station attempts to clear the retired
-Library folder, remove each listed job by its recorded ID and end the Project's
-terminals. A Library cleanup failure does not skip the other steps: it is logged
-and an unfinished removal finishes in a later cleanup. A folder that changed
-identity is left untouched.
+Library folder, clear the search index of its knowledge documents, remove each
+listed job by its recorded ID and end the Project's terminals. A Library cleanup
+failure does not skip the other steps: it is logged and an unfinished removal
+finishes in a later cleanup. A folder that changed identity is left untouched.
+Delete answers 409 and changes nothing while this Station holds the safety copy
+of the Project's channels (`blocked: 'standby'`), while the channels are being
+moved (`'moving'`), while the last messages haven't reached the safety copy
+(`'unconfirmed'`), and when they can't be read. It also answers 409 while `guests`
+isn't empty, and while another Delete of the same Project runs. It answers
+`{ cleaned }`: `false` when something couldn't be removed yet. Before it removes
+anything, Delete writes down the Project. Mentions in notifications, channels with their
+files, and members with their invitations are removed after the Project itself,
+and again after a while and at the next start until nothing is left.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -926,9 +948,22 @@ reserved Project identity can be recovered even if publication completed before
 the final receipt write. A replacement at the same slug is never that result.
 
 The first POST returns the ordinary Project response on success. Repeating the
-same request returns that Project while it still exists; held or unavailable
-outcomes return 409 with the operation in `data`. Station does not replay an
-uncertain effect or resurrect a deleted Project. Receipts are corruption-checked;
+same request returns that Project while it still exists. While the first is
+still running, a repeat waits up to 10 seconds and then returns 409 with
+`code: "project_creation_running"`. Unresolved or unavailable outcomes return 409
+with the operation in `data`.
+
+An attempt keeps a mark (`attempt.json`) from before the Project is made until it
+exists. If Station stops in between, the next start finishes that Project under
+its reserved ID, without a repeat. When a Project can't be made, at that start or
+in the first request, Station removes the empty workspace folder the attempt made
+and then the request. It never removes a folder that was there before or that has
+something in it. The request then reads as absent (404): nothing was made, and
+the same UUID can be sent again.
+
+An `uncertain` request without the mark, saved by an older Station, may name a
+Project that was deleted since, so Station never makes it by itself. It never
+resurrects a deleted Project. Receipts are corruption-checked;
 unreadable storage fails rather than becoming an empty intent. These endpoints
 also cover a selected starter when `starterLayoutId` (or explicit `null`) is
 retained with the creation request. That selection is metadata, not Project
@@ -4859,6 +4894,9 @@ The [route](../../src-server/routes/system/config.ts) applies the settings
 sanitizer and serialized config mutation. The response contains the public
 updated `data`, optional `ignoredKeys`, and an activation receipt when relevant.
 Ordinary success is 200; persisted changes awaiting activation can return 202.
+If the stored file is edited outside Station during the save, the edit is kept
+and the request is refused with 409, `code: "settings_file_changed"` and
+`persisted: false`. Nothing from it was saved, so it is safe to send again.
 A field being present in `AppConfig` does not mean this generic endpoint may
 write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A
@@ -9218,7 +9256,7 @@ stepped run that was not started because too many are open reads
 ### Open File with System Handler
 
 The former `POST /scheduler/open` route is not registered. Scheduled output is
-now opened in the [job-detail preview](../../src-ui/src/components/scheduler/JobDetail.tsx)
+now opened in the [run output dialog](../../src-ui/src/components/scheduler/RunOutputDialog.tsx)
 using its RunOutputRef and `/api/runs/output`; this does not ask the server to
 open an arbitrary path in an OS application.
 
@@ -10139,9 +10177,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   installed, is refused with 409 and the reason.
 
 Deleting a Project (`DELETE /api/projects/:slug`) ends its running terminal
-sessions in every binding, keeping their records and journals until retention
-expires them. A session that will not end is logged and does not fail the
-delete.
+sessions in every binding, then deletes their records and journals. A session
+that will not end is logged and does not fail the delete; Station tries again
+later.
 
 Ingress explicitly requires `terminal:observe` for GET/HEAD list and journal
 reads, and `terminal:operate` for POST/DELETE operations. Operate also satisfies
@@ -10376,7 +10414,12 @@ path yet. Station has no other terminal listener; see the
 `GET /api/system/voice-port` returns the analogous configured base plus 2. To a
 page on an added allowed address (which holds no voice socket) it answers
 `{ success: true, voice: false }` and no port, and the SDK's `fetchVoicePort`
-rejects with the fixed sentence the voice control shows.
+rejects with the fixed sentence the voice control shows. When the port could
+not be opened, the answer also has `unavailable: { port, portInUse }`
+(`portInUse` is true when another program has it), and `fetchVoicePort` rejects
+with the code `voice_port_unavailable`. Station starts without voice then,
+tries the port again every ten seconds, and answers with the port once it has
+it.
 Provider/device capability and WebSocket admission are separate from this
 number. Both handlers are in the [status owner](../../src-server/routes/system/system-status-routes.ts).
 

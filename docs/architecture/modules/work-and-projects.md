@@ -47,6 +47,12 @@ or configuration is a conflict; unknown versions/fields, unavailable stores and
 unverifiable directories are named refusals. A same remote or slug is not
 membership, execution consent, a room locator or a history-merge instruction.
 
+A requested creation keeps a mark until its Project exists. After a stop in
+between, startup finishes that Project under its reserved ID, following the
+repair of interrupted clones, or takes back the empty folder it made
+([service](../../../src-server/services/projects/project-creation-service.ts),
+[answers](../../reference/api.md#durable-project-creation)).
+
 Adding a retained repository to an existing Project is a separate operation.
 `attachRepository` verifies the pinned acquisition, compares the expected
 portable identity and local Project ID, conditionally publishes its binding,
@@ -164,6 +170,58 @@ macOS walks with directory-relative system calls. Linux walks through
 `/proc/self/fd`; each walk checks that path against the held root, and without
 it the Library refuses with an "unavailable" error rather than resolve paths by
 name. Windows holds each ancestor open and refuses reparse points.
+
+## ProjectDeletionCleanup
+
+Much of a Project is stored outside its folder: channels, members, schedule
+history, notifications, terminal history, Browser profiles, and a dozen stores
+with its settings, names or texts.
+[ProjectDeletionCleanup](../../../src-server/services/projects/project-deletion-cleanup.ts)
+removes it, and
+[composeProjectDeletion](../../../src-server/runtime/routes/project-deletion-runtime.ts)
+lists the steps.
+
+- **A note comes first.** Delete writes the Project's ID, slug, job IDs and
+  search indexes to `config/project-deletions.json` before it removes anything. Without the note
+  nothing is removed. The note goes once every step is complete, so a start
+  after a crash finishes what is left. A complete step is written into it and
+  doesn't run again, because some steps know the Project only by its slug. If something is in use, such as a
+  browser that won't end, Station tries again after a minute, ten minutes and
+  then every hour, and at the next start.
+- **Gone means its ID is gone.** The steps can't be undone. They run only when
+  no readable Project has the ID, whatever its folder is called. The folder
+  moves to `.storage-transactions/trash/<ID>.<random>` first. Its emptied folder
+  stays there until the removal is noted, so a stop in between is no question.
+  Without that proof a missing folder isn't enough: with no readable Project at
+  all, it waits.
+- **One Delete at a time.** A second one for the same Project gets 409 and
+  undoes nothing. Delete is also refused while the last channel messages haven't
+  reached a safety copy, or while a checkout or somebody else's folder lies
+  inside the folder Station keeps for the Project.
+- **A damaged note list stops nobody.** It is set aside as
+  `project-deletions.json.damaged`, and the version before it goes on.
+- **Members go after the channels**, which still ask who they were.
+- **Switched-off parts are opened for this.** Sharing or the channel coordinator
+  may have been on when the Project was used.
+- **Deleted text is overwritten.** Each SQLite store calls `overwriteDeletedText`
+  from [erase-rows](../../../src-server/utils/erase-rows.ts) when it opens its
+  file. Nothing is rebuilt, so Station never stands still for it.
+- **Unknown is never empty.** The search index can hold the only copy of a
+  document's text. It loses text only when a document list was read and the text
+  is in a file as well, and never as a whole when its folder may serve other
+  Stations.
+- **Recordings of Tasks leave first.** They lie in `task-recordings/`, beside the
+  Projects; those an earlier Station put into the Project's folder move there.
+
+A new store that keeps something by Project needs a step here. For a file in
+the Station home that is usually one method on the store and one line in
+[projectStoreSteps](../../../src-server/services/projects/project-deletion-stores.ts).
+[The leftovers test](../../../src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts)
+deletes a filled Project and searches the whole Station home for it. It names
+what stays on purpose.
+[A second test](../../../src-server/services/projects/__tests__/project-deletion-places.scan.test.ts)
+finds every source file that can store something of a Project and asks for a
+decision, with the step that removes it and what proves that.
 
 ## Project working configuration
 

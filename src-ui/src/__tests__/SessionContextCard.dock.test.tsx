@@ -2016,10 +2016,7 @@ describe('the chat’s Station tools', () => {
     ).toEqual(DELIVERED.tools);
     expect(list.textContent).toContain('Codex');
     fireEvent.click(within(row).getByRole('button', { name: 'Agent’s tools' }));
-    expect(window.location.pathname).toBe('/agents/codex');
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe(
-      'tools',
-    );
+    expect(window.location.pathname).toBe('/agents/codex/tools');
   });
 
   test('a chat without them says so and why', async () => {
@@ -2085,7 +2082,7 @@ describe('the chat’s Station tools', () => {
       await waitFor(() =>
         expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull(),
       );
-      expect(window.location.pathname).toBe('/agents/codex');
+      expect(window.location.pathname).toBe('/agents/codex/tools');
     });
   });
 });

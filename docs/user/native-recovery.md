@@ -103,6 +103,32 @@ collect the bounded diagnostics below. A data-home schema error containing
 not repair it. Follow the exact `station home reset` conditions only after you
 have a backup and have selected the intended home.
 
+### Your data hasn't been restored
+
+This message means an update of the Station service on this computer didn't
+finish, and your earlier data couldn't be put back. Station stays closed until
+you choose, so nothing gets overwritten:
+
+- **Restore earlier data…** uses the copy from before the update. Anything
+  added since then won't be in Station, but a copy is kept.
+- **Use current data…** keeps what is there now. The message says when data
+  from before the update is known to be missing. The earlier copy is kept.
+- **Quit** changes nothing. Closing the message is the same.
+
+The first two ask again and show where the other copy is kept. If a choice
+can't work, the message says why and doesn't offer it. Afterwards Station
+restarts. If Station was closed before a choice was finished, it finishes that
+choice the next time you open it. **Don't restart the Station service instead**: a service installed by
+an earlier release puts the earlier data back without asking.
+
+Without the desktop app, use
+[`station service recover`](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#settle-a-failed-update).
+If the installed Station doesn't have that command, run the current installer:
+it unpacks the new version, changes nothing else, and prints the command to use.
+
+This has not been proven on Windows with a complete failed update yet. Back up
+your Station home before updating a Station service there.
+
 A [managed policy](https://github.com/kontourai/station/blob/main/docs/guides/managed-policy.md) error containing
 `STATION_MANAGED_POLICY_INVALID` is also fail-closed. Your organization's
 policy on this computer cannot be used, so the app reports the failure without

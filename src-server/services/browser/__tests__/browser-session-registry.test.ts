@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -124,6 +125,7 @@ function harness(
     idleShutdownMs?: number;
     holds?: Holds;
     experience?: { enabled: boolean };
+    projectExists?: (projectId: string) => boolean;
   } = {},
 ) {
   const stationHome =
@@ -135,6 +137,7 @@ function harness(
     stationHome,
     experienceEnabled: () => options.experience?.enabled ?? true,
     idleShutdownMs: options.idleShutdownMs ?? 1_000,
+    ...(options.projectExists ? { projectExists: options.projectExists } : {}),
     hostResolver: createLocalBrowserHostResolver(() => {
       const host = fakeHost(hosts.length + 1, options.holds);
       hosts.push(host);
@@ -1305,5 +1308,167 @@ describe('BrowserSessionRegistry', () => {
     });
     const reopened = await registry.reopenSession('bs_opening', OPERATOR);
     expect(reopened.generation).toBe(4);
+  });
+});
+
+describe('removing a Project', () => {
+  const ADMIN: BrowserSessionActor = {
+    kind: 'project-admin',
+    principalId: 'person-2',
+  };
+  const open = (
+    registry: BrowserSessionRegistry,
+    projectId: string,
+    actor: BrowserSessionActor,
+  ) =>
+    registry.createSession({
+      projectId,
+      projectSlug: projectId,
+      url: 'https://example.com/account',
+      actor,
+    });
+  /** What a real browser leaves in a profile. */
+  const signIn = (
+    stationHome: string,
+    projectId: string,
+    actor: BrowserSessionActor,
+  ) => {
+    const dir = browserProfileDir(
+      stationHome,
+      browserProfileFor(projectId, actor)!.profileRef,
+    );
+    mkdirSync(join(dir, 'Default'), { recursive: true });
+    writeFileSync(join(dir, 'Default', 'Cookies'), 'signed in');
+    return dir;
+  };
+
+  test('closes every person’s browser and deletes their logins, and only there', async () => {
+    const { registry, hosts, stationHome } = harness();
+    const mine = await open(registry, 'alpha', OPERATOR);
+    const theirs = await open(registry, 'alpha', ADMIN);
+    // A Project whose id starts the same is another Project.
+    const other = await open(registry, 'alpha-2', OPERATOR);
+    const gone = [
+      signIn(stationHome, 'alpha', OPERATOR),
+      signIn(stationHome, 'alpha', ADMIN),
+    ];
+    const kept = signIn(stationHome, 'alpha-2', OPERATOR);
+    const told: string[] = [];
+    registry.onSessionChange((record) =>
+      told.push(`${record.browserSessionId} ${record.state}`),
+    );
+
+    await registry.removeProjectProfiles('alpha');
+
+    expect(gone.map((dir) => existsSync(dir))).toEqual([false, false]);
+    expect(existsSync(join(kept, 'Default', 'Cookies'))).toBe(true);
+    expect(told).toEqual([
+      `${mine.browserSessionId} closed`,
+      `${theirs.browserSessionId} closed`,
+    ]);
+    expect(hosts.map((host) => host.shutdown.mock.calls.length)).toEqual([
+      1, 1, 0,
+    ]);
+    expect(registry.listSessions().map((s) => s.browserSessionId)).toEqual([
+      other.browserSessionId,
+    ]);
+    const stored = readFileSync(
+      join(stationHome, 'browser', 'sessions.json'),
+      'utf8',
+    );
+    expect(stored).not.toContain(mine.browserSessionId);
+    expect(Object.keys(JSON.parse(stored).generations)).toEqual([
+      'alpha-2\u001foperator',
+    ]);
+  });
+
+  test('touches no file until the browser process has ended', async () => {
+    const { registry, hosts, stationHome } = harness();
+    await open(registry, 'alpha', OPERATOR);
+    const dir = signIn(stationHome, 'alpha', OPERATOR);
+    let ended = () => {};
+    hosts[0]!.shutdown.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          ended = resolve;
+        }),
+    );
+    const removal = registry.removeProjectProfiles('alpha');
+    await vi.waitFor(() => expect(hosts[0]!.shutdown).toHaveBeenCalled());
+    expect(existsSync(dir)).toBe(true);
+    // Nothing opens in it meanwhile either.
+    await expect(open(registry, 'alpha', OPERATOR)).rejects.toMatchObject({
+      code: 'invalid-project',
+    });
+    ended();
+    await removal;
+    expect(existsSync(dir)).toBe(false);
+    expect(hosts).toHaveLength(1);
+  });
+
+  test('waits for a browser that was already closing because nobody used it', async () => {
+    const { registry, hosts, stationHome } = harness({ idleShutdownMs: 1 });
+    const session = await open(registry, 'alpha', OPERATOR);
+    const dir = signIn(stationHome, 'alpha', OPERATOR);
+    let ended = () => {};
+    hosts[0]!.shutdown.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          ended = resolve;
+        }),
+    );
+    await registry.closeSession(session.browserSessionId, OPERATOR);
+    await vi.waitFor(() => expect(hosts[0]!.shutdown).toHaveBeenCalled());
+    let removed = false;
+    const removal = registry.removeProjectProfiles('alpha').then(() => {
+      removed = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(removed).toBe(false);
+    expect(existsSync(dir)).toBe(true);
+    ended();
+    await removal;
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  test('keeps the files and says so while a browser will not stop, and finishes on the next call', async () => {
+    const { registry, hosts, stationHome } = harness();
+    await open(registry, 'alpha', OPERATOR);
+    const dir = signIn(stationHome, 'alpha', OPERATOR);
+    hosts[0]!.shutdown
+      .mockRejectedValueOnce(new Error('still running'))
+      .mockRejectedValueOnce(new Error('still running'));
+    await expect(registry.removeProjectProfiles('alpha')).rejects.toThrow(
+      'still running',
+    );
+    expect(existsSync(dir)).toBe(true);
+    await registry.removeProjectProfiles('alpha');
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  test('deletes a profile left from before a restart, with no record of it', async () => {
+    const { registry, stationHome } = harness();
+    const dir = signIn(stationHome, 'alpha', ADMIN);
+    await registry.removeProjectProfiles('alpha');
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  test('nothing opens or reopens in a Project that no longer exists', async () => {
+    let exists = true;
+    const { registry, hosts, stationHome } = harness({
+      projectExists: () => exists,
+    });
+    const session = await open(registry, 'alpha', OPERATOR);
+    hosts[0]!.crash();
+    exists = false;
+    const refused = { code: 'invalid-project' };
+    await expect(
+      registry.reopenSession(session.browserSessionId, OPERATOR),
+    ).rejects.toMatchObject(refused);
+    await expect(open(registry, 'alpha', OPERATOR)).rejects.toMatchObject(
+      refused,
+    );
+    expect(hosts).toHaveLength(1);
+    expect(existsSync(join(stationHome, 'browser', 'profiles'))).toBe(false);
   });
 });

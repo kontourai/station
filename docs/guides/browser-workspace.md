@@ -221,6 +221,9 @@ public sites and the local servers the operator shared with the Project.
 Station's own ports are always blocked. See
 [Profiles and network reach](../reference/browser-and-devices.md#profiles-and-network-reach).
 
+Closing a Browser keeps its cookies and logins for the next one. Deleting the
+Project closes its browsers and deletes every profile in it.
+
 ## Which chat may use a Browser
 
 A Browser you open is yours: no agent can see or use it. The line under the
