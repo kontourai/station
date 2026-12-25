@@ -20,6 +20,7 @@ const engineAccountsSchema = z
             .enum(['own-folder', 'connect-through', 'connection-key'])
             .optional(),
           signInAllowed: z.boolean().optional(),
+          signInExpired: z.boolean().optional(),
           namespace: z.string().optional(),
           providerAllowance: z
             .object({
@@ -339,7 +340,8 @@ export async function fetchEngineAccounts(
     // answers the shape it always did.
     await readData(
       scope,
-      `${path(id, 'accounts', null)}?fields=sign-in`,
+      // `expired` on its own: a Station that doesn't know it ignores it.
+      `${path(id, 'accounts', null)}?fields=sign-in&expired`,
       signal,
     ),
   );

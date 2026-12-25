@@ -91,7 +91,7 @@ export function createKnowledgeDocumentRoutes(
 
   app.get('/', async (c) => {
     try {
-      const data = await knowledgeService.listDocuments(
+      const data = await knowledgeService.listDocumentsForPeople(
         getSlug(c),
         getNamespace(c),
         buildKnowledgeFilter(new URL(c.req.url)),

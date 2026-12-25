@@ -1,0 +1,13 @@
+{
+  "revision": "52edefc6c633ea14b547776e1ce20935e1bd41d0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for proposals, briefs and seeding. It links to sections of the work and projects page by name; the changed paragraph on accepting a proposal is not among them.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Its only link into the API reference goes to shared Task agent requests, which did not change. The page describes the brief's purpose, not how a new Task's brief is saved.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Its link into the API reference goes to the terminal socket's operator transport. Nothing on the page concerns accepting a chat proposal.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the lines that link the API reference: experimental Project S3 sources and the general entry for calling Station. Neither describes proposal acceptance or its 503.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

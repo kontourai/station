@@ -267,7 +267,7 @@ describe('ConnectionListPanel', () => {
         />,
       );
 
-      expect(document.body.textContent).not.toContain("Can't connect");
+      expect(document.body.textContent).not.toContain('Offline');
       // One status: the status line says it, and nothing repeats it.
       expect(screen.getByText('Current · Waiting for approval')).toBeTruthy();
       expect(document.body.textContent?.match(/approv/gi)).toHaveLength(1);

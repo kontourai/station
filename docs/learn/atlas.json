@@ -24,7 +24,8 @@
         "Project session directory",
         "StarterWorkRegistry",
         "Project working configuration",
-        "Project Library"
+        "Project Library",
+        "ProjectDeletionCleanup"
       ],
       "questions": [
         "Which record owns the work when no engine is running?",

@@ -1,0 +1,21 @@
+{
+  "revision": "669b6700a902862da20ac3288a58d774592edc09",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task message box and the brief editor. It lists owners only; what Discard stops and when the brief looks again are not described there.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Changed the paragraph on coming back: Restore and Discard also stop what the page that was left still prepares or waits with, and Discard says that a request already sent may still run. Checked against stopLeftPage, the dialog and the tests with the connection gone.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the lines on Details sharing the draft until it is submitted or discarded and on a message box that is unavailable. They concern the starter's draft and a chat, not a Task's agent request.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the steps on the Plan tab. A person saves the brief through autosave and opens it again; only the timing of the look after a refused save changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Read the lines on explicit Restore, Cancel and Discard. They stay true; Discard now also ends a request that still waits for the connection.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Read the steps on editing the brief, on ended access and on asking whether to discard. A no from the room is taken at the first look now; the steps and their 15 seconds stay.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the lines on Preview brief, the message box and Discard draft. They describe previewing, chats and drafts; none describes a Task's agent request after its page was left.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Looked at the picture: the Plan tab with the saved brief in reading mode. The change concerns a refused save while editing.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]}
+  ]
+}

@@ -4,6 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import {
@@ -816,6 +817,47 @@ export class NotificationService {
       );
       return { result: 'dismissed', next: all };
     });
+  }
+
+  /**
+   * Takes a deleted Project's entries out of everyone's private feed. A mention
+   * quotes a channel message, so the words must also leave the version of the
+   * file that is kept beside it. Returns how many entries went.
+   */
+  async forgetForProject(projectId: string): Promise<number> {
+    const release = await this.acquireMutationLock(
+      `${this.principalStorePath}.mutation`,
+    );
+    try {
+      const document = this.readPrincipalDocument();
+      let removed = 0;
+      const kept = Object.fromEntries(
+        Object.entries(document).map(([principalId, records]) => [
+          principalId,
+          records.filter((record) => {
+            const audience = parseNotificationEnvelope(
+              record.metadata?.envelope,
+            )?.audience;
+            const gone =
+              audience?.kind === 'principal' &&
+              audience.projectId === projectId;
+            if (gone) removed += 1;
+            return !gone;
+          }),
+        ]),
+      );
+      if (removed > 0) this.principalStore.write(kept);
+      // Every write keeps the version before it, so this one replaces that.
+      const previous = `${this.principalStorePath}.previous`;
+      if (
+        existsSync(previous) &&
+        readFileSync(previous, 'utf8').includes(JSON.stringify(projectId))
+      )
+        this.principalStore.write(kept);
+      return removed;
+    } finally {
+      await release();
+    }
   }
 
   private readPrincipalDocument(): Record<string, StoredNotification[]> {
