@@ -453,7 +453,8 @@ module instances before any provider invocation. A stable execution identity is
 reserved and passed to delegation; it remains in the work record after restart.
 
 `starting` means the request is durable but execution is not confirmed. It does
-not prove a process is alive. `dispatched` records the delegation return against
+not prove a process is alive. After a restart of Station, a request that was
+still starting reads as `indeterminate`, because it may have begun. `dispatched` records the delegation return against
 the reserved identity; it is not Task completion or customer acceptance.
 `indeterminate` means delegation did not produce a trustworthy acknowledgement;
 it can also retain a provider-effect refusal after delegation was entered.
