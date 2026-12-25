@@ -1,0 +1,7 @@
+{
+  "revision": "3dbf98c93bb25c07770772892593d5c52752d0e1",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked what the page says about the two Gallery workflows after both capture budgets went from 60 to 90 minutes: the PR check still runs the same capture and exact diff as the nightly, in the same renderer, and the page makes no claim about how long a capture may take. No stated claim changed.","inputs":["docs/guides/testing.md",".github/workflows/gallery-pr-check.yml",".github/workflows/nightly-gallery.yml"]}
+  ]
+}
