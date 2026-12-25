@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createProjectMembershipRoutes } from '../../../routes/projects/project-membership-routes.js';
 import { ProjectManifestStore } from '../project-manifest-store.js';
@@ -24,6 +25,7 @@ import { ProjectService } from '../project-service.js';
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
 const invitee = humanPrincipal('deployment', 'invitee', 'Invitee');
 const roots: string[] = [];
+const tempDir = trackTempDirs();
 const databases: DatabaseSync[] = [];
 afterEach(() => {
   for (const db of databases.splice(0)) db.close();
@@ -635,8 +637,7 @@ test('enable notifies even when the post-commit administration read fails', asyn
 test('joining records where every channel stands, and still works when they are unreadable', async () => {
   const h = await harness();
   const { scope } = await h.service.enable('example', h.project.id, h.access);
-  const roomHome = mkdtempSync(join(tmpdir(), 'station-membership-rooms-'));
-  roots.push(roomHome);
+  const roomHome = tempDir('station-membership-rooms-');
   const rooms = createProjectRoomRuntime(roomHome);
   const current = () => {};
   const main = rooms.store.ensureRoom(scope, current).roomId;

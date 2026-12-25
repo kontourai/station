@@ -1,10 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
 import { afterEach, describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ProjectMembershipStore } from '../project-membership-store.js';
 
 const owner = humanPrincipal('deployment', 'owner-subject', 'Owner');
@@ -23,16 +22,13 @@ const channels = [
   { roomId: 'design', lastSeq: 0 },
 ];
 const databases: DatabaseSync[] = [];
-const roots: string[] = [];
+const tempDir = trackTempDirs();
 afterEach(() => {
   for (const db of databases.splice(0)) db.close();
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
 });
 
 function harness() {
-  const root = mkdtempSync(join(tmpdir(), 'station-member-joins-'));
-  roots.push(root);
+  const root = tempDir('station-member-joins-');
   const path = join(root, 'membership.sqlite');
   let clock = Date.parse(NOON);
   const open = () => {
