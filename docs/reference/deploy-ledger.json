@@ -1,5 +1,32 @@
 [
   {
+    "timestampUtc": "2026-12-25T18:16:33Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261225.51825335235",
+    "sha": "e07e2f7aa93033080666ee033dac4d92188d316a",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51825335235",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261225.51825335235 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "43011ab6411959fbc61b7677fa07f269c6f9d46d",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 0
+    }
+  },
+  {
     "timestampUtc": "2026-12-25T14:12:06Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261225.51794216854",
