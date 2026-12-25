@@ -896,6 +896,10 @@ describe('invitation entry through real account SDK requests', () => {
     expect(screen.getByText(/only with the Station owner/)).toBeTruthy();
     expect(screen.queryByText('Approve using a terminal')).toBeNull();
     expect(screen.queryByText('Where to approve it')).toBeNull();
+    // Its address is said once, under Account.
+    expect(
+      screen.getByText(new URL(apiBase).origin).closest('details')?.textContent,
+    ).toContain('Account ·');
     expect(
       await screen.findByRole(
         'button',

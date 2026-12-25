@@ -562,13 +562,13 @@ export function AccountEntryView({
               ? 'Station'
               : (descriptor.data?.displayName ?? 'Station'),
             title: pageTitle(),
-            // Who is signed in knows it by name. The address stays under
-            // Account, for telling two Stations apart.
+            // Who is signed in knows it by the name its owner gave it. Where
+            // the page has an Account section, the address is said there only.
             subtitle: stationName ? (
               <>
                 On <bdi>{stationName}</bdi>
               </>
-            ) : (
+            ) : guestHome && destination?.projectId ? undefined : (
               stationAddress
             ),
             width: 'narrow',
