@@ -83,7 +83,7 @@
 
 :root.is-desktop-mac .sidebar--collapsed .sidebar__header {
   height: auto;
-  padding-left: 4px;
+  padding-inline: 4px;
   padding-top: 36px;
 }
 
@@ -201,9 +201,8 @@
    collapsed row keeps its button and drops only its text label. */
 .sidebar--collapsed .sidebar__section-label--projects {
   display: flex;
-  justify-content: center;
-  margin: var(--k-space-3) 0 var(--k-space-1);
-  padding: var(--k-space-1) 0;
+  margin: var(--k-space-2) 0 0;
+  padding: var(--k-space-2) 0 0;
 }
 
 .sidebar--collapsed .sidebar__section-label-text {
@@ -361,10 +360,6 @@
   padding: 0 var(--k-space-2);
 }
 
-.sidebar--collapsed .sidebar__row-placeholder {
-  padding: var(--k-space-2) 0;
-}
-
 /* New chat's outlined row: its border and the gap below it (QuietSidebar.css). */
 .sidebar__row-placeholder--new-chat {
   margin-bottom: var(--k-space-2);
@@ -380,11 +375,6 @@
 
 .sidebar__project-btn--active {
   font-weight: var(--st-w-medium);
-}
-
-.sidebar--collapsed .sidebar__project-btn {
-  justify-content: center;
-  padding: var(--k-space-2) 0;
 }
 
 .sidebar__project-name {
@@ -677,21 +667,74 @@
   }
 }
 
-.sidebar--collapsed .sidebar__nav-btn {
+/* ── The narrow panel ───────────────────────────────────────────────────
+   One rule for every row from New chat to Updates, so that no icon is sized
+   by itself: a row has the control's height, its icon one box in the middle,
+   one line width and one ink. `narrow-panel.geometry.test.tsx` measures it. */
+.sidebar--collapsed {
+  --rail-box: var(--st-icon-lg);
+}
+
+.sidebar--collapsed
+  :is(
+    .sidebar__project-btn,
+    .sidebar__nav-btn,
+    .sidebar__row-placeholder,
+    .sidebar__section-add,
+    .updates-control
+  ) {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
   justify-content: center;
+  width: 100%;
+  height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  min-height: 0;
   padding: 0;
 }
 
-.sidebar--collapsed .sidebar__nav-btn svg {
-  width: var(--st-icon-lg);
-  height: var(--st-icon-lg);
+/* A Project's tile is larger than an icon and keeps the same distance. */
+.sidebar--collapsed .sidebar__project-row {
+  --rail-box: 28px;
 }
 
-/* The rail has no room beside the icon, which keeps its centre. */
-.sidebar--collapsed .nav-row__dot {
+.sidebar--collapsed .sidebar__project-row .sidebar__project-btn {
+  height: max(40px, var(--touch-target-min, 0px));
+}
+
+.sidebar--collapsed svg[stroke="currentColor"] {
+  box-sizing: border-box;
+  width: var(--rail-box);
+  height: var(--rail-box);
+  color: var(--st-text-muted);
+  stroke-width: 1.5px;
+}
+
+/* The set drawn on 24 units fills more of its box than the one on 16. */
+.sidebar--collapsed svg[stroke="currentColor"][viewBox="0 0 24 24"] {
+  padding: 1px;
+}
+
+.sidebar--collapsed svg[stroke="currentColor"] * {
+  vector-effect: non-scaling-stroke;
+}
+
+.sidebar--collapsed
+  :is([aria-current="page"], button:hover)
+  svg[stroke="currentColor"] {
+  color: var(--st-text);
+}
+
+/* On the corner of the icon's or the tile's box. */
+.sidebar--collapsed
+  :is(.nav-row__dot, .sidebar__quiet-dot, .sidebar__pinned-dot) {
   position: absolute;
-  inset-block-start: var(--k-space-1);
-  inset-inline-end: var(--k-space-2);
+  inset-block-start: calc(50% - var(--rail-box) / 2 - 1px);
+  inset-inline-start: calc(50% + var(--rail-box) / 2 + 1px);
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  margin: 0;
+  translate: -50% -50%;
 }
 
 .sidebar__nav-icon {

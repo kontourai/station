@@ -8,9 +8,6 @@
 .sidebar__update {
   display: flex;
 }
-.sidebar--collapsed .sidebar__update {
-  justify-content: center;
-}
 .sidebar__footer-identity {
   display: flex;
   align-items: center;
@@ -29,8 +26,18 @@
 .sidebar__update .updates-control:hover {
   background: var(--k-panel-raised);
 }
+/* As wide as the rows above it, so everything stands on one centre line. */
+.sidebar--collapsed .sidebar__footer {
+  padding-inline: 2px;
+}
+.sidebar--collapsed .sidebar__update,
+.sidebar--collapsed .sidebar__update .updates-control {
+  width: 100%;
+}
 .sidebar--collapsed .sidebar__footer-identity {
   flex-direction: column;
+  gap: 0;
+  width: 100%;
   margin-left: 0;
 }
 .sidebar__footer-action {
@@ -60,6 +67,12 @@
   border-radius: 50%;
   font-size: var(--k-text-sm);
   font-weight: 600;
+}
+/* The size and the distance of a Project's tile. */
+.sidebar--collapsed .sidebar__account {
+  width: 28px;
+  height: 28px;
+  margin-block: 6px;
 }
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .sidebar__footer {

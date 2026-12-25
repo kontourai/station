@@ -338,12 +338,15 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   (`useCustomizeGroups`), so the dot and the page that explains it share one
   derivation.
 - The **collapsed rail** keeps every row as an icon: New chat, Home,
-  Automations, project initials, app icons, Discover, Customize with its dot,
+  Chats, Automations, project initials, app icons, Discover, Customize with its dot,
   and Settings, with Updates and the account below them. The **phone drawer**
   has the same structure, and its New chat closes the drawer before it opens
   the chat. Focus then goes to the chat's composer, or its first control,
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
+  On the rail one rule draws every icon: a 20px box, one line width and one ink, only the
+  open page's stronger, in rows of one height on one centre line, with a dot on
+  the box's corner (`narrow-panel.geometry.test.tsx`).
 - Discover is the add path for apps. The default-off `apps-library` preview
   still offers its launcher through **Your apps** at the top of the expanded
   Apps section and in the phone drawer, not on the rail, until the Apps

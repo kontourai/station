@@ -15,14 +15,6 @@
   background: var(--k-caution);
 }
 
-/* The rail draws the dot on the icon's corner, as it does for Customize. */
-.sidebar--collapsed .sidebar__pinned-dot {
-  position: absolute;
-  top: var(--k-space-1);
-  right: var(--k-space-2);
-  margin-left: 0;
-}
-
 .sidebar__pinned .orbit-patch--compact {
   inline-size: var(--st-icon-lg);
   block-size: var(--st-icon-lg);
