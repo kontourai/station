@@ -55,7 +55,7 @@ workspace before trying again.
 
 Chats work without git. While git is missing or fails, Station can't tell which
 chats share a repository. It then refuses a restore beside any chat that works in
-one, and says so.
+one, and says so. While git hangs, that goes for a chat in any folder.
 
 Capture is queued from turn-start and turn-terminal events. It does not block
 engine execution while taking a snapshot, so the phase name is not a guarantee
