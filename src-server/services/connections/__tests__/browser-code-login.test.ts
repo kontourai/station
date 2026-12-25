@@ -58,6 +58,53 @@ test('the CLI receives the browser code privately and only verified auth complet
   expect(JSON.stringify(manager.get(dir))).not.toContain('AUTH#STATE');
 });
 
+test('an account Claude refused can sign in again although its status says signed in', async () => {
+  const dir = makeTempDir('browser-login-again-');
+  const script = `console.log('https://claude.com/cai/oauth/authorize?state=STATE&code_challenge=CHALLENGE');console.log('Paste code here if prompted >');process.stdin.once('data',chunk=>process.exit(chunk.toString().trim()==='AUTH#STATE'?0:2));`;
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    spawn: (_command, _args, options) =>
+      spawn(process.execPath, ['--input-type=module', '-e', script], {
+        ...options,
+        windowsHide: true,
+      }),
+    // What a lapsed login answers before, during and after.
+    verify: async () => ({ state: 'authenticated' }),
+    capabilities: async () => ({
+      engine: 'claude',
+      observedAt: new Date().toISOString(),
+      evidence: [
+        {
+          mechanism: 'browser-code',
+          argument: '--claudeai',
+          observedCommand: ['claude', 'auth', 'login', '--help'],
+          observedMatch: '--claudeai',
+        },
+      ],
+    }),
+  });
+  managers.push(manager);
+  await expect(manager.start(dir, () => true)).rejects.toThrow(
+    'This account is already signed in.',
+  );
+  const onSignedIn = vi.fn();
+  const signIn = async (code: string) => {
+    await manager.start(dir, () => true, undefined, undefined, undefined, {
+      onSignedIn,
+    });
+    await vi.waitFor(() =>
+      expect(manager.get(dir)?.phase).toBe('awaiting-code'),
+    );
+    manager.submit(dir, code, () => true);
+  };
+  await signIn('WRONG#CODE');
+  await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('failed'));
+  expect(onSignedIn).not.toHaveBeenCalled();
+  await vi.waitFor(() => signIn('AUTH#STATE'));
+  await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('completed'));
+  expect(onSignedIn).toHaveBeenCalledOnce();
+});
+
 test('a CLI that closes input fails sign-in without an uncaught host error', async () => {
   const dir = makeTempDir('browser-login-closed-input-');
   const unhandled = vi.fn();
@@ -330,17 +377,20 @@ test('a cancel by attempt id before the start spawns leaves nothing running, and
 
 test('two spellings of one credential directory are one login; a different namespace is another', async () => {
   const dir = makeTempDir('browser-login-spelling-');
+  let spawned = 0;
   const manager = new BrowserCodeLoginManager({
     env: async () => process.env,
-    spawn: (_c, _a, options) =>
-      spawn(
+    spawn: (_c, _a, options) => {
+      spawned += 1;
+      return spawn(
         process.execPath,
         [
           '-e',
           "console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');setInterval(()=>{},1000)",
         ],
         { ...options, windowsHide: true },
-      ),
+      );
+    },
     verify: async () => ({ state: 'unauthenticated' }),
     capabilities: CLAUDE_BROWSER_CAPABILITY,
     terminate: async (child) => {
@@ -352,8 +402,10 @@ test('two spellings of one credential directory are one login; a different names
   const spelled = join(dir, '..', join(dir).split(/[\\/]/).pop() as string);
   const second = await manager.start(spelled, () => true);
   expect(second.startedAt).toBe(first.startedAt);
-  const other = await manager.start(dir, () => true, { SOME_HOME: dir });
-  expect(other.startedAt).not.toBe(first.startedAt);
+  // Two starts can share a millisecond; one more process cannot be shared.
+  expect(spawned).toBe(1);
+  await manager.start(dir, () => true, { SOME_HOME: dir });
+  expect(spawned).toBe(2);
 });
 
 /** A Claude login that prints its link and waits, so a test can act on it. */

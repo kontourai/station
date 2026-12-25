@@ -121,6 +121,43 @@ function runtimeError(events: CanonicalRuntimeEvent[]) {
   return error;
 }
 
+describe('a login Claude Code refuses', () => {
+  const refusal =
+    'Failed to authenticate: OAuth session expired and could not be refreshed';
+  const reply = {
+    ...RATE_LIMIT_REPLY,
+    error: 'authentication_failed',
+  } as unknown as SDKMessage;
+  const refused = (status: number | null) =>
+    limitedResult({ api_error_status: status, result: refusal });
+
+  test.each([
+    [null, 'auth', 'engine-sign-in-required'],
+    [401, 'auth', 'engine-sign-in-required'],
+    // Not allowed to: signing in again would not lift it.
+    [403, 'provider_error', 'engine-turn-failed'],
+  ])('with status %s ends the turn as %s', (status, kind, code) => {
+    const events = drive(claudeRecord('thread-login'), [
+      reply,
+      refused(status),
+    ]);
+    expect(runtimeError(events)).toMatchObject({
+      kind,
+      code,
+      message: refusal,
+    });
+  });
+
+  test('says nothing about the next turn', () => {
+    const record = claudeRecord('thread-login');
+    drive(record, [reply, refused(401)]);
+    recordClaudeTurnDispatched(record, 'turn-next');
+    expect(runtimeError(drive(record, [refused(null)])).code).toBe(
+      'engine-turn-failed',
+    );
+  });
+});
+
 describe('#3157 Claude usage-limit stop', () => {
   const makeTempDir = trackTempDirs();
 

@@ -277,12 +277,14 @@ test('revoking source access during workspace capture commits neither Task nor l
   expect(service.readSessionRelations('shaping-session').links).toEqual([]);
 });
 
-test('a failed document write reports recoverable creation and retry seeds the same Task', async () => {
+test('a document that stays unwritable reports recoverable creation and retry seeds the same Task', async () => {
   const { working, service, accept, room } = await fixture();
   const fault = vi
     .spyOn(working, 'settle')
-    .mockResolvedValueOnce({ kind: 'unavailable' });
+    .mockResolvedValue({ kind: 'unavailable' });
   const failed = await accept();
+  // Tried again on its own first; only then does the person hear about it.
+  expect(fault.mock.calls.length).toBeGreaterThan(1);
   expect(failed.status).toBe(503);
   expect(await failed.json()).toMatchObject({
     error: expect.stringContaining(
@@ -305,6 +307,21 @@ test('a failed document write reports recoverable creation and retry seeds the s
     }),
   ).toMatchObject({ text: brief });
 });
+
+test('a document write that fails once is repeated without the person', async () => {
+  const { working, service, accept, room } = await fixture();
+  vi.spyOn(working, 'settle').mockResolvedValueOnce({ kind: 'unavailable' });
+  expect((await accept()).status).toBe(201);
+  const [task, ...others] = service.listTasks();
+  expect(others).toEqual([]);
+  expect(
+    await room.document({
+      taskId: task.id,
+      request: new Request('http://station.test'),
+    }),
+  ).toMatchObject({ text: brief });
+});
+
 test('document authority loss reports a recoverable failure without writing under another principal', async () => {
   const { revoke, service, accept, working } = await fixture();
   revoke();

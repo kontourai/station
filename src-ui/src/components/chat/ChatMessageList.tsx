@@ -148,6 +148,7 @@ import { useTranscriptLayoutTrace } from './transcriptLayoutTracer';
 import {
   projectTranscriptMessages,
   type TranscriptRow,
+  turnRowPart,
 } from './transcriptProjection';
 import { indexTranscriptRows } from './transcriptRowIndex';
 import {
@@ -3069,7 +3070,8 @@ function ChatMessageListComponent({
     const upstreamId = (msg as ChatMessage & { id?: string }).id;
     if (upstreamId) return `${originSessionId}:id:${upstreamId}`;
     if (msg.traceId) return `${originSessionId}:trace:${msg.traceId}`;
-    if (msg.turnId) return `${originSessionId}:turn:${msg.turnId}:${msg.role}`;
+    if (msg.turnId)
+      return `${originSessionId}:turn:${msg.turnId}:${turnRowPart(msg)}`;
     return `${originSessionId}:message:${msg.timestamp ?? 'untimed'}:${msg.role}:${msg.content}`;
   };
 

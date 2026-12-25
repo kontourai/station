@@ -1,0 +1,23 @@
+{
+  "revision": "2c61c95cb0427ee69710fa936dc852d9935e81ca",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task view, message box and brief. It names owners only; neither the notice's wording nor its motion is described.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Read the lines that cite the Task view. They concern whose Station a conversation belongs to. The styles only take the shared motion token for the notice on an unsaved brief now.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Read the paragraph on coming back to a request. It describes the look-up and its limits without quoting the notice. The box now says that Station is finding out whether a request was sent; what it does is unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the lines on Details, drafts and the message box. They concern the starter's own draft. The box now says that Station is finding out whether a request was sent; what it does is unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the steps on the Plan tab: autosave and opening the brief again. The styles only take the shared motion token for the notice on an unsaved brief now.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Read the lines on explicit Restore, Cancel and Discard. They stay true. The box now says that Station is finding out whether a request was sent; what it does is unchanged.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Read the steps on editing the brief and on ended access. None depends on how a notice appears. The styles only take the shared motion token for the notice on an unsaved brief now.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the lines on Preview brief and the message box. None quotes the look-up notice. The box now says that Station is finding out whether a request was sent; what it does is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Looked at the picture: the Plan tab with the saved brief in reading mode, without a notice. The styles only take the shared motion token for the notice on an unsaved brief now.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}
