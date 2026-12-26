@@ -2,6 +2,37 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-26
+
+Nightly desktop `0.2.0-nightly.20261225.3` · Nightly for Android `0.2.0-nightly.20261225.3`
+
+[`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
+
+### Features
+
+- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
+- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
+- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
+
+### Fixes
+
+- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
+- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
+- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
+- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
+- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
+- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
+- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
+- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
+
+## 2026-12-25
+
+Nightly npm package `0.13.0-nightly.20261225.51862472238`
+
+[`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
+
+This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
+
 ## 2026-12-25
 
 Nightly npm package `0.13.0-nightly.20261225.51825335235`
@@ -254,34 +285,3 @@ Nightly npm package `0.13.0-nightly.20261224.51684638884`
 - [#7021](https://github.com/kontourai/station/pull/7021) fix(plugins): keep what agents know of their chats when a plugin is updated or removed
 - [#7002](https://github.com/kontourai/station/pull/7002) fix(chat): select only the chat a finger holds
 - [#7013](https://github.com/kontourai/station/pull/7013) fix(skills): keep unsaved text, and give agents the current skills
-
-## 2026-12-24
-
-Nightly npm package `0.13.0-nightly.20261224.51638834026`
-
-[`d9037b2`](https://github.com/kontourai/station/commit/d9037b2ad79e33061ecab7dd41045a2feb041d56)
-
-### Fixes
-
-- [#7018](https://github.com/kontourai/station/pull/7018) fix(ui): write counts and lists of names as whole sentences
-- [#7019](https://github.com/kontourai/station/pull/7019) fix(telemetry): start usage reports with the day after the yes
-- [#7009](https://github.com/kontourai/station/pull/7009) fix(coding): show every file of a project, and never open a branch another folder has open
-- [#7039](https://github.com/kontourai/station/pull/7039) fix(runtime): start Station when an Agent's provider is out of reach
-- [#7028](https://github.com/kontourai/station/pull/7028) fix(chat): keep files as long as their chat
-
-## 2026-12-24
-
-Nightly npm package `0.13.0-nightly.20261224.51570259614`
-
-[`6e1cb88`](https://github.com/kontourai/station/commit/6e1cb881eef8353ebcd839c78f135443443508f9)
-
-### Fixes
-
-- [#7010](https://github.com/kontourai/station/pull/7010) fix(connections): keep chats on another Station going, and refuse incomplete requests
-- [#6997](https://github.com/kontourai/station/pull/6997) fix(ui): open a Project's files, changes and terminal again
-- [#7006](https://github.com/kontourai/station/pull/7006) fix(settings): Reset Station settings no longer turns on copying chats from outside your Projects
-- [#6988](https://github.com/kontourai/station/pull/6988) fix(ui): keep keyboard focus on a busy button and say how it ended
-- [#6999](https://github.com/kontourai/station/pull/6999) fix(rooms): keep the draft and reconnect when access could not be checked
-- [#7000](https://github.com/kontourai/station/pull/7000) fix(orchestration): list conversations while a session is streaming
-- [#7005](https://github.com/kontourai/station/pull/7005) fix(chat): keep what is typed right after Enter
-- [#6991](https://github.com/kontourai/station/pull/6991) fix(chat): say in words that a reply was stopped
