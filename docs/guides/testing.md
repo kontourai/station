@@ -2650,10 +2650,13 @@ listed findings in the PR.
 headings, cards and rows, opposite padding, icons beside their text, text that
 touches or crosses an edge, text cut off beside unused width, buttons of
 different heights side by side, controls closer than 8 px, a button or tag on
-two lines, and text over text. Run it before
-a release, or before and after a change to a shared component. It is a tool for
+two lines, text over text, text squeezed to a word per line, and controls cut
+off where nothing scrolls to them. Nothing runs it by itself: whoever changes a
+shared component runs it before and after, and whoever prepares a release runs
+it once. It is a tool for
 a person, not a gate: some findings are wrong, so look at the picture beside
-each one before you act on it.
+each one before you act on it. The rules without exceptions have tests of their
+own (`PageSection.edges.chromium.test.tsx` and `page-row-link.chromium.test.tsx`).
 
 1. Build and start a disposable Station from this checkout, with an
    environment that hides your own engines and sign-ins (`env -i`, another
