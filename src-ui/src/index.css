@@ -165,7 +165,7 @@
   --chat-dock-header-height: 38px;
   /* All of a closed bottom dock, its top line included: what the page keeps
      clear of (`dock-slot-geometry.ts` announces it) and what the bar gets. */
-  --dock-closed-size: var(--chat-dock-header-height);
+  --dock-closed-size: var(--dock-closed-touch, var(--chat-dock-header-height));
   --app-toolbar-height: calc(var(--k-space-5) * 2);
   /* Safe area insets for mobile/APK */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -5026,6 +5026,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      8 + 44 + 1 = 53, for Chat's bar and a region bar alike. */
   :root {
     --chat-dock-header-height: 53px;
+    --dock-closed-size: var(--chat-dock-header-height);
     --dock-grip-band: var(--k-space-2);
     /* An appearance's scene is drawn taller here, so a page's rows scroll
        over its subject: the page's content stands on a veil of the page
@@ -5946,14 +5947,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    renders as the base fixed bottom sheet, so these grid rules are scoped
    above Station's 768px breakpoint (with main's short-coarse-screen carve-out,
    which routes landscape phones to the mobile bottom-sheet treatment). */
-/* A finger's 44px controls, 4px above and below, and the two lines. A window
-   under 769px and a phone held sideways have their own bar above. */
-@media (min-width: 769px) and (min-height: 541px) and (pointer: coarse) {
-  :root {
-    --dock-closed-size: 54px;
-  }
-}
-
 @media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
   /* Off the phone an IconButton keeps its own round size: the shared Button's
      control height is a min-height and would stretch the icon into an oval.

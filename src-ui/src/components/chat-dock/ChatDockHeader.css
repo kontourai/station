@@ -177,7 +177,7 @@
 
 .chats-back__behind .count-pill {
   min-inline-size: 18px;
-  padding-inline: 2px;
+  padding-inline: 0;
 }
 
 /* The inbox toggle carries the working chats' count, and a dot for unread
@@ -191,7 +191,7 @@
   display: inline-flex;
   align-items: center;
   inline-size: auto;
-  padding-inline: 6px;
+  padding-inline: calc(var(--k-space-1) * 1.5);
   gap: var(--k-space-1);
 }
 
