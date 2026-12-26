@@ -2970,3 +2970,83 @@ describe('LiveSurfaceCanvas: client H.264 (#4418)', () => {
     );
   });
 });
+
+describe('a page at rest comes once more, sharp (as fine as the screen)', () => {
+  /** What each decoded picture really has, whatever its header says. */
+  function pictures(...widths: number[]) {
+    let resolveLast: (() => void) | undefined;
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        const width = widths.shift()!;
+        if (!widths.length)
+          await new Promise<void>((resolve) => {
+            resolveLast = resolve;
+          });
+        return { width, height: (width * 800) / 1280, close() {} };
+      }),
+    );
+    return { last: () => act(async () => resolveLast!()) };
+  }
+
+  async function show(fit?: { aspect: number }) {
+    const h = harness();
+    render(
+      <LiveSurfaceCanvas
+        apiBase={API}
+        surfaceId={SURFACE}
+        label="Browser: example.com"
+        transport={h.transport as never}
+        fit={fit}
+      />,
+    );
+    await flush();
+    const stream = h.streams.at(-1)!;
+    await stream.push(stateRecord(lease(0)));
+    const canvas = screen.getByTestId(
+      'live-surface-canvas',
+    ) as HTMLCanvasElement;
+    return {
+      stream,
+      canvas,
+      pixels: () => [canvas.width, canvas.height],
+      surface: () => [
+        canvas.dataset.surfaceWidth,
+        canvas.dataset.surfaceHeight,
+      ],
+    };
+  }
+
+  test('it is drawn with its own pixels, while input still maps to the page', async () => {
+    const decoded = pictures(1280, 2560, 1280);
+    const { stream, canvas, pixels, surface } = await show();
+    await stream.push(frameRecord(1, 0));
+    expect(pixels()).toEqual([1280, 800]);
+    await stream.push(frameRecord(2, 0));
+    expect(pixels()).toEqual([2560, 1600]);
+    expect(surface()).toEqual(['1280', '800']);
+    expect(drawImage).toHaveBeenLastCalledWith(
+      expect.anything(),
+      0,
+      0,
+      2560,
+      1600,
+    );
+    // The next live picture arrives. Until it is decoded the sharp one stays:
+    // setting a canvas's size, even to the same, wipes it.
+    const sizes = vi.spyOn(canvas, 'width', 'set');
+    await stream.push(frameRecord(3, 0));
+    expect(sizes).not.toHaveBeenCalled();
+    expect(pixels()).toEqual([2560, 1600]);
+    await decoded.last();
+    expect(pixels()).toEqual([1280, 800]);
+    expect(drawImage).toHaveBeenCalledTimes(3);
+  });
+
+  test('a device’s view keeps the header’s size', async () => {
+    pictures(2560, 1280);
+    const { stream, pixels } = await show({ aspect: 1.6 });
+    await stream.push(frameRecord(1, 0));
+    expect(pixels()).toEqual([1280, 800]);
+  });
+});

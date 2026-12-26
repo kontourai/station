@@ -36,6 +36,7 @@ import type {
 import {
   LIVE_SURFACE_DEVICE_SCALE_FACTOR_MAX,
   LIVE_SURFACE_DEVICE_SCALE_FACTOR_MIN,
+  LIVE_SURFACE_SAVING_QUALITY,
 } from '@kontourai/station-contracts/live-surface';
 import { jpegSize } from '../live-surface/jpeg-size.js';
 import {
@@ -104,6 +105,13 @@ export interface ChromiumScreencastProducerOptions {
   cdp: CdpTransport;
   /** The page target's CDP session. */
   cdpSessionId: string;
+  /**
+   * Screen pixels per page pixel, as the page is emulated now. The live
+   * pictures have one whatever this says; above one, a still is sharper.
+   */
+  pixelRatio?: () => number;
+  /** Test seam for `STILL_AFTER_MS`. */
+  stillAfterMs?: number;
   /** Keeps the page drawing while it is watched; returns the release. */
   keepAwake?: () => Promise<() => void>;
   /** Bound on each CDP input call. */
@@ -125,6 +133,16 @@ export interface ChromiumScreencastProducerOptions {
   onError?: (message: string, error: unknown) => void;
   now?: () => number;
 }
+
+type OnFrame = Parameters<LiveSurfaceProducer['start']>[1];
+
+/** How long nothing moves before the page is drawn once more, sharp. */
+const STILL_AFTER_MS = 500;
+/** A page that keeps moving by itself is left alone for up to this long. */
+const STILL_AFTER_MAX_MS = 30_000;
+/** Over this a still is taken again in lower quality, or not sent at all. */
+export const STILL_MAX_BYTES = 160 * 1024;
+const STILL_QUALITIES = [70, 50];
 
 interface ScreencastFrameEvent {
   data: string;
@@ -299,11 +317,25 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
   /** Input calls waiting on CDP; a held dialog opening settles them. */
   private readonly dialogWaiters = new Set<() => void>();
   private offFrame: (() => void) | null = null;
+  private onFrame: OnFrame | null = null;
   private letSleep: (() => void) | null = null;
   private seq = 0;
   /** seq → the screencast frame's own ack id. */
   private readonly pendingAcks = new Map<number, number>();
   private params: LiveSurfaceStreamParams | null = null;
+  /** The live picture on screen, and whether its sharp still was sent. */
+  private shown: {
+    header: LiveSurfaceFrameHeader;
+    body: Uint8Array;
+    sharp: boolean;
+  } | null = null;
+  private stillTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How long the page rests before its next still. */
+  private restMs: number;
+  /** A still is being taken, or is on screen, and nobody touched the page since. */
+  private untouched = false;
+  /** Changes with every picture and input; a still from before is dropped. */
+  private moved = 0;
   /** Mouse buttons currently held, as a CDP `buttons` bit field. */
   private heldButtons = 0;
   private touchActive = false;
@@ -316,6 +348,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     this.dispatchTimeoutMs =
       options.dispatchTimeoutMs ?? DEFAULT_DISPATCH_TIMEOUT_MS;
     this.now = options.now ?? Date.now;
+    this.restMs = options.stillAfterMs ?? STILL_AFTER_MS;
     // Subscribed for the producer's whole life, not only while streaming: an
     // agent's input can open a dialog with no viewer attached.
     this.dialogHoldMs = options.dialogHoldMs ?? DEFAULT_DIALOG_HOLD_MS;
@@ -447,7 +480,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
 
   async start(
     params: LiveSurfaceStreamParams,
-    onFrame: (header: LiveSurfaceFrameHeader, body: Uint8Array) => void,
+    onFrame: OnFrame,
   ): Promise<void> {
     this.offFrame?.();
     this.pendingAcks.clear();
@@ -455,6 +488,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       if (sessionId !== this.session) return;
       this.onScreencastFrame(raw as ScreencastFrameEvent, onFrame);
     });
+    this.onFrame = onFrame;
     this.params = { ...params };
     try {
       const release = await this.options.keepAwake?.();
@@ -495,12 +529,80 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     this.offFrame = null;
     this.pendingAcks.clear();
     this.params = null;
+    this.forgetStill();
     this.endWatch();
     await this.cdp
       .send('Page.stopScreencast', {}, this.session)
       .catch((error: unknown) =>
         this.options.onError?.('screencast stop failed', error),
       );
+  }
+
+  /** No still of what is on screen now: it is about to change, or is gone. */
+  private cancelStill(): void {
+    this.moved += 1;
+    if (this.stillTimer) clearTimeout(this.stillTimer);
+    this.stillTimer = null;
+  }
+
+  private forgetStill(): void {
+    this.cancelStill();
+    this.shown = null;
+    this.onFrame = null;
+  }
+
+  /**
+   * Chromium draws the live pictures with one pixel per page pixel, whatever
+   * the screen. Once nothing has moved for a moment the page is drawn one more
+   * time as fine as the screen. The header stays the live picture's, so it is
+   * drawn into the same box, and input counts in the same pixels.
+   */
+  private armStill(): void {
+    this.cancelStill();
+    if (!this.shown || this.shown.sharp || this.pending) return;
+    if ((this.options.pixelRatio?.() ?? 1) <= 1) return;
+    this.stillTimer = setTimeout(() => {
+      this.stillTimer = null;
+      void this.takeStill().catch((error: unknown) =>
+        this.options.onError?.('sharp still failed', error),
+      );
+    }, this.restMs);
+    this.stillTimer.unref?.();
+  }
+
+  private async takeStill(): Promise<void> {
+    const { shown, moved, onFrame } = this;
+    if (!shown || !onFrame || this.heldButtons || this.touchActive) return;
+    // Nobody asked for more pixels than they have, or everybody saves data.
+    if (
+      !this.params ||
+      this.params.maxWidth <= shown.header.width ||
+      this.params.quality <= LIVE_SURFACE_SAVING_QUALITY
+    )
+      return;
+    this.untouched = true;
+    for (const quality of STILL_QUALITIES) {
+      const { data } = await this.cdp.send<{ data?: unknown }>(
+        'Page.captureScreenshot',
+        { format: 'jpeg', quality },
+        this.session,
+      );
+      if (moved !== this.moved || shown !== this.shown) return;
+      if (typeof data !== 'string') return;
+      const body = new Uint8Array(Buffer.from(data, 'base64'));
+      const size = jpegSize(body);
+      // Taken once for this picture, whatever comes of it.
+      shown.sharp = true;
+      if (!size || size.width <= shown.header.width) return;
+      if (body.byteLength > STILL_MAX_BYTES) continue;
+      this.seq += 1;
+      onFrame(
+        { ...shown.header, seq: this.seq, capturedAt: this.now() },
+        body,
+        true,
+      );
+      return;
+    }
   }
 
   private endWatch(): void {
@@ -540,6 +642,11 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
         return;
       throw new ChromiumScreencastDialogPendingError();
     }
+    // Typing, scrolling, a press: what is on screen may be about to change.
+    // If it doesn't, the page is at rest again from now on.
+    this.untouched = false;
+    this.restMs = this.options.stillAfterMs ?? STILL_AFTER_MS;
+    this.armStill();
     try {
       this.options.onInput?.(input);
     } catch (error) {
@@ -684,6 +791,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     this.releaseDialogWaiters();
     this.offFrame?.();
     this.offFrame = null;
+    this.forgetStill();
     this.endWatch();
     this.pendingAcks.clear();
   }
@@ -865,7 +973,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
 
   private onScreencastFrame(
     event: ScreencastFrameEvent,
-    onFrame: (header: LiveSurfaceFrameHeader, body: Uint8Array) => void,
+    onFrame: OnFrame,
   ): void {
     if (typeof event?.data !== 'string' || !Number.isInteger(event.sessionId))
       return;
@@ -894,27 +1002,50 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       });
       return;
     }
+    // Taking the still makes Chromium send the live picture once more, before
+    // or after the still itself. Nothing moved, and drawn it would turn the
+    // page soft again.
+    if (
+      this.shown &&
+      (this.shown.sharp || this.untouched) &&
+      this.shown.header.width === size.width &&
+      Buffer.compare(this.shown.body, body) === 0
+    ) {
+      this.cdp
+        .send(
+          'Page.screencastFrameAck',
+          { sessionId: event.sessionId },
+          this.session,
+        )
+        .catch(() => {});
+      return;
+    }
     this.seq += 1;
     const seq = this.seq;
     this.pendingAcks.set(seq, event.sessionId);
     const timestamp = event.metadata?.timestamp;
-    onFrame(
-      {
-        surfaceId: this.surfaceId,
-        seq,
-        // The hub overwrites the epoch from the lease.
-        epoch: 0,
-        codec: 'jpeg',
-        width: size.width,
-        height: size.height,
-        deviceScaleFactor,
-        capturedAt:
-          typeof timestamp === 'number' && Number.isFinite(timestamp)
-            ? Math.round(timestamp * 1000)
-            : this.now(),
-      },
-      body,
-    );
+    const header: LiveSurfaceFrameHeader = {
+      surfaceId: this.surfaceId,
+      seq,
+      // The hub overwrites the epoch from the lease.
+      epoch: 0,
+      codec: 'jpeg',
+      width: size.width,
+      height: size.height,
+      deviceScaleFactor,
+      capturedAt:
+        typeof timestamp === 'number' && Number.isFinite(timestamp)
+          ? Math.round(timestamp * 1000)
+          : this.now(),
+    };
+    // The page changed by itself right after a still: a clock, a blinking
+    // cursor. It would turn sharp and soft in turn, so it gets longer to rest.
+    if (this.untouched)
+      this.restMs = Math.min(this.restMs * 2, STILL_AFTER_MAX_MS);
+    this.untouched = false;
+    this.shown = { header, body, sharp: false };
+    this.armStill();
+    onFrame(header, body);
   }
 
   private answerAutomatically(

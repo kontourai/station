@@ -542,10 +542,17 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     // A rotated frame is drawn turned, so the canvas has the SHOWN size
     // and input maps in the shown frame's pixels (see `toSurface`).
     const shown = shownSize(header);
-    if (canvas.width !== shown.width || canvas.height !== shown.height)
+    // Against the size last adopted, not the canvas's own pixels: those are
+    // more while a sharp still is drawn, and setting them would blank it before
+    // the next picture is decoded.
+    if (
+      canvas.dataset.surfaceWidth !== String(shown.width) ||
+      canvas.dataset.surfaceHeight !== String(shown.height)
+    ) {
       setPaintedSurface(undefined);
-    if (canvas.width !== shown.width) canvas.width = shown.width;
-    if (canvas.height !== shown.height) canvas.height = shown.height;
+      canvas.width = shown.width;
+      canvas.height = shown.height;
+    }
     headerRef.current = header;
     canvas.dataset.surfaceWidth = String(shown.width);
     canvas.dataset.surfaceHeight = String(shown.height);
@@ -559,6 +566,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     return canvas;
   }, []);
 
+  const fittingRef = useRef(false);
+  fittingRef.current = props.fit !== undefined;
   /** Size the canvas for `header` and draw `picture` into it, turned. */
   const paint = useCallback(
     (picture: CanvasImageSource, header: LiveSurfaceFrameHeader) => {
@@ -570,7 +579,21 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       // An H.264 picture is decoded at the device's size and drawn at the
       // header's (the size input maps against), so draw to that box.
       if (!header.rotation) {
-        context.drawImage(picture, 0, 0, header.width, header.height);
+        // A page at rest comes once more as fine as the screen: the canvas gets
+        // its pixels, in the same box. Resized and drawn in one go, so nothing
+        // is blank in between. A device's picture keeps the header's size.
+        const bitmap = picture as ImageBitmap;
+        const finer =
+          !fittingRef.current &&
+          header.codec !== 'h264' &&
+          bitmap.width > header.width;
+        const width = finer ? bitmap.width : header.width;
+        const height = finer ? bitmap.height : header.height;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        context.drawImage(picture, 0, 0, width, height);
         setPaintedSurface(surfaceKey);
         for (const onDrawn of drawnListenersRef.current) onDrawn();
         return;

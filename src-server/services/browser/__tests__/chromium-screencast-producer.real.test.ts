@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LiveSurfaceRecord } from '@kontourai/station-contracts/live-surface';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { jpegSize } from '../../live-surface/jpeg-size.js';
 import {
   dispatchHumanInput,
   type LiveSurfaceEntry,
@@ -514,4 +515,60 @@ describe('Browser live surface against a real installed Chromium', () => {
       ),
     ).toBe('clicked');
   }, 90_000);
+
+  test('a page at rest comes once as fine as the screen, and again only after it moved', async (ctx) => {
+    if (!executablePath) return ctx.skip(SKIP_REASON);
+    await sessions.setViewport(
+      browserSessionId,
+      { width: 400, height: 300, deviceScaleFactor: 2 },
+      { actor: { kind: 'operator' }, chosen: 'person' },
+    );
+    await sessions.navigate(browserSessionId, `${fixtureUrl}no-meta`, {
+      actor: { kind: 'operator' },
+    });
+    await poll(
+      () => evaluate('document.readyState + "|" + document.title'),
+      (value) => value === 'complete|nometa',
+    );
+    const surface = entry();
+    const viewer = surface.hub.attach(
+      { maxFps: 10, quality: 70, maxWidth: 960, maxHeight: 960 },
+      { principal: HUMAN.principal, device: HUMAN.device },
+    );
+    /** Each picture of the next `ms`: its header's width, and its real one. */
+    const during = async (ms: number) => {
+      const seen: { box: number; pixels: number }[] = [];
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), until - Date.now());
+        const record = await viewer.next(abort.signal);
+        clearTimeout(timer);
+        if (record?.kind === 'frame')
+          seen.push({
+            box: record.header.width,
+            pixels: jpegSize(record.body)!.width,
+          });
+      }
+      return seen;
+    };
+    const sharp = { box: 400, pixels: 800 };
+    try {
+      const opened = await during(4_000);
+      expect(opened.at(-1)).toEqual(sharp);
+      // Once: the soft picture Chromium sends after a still is not a change.
+      expect(await during(3_000)).toEqual([]);
+      await dispatchHumanInput(surface, HUMAN, surface.lease.snapshot().epoch, [
+        { kind: 'pointer', type: 'wheel', x: 200, y: 150, deltaY: 900 },
+      ]);
+      const scrolled = await during(4_000);
+      expect(scrolled[0]).toEqual({ box: 400, pixels: 400 });
+      expect(scrolled.at(-1)).toEqual(sharp);
+      expect(
+        scrolled.filter(({ pixels }) => pixels === sharp.pixels),
+      ).toHaveLength(1);
+    } finally {
+      viewer.close();
+    }
+  }, 60_000);
 });

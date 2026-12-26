@@ -355,6 +355,8 @@ export class BrowserLiveSurfaces {
         surfaceId,
         cdp,
         cdpSessionId: live.target.cdpSessionId,
+        pixelRatio: () =>
+          this.options.sessions.getSession(id)?.viewport.deviceScaleFactor ?? 1,
         keepAwake: async () =>
           (await live.host.keepAwake?.(live.target.targetId)) ?? (() => {}),
         ...(this.options.dispatchTimeoutMs !== undefined
