@@ -235,6 +235,7 @@ test('the history names each reader the linked chats they may open, and no other
       readerId: () => 'owner',
       operatorId: 'human:local:operator',
       authorOf: () => TEST_AUTHOR,
+      isPersonInClient: () => true,
     }),
   );
   const read = async (principal: string) => {

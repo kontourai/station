@@ -282,7 +282,7 @@ test('clearing a chat leaves the record of what its agent did', async () => {
 });
 
 describe('a text that should not have been written', () => {
-  test('goes for good, also where the next change replaced it; the lines stay', async () => {
+  test('goes for good, also where the next change replaced it or somebody copied it; the lines stay', async () => {
     db = new DatabaseSync(join(home, 'e.sqlite'));
     db.exec('PRAGMA journal_mode = WAL');
     db.exec(RECORDED_CHANGES_MIGRATION);
@@ -311,6 +311,23 @@ describe('a text that should not have been written', () => {
       },
     ]);
     store.finish(later);
+    // Copied into another field, beside one that has nothing to do with it.
+    const copied = store.begin('station-1', [
+      {
+        projectId: 'harbor',
+        task: { id: task.id, createdAt: task.createdAt },
+        texts: [
+          {
+            field: 'title',
+            before: 'Berth plan',
+            after: 'The gate code is 4711',
+          },
+          { field: 'priority', before: 'normal', after: 'high' },
+        ],
+        author: MAYA,
+      },
+    ]);
+    store.finish(copied);
     const made = chainOf(store, task)[0]!.id;
     const TOM: ChangeAuthor = {
       kind: 'person',
@@ -327,11 +344,15 @@ describe('a text that should not have been written', () => {
     expect(store.texts(later[0]!)).toEqual([
       { field: 'description', removed: true },
     ]);
+    expect(store.texts(copied[0]!)).toEqual([
+      { field: 'title', removed: true },
+      { field: 'priority', before: 'normal', after: 'high' },
+    ]);
     const chain = chainOf(store, task);
-    expect(chain.filter(({ event }) => event === 'begun')).toHaveLength(2);
+    expect(chain.filter(({ event }) => event === 'begun')).toHaveLength(3);
     const removals = chain.filter(({ event }) => event === 'text_removed');
     expect(removals.map(({ id }) => id).sort()).toEqual(
-      [made, later[0]!].sort(),
+      [made, later[0]!, copied[0]!].sort(),
     );
     // Tom took it away; Maya's change stays Maya's.
     expect(removals[0]!.person).not.toBe(chain[0]!.person);

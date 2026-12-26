@@ -164,8 +164,8 @@ export interface RecordedChangesStore {
   texts(id: string): ChangeText[];
   /**
    * Takes the old and new text of one change away for good, and the same text
-   * wherever else it stands in this Task's history: what one change wrote is
-   * what the next one replaced. `false` when that change is not this Task's.
+   * wherever else it stands in this Task's history, in any field: what one
+   * change wrote is what the next one replaced, or what somebody copied. `false` when that change is not this Task's.
    */
   removeTexts(id: string, task: ChangedTask, author: ChangeAuthor): boolean;
   names(id: string): Readonly<Record<string, string>>;
@@ -669,20 +669,24 @@ export function createSqliteRecordedChangesStore(
           after: string | null;
         }[];
         if (chosen.length === 0) return false;
-        const affected = new Set([id]);
-        for (const { field, before, after } of chosen)
+        // Whatever field it was copied into: somebody removes a password.
+        const affected = new Map([[id, chosen.map(({ field }) => field)]]);
+        for (const { before, after } of chosen)
           for (const text of [before, after])
             if (text)
-              for (const { change_id } of db
+              for (const { change_id, field } of db
                 .prepare(
-                  `SELECT change_id FROM recorded_change_texts WHERE field = ? AND (before = ? OR after = ?) AND ${inTask}`,
+                  `SELECT change_id, field FROM recorded_change_texts WHERE (before = ? OR after = ?) AND ${inTask}`,
                 )
-                .all(field, text, text, taskChain(task)) as {
+                .all(text, text, taskChain(task)) as {
                 change_id: string;
+                field: string;
               }[])
-                affected.add(change_id);
-        const fields = chosen.map(({ field }) => field);
-        for (const change of affected) {
+                affected.set(change_id, [
+                  ...(affected.get(change_id) ?? []),
+                  field,
+                ]);
+        for (const [change, fields] of affected) {
           const taken = db
             .prepare(
               `UPDATE recorded_change_texts SET before = NULL, after = NULL, removed = 1

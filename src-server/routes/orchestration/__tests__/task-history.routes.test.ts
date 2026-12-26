@@ -40,6 +40,7 @@ const TASKS = [
 let store: RecordedChangesStore;
 let may: { read: boolean; edit: boolean; plan: boolean };
 let reader: string;
+let person: boolean;
 const change = (
   author: ChangeAuthor,
   texts: { field: string; before?: string; after?: string }[],
@@ -86,6 +87,7 @@ const app = () =>
     readerId: () => reader,
     operatorId: 'human:local:operator',
     authorOf: () => ({ kind: 'person', person: { id: reader } }),
+    isPersonInClient: () => person,
   });
 const read = async (query = '') => {
   const response = await app().request(
@@ -111,6 +113,7 @@ beforeEach(() => {
   store = createSqliteRecordedChangesStore(db);
   may = { read: true, edit: true, plan: true };
   reader = 'human:local:operator';
+  person = true;
   change(maya, [{ field: 'created' }, { field: 'title', after: 'Boats' }], {
     after: 'todo',
   });
@@ -235,6 +238,16 @@ test('shows the changed Plan only to somebody who may read the Plan', async () =
   may.plan = true;
   expect((await removeTexts(id)).status).toBe(200);
   expect(store.texts(id)).toEqual([{ field: 'plan', removed: true }]);
+});
+
+test('an agent that may edit the Task cannot remove a text, and is not offered it', async () => {
+  const before = await read();
+  expect(before.data?.canRemoveTexts).toBe(true);
+  person = false;
+  expect((await read()).data?.canRemoveTexts).toBe(false);
+  const refused = await removeTexts(before.data!.entries[0]!.id);
+  expect(refused.status).toBe(403);
+  expect((await read()).data?.entries).toEqual(before.data?.entries);
 });
 
 test('names a linked chat or Task only to a reader who may open it', async () => {

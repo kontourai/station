@@ -15,7 +15,7 @@ export type ConfigurableProgramEngine = keyof typeof ENGINE_PROGRAM_COMMANDS;
 export function hasConfigurableEngineProgram(
   engine: string,
 ): engine is ConfigurableProgramEngine {
-  return Object.hasOwn(ENGINE_PROGRAM_COMMANDS, engine);
+  return Object.prototype.hasOwnProperty.call(ENGINE_PROGRAM_COMMANDS, engine);
 }
 
 export function engineProgramCommand(

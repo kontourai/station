@@ -2636,8 +2636,9 @@ reader sees on the Task. For a chat, a Session, another Task or any other link,
 
 `POST /api/tasks/:taskId/history/:changeId/remove-texts` with `{ taskCreatedAt }`
 takes the old and new text of a change away for good, and the same text
-wherever else it stands in this Task's history. It takes the right to edit the
-Task (`canRemoveTexts`). The entry stays and carries `textsRemovedBy`. The Task
+wherever else exactly it stands in this Task's history, in any field. It takes
+the right to edit the Task, and a person in one of Station's own windows
+(`canRemoveTexts`): a request from an agent, the CLI or another Station gets 403. The entry stays and carries `textsRemovedBy`. The Task
 itself, and backups made earlier, keep what they have.
 
 Station refuses both routes to agents' tools.

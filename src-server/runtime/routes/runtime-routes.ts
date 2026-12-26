@@ -859,6 +859,7 @@ import {
   type PairingFailureState,
 } from '../../security/pairing-failure-limiter.js';
 import { refusedOnWebSocket } from '../../security/pairing-route-scopes.js';
+import { personInStationClientRequest } from '../../security/person-authorship.js';
 import { runtimeRemoteStationReadAuthority } from '../../security/remote-station-read-authority.js';
 import {
   attestedBrowserVisibleHost,
@@ -7417,6 +7418,7 @@ export function configureRuntimeRoutes(
           conversationReadAuthorityForRequest(request).userId,
         operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
         authorOf: changeAuthorOf,
+        isPersonInClient: personInStationClientRequest,
       }),
     );
   const taskInboxProjection = context.orchestrationEventStore
