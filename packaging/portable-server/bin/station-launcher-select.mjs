@@ -132,9 +132,10 @@ function updateStatus() {
 /**
  * No service manager notices a launcher that runs on and does nothing. Ended
  * when its patience is over, it has used up one start, and the next one
- * follows. Only what is known to be unproven is ended, so that a Station that
- * serves never is, and not while a person has to decide what to do with the
- * data: each start is a try of its own then.
+ * follows. Only what is known to be unproven is ended. A Station that serves is
+ * so only when its disk was too full all that time to note it: then it is
+ * ended once, and the next start takes the launcher before. Not while a person
+ * has to decide what to do with the data: each start is a try of its own then.
  *
  * Counted in minutes that this process saw, as a computer that sleeps gives a
  * launcher no time to work, and anew when the update got any further.
