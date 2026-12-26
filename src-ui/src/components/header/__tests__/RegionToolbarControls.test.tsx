@@ -409,6 +409,23 @@ describe('RegionToolbarControls', () => {
     expect(harness.showSurface).not.toHaveBeenCalled();
   });
 
+  test('where the page shows Chat, a touch tablet has no menu to open and the buttons do not name Chat', () => {
+    const show = () =>
+      render(
+        <LayoutChatPlacementContext.Provider value="viewport">
+          <RegionToolbarControls />
+        </LayoutChatPlacementContext.Provider>,
+      );
+    const { unmount } = show();
+    expect(regionToggle('Bottom').title).not.toContain('Chat');
+    unmount();
+    harness.bottomOnly = true;
+    harness.isMobile = false;
+    show();
+    expect(screen.queryByRole('button', { name: 'Regions' })).toBeNull();
+    expect(harness.shortcuts.has('dock.toggle')).toBe(true);
+  });
+
   /**
    * #2143: one control per dock region, each a TOGGLE whose pressed state is
    * the region's visibility from the model. #1536 F folded five unlabeled

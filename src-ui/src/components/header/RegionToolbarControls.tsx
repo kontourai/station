@@ -305,7 +305,9 @@ function ConnectedRegionToolbarControls() {
   // An empty fieldset is not good enough — it still costs its own box and its
   // legend — so nothing is rendered here but the chords, which are `null`
   // elements. `commandsInOverflowMenu`, not `bottomOnly`: see the hook.
-  if (commandsInOverflowMenu) return <>{shortcuts}</>;
+  // Nor is a button that would open an empty menu (Chats on a touch tablet).
+  if (commandsInOverflowMenu || (bottomOnly && !menuItems.length))
+    return <>{shortcuts}</>;
 
   // A bottom-only device (a coarse pointer, or a viewport at or under 768px)
   // has ONE dock, so a toggle per region would be one toggle, and what it

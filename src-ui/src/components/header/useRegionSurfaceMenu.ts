@@ -199,7 +199,8 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
   const available = availablePlacements(useDockSlotDevice());
   const isMobile = useIsMobile();
   const bottomOnly = available.length === 1;
-  // Where the page shows Chat, the panels hold none to show or hide.
+  // Where the page shows Chat, the panels hold none to show or hide, and a
+  // device with a single dock draws no dock at all.
   const pageOwnsChat = usePageOwnsChat();
 
   const toggleSurface = useCallback(
@@ -254,7 +255,6 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
         const surface = resolveRegionSurface(paneId);
         if (!surface) continue;
         placed.add(paneId);
-        if (paneId === 'chat' && pageOwnsChat) continue;
         // Shown only when this IS the folded region's selected pane — the
         // one visible dock a coarse device has — not merely when its region
         // is marked visible, nor when the region shows another pane's tab.
@@ -275,7 +275,6 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
     }
     for (const surface of surfaceList) {
       if (placed.has(surface.id)) continue;
-      if (surface.id === 'chat' && pageOwnsChat) continue;
       // A surface occupying `main` is not a dock toggle: "Show" would reveal
       // it where it already is (nothing happens) and "Hide" has no meaning
       // for the always-visible primary area. Its row names what the toggle
@@ -307,9 +306,9 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
       label: regionLabel(region),
       // Resolved rather than registry-read, so an instance-keyed pane (#2049)
       // names itself in the tooltip by its prefix's generic title.
-      paneTitles: state.panes.map(
-        (id) => resolveRegionSurface(id)?.title ?? id,
-      ),
+      paneTitles: state.panes
+        .filter((id) => id !== 'chat' || !pageOwnsChat)
+        .map((id) => resolveRegionSurface(id)?.title ?? id),
       // The REGION's visibility, not "visible and occupied" (#2153): a
       // visible empty region is on screen — its bar over a placeholder — so
       // reporting it unpressed would have the control contradict what the
@@ -341,7 +340,7 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
     commandsInOverflowMenu: bottomOnly && isMobile,
     surfaceList,
     toggleSurface,
-    menuItems: bottomOnly ? foldedMenuItems() : [],
+    menuItems: bottomOnly && !pageOwnsChat ? foldedMenuItems() : [],
     // One toggle per dock region THIS device can use, in screen order. A
     // folded device has one dock and no toggles: its folded menu is the
     // per-region control there.

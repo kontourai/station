@@ -103,9 +103,10 @@ describe('dock shortcut guard', () => {
     expect(shouldIgnoreShortcut(escapeShortcut, bodyEvent)).toBe(false);
     input.remove();
   });
-  test('dock buttons suspend route Escape but leave dock shortcuts available', () => {
+  test('buttons in any panel suspend route Escape but leave dock shortcuts available', () => {
+    // `DockShell`'s own class: the id is only the panel's that holds Chat.
     const dock = document.createElement('section');
-    dock.id = 'chat-dock';
+    dock.className = 'chat-dock chat-dock--right';
     const button = document.createElement('button');
     dock.append(button);
     document.body.append(dock);
