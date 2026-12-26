@@ -44,3 +44,31 @@ export function outboundQueueUnavailableReported(
 ): boolean {
   return !!chat?.error?.startsWith(UNAVAILABLE_PREFIX);
 }
+
+/**
+ * This page can't ask Station about its waiting messages any more: an update
+ * took the file for it. The next page has it and sends them by itself.
+ */
+export function reportReloadSendsWaiting(
+  notice: string,
+  connection?: StationConnection,
+): void {
+  const content = `${notice} Your message waits in this browser and goes out then.`;
+  for (const [sessionId, chat] of Object.entries(
+    activeChatsStore.getSnapshot(),
+  )) {
+    if (
+      !chat.outboundQueuedTurns?.length ||
+      !chatBelongsToStation(chat, connection) ||
+      chat.ephemeralMessages?.some((message) => message.content === content)
+    )
+      continue;
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'next-send',
+      sendFailure: true,
+      content,
+      action: { label: 'Reload', handler: () => window.location.reload() },
+    });
+  }
+}

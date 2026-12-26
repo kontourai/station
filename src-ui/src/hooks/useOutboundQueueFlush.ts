@@ -38,8 +38,11 @@ import {
   outboundTurnKey,
   rowBelongsToStation,
 } from '../lib/outboundQueue';
-import { reportOutboundQueueUnavailable } from '../lib/outboundQueueReporting';
-import { loadSendPart } from '../lib/send-parts';
+import {
+  reportOutboundQueueUnavailable,
+  reportReloadSendsWaiting,
+} from '../lib/outboundQueueReporting';
+import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
@@ -534,6 +537,17 @@ export function useOutboundQueueFlush(
           }
         })
         .catch((error) => {
+          if (error instanceof SendPartMissingError) {
+            if (error.needsReload)
+              reportReloadSendsWaiting(error.notice, connection);
+            // Station is away or slow: ask again soon, without a word.
+            else
+              reconcileRetryTimer.current ??= setTimeout(() => {
+                reconcileRetryTimer.current = undefined;
+                triggerFlushRef.current(true);
+              }, LOOKUP_RETRY_FIRST_MS);
+            return;
+          }
           reportOutboundQueueUnavailable(
             describeStationFailure(error).body,
             connection,

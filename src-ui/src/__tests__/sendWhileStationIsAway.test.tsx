@@ -18,6 +18,7 @@ type Download = 'arrives' | 'fails' | 'hangs';
 const parts = vi.hoisted(() => ({
   quotes: 'arrives' as Download,
   dispatch: 'arrives' as Download,
+  delivery: 'arrives' as Download,
   /** The files asked for, and those that may be asked for as a new copy. */
   asked: [] as string[],
   renewable: [] as string[],
@@ -29,7 +30,7 @@ const station = vi.hoisted(() => ({
 }));
 
 const download = vi.hoisted(
-  () => (which: 'quotes' | 'dispatch') => async () => {
+  () => (which: 'quotes' | 'dispatch' | 'delivery') => async () => {
     if (parts[which] === 'hangs') await new Promise(() => {});
     if (parts[which] === 'fails')
       throw new TypeError(
@@ -44,6 +45,7 @@ vi.mock('../lib/retryableUiChunk', () => ({
       parts.asked.push(file);
       if (file === 'quote-composition') await download('quotes')();
       if (file === 'composerForegroundDispatch') await download('dispatch')();
+      if (file === 'deliveryLookup') await download('delivery')();
       return load();
     },
   }),
@@ -150,7 +152,7 @@ function open() {
 }
 
 beforeEach(() => {
-  parts.quotes = parts.dispatch = 'arrives';
+  parts.quotes = parts.dispatch = parts.delivery = 'arrives';
   station.up = true;
   station.received = [];
   storage();
@@ -388,3 +390,23 @@ test('the browser’s queue is never loaded a second time beside itself', async 
   expect(parts.renewable).not.toContain('outboundQueue');
   expect(parts.renewable).toContain('quote-composition');
 });
+
+test('a waiting message whose page can no longer ask about it says that a reload sends it', async () => {
+  const page = open();
+  await page.station(false);
+  await page.send('still here');
+  await waitFor(() => expect(chatNow()?.status).toBe('queued'));
+  parts.delivery = 'fails';
+  await page.station(true);
+  const word =
+    'This page has to be reloaded first. Your message waits in this browser and goes out then.';
+  await waitFor(() => expect(notices()).toContain(word));
+  // Asked again meanwhile: it's said once.
+  await page.station(false);
+  await page.station(true);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(notices().filter((notice) => notice === word)).toHaveLength(1);
+  expect(station.received).toEqual([]);
+  expect(await outboundDispatch.snapshot()).toHaveLength(1);
+  page.unmount();
+}, 20_000);

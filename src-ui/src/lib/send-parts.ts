@@ -21,9 +21,12 @@ const WHY = {
 export class SendPartMissingError extends TypeError {
   override readonly name = 'SendPartMissingError';
   readonly needsReload: boolean;
+  /** The sentence for the person. */
+  readonly notice: string;
   constructor(why: keyof typeof WHY, options?: ErrorOptions) {
-    super(WHY[why], options);
+    super(`A part of the page is missing (${why}).`, options);
     this.needsReload = why === 'gone';
+    this.notice = WHY[why];
   }
 }
 
@@ -84,8 +87,6 @@ export const loadSendPart = {
   citations: sendPart(() => import('../utils/citations'), 'citations'),
   queue: sendPart(() => import('./outboundQueue')),
   delivery: sendPart(() => import('./deliveryLookup'), 'deliveryLookup'),
-  /** Asks Station what became of a message, before it goes out again. */
-  client: sendPart(() => import('@kontourai/station-sdk/client')),
   dispatch: sendPart(
     () => import('./composerForegroundDispatch'),
     'composerForegroundDispatch',
@@ -93,7 +94,13 @@ export const loadSendPart = {
   autopilot: sendPart(() => import('./startAutopilot'), 'startAutopilot'),
 };
 
-/** Fetches them ahead of the first message. One that fails is asked for again at Send. */
+/**
+ * Fetches them ahead of the first message. One that fails is asked for again
+ * at Send. Only parts nobody else needs: a browser may keep a failed file as
+ * failed, and a screen must not go missing because this asked too early.
+ */
 export function preloadSendParts(): void {
-  for (const load of Object.values(loadSendPart)) load().catch(() => undefined);
+  const { quotes, mentions, dispatch, autopilot } = loadSendPart;
+  for (const load of [quotes, mentions, dispatch, autopilot])
+    load().catch(() => undefined);
 }

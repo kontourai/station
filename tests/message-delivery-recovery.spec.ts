@@ -782,28 +782,23 @@ test.describe('A send whose app closed before Station answered', () => {
     test.setTimeout(240_000);
     if (!baseURL) throw new Error('Playwright baseURL is required');
     const authenticatedRequest = createAuthenticatedE2ERequest(request);
+    const fetched: string[] = [];
+    page.on('requestfinished', (finished) => fetched.push(finished.url()));
     const conversationId = await openFixtureChat(
       page,
       authenticatedRequest,
       baseURL,
     );
-    // The page fetches what a message needs by itself, before the first one.
+    // The page fetched what a message needs by itself, before the first one.
     await expect
       .poll(
         () =>
-          page.evaluate(() =>
-            performance
-              .getEntriesByType('resource')
-              .some(({ name }) =>
-                name.includes('/composerForegroundDispatch-'),
-              ),
-          ),
-        { timeout: 45_000 },
+          fetched.some((url) => url.includes('/composerForegroundDispatch-')),
+        {
+          timeout: 45_000,
+        },
       )
       .toBe(true);
-    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {
-      // The live event stream may keep the network busy.
-    });
     await page.route('**/*', (route) => route.abort());
     const text = `Sent during the update ${Date.now()}`;
     const composer = page.getByPlaceholder(/^Type a message/);
