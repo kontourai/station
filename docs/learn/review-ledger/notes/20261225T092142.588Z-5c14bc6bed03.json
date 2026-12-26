@@ -1,7 +1,0 @@
-{
-  "revision": "4bc70de15f18faed31705ecc86f3999a053ffb8e",
-
-  "notes": [
-    {"path":"docs/architecture/abstraction-review.md","note":"Read the paragraph on browser connections that cites ADR 0018: it speaks of live browser frames, their cap of two and the three view-scoped streams. The corrected ADR paragraph adds one stream for a paired chat on screen, which counts beside them and changes none of these statements.","inputs":["docs/architecture/abstraction-review.md","docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]}
-  ]
-}

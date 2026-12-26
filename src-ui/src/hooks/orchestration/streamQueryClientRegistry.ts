@@ -152,25 +152,3 @@ export function resetStreamQueryClientRegistryForTests(): void {
   sessionReadModelRefreshes.clear();
   streamQueryClients.length = 0;
 }
-
-/**
- * The chats of paired Stations that are on screen. Their feed
- * (`relayedChatFeed.ts`) loads with the first paired Station; a view says so
- * here, in a module the start has anyway, so neither brings a file of its own.
- */
-export const relayedChatViews = new Set<{ apiBase: string; chatKey: string }>();
-export const relayedChatViewListeners = new Set<() => void>();
-
-/** `chatKey` is on screen until the returned function is called. */
-export function viewRelayedChat(apiBase: string, chatKey: string): () => void {
-  const view = { apiBase, chatKey };
-  const tell = () => {
-    for (const listener of relayedChatViewListeners) listener();
-  };
-  relayedChatViews.add(view);
-  tell();
-  return () => {
-    relayedChatViews.delete(view);
-    tell();
-  };
-}

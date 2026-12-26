@@ -92,20 +92,16 @@ export function ConversationManagedPolicyProvider({
  * its id: a continuation or a delegate of a rule's chat has an ordinary id.
  * The server refuses the same actions whatever any preview says; this read
  * only keeps the menus to what it allows. Until it answers, or if it fails,
- * nothing is withheld and the server's refusal explains itself. A chat on a
- * paired Station has none of these actions here, so nothing is asked.
+ * nothing is withheld and the server's refusal explains itself.
  */
 export function useAutomationChatHold(
   sessionId: string | undefined,
   connection: {
     apiBase?: string;
     requestScope?: ApiRequestScope;
-    station?: Pick<StationConnection, 'routeKind'>;
   },
 ): string | undefined {
   const { apiBase, requestScope } = connection;
-  const asked =
-    sessionId !== undefined && connection.station?.routeKind !== 'relay';
   const hold = useQuery({
     queryKey: [
       'automation-chat-hold',
@@ -113,7 +109,7 @@ export function useAutomationChatHold(
       requestScope?.authorityKey ?? null,
       sessionId,
     ],
-    enabled: asked,
+    enabled: sessionId !== undefined,
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { readAutomationChatHeldReason } = await import(
@@ -127,7 +123,7 @@ export function useAutomationChatHold(
       );
     },
   });
-  return asked ? (hold.data ?? undefined) : undefined;
+  return sessionId === undefined ? undefined : (hold.data ?? undefined);
 }
 
 /**

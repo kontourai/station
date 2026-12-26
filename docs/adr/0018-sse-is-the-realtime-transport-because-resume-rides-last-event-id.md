@@ -77,9 +77,7 @@ per-origin cap. Current usage sits well inside it: two always-on streams
 streams (a thread-scoped stream in the Activity view, `/scheduler/events`, and
 `/monitoring/events`) that are rare in combination. Chat output is multiplexed —
 `ensureOrchestrationEventStream` dedupes by `apiBase`, so N open chats still use
-one connection. Chats on a paired Station are the exception: each one on screen,
-normally one, has its own stream, and the others that are running are asked
-briefly in turn (`relayedChatFeed.ts`). The terminal and voice WebSockets live on other origins and
+one connection. The terminal and voice WebSockets live on other origins and
 consume none of this budget.
 
 This budget is a real constraint with no enforcement. Adding a sixth always-on

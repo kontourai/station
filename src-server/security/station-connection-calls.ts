@@ -105,13 +105,7 @@ export const PEER_CHAT_CALLS: readonly PeerChatCall[] = [
   },
   {
     method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/(?:input-)?requests\/[^/]+$/,
-    // Which time this request was asked; the route needs it.
-    query: ['eventId'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/requests\/[^/]+\/content-binding$/,
+    path: /^\/api\/orchestration\/sessions\/[^/]+\/(?:requests\/[^/]+(?:\/content-binding)?|input-requests\/[^/]+)$/,
   },
   {
     method: 'GET',

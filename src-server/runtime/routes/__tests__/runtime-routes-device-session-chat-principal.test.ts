@@ -458,7 +458,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       diskEventLog?: boolean;
       // Extra rows written before the orchestration runtime starts. Writing
       // after it starts races its own connections for the SQLite write lock.
-      seed?: (store: EventStore, pairing: DevicePairingService) => void;
+      seed?: (store: EventStore) => void;
       // The production personal-conversation sharing policy
       // (`runtime-initialize.ts` wires it through EnvironmentSecurityService,
       // which delegates 1:1 to this same DevicePairingService).
@@ -553,7 +553,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             outputText: 'An exact public answer.',
           });
       }
-      orchestrationExtras.seed?.(store, pairing);
+      orchestrationExtras.seed?.(store);
       orchestration = new OrchestrationService({
         eventStore: store,
         ...(orchestrationExtras.personalSharing
@@ -839,10 +839,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                       orchestration!.readSessionMessages.bind(orchestration),
                     listAgentRuns:
                       orchestration!.listAgentRuns.bind(orchestration),
-                    inspectAttentionRequest:
-                      orchestration!.inspectAttentionRequest.bind(
-                        orchestration,
-                      ),
                   }
                 : {}),
               canUserReadConversation:
@@ -4771,77 +4767,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect((await ask('/api/auth/authority', peer.credential)).status).toBe(
         200,
       );
-    });
-
-    test('another Station finds out what became of a request in its own chat, and learns nothing of any other', async () => {
-      let office!: ReturnType<typeof pairDelegationPeer>;
-      let workshop!: ReturnType<typeof pairDelegationPeer>;
-      const { app } = await principalSetup({
-        seed: (store, pairing) => {
-          office = pairDelegationPeer(pairing);
-          workshop = pairDelegationPeer(pairing);
-          seedConversations(store, [
-            ['office-chat', `human:device:${office.device.id}`],
-            ['workshop-chat', `human:device:${workshop.device.id}`],
-          ]);
-          for (const threadId of [
-            'office-chat',
-            'workshop-chat',
-            'operator-owned',
-            'stranger-owned',
-          ])
-            store.appendEvent({
-              eventId: `${threadId}:asked`,
-              threadId,
-              turnId: `${threadId}:turn`,
-              provider: 'claude',
-              createdAt: '2026-09-04T00:00:03Z',
-              method: 'request.opened',
-              requestId: 'allow',
-              requestType: 'approval',
-              title: `Run the tests of ${threadId}`,
-            });
-        },
-      });
-      stationGate.open = false;
-      const read = async (
-        credential: string,
-        threadId: string,
-        query = `?eventId=${encodeURIComponent(`${threadId}:asked`)}`,
-      ) => {
-        const answer = await app.request(
-          `/api/orchestration/sessions/${threadId}/requests/allow${query}`,
-          { headers: { Authorization: `Bearer ${credential}` } },
-          REMOTE_TAILNET_ENV,
-        );
-        return [answer.status, await answer.text()] as const;
-      };
-      const [status, own] = await read(office.credential, 'office-chat');
-      expect(status, own).toBe(200);
-      expect(JSON.parse(own)).toMatchObject({
-        success: true,
-        data: { reference: { threadId: 'office-chat', requestId: 'allow' } },
-      });
-      const nowhere = await read(office.credential, 'no-such-chat');
-      expect(nowhere[0]).toBe(404);
-      for (const threadId of [
-        'operator-owned',
-        'stranger-owned',
-        'workshop-chat',
-      ])
-        expect(await read(office.credential, threadId)).toEqual(nowhere);
-      // The other Station's chat is there: it reads its own.
-      expect((await read(workshop.credential, 'workshop-chat'))[0]).toBe(200);
-      // Nothing beside the one parameter comes along.
-      const more = await read(
-        office.credential,
-        'office-chat',
-        '?eventId=office-chat%3Aasked&other=1',
-      );
-      expect([more[0], JSON.parse(more[1]).code]).toEqual([
-        403,
-        STATION_CONNECTION_REFUSED_CODE,
-      ]);
     });
 
     // M1: the spatial board resolves pinned sessions as the requesting

@@ -290,10 +290,9 @@ export const childWorkGlobalStore = {
   },
 
   /**
-   * A connect/reconnect snapshot. Each row's `children` view is folded
-   * like a live snapshot delta. A reporter this store holds that the list no
-   * longer names is gone, so its running children end `unresolved`. Where only
-   * one session was asked for (`askedFor`), no other can be missing.
+   * A FULL connect/reconnect snapshot. Each row's `children` view is folded
+   * like a live snapshot delta; a reporter this store holds that the list no
+   * longer names is gone, so its running children end `unresolved`.
    */
   reconcileSnapshot(
     apiBase: string,
@@ -301,9 +300,8 @@ export const childWorkGlobalStore = {
       threadId: string;
       childWork?: SessionChildWork;
     }>,
-    askedFor?: string,
   ): void {
-    within(apiBase, () => reconcileInto(sessions, askedFor));
+    within(apiBase, () => reconcileInto(sessions));
   },
 
   /** Test-only. */
@@ -348,7 +346,6 @@ function reconcileInto(
     threadId: string;
     childWork?: SessionChildWork;
   }>,
-  askedFor: string | undefined,
 ): void {
   const at = Date.now();
   for (const session of sessions) {
@@ -384,9 +381,5 @@ function reconcileInto(
     ...Object.keys(state.observability),
   ]);
   for (const reporter of reporters)
-    if (
-      !listed.has(reporter) &&
-      (askedFor === undefined || reporter === askedFor)
-    )
-      endReporter(reporter, at);
+    if (!listed.has(reporter)) endReporter(reporter, at);
 }
