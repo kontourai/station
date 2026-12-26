@@ -610,6 +610,8 @@ jobs:
           # disappear between planning and the action's own state read.
           publish-script: ${{ env.PUBLISH_RUN == 'true' && steps.version-operation.outputs.version-pr != 'true' && 'npm run publish-packages' || '' }}
           version-script: npm run version-packages
+          # The action cannot say "not the latest release"; the step below can.
+          create-github-releases: false
           pr-title: 'chore: version packages'
           commit-message: 'chore: version packages'
         # No env vars on this step, deliberately — each absence is a decision:
@@ -635,6 +637,15 @@ jobs:
         # auto-attaches sigstore provenance, which the registry only accepts
         # from github-hosted runners. Leaving the env var unset lets npm's
         # default turn provenance on because the repository is public.
+
+      # Only a Stable release of Station may be the repository's latest
+      # release: scripts/publish-package-releases.mjs says why.
+      - name: Create the package releases, none of them the latest
+        if: env.PUBLISH_RUN == 'true' && steps.changesets.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.published-packages }}
+        run: node scripts/publish-package-releases.mjs --repository "$GITHUB_REPOSITORY"
 
       # Deploy ledger (station#4572), recorded only when this run actually
       # published (`published == 'true'` — a version-only run or a

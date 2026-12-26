@@ -848,8 +848,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/heavy-check-slots.test.ts',
   // Drives verification CLI admission without launching compilers.
   'scripts/__tests__/live-service-verification.process.test.ts',
-  // Real loopback file-server CLI with owned child cleanup and artifact replacement.
-  'scripts/__tests__/install-smoke-file-server.test.ts',
+  // Runs the package-release script as a real child against a stand-in `gh`
+  // on PATH, to see the exact commands it gives it. Single-shot children.
+  'scripts/__tests__/publish-package-releases.test.ts',
   // Asks git (`check-ignore`, `ls-files`) whether the generated Basis MCP app
   // bundles are ignored and untracked, because .gitignore's text cannot say
   // whether a rule still matches or a file was force-added. Two single-shot
@@ -885,10 +886,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // paths' EXIT STATUS and printed verdicts are proven, not just the pure
   // evaluation functions.
   'scripts/__tests__/codeql-sarif-policy.cli.test.ts',
-  // Runs the security-analysis gate-change job's real bash/git script as a
-  // child process against throwaway fixture repositories (partial fetch,
-  // merge base, .github/ diff). Single-shot spawns, no wall-clock assertion.
-  'scripts/__tests__/security-analysis-gate-change.test.ts',
   // station#1312: same shape again — the issue-lifecycle module graph is
   // loaded in fresh node children, one entry module per case, because only a
   // cold import proves the graph has no evaluation-order cycle; in-process

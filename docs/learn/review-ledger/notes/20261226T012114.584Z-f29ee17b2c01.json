@@ -1,0 +1,27 @@
+{
+  "revision": "e9468a18907f605bf68be1f404ba7ae6693c8856",
+
+  "notes": [
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/demo-layout/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/portable-author-kit/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/related-reports/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the plugin install examples, SDK and CLI reference against the preview and approval paths. Structured error messages and codes now reach the caller. Source selection, consent binding, available flags and install side effects are unchanged. A refused preview sends no install request.","inputs":["packages/cli/src/commands/install.ts"]}
+  ]
+}
