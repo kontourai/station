@@ -820,7 +820,7 @@
     {
       "id": "github-automation-observations",
       "label": "GitHub automation observations",
-      "help": "Watch configured GitHub sources for workflow runs, issues and pull requests, and accept signed GitHub webhooks.",
+      "help": "Watch GitHub sources for workflow runs, issues and pull requests, and accept signed GitHub webhooks.",
       "scope": "station",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=github-automation-observations",
@@ -829,7 +829,7 @@
     {
       "id": "github-automation-tasks",
       "label": "GitHub automation Tasks",
-      "help": "Let granted GitHub automation rules start Tasks or post into a chat, and let agents watch pull requests and workflow runs.",
+      "help": "Let GitHub automations start Tasks or write in a chat, and let agents wait for pull requests and workflow runs.",
       "scope": "station",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=github-automation-tasks",

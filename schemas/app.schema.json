@@ -557,7 +557,7 @@
     "githubAutomationTasks": {
       "type": "boolean",
       "default": false,
-      "description": "Let granted GitHub automation rules start Tasks or post into a chat, and let agents watch pull requests and workflow runs. Default off."
+      "description": "Let GitHub automations start Tasks or write in a chat, and let agents wait for pull requests and workflow runs. Default off."
     },
     "isolatedGitHubRepairs": {
       "type": "boolean",

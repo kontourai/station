@@ -899,7 +899,7 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'GitHub automation observations',
-    help: 'Watch configured GitHub sources for workflow runs, issues and pull requests, and accept signed GitHub webhooks.',
+    help: 'Watch GitHub sources for workflow runs, issues and pull requests, and accept signed GitHub webhooks.',
     description:
       'Uses GitHub API requests and bounded private delivery storage, and starts no agents. Turning it off stops new observations and webhook deliveries; history stays. Off by default.',
     defaultValue: false,
@@ -909,9 +909,9 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'GitHub automation Tasks',
-    help: 'Let granted GitHub automation rules start Tasks or post into a chat, and let agents watch pull requests and workflow runs.',
+    help: 'Let GitHub automations start Tasks or write in a chat, and let agents wait for pull requests and workflow runs.',
     description:
-      'Early version. A rule’s message arrives in its chat even while you are working there. Each start can spend model tokens under the rule’s budget. Turning it off holds matching rules, stops stepped runs that are waiting and pauses watches; saved watches stay. Off by default.',
+      'Early version. A rule’s message arrives in its chat even while you are working there. You can’t see or stop a single watch yet; turning this off pauses them all, and saved watches stay. Each start can spend model tokens under the rule’s budget. Turning it off also holds matching rules and stops stepped runs that are waiting. Off by default.',
     defaultValue: false,
   }),
   defineSetting({
