@@ -1001,7 +1001,9 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* Not `hidden`: a jump to a message, or a focus, could still scroll that,
+     and nobody could scroll it back. */
+  overflow: clip;
 }
 .split-pane-companion__main {
   display: flex;
