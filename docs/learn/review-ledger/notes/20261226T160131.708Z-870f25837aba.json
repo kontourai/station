@@ -1,0 +1,17 @@
+{
+  "revision": "f4dc23ffb2c11e7d95caa746b99f11c5fd85b240",
+
+  "notes": [
+    {"path":"README.md","note":"Compared the updated Settings instructions with the README sharing limits, Getting Started link and integration guide. Checking for a delayed restart changes neither Project invitation scope nor the provider contract. The linked setup and invitation sections still apply.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the updated Settings instructions with the README sharing limits, Getting Started link and integration guide. Checking for a delayed restart changes neither Project invitation scope nor the provider contract. The linked setup and invitation sections still apply.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the updated Settings instructions with the README sharing limits, Getting Started link and integration guide. Checking for a delayed restart changes neither Project invitation scope nor the provider contract. The linked setup and invitation sections still apply.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the shared Task channels design and the agent efficiency and feature preview guides against Settings. The automatic save check changes no preview defaults, coordinator availability or permissions. The linked sections are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the shared Task channels design and the agent efficiency and feature preview guides against Settings. The automatic save check changes no preview defaults, coordinator availability or permissions. The linked sections are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the shared Task channels design and the agent efficiency and feature preview guides against Settings. The automatic save check changes no preview defaults, coordinator availability or permissions. The linked sections are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}
