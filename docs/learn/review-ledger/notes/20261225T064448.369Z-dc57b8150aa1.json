@@ -1,0 +1,123 @@
+{
+  "revision": "018e9810ab9e58d33f2d8bf194f4c45bc8de04a2",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Read as a whole after the change: the doctor section now says that a missing git fails a source checkout and only warns from an archive, what needs git, and that a Mac without developer tools counts as having none. Checked against lifecycle-doctor.ts, git.ts and the archive test. The checkpoints section names the same git calls as before.","inputs":["docs/reference/cli.md","packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read as a whole after the change: gitCommand and MISSING_GIT are described as in packages/shared/src/git.ts; resolveGitInfo and the export list are unchanged.","inputs":["docs/reference/shared.md","packages/shared/src/git.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read as a whole after the change: terminalShell says that on macOS and Linux a shell that is not installed is passed over, in the order of terminal-shells.ts. The rest of the table is unchanged.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts","src-server/services/terminal/terminal-shells.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read as a whole after the change: pty-unavailable is also answered when the computer has none of the shells Station looks for (shell-host.ts throws the same error). Config, system status and git-exec keep their answers.","inputs":["docs/reference/api.md","src-server/routes/system/config.ts","src-server/routes/system/system-status-routes.ts","src-server/services/terminal/shell-host.ts","src-server/utils/git-exec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read as a whole after the change: the pty-unavailable code also covers a host without a shell; its message is still the server's reason.","inputs":["docs/reference/sdk.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Read as a whole after the change: a host without any shell reports pty-unavailable too, so Coding falls back the same way. The rest describes sessions and journals, which did not change.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/services/terminal/shell-host.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The status route names the git it starts through gitCommand; a Mac without developer tools now reads as git not installed. No page says how git is found, only what the services row shows.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The default shell the config read reports is now the first one installed. The pages describe that a default is reported and where it comes from, which holds.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The interactive shells offered to a host are now only those installed, and none is an error with a sentence. The pages describe the hosts, sessions and refusals, which did not change.","inputs":["src-server/services/terminal/shell-host.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The interactive shells offered to a host are now only those installed, and none is an error with a sentence. The pages describe the hosts, sessions and refusals, which did not change.","inputs":["src-server/services/terminal/shell-host.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The interactive shells offered to a host are now only those installed, and none is an error with a sentence. The pages describe the hosts, sessions and refusals, which did not change.","inputs":["src-server/services/terminal/shell-host.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds the check whether a shell is installed; the order of the candidates is unchanged.","inputs":["src-server/services/terminal/terminal-shells.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Each call names its program through gitCommand; environment, hardening, credentials and time limits are unchanged, which is what the pages describe.","inputs":["src-server/utils/git-exec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Each call names its program through gitCommand; environment, hardening, credentials and time limits are unchanged, which is what the pages describe.","inputs":["src-server/utils/git-exec.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"A missing git is asked for again on the next check instead of being remembered. What happens without git, as the page describes it, is unchanged.","inputs":["src-server/services/plugins/untrusted-persistence-protection.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Without SHELL the login PATH is read from the first shell installed instead of always /bin/zsh. The page describes that the login PATH is read, not from which shell.","inputs":["src-server/providers/auth/cli-auth.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The two git starts name their program through gitCommand; commands, options and output are unchanged.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The two git starts name their program through gitCommand; commands, options and output are unchanged.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The two git starts name their program through gitCommand; commands, options and output are unchanged.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The two git starts name their program through gitCommand; commands, options and output are unchanged.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"An installed Station without git gets a warning with what needs git, no longer a failed check. The pages describe doctor's scope and other rows, not the git row.","inputs":["packages/cli/src/commands/lifecycle-doctor.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"An installed Station without git gets a warning with what needs git, no longer a failed check. The pages describe doctor's scope and other rows, not the git row.","inputs":["packages/cli/src/commands/lifecycle-doctor.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"An installed Station without git gets a warning with what needs git, no longer a failed check. The pages describe doctor's scope and other rows, not the git row.","inputs":["packages/cli/src/commands/lifecycle-doctor.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"An installed Station without git gets a warning with what needs git, no longer a failed check. The pages describe doctor's scope and other rows, not the git row.","inputs":["packages/cli/src/commands/lifecycle-doctor.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The replaced git module gained the new function; no test of a documented behavior changed.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The replaced git module gained the new function; no test of a documented behavior changed.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The replaced git module gained the new function; no test of a documented behavior changed.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Adds gitCommand; resolveGitInfo and readGitHeadSha start the git it names.","inputs":["packages/shared/src/git.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Two test files were classified; the pages describe the classification, not its entries.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Two test files were classified; the pages describe the classification, not its entries.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Two test files were classified; the pages describe the classification, not its entries.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"README.md","note":"The paragraph on a missing git was added to doctor. The pages link to the reference and make no claim about that row.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The paragraph on a missing git was added to doctor. The pages link to the reference and make no claim about that row.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The paragraph on a missing git was added to doctor. The pages link to the reference and make no claim about that row.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The paragraph on a missing git was added to doctor. The pages link to the reference and make no claim about that row.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"The paragraph on a missing git was added to doctor. The pages link to the reference and make no claim about that row.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"terminalShell says what happens to a shell that is not installed. The pages name the setting, not its fallback.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"terminalShell says what happens to a shell that is not installed. The pages name the setting, not its fallback.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"terminalShell says what happens to a shell that is not installed. The pages name the setting, not its fallback.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One clause was added to pty-unavailable. The pages cite other parts of the reference.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"One clause was added to pty-unavailable. The pages cite other parts of the reference.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One clause was added to pty-unavailable. The pages cite other parts of the reference.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One clause was added to pty-unavailable. The pages cite other parts of the reference.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"One clause was added to pty-unavailable. The pages cite other parts of the reference.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"One clause was added to pty-unavailable. The decision about the same origin is unaffected.","inputs":["docs/design/terminal.md"]}
+  ]
+}

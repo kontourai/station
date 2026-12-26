@@ -4,7 +4,7 @@ import type {
   BrowserSessionView,
 } from '@kontourai/station-contracts/workspace-browser-pane';
 import { useQuery } from '@tanstack/react-query';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
 import {
   Empty,
@@ -14,13 +14,13 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../../components/state';
-import { activeChatsStore } from '../../contexts/ActiveChatsContext';
-import { navigationStore } from '../../contexts/NavigationContext';
 import {
   type BrowserPaneApi,
   browserPaneKeys,
   describeBrowserFailure,
 } from './browserPaneApi';
+
+import { useActiveProjectChat } from './useActiveProjectChat';
 
 const STATE_TEXT: Record<BrowserSessionView['state'], string> = {
   opening: 'Opening',
@@ -78,7 +78,8 @@ const ACTION_TEXT: Record<string, string> = {
   scrolled: 'scrolled',
   inspected: 'read the page',
   'script-evaluated': 'ran JavaScript in the page',
-  'thread-adopted': 'took over this session for its conversation',
+  'chat-allowed': 'let a chat use this session',
+  'chat-removed': 'took this session back from its chat',
   // Refused tool calls carry their reason code as the detail.
   'agent-refused': 'was refused a browser action',
   'control-taken': 'took control',
@@ -233,15 +234,7 @@ export function BrowserSessionList({
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [chatOnly, setChatOnly] = useState(false);
-  const activeChatId = useSyncExternalStore(navigationStore.subscribe, () => {
-    const { activeChat, activeConversation } = navigationStore.getSnapshot();
-    return activeChat ?? activeConversation;
-  });
-  const activeChat = useSyncExternalStore(activeChatsStore.subscribe, () =>
-    activeChatId
-      ? activeChatsStore.getChatForExecutionSession(activeChatId)
-      : undefined,
-  );
+  const activeChat = useActiveProjectChat(projectSlug);
   const sessions = useQuery({
     queryKey: browserPaneKeys.sessions(apiBase, projectSlug),
     queryFn: ({ signal }) => api.sessions(projectSlug, signal),
@@ -259,12 +252,8 @@ export function BrowserSessionList({
     (session) => session.browserSessionId === currentSessionId,
   )?.threadId;
   const conversationIds =
-    activeChat?.projectSlug === projectSlug
-      ? [activeChatId, activeChat.currentSessionId, activeChat.conversationId]
-      : currentThread
-        ? [currentThread]
-        : [];
-  const filterAvailable = conversationIds.some(Boolean);
+    activeChat?.ids ?? (currentThread ? [currentThread] : []);
+  const filterAvailable = conversationIds.length > 0;
   const filtered = chatOnly && filterAvailable;
   const displayedSessions = filtered
     ? sessions.data?.filter(

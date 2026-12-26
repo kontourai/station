@@ -35,6 +35,8 @@ export default function WorkspaceSection({
   const sameFolder =
     (savedFolder ?? '') === (form.workingDirectory ?? '').trim();
   const status = sameFolder ? git.data : undefined;
+  // A folder that is away says nothing about whether it is a repository.
+  const notARepository = status?.isRepo === false && !status.folderMissing;
   const remote = repository?.available
     ? [
         repository.host,
@@ -53,15 +55,14 @@ export default function WorkspaceSection({
       ]
         .filter(Boolean)
         .join(' · ')
-    : status?.isRepo === false
+    : notARepository
       ? 'This folder has no Git repository'
       : undefined;
-  const noCopies =
-    status?.isRepo === false
-      ? 'Separate copies need a Git repository.'
-      : status?.versionControl
-        ? NO_COPIES_WITH_JJ
-        : undefined;
+  const noCopies = notARepository
+    ? 'Separate copies need a Git repository.'
+    : status?.versionControl
+      ? NO_COPIES_WITH_JJ
+      : undefined;
   const options = [
     [
       'inherit',
@@ -79,7 +80,7 @@ export default function WorkspaceSection({
     [
       'worktree',
       workspaceModeCopy.worktree.label,
-      noCopies ?? 'Each chat works on its own branch in its own copy.',
+      noCopies ?? 'Each chat works on its own branch in a separate copy.',
     ],
   ] as const;
   return (

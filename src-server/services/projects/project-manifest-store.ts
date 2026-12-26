@@ -27,8 +27,9 @@
  *    WRITE LOOKS IDEMPOTENT" — so the exclusive-create argument that once
  *    justified calling this from `resolveProjectResource` does not survive it,
  *    and that call is gone (see `project-resource-resolver.ts`). The callers
- *    are write boundaries: `ProjectService.createProject` today, the explicit
- *    bind/re-derive actions in slices 3–4 next. §5's "the legacy path shrinks
+ *    are write boundaries: `ProjectService.createProject`, and
+ *    `completeProjectManifest` for a Project that has none yet (a start, the
+ *    explicit prepare, turning on sharing). §5's "the legacy path shrinks
  *    monotonically" defence only ever needed the create path.
  *
  *    The exclusive create still matters for concurrency: two writers racing on
@@ -63,8 +64,8 @@
  *    copy of a value that has an owner. The resolver falls back to
  *    `workingDirectory` for a manifest resource that has no binding; the
  *    binding store's write path exists for the explicit bind action (slice 4).
- * 5. **A derivation that cannot be performed writes NOTHING.** If `git` cannot
- *    be run, or the checkout advertises several remotes and none is `origin`,
+ * 5. **A derivation that cannot be performed writes NOTHING.** If a repository
+ *    cannot be read, or the checkout advertises several remotes and none is `origin`,
  *    the backfill returns `unavailable` instead of recording a `local-only`
  *    resource. Recording local-only there would permanently mark a portable
  *    project non-portable on the strength of a transient failure — a default
@@ -126,6 +127,7 @@ import {
   type ProjectManifest,
   type ProjectPortableIdentity,
   type ProjectRepoResource,
+  type ProjectSetupObstacle,
   validateProjectManifest,
 } from '@kontourai/station-contracts/project-identity';
 import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
@@ -214,7 +216,9 @@ export type EnsureProjectManifestResult =
       record: ProjectManifestRecord;
     }
   /** Identity could not be derived truthfully right now; nothing was written. */
-  | { outcome: 'unavailable'; reason: string };
+  | { outcome: 'unavailable'; reason: string; obstacle: ProjectSetupObstacle };
+
+type Refused = { ok: false; reason: string; obstacle: ProjectSetupObstacle };
 
 export interface ProjectManifestStoreOptions {
   /** Host aliases come from the binding store — checkout side only (§3.3(a)). */
@@ -474,6 +478,29 @@ export class ProjectManifestStore {
   }
 
   /**
+   * A new portable identity for a Project from its folder as it is now.
+   * Writes nothing: a new Project is published together with it.
+   */
+  async deriveIdentity(
+    project: ProjectConfig,
+    missingFolder: 'local-only' | 'refuse' = 'local-only',
+  ): Promise<{ ok: true; identity: ProjectPortableIdentity } | Refused> {
+    const derived = await this.deriveRepos(project, missingFolder);
+    if (!derived.ok) return derived;
+    const now = new Date().toISOString();
+    return {
+      ok: true,
+      identity: parseProjectPortableIdentity({
+        schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION,
+        id: `prj_${randomUUID()}`,
+        repos: derived.repos,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    };
+  }
+
+  /**
    * Backfill (§5 point 4) — see decision 2 for why this is a write-path-only
    * operation and an exclusive, atomic create, and decision 4 for why it
    * writes no binding row.
@@ -484,20 +511,51 @@ export class ProjectManifestStore {
     const existing = this.readRecord(project.slug);
     if (existing) return { outcome: 'existing', record: existing };
 
-    const derived = await this.deriveRepos(project);
+    return this.recordIdentity(project, await this.deriveIdentity(project));
+  }
+
+  /**
+   * The same for a Project that exists and has no identity, whoever asks. It
+   * is written once and for good, so nothing about it may be guessed: the
+   * Project's folder has to be there, and what a source is anchored to has to
+   * be in it. An identity that doesn't name that repository would make the
+   * whole Project unreadable.
+   */
+  async completeProjectManifest(
+    project: ProjectConfig,
+  ): Promise<EnsureProjectManifestResult> {
+    const existing = this.readRecord(project.slug);
+    if (existing) return { outcome: 'existing', record: existing };
+
+    const derived = await this.deriveIdentity(project, 'refuse');
+    const named = new Set(
+      derived.ok ? derived.identity.repos.map((repo) => repo.id) : [],
+    );
+    const unnamed = project.knowledgeNamespaces?.find(
+      ({ repoRoot }) => repoRoot && !named.has(repoRoot.repoId),
+    );
+    return this.recordIdentity(
+      project,
+      derived.ok && unnamed
+        ? {
+            ok: false,
+            obstacle: 'source_repository_missing',
+            reason: `source ${unnamed.id} is anchored to ${unnamed.repoRoot?.repoId}, which its folder does not hold`,
+          }
+        : derived,
+    );
+  }
+
+  private recordIdentity(
+    project: ProjectConfig,
+    derived: { ok: true; identity: ProjectPortableIdentity } | Refused,
+  ): EnsureProjectManifestResult {
     if (!derived.ok) {
       projectManifestBackfills.add(1, { outcome: 'unavailable' });
-      return { outcome: 'unavailable', reason: derived.reason };
+      const { reason, obstacle } = derived;
+      return { outcome: 'unavailable', reason, obstacle };
     }
-
-    const now = new Date().toISOString();
-    const candidate = parseProjectPortableIdentity({
-      schemaVersion: PROJECT_MANIFEST_SCHEMA_VERSION,
-      id: `prj_${randomUUID()}`,
-      repos: derived.repos,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const candidate = derived.identity;
     const filePath = this.manifestPath(project.slug);
     try {
       writeManifestRecordExclusively(
@@ -550,9 +608,8 @@ export class ProjectManifestStore {
    */
   private async deriveRepos(
     project: ProjectConfig,
-  ): Promise<
-    { ok: true; repos: ProjectRepoResource[] } | { ok: false; reason: string }
-  > {
+    missingFolder: 'local-only' | 'refuse',
+  ): Promise<{ ok: true; repos: ProjectRepoResource[] } | Refused> {
     const localOnly = {
       ok: true as const,
       repos: [
@@ -584,12 +641,23 @@ export class ProjectManifestStore {
     // filesystem call below would then be evaluated against the SERVER
     // PROCESS's cwd rather than anything the operator chose.
     const absolute = resolve(expandTilde(workingDirectory));
-    if (!existsSync(absolute)) return localOnly;
+    if (!existsSync(absolute))
+      return missingFolder === 'local-only'
+        ? localOnly
+        : {
+            ok: false,
+            obstacle: 'folder_missing',
+            reason: `folder ${absolute} is not there`,
+          };
 
     const result = await this.readRemotes(absolute);
     if (!result.ok) {
       // Decision 5: refuse to record an identity we could not read.
-      return { ok: false, reason: result.reason };
+      return {
+        ok: false,
+        obstacle: result.cause ?? 'repository_unreadable',
+        reason: result.reason,
+      };
     }
     if (result.remotes.length === 0) return localOnly;
 
@@ -602,6 +670,7 @@ export class ProjectManifestStore {
       // path until an operator binds it explicitly (slice 4).
       return {
         ok: false,
+        obstacle: 'origin_unclear',
         reason: `checkout ${absolute} advertises no "origin" remote; candidates: ${result.remotes
           .map((remote) => remote.name)
           .join(', ')}`,

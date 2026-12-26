@@ -10,6 +10,7 @@ import {
   type ProjectIdentityView,
   type ProjectPortableIdentity,
   type ProjectRepoResource,
+  type ProjectSetupObstacle,
   selectPrimaryResource,
 } from '@kontourai/station-contracts/project-identity';
 import {
@@ -39,7 +40,18 @@ import {
 import type { RepositoryAcquisitionService } from './repository-acquisition-service.js';
 
 type ProjectIdentityManifestPort = Pick<ProjectManifestStore, 'readRecord'> &
-  Partial<Pick<ProjectManifestStore, 'ensureProjectManifest'>>;
+  Partial<Pick<ProjectManifestStore, 'completeProjectManifest'>>;
+
+/** Station would have to guess the Project's identity; nothing was written. */
+export class ProjectSetupUnfinishedError extends Error {
+  constructor(
+    readonly obstacle: ProjectSetupObstacle,
+    reason: string,
+  ) {
+    super(reason);
+    this.name = 'ProjectSetupUnfinishedError';
+  }
+}
 
 /** Explicit local attachment. This service grants no remote or member authority. */
 export class ProjectIdentityService {
@@ -57,17 +69,22 @@ export class ProjectIdentityService {
   }
 
   async prepare(slug: string): Promise<ProjectIdentityView> {
-    const prepare = this.manifests.ensureProjectManifest?.bind(this.manifests);
+    const prepare = this.manifests.completeProjectManifest?.bind(
+      this.manifests,
+    );
     if (!prepare)
       throw new FileStorageUnavailableError(
         'Project identity preparation is not supported by this store.',
       );
-    return this.withProject(slug, async (project) => {
+    // The storage guard turns an unknown error into a storage failure, so a
+    // refusal leaves it as a value.
+    const prepared = await this.withProject(slug, async (project) => {
       const result = await prepare(project);
-      if (result.outcome === 'unavailable')
-        throw new FileStorageUnavailableError(result.reason);
-      return this.view(project);
+      return result.outcome === 'unavailable' ? result : this.view(project);
     });
+    if ('obstacle' in prepared)
+      throw new ProjectSetupUnfinishedError(prepared.obstacle, prepared.reason);
+    return prepared;
   }
 
   async attach(

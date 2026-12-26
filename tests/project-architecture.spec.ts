@@ -722,7 +722,9 @@ test.describe('Project Navigation', () => {
     });
     await page.goto('/projects/new');
     await page.getByRole('radio', { name: /^Clone from Git/ }).check();
-    await page.getByLabel('Repository URL').fill('github.com owner repo');
+    await page
+      .getByLabel('Address of the repository')
+      .fill('github.com owner repo');
     await page
       .getByRole('button', { name: 'Create project', exact: true })
       .click();

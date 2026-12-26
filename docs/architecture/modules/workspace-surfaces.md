@@ -86,8 +86,10 @@ names the item a view belongs to, from the same management ownership, so the pag
 list and the sidebar's Customize button cannot disagree about it. Composition and
 filtering do not invoke labels or badges; Customize projection resolves its optional
 label/route overrides. A flag-gated surface stays registered while
-`getAdvertised` hides it. The Chats registry entry advertises `/chats` in the
-sidebar when the Chat workspace preview is on.
+`getAdvertised` hides it. The Chats registry entry always has a sidebar row.
+`App.tsx` serves its page, `/chats`, only with the Chat workspace preview on; with
+it off, `ProjectSidebar` opens the dock instead and
+asks a phone's dock for its list (`app-shell/chat-placement.ts`).
 [`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
 [`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
 opening Chats. Retired Project Coding links carry their selected conversation
@@ -582,6 +584,20 @@ Version 4 adds [Project-wide fences](../../../src-server/services/projects/proje
 Older servers reject that version. Every local writer must see the same file
 and host process identities. A copied database cannot establish a second writer.
 
+Two [side tables](../../../src-server/services/projects/project-room-facts.ts)
+record what cannot be worked out later. An Agent's answer keeps who asked, who
+wrote the question and whose Agent it is, each by ID with the Station that
+issued it. No name is stored; it's looked up when shown, so a later change of
+name applies everywhere. An answer the coordinator began by itself names who
+switched it on instead. The record is saved in the transaction that saves the
+answer and never changes.
+A channel keeps who it is for; `project` is the only audience, and a channel
+with any other is withheld. The tables sit outside the versioned migration, so
+an older server ignores them and still opens the file. Each start fills in what
+an older server left out: a missing audience, and who asked for an answer from
+its stored request. Whose Agent it was is then unknown and stays out. No route
+returns these records yet.
+
 The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
 adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
 and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
@@ -1069,7 +1085,9 @@ search inference remains in the UI; history/title observations are generation
 scoped and do not confer authority. The built-in
 `station-browser-mcp-server.ts` registers `station-control-browser-tools.ts`;
 `browser-agent.ts` re-derives the verified caller, and
-`browser-agent-authority.ts` mints the exact Project/profile grant consumed by
+`browserAgentMayUse` in `browser-agent-authority.ts` is the one check of which
+sessions an Agent may use, for its tools, captures and recordings: those of its
+own chat. The same file mints the exact Project/profile grant consumed by
 `BrowserAutomation`. Hover, pointer drag, native select and color-scheme
 emulation use that same authority path and record attributable actions. Select
 runs prototype-based DOM access in an isolated world; it does not grant general
@@ -1098,7 +1116,7 @@ dialog opened while a person holds the lease is held in
 `dialog-open` meanwhile); dialogs under an Agent or no holder are answered
 automatically, and a held dialog is dismissed when the person's control
 ends. `browser-console-log.ts` keeps a bounded in-memory console per browser
-generation (agent-capable requests read it only under `browserEvaluate`), and
+generation (a person's to read; agents have no route or tool for it), and
 the registry's `captureScreenshot` serves the pane's screenshot, one capture
 in flight per session.
 
