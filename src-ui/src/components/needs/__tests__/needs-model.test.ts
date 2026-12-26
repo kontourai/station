@@ -161,6 +161,32 @@ describe('what needs the person', () => {
   });
 });
 
+test('an automation that paused itself is one row, though the bell knows it too', () => {
+  const stopped = attention({
+    id: 'automation-stopped:Paused',
+    kind: 'automation-stopped',
+    title: 'Paused',
+    source: { jobName: 'Paused' },
+  } as Partial<AttentionItem>);
+  const titles = (jobs: SchedulerJob[]) =>
+    collectNeeds({
+      lanes: lanes(),
+      jobs,
+      attention: [stopped],
+      projectNames: names,
+    }).map(({ title }) => title);
+  expect(
+    titles([
+      job('Paused', {
+        enabled: false,
+        pausedItself: { failures: 5, at: new Date(NOW).toISOString() },
+      }),
+    ]),
+  ).toEqual(['Paused paused itself']);
+  // Until the automations have been read, the bell's word stands for it.
+  expect(titles([])).toEqual(['Paused']);
+});
+
 describe('the rows', () => {
   const task = (id: string, extra: Partial<HomeLaneItem> = {}) =>
     waiting(id, {

@@ -164,6 +164,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'gate-exception': 'A check waits for your decision',
   review_pending: 'A review waits for you',
   approval: attentionWord('approval'),
+  'automation-stopped': 'An automation paused itself',
   needs_input: 'Needs an answer',
 };
 
@@ -239,10 +240,24 @@ export function collectNeeds({
       ),
     ),
   );
+  const stopped = automationNeeds(jobs, now);
+  // The bell knows an automation that paused itself, too: it is one thing.
+  const named = new Set(
+    stopped.flatMap(({ target }) =>
+      'automation' in target ? [target.automation] : [],
+    ),
+  );
   return [
     ...lanes.needsYou.map((item) => workNeed(item, now, workFacts)),
-    ...attentionNeeds(attention, said, projectNames),
-    ...automationNeeds(jobs, now),
+    ...attentionNeeds(
+      attention.filter(
+        (item) =>
+          item.kind !== 'automation-stopped' || !named.has(item.source.jobName),
+      ),
+      said,
+      projectNames,
+    ),
+    ...stopped,
   ].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 
