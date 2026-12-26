@@ -1,5 +1,5 @@
 {
-  "revision": "1ca82361244b09fa053a6d3862b0b4a7174d430e",
+  "revision": "70379bdad789c5681d211ee43b04a93534a5d45f",
 
   "notes": [
     {"path":"docs/reference/session-api.md","note":"Added what Station does after an exception is accepted: checks that one gate, tries again for a day, leaves other tools' runs alone. Checked against the service and its tests on real Flow runs.","inputs":["docs/reference/session-api.md"]},
@@ -8,21 +8,21 @@
 
     {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Added why Station checks the gate after an exception; checked against the service. The authority label is still no proof of identity, as the page says.","inputs":["docs/architecture/modules/verification-and-evidence.md"]},
 
-    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Superseded record. The check after an exception calls the same public evaluateRun that evaluate delegates to, so no retired layer is recreated or bypassed.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","src-server/services/flow/flow-run-service.ts"]},
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Superseded record. The check after an exception calls the same public evaluateRun that evaluate delegates to, so no retired layer is recreated or bypassed. The last edit only moved the logger's line. Two tests of accepting an exception in the cited test file now expect the gate to count at once; the producer pin tests are unchanged.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","src-server/services/flow/__tests__/flow-run-service.test.ts","src-server/services/flow/flow-run-service.ts"]},
 
     {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The Session API page gained a paragraph on Flow exceptions; the managed chat route it is cited for is the same.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
 
     {"path":"docs/design/event-content-spill.md","note":"The Session API page gained a paragraph on Flow exceptions; content spilling and how long content is shown are unchanged.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md"]},
 
-    {"path":"docs/architecture.md","note":"It names the Flow run service as an optional integration through public package contracts; the new check uses the same public contract.","inputs":["docs/architecture.md","src-server/services/flow/flow-run-service.ts"]},
+    {"path":"docs/architecture.md","note":"It names the Flow run service as an optional integration through public package contracts; the new check uses the same public contract. The last edit only moved the logger's line.","inputs":["docs/architecture.md","src-server/services/flow/flow-run-service.ts"]},
 
-    {"path":"docs/architecture/module-map.md","note":"It lists the Flow run service and the route support file as owners. Both still own the same; no module moved.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-route-support.ts","src-server/services/flow/flow-run-service.ts"]},
+    {"path":"docs/architecture/module-map.md","note":"It lists the Flow run service and the route support file as owners. Both still own the same; no module moved. The last edit only moved the logger's line.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-route-support.ts","src-server/services/flow/flow-run-service.ts"]},
 
-    {"path":"docs/reference/cli.md","note":"Searched for accepting exceptions and evaluating runs: the commands and their answers are unchanged, and the exception route returns the same record.","inputs":["docs/reference/cli.md","src-server/services/flow/flow-run-service.ts"]},
+    {"path":"docs/reference/cli.md","note":"Searched for accepting exceptions and evaluating runs: the commands and their answers are unchanged, and the exception route returns the same record. The last edit only moved the logger's line.","inputs":["docs/reference/cli.md","src-server/services/flow/flow-run-service.ts"]},
 
     {"path":"docs/strategy/kontour-integration-surface.md","note":"It describes evaluateRun and acceptException as Flow's public functions that Station wraps; Station now calls the first right after the second. The mapping holds.","inputs":["docs/strategy/kontour-integration-surface.md","docs/architecture/modules/verification-and-evidence.md"]},
 
-    {"path":"docs/strategy/station-delivery-retirement.md","note":"The contract file gained the text for who accepted an exception and a time limit; the retired definition's id and display name are unchanged.","inputs":["docs/strategy/station-delivery-retirement.md","docs/architecture/modules/verification-and-evidence.md","packages/contracts/src/flow-presentation.ts"]},
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"The contract file gained the text for who accepted an exception and a time limit; the retired definition's id and display name are unchanged. The last edit only named the time limit for a second reader.","inputs":["docs/strategy/station-delivery-retirement.md","packages/contracts/src/flow-presentation.ts","docs/architecture/modules/verification-and-evidence.md"]},
 
     {"path":"docs/reference/station-docs.md","note":"The bundled topics were generated again from the edited pages; this page's own statements about gates and exceptions hold.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
 
@@ -34,6 +34,8 @@
 
     {"path":"docs/design/tracker-backed-tasks.md","note":"Station passes one more function of the Flow run service to the reader of stopped runs in this file. Searched the page for Flow runs, exceptions and the Inbox reader; the tracker reads wired there are unchanged.","inputs":["docs/design/tracker-backed-tasks.md","src-server/runtime/routes/runtime-route-support.ts"]},
 
-    {"path":"docs/guides/web-push-notifications.md","note":"Station passes one more function of the Flow run service to the reader of stopped runs in this file. Searched the page for Flow runs, exceptions and the Inbox reader; which notifications are pushed is unchanged.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-route-support.ts"]}
+    {"path":"docs/guides/web-push-notifications.md","note":"Station passes one more function of the Flow run service to the reader of stopped runs in this file. Searched the page for Flow runs, exceptions and the Inbox reader; which notifications are pushed is unchanged.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The cited Inbox test only loads its server code before the tests now. What it proves about approvals and updates is unchanged.","inputs":["docs/user/getting-started.md","tests/notifications-attention.spec.ts"]}
   ]
 }
