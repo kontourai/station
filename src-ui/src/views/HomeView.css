@@ -154,10 +154,12 @@
   container: home-board / inline-size;
   margin-block: var(--k-space-5);
 }
+/* Heights in `em` follow the size of the text (Settings, Appearance); in `rem`
+   they keep what a finger needs when it is small. */
 .home-board {
   --home-line: calc(var(--k-border-thin) * 2);
-  --home-row: 5.5rem;
-  --home-project-row: 5.75rem;
+  --home-row: max(5.5rem, 6.28em);
+  --home-project-row: max(5.75rem, 5.9em);
   --home-names-row: 0rem;
   display: grid;
   gap: var(--k-space-6) var(--k-space-5);
@@ -173,7 +175,7 @@
   align-items: center;
   gap: var(--k-space-3);
   /* A full target's height, so a control in it never makes it taller. */
-  block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  block-size: max(var(--st-control-h), var(--touch-target-min, 0px), 2.28em);
   margin-block-end: var(--k-space-2);
 }
 .home-board__heading h2 {
@@ -187,7 +189,11 @@
   --need-row-height: var(--home-row);
   /* As many rows as it has, or one line; the frame counts the same way. */
   min-block-size: calc(
-    max(var(--home-least, 3.5rem), var(--home-rows, 0) * var(--home-row)) +
+    max(
+      var(--home-least, max(3.5rem, 4em)),
+      var(--home-rows, 0) *
+      var(--home-row)
+    ) +
     var(--home-names, 0rem) +
     var(--home-more, 0) *
     2.75rem +
@@ -205,10 +211,10 @@
 }
 /* Finished work: a row each on a narrow page, one row of them on a wide one. */
 .home-board__card[data-list="finished"] {
-  --home-row: 3.5rem;
+  --home-row: max(3.5rem, 4em);
 }
 .home-board__card[data-none] {
-  --home-names: calc(3.5rem + var(--k-border-thin));
+  --home-names: calc(max(3.5rem, 4em) + var(--k-border-thin));
 }
 /* A line under the first list, as high as the way out of it. */
 .home-board__elsewhere {
@@ -222,13 +228,13 @@
 }
 .home-stats__pane {
   box-sizing: border-box;
-  min-block-size: 4.5rem;
+  min-block-size: max(4.5rem, 5.14em);
 }
 .home-stats__pane[data-chart="tokens"][data-full] {
-  min-block-size: 23.5rem;
+  min-block-size: max(23.5rem, 26.85em);
 }
 .home-stats__pane[data-chart="automations"][data-full] {
-  min-block-size: 16rem;
+  min-block-size: max(16rem, 18.28em);
 }
 .home-stats__pane + .home-stats__pane {
   border-block-start: var(--k-border-thin) solid var(--k-line);
@@ -236,14 +242,14 @@
 /* One row in the place of a single line. */
 @container home-board (inline-size < 46rem) {
   .home-board__card[data-tight] {
-    --home-row: 3.5rem;
+    --home-row: max(3.5rem, 4em);
   }
 }
 @container home-board (inline-size >= 46rem) {
   .home-board {
-    --home-row: 4.125rem;
-    --home-project-row: 3.875rem;
-    --home-names-row: 2.25rem;
+    --home-row: max(4.125rem, 4.71em);
+    --home-project-row: max(3.875rem, 4.42em);
+    --home-names-row: max(2.25rem, 2.57em);
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
   .home-board
@@ -257,16 +263,16 @@
   }
   /* Side by side, so one that is empty ends where one with a row does. */
   .home-board > :is(.home-board__needs, .home-board__working) {
-    --home-least: 4.125rem;
+    --home-least: max(4.125rem, 4.71em);
   }
   .home-board__card[data-list="finished"] {
-    min-block-size: calc(3.5rem + var(--home-line));
+    min-block-size: calc(max(3.5rem, 4em) + var(--home-line));
   }
   .home-board__card.home-stats:not(:has(> :not([data-full]))) {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
   .home-stats__pane[data-chart="tokens"][data-full] {
-    min-block-size: 20.5rem;
+    min-block-size: max(20.5rem, 23.42em);
   }
   /* Side by side the line stands between them. */
   .home-stats:not(:has(> :not([data-full])))
@@ -293,7 +299,7 @@
   }
   /* Beside the other two its rows are as high as theirs. */
   .home-board__card[data-list="finished"] {
-    --home-row: 4.125rem;
+    --home-row: max(4.125rem, 4.71em);
     min-block-size: calc(
       var(--home-rows, 0) *
       var(--home-row) +

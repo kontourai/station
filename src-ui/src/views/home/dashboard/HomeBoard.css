@@ -94,7 +94,7 @@
   box-sizing: border-box;
   align-items: center;
   gap: var(--k-space-3);
-  min-block-size: var(--home-least, 3.5rem);
+  min-block-size: var(--home-least, max(3.5rem, 4em));
   margin: 0;
   padding-inline: var(--k-space-4);
   color: var(--k-text-muted);
@@ -122,7 +122,7 @@
 }
 .home-board__card > .skeleton-block {
   box-sizing: border-box;
-  block-size: var(--home-least, 3.5rem);
+  block-size: var(--home-least, max(3.5rem, 4em));
   padding: var(--k-space-3) var(--k-space-4);
 }
 .home-board__card > .skeleton-block > .skeleton,
@@ -176,9 +176,11 @@
   align-items: center;
   gap: var(--k-space-3);
   min-inline-size: 0;
-  overflow: hidden;
   color: inherit;
   text-decoration: none;
+}
+.home-projects__title {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -305,7 +307,7 @@ span.home-projects__days {
   .home-projects__name > a::before {
     position: absolute;
     inset: 0 0 auto;
-    block-size: 3rem;
+    block-size: max(3rem, 3em);
     content: "";
   }
   .home-projects__row > :is(.home-projects__last, .home-projects__none) {
@@ -313,7 +315,7 @@ span.home-projects__days {
     inset: auto 0 0;
     display: flex;
     align-items: center;
-    block-size: 2.75rem;
+    block-size: max(2.75rem, 2.9em);
   }
 }
 @container home-board (inline-size >= 46rem) {
@@ -330,6 +332,9 @@ span.home-projects__days {
     border-block-end: var(--k-border-thin) solid var(--k-line);
     box-sizing: border-box;
     color: var(--k-text-muted);
+  }
+  /* Not on the row itself, whose height counts in the page's text size. */
+  .home-projects__names > span {
     font-size: var(--st-body);
   }
   .home-projects__row > :nth-child(n) {

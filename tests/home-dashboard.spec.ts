@@ -758,6 +758,85 @@ test("a Project's three lines start at one edge on a phone, half a row each to t
   expect(height).toBeLessThan(96);
 });
 
+for (const [width, scale] of [
+  [320, 0.85],
+  [320, 1.3],
+  [1440, 1.3],
+] as const)
+  test(`rows follow the size of the text: ${scale * 100}% at ${width}px`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.clear());
+    await openHome(page, {
+      width,
+      projects: [
+        {
+          id: 'project-station',
+          slug: 'station',
+          name: 'A Project whose name is far longer than its column is wide, even on a desk',
+          hasWorkingDirectory: true,
+          layoutCount: 0,
+          hasKnowledge: false,
+          agents: ['codex-agent'],
+          createdAt: SESSIONS[0].createdAt,
+          updatedAt: SESSIONS[0].updatedAt,
+        },
+      ],
+      tasks: [
+        ...Array.from({ length: 12 }, (_, at) => task(`open-${at}`, 'todo')),
+        ...Array.from({ length: 3 }, (_, at) => task(`stuck-${at}`, 'blocked')),
+      ],
+    });
+    await expect(page.getByText(/3 waiting/)).toBeVisible();
+    // The setting is this one factor (`font-preferences.ts`).
+    await page.evaluate(
+      (factor) =>
+        document.documentElement.style.setProperty(
+          '--st-font-scale',
+          `${factor}`,
+        ),
+      scale,
+    );
+    const faults = () =>
+      page.evaluate(() => {
+        const lines = (node: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return [...range.getClientRects()].filter(
+            ({ width: wide, height }) => wide > 1 && height > 1,
+          );
+        };
+        const found: string[] = [];
+        // The boxes that are drawn: a shortened title has more lines than it
+        // shows.
+        for (const row of document.querySelectorAll('.home-board li')) {
+          const at = row.getBoundingClientRect();
+          for (const part of row.querySelectorAll(
+            '.need-row__title, .need-row__detail, .need-row__time, .need-row__do, .home-projects__title, .home-projects__tasks, .home-projects__work',
+          )) {
+            const { top, bottom, height } = part.getBoundingClientRect();
+            if (height && (top < at.top - 1 || bottom > at.bottom + 1))
+              found.push(`cut: ${part.className} ${part.textContent}`);
+          }
+        }
+        const row = document.querySelector('.home-projects__row') as Element;
+        const [name, tasks, last] = ['name', 'tasks', 'last'].map((part) =>
+          lines(row.querySelector(`.home-projects__${part}`) as Element),
+        );
+        const end = (of: DOMRect[]) =>
+          Math.max(...of.map(({ bottom }) => bottom));
+        const start = (of: DOMRect[]) => Math.min(...of.map(({ top }) => top));
+        if (innerWidth < 736 && start(tasks) < end(name)) found.push('name');
+        if (innerWidth < 736 && start(last) < end(tasks)) found.push('tasks');
+        const title = row.querySelector('.home-projects__title') as HTMLElement;
+        if (getComputedStyle(title).textOverflow !== 'ellipsis')
+          found.push('no ellipsis');
+        if (title.scrollWidth <= title.clientWidth) found.push('name fits');
+        return found;
+      });
+    await expect.poll(faults).toEqual([]);
+  });
+
 for (const [width, path] of [
   [390, /^\/projects\/station(\/overview)?$/],
   [1440, /^\/projects\/station\/layouts\/tasks$/],

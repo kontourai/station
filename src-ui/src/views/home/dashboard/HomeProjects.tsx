@@ -184,12 +184,12 @@ export function HomeProjects({
                         fallback="initials"
                       />
                     </span>
-                    {row.name}
+                    <span className="home-projects__title">{row.name}</span>
                   </InlineLink>
                 ) : (
                   <span>
                     <span className="home-projects__icon" />
-                    {row.name}
+                    <span className="home-projects__title">{row.name}</span>
                   </span>
                 )}
               </div>
