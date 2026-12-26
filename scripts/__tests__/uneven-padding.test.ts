@@ -76,11 +76,11 @@ describe('padding that nearly matches', () => {
 
   test('knows the spacing scale as the stylesheets define it', () => {
     const defined = new Map<string, string>();
+    // The first definition is the default density.
     for (const file of [
       'node_modules/@kontourai/ui/tokens/tokens.css',
       'src-ui/src/tokens.css',
     ])
-      // The first definition is the default density.
       for (const { property, value } of cssDeclarations(
         readFileSync(resolve(ROOT, file), 'utf8'),
       ))
