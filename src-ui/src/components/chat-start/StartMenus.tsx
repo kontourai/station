@@ -61,6 +61,7 @@ import {
 } from '../state';
 import { AgentPickerGroups, NO_AGENT_SETUP_HINT } from './AgentPickerRow';
 import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
+import { WorkModelDefaults } from './WorkModelDefaults';
 // The menus reuse the composer popover shell (`.composer-popover-*`).
 import '../chat/chat.css';
 import '../control-surfaces.css';
@@ -524,7 +525,12 @@ export function StartModelPicker({
   projectSelected,
   footer,
   keepOpenOnSelect,
+  workDefaults,
 }: {
+  workDefaults?: {
+    binding: string;
+    onApply: (model: SelectableModel, kind: string) => void;
+  };
   profile?: AgentData;
   onEnvironmentChange?: (environmentId: string) => void;
   /** A Project is selected: SSH Stations are not offered (see executionPlacement). */
@@ -562,6 +568,7 @@ export function StartModelPicker({
         onRuntimeOptionChange={onRuntimeOptionChange}
         onClose={onClose}
         profile={profile}
+        workDefaults={workDefaults}
         onEnvironmentChange={onEnvironmentChange}
         projectSelected={projectSelected}
         footer={footer}
@@ -581,6 +588,7 @@ export function StartModelPicker({
       onRuntimeOptionChange={onRuntimeOptionChange}
       onClose={onClose}
       profile={profile}
+      workDefaults={workDefaults}
       footer={footer}
       keepOpenOnSelect={keepOpenOnSelect}
     />
@@ -622,7 +630,21 @@ function StartModelPickerSurface(
       executionAgentId={model?.executionAgentId}
       environment={props.environment}
       loading={props.loading}
-      approvals={props.footer}
+      approvals={
+        props.workDefaults &&
+        !props.loading &&
+        (!props.choice?.environmentId ||
+          props.choice.environmentId === 'current') ? (
+          <WorkModelDefaults
+            key={props.workDefaults.binding}
+            {...props.workDefaults}
+            models={props.models}
+            current={model}
+          />
+        ) : (
+          props.footer
+        )
+      }
       runtimeOptions={props.choice?.providerOptions}
       reset={
         props.onReset && props.choice?.modelId

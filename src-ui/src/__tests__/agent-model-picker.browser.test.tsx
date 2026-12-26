@@ -253,3 +253,76 @@ test.each([559, 280])(
     }
   },
 );
+
+test.each([320, 1440])(
+  'work defaults fit and select the saved model after reopening at %ipx',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      `
+    import { useRef, useState } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+    import { AuthorityPersistenceContext } from './src-ui/src/contexts/AuthorityPersistenceContext';
+    import { StartModelPicker } from './src-ui/src/components/chat-start/StartMenus';
+    const client = new QueryClient({defaultOptions:{queries:{staleTime: Infinity}}});
+    client.setQueryData(['feature-previews','default'],[{id:'project-coordination',enabled:true}]);
+    const models = [{id:'deep', name: 'Long model name '.repeat(6)}, {id:'fast',name:'Fast'}];
+    function Page(){
+      const anchor=useRef(null);
+      const [open,setOpen]=useState(false);
+      const [model,setModel]=useState('deep');
+      return <div style={{position:'fixed',bottom:15,left:15}}>
+        <button ref={anchor} onClick={()=>setOpen(true)}>Pick model</button>
+        {open && <StartModelPicker anchor={anchor.current} layer="dialog"
+          models={models} loading={false} modelConnections={[]} defaultModel={{id:model}}
+          onClose={()=>{setModel('fast');setOpen(false)}} onSelect={()=>{}}
+          workDefaults={{binding:'project-one',onApply:(entry,job)=>{window.applied=[entry.id,job]}}}
+        />}
+      </div>
+    }
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>
+      <AuthorityPersistenceContext.Provider value={{namespace:'owner',status:'verified',observation:null}}>
+        <Page/>
+      </AuthorityPersistenceContext.Provider>
+    </QueryClientProvider>);
+  `,
+      [],
+      {
+        viewport: { width, height: 844 },
+        hasTouch: width === 320,
+        isMobile: width === 320,
+      },
+    );
+    try {
+      page.setDefaultTimeout(3500);
+      await page.addStyleTag({ content: cascade });
+      const open = page.getByRole('button', { name: 'Pick model' });
+      await open.click();
+      const select = page.getByLabel('Model defaults by task');
+      await select.selectOption('save:Writing');
+      await page.getByText('Writing default saved on this device.').waitFor();
+      await page.keyboard.press('Escape');
+      await open.click();
+      await select.waitFor();
+      const box = await select.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      if (width === 320) expect(box!.height).toBeGreaterThanOrEqual(44);
+      if (process.env.STATION_GUIDE_SCREENSHOTS)
+        await page.screenshot({
+          path: resolve(
+            process.env.STATION_GUIDE_SCREENSHOTS,
+            `defaults-${width}.png`,
+          ),
+          animations: 'disabled',
+        });
+      await select.selectOption('use:Writing');
+      expect(await page.evaluate(() => Reflect.get(window, 'applied'))).toEqual(
+        ['deep', 'Writing'],
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

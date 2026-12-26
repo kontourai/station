@@ -16,10 +16,15 @@ import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from '../../../app-shell/chat-workspace-preview';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { NewChatModelChoice } from '../../../utils/modelCapabilities';
 import { StartModelPicker } from '../StartMenus';
 
+const preview = vi.hoisted(() => new Set<string>());
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => preview,
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => undefined,
 }));
@@ -278,4 +283,60 @@ test('the Station model picker keeps a chosen model open for effort and the foot
   fireEvent.click(effort);
   expect(effort.checked).toBe(true);
   expect(screen.getByRole('button', { name: 'Apply model' })).toBeTruthy();
+});
+
+test('work defaults stay with the verified identity and reject unavailable models', async () => {
+  const apply = vi.fn();
+  const picker = (namespace: string, available = true) => (
+    <AuthorityPersistenceContext.Provider
+      value={{ namespace, status: 'verified', observation: null }}
+    >
+      <StartModelPicker
+        anchor={null}
+        layer="dialog"
+        models={[models[0], { ...models[1], available }]}
+        loading={false}
+        modelConnections={[]}
+        defaultModel={{ id: 'deep-model' }}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        workDefaults={{ binding: 'alpha', onApply: apply }}
+      />
+    </AuthorityPersistenceContext.Provider>
+  );
+  const panel = render(picker('a'));
+  const label = 'Model defaults by task';
+  expect(screen.queryByLabelText(label)).toBeNull();
+  preview.add('project-coordination');
+  try {
+    panel.rerender(picker('a'));
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value: 'save:Review' },
+    });
+    expect(
+      await screen.findByText('Review default saved on this device.'),
+    ).toBeTruthy();
+    panel.rerender(picker('b'));
+    expect(screen.queryByText(/Review default saved/)).toBeNull();
+    expect(screen.queryByText(/Review · /)).toBeNull();
+    panel.rerender(picker('a', false));
+    expect(screen.getByText('Review · Unavailable').matches(':disabled')).toBe(
+      true,
+    );
+    expect(apply).not.toHaveBeenCalled();
+    panel.rerender(picker('a'));
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { value: 'use:Review' },
+    });
+    expect(apply).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'deep-model' }),
+      'Review',
+    );
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { value: 'clear:Review' },
+    });
+    expect(screen.queryByText(/Review · /)).toBeNull();
+  } finally {
+    preview.clear();
+  }
 });

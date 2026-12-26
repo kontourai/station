@@ -214,6 +214,30 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
     expect(view.result.current.viewModel.isGlobal).toBe(false);
   });
 
+  test('choosing a kind of work shows its source until a manual override and only sends model fields', () => {
+    const view = renderHook(() => {
+      const selection = useNewChatSelectionModel({
+        agents: [OLD],
+        projects: [PROJECT],
+        selectedContext: 'alpha',
+      });
+      return useStartSelection(selection, 'alpha');
+    });
+    act(() =>
+      view.result.current.chooseModel(
+        OLD,
+        { id: 'review', name: 'Reviewer' },
+        'Review',
+      ),
+    );
+    expect(view.result.current.modelFor(OLD).label).toMatch(/^Review · /);
+    const chosen = view.result.current.startSelection(OLD);
+    expect(chosen.model?.modelId).toBe('review');
+    expect(chosen.model).not.toHaveProperty('work');
+    act(() => view.result.current.chooseModel(OLD, { id: 'old', name: 'Old' }));
+    expect(view.result.current.startSelection(OLD).model?.modelId).toBe('old');
+    expect(view.result.current.modelFor(OLD).label).not.toContain('Review ·');
+  });
   test('resetting a remote start choice restores configured defaults without an orphaned Environment', () => {
     const profile: AgentData = {
       slug: agentId('remote-reset-reviewer'),
