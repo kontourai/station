@@ -911,7 +911,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'GitHub automation Tasks',
     help: 'Let GitHub automations start Tasks or write in a chat, and let agents wait for pull requests and workflow runs.',
     description:
-      'Early version. A rule’s message arrives in its chat even while you are working there. You can’t see or stop a single watch yet; turning this off pauses them all, and saved watches stay. Each start can spend model tokens under the rule’s budget. Turning it off also holds matching rules and stops stepped runs that are waiting. Off by default.',
+      'Early version. A rule’s message waits until you’re done in that chat. You can’t see or stop a single watch yet; turning this off pauses them all, and saved watches stay. Each start can spend model tokens under the rule’s budget. Turning it off also holds matching rules and stops stepped runs that are waiting. Off by default.',
     defaultValue: false,
   }),
   defineSetting({
