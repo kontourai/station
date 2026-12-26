@@ -4,29 +4,35 @@ import { githubRequest } from './ci-merge-group-verdict.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 /**
- * May Nightly's source gate (`test-gate` in nightly.yml) accept the merge
- * queue's run of the same checks instead of repeating them?
+ * May Nightly's source gate (`test-gate` in nightly.yml) accept ci.yml's run
+ * of the same checks instead of repeating them?
  *
- * The merge queue fast-forwards main to the exact candidate it tested, and
- * that candidate's `merge_group` run of ci.yml runs `fast-checks statics`:
- * `npm run ci:fast` with STATION_CI_FAST_SCOPE=statics (whose fixed command
- * list includes the native platform ratchet, lint, build:connect and the
- * typecheck aggregate) and then `npm run test:e2e:pr-smoke` with the bundle
- * budget enforced. That is every check the Nightly gate runs, on the same
- * tree. The receipt is accepted only when every link holds:
+ * When main advances through the merge queue, the queue fast-forwards main to
+ * the exact candidate whose `merge_group` run of ci.yml ran
+ * `fast-checks statics`. When main advances directly (for example a direct
+ * squash merge without the merge queue), the `push` run of ci.yml on `main`
+ * runs the same `fast-checks statics` job (`npm run ci:fast` with
+ * STATION_CI_FAST_SCOPE=statics — native platform ratchet, lint,
+ * build:connect and typecheck aggregate — followed by `npm run test:e2e:pr-smoke`
+ * with the bundle budget enforced). That is every check the Nightly gate runs,
+ * on the same tree. The receipt is accepted only when every link holds:
  *
- * - exactly one `merge_group` run of .github/workflows/ci.yml exists for this
- *   exact head SHA, in this repository, from a `gh-readonly-queue/main/`
- *   branch, completed with `success`;
+ * - either exactly one `merge_group` run of .github/workflows/ci.yml exists
+ *   for this exact head SHA, in this repository, from a
+ *   `gh-readonly-queue/main/` branch, completed with `success`;
+ * - or, when no `merge_group` run exists, exactly one `push` run of
+ *   .github/workflows/ci.yml exists for this exact head SHA, in this
+ *   repository, on branch `main`, completed with `success`;
  * - in that run attempt, exactly one `fast-checks statics` job, bound to the
- *   same run, attempt and SHA, completed with `success`;
+ *   same run, attempt and SHA, completed with `success` (a skipped job, as on
+ *   a docs-only or deploy-ledger commit, is not a pass);
  * - in that job, the ci:fast lane step and the browser-journey step each
  *   completed with `success` (a skipped step is not a pass).
  *
  * A ledger-only commit on top of a tested commit is not accepted: tests read
  * the deploy ledger, so a pass on an ancestor that differs in it never counts
  * (see ledgerEquivalentSources in qualification-evidence.mjs). Anything else
- * (no queue run, several, an API error, a timeout, a truncated listing, an
+ * (no eligible run, several, an API error, a timeout, a truncated listing, an
  * unexpected shape) answers `accepted: false`, and the gate runs in full.
  */
 
@@ -44,31 +50,43 @@ export const RECEIPT_STEPS = Object.freeze([
 const refused = (reason) => ({ accepted: false, reason });
 
 /**
- * The one merge-queue run a receipt may name, or the reason there is none.
- * The listing is filtered by the server; an entry that does not match the
- * filter means the response is not what this decision was written for.
+ * The one ci.yml run a receipt may name for the queried event, or the reason
+ * there is none. The listing is filtered by the server; an entry that does not
+ * match the filter means the response is not what this decision was written
+ * for.
  */
-function queueRun(listing, { sha, repository }) {
+function verifiedCiRun(
+  listing,
+  {
+    sha,
+    repository,
+    event,
+    branchMatches,
+    emptyReason,
+    countPrefix,
+    runPrefix,
+    branchReason,
+  },
+) {
   const runs = listing?.workflow_runs;
   if (!Array.isArray(runs) || !Number.isInteger(listing.total_count))
     return 'malformed-run-listing';
   if (listing.total_count !== runs.length) return 'run-listing-truncated';
-  if (runs.length === 0) return 'no-merge-group-run';
+  if (runs.length === 0) return emptyReason;
   const foreign = (run) =>
     run?.head_sha !== sha ||
-    run.event !== 'merge_group' ||
+    run.event !== event ||
     run.path !== CI_WORKFLOW_PATH ||
     run.repository?.full_name !== repository ||
     run.head_repository?.full_name !== repository;
   if (runs.some(foreign)) return 'unexpected-run-in-listing';
-  // One merge group per SHA is the normal case; several cannot be reconciled
-  // here, so the gate runs.
-  if (runs.length !== 1) return `merge-group-runs-${runs.length}`;
+  // One run per SHA for a given event is the normal case; several cannot be
+  // reconciled here, so the gate runs.
+  if (runs.length !== 1) return `${countPrefix}-${runs.length}`;
   const [run] = runs;
   if (run.status !== 'completed' || run.conclusion !== 'success')
-    return `merge-group-run-${run.status}-${run.conclusion}`;
-  if (!QUEUE_BRANCH.test(run.head_branch ?? ''))
-    return 'unrecognized-queue-branch';
+    return `${runPrefix}-${run.status}-${run.conclusion}`;
+  if (!branchMatches(run.head_branch ?? '')) return branchReason;
   const identified =
     Number.isSafeInteger(run.id) &&
     Number.isSafeInteger(run.run_attempt) &&
@@ -107,12 +125,40 @@ function staticsRefusal(attempt, run, sha) {
 export async function findSourceGateReceipt({ sha, repository, request }) {
   if (!SHA.test(sha ?? '')) return refused('invalid-sha');
   if (!REPOSITORY.test(repository ?? '')) return refused('invalid-repository');
-  const run = queueRun(
+  let reasonPrefix = 'merge-group-run';
+  let run = verifiedCiRun(
     await request(
       `repos/${repository}/actions/workflows/ci.yml/runs?event=merge_group&head_sha=${sha}&per_page=${PAGE_SIZE}`,
     ),
-    { sha, repository },
+    {
+      sha,
+      repository,
+      event: 'merge_group',
+      branchMatches: (branch) => QUEUE_BRANCH.test(branch),
+      emptyReason: 'no-merge-group-run',
+      countPrefix: 'merge-group-runs',
+      runPrefix: 'merge-group-run',
+      branchReason: 'unrecognized-queue-branch',
+    },
   );
+  if (run === 'no-merge-group-run') {
+    reasonPrefix = 'main-push-run';
+    run = verifiedCiRun(
+      await request(
+        `repos/${repository}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${sha}&per_page=${PAGE_SIZE}`,
+      ),
+      {
+        sha,
+        repository,
+        event: 'push',
+        branchMatches: (branch) => branch === 'main',
+        emptyReason: 'no-source-gate-run',
+        countPrefix: 'push-runs',
+        runPrefix: 'push-run',
+        branchReason: 'unrecognized-push-branch',
+      },
+    );
+  }
   if (typeof run === 'string') return refused(run);
   const refusal = staticsRefusal(
     await request(
@@ -124,7 +170,7 @@ export async function findSourceGateReceipt({ sha, repository, request }) {
   if (refusal) return refused(refusal);
   return {
     accepted: true,
-    reason: `merge-group-run:${run.id}/attempt:${run.run_attempt}`,
+    reason: `${reasonPrefix}:${run.id}/attempt:${run.run_attempt}`,
     runId: run.id,
     runAttempt: run.run_attempt,
   };
@@ -172,9 +218,12 @@ export async function runReceiptStep({
   const runUrl = result.accepted
     ? `${server}/${env.GITHUB_REPOSITORY}/actions/runs/${result.runId}/attempts/${result.runAttempt}`
     : '';
+  const sourceLabel = reason.startsWith('main-push-run:')
+    ? 'main-push ci.yml'
+    : "the merge queue's";
   const message = result.accepted
-    ? `Source gate accepted from the merge queue's fast-checks statics on this exact SHA: ${runUrl}. Lint, typecheck, the native platform ratchet and browser smoke are not repeated.`
-    : `No merge-queue source gate receipt for this exact SHA (${reason}); the source gate runs in full.`;
+    ? `Source gate accepted from ${sourceLabel} fast-checks statics on this exact SHA: ${runUrl}. Lint, typecheck, the native platform ratchet and browser smoke are not repeated.`
+    : `No reusable ci.yml source gate receipt for this exact SHA (${reason}); the source gate runs in full.`;
   log(`::notice title=Nightly source gate::${message.replaceAll('%', '%25')}`);
   if (env.GITHUB_STEP_SUMMARY)
     appendFileSync(env.GITHUB_STEP_SUMMARY, `${message}\n`);

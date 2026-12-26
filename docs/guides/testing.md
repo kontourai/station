@@ -765,8 +765,7 @@ test.
   lack `ci-incident/v1` markers and remain unaffected.
 
 The sidebar names below describe the primary trigger or delivery family.
-`PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs after main
-pushes, every six hours, or by manual dispatch. `Repo:` identifies housekeeping even when scheduled
+`PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs every six hours or by manual dispatch. `Repo:` identifies housekeeping even when scheduled
 or driven by PR events. `Tool:` identifies dispatch-only diagnostics and
 maintenance. Manual publication retains `Release:`; `Nightly` keeps its name.
 Schedules below are cron expressions in UTC; path filters and job admission
@@ -813,7 +812,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
-| [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
+| [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
 | [`nightly-fleet-staging.yml`](../../.github/workflows/nightly-fleet-staging.yml) | Nightly fleet staging | **Nightly: Fleet staging** | reused by `Nightly`. |
@@ -836,7 +835,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
-| [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
+| [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events and merge queue (dependency review; CodeQL reported skipped); main pushes (coalesced CodeQL); UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
 | [`testflight-delivery.yml`](../../.github/workflows/testflight-delivery.yml) | Deliver iOS TestFlight channel | **Release: TestFlight delivery** | reused by `Nightly: Native cohort`, `Nightly: Native staging`, `Release: Stage`, `Release: Internal TestFlight cohort`. |
@@ -1448,27 +1447,27 @@ they are not a total repository or organization capacity reservation.
 
 The reusable hosted workflow `.github/workflows/full-regression.yml` owns the
 exact-source full qualification receipt. Scheduled main qualification and tagged Stable RC/final
-use it, along with main pushes. Every canonical phase and the Android viewport
-suite must succeed, with bounded exact-source reuse. Pushes limited to the
-generated deploy ledger and What's new page are ignored. UI-only pushes
-qualify their own SHA, including the Android viewport job. Qualification
-completion triggers
-Main: Qualification health, whose result is watched by Main: Health.
+use it, along with manual dispatch (including `Main: Qualify landed repair`). Every canonical phase and the Android viewport suite must succeed, with
+bounded exact-source reuse. Qualification completion triggers Main:
+Qualification health, whose result is watched by Main: Health.
 A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape hatch.
 
 Nightly runs independently. Its hourly decision checks the default six-hour
 minimum publication interval before running lint, all typecheck lanes, native
 boundary checks and deterministic browser smoke against one exact source SHA.
-Those checks are a subset of `fast-checks statics`, which the merge queue runs
-on the exact commit it then fast-forwards `main` to. The gate first looks for
-that receipt ([`nightly-source-gate-receipt.mjs`](../../scripts/nightly-source-gate-receipt.mjs)):
-exactly one successful `merge_group` run of `ci.yml` from a
-`gh-readonly-queue/main/` branch at the Nightly source SHA, whose statics job
-passed with its `ci:fast` and browser-journey steps executed. It then records
+Those checks are a subset of `fast-checks statics`, which `ci.yml` runs on the
+exact commit in a `merge_group` run or on a heavy `push` to `main`. The gate
+first looks for that receipt ([`nightly-source-gate-receipt.mjs`](../../scripts/nightly-source-gate-receipt.mjs)):
+either exactly one successful `merge_group` run of `ci.yml` from a
+`gh-readonly-queue/main/` branch at the Nightly source SHA, or—when no
+`merge_group` run exists—exactly one successful `push` run of `ci.yml` on
+`main` at that exact SHA, whose `fast-checks statics` job passed with its
+`ci:fast` and browser-journey steps executed. It then records
 that run in a notice and the job summary and skips its own checks; the job,
 its name and its `source_sha` output are unchanged for everything downstream.
-Anything else, including a deploy-ledger commit (a pass on a ledger-equivalent
-ancestor never counts, because tests read the ledger), several runs, an API
+Anything else, including a deploy-ledger or docs-only commit (where
+`fast-checks statics` is skipped, and a pass on a ledger-equivalent ancestor
+never counts because tests read the ledger), several runs, an API
 error or a failure of the lookup itself, runs the checks as before.
 Installation and the Chromium cache steps run either way.
 Signing, staged inventory, provenance, provider admission and readback remain
@@ -3586,22 +3585,18 @@ deferred selection is not reported as a completed test corpus. The source
 policy's provisional marker remains visible.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs the
-exhaustive corpus after pushes to main, every six hours, or manually. Its
-qualification caller coalesces only pushes: it preserves the admitted push
-and keeps one pending push, replaced by a later arriving push. Scheduled/manual
-requests use distinct admission groups, so a push cannot discard their delivery
-or explicit force request. This coalesces intervening
-main revisions without cancelling the running corpus or claiming that skipped
-revisions passed. GitHub arrival order is not a commit-recency guarantee; the
-schedule also qualifies its current main event SHA. Exact-source successful
-reuse remains available. Release qualification uses its separate class and
-still requires the full exact-source receipt.
+exhaustive corpus every six hours (`17 */6 * * *`) or by manual dispatch
+(including `Main: Qualify landed repair`). Scheduled and manual requests each
+retain their own admission group, while `full-regression.yml` serializes
+background compute without cancelling an in-flight corpus. Exact-source
+successful reuse remains available. Release qualification uses its separate
+class and still requires the full exact-source receipt.
 
-Push-triggered qualification does not start packaging/delivery families. The
-scheduled/manual run does so only after successful source qualification.
-Nightly retains its separate usability gate and cadence. A real full-corpus
-failure remains red and updates the existing bounded qualification repair
-episode; it does not become integration success or a release receipt. See
+Successful source qualification in `Main: Qualification` runs
+`delivery-validation.yml`. Nightly retains its separate usability gate and
+cadence. A real full-corpus failure remains red and updates the existing
+bounded qualification repair episode; it does not become integration success or
+a release receipt. See
 [qualification and repair](releasing.md#one-repair-sweep-per-failure-episode).
 The manual merge-integration workflow remains available for explicit corpus
 diagnosis. Hosted scheduling, cost reductions and throughput require live

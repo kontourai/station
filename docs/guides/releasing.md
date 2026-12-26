@@ -226,19 +226,18 @@ allocate a source publisher. Its status is
 not full release qualification and does not replace RC/final receipts.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
-each main push, minute 17 every six UTC hours, or by manual dispatch. It tests
-one exact workflow-event SHA from `main`, independently of platform publishing.
-A push limited to the release bot's ledger commits
-(`docs/reference/deploy-ledger.json`, `.md`, and `docs/user/whats-new.md`)
-starts no run, so it cannot displace a pending source run; that commit stays
-unqualified until a scheduled or manual run tests it. Tests read the ledger, so a pass on its parent is never reused for
-it; only a recent test failure on the parent can stop a scheduled re-run (see
-below).
-Push runs qualify source only; scheduled/manual success also runs delivery
-validation. Coalesced pending revisions remain unqualified. Matrices do not cancel siblings
-on failure, and the phase driver continues through failed phases. A prerequisite
-failure, missing job or cancelled job remains incomplete evidence, never a pass.
-The full corpus includes files in the historical quarantine list.
+minute 17 every six UTC hours or by manual dispatch (including
+`Main: Qualify landed repair`). It tests one exact workflow-event SHA from
+`main`, independently of platform publishing.
+Tests read the deploy ledger (`docs/reference/deploy-ledger.json`, `.md`, and
+`docs/user/whats-new.md`), so a pass on a ledger-equivalent ancestor is never
+reused; only a recent test failure on that ancestor can stop a scheduled re-run
+(see below).
+Successful source qualification runs delivery validation. Matrices do not
+cancel siblings on failure, and the phase driver continues through failed
+phases. A prerequisite failure, missing job or cancelled job remains incomplete
+evidence, never a pass. The full corpus includes files in the historical
+quarantine list.
 
 Qualification emits `source-qualification-<sha>-<run-id>` with a JSON receipt
 only after every planned job succeeds. The receipt names source, producer run,

@@ -224,6 +224,23 @@ describe('findMergeGroupVerdict', () => {
         }),
       'required-job-count-2:Merge-queue regression',
     ],
+    [
+      'fast-checks belongs to a different attempt or SHA',
+      (jobs: Json[]) =>
+        Object.assign(jobs.find((job) => job.name === 'fast-checks')!, {
+          run_attempt: 2,
+        }),
+      'required-job-identity:fast-checks',
+    ],
+    [
+      'Merge-queue regression carries a different head SHA',
+      (jobs: Json[]) =>
+        Object.assign(
+          jobs.find((job) => job.name === 'Merge-queue regression')!,
+          { head_sha: 'f'.repeat(40) },
+        ),
+      'required-job-identity:Merge-queue regression',
+    ],
   ])('runs the full lane when %s', async (_label, mutate, reason) => {
     const jobs = jobsWith((list, listing) => {
       mutate(list);
