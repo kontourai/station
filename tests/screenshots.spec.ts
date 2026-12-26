@@ -3401,7 +3401,7 @@ function pullRequestWatchScreens(): Screen[] {
           });
           await expect(panel).toBeVisible();
           await expect(panel.getByText('Ready for you')).toBeVisible();
-          await expect(panel.getByText('Waiting for your review')).toBeVisible();
+          await expect(panel.getByText('Waiting for review')).toBeVisible();
           await expect(
             panel.getByText('Still failing: ci / unit-tests, ci / lint'),
           ).toBeVisible();

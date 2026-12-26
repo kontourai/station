@@ -532,7 +532,7 @@ const OPEN_RUNG_WORDS: Record<OpenPullRequestRung, string> = {
   conflict: 'Conflicts with base',
   checksNotPassing: 'Checks not passing',
   draft: 'Draft PR',
-  stationReviewNeeded: 'Waiting for your review',
+  stationReviewNeeded: 'Waiting for review',
   stationReviewPending: 'Station review pending',
   awaitingReview: 'Waiting for review',
   repoBlocked: 'Blocked by repository rules',
