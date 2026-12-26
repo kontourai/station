@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ProjectManifestStore } from '../project-manifest-store.js';
-import { ProjectService } from '../project-service.js';
+import { type ProjectCreate, ProjectService } from '../project-service.js';
 import { stationShortNames } from '../project-short-names.js';
 
 const temp = trackTempDirs();
@@ -67,6 +67,8 @@ function station(options: { failOnce?: string } = {}) {
   };
 }
 
+/** Only a name: Station makes the short name from it. */
+const PIER: ProjectCreate = { name: 'Pier', slug: '' };
 const PORTABLE: ProjectPortableIdentity = {
   schemaVersion: 1,
   id: 'prj_shared',
@@ -78,8 +80,8 @@ const PORTABLE: ProjectPortableIdentity = {
 test('two Projects of one name at the same moment: the second waits until the first is whole', async () => {
   const f = station();
   const [first, second] = await Promise.all([
-    f.projects.createProject({ name: 'Pier' }),
-    f.projects.createProject({ name: 'Pier' }),
+    f.projects.createProject(PIER),
+    f.projects.createProject(PIER),
   ]);
   expect([first.slug, second.slug]).toEqual(['pier', 'pier-2']);
   expect(f.steps).toEqual([
@@ -110,8 +112,8 @@ test('two that ask for one short name at the same moment: one is made, the other
 
 test('one that fails half-way leaves nothing, and the next one gets its name', async () => {
   const f = station({ failOnce: 'pier' });
-  const failed = f.projects.createProject({ name: 'Pier' });
-  const next = f.projects.createProject({ name: 'Pier' });
+  const failed = f.projects.createProject(PIER);
+  const next = f.projects.createProject(PIER);
   // What the failed one left is read before the next one is whole.
   const seen = await failed.then(
     () => 'it did not fail',
@@ -135,7 +137,7 @@ test('an attached Project that fails half-way doesn’t hold up the next creatio
   const f = station({ failOnce: 'pier' });
   const [attached, next] = await Promise.allSettled([
     f.projects.createAttachedProject({ name: 'Pier', slug: 'pier' }, PORTABLE),
-    f.projects.createProject({ name: 'Pier' }),
+    f.projects.createProject(PIER),
   ]);
   expect(attached.status).toBe('rejected');
   expect(next).toMatchObject({ status: 'fulfilled', value: { slug: 'pier' } });

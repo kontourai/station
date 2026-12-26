@@ -16,11 +16,11 @@ import {
   ProjectCreationService,
   requestedProjectPublisher,
 } from '../project-creation-service.js';
-import { ProjectManifestStore } from '../project-manifest-store.js';
 import {
   type DeletionStep,
   ProjectDeletionCleanup,
 } from '../project-deletion-cleanup.js';
+import { ProjectManifestStore } from '../project-manifest-store.js';
 import {
   defaultedProjectWorkingDirectory,
   ProjectService,
@@ -299,7 +299,7 @@ test('a start between Delete and its cleanup never makes the deleted Project aga
   const publish = vi.fn((projectId: string) =>
     f.projects.createProject(f.request, projectId),
   );
-  await restarted.finishInterrupted(publish);
+  await restarted.finishInterrupted(publish, f.complete);
   // Nor does the page's own repeat.
   await restarted.create(id, f.request, publish);
   expect(publish).not.toHaveBeenCalled();
@@ -310,7 +310,7 @@ test('a start between Delete and its cleanup never makes the deleted Project aga
   };
   await cleanup([forget]).finishAll();
   expect(existsSync(files(f, id).attempt)).toBe(false);
-  await restarted.finishInterrupted(publish);
+  await restarted.finishInterrupted(publish, f.complete);
   expect(publish).not.toHaveBeenCalled();
   expect(f.storage.listProjects()).toHaveLength(0);
 });
