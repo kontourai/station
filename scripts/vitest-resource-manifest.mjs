@@ -1010,6 +1010,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the nightly's shard admission and merge steps under bash against
   // disposable Git repositories and shard artifacts.
   'scripts/__tests__/gallery-shards.test.ts',
+  // Starts the script once to read a missing part.
+  'scripts/__tests__/browser-specs-by-hand.test.ts',
   // Starts the wrapper and a stand-in runner, once through a bash pipe.
   'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.

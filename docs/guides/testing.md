@@ -807,6 +807,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`android-test.yml`](../../.github/workflows/android-test.yml) | Android Tests | **Main: Android tests** | after `Main: Android build`; manual dispatch. |
 | [`backlog-priority-policy.yml`](../../.github/workflows/backlog-priority-policy.yml) | Backlog disposition policy | **Repo: Backlog policy** | UTC schedule: `23 13 * * *`; manual dispatch. |
 | [`bubblewrap-kernel.yml`](../../.github/workflows/bubblewrap-kernel.yml) | — | **Tool: bubblewrap kernel legs** | manual dispatch. |
+| [`browser-specs.yml`](../../.github/workflows/browser-specs.yml) | Browser specs result | **Tool: Browser specs** | manual dispatch from `main`. |
 | [`build-android.yml`](../../.github/workflows/build-android.yml) | Build Android verification artifact | **Main: Android build** | main pushes (path filtered); manual dispatch. |
 | [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the release PR); merge queue; main pushes (classifier-filtered: UI-only landings); manual dispatch. |
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
@@ -1574,6 +1575,24 @@ lists it with a reason and an owner. Its `before` list holds the specs nothing
 ran when the check was added and may only become shorter. The runner refuses an
 argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
+
+**Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
+started by hand:
+
+```sh
+gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
+```
+
+Without `specs` it runs every spec that may run there, in parts of about ten
+minutes, three at a time. The branch must be in this repository. The result is one
+line for each file: passed, failed with the first failure, skipped or not finished;
+pictures and traces of the failures are its artifacts. It waits while pull requests
+or the merge queue wait for a machine, and a part that finds one waiting ends as
+`Gave way`: use **Re-run failed jobs** later. Specs about access, sign-in or
+devices, those that pair two Stations, and those that need an account are left
+out and only counted, because the log is public.
+[`browser-specs-by-hand.mjs`](../../scripts/browser-specs-by-hand.mjs) splits the
+specs and writes the result. It informs; nothing waits for it.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
