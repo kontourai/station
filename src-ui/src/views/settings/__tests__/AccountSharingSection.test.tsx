@@ -926,8 +926,9 @@ test.each([
             reason: 'Station did not start with this setting.',
           },
         };
+    // The poll fires at 15 seconds. React Query notifies the screen on the next tick.
     if (button) fireEvent.click(screen.getByRole('button', { name: button }));
-    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    await act(() => vi.advanceTimersByTimeAsync(15_001));
     if (armed) {
       expect(screen.getByText('Still checking')).toBeTruthy();
       return;
@@ -974,14 +975,20 @@ test.each(['automatic check', 'Review change'])(
     review.show.mockRejectedValue(new Error('lost reply'));
     let offline = false;
     let writes = 0;
+    let offlineReads = 0;
     let current = off;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
-        if (offline) throw new TypeError('Failed to fetch');
-        if (init?.method !== 'PUT') return reply(current);
-        writes++;
-        return confirmationReply();
+        if (init?.method === 'PUT') {
+          writes++;
+          return confirmationReply();
+        }
+        if (offline) {
+          offlineReads++;
+          throw new TypeError('Failed to fetch');
+        }
+        return reply(current);
       }),
     );
     mount();
@@ -990,14 +997,15 @@ test.each(['automatic check', 'Review change'])(
     offline = true;
     if (button === 'Review change')
       fireEvent.click(screen.getByRole('button', { name: button }));
-    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    await act(() => vi.advanceTimersByTimeAsync(15_001));
     expect(screen.getByText('Still checking')).toBeTruthy();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
       'true',
     );
+    expect(offlineReads).toBeGreaterThan(0);
     offline = false;
     current = on;
-    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    await act(() => vi.advanceTimersByTimeAsync(15_001));
     expect(screen.getByText('On')).toBeTruthy();
     expect(writes).toBe(1);
   },
