@@ -516,8 +516,9 @@ function WorkChats({
       Link a chat
     </Button>
   );
+  // Also while they load: a box that turns into a link would jump.
   if (
-    chatsReadable &&
+    (chatsReadable || chats.isLoading) &&
     !rows.length &&
     linkButton &&
     !notice &&

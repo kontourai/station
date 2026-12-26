@@ -94,11 +94,7 @@ export function TaskNext({
     return (
       <>
         <NextBox
-          title={
-            now.kind === 'answer' && run && !mine
-              ? `${agent} waits for an answer`
-              : taskWorkNowWords(one, agent).text
-          }
+          title={taskWorkNowWords(one, agent).text}
           look={now.kind === 'answer' ? 'attention' : 'active'}
         >
           {run && (

@@ -611,35 +611,28 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
   }
 }, 60_000);
 
-test('the Goal card matches the Overview heading and uses the shared body inset', async () => {
+test('the goal stands on the page itself, and its links start where its words do', async () => {
   const { browser, page, errors } = await taskLayoutPage(1440);
   try {
-    const goal = page.getByRole('heading', { name: 'Goal', exact: true });
-    const activity = page.getByRole('heading', {
-      name: 'Activity',
-      exact: true,
-    });
     const text = page.getByText('Prepare the release.', { exact: true });
     await text.waitFor();
-    const headingStyle = (element: Element) =>
-      getComputedStyle(element).fontSize;
-    expect(await goal.evaluate(headingStyle)).toBe(
-      await activity.evaluate(headingStyle),
-    );
-    const gap = await text.evaluate((paragraph) => {
-      const card = paragraph.closest('[data-page-section]');
-      const header = card?.querySelector('.page-section__header');
-      const body = card?.querySelector('.page-section__body');
-      if (!header || !body)
-        throw new Error('Goal card header or body is missing');
-      return {
-        actual:
-          paragraph.getBoundingClientRect().top -
-          header.getBoundingClientRect().bottom,
-        inset: Number.parseFloat(getComputedStyle(body).paddingTop),
-      };
-    });
-    expect(gap.actual).toBeCloseTo(gap.inset, 0);
+    expect(
+      await text.evaluate((goal) => goal.closest('[data-page-section]')),
+    ).toBeNull();
+    // Still a heading for whoever goes from heading to heading.
+    expect(
+      await page.getByRole('heading', { name: 'Goal', exact: true }).count(),
+    ).toBe(1);
+    expect(await page.getByText('0 of 1', { exact: true }).count()).toBe(1);
+    const edit = page.getByRole('button', { name: 'Edit plan' });
+    const start = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().left;
+    };
+    expect(
+      Math.abs((await edit.evaluate(start)) - (await text.evaluate(start))),
+    ).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

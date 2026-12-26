@@ -992,7 +992,7 @@ describe('TaskWorkspaceView', () => {
     expect(window.location.pathname).toBe('/tasks/other');
   });
 
-  test('opens on Overview and preserves the live plan draft across Task views', () => {
+  test('opens on Overview and preserves the live plan draft across Task views', async () => {
     roomDocumentResult.data = {
       kind: 'snapshot',
       revision: 'r1',
@@ -1048,7 +1048,7 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByRole('textbox', { name: 'Plan' })).toBe(editor);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     expect(
-      screen.getByRole('region', { name: 'Who should work on it?' }),
+      await screen.findByRole('region', { name: 'Who should work on it?' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByText('Raw room history')).toBeTruthy();
@@ -1732,7 +1732,7 @@ describe('TaskWorkspaceView', () => {
       kind: 'available',
       records: [{ state, agentId: 'gone', sessionId: 'asked' } as never],
     };
-    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    render(<TaskWorkspaceView taskId="task-alpha" />);
     expect(
       screen.getByRole('button', {
         name: `Status: ${words}. Change status`,
@@ -3561,7 +3561,7 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
   });
 
-  test('a Task nobody works on offers an agent, and leads to the chat to ask one', () => {
+  test('a Task nobody works on offers an agent, and leads to the chat to ask one', async () => {
     queryResult.data = graph({ sessionId: undefined });
     projectTasks = [
       {
@@ -3571,7 +3571,7 @@ describe('TaskWorkspaceView', () => {
       },
     ];
     render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
-    const next = screen.getByRole('region', {
+    const next = await screen.findByRole('region', {
       name: 'Nobody is working on it yet',
     });
     fireEvent.click(within(next).getByRole('button', { name: 'Ask an agent' }));
@@ -3666,33 +3666,12 @@ describe('TaskWorkspaceView', () => {
         workChatConversationIds: ['first', 'second', 'asks'],
       },
     ];
-    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
-      openDetails: false,
-    });
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
     const next = screen.getByRole('region', {
       name: 'Claude Code needs your approval',
     });
     expect(within(next).getByText('2 more are working.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
-    // Not one this Station can answer: the same box, without the buttons.
-    taskSessionSummaries = taskSessionSummaries.map((session) => ({
-      ...session,
-      answerability: {
-        answerable: false,
-        qualification: 'provider_absent',
-        observedBy: 'fixture',
-        observedAt: '2026-07-19T00:04:00.000Z',
-      } as never,
-    }));
-    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    const seen = screen.getByRole('region', {
-      name: 'Claude Code waits for an answer',
-    });
-    expect(
-      within(seen)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Open chat']);
   });
 
   test('what an agent handed in is there to look at: answers, files and pull requests', async () => {
@@ -3714,7 +3693,7 @@ describe('TaskWorkspaceView', () => {
       taskOutput({
         id: 'file-fixture',
         createdAt: '2026-07-19T00:02:00.000Z',
-        materialization: { fileName: 'checklist.txt' },
+        title: 'checklist.txt',
       }),
     ];
     const sdk = await import('@kontourai/station-sdk');
