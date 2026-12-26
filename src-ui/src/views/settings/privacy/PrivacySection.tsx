@@ -128,7 +128,7 @@ export function PrivacySection({
       ))}
       <p className="privacy-note">
         Your messages go to the engine you pick for each chat, and elsewhere
-        only if you set that up.{' '}
+        only if you set that up or ask for it.{' '}
         <InlineLink to="/customize/engines">Your engines</InlineLink>
       </p>
     </PageSection>

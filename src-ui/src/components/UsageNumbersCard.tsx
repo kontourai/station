@@ -147,8 +147,7 @@ export function UsageNumbersCard({
     >
       <p>
         Nothing is sent until you choose. If you say yes,{' '}
-        {receivers(question, host)} one small report for each day you use
-        Station.
+        {receivers(question, host)} one small report for each day you use it.
       </p>
       <p>It doesn’t say who you are and holds no messages or files.</p>
       {askedAgain && (

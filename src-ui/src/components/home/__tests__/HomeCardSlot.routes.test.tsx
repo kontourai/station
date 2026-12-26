@@ -393,7 +393,7 @@ test('the question marks nothing, leaves the focus where it is, and says who get
     for (const run of [...startup.ended]) run();
     expect(document.activeElement).toBe(box);
     expect(card.textContent).toContain(
-      'Nothing is sent until you choose. If you say yes, Kontour, who makes Station, and receiver.test each get one small report for each day you use Station.',
+      'Nothing is sent until you choose. If you say yes, Kontour, who makes Station, and receiver.test each get one small report for each day you use it.',
     );
     expect(card.textContent?.toLowerCase()).not.toContain('anonymous');
     expect(within(card).queryAllByRole('radio')).toEqual([]);

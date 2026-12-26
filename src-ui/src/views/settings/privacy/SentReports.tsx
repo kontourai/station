@@ -8,6 +8,7 @@ import { ErrorState, SkeletonBlock } from '../../../components/state';
 import { useApiBase } from '../../../contexts/ApiBaseContext';
 import type { UsageReceiver } from '../../../hooks/useUsageSharing';
 import { formatDateTime } from '../../../utils/relativeTime';
+import { pastTime } from './privacy-sentences';
 
 const LIMIT = 50;
 
@@ -57,7 +58,7 @@ export function SentReports({ receiver }: { receiver: UsageReceiver }) {
           : !entries
             ? 'Reading this Station’s record.'
             : last
-              ? formatDateTime(last.recordedAt)
+              ? pastTime(Date.parse(last.recordedAt), Date.now())
               : 'Nothing has been sent.'
       }
       control={

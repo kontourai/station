@@ -39,16 +39,18 @@ export function OwnMonitoringSection({
   const answer = sharingAnswer(status?.publishers.operator);
   const productFailing = failingSince(product);
   const fields = (keys: readonly (keyof AppConfig & string)[]) => (
-    <StationConfigSection
-      section="own-monitoring"
-      settingKeys={keys}
-      embedded
-      config={config}
-      provenance={provenance}
-      onChange={onChange}
-      readOnly={readOnly}
-      containerScope="station"
-    />
+    <div className="privacy-fields">
+      <StationConfigSection
+        section="own-monitoring"
+        settingKeys={keys}
+        embedded
+        config={config}
+        provenance={provenance}
+        onChange={onChange}
+        readOnly={readOnly}
+        containerScope="station"
+      />
+    </div>
   );
   const lastTaken = [otel?.metrics.lastAcceptedAt, otel?.traces.lastAcceptedAt]
     .filter((at): at is string => typeof at === 'string')
@@ -68,6 +70,7 @@ export function OwnMonitoringSection({
             : `${line.description} A new address or key counts after Station restarts.`
         }
         status={line.value}
+        statusPlacement="label"
       >
         <details className="editor-disclosure">
           <summary>Details</summary>
@@ -110,7 +113,11 @@ export function OwnMonitoringSection({
       >
         <summary>
           Usage numbers to your own receiver ·{' '}
-          {answer ? SHARING_LABELS[answer] : 'Nothing chosen'}
+          {answer === undefined
+            ? 'Nothing chosen'
+            : answer === 'off'
+              ? 'Off'
+              : SHARING_LABELS[answer]}
         </summary>
         <p className="privacy-note">
           {productFailing !== undefined

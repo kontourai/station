@@ -76,3 +76,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.privacy-stack {
+  display: grid;
+  gap: var(--k-space-3);
+}
+/* An address is long: its field gets the room. */
+.privacy-fields .editor-input {
+  inline-size: 22rem;
+  max-inline-size: 100%;
+}
+.privacy-counts + .privacy-note {
+  margin-top: var(--k-space-2);
+}

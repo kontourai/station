@@ -294,7 +294,7 @@ export function KontourAddressNote() {
 }
 
 const CHOICE_WORDS: Record<TelemetryTier, string> = {
-  off: 'No usage numbers are sent there.',
+  off: 'No usage numbers are sent.',
   lite: 'Station’s version, the kind of computer, which engines you used and roughly how much. No code links one day to the next.',
   full: 'Also single events with their time, for example that a turn ended; you confirm it first. One code links them for a month.',
 };

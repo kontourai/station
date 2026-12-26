@@ -2,6 +2,7 @@ import type {
   TelemetryPublisherStatus,
   TelemetryTier,
 } from '@kontourai/station-contracts/product-telemetry';
+import { useState } from 'react';
 import { Button } from '../../../components/Button';
 import { PageCallout } from '../../../components/PageCallout';
 import { PageRow } from '../../../components/PageRow';
@@ -128,6 +129,7 @@ export function ReceiverChoice({
 
 /** Privacy › Usage numbers: what Kontour gets. */
 export function UsageNumbersSection(choice: UsageChoiceProps) {
+  const [showContents, setShowContents] = useState(false);
   const { status } = choice;
   const kontour = status?.publishers.kontour;
   const blocked =
@@ -136,7 +138,11 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
     kontour?.endpointConfigured === false;
   return (
     <SettingsSection icon="◉" title="Usage numbers" id="section-usage-numbers">
-      <div {...settingsRow('usage-telemetry')} tabIndex={-1}>
+      <div
+        {...settingsRow('usage-telemetry')}
+        tabIndex={-1}
+        className="privacy-stack"
+      >
         {blocked && (
           <PageCallout
             calloutId="usage-numbers-blocked"
@@ -154,13 +160,23 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
         />
       </div>
       <SentReports receiver="kontour" />
-      <PageRow {...settingsRow('usage-disclosure')}>
-        {status?.liteInventory ? (
-          <details className="editor-disclosure">
-            <summary>Show the list</summary>
-            <DailyReportContents counts={status.liteInventory} />
-          </details>
-        ) : null}
+      <PageRow
+        {...settingsRow('usage-disclosure')}
+        control={
+          status?.liteInventory ? (
+            <Button
+              variant="secondary"
+              aria-expanded={showContents}
+              onClick={() => setShowContents((open) => !open)}
+            >
+              {showContents ? 'Close the list' : 'Show the list'}
+            </Button>
+          ) : undefined
+        }
+      >
+        {showContents && status?.liteInventory && (
+          <DailyReportContents counts={status.liteInventory} />
+        )}
       </PageRow>
       <KontourAddressNote />
       {kontour?.installationManagement && <InstallationAnalytics />}
