@@ -22,12 +22,13 @@ function nameIn(heading: HTMLElement): string | null {
   // Renaming puts a field there; the page keeps its name until that is saved.
   if (heading.querySelector('input, textarea')) return pageName;
   const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
-  for (let text = walker.nextNode(); text; text = walker.nextNode())
-    if (
-      text.textContent?.trim() &&
-      !text.parentElement?.closest('[aria-hidden="true"], svg')
-    )
-      return text.textContent.trim();
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    // Only what is hidden inside the heading: a dialog or the start screen
+    // hides the whole page, and the page keeps its name behind it.
+    const hidden = text.parentElement?.closest('[aria-hidden="true"], svg');
+    const inHeading = hidden && hidden !== heading && heading.contains(hidden);
+    if (text.textContent?.trim() && !inHeading) return text.textContent.trim();
+  }
   return null;
 }
 
