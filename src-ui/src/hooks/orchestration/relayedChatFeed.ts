@@ -48,6 +48,9 @@ export interface RelayedChatFeedOptions
   ) => void;
 }
 
+/** Sessions this page has followed, by their address; see `about.again`. */
+const followed = new Set<string>();
+
 interface KeptChat {
   chatKey: string;
   threadId: string;
@@ -131,9 +134,13 @@ export function openRelayedChatFeed(
         ...shared,
         onMessage: (raw) => {
           if (signal.aborted || kept.get(chatKey) !== chat) return;
-          const message = { ...raw, about: { chatKey, threadId } };
+          const again = followed.has(address(threadId));
+          const message = { ...raw, about: { chatKey, threadId, again } };
           const sequence = Number(raw.id);
-          if (raw.event === 'orchestration:snapshot') cursor.adopt(raw.id);
+          if (raw.event === 'orchestration:snapshot') {
+            cursor.adopt(raw.id);
+            followed.add(address(threadId));
+          }
           if (raw.event === ORCHESTRATION_STREAM_CAUGHT_UP_EVENT) {
             chat.current = true;
             if (settled()) return caughtUp(message);
