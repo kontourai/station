@@ -1,5 +1,43 @@
 [
   {
+    "timestampUtc": "2026-12-26T10:51:02Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261226.51935722478",
+    "sha": "89c59ed29f6a8d57c19a06a049bcf339c83cff36",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51935722478",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261226.51935722478 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "45c7914a65b9efc11cc3be6c6c4af2d07b99df10",
+      "groups": {
+        "feat": [
+          "[#7088](https://github.com/kontourai/station/pull/7088) feat(apps): offer CI Guardian 1.2.0 in Discover",
+          "[#7082](https://github.com/kontourai/station/pull/7082) feat(automation): add signed GitHub watches and bounded thread delivery",
+          "[#7071](https://github.com/kontourai/station/pull/7071) feat(install): install Stable with one command, as easily as Nightly",
+          "[#7085](https://github.com/kontourai/station/pull/7085) feat(analytics): report local usage before and after PR creation"
+        ],
+        "fix": [
+          "[#7087](https://github.com/kontourai/station/pull/7087) fix(ci): skip title status publication for edits after PR closure",
+          "[#7086](https://github.com/kontourai/station/pull/7086) fix(cli): show structured plugin preview errors"
+        ],
+        "ci": [
+          "[#7083](https://github.com/kontourai/station/pull/7083) ci: track main CI failures via Main: Guardian and @kontourai/plumb leases",
+          "[#7081](https://github.com/kontourai/station/pull/7081) ci: stop qualification push storms and move CodeQL off merge_group"
+        ],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
     "timestampUtc": "2026-12-26T00:44:52Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261225.3",

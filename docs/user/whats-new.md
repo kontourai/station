@@ -4,6 +4,24 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-26
 
+Nightly npm package `0.13.0-nightly.20261226.51935722478`
+
+[`89c59ed`](https://github.com/kontourai/station/commit/89c59ed29f6a8d57c19a06a049bcf339c83cff36)
+
+### Features
+
+- [#7088](https://github.com/kontourai/station/pull/7088) feat(apps): offer CI Guardian 1.2.0 in Discover
+- [#7082](https://github.com/kontourai/station/pull/7082) feat(automation): add signed GitHub watches and bounded thread delivery
+- [#7071](https://github.com/kontourai/station/pull/7071) feat(install): install Stable with one command, as easily as Nightly
+- [#7085](https://github.com/kontourai/station/pull/7085) feat(analytics): report local usage before and after PR creation
+
+### Fixes
+
+- [#7087](https://github.com/kontourai/station/pull/7087) fix(ci): skip title status publication for edits after PR closure
+- [#7086](https://github.com/kontourai/station/pull/7086) fix(cli): show structured plugin preview errors
+
+## 2026-12-26
+
 Nightly desktop `0.2.0-nightly.20261225.3` · Nightly for Android `0.2.0-nightly.20261225.3`
 
 [`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
@@ -262,26 +280,3 @@ Nightly for Android `0.2.0-nightly.20261224.2`
 - [#7000](https://github.com/kontourai/station/pull/7000) fix(orchestration): list conversations while a session is streaming
 - [#7005](https://github.com/kontourai/station/pull/7005) fix(chat): keep what is typed right after Enter
 - [#6991](https://github.com/kontourai/station/pull/6991) fix(chat): say in words that a reply was stopped
-
-## 2026-12-24
-
-Nightly npm package `0.13.0-nightly.20261224.51684638884`
-
-[`6b1e2de`](https://github.com/kontourai/station/commit/6b1e2de72b4390d07dd4e423e3960857cfda899a)
-
-### Features
-
-- [#7041](https://github.com/kontourai/station/pull/7041) feat(devices): keep a device with the chat that is using it
-- [#7020](https://github.com/kontourai/station/pull/7020) feat(changes): commit exactly what was shown, also in a chat's separate copy
-
-### Fixes
-
-- [#7038](https://github.com/kontourai/station/pull/7038) fix(projects): finish an interrupted New Project at the next start
-- [#6986](https://github.com/kontourai/station/pull/6986) fix(settings): never save over an outside edit made at the same moment
-- [#7012](https://github.com/kontourai/station/pull/7012) fix: start, open and save without a person's help
-- [#7043](https://github.com/kontourai/station/pull/7043) fix(browser): keep every tab in use live, and make dragging work
-- [#7011](https://github.com/kontourai/station/pull/7011) fix(server): keep Station answering when many windows open at once
-- [#7017](https://github.com/kontourai/station/pull/7017) fix(tasks): keep what is typed in a Task's chat, and settle unanswered messages
-- [#7021](https://github.com/kontourai/station/pull/7021) fix(plugins): keep what agents know of their chats when a plugin is updated or removed
-- [#7002](https://github.com/kontourai/station/pull/7002) fix(chat): select only the chat a finger holds
-- [#7013](https://github.com/kontourai/station/pull/7013) fix(skills): keep unsaved text, and give agents the current skills
