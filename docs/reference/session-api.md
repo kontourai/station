@@ -477,7 +477,8 @@ record also lists the kinds of writes its profile grants (`writeGrants`), and
 says `network: 'restricted'` when the Station's
 [`confinedNetwork`](config.md#optional-fields) policy limited the started
 process to Station's egress broker (#4769). An absent field means the network
-was open. New starts fail when required confinement is unavailable, including
+was open. On Linux `leftOutFiles` says how many single files of a crowded home
+folder the session can't read. New starts fail when required confinement is unavailable, including
 when full access comes from a delegating session. Older records can describe a
 downgrade to Auto without a sandbox. In those records `fallback` names the reason
 (`confined-credential-unavailable`, `config-root-pinned`,

@@ -165,6 +165,11 @@ export interface ExecutionConfinementRecord {
    * #4769): the network was open.
    */
   network?: 'restricted';
+  /**
+   * How many single files of the person's home folder the sandbox left out
+   * because there were too many to put back (bubblewrap). Absent for none.
+   */
+  leftOutFiles?: number;
 }
 
 /**
