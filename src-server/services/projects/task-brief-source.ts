@@ -600,6 +600,8 @@ export function composeTaskBriefSource(input: {
     listTaskDispatchSessions(
       taskId: string,
     ): readonly { sessionId: string; provider?: string; createdAt: string }[];
+    /** Its history keeps what an agent was given. */
+    planGiven?(taskId: string): void;
   };
   eventStore:
     | (Pick<
@@ -676,7 +678,7 @@ export function composeTaskBriefSource(input: {
       if (!runtime)
         return { kind: 'unavailable', reason: 'the Task room is not running' };
       const document = await runtime.readTaskDocumentForBrief(taskId);
-      if (document.kind === 'available') input.taskGraph.planGiven(taskId);
+      if (document.kind === 'available') input.taskGraph.planGiven?.(taskId);
       return document;
     },
     ...(store ? { memory: store.taskMemoryStore() } : {}),
