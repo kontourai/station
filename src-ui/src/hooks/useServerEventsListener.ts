@@ -27,18 +27,18 @@ import { subscribeSharedOrchestrationStream } from './orchestration/sharedStream
 type EventHandler = (data: Record<string, unknown>) => void;
 
 /**
- * Rebuilds the plugin registry. `onlyIfAdmissionChanged` (after a reconnect,
- * authority model E-7) rebuilds it only if admission changed while the stream
- * was down, so a turn-off missed then still unloads the plugin. A window that
- * never listed a plugin has nothing to unload.
+ * Rebuilds the plugin registry. `onlyIfChanged` (after a reconnect, authority
+ * model E-7) rebuilds it only if a plugin changed while the stream was down,
+ * so a turn-off missed then still unloads the plugin. A window that never
+ * listed a plugin has nothing to unload, and looks for a first one.
  */
-function refreshPluginRegistry(onlyIfAdmissionChanged?: boolean): void {
+function refreshPluginRegistry(onlyIfChanged?: boolean): void {
   void import('../core/PluginRegistry')
-    .then(({ pluginRegistry }) =>
-      onlyIfAdmissionChanged
-        ? pluginRegistry.turnOff?.reconcile()
-        : pluginRegistry.reload(),
-    )
+    .then(async ({ pluginRegistry }) => {
+      if (!onlyIfChanged) await pluginRegistry.reload();
+      else if (pluginRegistry.turnOff) await pluginRegistry.turnOff.reconcile();
+      else pluginRegistry.readAgainQuietly();
+    })
     .catch(() => {});
 }
 
@@ -115,6 +115,7 @@ function presentDelivery(
           playDeliveredNotificationSound(
             category,
             deviceSettingsStore.get('featureSettings').notificationSounds,
+            typeof data.id === 'string' ? data.id : undefined,
           );
       })
       .catch(() => {
@@ -354,10 +355,29 @@ export function invalidateQueriesForServerEvent(
 }
 
 /**
- * General events are not replayed, so a stream that re-opens after a failure
- * may have missed any of them. This makes every invalidation in
- * `EVENT_HANDLERS` once, plus the server update state the stream otherwise
- * writes directly: the queries those events keep current, and no others. A
+ * Every key a `DATA_CHANGED` event can name: the server's table is
+ * `getInvalidationKeysForRequest` (`runtime-http.ts`), and a test fails when a
+ * key of it is missing here.
+ */
+const DATA_CHANGED_KEYS = [
+  'agents',
+  'config',
+  'integrations',
+  'knowledge',
+  'projects',
+  'providers',
+  'registry',
+  'scheduler-jobs',
+  'skills',
+  'tasks',
+];
+
+/**
+ * General events are not replayed, so a stream that re-opens after a failure,
+ * or in a tab that was hidden, may have missed any of them. This makes every
+ * invalidation in `EVENT_HANDLERS` and `DATA_CHANGED_KEYS` once, plus the
+ * server update state the stream otherwise writes directly: the queries those
+ * events keep current, and no others. A
  * blanket `invalidateQueries()` here would refetch every mounted query on each
  * reconnect, which is what overloads a slow Station (see
  * `useInvalidateCachesOnConnectionSwitch.ts`).
@@ -370,8 +390,8 @@ export function invalidateQueriesForServerEvent(
  * Not replayed: toasts, navigation and the unconditional plugin registry
  * reload. The rebuild disposes every loaded plugin, which is too much to do on
  * each reconnect without knowing a plugin event was missed; instead the
- * registry compares admission (`PluginTurnOff.reconcile`) and rebuilds only when it
- * changed, so a turn-off missed while disconnected still unloads the plugin.
+ * registry compares its plugins (`PluginTurnOff.reconcile`) and rebuilds only
+ * when one changed, so a turn-off missed while disconnected still unloads it.
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -383,6 +403,8 @@ export function invalidateQueriesForMissedServerEvents(
     ) => queryClient.invalidateQueries(filters, { cancelRefetch: false }),
   };
   for (const handler of Object.values(EVENT_HANDLERS)) handler(keepInFlight);
+  for (const key of DATA_CHANGED_KEYS)
+    keepInFlight.invalidateQueries({ queryKey: [key] });
   keepInFlight.invalidateQueries({
     queryKey: serverUpdateStateQueryKey(apiBase),
   });

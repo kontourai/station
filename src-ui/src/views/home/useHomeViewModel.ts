@@ -108,6 +108,8 @@ interface HomeWorkData {
   refreshWork: ListRefresh;
   /** Fed by `WorkListsUpdatingProbe`; read it in the status leaf. */
   workUpdating: ReturnType<typeof createUpdatingSource>;
+  /** The Station whose event stream feeds this work. */
+  apiBase: string;
   remoteReadError?: HomeRemoteReadError;
   remoteRead: HomeRemoteReadState;
   remoteUnavailable: NonNullable<
@@ -325,6 +327,7 @@ function useHomeWorkData(): HomeWorkData {
     retryWork: () => void refreshWork.run(true),
     refreshWork,
     workUpdating,
+    apiBase,
     remoteReadError,
     remoteRead: {
       answered: remoteSessionsResult !== undefined,

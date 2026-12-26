@@ -1,0 +1,13 @@
+{
+  "revision": "ccb878eef34e5f1df91131b8fee7609506fa9b38",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6937: the new tests use the shared temp folder helper. No cited behavior changes.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"#6937: the new tests use the shared temp folder helper. No cited behavior changes.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"#6937: the new tests use the shared temp folder helper. No cited behavior changes.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6937: the new tests use the shared temp folder helper. No cited behavior changes.","inputs":["src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts"]}
+  ]
+}

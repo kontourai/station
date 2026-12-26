@@ -565,6 +565,15 @@ export class PluginRegistry {
     void this.startReload(true);
   }
 
+  /**
+   * For a Station that listed no plugin: one may have been installed while the
+   * event stream was closed. There is nothing to compare or dispose yet.
+   */
+  readAgainQuietly(): void {
+    if (this.loadStatus.state === 'ready' && !this.reloadInFlight)
+      void this.startReload(true);
+  }
+
   private resetHealthyProbeBackoff(): void {
     this.healthyProbesToSkip = 0;
     this.healthyProbeBackoff = 1;

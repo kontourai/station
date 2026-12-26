@@ -2132,6 +2132,8 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
   min-width: 0;
+  /* Their notices lie over the page instead of moving it. */
+  position: relative;
 }
 
 .page__header:has(.task-room-header-controls[data-phone]) {
@@ -2141,7 +2143,6 @@
 
 .task-room-header-controls[data-phone] {
   flex: 1;
-  position: relative;
 }
 
 .task-room-header-controls[data-phone]
@@ -2189,6 +2190,12 @@
 
 .task-room-attention {
   padding: var(--k-space-2) var(--k-space-3);
+}
+
+.task-room-attention > .task-room-stream-notice {
+  --attached-notice-line: 0px;
+  inset-block: auto var(--k-space-2);
+  inset-inline: auto var(--k-space-3);
 }
 
 .task-room-header-notices {

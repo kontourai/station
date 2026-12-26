@@ -1,0 +1,7 @@
+{
+  "revision": "63645afc9c92f49b586ab9476f79d2c414553e62",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"ProjectTaskBoard.tsx only changed how a phone decides which lane is shown. What this guide says about starter work on the board is unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/ProjectTaskBoard.tsx"]}
+  ]
+}

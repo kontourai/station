@@ -21,8 +21,10 @@ const app = `
   import { PageFrame } from './src-ui/src/components/page-frame';
   import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
   import { TaskRoomHeader, TaskRoomRail } from './src-ui/src/views/task-workspace/TaskRoomPage';
+  import { setStreamConnectionState } from './src-ui/src/hooks/orchestration/streamConnectionState';
   import './src-ui/src/views/TaskWorkspaceView.css';
   import './src-ui/src/views/project-page/ProjectTasksSection.css';
+  window.stream = setStreamConnectionState;
   const task = {
     id: 'fixture-task', projectId: 'fixture-project', title: 'Review the release checklist',
     description: '', createdBy: 'operator', priority: 'normal', status: 'review',
@@ -113,7 +115,7 @@ async function taskLayoutPage(width = 390) {
               'export const ProjectTaskRoomPresence = () => null;',
             ProjectTaskRoomContext: `
               import { useSyncExternalStore } from 'react';
-              const room = { presenceError: 'Presence could not join this Task. Try again.', retryPresence: () => { window.retried = true; } };
+              const room = { presenceError: "Others can't see that you're here.", retryPresence: () => { window.retried = true; } };
               const subscribe = (listen) => { addEventListener('presence', listen); return () => removeEventListener('presence', listen); };
               export const useProjectTaskRoomContext = () => useSyncExternalStore(subscribe, () => window.refused ? room : null);
             `,
@@ -141,7 +143,10 @@ async function taskLayoutPage(width = 390) {
                 return;
               if (
                 name === 'ProjectTaskRoomContext' &&
-                basename(args.importer) !== 'ProjectTaskRoomPresenceNotice.tsx'
+                ![
+                  'ProjectTaskRoomPresenceNotice.tsx',
+                  'TaskRoomPage.tsx',
+                ].includes(basename(args.importer))
               )
                 return;
               if (
@@ -374,20 +379,26 @@ test('a refused presence sits below the Task controls without moving them', asyn
         .waitFor();
       const boxes = () =>
         Promise.all(controls.map((control) => control.boundingBox()));
+      const below = () =>
+        page.locator('.task-room-attention').first().boundingBox();
       const before = await boxes();
+      const belowBefore = await below();
       await page.evaluate(
         'window.refused = true; dispatchEvent(new Event("presence"))',
       );
-      const alert = page.getByRole('alert');
-      await alert.getByText('Presence could not join this Task.').waitFor();
+      const alert = page.locator('.task-room-presence-notice [data-tone]');
+      await alert.getByText("Others can't see that you're here.").waitFor();
       expect(await boxes(), `${width}px: controls stay put`).toEqual(before);
+      expect(await below(), `${width}px: the page stays put`).toEqual(
+        belowBefore,
+      );
       const notice = (await alert.boundingBox())!;
       for (const box of before)
         expect(notice.y, `${width}px: below the controls`).toBeGreaterThan(
           box!.y + box!.height - 1,
         );
       expect(notice.x + notice.width).toBeLessThanOrEqual(width);
-      const retry = alert.getByRole('button', { name: 'Retry' });
+      const retry = alert.getByRole('button', { name: 'Try now' });
       expect(
         Math.round((await retry.boundingBox())!.height),
       ).toBeGreaterThanOrEqual(44);
@@ -395,7 +406,7 @@ test('a refused presence sits below the Task controls without moving them', asyn
       await page.keyboard.press('Tab');
       expect(
         await retry.evaluate((node) => node === document.activeElement),
-        `${width}px: Retry follows the controls`,
+        `${width}px: Try now follows the controls`,
       ).toBe(true);
       await page.keyboard.press('Enter');
       expect(await page.evaluate('window.retried')).toBe(true);
@@ -404,6 +415,45 @@ test('a refused presence sits below the Task controls without moving them', asyn
       );
       await alert.waitFor({ state: 'detached' });
       expect(await boxes()).toEqual(before);
+
+      // Live updates fall behind, then are current again.
+      const rail = page.locator('.task-room-attention ~ *').first();
+      const railBefore = await rail.boundingBox();
+      await page.evaluate(
+        "window.stream('', 'caught-up', 1); window.stream('', 'interrupted', 2); window.stream('', 'receiving', 3)",
+      );
+      const behind = page.locator('.task-room-stream-notice [data-tone]');
+      await behind.getByText('Catching up…').waitFor();
+      expect(await below(), `${width}px: its row stays put`).toEqual(
+        belowBefore,
+      );
+      expect(await rail.boundingBox()).toEqual(railBefore);
+      const box = (await behind.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // One line high at the end of its row, however many lines the row has.
+      expect(box.height, `${width}px: one line`).toBeLessThan(40);
+      expect(box.y).toBeGreaterThanOrEqual(belowBefore!.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        belowBefore!.y + belowBefore!.height,
+      );
+      const shots = process.env.TASK_NOTICE_SHOTS;
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-behind.png`);
+      // Both at once: the one with a next step, and nothing over its button.
+      await page.evaluate(
+        'window.refused = true; dispatchEvent(new Event("presence"))',
+      );
+      await alert.waitFor();
+      expect(await behind.count()).toBe(0);
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-presence.png`);
+      await page.evaluate(
+        'window.refused = false; dispatchEvent(new Event("presence"))',
+      );
+      await behind.waitFor();
+      await page.evaluate("window.stream('', 'caught-up')");
+      await behind.waitFor({ state: 'detached', timeout: 15_000 });
     }
     expect(errors).toEqual([]);
   } finally {

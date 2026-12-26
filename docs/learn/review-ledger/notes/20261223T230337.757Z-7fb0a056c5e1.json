@@ -1,0 +1,81 @@
+{
+  "revision": "6224c3ef431164a05a1a5203acbd269cf33b8448",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Rewrote the 2026-12-23 amendment for the final rules and checked each sentence against hiddenTabStreams.ts, sse-release.ts, the event listener and route-preload.ts. The measurements name the fixture, the browser and what was not measured. The 2026-11-02 paragraph now points to the amendment for event streams.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/lib/hiddenTabStreams.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Rewrote Keep many tabs open for the final rules, in the reader's words, and checked it against the ADR: hidden tabs let go, one stays for sounds, more than two windows take turns, busy tabs stay connected.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Added that a notification sounds once per browser. Checked against playDeliveredNotificationSound, which remembers played IDs across tabs.","inputs":["docs/design/notification-delivery.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Presence of a hidden tab now ends within 30 seconds at the latest, and a failed join says so beside the people while Station keeps trying. Checked against hiddenTabStreams.ts and ProjectTaskRoomContext.tsx.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Added where a new query key belongs so that a returning tab reads it again. Checked against DATA_CHANGED_KEYS and the test that compares it with the server's table.","inputs":["docs/patterns/frontend.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Cites ADR 0018 for the frame stream cap. That paragraph and its numbers are unchanged; only the event stream sentence next to it now points to the newer rule.","inputs":["docs/architecture/abstraction-review.md","docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]},
+
+    {"path":"docs/design/automations.md","note":"Cites notification delivery for how a needed repair is announced. The added sentence about one sound per browser does not change that.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Cites the connections guide for catalog connections. Only the section on many tabs changed.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites the connections guide for saved addresses, grants and setup. Those sections are unchanged; only the section on many tabs changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"The change adds one method: after missed events a page rereads the plugin inventory and reloads only when it differs. Loading order, nonce-free bundles, module externals, prefetch and permission snapshots are unchanged. Searched each citing page for claims about already loaded, disabled or removed plugins and about reloading: none says when another open tab notices, so none became wrong.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Two changes: a delivered notification passes its ID so that it sounds once per browser, and a resumed stream also rereads every key a data:changed event can name. Checked the event, toast and engine-readiness claims of the citing pages against EVENT_HANDLERS and the resume branch. The frontend guide and the notification design now state the new rules; the distribution guide says nothing about either.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Two changes: a delivered notification passes its ID so that it sounds once per browser, and a resumed stream also rereads every key a data:changed event can name. Checked the event, toast and engine-readiness claims of the citing pages against EVENT_HANDLERS and the resume branch. The frontend guide and the notification design now state the new rules; the distribution guide says nothing about either.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Two changes: a delivered notification passes its ID so that it sounds once per browser, and a resumed stream also rereads every key a data:changed event can name. Checked the event, toast and engine-readiness claims of the citing pages against EVENT_HANDLERS and the resume branch. The frontend guide and the notification design now state the new rules; the distribution guide says nothing about either.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Read the policy line by line against the ADR 0018 amendment: who stays connected, the 30 second look-away, the keeper by Web Locks or by roll call, two, four and more visible windows, turns every 10 seconds, and what keeps a busy tab connected.","inputs":["src-ui/src/lib/hiddenTabStreams.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The header rows became the containing blocks of two notices that lie over the page, and the stream notice got its place at the end of its row. In the ordinary state nothing moves or changes size, which the layout browser test asserts at 320, 390 and 1280 px. The citing pages and the captured shared document show that ordinary state.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"The header rows became the containing blocks of two notices that lie over the page, and the stream notice got its place at the end of its row. In the ordinary state nothing moves or changes size, which the layout browser test asserts at 320, 390 and 1280 px. The citing pages and the captured shared document show that ordinary state.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The header rows became the containing blocks of two notices that lie over the page, and the stream notice got its place at the end of its row. In the ordinary state nothing moves or changes size, which the layout browser test asserts at 320, 390 and 1280 px. The citing pages and the captured shared document show that ordinary state.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The header rows became the containing blocks of two notices that lie over the page, and the stream notice got its place at the end of its row. In the ordinary state nothing moves or changes size, which the layout browser test asserts at 320, 390 and 1280 px. The citing pages and the captured shared document show that ordinary state.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The header rows became the containing blocks of two notices that lie over the page, and the stream notice got its place at the end of its row. In the ordinary state nothing moves or changes size, which the layout browser test asserts at 320, 390 and 1280 px. The citing pages and the captured shared document show that ordinary state.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The header rows became the containing blocks of two notices that lie over the page, and the stream notice got its place at the end of its row. In the ordinary state nothing moves or changes size, which the layout browser test asserts at 320, 390 and 1280 px. The citing pages and the captured shared document show that ordinary state.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the header changed: Catching up is a notice instead of plain text, and the presence notice moved beside the people. Compared with the citing descriptions of Overview, Chat, Plan and Details, the header status and the room's behaviour: all still hold.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the header changed: Catching up is a notice instead of plain text, and the presence notice moved beside the people. Compared with the citing descriptions of Overview, Chat, Plan and Details, the header status and the room's behaviour: all still hold.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the header changed: Catching up is a notice instead of plain text, and the presence notice moved beside the people. Compared with the citing descriptions of Overview, Chat, Plan and Details, the header status and the room's behaviour: all still hold.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Joining now retries with growing pauses, except after a refusal, and the error stays until presence was announced. The module map describes who owns the room context, which is unchanged.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomContext.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The test finds the Catching up text inside its status region. The agent-request design cites this file for the header status and request flow, whose tests are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The layout test now covers both header notices. The starter-work guide cites it for the Task and Project layout, which it still asserts at the same widths.","inputs":["src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Only the presence failure step changed: new words, and the notice hangs below the controls. The documented command and the fixture's scope are the same.","inputs":["tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the presence failure step changed: new words, and the notice hangs below the controls. The documented command and the fixture's scope are the same.","inputs":["tests/project-task-room-collaboration.spec.ts"]}
+  ]
+}

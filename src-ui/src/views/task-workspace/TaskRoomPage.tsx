@@ -38,13 +38,16 @@ import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
+import { useChatStreamStatus } from '../../hooks/orchestration/useChatStreamStatus';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { useProjectTaskRoomContext } from '../../workspace-panes/ProjectTaskRoomContext';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
 import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
 import { TaskPlanNotice } from '../../workspace-panes/TaskPlanNotice';
@@ -58,6 +61,27 @@ import { TaskOutputRow } from './TaskOutputsSection';
 import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
+
+/**
+ * Lies at the end of its row, so showing it moves nothing. The presence notice
+ * hangs over the same place and has a next step, so it goes first.
+ */
+function TaskStreamStatus({ taskId }: { taskId: string }) {
+  const presenceError = useProjectTaskRoomContext(taskId)?.presenceError;
+  const scope = useHostRequestAuthorityScope();
+  const status = useChatStreamStatus(scope?.apiBase ?? '');
+  return (
+    <AttachedNotice
+      place="over"
+      className="task-room-stream-notice"
+      notice={
+        status && status.kind !== 'restored' && !presenceError
+          ? { tone: 'info', text: status.label }
+          : null
+      }
+    />
+  );
+}
 
 export function TaskRoomHeader({
   task,
@@ -234,11 +258,12 @@ export function TaskRoomHeader({
               },
             ]}
           />
+          {/* Beside the people it is about. It moves none of the controls. */}
+          <ProjectTaskRoomPresenceNotice taskId={task.id} />
         </div>
       </PageFrameActions>
       {/* Below the controls, so a message never moves them. */}
       <div className="task-room-header-notices">
-        <ProjectTaskRoomPresenceNotice taskId={task.id} />
         {notice && (
           <p className="task-room-inline-status" role="alert">
             {notice}
@@ -263,6 +288,7 @@ export function TaskRoomHeader({
             facts={derivation.evidence.pullRequests}
             onOpen={(fact) => openPr(fact, fact.url)}
           />
+          <TaskStreamStatus taskId={task.id} />
         </div>
       )}
     </>

@@ -1,5 +1,9 @@
 import { PROJECT_TASK_ROOM_LIVE_HEARTBEAT_INTERVAL_MS } from '@kontourai/station-contracts/project-task-room-browser';
 import {
+  getSseRelease,
+  subscribeSseRelease,
+} from '@kontourai/station-sdk/client';
+import {
   type ProjectTaskRoomBrowserLiveSnapshot,
   type ProjectTaskRoomDocument,
   type ProjectTaskRoomLiveCommand,
@@ -17,8 +21,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useOwnFailure } from '../hooks/useOwnFailure';
 import {
   browserEpochMs,
   emitReconnectCheckpointPerformanceMark,
@@ -92,6 +98,10 @@ function reconnectDocument(
   } catch {}
 }
 
+const NOT_SEEN_HERE = "Others can't see that you're here.";
+const PRESENCE_RETRY_MS = 5_000;
+const PRESENCE_RETRY_MAX_MS = 30_000;
+
 /** One task owns one live subscription; panes share its capability truth. */
 export function ProjectTaskRoomProvider({
   taskId,
@@ -108,7 +118,19 @@ export function ProjectTaskRoomProvider({
     useState<RoomContextValue['stream']>('connecting');
   const [live, setLive] = useState<ProjectTaskRoomBrowserLiveSnapshot>();
   const [ownActorId, setOwnActorId] = useState<string>();
-  const [presenceError, setPresenceError] = useState<string>();
+  const [missedPresence, setPresenceError] = useState<string>();
+  // While Station cannot be reached, the app already says so for everything.
+  const ownFailure = useOwnFailure(missedPresence !== undefined);
+  const presenceError = ownFailure ? missedPresence : undefined;
+  // A tab hidden for a while gives up this stream (#6937) and goes quiet, so
+  // its viewer lapses from the room unless another tab still shows the Task.
+  const released =
+    useSyncExternalStore(subscribeSseRelease, getSseRelease) !== 'none';
+  const [presenceAttempt, setPresenceAttempt] = useState(0);
+  const retryPresence = useCallback(
+    () => setPresenceAttempt((value) => value + 1),
+    [],
+  );
   const streamRef = useRef(stream);
   const liveGenerationRef = useRef<string | undefined>(undefined);
   const recoverPresence = useRef<
@@ -121,6 +143,7 @@ export function ProjectTaskRoomProvider({
   const documentListeners = useRef(
     new Set<(document: AuthoritativeRoomDocument) => void>(),
   );
+  if (released && stream === 'live') setStream('connecting');
   streamRef.current = stream;
   liveGenerationRef.current = live?.generation;
   commandPendingRef.current = mutation.isPending;
@@ -151,20 +174,24 @@ export function ProjectTaskRoomProvider({
         connectionDiagnostics.current.get(id)?.();
         connectionDiagnostics.current.delete(id);
       },
-      onRoom: (snapshot) => {
+      onRoom: (snapshot, opened) => {
         const terminalGeneration = terminalGenerationRef.current;
+        // A room that could not be opened at first may open on a later try.
         if (
+          !opened &&
           streamRef.current === 'terminal' &&
           (!terminalGeneration || terminalGeneration === snapshot.generation)
         )
           return;
+        const reopened = streamRef.current === 'terminal';
         streamRef.current = 'live';
         setStream('live');
         setLive(snapshot);
         liveGenerationRef.current = snapshot.generation;
         terminalGenerationRef.current = undefined;
         setOwnActorId(snapshot.viewerActorId);
-        recoverPresence.current?.(snapshot);
+        if (reopened) retryPresence();
+        else recoverPresence.current?.(snapshot);
       },
       onDocument: (value) => {
         if (streamRef.current !== 'terminal') setStream('live');
@@ -246,11 +273,6 @@ export function ProjectTaskRoomProvider({
     [mutation.mutateAsync, requestScope],
   );
   const presenceChain = useRef<Promise<void>>(Promise.resolve());
-  const [presenceAttempt, setPresenceAttempt] = useState(0);
-  const retryPresence = useCallback(
-    () => setPresenceAttempt((value) => value + 1),
-    [],
-  );
   const liveAvailable =
     discovery.data?.kind === 'opened' || discovery.data?.kind === 'existing'
       ? discovery.data.capabilities.live
@@ -264,16 +286,33 @@ export function ProjectTaskRoomProvider({
     let announced:
       | Pick<ProjectTaskRoomBrowserLiveSnapshot, 'generation' | 'viewerActorId'>
       | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    // It comes back by itself, so the message stays until it has.
+    const missed = (refused = false) => {
+      if (inactive()) return;
+      setPresenceError(NOT_SEEN_HERE);
+      clearTimeout(retry);
+      // Lost access does not pass by itself.
+      if (refused) return;
+      retry = setTimeout(
+        connect,
+        Math.min(PRESENCE_RETRY_MS * 2 ** failures, PRESENCE_RETRY_MAX_MS),
+      );
+      failures += 1;
+    };
     const join = async () => {
       if (inactive()) return;
-      setPresenceError(undefined);
       const joined = await command({ command: 'join' });
       if (inactive()) return;
       if (
         joined.kind !== 'available' ||
         !['joined', 'refreshed'].includes(joined.snapshot.result?.outcome ?? '')
       ) {
-        setPresenceError('Presence could not join this Task. Try again.');
+        missed(
+          joined.kind === 'available' &&
+            joined.snapshot.result?.outcome === 'forbidden',
+        );
         return;
       }
       // Announcing publishes the otherwise private join in the room projection.
@@ -285,24 +324,28 @@ export function ProjectTaskRoomProvider({
           published.snapshot.result?.outcome ?? '',
         )
       ) {
-        setPresenceError('Presence could not be published. Try again.');
+        missed();
         return;
       }
+      failures = 0;
+      setPresenceError(undefined);
       announced = {
         generation: published.snapshot.generation,
         viewerActorId: published.snapshot.viewerActorId,
       };
     };
     const connect = () => {
+      clearTimeout(retry);
       presenceChain.current = presenceChain.current
         .catch(() => {})
         .then(join)
-        .catch(() => {
-          if (!departed)
-            setPresenceError('Presence could not connect. Try again.');
-        });
+        .catch(() => missed());
     };
     connect();
+    // Shown again: the lease has probably lapsed, so assert it afresh.
+    const unsubscribeRelease = subscribeSseRelease(() => {
+      if (getSseRelease() === 'none' && !departed) connect();
+    });
     // A restarted Station restores the Brief but allocates a new live room.
     // Only a viewer who published in the old room owes a fresh join. Consume
     // that publication before queuing so repeated frames cannot start a loop.
@@ -319,6 +362,7 @@ export function ProjectTaskRoomProvider({
     };
     const depart = () => {
       departed = true;
+      clearTimeout(retry);
       announced = undefined;
       presenceChain.current = presenceChain.current
         .catch(() => {})
@@ -336,6 +380,7 @@ export function ProjectTaskRoomProvider({
     window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', depart);
     return () => {
+      unsubscribeRelease();
       recoverPresence.current = undefined;
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', depart);

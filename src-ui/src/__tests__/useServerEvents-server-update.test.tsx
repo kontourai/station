@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   QueryClient,
   QueryClientProvider,
@@ -237,16 +239,28 @@ test('overflow resync invalidates every cached query, including future event que
 test('a general stream re-opening after a failure invalidates the event-backed queries only', async () => {
   streams.length = 0;
   const client = new QueryClient();
+  // What a `data:changed` event can name, read from the server's own table.
+  const table = readFileSync(
+    resolve('src-server/runtime/bootstrap/runtime-http.ts'),
+    'utf8',
+  )
+    .split('function getInvalidationKeysForRequest(')[1]!
+    .split('\n}\n')[0]!;
+  const dataChanged = new Set(
+    [...table.matchAll(/keys\.push\(([^)]*)\)/g)].flatMap(([, names]) =>
+      [...names!.matchAll(/'([^']+)'/g)].map(([, name]) => name!),
+    ),
+  );
+  expect(dataChanged).toContain('tasks');
   const eventBacked = [
     ['notifications'],
     ['attention'],
     ['plugins'],
-    ['projects'],
     ['layouts'],
-    ['agents'],
     ['system-status'],
     ['plugin-updates'],
     ['server-update-state', 'https://station.test'],
+    ...[...dataChanged].map((key) => [key]),
   ];
   const untouched = [['orchestration-sessions'], ['future-event-key']];
   for (const key of [...eventBacked, ...untouched])

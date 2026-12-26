@@ -133,6 +133,13 @@ type RoomCapability =
 // enforced through the exact task/document and principal checks at each effect.
 const PROJECT_TASK_ROOM_POLICY_REVISION = 'project-task-room-policy/v1';
 const PROJECT_TASK_ROOM_CURSOR_TTL_MS = 15_000;
+/**
+ * A browser tab goes quiet whenever it is hidden for a while (#6937). Someone
+ * back within a working day was never away as far as the Task's history goes.
+ * Recording each lapse would also crowd out messages: history keeps a fixed
+ * number of records.
+ */
+const PROJECT_TASK_ROOM_LIVE_BOUNDS = { absenceMs: 12 * 60 * 60 * 1000 };
 const PROJECT_TASK_ROOM_CURSOR_LIMIT = 64;
 const PROJECT_TASK_ROOM_CURSOR_RATE_PER_SECOND = 20;
 export const LIVE_ACTIVITY_MAX_ROOM_SCAN = LIVE_ACTIVITY_MAX_ROOMS * 4;
@@ -344,6 +351,11 @@ interface LiveRoomEntry {
   readonly authorities: Map<string, LiveMaterialAuthority>;
   /** Current TTL authority per paired-device actor. */
   readonly ttlAuthorities: Map<string, string>;
+  /** Each person's latest admitted request, to notice when access ends. */
+  readonly admissions: Map<
+    string,
+    { readonly request: Request; readonly principal: RequestPrincipal }
+  >;
   readonly cursors: Map<
     string,
     {
@@ -3012,6 +3024,9 @@ export class ProjectTaskRoomRuntime {
         'history-read',
       ]),
     };
+    if (input.command === 'depart') entry.admissions.delete(actorId);
+    else if (input.command === 'join' || entry.admissions.has(actorId))
+      entry.admissions.set(actorId, { request: input.request, principal });
     if (input.command === 'join') {
       const snapshot = entry.room.snapshotAfterMutation(authorization, now);
       if (
@@ -3355,7 +3370,30 @@ export class ProjectTaskRoomRuntime {
     try {
       subscriber.unsubscribeMembership =
         this.#deps.subscribeMembershipChanges?.((change) => {
-          if (change.principalId !== principal.operatorId) return;
+          if (change.principalId !== principal.operatorId) {
+            // Someone else's access changed: show who is here now.
+            void this.#serializeLiveState(input.taskId, async () => {
+              const live = this.#live.get(key);
+              if (live && subscribers.has(subscriber))
+                this.#deliver(subscriber, {
+                  type: 'live',
+                  kind: 'available',
+                  generation: live.generation,
+                  viewerActorId: actorIdFor(principal),
+                  snapshot: this.#liveSnapshot(
+                    live,
+                    {
+                      actorId: actorIdFor(principal),
+                      scope: live.room.scope,
+                      capabilities: new Set(['read']),
+                    },
+                    Date.now(),
+                    true,
+                  ),
+                });
+            }).catch(() => {});
+            return;
+          }
           void this.#subscriberAuthorized(document, subscriber)
             .catch(() => false)
             .then((authorized) => {
@@ -4280,12 +4318,41 @@ export class ProjectTaskRoomRuntime {
     }
   }
 
+  /**
+   * Someone removed from the Task, or signed out, stops being shown on the next
+   * read. Their lease, and any absence it allows, belongs to people who still
+   * have access.
+   */
+  #endLostAccess(entry: LiveRoomEntry, now: number) {
+    const { isCurrent } = this.#deps.requestAuthority;
+    if (!isCurrent) return;
+    for (const [actorId, { request, principal }] of entry.admissions) {
+      let current = false;
+      try {
+        current = isCurrent.call(
+          this.#deps.requestAuthority,
+          request,
+          principal,
+          entry.room.scope.taskId,
+          'history-read',
+        );
+      } catch {
+        // Access that cannot be confirmed is not shown.
+      }
+      if (current) continue;
+      entry.admissions.delete(actorId);
+      entry.cursors.delete(actorId);
+      entry.room.endPresence(actorId, now);
+    }
+  }
+
   #liveSnapshot(
     entry: LiveRoomEntry,
     authorization: LiveWorkAuthorization,
     now: number,
     afterMutation = false,
   ) {
+    this.#endLostAccess(entry, now);
     this.#pruneCursors(entry, now);
     const read = afterMutation
       ? entry.room.snapshotAfterMutation(authorization, now)
@@ -4363,6 +4430,7 @@ export class ProjectTaskRoomRuntime {
       room,
       authorities,
       ttlAuthorities,
+      admissions: new Map(),
       cursors: new Map(),
       cursorAdmissions: new Map(),
       agentParticipants: new Map(),
@@ -4394,7 +4462,7 @@ export class ProjectTaskRoomRuntime {
     });
     return new LiveWorkSession(
       scope,
-      {},
+      PROJECT_TASK_ROOM_LIVE_BOUNDS,
       { history: adapter },
       {
         identityAuthority: {
@@ -4943,7 +5011,7 @@ export class ProjectTaskRoomRuntime {
           recoveryState,
           authorization,
           now,
-          {},
+          PROJECT_TASK_ROOM_LIVE_BOUNDS,
           ports,
           { recoveryAuthority: { authorize: () => true } },
         );

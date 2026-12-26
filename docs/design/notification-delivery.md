@@ -125,7 +125,9 @@ full request information available through **Details** when Station has it.
 Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
-for the chat the person is reading.
+for the chat the person is reading. A notification sounds once per browser, even
+when its live updates move from one tab to another
+([rule](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
 
 [NotificationsPage](../../src-ui/src/pages/NotificationsPage.tsx) shows local
 recent messages separately from server attention. Persistence is opt-in through

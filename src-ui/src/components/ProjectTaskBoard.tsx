@@ -52,6 +52,9 @@ const ROLE_SELECTOR = {
   action: '.task-card__action button',
 } as const;
 
+/** How much of a lane is in view when it counts as the one shown. */
+const SHOWN_SHARE = 0.6;
+
 export interface ProjectTaskBoardProps
   extends Pick<TaskBoardModel, 'partition' | 'derivations' | 'presentations'> {
   tasks: ReadonlyMap<string, TaskListRecord>;
@@ -119,17 +122,21 @@ export function ProjectTaskBoard({
 
   useEffect(() => {
     if (!swipe || typeof IntersectionObserver === 'undefined') return;
+    // Reports can arrive late, and several at once, so one about a lane that
+    // was left may come after a newer press. A report only says that something
+    // moved. Where the strip stands now says which lane is shown.
     const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find(
-          (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6,
-        );
-        if (!visible) return;
+      () => {
+        const strip = laneStrip.current?.getBoundingClientRect();
+        if (!strip) return;
         for (const [id, element] of laneElements.current) {
-          if (element === visible.target) setActiveLane(id);
+          const lane = element.getBoundingClientRect();
+          const shown =
+            Math.min(lane.right, strip.right) - Math.max(lane.left, strip.left);
+          if (shown > 0 && shown >= lane.width * SHOWN_SHARE) setActiveLane(id);
         }
       },
-      { root: laneStrip.current, threshold: 0.6 },
+      { root: laneStrip.current, threshold: SHOWN_SHARE },
     );
     for (const section of laneElements.current.values())
       observer.observe(section);

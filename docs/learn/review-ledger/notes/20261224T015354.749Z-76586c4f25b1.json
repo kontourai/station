@@ -1,0 +1,11 @@
+{
+  "revision": "012f97ef1c601e5370fc00fe87217910e03473dc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ProjectTaskRoomContext only changed how it treats the first state of a new connection; the owners and anchors listed here are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/ProjectTaskRoomContext.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"projectTaskRooms.ts passes one more argument to the live-state callback. Requests, their terminal outcomes and room publication described here are unchanged.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/query-domains/projectTaskRooms.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped content was regenerated from its sources with docs:mcp:generate and passes docs:mcp:check; this page's own claims are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

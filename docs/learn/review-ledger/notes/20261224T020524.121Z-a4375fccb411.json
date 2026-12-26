@@ -1,0 +1,11 @@
+{
+  "revision": "d87b629841586bd8b16c2a623a53950d9b1b092c",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"useServerEventsListener.ts only changed the return type of the plugin check after a reconnect. Presenting deliveries and their sounds, as described here, is unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"useServerEventsListener.ts only changed the return type of the plugin check after a reconnect; nothing this guide describes depends on it.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the paragraph on missed changes against the listener: the keys read again after a gap and the test that guards them are unchanged by the return-type fix.","inputs":["docs/patterns/frontend.md","src-ui/src/hooks/useServerEventsListener.ts"]}
+  ]
+}

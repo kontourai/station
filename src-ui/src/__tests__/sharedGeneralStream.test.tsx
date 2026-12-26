@@ -185,6 +185,29 @@ test('the shared stream announces every re-open, not its first open', () => {
   subscription.close();
 });
 
+test('a tab opened in the background announces its first open, which came late', () => {
+  const base = 'https://resume-held-back.test';
+  const seen = vi.fn();
+  const subscription = subscribeSharedOrchestrationStream(base, {
+    onMessage: seen,
+  });
+  const release = ensureOrchestrationEventStream(
+    base,
+    undefined,
+    'person',
+    true,
+    true,
+  );
+  const [stream] = transport.calls;
+  // Shown: the SDK connects for the first time, after the page read its lists.
+  stream.options.onRetry();
+  expect(seen).not.toHaveBeenCalled();
+  stream.options.onOpen(acknowledged());
+  expect(seen.mock.calls).toEqual([[resumed]]);
+  release();
+  subscription.close();
+});
+
 test('in legacy mode the /events connection announces its own re-open', () => {
   const base = 'https://resume-legacy.test';
   const seen = vi.fn();

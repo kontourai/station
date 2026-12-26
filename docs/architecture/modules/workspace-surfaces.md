@@ -982,7 +982,10 @@ principal data and failed refreshes remain unavailable. Catalog setup is never
 execution admission or verification evidence. Collapsing inspection, leaving
 Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
-`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
+`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown.
+In a hidden tab it only stops its heartbeats, and the runtime records that lapse
+after 12 hours. Every live read drops people whose latest request is no longer
+current, and a membership change sends the new list to everyone watching.
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
 The provider serializes join, announce and departure across mount replacement.
@@ -1081,7 +1084,10 @@ Final coalescer disposal cancels retry timers and reports undelivered text;
 parking or recovery failures do not skip provider cleanup. History paging waits
 for query refreshes rather than canceling them to fetch another page.
 The request journal refreshes before fresh submissions and after acknowledgements.
-Live presence and history use room SSE. Publication reconciliation is coalesced
+Live presence and history use room SSE. A tab hidden for a while closes that
+stream and lapses from the room until it is shown
+([ADR 0018](../../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+Publication reconciliation is coalesced
 and scheduled after HTTP responses. A bounded proposal cache and durable lookup
 skip duplicate writes and history notifications, including after restart. Only
 room-origin turns publish answers; private dock follow-ups stay private. Reply

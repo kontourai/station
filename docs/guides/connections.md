@@ -3571,6 +3571,21 @@ Stations** and the sample workspace
 come from `PAIRING_LABELS` in
 [`pairing-copy.ts`](../../packages/contracts/src/pairing-copy.ts).
 
+## Keep many tabs of one Station open
+
+A browser shares about six connections between all tabs of one Station address,
+and each tab uses at least one for live updates. So the tab you are using stays
+connected, and hidden tabs let go. When you return to one, it catches up from
+where it stopped.
+
+- **All tabs hidden.** One stays connected, so notification sounds still play.
+  Each notification sounds once. On an `http://` address other than `localhost`,
+  another tab can take up to a minute to take over when that one closes.
+- **Several windows side by side.** Two stay fully live. With more, the windows
+  you are not using catch up about every 10 seconds. Click one to make it live.
+- **A tab that is busy** with an upload, dictation, a queued message, or an open
+  Browser or Device pane stays connected until it is done.
+
 ## Make this Station reachable from Connect a device
 
 A pairing code needs an address a phone can reach. Because the code carries a

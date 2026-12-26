@@ -20,8 +20,12 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const reload = vi.hoisted(() => vi.fn());
 const reconcile = vi.hoisted(() => vi.fn(async () => 'unchanged'));
+const registry = vi.hoisted(() => ({
+  readAgainQuietly: vi.fn(),
+  turnOff: undefined as unknown,
+}));
 vi.mock('../core/PluginRegistry', () => ({
-  pluginRegistry: { reload, turnOff: { reconcile } },
+  pluginRegistry: Object.assign(registry, { reload, turnOff: { reconcile } }),
 }));
 
 import { invalidateQueriesForServerEvent } from '../hooks/useServerEvents';
@@ -107,4 +111,24 @@ test('a reconnect reconciles plugin admission without an unconditional registry 
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(reconcile).toHaveBeenCalledOnce();
   expect(reload).not.toHaveBeenCalled();
+});
+
+/** A window that never listed a plugin may have missed its first install. */
+test('a reconnect with no plugin listed yet reads the list again', async () => {
+  const { turnOff } = registry;
+  registry.turnOff = undefined;
+  reconcile.mockClear();
+  try {
+    invalidateQueriesForMissedServerEvents(
+      { invalidateQueries: vi.fn() } as never,
+      'http://station.test',
+    );
+    await vi.waitFor(() =>
+      expect(registry.readAgainQuietly).toHaveBeenCalledOnce(),
+    );
+    expect(reconcile).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  } finally {
+    registry.turnOff = turnOff;
+  }
 });

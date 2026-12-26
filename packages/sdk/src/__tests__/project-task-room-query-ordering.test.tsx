@@ -1208,3 +1208,53 @@ test.each([
     }
   },
 );
+
+test('only the first state of a connection says that the room was opened', async () => {
+  const client = new QueryClient();
+  const onRoom = vi.fn();
+  const live = {
+    generation: 'generation-1',
+    viewerActorId: 'actor-1',
+    scope: { projectId: 'project-1', taskId: 'task-1' },
+    state: 'active',
+    participants: [],
+    panes: [],
+    cursors: [],
+  };
+  const room = {
+    generation: live.generation,
+    viewerActorId: live.viewerActorId,
+  };
+  callbacks = undefined;
+  const hook = renderHook(
+    () => useProjectTaskRoomStream('task-1', { onRoom }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(callbacks).toBeDefined());
+  act(() => {
+    callbacks!.onEvent({
+      kind: 'snapshot',
+      value: { type: 'snapshot', ...room, live, document: {} },
+    });
+    callbacks!.onEvent({
+      kind: 'room',
+      value: {
+        type: 'live',
+        kind: 'available',
+        ...room,
+        result: { outcome: 'updated' },
+        snapshot: { ...live, result: { outcome: 'updated' } },
+      },
+    });
+  });
+  expect(onRoom.mock.calls.map(([, opened]) => opened)).toEqual([
+    true,
+    undefined,
+  ]);
+  hook.unmount();
+  client.clear();
+});

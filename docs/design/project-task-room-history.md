@@ -260,6 +260,12 @@ to `unavailable` without an unhandled fire-and-forget rejection.
 a separate deliberate lifecycle body with a terminal outcome and optional exact
 run, revision, and receipt-backed outcome links. This preserves an honest
 material history when a participant leaves or TTL expires before work settles.
+For a person in a browser, a lapse is recorded only after 12 hours away, with
+the time it began. Until then the live room hides them, and returning adds no
+record. A hidden tab would otherwise add two records each time, and history keeps
+only its newest 10,000. A restart ends every open presence and records each once.
+Losing access has no such wait: every read of the live room first ends the
+presence of anyone whose last request is no longer current, and records it then.
 
 This core intentionally does not assert SSE delivery, SDK/UI composition, two
 distinct-human identity, hosted membership, or restart-resolvable revision

@@ -40,6 +40,11 @@ import {
   unlessDeadline,
 } from './request-deadline';
 import {
+  getSseRelease,
+  StationStreamReleasedError,
+  subscribeSseRelease,
+} from './sse-release';
+import {
   forgetStationOrigin,
   hasStationEnvelopeMarker,
   observeStationResponse,
@@ -1731,6 +1736,11 @@ export interface FetchSseMessage {
 }
 
 export interface FetchSseOptions extends ClientRequestOptions {
+  /**
+   * The stream a page keeps when its host releases secondary streams. See
+   * `setSseRelease`.
+   */
+  primary?: boolean;
   /** Opening deadline until response headers arrive; defaults to 30s. Null/0 disables it. Body lifetime is governed by stallTimeoutMs. */
   timeoutMs?: number | null;
   signal?: AbortSignal;
@@ -1801,6 +1811,8 @@ export interface FetchSseOptions extends ClientRequestOptions {
    * (`response.ok`), so an HTTP-status failure such as a 500 fires `onError`
    * but not `onOpen` either. This is that signal — "automatic retries are
    * active again", not a promise the next attempt will succeed.
+   *
+   * It also fires when a released stream resumes (see `setSseRelease`).
    */
   onRetry?: () => void;
 }
@@ -2251,6 +2263,15 @@ export function fetchSSE(
   let wake: (() => void) | null = null;
   let activeAttempt: AbortController | null = null;
   let restartPending = false;
+  const released = () => {
+    const release = getSseRelease();
+    return release === 'all' || (release === 'secondary' && !opts.primary);
+  };
+  let resume: (() => void) | undefined;
+  const removeRelease = subscribeSseRelease(() => {
+    if (released()) activeAttempt?.abort(new StationStreamReleasedError());
+    else resume?.();
+  });
   const retry = () => wake?.();
   const restart = () => {
     if (controller.signal.aborted || restartPending) return;
@@ -2277,6 +2298,16 @@ export function fetchSSE(
       if (!pageIsCurrent()) {
         abort();
         break;
+      }
+      if (released()) {
+        const gate = waitForWakeOrAbort(controller.signal);
+        resume = gate.wake;
+        await gate.promise;
+        resume = undefined;
+        // Coming back is not a failure: connect now, from a fresh ladder.
+        restartPending = true;
+        if (!controller.signal.aborted && !released()) opts.onRetry?.();
+        continue;
       }
       if (restartPending) {
         restartPending = false;
@@ -2372,6 +2403,15 @@ export function fetchSSE(
           throw new Error('SSE stream ended unexpectedly');
         }
       } catch (error) {
+        const { reason } = attemptController.signal;
+        if (
+          !controller.signal.aborted &&
+          reason instanceof StationStreamReleasedError
+        ) {
+          // Updates from here on are missed, so callers owe a catch-up.
+          opts.onError?.(reason);
+          continue;
+        }
         if (!controller.signal.aborted && restartPending) {
           restartPending = false;
           retryDelay = baseRetryDelay;
@@ -2507,6 +2547,7 @@ export function fetchSSE(
     try {
       removePageHide?.();
     } finally {
+      removeRelease();
       opts.signal?.removeEventListener('abort', abort);
     }
   });

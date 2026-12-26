@@ -122,7 +122,11 @@
 
     "src-ui/src/workspace-panes/DeviceWorkspacePane.tsx",
 
-    "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx"
+    "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx",
+
+    "src-ui/src/lib/hiddenTabStreams.ts",
+
+    "packages/sdk/src/client/sse-release.ts"
   ],
 
   "checks": [

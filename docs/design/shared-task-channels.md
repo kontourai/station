@@ -129,8 +129,14 @@ a token never starts work. Revalidate Project access, agent identity/readiness
 and execution authority at send time. A stale or unavailable selection retains
 the draft with a useful recovery action rather than routing to another agent.
 
-Opening a Task joins its presence; closing or leaving it departs. Chat is the
-default tab. Brief, Results and Details keep the shared purpose, kept work and
+Opening a Task joins its presence; closing or leaving it departs. A browser tab
+that is hidden goes quiet, at the latest after 30 seconds, so the person soon
+stops being shown as present, unless another of their tabs still shows the Task.
+They are shown again when they return. The Task history records an absence only
+after 12 hours. Someone removed from the Task, or signed out, stops being shown
+at once. A tab stays present while it has an upload, dictation, a queued message,
+or an open Browser or Device pane. When joining fails, a notice beside the people
+says that others can't see you, and Station keeps trying until it works. Chat is the default tab. Brief, Results and Details keep the shared purpose, kept work and
 inspection separate. A right rail derives Goal and Done when from the saved
 brief and shows results and published participants; narrow layouts put this
 context behind an About tab.

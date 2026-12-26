@@ -889,6 +889,91 @@ describe('LiveWorkSession v6', () => {
       ).toBe(true);
   });
 
+  describe('someone who goes quiet and comes back', () => {
+    const quietRoom = (bounds = {}) => {
+      const intents: LiveWorkHistoryIntent[] = [];
+      const room = new LiveWorkSession(
+        scope,
+        { ttlMs: 2, absenceMs: 100, ...bounds },
+        { history: historyPort(intents) },
+        dependencies(),
+      );
+      return { room, recorded: () => intents.map(({ kind }) => kind), intents };
+    };
+    const enter = (room: LiveWorkSession, actorId: string, now: number) => {
+      join(room, actorId, now);
+      room.announce(
+        { actorId, requestId: `announce-${actorId}` },
+        grant(actorId),
+        now,
+      );
+    };
+    /** What the host does at its next checkpoint: write what fell due. */
+    const settle = (room: LiveWorkSession, now: number) => {
+      const exported = room.exportRecovery(recoveryGrant, now);
+      if (exported.outcome !== 'available') throw new Error('expected export');
+      for (const { intent } of exported.state.pending)
+        room.recover(intent.intentId, recoveryGrant, now);
+    };
+    const seen = (room: LiveWorkSession, now: number) =>
+      available(room, 'reader', now).participants.map(
+        ({ actor }) => actor.actorId,
+      );
+
+    test('is hidden at once and returns without a new record', () => {
+      const { room, recorded } = quietRoom();
+      enter(room, 'a', 0);
+      expect(seen(room, 1)).toEqual(['a']);
+      expect(seen(room, 2)).toEqual([]);
+      expect(join(room, 'a', 50)).toEqual({ outcome: 'refreshed' });
+      expect(seen(room, 50)).toEqual(['a']);
+      expect(recorded()).toEqual(['announce']);
+    });
+
+    test('is shown again by a heartbeat from another tab', () => {
+      const { room, recorded } = quietRoom();
+      enter(room, 'a', 0);
+      expect(seen(room, 2)).toEqual([]);
+      expect(room.heartbeat({ actorId: 'a' }, grant('a'), 3)).toEqual({
+        outcome: 'updated',
+      });
+      expect(seen(room, 3)).toEqual(['a']);
+      expect(recorded()).toEqual(['announce']);
+    });
+
+    test('is recorded once, from when they went, if they stay away', () => {
+      const { room, recorded, intents } = quietRoom();
+      enter(room, 'a', 0);
+      seen(room, 101);
+      expect(recorded()).toEqual(['announce']);
+      seen(room, 102);
+      settle(room, 102);
+      settle(room, 103);
+      expect(recorded()).toEqual(['announce', 'departure']);
+      expect(intents[1]).toMatchObject({
+        presenceReason: 'expired',
+        occurredAt: 2,
+      });
+    });
+
+    test('can still leave on purpose while quiet', () => {
+      const { room, intents } = quietRoom();
+      enter(room, 'a', 0);
+      expect(seen(room, 2)).toEqual([]);
+      room.depart({ actorId: 'a', requestId: 'depart-a' }, grant('a'), 3);
+      expect(intents[1]).toMatchObject({ presenceReason: 'departed' });
+    });
+
+    test('gives up their place when the room is full', () => {
+      const { room, recorded } = quietRoom({ maxParticipants: 1 });
+      enter(room, 'a', 0);
+      expect(join(room, 'b', 1)).toEqual({ outcome: 'capacity_exceeded' });
+      expect(join(room, 'b', 3)).toEqual({ outcome: 'joined' });
+      settle(room, 3);
+      expect(recorded()).toEqual(['announce', 'departure']);
+    });
+  });
+
   test('fails absent configured ports before creating unrecoverable obligations', () => {
     const room = new LiveWorkSession(scope, {}, {}, dependencies());
     join(room, 'a');

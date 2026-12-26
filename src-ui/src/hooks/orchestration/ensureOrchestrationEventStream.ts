@@ -925,6 +925,7 @@ function connectOrchestrationEventStream(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,
     {
       authentication: 'required',
+      primary: true,
       ...(station ? { requestScope: station.requestScope } : {}),
       initialLastEventId,
       // station#2301: lets the server's stream open/close lines say WHICH
@@ -1376,6 +1377,12 @@ function connectOrchestrationEventStream(
         )
           return;
         sharedOrchestrationStreamRetrying(apiBase);
+        // A tab opened in the background read its lists long before this,
+        // its first open: it owes them the same notice.
+        generalOpened.add(apiBase);
+        // #6937: a tab shown again is behind until the server says otherwise.
+        if (getStreamConnectionState(apiBase).phase === 'interrupted')
+          setStreamConnectionState(apiBase, 'receiving');
         // A deferred retry still pending re-checks `parked` before it fires.
         owned.parked = false;
       },
@@ -1445,6 +1452,7 @@ function startLegacyGeneral(apiBase: string): void {
   // General events have no replay cursor, so do not wait for orchestration.
   const legacy = fetchSSE(`${apiBase}/events`, {
     authentication: 'required',
+    primary: true,
     ...(station ? { requestScope: station.requestScope } : {}),
     headers: { 'X-Station-Client-Session': CLIENT_DOCUMENT_SESSION_ID },
     retryDelayMs: 3000,
@@ -1454,6 +1462,10 @@ function startLegacyGeneral(apiBase: string): void {
       if (generalOpened.has(`legacy:${apiBase}`))
         announceGeneralEventsResumed(apiBase);
       generalOpened.add(`legacy:${apiBase}`);
+    },
+    // Held back until now, as for the main stream above.
+    onRetry: () => {
+      if (current()) generalOpened.add(`legacy:${apiBase}`);
     },
     onMessage: (message) => {
       if (!current()) return;

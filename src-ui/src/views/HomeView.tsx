@@ -96,7 +96,10 @@ function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
     <HomeWorkspacePaneBindingProvider
       binding={{ model, continuation, onNavigate }}
     >
-      <WorkListsUpdatingProbe source={model.workUpdating} />
+      <WorkListsUpdatingProbe
+        source={model.workUpdating}
+        streamApiBase={model.apiBase}
+      />
       <HomeWorkspacePane
         descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
         instance={WORKSPACE_HOME_PANE_INSTANCE}
