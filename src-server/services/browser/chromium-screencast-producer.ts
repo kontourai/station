@@ -143,6 +143,8 @@ const STILL_AFTER_MAX_MS = 30_000;
 /** Over this a still is taken again in lower quality, or not sent at all. */
 export const STILL_MAX_BYTES = 160 * 1024;
 const STILL_QUALITIES = [70, 50];
+/** How long after a still Chromium's echo of it may still arrive. */
+const STILL_ECHO_MS = 1_000;
 
 interface ScreencastFrameEvent {
   data: string;
@@ -328,12 +330,15 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     header: LiveSurfaceFrameHeader;
     body: Uint8Array;
     sharp: boolean;
+    pageWidth: number | undefined;
   } | null = null;
   private stillTimer: ReturnType<typeof setTimeout> | null = null;
   /** How long the page rests before its next still. */
   private restMs: number;
   /** A still is being taken, or is on screen, and nobody touched the page since. */
   private untouched = false;
+  /** Until when a wider live picture is the still's own doing. */
+  private finerUntil = 0;
   /** Changes with every picture and input; a still from before is dropped. */
   private moved = 0;
   /** Mouse buttons currently held, as a CDP `buttons` bit field. */
@@ -582,11 +587,16 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       return;
     this.untouched = true;
     for (const quality of STILL_QUALITIES) {
-      const { data } = await this.cdp.send<{ data?: unknown }>(
-        'Page.captureScreenshot',
-        { format: 'jpeg', quality },
-        this.session,
-      );
+      this.finerUntil = Number.POSITIVE_INFINITY;
+      const { data } = await this.cdp
+        .send<{ data?: unknown }>(
+          'Page.captureScreenshot',
+          { format: 'jpeg', quality },
+          this.session,
+        )
+        .finally(() => {
+          this.finerUntil = this.now() + STILL_ECHO_MS;
+        });
       if (moved !== this.moved || shown !== this.shown) return;
       if (typeof data !== 'string') return;
       const body = new Uint8Array(Buffer.from(data, 'base64'));
@@ -621,6 +631,9 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       current.maxHeight === params.maxHeight
     )
       return;
+    // The next picture has another size, whatever moved.
+    this.cancelStill();
+    this.shown = null;
     await this.cdp.send('Page.stopScreencast', {}, this.session);
     this.pendingAcks.clear();
     await this.cdp.send(
@@ -1002,14 +1015,20 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       });
       return;
     }
-    // Taking the still makes Chromium send the live picture once more, before
-    // or after the still itself. Nothing moved, and drawn it would turn the
-    // page soft again.
+    // Taking the still makes Chromium send the live picture again, before or
+    // after the still itself: once with the still's own pixels, then as it was.
+    // Nothing moved, and drawn it would turn the page soft again. If something
+    // did move meanwhile, the picture after these shows it.
+    const { shown } = this;
+    const pageWidth = event.metadata?.deviceWidth;
     if (
-      this.shown &&
-      (this.shown.sharp || this.untouched) &&
-      this.shown.header.width === size.width &&
-      Buffer.compare(this.shown.body, body) === 0
+      shown &&
+      shown.pageWidth === pageWidth &&
+      (size.width > shown.header.width
+        ? this.now() < this.finerUntil
+        : (shown.sharp || this.untouched) &&
+          shown.header.width === size.width &&
+          Buffer.compare(shown.body, body) === 0)
     ) {
       this.cdp
         .send(
@@ -1043,7 +1062,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     if (this.untouched)
       this.restMs = Math.min(this.restMs * 2, STILL_AFTER_MAX_MS);
     this.untouched = false;
-    this.shown = { header, body, sharp: false };
+    this.shown = { header, body, sharp: false, pageWidth };
     this.armStill();
     onFrame(header, body);
   }

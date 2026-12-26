@@ -1220,6 +1220,12 @@ describe('a page at rest comes once more, sharp', () => {
       stills,
       live: (mark: number) =>
         fake.emit('Page.screencastFrame', frameEvent(picture(350, mark), 350)),
+      /** A live picture `width` wide of a page that is `pageWidth` wide. */
+      echo: (width: number, pageWidth = 350) =>
+        fake.emit(
+          'Page.screencastFrame',
+          frameEvent(picture(width, 5), pageWidth),
+        ),
       answer: async (image: Uint8Array) => {
         answer!(image);
         await vi.advanceTimersByTimeAsync(0);
@@ -1268,6 +1274,51 @@ describe('a page at rest comes once more, sharp', () => {
       false,
       true,
     ]);
+    await page.end();
+  });
+
+  test('a live picture with the still’s own pixels is Chromium’s echo, not a change', async () => {
+    const page = await watch();
+    page.live(1);
+    await page.pass(500);
+    // While the still is taken, and right after it, in the page's own width.
+    page.echo(700);
+    await page.answer(sharp());
+    page.echo(700);
+    page.live(1);
+    expect(page.acks()).toBe(3);
+    await page.pass(60_000);
+    expect(page.sent.map(({ width, still }) => [width, still])).toEqual([
+      [350, false],
+      [350, true],
+    ]);
+    expect(page.stills).toHaveLength(1);
+    // Later it is a picture like any other: the view must never freeze.
+    page.echo(700);
+    expect(page.sent.at(-1)).toMatchObject({ width: 700, still: false });
+    await page.end();
+  });
+
+  test('the page moved while the still was taken: the echo goes, the change comes', async () => {
+    const page = await watch();
+    page.live(1);
+    await page.pass(500);
+    page.echo(700);
+    page.live(2);
+    await page.answer(sharp());
+    expect(page.sent.map(({ width, still }) => [width, still])).toEqual([
+      [350, false],
+      [350, false],
+    ]);
+    await page.end();
+  });
+
+  test('a page that becomes wider is shown at once, also right after a still', async () => {
+    const page = await watch({ still: sharp });
+    page.live(1);
+    await page.pass(500);
+    page.echo(700, 700);
+    expect(page.sent.at(-1)).toMatchObject({ width: 700, still: false });
     await page.end();
   });
 
