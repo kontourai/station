@@ -7813,6 +7813,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         attempts: 1,
         startedAt: '2026-12-26T19:18:20.081Z',
         lastStart: 'It ended by itself.',
+        at: { step: 'tasks', done: 40, total: 125 },
       };
       write(pending);
       serverModule = await startServer({
@@ -7826,6 +7827,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         targetVersion: '1.1.0',
         phase: 'trial',
         attempts: 1,
+        at: { step: 'tasks', done: 40, total: 125 },
       };
       // It answers already, and is not final yet.
       expect(await (await readiness()).json()).toEqual({
@@ -7838,7 +7840,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         (upstream as import('node:http').Server).closeAllConnections();
       });
       upstream = null;
-      // Exactly these five: no reason, time or path without a sign-in.
+      // Exactly these six: no reason, time or path without a sign-in.
       expect(
         ((await (await readiness()).json()) as { update: object }).update,
       ).toEqual(update);

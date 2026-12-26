@@ -358,11 +358,12 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
       );
     },
     // For whoever started this and watches the clock too, as an update does.
-    onStartProgress: (limitMs) => {
+    onStartProgress: (limitMs, at) => {
       if (options.exitWithParent && tellsParent() && process.connected)
         process.send?.({
           type: 'start.progress',
           ...(limitMs === undefined ? {} : { limitMs }),
+          ...(at ? { at } : {}),
         } satisfies StartProgressMessage);
     },
     timeToStandStill: (usualMs) =>

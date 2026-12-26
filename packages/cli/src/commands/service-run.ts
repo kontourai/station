@@ -537,7 +537,8 @@ export async function superviseService(
           onSpawned: (spawned) => {
             generation = spawned;
           },
-          onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
+          onStartProgress: (limitMs, at) =>
+            launcherLink?.onProgress?.(limitMs, at),
           ends: ends.signal,
           onTrial: launcherLink?.context.role === 'trial',
           onFailedStart: (failed) => launcherLink?.onFailedStart?.(failed.says),

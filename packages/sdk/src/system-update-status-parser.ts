@@ -295,6 +295,20 @@ function parseKeptHomeData(
  * state this SDK does not know — reads as `unavailable`, never as a
  * neighbouring state nobody reported.
  */
+/** Where a new version's start is; a count only with both numbers. */
+function startStep(value: unknown) {
+  if (!isRecord(value) || !isNonEmptyString(value.step)) return {};
+  const { step, done, total } = value;
+  return {
+    at: {
+      step,
+      ...(isByteCount(done) && isByteCount(total) && total > 0 && done <= total
+        ? { done, total }
+        : {}),
+    },
+  };
+}
+
 export function parseServiceUpdateProgress(
   value: unknown,
 ): ServiceUpdateProgress {
@@ -380,6 +394,7 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         attempts: value.attempts as number,
+        ...startStep(value.at),
         ...history,
       };
     }

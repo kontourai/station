@@ -148,7 +148,7 @@ async function serviceRun(): Promise<void> {
     if (fixture.trial === 'slow') {
       // Longer than the launcher waits, and moving all the time.
       for (let step = 0; step < 4; step += 1) {
-        link.onProgress?.(undefined);
+        link.onProgress?.(undefined, { step: 'tasks', done: step, total: 4 });
         await new Promise((resolve) => setTimeout(resolve, 2_500));
       }
       log('trial-slow');

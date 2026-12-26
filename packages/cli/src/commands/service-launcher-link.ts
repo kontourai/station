@@ -37,6 +37,7 @@ import {
   writeJsonAtomically,
   writeServiceStageProgress,
 } from '@kontourai/station-shared/service-launcher-protocol';
+import type { StartStep } from '@kontourai/station-supervisor/protocol';
 import {
   installedManagedUpdates,
   launcherUpdateRing,
@@ -437,7 +438,7 @@ export interface ServiceLauncherLink {
   /** The server proved its identity. */
   onReady(): void;
   /** A trial's first start moved on: it isn't standing still. */
-  onProgress?(limitMs: number | undefined): void;
+  onProgress?(limitMs: number | undefined, at?: StartStep): void;
   /** A start of a trial's server failed; it says why for a person. */
   onFailedStart?(says: string): void;
   /** One supervisor check: picks up a queued update request. */
@@ -578,12 +579,13 @@ export function createServiceLauncherLink(
       // while the service stood still, told nobody to bring it.
       bringLauncher(false);
     },
-    onProgress(limitMs) {
+    onProgress(limitMs, at) {
       if (role === 'trial' && context.updateId)
         send({
           type: 'progress',
           updateId: context.updateId,
           ...(limitMs === undefined ? {} : { limitMs }),
+          ...(at ? { at } : {}),
         });
     },
     onFailedStart(says) {

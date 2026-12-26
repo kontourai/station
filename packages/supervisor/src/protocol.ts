@@ -421,6 +421,15 @@ export const BOOT_STEP_LIMIT_MAX_MS = 30 * 60_000;
 export interface StartProgressMessage {
   readonly type: 'start.progress';
   readonly limitMs?: number;
+  /** Where it is, for a person who waits; absent for more time alone. */
+  readonly at?: StartStep;
+}
+
+/** One named step of a start, and how much of it is done, if it can count. */
+export interface StartStep {
+  readonly step: string;
+  readonly done?: number;
+  readonly total?: number;
 }
 
 export interface DrainProgressMessage {

@@ -154,6 +154,7 @@ import {
 import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
 import {
   type StartProgressMessage,
+  type StartStep,
   supervisorRunDir,
   WORKLOAD_HOST_BUNDLE_NAME,
 } from '@kontourai/station-supervisor/protocol';
@@ -746,7 +747,8 @@ function createUiRequestHandler(
       const { update } = JSON.parse(fs.readFileSync(updateRecord.file, 'utf8'));
       if (update.id !== updateRecord.id || update.status !== 'pending')
         return {};
-      const { requestId, fromVersion, targetVersion, phase, attempts } = update;
+      const { requestId, fromVersion, targetVersion, phase, attempts, at } =
+        update;
       return {
         update: {
           requestId: requestId ?? null,
@@ -754,6 +756,7 @@ function createUiRequestHandler(
           targetVersion,
           phase,
           attempts,
+          ...(at ? { at } : {}),
         },
       };
     } catch {
@@ -1758,7 +1761,7 @@ interface InstanceSelector {
 
 export interface StartOptions extends InstanceSelector {
   /** The server said that its start moved on (`service run` only). */
-  onStartProgress?: (limitMs: number | undefined) => void;
+  onStartProgress?: (limitMs: number | undefined, at?: StartStep) => void;
   /** Aborted when whoever started it ends (`service run` only). */
   ends?: AbortSignal;
   /** A new version that an update tries: it may show that it doesn't start. */
@@ -5340,9 +5343,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
     // Only a launcher's own start has a channel to its supervisor.
     if (opts.onStartProgress)
       serverProc.on('message', (message) => {
-        const { type, limitMs } = (message ??
+        const { type, limitMs, at } = (message ??
           {}) as Partial<StartProgressMessage>;
-        if (type === 'start.progress') opts.onStartProgress?.(limitMs);
+        if (type === 'start.progress') opts.onStartProgress?.(limitMs, at);
       });
     // The channel exists only to close when this process exits.
     serverProc.channel?.unref();

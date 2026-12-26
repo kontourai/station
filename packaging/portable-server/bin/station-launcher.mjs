@@ -283,6 +283,17 @@ function statePaths(installRoot) {
   };
 }
 
+/** A count within one step is written to the record this often at most. */
+const STEP_TELL_MS = 2_000;
+
+/** A step as the supervisor names it (`onBootProgress`), or none. */
+function stepOf(at) {
+  const count = (value) => (Number.isSafeInteger(value) ? value : undefined);
+  return typeof at?.step === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(at.step)
+    ? { step: at.step, done: count(at.done), total: count(at.total) }
+    : undefined;
+}
+
 /** What an update's record keeps once it is over, for whoever tells of it. */
 function historyOf({ startedAt, backedUpAt, trialStartedAt }) {
   return { startedAt, backedUpAt, trialStartedAt };
@@ -1310,6 +1321,7 @@ class Launcher {
       // A trial that is tried again still has the first one's copy.
       backedUpAt: update.backedUpAt ?? at,
       trialStartedAt: at,
+      at: undefined,
     };
     this.persist({ ...this.state, update }, 'attempt');
     try {
@@ -1359,7 +1371,7 @@ class Launcher {
    * database update is no failure. A version that starts over reports no more
    * progress (its supervisor sees to that), so it still runs out of time.
    */
-  onProgress(managed, { updateId, limitMs }) {
+  onProgress(managed, { updateId, limitMs, at }) {
     const update = this.state.update;
     if (
       managed.role !== 'trial' ||
@@ -1368,6 +1380,7 @@ class Launcher {
     )
       return;
     clearTimeout(this.timer);
+    this.tellStep(update, stepOf(at));
     const step = Number.isSafeInteger(limitMs)
       ? Math.min(Math.max(limitMs, 0), MAX_STEP_MS)
       : 0;
@@ -1376,6 +1389,16 @@ class Launcher {
       () => this.enqueue(() => this.onPreparedTimeout(managed)),
       Math.max(0, Math.min(this.timings.preparedTimeoutMs + step, left)),
     );
+  }
+
+  /** For the page of whoever waits; a count now and then, not each one. */
+  tellStep(update, at) {
+    if (!at) return;
+    const now = Date.now();
+    if (update.at?.step === at.step && now < this.stepToldAt + STEP_TELL_MS)
+      return;
+    this.stepToldAt = now;
+    this.persist({ ...this.state, update: { ...update, at } });
   }
 
   async onUpdateRequest(managed, message) {

@@ -416,10 +416,14 @@ describe('GenerationManager', () => {
 
     it('gets more time when told to, names it to whoever watches, and starts that time anew with each step', async () => {
       const told: (number | undefined)[] = [];
+      const steps: unknown[] = [];
       let times = 1;
       const { say, generations, failed, served } = slow({
         timeToStandStill: (usualMs) => usualMs * times,
-        onStartProgress: (limitMs) => told.push(limitMs),
+        onStartProgress: (limitMs, at) => {
+          told.push(limitMs);
+          if (at) steps.push(at);
+        },
       });
       await vi.advanceTimersByTimeAsync(59_000);
       // The usual time is nothing to tell.
@@ -437,6 +441,7 @@ describe('GenerationManager', () => {
       generations[1]!.emit({ type: 'ready', bootId: 'b', port: 1 });
       await vi.advanceTimersByTimeAsync(10);
       expect(served()).toBe(1);
+      expect(steps).toEqual([{ step: 'tasks', done: 1, total: 2 }]);
     });
 
     it.each([

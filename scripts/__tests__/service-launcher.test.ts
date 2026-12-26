@@ -306,6 +306,16 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
   it('gives a trial that moves on its time, far past the limit: a large database update is no failure', async () => {
     const { install, launcher } = await runningV1({ trial: 'slow' });
     writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    // Whoever waits can see how far it is.
+    await waitFor(
+      'a step',
+      () => {
+        const progress = readServiceUpdateProgress(install.installRoot);
+        return progress.state === 'updating' && (progress.at?.done ?? 0) > 0;
+      },
+      20_000,
+      diagnostics(install, launcher),
+    );
     const update = await waitFor(
       'the update to finish',
       () => finished(install),

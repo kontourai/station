@@ -1281,7 +1281,13 @@ describe('the server update state (#3851)', () => {
     };
     const finishedAt = '2026-12-26T19:23:23.880Z';
     for (const update of [
-      { ...base, state: 'updating', phase: 'trial', attempts: 1 },
+      {
+        ...base,
+        state: 'updating',
+        phase: 'trial',
+        attempts: 1,
+        at: { step: 'tasks', done: 40, total: 125 },
+      },
       {
         ...base,
         state: 'rolled-back',

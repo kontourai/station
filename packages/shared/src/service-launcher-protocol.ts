@@ -491,6 +491,9 @@ function launcherUpdateProgress(
       ...base,
       phase: update.phase as ServiceUpdatePhase,
       attempts: update.attempts as number,
+      ...(record(update.at) && typeof record(update.at)?.step === 'string'
+        ? { at: update.at as { step: string } }
+        : {}),
     };
   }
   if (!isTimestamp(update.finishedAt)) return null;

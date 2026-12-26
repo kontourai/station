@@ -28,6 +28,7 @@ import {
   MAX_LISTENER_SPARES,
   RESTART_DEFAULTS,
   type RestartPolicy,
+  type StartStep,
   type SupervisorEvent,
   type SupervisorState,
   type SupervisorToCoreMessage,
@@ -126,7 +127,7 @@ export interface GenerationManagerOptions {
   /** A generation started while none served, and did not come to serve. */
   onFailedStart?: (failed: FailedStart) => void;
   /** A start moved on; the step may take this long, if it said so. */
-  onStartProgress?: (limitMs: number | undefined) => void;
+  onStartProgress?: (limitMs: number | undefined, at?: StartStep) => void;
   /**
    * A service: failed starts never end the supervisor. It pauses longer, and
    * what serves the page stays up to say why.
@@ -847,16 +848,17 @@ export class GenerationManager {
       gen.bootSteps.add(step);
       this.log(`generation ${gen.id} start: ${step}`);
     }
-    gen.boot = {
+    const at: StartStep = {
       step,
       ...(done === undefined ? {} : { done }),
       ...(total === undefined ? {} : { total }),
     };
+    gen.boot = at;
     const limit = count(message.limitMs);
     const bounded =
       limit === undefined ? undefined : Math.min(limit, BOOT_STEP_LIMIT_MAX_MS);
     gen.extendBoot?.(bounded);
-    this.options.onStartProgress?.(bounded);
+    this.options.onStartProgress?.(bounded, at);
   }
 
   /** Protocol 1.3: relays a granted generation's workload request to the host. */
