@@ -24,7 +24,6 @@ import {
 import {
   lookupProcessBirthFingerprint,
   ownProcessBirthProbeSchedule,
-  WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS,
 } from '../../packages/shared/src/process-identity.mjs';
 import { readServiceUpdateProgress } from '../../packages/shared/src/service-launcher-protocol.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -700,7 +699,12 @@ describe('the launcher lock survives reboots and pid reuse (#2675 D review F2)',
       ).toEqual(shared.attempts);
       expect(launcher.retryDelayMs).toBe(shared.retryDelayMs);
       // resolveOwnProcessIdentity's overall deadline, on every platform.
-      expect(launcher.deadlineMs).toBe(WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS);
+      expect(launcher.deadlineMs).toBe(
+        shared.attempts.reduce(
+          (sum, { timeoutMs }) => sum + timeoutMs,
+          shared.retryDelayMs * (shared.attempts.length - 1),
+        ),
+      );
     }
     // Pinned literals beside the derived comparison.
     expect(ownBirthSchedule('win32')).toEqual({

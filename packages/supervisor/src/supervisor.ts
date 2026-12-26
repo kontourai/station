@@ -118,7 +118,7 @@ function catchesConnections(): boolean {
   return process.platform === 'win32';
 }
 
-/** An earlier version's lock file, whose very process is still running. */
+/** An earlier version's lock file, whose very process may still be running. */
 async function heldByEarlierVersion(file: string): Promise<boolean> {
   try {
     const { pid, startFingerprint, releasedAt } = JSON.parse(
@@ -126,7 +126,12 @@ async function heldByEarlierVersion(file: string): Promise<boolean> {
     );
     if (releasedAt !== undefined || !startFingerprint) return false;
     const now = await processFingerprint(pid);
-    return now.status === 'ok' && now.value === startFingerprint;
+    // A slow computer that can't say whose number that is proves nothing: the
+    // lock stays with who took it, and the next start asks again.
+    return (
+      now.status === 'unknown' ||
+      (now.status === 'ok' && now.value === startFingerprint)
+    );
   } catch {
     // Empty, half-written or gone: nobody can be proven by it.
     return false;

@@ -12,7 +12,10 @@ import './telemetry.js';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LifecycleShutdownReason } from '@kontourai/station-shared/lifecycle-events';
+import {
+  type LifecycleShutdownReason,
+  OwnStartTimeUnknownError,
+} from '@kontourai/station-shared/lifecycle-events';
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import {
@@ -612,4 +615,11 @@ async function main() {
   }
 }
 
-main();
+main().catch((error: unknown) => {
+  // What failed before Station had a log of its own: one line for a person,
+  // then what is behind it.
+  if (error instanceof OwnStartTimeUnknownError)
+    console.error(`${error.message}\n`, error.cause);
+  else console.error('Failed to start Station:', error);
+  process.exit(1);
+});

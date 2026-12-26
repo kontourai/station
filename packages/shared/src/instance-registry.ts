@@ -501,15 +501,15 @@ export function entryOwnedByLiveProcess(
  */
 export function stationRunningOn(
   home: string,
-  counts: (entry: InstanceConfig) => boolean = () => true,
+  counts: (entry: InstanceConfig, id: string) => boolean = () => true,
 ): InstanceConfig | undefined {
   try {
-    return Object.values(readInstanceRegistry(home).instances).find(
-      (entry) =>
+    return Object.entries(readInstanceRegistry(home).instances).find(
+      ([id, entry]) =>
         entry.status !== 'stopped' &&
-        counts(entry) &&
+        counts(entry, id) &&
         entryOwnedByLiveProcess(entry, process.pid),
-    );
+    )?.[1];
   } catch {
     // A registry nobody can read says nothing about a running Station.
     return undefined;

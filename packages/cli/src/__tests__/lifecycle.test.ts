@@ -3703,8 +3703,9 @@ describe('lifecycle instance state', () => {
         .map((name) => [name, statSync(join(TEST_ALT_HOME, name)).mtimeMs]);
     const before = files();
     const base = await reserveFreePortBase();
-    const start = () =>
+    const start = (homeIsTaken?: () => boolean) =>
       lifecycle.start({
+        homeIsTaken,
         baseDir: TEST_ALT_HOME,
         homeSource: '--home',
         instanceName: 'second',
@@ -3717,6 +3718,8 @@ describe('lifecycle instance state', () => {
       );
       expect(spawnChild).not.toHaveBeenCalled();
       expect(files()).toEqual(before);
+      // A service has looked itself: this one is its own launcher.
+      await expect(start(() => false)).rejects.toThrow('it starts');
     } finally {
       const gone = new Promise((done) => older.once('exit', done));
       older.kill('SIGKILL');
