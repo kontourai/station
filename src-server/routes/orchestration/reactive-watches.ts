@@ -19,6 +19,10 @@ import {
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import {
+  GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL,
+  githubAutomationObservationsEnabled,
+} from '../../services/automation/github-poll.js';
 import type { ReactiveWatchService } from '../../services/automation/reactive-watch-service.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
@@ -62,6 +66,12 @@ export interface ReactiveWatchRoutesDeps {
   watches: ReactiveWatchService | undefined;
   /** The default-off `githubAutomationTasks` setting, read live. */
   preview?: FeaturePreviewSelector | undefined;
+  /**
+   * The default-off `githubAutomationObservations` setting, read live. Wakes
+   * arrive only as signed deliveries, which it gates, so a watch set while it
+   * is off could never wake.
+   */
+  observations?: FeaturePreviewSelector | undefined;
 }
 
 async function readJsonBody(request: Request): Promise<unknown> {
@@ -100,6 +110,12 @@ export function createReactiveWatchRoutes(deps: ReactiveWatchRoutesDeps) {
     if (refused) return refused;
     if (deps.preview && !githubAutomationTasksEnabled(deps.preview)) {
       return c.json(GITHUB_AUTOMATION_TASKS_REFUSAL, 404, NO_STORE);
+    }
+    if (
+      deps.observations &&
+      !githubAutomationObservationsEnabled(deps.observations)
+    ) {
+      return c.json(GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL, 404, NO_STORE);
     }
     if (!deps.watches) {
       return c.json(

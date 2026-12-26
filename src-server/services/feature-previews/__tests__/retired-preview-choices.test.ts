@@ -230,6 +230,25 @@ describe('one lift over the whole table', () => {
     expect(stored(dir)).toEqual({});
   });
 
+  test('GitHub automation webhooks, watches and chat posts stay off for a home that never turned their previews on', async () => {
+    for (const saved of [
+      {},
+      { 'coordinator-session': true, 'github-automation-actions': false },
+    ]) {
+      const { dir, configLoader } = await home(saved);
+      await lift(dir, configLoader);
+      expect(
+        booleanSettingSwitch(
+          configLoader,
+          'githubAutomationObservations',
+        ).enabled(),
+      ).toBe(false);
+      expect(
+        booleanSettingSwitch(configLoader, 'githubAutomationTasks').enabled(),
+      ).toBe(false);
+    }
+  });
+
   test("an operator's own value is never replaced", async () => {
     const { dir, configLoader } = await home({
       'project-schedules': true,

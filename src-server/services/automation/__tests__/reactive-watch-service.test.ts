@@ -482,6 +482,7 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
 
   test('REST routes enforce internal-only, verified caller, the githubAutomationTasks setting, and bind watch to caller conversation', async () => {
     const tasks = { on: false };
+    const observations = { on: true };
     const preview = settingSwitch(tasks);
     const svc = makeService({ preview });
     const routes = createReactiveWatchRoutes({
@@ -489,6 +490,7 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
       scope: undefined,
       watches: svc,
       preview,
+      observations: settingSwitch(observations),
     });
 
     // External caller -> 404
@@ -559,8 +561,20 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
     );
     expect(svc.listWatches('conv-verified')).toHaveLength(0);
 
-    // Setting ON -> succeeds and binds strictly to caller's own conversationId
+    // Tasks on but observations off: no signed delivery could ever wake the
+    // watch, so it is refused with the observations sentence, and none is set.
     tasks.on = true;
+    observations.on = false;
+    const unwakeable = await routes.request(makeVerifiedRequest());
+    expect(unwakeable.status).toBe(404);
+    expect(await unwakeable.json()).toMatchObject({
+      code: 'setting_disabled',
+      setting: 'githubAutomationObservations',
+    });
+    expect(svc.listWatches('conv-verified')).toHaveLength(0);
+    observations.on = true;
+
+    // Both settings ON -> succeeds and binds strictly to caller's own conversationId
     const ok = await routes.request(makeVerifiedRequest());
     expect(ok.status).toBe(200);
     const body = (await ok.json()) as {

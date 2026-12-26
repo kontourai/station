@@ -1276,7 +1276,9 @@ former preview turned its setting on.
 - **GitHub automation Tasks** lets explicitly granted, live rules start Tasks
   or post to an existing thread, including rules that run in steps and wait for
   your answer between them. It also allows reactive pull request and workflow
-  watches (`watch_pull_request`, `watch_workflow_run`). Each start can spend
+  watches (`watch_pull_request`, `watch_workflow_run`); a watch also needs
+  **GitHub automation observations**, which receives the deliveries that wake
+  it. Each start can spend
   model tokens under the rule's budget. Turning it off holds matching rules,
   stops stepped runs that are waiting, pauses watch wakes and refuses new
   watches; saved watches stay.

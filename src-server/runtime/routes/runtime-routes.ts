@@ -4229,6 +4229,7 @@ export function configureRuntimeRoutes(
       isInternalRequest: isStationInternalRequest,
       scope: stationControlDispatchScope,
       preview: servedAutomationTasksSetting,
+      observations: automationObservationsSetting,
       get watches() {
         return reactiveWatches;
       },

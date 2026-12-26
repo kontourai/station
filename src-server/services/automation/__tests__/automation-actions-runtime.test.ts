@@ -4680,7 +4680,7 @@ test('turning the steps preview off revokes a waiting run with its own reason an
     state: 'failed',
     revocation: {
       cause: 'steps-preview-disabled',
-      message: `Stopped: Automation steps were turned off, so automation rule “${QUALIFICATION_RULE.name}” may not continue.`,
+      message: `Stopped: GitHub automation Tasks were turned off, so automation rule “${QUALIFICATION_RULE.name}” may not continue.`,
     },
   });
   expect(stepQuestions(w, intent).at(-1)?.state).toBe('retired');
