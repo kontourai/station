@@ -58,8 +58,11 @@ key across a restart. Offline Station instances need a subsequent delivery
 or redelivery to observe an event they missed.
 
 A granted `post-to-thread` rule targets an existing conversation and can
-record a recovery notice through `closeOn`. The run's own turn and token
-limits apply. An untrusted trigger retains the automation hold.
+record a recovery notice through `closeOn`. It waits until the chat has no
+other turn. Its time, turn and token limits start with its own turn, so
+neither they nor turning the rule off stops anybody else's work there. A rule
+whose event grows too old first ends as `no_turn`. An untrusted trigger
+retains the automation hold.
 
 The runtime reads its own Station home's `security/automations.json`, validates
 both source grants and every rule that is not `off`, and polls on the existing

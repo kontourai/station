@@ -84,7 +84,10 @@ import { MonitorTaskTurnSupervisor } from '../services/scheduling/monitor-task-s
 import { AUTOMATION_PERSON_WAIT_CEILING_MS } from '../services/scheduling/person-wait.js';
 import { errorMessage } from '../utils/error-message.js';
 import type { Logger } from '../utils/logger.js';
-import { runWithUnattendedPrincipal } from './agents/unattended-principal-context.js';
+import {
+  currentUnattendedRunId,
+  runWithUnattendedPrincipal,
+} from './agents/unattended-principal-context.js';
 
 interface AutomationActionsOptions {
   hosted: boolean;
@@ -357,6 +360,19 @@ type NativeAutomationIntent = AutomationActionIntent & {
     { kind: 'dispatch-task' | 'post-to-thread' }
   >;
 };
+/**
+ * A rule that writes in a chat of somebody's, before the chat gave it a turn.
+ * Until then nothing in that chat is the rule's: it has no time limit, nothing
+ * is counted or stopped for it, and the chat goes on as it was.
+ */
+function waitsForItsTurn(intent: AutomationActionIntent): boolean {
+  return (
+    intent.action.kind === 'post-to-thread' &&
+    intent.firstTurnId === undefined &&
+    intent.turnId === undefined
+  );
+}
+
 function nativeIntent(
   intent: AutomationActionIntent | undefined,
 ): intent is NativeAutomationIntent {
@@ -396,8 +412,10 @@ class AutomationActionsRuntime implements AutomationActions {
       eventBus: options.eventBus,
       registerTurnAdmission: (admission) =>
         options.orchestration.registerTurnAdmission((input) => {
-          const id = this.sessionIntentId(input.threadId);
+          let id = this.sessionIntentId(input.threadId);
           let stepped = false;
+          // In somebody's own chat, only what the rule sends is the rule's.
+          if (id && this.postEnded(id)) id = undefined;
           // #4511: a person's own turn (the server classifies it from the
           // authenticated client origin, never from the request body) is
           // admitted under that person's authority, even after a revocation.
@@ -514,6 +532,25 @@ class AutomationActionsRuntime implements AutomationActions {
         options.logger.warn('Automation journal recovery is unavailable');
       }
     }
+  }
+
+  /**
+   * Whether the chat a rule wrote in is about to go on with something else:
+   * the rule's own turns are over then, and its limits with them. What it
+   * ended as is still settled from that turn.
+   */
+  private postEnded(intentId: string): boolean {
+    if (currentUnattendedRunId() === intentId) return false;
+    const intent = this.options.existingLedger()?.readIntent(intentId);
+    if (
+      intent?.action.kind !== 'post-to-thread' ||
+      !intent.sessionId ||
+      this.options.orchestration.hasActiveTurn(intent.sessionId)
+    )
+      return false;
+    this.supervisor.abandon(intent.sessionId);
+    this.sessionIntents.delete(intent.sessionId);
+    return true;
   }
 
   private sessionIntentId(sessionId: string): string | undefined {
@@ -1008,7 +1045,8 @@ class AutomationActionsRuntime implements AutomationActions {
       },
       Date.now(),
     );
-    if (intent.sessionId)
+    // A chat the rule only wrote in is somebody's own, and goes on.
+    if (intent.sessionId && intent.action.kind !== 'post-to-thread')
       try {
         this.options.orchestration.recordSessionBlocked({
           threadId: intent.sessionId,
@@ -1110,8 +1148,8 @@ class AutomationActionsRuntime implements AutomationActions {
           UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION &&
         input.payload.clientOrigin?.actor.kind === 'internal' &&
         this.currentRule(intent) &&
-        intent.deadlineAt !== undefined &&
-        !this.deadlinePassed(intent) &&
+        (waitsForItsTurn(intent) ||
+          (intent.deadlineAt !== undefined && !this.deadlinePassed(intent))) &&
         this.options.ledger().episode(intent.episodeKey) !== undefined &&
         // #5869: a stepped run's entry carries the run's own Session and
         // is placed only while that is the conversation's current one.
@@ -1166,7 +1204,20 @@ class AutomationActionsRuntime implements AutomationActions {
       this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
       throw new Error(STEP_ENGINE_MESSAGE);
     }
-    this.arm(intent);
+    // The chat gives the rule its turn: its time starts now.
+    const posts = waitsForItsTurn(intent);
+    if (posts)
+      this.options
+        .ledger()
+        .updateIntent(
+          intent.intentId,
+          { deadlineAt: Date.now() + intent.action.budget.maxWallRuntimeMs },
+          Date.now(),
+        );
+    this.arm(
+      posts ? (this.options.ledger().readIntent(intentId) ?? intent) : intent,
+      posts,
+    );
     const placed = intent;
     let result: SessionStartResult;
     try {
@@ -1178,6 +1229,8 @@ class AutomationActionsRuntime implements AutomationActions {
         () => start(stepped ? { sameSessionOnly: true } : undefined),
       );
     } catch (error) {
+      // It got no turn after all, so nothing of the chat is the rule's.
+      if (posts) this.releaseKnown(intentId);
       // The continuation refused to start a Session for this turn, or the
       // lineage moved between the check above and the handoff. Either way
       // the turn reached no other Session. A run already failed for another
@@ -1750,14 +1803,12 @@ class AutomationActionsRuntime implements AutomationActions {
       claim.release();
       return;
     }
-    const deadlineAt = Date.now() + intent.action.budget.maxWallRuntimeMs;
     ledger.updateIntent(
       intent.intentId,
       {
         state: 'queued',
         sessionId: targetSessionId,
         conversationId,
-        deadlineAt,
         ...(intent.mandate
           ? {}
           : { mandate: automationMandate(intent, rule.name) }),
@@ -1770,10 +1821,7 @@ class AutomationActionsRuntime implements AutomationActions {
       sessionId: targetSessionId,
     });
     const retained = ledger.readIntent(intent.intentId);
-    if (retained) {
-      this.arm(retained);
-      this.submit(retained);
-    }
+    if (retained) this.submit(retained);
   }
 
   private async dispatch(
@@ -2259,8 +2307,27 @@ class AutomationActionsRuntime implements AutomationActions {
       if (owner === intentId) this.sessionIntents.delete(sessionId);
   }
 
-  private arm(intent: AutomationActionIntent): void {
+  /** Whether what a rule sent into somebody's chat has ended there. */
+  private ownTurnIsOver(intent: AutomationActionIntent): boolean {
+    return (
+      intent.action.kind === 'post-to-thread' &&
+      intent.sessionId !== undefined &&
+      intent.turnId !== undefined &&
+      this.options.eventStore
+        .listEvents(intent.sessionId)
+        .some(
+          ({ payload }) =>
+            payload.turnId === intent.turnId &&
+            canonicalTerminalOutcome(payload) !== undefined,
+        )
+    );
+  }
+
+  /** `turnBegins`: the chat gives a waiting rule its turn right now. */
+  private arm(intent: AutomationActionIntent, turnBegins = false): void {
     if (!nativeIntent(intent)) return;
+    if (!turnBegins && (waitsForItsTurn(intent) || this.ownTurnIsOver(intent)))
+      return;
     if (!intent.sessionId || intent.deadlineAt === undefined) return;
     if (intent.action.kind !== 'post-to-thread' && !intent.taskId) return;
     let controller = this.active.get(intent.intentId);
@@ -2302,6 +2369,7 @@ class AutomationActionsRuntime implements AutomationActions {
       // `firstTurnId` existed has only `turnId`.
       ...(initialTurnId ? { initialTurnId } : {}),
       ...(ignoreTurnIds ? { ignoreTurnIds } : {}),
+      ...(intent.action.kind === 'post-to-thread' ? { ownTurnOnly: true } : {}),
       onInitialTurnStarted: ({ turnId }) =>
         this.options
           .ledger()
@@ -2409,6 +2477,27 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       intent = ledger.readIntent(intent.intentId) ?? intent;
     }
+    if (waitsForItsTurn(intent) && entry?.state !== 'sending') {
+      const authority = this.authority(intent);
+      if (authority.kind === 'current') {
+        if (allowPlacement) this.submit(intent);
+        return;
+      }
+      // Nothing of the rule ran, so there is nothing to stop in that chat.
+      ledger.updateIntent(
+        intent.intentId,
+        {
+          state: 'refused',
+          reason:
+            authority.kind === 'stopped' && authority.reason === 'stale_event'
+              ? 'no_turn'
+              : 'policy_changed',
+        },
+        Date.now(),
+      );
+      this.releaseKnown(intent.intentId);
+      return;
+    }
     // A Session a person took over is theirs: nothing here may interrupt
     // their turn, whatever happens to the rule afterwards.
     const authority = intent.personTakeoverAt
@@ -2422,10 +2511,13 @@ class AutomationActionsRuntime implements AutomationActions {
     )
       await this.stopForPersonWait(sessionId);
     else if (authority && (authority.kind !== 'current' || deadlinePassed)) {
-      this.active.get(intent.intentId)?.abort();
-      await this.options.orchestration
-        .interruptTurn(sessionId)
-        .catch(() => undefined);
+      // Its own turn, and no other of the chat's.
+      if (!this.ownTurnIsOver(intent)) {
+        this.active.get(intent.intentId)?.abort();
+        await this.options.orchestration
+          .interruptTurn(sessionId)
+          .catch(() => undefined);
+      }
       if (authority.kind === 'revoked')
         await this.recordRevocation(
           ledger.readIntent(intent.intentId) ?? intent,
