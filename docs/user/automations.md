@@ -265,7 +265,7 @@ An approved chat-targeted proposal runs in its named chat. A Project proposal ru
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, where the work goes, which agent it wakes, and with what limits.
 A rule can start a Task or post to the chat that proposed it. For a signed
-webhook source, ask the Station operator to [connect GitHub](../guides/inbound-webhooks.md)
+webhook source, ask the Station operator to [connect GitHub](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md)
 after confirmation. Keep signing secrets out of chat.
 On a rule card, check **Watches** for the repository and the event that
 triggers the rule. It can be a completed workflow run, a new issue or a new
