@@ -1,5 +1,124 @@
 [
   {
+    "timestampUtc": "2026-12-26T00:44:52Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261225.3",
+    "sha": "45c7914a65b9efc11cc3be6c6c4af2d07b99df10",
+    "artifactBuiltAt": "2026-12-25T23:47:53.455Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51862472238",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 51862472238)"
+    ],
+    "changelog": {
+      "previousSha": "6b1e2de72b4390d07dd4e423e3960857cfda899a",
+      "groups": {
+        "feat": [
+          "[#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers",
+          "[#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first",
+          "[#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields"
+        ],
+        "fix": [
+          "[#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options",
+          "[#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start",
+          "[#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing",
+          "[#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one",
+          "[#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there",
+          "[#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page",
+          "[#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error",
+          "[#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update"
+        ],
+        "ci": [
+          "[#7047](https://github.com/kontourai/station/pull/7047) ci: run the small helper jobs on ubuntu-24.04"
+        ],
+        "docs": [
+          "[#7050](https://github.com/kontourai/station/pull/7050) docs(strategy): say what Station is for and who directs which agent"
+        ],
+        "other": [
+          "[#7052](https://github.com/kontourai/station/pull/7052) test: make main's full test run green again, and say when tests did not run"
+        ]
+      },
+      "note": null,
+      "commitCount": 14
+    }
+  },
+  {
+    "timestampUtc": "2026-12-26T00:44:52Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261225.3",
+    "sha": "45c7914a65b9efc11cc3be6c6c4af2d07b99df10",
+    "artifactBuiltAt": "2026-12-25T23:41:33.812Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51862472238",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 51862472238)"
+    ],
+    "changelog": {
+      "previousSha": "6b1e2de72b4390d07dd4e423e3960857cfda899a",
+      "groups": {
+        "feat": [
+          "[#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers",
+          "[#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first",
+          "[#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields"
+        ],
+        "fix": [
+          "[#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options",
+          "[#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start",
+          "[#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing",
+          "[#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one",
+          "[#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there",
+          "[#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page",
+          "[#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error",
+          "[#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update"
+        ],
+        "ci": [
+          "[#7047](https://github.com/kontourai/station/pull/7047) ci: run the small helper jobs on ubuntu-24.04"
+        ],
+        "docs": [
+          "[#7050](https://github.com/kontourai/station/pull/7050) docs(strategy): say what Station is for and who directs which agent"
+        ],
+        "other": [
+          "[#7052](https://github.com/kontourai/station/pull/7052) test: make main's full test run green again, and say when tests did not run"
+        ]
+      },
+      "note": null,
+      "commitCount": 14
+    }
+  },
+  {
+    "timestampUtc": "2026-12-25T23:46:40Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261225.51862472238",
+    "sha": "45c7914a65b9efc11cc3be6c6c4af2d07b99df10",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51862472238",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261225.51862472238 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "e07e2f7aa93033080666ee033dac4d92188d316a",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 0
+    }
+  },
+  {
     "timestampUtc": "2026-12-25T18:16:33Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261225.51825335235",
