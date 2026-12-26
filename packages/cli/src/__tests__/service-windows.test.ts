@@ -853,13 +853,15 @@ describe('Windows Task Scheduler service backend', () => {
       fs.mkdirSync(win32.dirname(registration.unitPath), { recursive: true });
       fs.writeFileSync(registration.unitPath, priorWrapper);
       let installed = true;
+      const prior = taskXml(registration.unitPath);
+      let registered = prior;
       const settings = schtasksDefaultSettings();
       let running = true;
       const run = vi.fn((command: string, args: string[]) => {
         if (isWindowsUtility(command, 'whoami')) return whoamiIdentity();
         if (args[0] === '/Query' && args.includes('/XML')) {
           return installed
-            ? { status: 0, stdout: taskXml(registration.unitPath) }
+            ? { status: 0, stdout: registered }
             : { status: 1, stderr: 'not found' };
         }
         if (isWindowsUtility(command, 'powershell')) {
@@ -880,12 +882,12 @@ describe('Windows Task Scheduler service backend', () => {
           running = false;
           return { status: 0 };
         }
-        if (args[0] === '/Create' && args.includes('/TR')) {
+        if (args[0] === '/Create') {
+          // In the encoding its first line names.
+          registered = (fs.readFileSync(args[4] as string) as Buffer)
+            .toString('utf16le')
+            .slice(1);
           Object.assign(settings, schtasksDefaultSettings());
-          installed = true;
-          return { status: 0 };
-        }
-        if (args[0] === '/Create' && args.includes('/XML')) {
           installed = true;
           return { status: 0 };
         }
@@ -911,10 +913,9 @@ describe('Windows Task Scheduler service backend', () => {
       expect(running).toBe(true);
       expect(fs.readFileSync(registration.unitPath, 'utf8')).toBe(priorWrapper);
       expect(
-        run.mock.calls.some(
-          ([, args]) => args[0] === '/Create' && args.includes('/XML'),
-        ),
-      ).toBe(true);
+        run.mock.calls.filter(([, args]) => args[0] === '/Create'),
+      ).toHaveLength(2);
+      expect(registered).toBe(prior);
     },
   );
 
@@ -1002,7 +1003,6 @@ describe('Windows Task Scheduler service backend', () => {
         running = false;
         return { status: 0 };
       }
-      if (args[0] === '/Create' && args.includes('/XML')) return { status: 0 };
       if (args[0] === '/Run') {
         running = true;
         return { status: 0 };
@@ -1027,10 +1027,9 @@ describe('Windows Task Scheduler service backend', () => {
     expect(running).toBe(true);
     expect(hardenCalls).toBe(2);
     expect(
-      run.mock.calls.some(
-        ([, args]) => args[0] === '/Create' && args.includes('/XML'),
-      ),
-    ).toBe(true);
+      // The task itself was never replaced, so it is only started again.
+      run.mock.calls.some(([, args]) => args[0] === '/Create'),
+    ).toBe(false);
   });
 
   test('recognizes its own task in the home of somebody with an accent in their name', () => {
@@ -1063,7 +1062,7 @@ describe('Windows Task Scheduler service backend', () => {
     ).toMatchObject({ active: true, present: true });
   });
 
-  test('restores a running prior task and wrapper when replacement registration fails', () => {
+  test('starts the prior task again when Windows refuses to replace it, and to put it back', () => {
     const fs = windowsFs();
     const baseDir = `\\tmp\\station-win-replace-${process.pid}`;
     const registration = windowsRegistration('agent', lifecycle(baseDir));
@@ -1071,9 +1070,6 @@ describe('Windows Task Scheduler service backend', () => {
     fs.mkdirSync(win32.dirname(registration.unitPath), { recursive: true });
     fs.writeFileSync(registration.unitPath, priorWrapper);
     let running = true;
-    const restores = (args: string[]) =>
-      args[0] === '/Create' &&
-      args.some((arg) => arg.endsWith('.rollback.xml'));
     const run = vi.fn((command: string, args: string[]) => {
       if (isWindowsUtility(command, 'whoami')) return whoamiIdentity();
       if (args[0] === '/Query' && args.includes('/XML')) {
@@ -1088,18 +1084,9 @@ describe('Windows Task Scheduler service backend', () => {
           stdout: `${running ? '4' : '3'}\n`,
         };
       }
-      if (args[0] === '/Create' && !restores(args)) {
-        running = false;
+      // As for a task that an administrator registered.
+      if (args[0] === '/Create')
         return { status: 1, stderr: 'replacement rejected' };
-      }
-      if (restores(args)) {
-        const definition = fs.readFileSync(args[4] as string) as Buffer;
-        // In the encoding its first line names.
-        expect(definition.toString('utf16le')).toBe(
-          `\ufeff${taskXml(registration.unitPath)}`,
-        );
-        return { status: 0 };
-      }
       if (args[0] === '/End') {
         running = false;
         return { status: 0 };
@@ -1122,10 +1109,9 @@ describe('Windows Task Scheduler service backend', () => {
     ).toThrow('schtasks create failed: replacement rejected');
     expect(fs.readFileSync(registration.unitPath, 'utf8')).toBe(priorWrapper);
     expect(running).toBe(true);
-    expect(run.mock.calls.some(([, args]) => restores(args))).toBe(true);
     const endIndex = run.mock.calls.findIndex(([, args]) => args[0] === '/End');
     const replacementIndex = run.mock.calls.findIndex(
-      ([, args]) => args[0] === '/Create' && !restores(args),
+      ([, args]) => args[0] === '/Create',
     );
     expect(endIndex).toBeGreaterThanOrEqual(0);
     expect(replacementIndex).toBeGreaterThanOrEqual(0);

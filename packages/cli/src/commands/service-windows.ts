@@ -759,19 +759,29 @@ function restoreWindowsReplacement(
     dependencies.run,
     [{ kind: 'file', path: registration.unitPath }],
   );
-  writeTaskDefinition(dependencies.fs, rollbackXmlPath, prior.taskXml);
+  // A refused replacement left the task as it was. Whoever may not replace it
+  // may not put it back either, but may start it again.
+  const registered = queryTaskXml(dependencies.run, {
+    ...registration,
+    taskName: registration.taskName,
+  });
+  const unchanged =
+    registered.status === 0 && registered.stdout === prior.taskXml;
   try {
-    requireSuccess(
-      'schtasks restore',
-      dependencies.run(windowsSystemUtilityPath('schtasks'), [
-        '/Create',
-        '/TN',
-        registration.taskName,
-        '/XML',
-        rollbackXmlPath,
-        '/F',
-      ]),
-    );
+    if (!unchanged) {
+      writeTaskDefinition(dependencies.fs, rollbackXmlPath, prior.taskXml);
+      requireSuccess(
+        'schtasks restore',
+        dependencies.run(windowsSystemUtilityPath('schtasks'), [
+          '/Create',
+          '/TN',
+          registration.taskName,
+          '/XML',
+          rollbackXmlPath,
+          '/F',
+        ]),
+      );
+    }
     let restored = windowsServiceStatus(registration, dependencies);
     if (typeof restored.error === 'string') throw new Error(restored.error);
     if (prior.wasActive) {
