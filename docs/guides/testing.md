@@ -528,8 +528,9 @@ changes and full qualification, rather than every readiness invocation.
 Dependency/runtime changes retain full-test escalation. This removes repeated
 framework testing without treating stale repository documentation as valid.
 
-Title and body edits run only `PR title status publisher` in `PR: CI`.
-It publishes the mutable commit-status context `PR title policy`, first pending,
+On open PRs, title and body edits run only `PR title status publisher` in `PR: CI`.
+Edits after closure skip the publisher and leave the title status unchanged.
+The publisher sets the `PR title policy` commit status to pending,
 then success or failure after live validation. Trusted workflow code validates
 all open main-target PRs sharing that exact head; a truncated inventory fails.
 Publishers serialize by SHA and never wait for source jobs or install dependencies. Source pushes and base retargets still run the

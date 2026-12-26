@@ -1,0 +1,97 @@
+{
+  "revision": "08db6cfb85eec33f3d43e70db9ae92d6be9f0c1e",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Verified the open and closed PR distinction against ci.yml and the job graph tests. Title corrections still validate all open owners of a commit and leave source results separate.","inputs":["docs/guides/development.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the title status lifecycle against the workflow, trusted topology and HTTP publisher tests. The guard skips closed events before pending publication. Live validation still handles stale events dispatched while open. Hosted rollout remains to be observed.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":".veritas/README.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the title publisher condition against the parsed workflow graph. A closed PR edit starts no job. Open edits still run title validation and merge groups still acknowledge admission. The change leaves runner selection, permission grants, source jobs, scans and release checks intact.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Confirmed the trusted job definition matches the closed-PR guard. Checkout, token scope, concurrency, bootstrap and failure steps remain pinned. Other workflow and runner checks are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":".veritas/README.md","note":"Reviewed the simulator's event lookup and exercised the closed metadata case against ci.yml before and after the fix. Existing open edits and merge groups still run the publisher. The 183 graph tests passed with GNU tools. No browser smoke, governance or shard contract changed.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the simulator's event lookup and exercised the closed metadata case against ci.yml before and after the fix. Existing open edits and merge groups still run the publisher. The 183 graph tests passed with GNU tools. No browser smoke, governance or shard contract changed.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the simulator's event lookup and exercised the closed metadata case against ci.yml before and after the fix. Existing open edits and merge groups still run the publisher. The 183 graph tests passed with GNU tools. No browser smoke, governance or shard contract changed.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the simulator's event lookup and exercised the closed metadata case against ci.yml before and after the fix. Existing open edits and merge groups still run the publisher. The 183 graph tests passed with GNU tools. No browser smoke, governance or shard contract changed.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the simulator's event lookup and exercised the closed metadata case against ci.yml before and after the fix. Existing open edits and merge groups still run the publisher. The 183 graph tests passed with GNU tools. No browser smoke, governance or shard contract changed.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the commit message section against the title publisher. Edits after closure now skip publication. The contributor guidance on workload budgets, packages and local verification remains unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked the commit message section against the title publisher. Edits after closure now skip publication. The contributor guidance on workload budgets, packages and local verification remains unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the commit message section against the title publisher. Edits after closure now skip publication. The contributor guidance on workload budgets, packages and local verification remains unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the commit message section against the title publisher. Edits after closure now skip publication. The contributor guidance on workload budgets, packages and local verification remains unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the commit message section against the title publisher. Edits after closure now skip publication. The contributor guidance on workload budgets, packages and local verification remains unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the commit message section against the title publisher. Edits after closure now skip publication. The contributor guidance on workload budgets, packages and local verification remains unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the title policy section against the workflow guard and live validation code. This change leaves the testing lanes, fixtures, smoke matrix, UI budgets and qualification guidance cited elsewhere intact.","inputs":["docs/guides/testing.md"]}
+  ]
+}
