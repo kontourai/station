@@ -56,11 +56,11 @@ export function SentReports({ receiver }: { receiver: UsageReceiver }) {
     ?.filter((entry) => entry.publisher === receiver)
     .toReversed();
   const last = entries?.find(isSent);
-  const seeReports = !last
-    ? 'See why'
+  const showReports = !last
+    ? 'Show why'
     : entries && entries.length > 1
-      ? 'See the reports'
-      : 'See the report';
+      ? 'Show the reports'
+      : 'Show the report';
   return (
     <PageRow
       title="Sent last"
@@ -80,7 +80,7 @@ export function SentReports({ receiver }: { receiver: UsageReceiver }) {
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
-            {open ? 'Close' : seeReports}
+            {open ? 'Close' : showReports}
           </Button>
         ) : undefined
       }
