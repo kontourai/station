@@ -162,7 +162,8 @@ The registry orders matching shortcuts by priority, then registry order.
 It checks the registered `when` expression and current input/modal state before
 running a handler. An active modal suppresses global registry shortcuts,
 with the exception of **Quit Station** on Windows and Linux desktop. Escape
-and chat shortcuts have additional input-ownership rules. A visible
+and chat shortcuts have additional input-ownership rules: Escape goes up a level
+from the page itself, never from inside a panel beside or below it. A visible
 row or saved binding does not bypass those conditions or a browser-reserved key.
 A handler that returns `false` declines the key: it is not prevented, the next
 matching shortcut is tried, and otherwise the browser keeps it. The Coding

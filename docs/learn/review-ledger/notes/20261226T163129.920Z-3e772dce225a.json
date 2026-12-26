@@ -1,0 +1,11 @@
+{
+  "revision": "0d001a7c42c0905d3fce4f947d9845aa4e39da60",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Read Dispatch and limits and Plugin shortcuts against shouldIgnoreShortcut. Added that Escape goes up a level only from the page, never from inside a panel; the guard now matches every dock shell, not only the one that holds Chat. The unit and browser checks cover it. Other claims are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/__tests__/KeyboardShortcutsContext.test.ts","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The page only links to the keyboard shortcuts entry. The change is one selector in the same module; the link and its target stand.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"The page points to the shortcuts guide and lists no Escape rule. The change is one selector for Escape inside panels and touches no shortcut, redirect or destination named here.","inputs":["docs/design/developer-surface.md","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]}
+  ]
+}
