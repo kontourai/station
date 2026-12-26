@@ -92,5 +92,7 @@
 }
 /* The list starts under the question, not under its icon. */
 .usage-numbers-card__contents {
+  display: grid;
+  gap: var(--k-space-2);
   margin-inline-start: calc(1rem + var(--k-space-3));
 }
