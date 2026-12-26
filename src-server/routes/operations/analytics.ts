@@ -16,7 +16,6 @@ import type { UsageStats } from '@kontourai/station-contracts/usage-stats';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
 import { type Context, Hono } from 'hono';
 import type { landingOverhead } from '../../analytics/landing-tax.js';
-import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import { LocalUsageReceiptSource } from '../../analytics/local-usage-receipt-source.js';
 import type { UsageAggregator } from '../../analytics/usage-aggregator.js';
 import {
@@ -26,6 +25,7 @@ import {
   UsageRollupService as UsageRollupServiceImpl,
   type UsageTaskOutcomeSource,
 } from '../../analytics/usage-rollup-service.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import type { AuthorityObservationRequestContext } from '../../services/identity/authority-observation.js';
 import type { PeerCredential } from '../../services/peers/peer-credential-store.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
