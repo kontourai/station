@@ -1,0 +1,162 @@
+// Picks the service launcher that runs (launcher protocol 1).
+//
+// The service's unit names one file for good, `<install root>/runtime/
+// station-launcher.mjs`. The first update that brings a launcher of its own
+// puts this file there. Beside it stand the launchers, each named by its
+// contents, and `station-launcher.json`, which says which one to run:
+//
+//   { "schema": 1, "current": <name>, "previous": <name>, "proven": <bool>,
+//     "tries": <n> }
+//
+// `current` belongs to the version that was updated to last. Until a Station
+// has served under it once (`proven`), it gets MAX_TRIES starts; after that,
+// or when it cannot be loaded, `previous` runs, under which the update to
+// that version went through. So a launcher that does not work never keeps
+// the service from starting.
+//
+// This is what never changes now, so it does as little as it can: Node.js
+// built-ins only, and the chosen launcher runs in this same process, whose
+// number the service manager watches.
+import { spawn } from 'node:child_process';
+import {
+  closeSync,
+  fsyncSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const MAX_TRIES = 2;
+const runtime = dirname(fileURLToPath(import.meta.url));
+const file = join(runtime, 'station-launcher.json');
+const NAME = /^station-launcher-[0-9a-f]{16}\.mjs$/;
+const log = (message) => console.error(`[station-launcher] ${message}`);
+
+function readChoice() {
+  const choice = JSON.parse(readFileSync(file, 'utf8'));
+  if (choice?.schema !== 1 || !NAME.test(choice.current))
+    throw new Error(`${file} names no launcher`);
+  return NAME.test(choice.previous) ? choice : { ...choice, previous: null };
+}
+
+/** Counted before the start, so that a launcher that ends at once counts. */
+function countTry(choice) {
+  const temp = `${file}.${process.pid}.tmp`;
+  const handle = openSync(temp, 'w', 0o600);
+  try {
+    writeSync(
+      handle,
+      JSON.stringify({ ...choice, tries: (choice.tries ?? 0) + 1 }),
+    );
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
+  }
+  renameSync(temp, file);
+}
+
+async function run(name) {
+  const path = join(runtime, name);
+  // The launcher starts itself only when it is the program that was called.
+  process.argv[1] = path;
+  // `service run` marks it as proven by this name once Station serves.
+  process.env.STATION_SERVICE_LAUNCHER_FILE = name;
+  await import(pathToFileURL(path).href);
+}
+
+/**
+ * On Windows nothing starts a service's program again when it ends, so an
+ * unproven launcher runs as a child here: when it fails, this process goes on
+ * with the one before. It watches this process as it would the task's
+ * wrapper, so it stops when this one does.
+ */
+function runBeside(name) {
+  const child = spawn(
+    process.execPath,
+    [join(runtime, name), ...process.argv.slice(2)],
+    {
+      stdio: 'inherit',
+      windowsHide: true,
+      env: { ...process.env, STATION_SERVICE_LAUNCHER_FILE: name },
+    },
+  );
+  const wrapper = process.ppid;
+  const watch = setInterval(() => {
+    try {
+      process.kill(wrapper, 0);
+    } catch (error) {
+      if (error.code === 'ESRCH') process.exit(0);
+    }
+  }, 1_000);
+  return new Promise((resolve) => {
+    const ended = (code) => {
+      clearInterval(watch);
+      resolve(code);
+    };
+    child.once('error', () => ended(1));
+    child.once('exit', (code) => ended(code ?? 1));
+  });
+}
+
+async function main() {
+  const choice = readChoice();
+  // A launcher from before this file existed calls its own path, which is
+  // this one now, while it waits for a home copy. It is `previous`.
+  if (process.argv[2]?.startsWith('--') && choice.previous)
+    return run(choice.previous);
+  if (choice.proven || !choice.previous) return run(choice.current);
+  if ((choice.tries ?? 0) >= MAX_TRIES) {
+    log(
+      `${choice.current} did not come to serve in ${MAX_TRIES} starts; running the launcher before it`,
+    );
+    return run(choice.previous);
+  }
+  try {
+    countTry(choice);
+  } catch (error) {
+    // It could not be told to have failed, so it is not tried.
+    log(`could not note the try of ${choice.current}: ${error.message}`);
+    return run(choice.previous);
+  }
+  if (process.platform === 'win32') {
+    const code = await runBeside(choice.current);
+    if (code === 0 || readChoice().proven) process.exit(code);
+    log(`${choice.current} ended with ${code}; running the launcher before it`);
+    return run(choice.previous);
+  }
+  try {
+    await run(choice.current);
+  } catch (error) {
+    log(
+      `${choice.current} could not be loaded (${error.message}); running the launcher before it`,
+    );
+    await run(choice.previous);
+  }
+}
+
+function isEntryPoint() {
+  try {
+    return (
+      process.argv[1] !== undefined &&
+      realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The installers load this path to record a version; nothing starts then. */
+async function loaded() {
+  const choice = readChoice();
+  const name = choice.proven || !choice.previous ? 'current' : 'previous';
+  return import(pathToFileURL(join(runtime, choice[name])).href);
+}
+
+const library = isEntryPoint() ? null : await loaded();
+export const recordServiceActiveVersion = library?.recordServiceActiveVersion;
+
+if (!library) await main();
