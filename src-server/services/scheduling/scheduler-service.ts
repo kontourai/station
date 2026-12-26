@@ -82,8 +82,15 @@ export class SchedulerService {
    */
   constructor({ logger, builtin }: SchedulerServiceOptions) {
     this.builtin = new BuiltinScheduler({ logger, ...builtin });
-    this.builtin.start();
     this.providers.set(this.builtin.id, this.builtin);
+  }
+
+  /**
+   * Begins running due automations. The runtime calls it once this Station
+   * answers: a run that is overdue starts at once and needs its address.
+   */
+  start(): void {
+    this.builtin.start();
   }
 
   async stop(): Promise<void> {

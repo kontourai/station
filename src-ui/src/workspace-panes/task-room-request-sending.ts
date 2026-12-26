@@ -6,6 +6,24 @@ type Refusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
 /** Why a sending ended that nobody stopped. */
 export const TOO_LATE = 'too late';
 
+/** The next page may answer slowly; until then this one is still there. */
+const CLOSES_WITHIN_MS = 60_000;
+let closingUntil = 0;
+// The browser ends the requests of a page that closes before it says
+// `pagehide`, so the announcement counts. The person can still stay: after a
+// while failures mean something again.
+window.addEventListener('beforeunload', () => {
+  closingUntil = Date.now() + CLOSES_WITHIN_MS;
+});
+window.addEventListener('pageshow', () => {
+  closingUntil = 0;
+});
+/**
+ * Whether what fails now may only have been cut off by the page closing. It
+ * then says nothing about Station, and must not change what the next page finds.
+ */
+export const pageIsClosing = () => Date.now() < closingUntil;
+
 /** Discarded or taken back, so there is nothing to report about it. */
 export const stoppedByPerson = (stop: AbortSignal) =>
   stop.aborted && stop.reason !== TOO_LATE;
@@ -15,6 +33,8 @@ export interface RequestSending {
   readonly since: number;
   /** Fires when the person stops it, or ten minutes after the press. */
   readonly stop: AbortController;
+  /** Whether the box it was sent from is still open. */
+  shown(): boolean;
   /** Keeps it on its way until this one try has ended, however long it takes. */
   try<T>(sending: Promise<T>): Promise<T>;
   /** Nothing more is tried after this. */
@@ -33,12 +53,19 @@ const sendings = new Map<string, RequestSending>();
 
 export const isBeingSent = (operationId: string) => sendings.has(operationId);
 
+/** An open box is sending it, and settles its saved copy itself. */
+export const isBeingSentInOpenBox = (operationId: string) =>
+  sendings.get(operationId)?.shown() === true;
+
 /** Ends a sending. What Station already has, it keeps. */
 export function stopSending(operationId: string): void {
   sendings.get(operationId)?.stop.abort();
 }
 
-export function startSending(operationId: string): RequestSending {
+export function startSending(
+  operationId: string,
+  shown: () => boolean,
+): RequestSending {
   const stop = new AbortController();
   const limit = window.setTimeout(() => stop.abort(TOO_LATE), GIVE_UP_AFTER_MS);
   let open = 1;
@@ -52,6 +79,7 @@ export function startSending(operationId: string): RequestSending {
   const sending: RequestSending = {
     since: Date.now(),
     stop,
+    shown,
     try(attempt) {
       open += 1;
       return attempt.finally(close);

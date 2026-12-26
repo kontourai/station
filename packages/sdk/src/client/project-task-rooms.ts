@@ -169,12 +169,15 @@ export type ProjectTaskRoomEditPlan =
       readonly optimistic: unknown;
       readonly selection: { anchor: number; focus: number };
       readonly operationCount: number;
+      /** Others changed the same words; both versions are in the text. */
+      readonly bothChanged?: true;
     }
   | {
       readonly kind: 'not-found' | 'unavailable' | 'rejected' | 'refused';
       readonly reason?: string;
     }
-  | { readonly kind: 'unchanged' };
+  /** Nothing to store; `text` is what the document says. */
+  | { readonly kind: 'unchanged'; readonly text?: string };
 export type ProjectTaskRoomBatchResult =
   | {
       readonly kind: 'committed' | 'duplicate';
@@ -259,7 +262,11 @@ function parseEditPlan(value: unknown): ProjectTaskRoomEditPlan {
       kind: value.kind,
       ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
     };
-  if (value.kind === 'unchanged') return { kind: 'unchanged' };
+  if (value.kind === 'unchanged')
+    return {
+      kind: 'unchanged',
+      ...(typeof value.text === 'string' ? { text: value.text } : {}),
+    };
   if (value.kind !== 'planned')
     throw new ProjectTaskRoomProtocolError(
       'Room edit plan has an unknown outcome',
@@ -282,6 +289,7 @@ function parseEditPlan(value: unknown): ProjectTaskRoomEditPlan {
     optimistic: value.optimistic,
     selection: { anchor: value.selection.anchor, focus: value.selection.focus },
     operationCount: value.operationCount,
+    ...(value.bothChanged === true ? { bothChanged: true as const } : {}),
   };
 }
 function parseBatch(value: unknown): ProjectTaskRoomBatchResult {
@@ -471,6 +479,8 @@ export async function planProjectTaskRoomEdit(
   input: {
     intentId: string;
     desiredText: string;
+    /** The text it was made from, so that others' later changes stay. */
+    baseText?: string;
     selection: { anchor: number; focus: number };
   },
   opts?: ClientRequestOptions,

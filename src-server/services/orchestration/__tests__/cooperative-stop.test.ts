@@ -34,6 +34,7 @@ function makeDeps(overrides: Partial<CooperativeStopDeps> = {}) {
         createdAt: '2026-08-01T00:00:01.000Z',
         method: 'turn.started',
         turnId: 'turn-a',
+        invocationId: 'invocation-a',
         prompt: 'unit',
       },
     ],
@@ -207,5 +208,80 @@ describe('CooperativeStop (unit pins)', () => {
     }
     await vi.advanceTimersByTimeAsync(0);
     expect(interruptTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a pressed stop down before it asks the engine, until the turn ends', async () => {
+    const order: string[] = [];
+    const deps = makeDeps({
+      requestedStops: {
+        recordRequestedStop: ({ turnId }) => order.push(`noted ${turnId}`),
+        forgetRequestedStop: (_threadId, turnId) =>
+          order.push(`dropped ${turnId}`),
+        listRequestedStops: () => [],
+      },
+    });
+    const stop = new CooperativeStop(deps);
+    const adapter = makeAdapter((async () => {
+      order.push('asked');
+      return { outcome: 'cancelled', turnId: 'turn-a' };
+    }) as never);
+    await stop.interruptUserTurnCooperatively(adapter, 'unit-thread', 'turn-a');
+    // The engine said yes, but its turn is still open.
+    expect(order).toEqual(['noted turn-a', 'asked']);
+    stop.settleCompletedTurn('unit-thread', 'turn-b', 'turn.aborted');
+    expect(order).toHaveLength(2);
+    stop.settleCompletedTurn('unit-thread', 'turn-a', 'turn.aborted');
+    expect(order).toEqual(['noted turn-a', 'asked', 'dropped turn-a']);
+  });
+
+  it('after a start, stops only the noted turn that is still open', () => {
+    const forgetRequestedStop = vi.fn();
+    const noted = (turnId: string) => ({
+      threadId: 'unit-thread',
+      turnId,
+      byPerson: true,
+    });
+    const deps = makeDeps({
+      requestedStops: {
+        recordRequestedStop: vi.fn(),
+        forgetRequestedStop,
+        listRequestedStops: () => [noted('turn-ended'), noted('turn-a')],
+      },
+    });
+    new CooperativeStop(deps).settleStopsFromBefore();
+    expect(vi.mocked(deps.publishEvent).mock.calls).toMatchObject([
+      [{ method: 'session.stop-settled', turnId: 'turn-a', byPerson: true }],
+      [
+        {
+          method: 'turn.aborted',
+          turnId: 'turn-a',
+          invocationId: 'invocation-a',
+        },
+      ],
+    ]);
+    expect(forgetRequestedStop).toHaveBeenCalledTimes(2);
+  });
+
+  it('settles an unanswered stop at once when Station closes', async () => {
+    const deps = makeDeps();
+    const stop = new CooperativeStop(deps);
+    expect(stop.settleOpenStops()).toBeUndefined();
+    const adapter = makeAdapter((() => new Promise(() => {})) as never);
+    const stopped = stop.interruptUserTurnCooperatively(
+      adapter,
+      'unit-thread',
+      'turn-a',
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    expect(deps.publishEvent).not.toHaveBeenCalled();
+
+    await stop.settleOpenStops();
+    await expect(stopped).resolves.toMatchObject({ outcome: 'forced' });
+    expect(
+      vi.mocked(deps.publishEvent).mock.calls.map(([event]) => event.method),
+    ).toEqual(['session.stop-settled', 'turn.aborted']);
+    // The budget's own timer adds nothing later.
+    await vi.advanceTimersByTimeAsync(COOPERATIVE_STOP_BUDGET_MS);
+    expect(deps.publishEvent).toHaveBeenCalledTimes(2);
   });
 });

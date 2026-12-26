@@ -26,7 +26,7 @@ import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/or
 import { STATION_TASK_BASIS_COLLECTION_VERSION } from '@kontourai/station-contracts/task-basis';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -59,7 +59,12 @@ vi.mock('../../../security/station-connection-calls.js', async (original) => {
       stationGate.open || actual.stationMayCall(call),
   };
 });
+// Nobody answers there, also where a real Station runs on this computer.
+beforeEach(() => {
+  vi.stubEnv('STATION_API_BASE', 'http://127.0.0.1:1');
+});
 afterEach(() => {
+  vi.unstubAllEnvs();
   stationGate.open = false;
 });
 
@@ -614,6 +619,8 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
     await result.kitLifecycleReady;
+    // As Station does once it answers.
+    result.beginWaitingWork();
     await featurePreviews.setEnabled('github-automation-new-items', previewOn);
     expect(
       featurePreviews.list().find((p) => p.id === 'github-automation-new-items')

@@ -1858,6 +1858,14 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
+`POST /room/edit-plan` takes `intentId`, `desiredText`, `selection` and an
+optional `baseText`, the text the edit was made from. With it, only the
+difference is applied to the newest text; without it, `desiredText` replaces that
+text. A plan carries `bothChanged: true` when somebody else changed the same
+words, and both versions are in the text. `unchanged` answers with the stored
+`text`. [How edits meet](../design/shared-working-state.md#stored-documents-and-receipt-compatibility)
+explains the rule.
+
 Account-bound Devices cannot settle `/room/batches` or reach attachments,
 memory, personal review or personal agent requests. Discovery omits document writing.
 [Shared Task agent requests](#shared-task-agent-requests) use a separate
@@ -2717,7 +2725,7 @@ new `operationId`.
 
 | `data.reason` | Meaning |
 | --- | --- |
-| `folder-busy` | Another agent works in the Project's folder. `data.task` has the `id` and `title` of its Task when the requester may see it. |
+| `folder-busy` | Another agent has the Project's folder. `data.holder` names it when the requester may see that: `place` (its Task or chat), the agent's `name`, and `waitsFor` (`approval` or `answer`) with `yours: true` when it waits for this requester. With `data.canStartAnyway`, the same request with `taskRoomRequest.startInBusyFolder: true` starts beside it, in the same folder. |
 | `own-copy` | The Project gives each agent its own copy of the folder, which a Task room start cannot use yet. |
 | `not-started` | The agent could not be started. |
 

@@ -74,8 +74,14 @@ export function createSigtermHandler(deps: {
    * shorter one kills mid-drain, which is no worse than not draining.
    */
   killGraceMs: number;
+  /**
+   * `station stop` signals the whole process group: the engines end now, also
+   * while this process still drains its connections.
+   */
+  enginesAreEnding: () => void;
 }): () => void {
   return () => {
+    deps.enginesAreEnding();
     if (deps.link && !deps.link.draining) {
       deps.link.beginDrain(deps.killGraceMs);
       return;

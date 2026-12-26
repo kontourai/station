@@ -509,6 +509,8 @@ export interface DelegateTaskInput {
   title?: string;
   target: ExecutionTarget;
   sessionId?: string;
+  /** A person asked in a Task and chose to start beside whoever has the folder. */
+  shareBusyFolder?: true;
   /** Task-owned authority checked inside provider start/turn effects; never public JSON. */
   taskRoomInvocationAdmission?: TaskRoomInvocationAdmission;
   /** Runtime-resolved Task assets; never accepted as public inline bytes. */
@@ -1242,6 +1244,11 @@ const DELEGATED_SUPERVISION_LIMIT_MAX_MS = 24 * 60 * 60_000;
 const PARALLEL_WRITER_ISOLATED_REASON =
   'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
 
+const SHARED_FOLDER_DECISION: ParallelWriterDecision = {
+  policy: 'share-with-warning',
+  reason: 'Shared folder warning: another agent is writing in this folder',
+};
+
 /** A new Session that may edit its folder; plan-mode starts only read. */
 function startsAsWorkspaceWriter(
   provider: EngineId,
@@ -1296,7 +1303,7 @@ async function decideParallelWriterPlacement(
       reason:
         policy === 'isolate'
           ? PARALLEL_WRITER_ISOLATED_REASON
-          : 'Shared folder warning: another agent is writing in this folder',
+          : SHARED_FOLDER_DECISION.reason,
     },
     activeWriters,
   };
@@ -4217,6 +4224,18 @@ async function loadDelegatedTask(
 }
 
 /** Whether this Conversation can accept a follow-up without competing work. */
+/**
+ * Whether Stop has something to stop. An agent that waits for an approval or
+ * an answer is still in its turn, and may hold the Project's folder: Stop
+ * settles its request as cancelled and ends the turn.
+ */
+function taskCanBeStopped(status: DelegatedTaskSnapshot['status']): boolean {
+  return (
+    status === 'stalled' ||
+    (isSessionLifecycleState(status) && !isSessionLifecycleStateAtRest(status))
+  );
+}
+
 function conversationCanAcceptFollowUp(
   status: DelegatedTaskSnapshot['status'],
 ): boolean {
@@ -4393,8 +4412,7 @@ export function snapshotFor(options: {
           },
         }
       : {}),
-    canInterrupt:
-      status === 'queued' || status === 'running' || status === 'stalled',
+    canInterrupt: taskCanBeStopped(status),
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -5040,8 +5058,7 @@ async function verifyDelegatedTaskListItem(options: {
           },
         }
       : {}),
-    canInterrupt:
-      status === 'queued' || status === 'running' || status === 'stalled',
+    canInterrupt: taskCanBeStopped(status),
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -5296,8 +5313,7 @@ export async function observeDelegatedTaskEvents(
     events,
     nextCursor: taskEventCursor(rawNextSequence),
     hasMore: page.hasMore,
-    canInterrupt:
-      status === 'queued' || status === 'running' || status === 'stalled',
+    canInterrupt: taskCanBeStopped(status),
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -7170,25 +7186,32 @@ export async function delegateTask(
         if (parallelWriterDecision?.policy === 'isolate') {
           // A Task-room start cannot take its own worktree, so the folder
           // it needs is busy rather than misconfigured.
-          if (input.taskRoomInvocationAdmission)
-            throw projectFolderBusy(
-              "Another agent is working in this Project's folder. Nothing was sent.",
-              activeWriters,
+          if (input.taskRoomInvocationAdmission && !input.shareBusyFolder)
+            throw Object.assign(
+              projectFolderBusy(
+                "Another agent is working in this Project's folder. Nothing was sent.",
+                activeWriters,
+              ),
+              { canShare: true },
             );
-          if (attachments)
+          if (input.taskRoomInvocationAdmission)
+            // The person knows who works there and starts beside them.
+            parallelWriterDecision = SHARED_FOLDER_DECISION;
+          else if (attachments)
             throw Object.assign(
               new Error(
                 'Project folder busy: another writer requires a separate worktree, which cannot receive staged delegation files.',
               ),
               { code: PARALLEL_WRITER_REFUSED_CODE },
             );
-          workspace = {
-            ...sharedProject,
-            workspaceIsolation: {
-              ...sharedProject.workspaceIsolation,
-              mode: 'worktree',
-            },
-          };
+          else
+            workspace = {
+              ...sharedProject,
+              workspaceIsolation: {
+                ...sharedProject.workspaceIsolation,
+                mode: 'worktree',
+              },
+            };
         }
       }
       let delegatePrompt = input.prompt;

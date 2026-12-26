@@ -91,7 +91,6 @@ function Consumer() {
   return (
     <div>
       <span>{room?.stream}</span>
-      {room?.presenceError && <p role="alert">{room.presenceError}</p>}
       <span>{room?.ownActorId}</span>
       <span>{room?.live?.participants[0]?.actor.label ?? 'no-live'}</span>
       <button
@@ -407,7 +406,7 @@ test('a queued departure cannot remove the replacement viewer after a session ch
   expect(mocks.command).not.toHaveBeenCalled();
 });
 
-test('a restarted room renews the same viewer once, and a refusal stays visible without a loop', async () => {
+test('a restarted room renews the same viewer once, and a refusal is tried again after a pause', async () => {
   render(
     <ProjectTaskRoomProvider taskId="task-1">
       <Consumer />
@@ -436,14 +435,23 @@ test('a restarted room renews the same viewer once, and a refusal stays visible 
   });
   await act(async () => mocks.stream?.onRoom?.(next));
   expect(commands()).toEqual(['join', 'announce']);
-  mocks.command.mockResolvedValueOnce({ kind: 'unavailable' });
-  const refused = snapshot('peer', 'generation-3');
-  await act(async () => mocks.stream?.onRoom?.(refused));
-  await act(async () => mocks.stream?.onRoom?.(refused));
-  expect(commands()).toEqual(['join', 'announce', 'join']);
-  expect(screen.getByRole('alert').textContent).toContain(
-    'Presence could not join',
-  );
+  vi.useFakeTimers();
+  try {
+    mocks.command.mockClear();
+    mocks.command.mockResolvedValueOnce({ kind: 'unavailable' });
+    const refused = snapshot('peer', 'generation-3');
+    await act(async () => mocks.stream?.onRoom?.(refused));
+    await act(async () => mocks.stream?.onRoom?.(refused));
+    await act(() => vi.advanceTimersByTimeAsync(1_900));
+    expect(commands()).toEqual(['join']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(commands()).toEqual(['join', 'join', 'announce']);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(commands().filter((command) => command === 'join')).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('terminal access loss cancels even a queued generation recovery', async () => {
@@ -462,23 +470,28 @@ test('terminal access loss cancels even a queued generation recovery', async () 
   expect(mocks.command).not.toHaveBeenCalled();
 });
 
-test('a refused implicit join remains visible and cannot announce membership it did not obtain', async () => {
-  mocks.command.mockResolvedValueOnce({
-    kind: 'available',
-    snapshot: { ...snapshot('Alice'), result: { outcome: 'forbidden' } },
-  });
-  render(
-    <ProjectTaskRoomProvider taskId="task-1">
-      <Consumer />
-    </ProjectTaskRoomProvider>,
-  );
-  await act(async () => {});
-  expect(screen.getByRole('alert').textContent).toContain(
-    'Presence could not join',
-  );
-  expect(mocks.command.mock.calls.map(([command]) => command.command)).toEqual([
-    'join',
-  ]);
+test('a refused join announces nothing, and none is tried once the Task is left', async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.command.mockResolvedValue({
+      kind: 'available',
+      snapshot: { ...snapshot('Alice'), result: { outcome: 'forbidden' } },
+    });
+    const view = render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    const commands = () =>
+      mocks.command.mock.calls.map(([command]) => command.command);
+    expect(commands()).toEqual(['join', 'join', 'join']);
+    view.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(commands()).toEqual(['join', 'join', 'join', 'depart']);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('restoring the Task from bfcache rejoins and republishes presence', async () => {

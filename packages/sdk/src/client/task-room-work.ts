@@ -23,6 +23,7 @@ import {
   TASK_ROOM_SHARED_WORK_VERSION,
   TASK_ROOM_WORK_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomFolderHolder,
   type TaskRoomWorkInput,
   type TaskRoomWorkList,
   type TaskRoomWorkOutcome,
@@ -131,13 +132,34 @@ function workRecord(
   );
 }
 
-/** A refusal that says the agent was never reached. Anything else is unsure. */
-function refusedBeforeStart(
+function folderHolder(value: unknown): value is TaskRoomFolderHolder {
+  if (!object(value) || !object(value.place)) return false;
+  const { kind, id, sessionId, title } = value.place;
+  return (
+    (value.name === undefined || typeof value.name === 'string') &&
+    (value.waitsFor === undefined ||
+      value.waitsFor === 'approval' ||
+      value.waitsFor === 'answer') &&
+    (value.yours === undefined || value.yours === true) &&
+    ((kind === 'task' && typeof id === 'string' && typeof title === 'string') ||
+      (kind === 'chat' &&
+        typeof sessionId === 'string' &&
+        (title === undefined || typeof title === 'string')))
+  );
+}
+
+/**
+ * A refusal the caller can act on: the agent was never reached, or Station
+ * already has this operation with other content (`conflict`). Anything else is
+ * unsure.
+ */
+function knownRefusal(
   value: unknown,
 ): Extract<TaskRoomWorkOutcome, { kind: 'refused' }> | undefined {
   if (!object(value) || value.kind !== 'refused') return undefined;
-  const { reason, task } = value;
+  const { reason, holder } = value;
   if (
+    reason === 'conflict' ||
     reason === 'capacity' ||
     reason === 'input' ||
     reason === 'own-copy' ||
@@ -148,13 +170,8 @@ function refusedBeforeStart(
   return {
     kind: 'refused',
     reason,
-    ...(object(task) &&
-    typeof task.id === 'string' &&
-    task.id.length > 0 &&
-    typeof task.title === 'string' &&
-    task.title.length > 0
-      ? { task: { id: task.id, title: task.title } }
-      : {}),
+    ...(folderHolder(holder) ? { holder } : {}),
+    ...(value.canStartAnyway === true ? { canStartAnyway: true as const } : {}),
   };
 }
 
@@ -271,6 +288,7 @@ export async function submitTaskRoomAgentRequest(
           ? { attachments: input.attachments }
           : {}),
         ...(input.context ? { context: input.context } : {}),
+        ...(input.startInBusyFolder ? { startInBusyFolder: true } : {}),
       },
     },
   );
@@ -296,11 +314,11 @@ export async function submitTaskRoomAgentRequest(
     throw new TaskRoomWorkNotSentError(
       'The Task brief changed or is unavailable. Refresh the brief before sending. Nothing was sent.',
     );
-  const notStarted =
+  const refusal =
     response.status === 409 && object(acknowledgement)
-      ? refusedBeforeStart(acknowledgement.data)
+      ? knownRefusal(acknowledgement.data)
       : undefined;
-  if (notStarted) return notStarted;
+  if (refusal) return refusal;
   if (
     !response.ok ||
     !object(acknowledgement) ||

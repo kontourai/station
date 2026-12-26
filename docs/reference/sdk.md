@@ -1579,8 +1579,11 @@ Retain the exact operation and intent for an explicit retry or inspection;
 never generate a replacement operation automatically. A retry preflight failure
 proves only that retry was not sent; it does not resolve a prior unknown create.
 A `409` that proves the agent was never reached returns `kind: 'refused'` with
-`folder-busy` (and the busy `task`, when readable), `own-copy`, `not-started`,
+`folder-busy` (with its `holder`, when readable, and `canStartAnyway` when
+`startInBusyFolder` would start it), `own-copy`, `not-started`,
 `capacity` or `input`. That request can be sent again under a new operation.
+`conflict` says the opposite: Station already has this operation with another
+brief, files or text, so read the request list before sending anything new.
 Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or
 customer acceptance.
@@ -6224,7 +6227,9 @@ content, while retaining the observed HTTP status (usually 200).
 - `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
   for an In progress Task without a lead Session. When
   `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
-  Task's graph alongside the request journal and Task lists. This refreshes
+  Task's graph alongside the request journal and Task lists, and settles
+  without waiting for them. A refusal before anything ran leaves the graph and
+  the lists alone. This refreshes
   the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)

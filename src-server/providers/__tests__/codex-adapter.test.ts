@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { standInGitPath } from '../../__test-utils__/stand-in-git.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   builtinStationControlServerPath,
@@ -45,6 +46,7 @@ import {
   createCodexSessionRecord,
 } from '../adapters/codex-adapter-transport.js';
 import { markCodexTurnTerminal } from '../adapters/codex-adapter-types.js';
+import { findUnaccountedCodexConfig } from '../adapters/codex-project-config-provenance.js';
 import {
   CredentialProfileEnvironmentError,
   usageCredentialAccountKey,
@@ -1798,6 +1800,39 @@ describe('CodexAdapter', () => {
         ).rejects.toThrow('different engine home or credential profile');
         expect(processFactory).toHaveBeenCalledTimes(invocations);
       } finally {
+        await adapter.stopAll();
+      }
+    },
+  );
+
+  test.each([
+    ['missing', 'git_required'],
+    ['no developer tools', 'git_required'],
+    [undefined, 'confinement_workspace_incompatible'],
+  ] as const)(
+    'a folder with Codex settings of its own does not start Codex, Git being %s: %s',
+    async (fault, code) => {
+      vi.mocked(findUnaccountedCodexConfig).mockResolvedValueOnce(
+        '/work/.codex',
+      );
+      if (fault)
+        vi.stubEnv(
+          'PATH',
+          standInGitPath(makeSessionWorkspace('codex-git-'), fault),
+        );
+      const processFactory = vi.fn(() => new FakeCodexProcess());
+      const adapter = new CodexAdapter({ processFactory });
+      try {
+        await expect(
+          adapter.startSession({
+            provider: 'codex',
+            threadId: 'own-settings',
+            cwd: process.cwd(),
+          }),
+        ).rejects.toMatchObject({ code });
+        expect(processFactory).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllEnvs();
         await adapter.stopAll();
       }
     },

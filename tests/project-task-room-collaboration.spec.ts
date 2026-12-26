@@ -50,7 +50,9 @@ interface HeldBatch {
 
 async function installBatchHold(page: Page, pattern: string) {
   const held = deferred<HeldBatch>();
+  let passing = false;
   await page.route(pattern, async (route, request) => {
+    if (passing) return route.continue();
     const release = deferred<void>();
     held.resolve({
       route,
@@ -59,7 +61,11 @@ async function installBatchHold(page: Page, pattern: string) {
     });
     await release.promise;
   });
-  return held;
+  /** Holds nothing from now on; what is held stays held. */
+  const passOn = () => {
+    passing = true;
+  };
+  return { ...held, passOn };
 }
 
 async function documentReceipt(
@@ -238,9 +244,9 @@ test.describe
         );
     });
 
-    test('shows an actual implicit-presence refusal and recovers when the Task is reopened', async ({
+    test('an actual refusal of presence settles by itself, without a word', async ({
       page,
-    }, testInfo) => {
+    }) => {
       await pairBrowser(page, {
         root: process.cwd(),
         instance: live.instance,
@@ -286,42 +292,18 @@ test.describe
         );
         await page.getByRole('tab', { name: 'Chat', exact: true }).click();
 
-        // On its own line below the header's controls, not among them.
-        const alert = page
-          .getByRole('alert')
-          .filter({ hasText: 'Presence could not join this Task.' });
-        await expect(alert).toBeVisible();
+        // Nobody is asked to do anything: it is tried again by itself.
+        await expect.poll(() => refused).toBe(1);
+        await expect(
+          page
+            .getByRole('region', { name: 'Present in this Task' })
+            .getByRole('listitem'),
+        ).toHaveCount(1, { timeout: 15_000 });
         await expect(
           page.getByRole('button', {
             name: /Join room|Announce work|Leave room/,
           }),
         ).toHaveCount(0);
-        expect(refused).toBe(1);
-        const visualRoot = mkdtempSync(
-          join(process.cwd(), '.kontourai', 'live-refusal-browser-'),
-        );
-        console.log(`[live-refusal-browser] ${visualRoot}`);
-        for (const width of [1280, 390]) {
-          await page.setViewportSize({ width, height: 900 });
-          await alert.scrollIntoViewIfNeeded();
-          await expect(alert).toBeInViewport();
-          await page.screenshot({
-            path: testInfo.outputPath(`live-refusal-${width}.png`),
-            fullPage: true,
-          });
-          copyFileSync(
-            testInfo.outputPath(`live-refusal-${width}.png`),
-            join(visualRoot, `live-refusal-${width}.png`),
-          );
-        }
-        await page.unroute(pattern);
-        await page.reload();
-        await expect(
-          page
-            .getByRole('region', { name: 'Present in this Task' })
-            .getByRole('listitem'),
-        ).toHaveCount(1);
-        await expect(alert).toHaveCount(0);
         expect(refused).toBe(1);
       } finally {
         await page.unroute(pattern);
@@ -886,8 +868,8 @@ test.describe
         heldPeerBatch.release();
         await expect(peerDocument).toHaveValue(converged);
         // The held response never arrives, so the editor repeats the same
-        // edit without being asked. Listen before the first one ends.
-        await owner.unroute(batchPattern);
+        // edit without being asked. Listen before the first one ends, and end
+        // it before the hold goes: `unroute` lets a held request continue.
         const duplicateRequest = owner.waitForRequest(
           (request) =>
             request.method() === 'POST' &&
@@ -898,6 +880,7 @@ test.describe
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname.endsWith('/room/batches'),
         );
+        ownerBatchHold.passOn();
         await heldOwnerBatch.route.abort('connectionfailed');
         heldOwnerBatch.release();
         expect((await duplicateRequest).postData()).toBe(heldOwnerBatch.body);

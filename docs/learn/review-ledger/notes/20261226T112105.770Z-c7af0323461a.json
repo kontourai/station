@@ -1,0 +1,7 @@
+{
+  "revision": "9f51ffa79527b44d38ab5161c944a68b387db392",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only how one test presses Send changed; what the page says about an open request stays true.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx"]}
+  ]
+}

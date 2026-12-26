@@ -263,7 +263,8 @@ test('does not capture unseen newer cache truth as authority for a displayed dra
   });
   expect(mocks.plan).not.toHaveBeenCalled();
   expect(mocks.batch).not.toHaveBeenCalled();
-  expect(editor().value).toBe('my retained draft');
+  // Both wrote over the same words, so both stay.
+  expect(editor().value).toBe('unseen edit my retained draft');
   expect(screen.getByRole('alert').textContent).toContain(
     'Review it before retrying',
   );
@@ -343,3 +344,100 @@ test('a 404 that the room confirms stops the saving, and it goes on once access 
   expect(screen.queryByText(/can’t change this Task/)).toBeNull();
   expect(editor().readOnly).toBe(false);
 }, 60_000);
+
+test('words somebody else saves while mine are unsaved stay, and mine are saved with them', async () => {
+  await mountRoom();
+  fireEvent.change(editor(), { target: { value: 'initial GET, and mine' } });
+  await deliver('r2', 'their words. initial GET');
+  await waitFor(() =>
+    expect(editor().value).toBe('their words. initial GET, and mine'),
+  );
+  mocks.batch.mockResolvedValueOnce({
+    kind: 'committed',
+    revision: 'r3',
+    text: 'their words. initial GET, and mine',
+  });
+  fireEvent.blur(editor());
+  await waitFor(() => expect(mocks.plan).toHaveBeenCalledOnce());
+  // Station gets the text mine was made from, so nothing of theirs is lost
+  // even if they write on before my edit arrives.
+  expect(mocks.plan.mock.calls[0]![2]).toMatchObject({
+    baseText: 'their words. initial GET',
+    desiredText: 'their words. initial GET, and mine',
+  });
+  await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
+});
+
+test('typing on during a save keeps what was typed and what others saved meanwhile', async () => {
+  await mountRoom();
+  let settle!: (value: unknown) => void;
+  mocks.batch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+  );
+  save('initial GET one');
+  await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
+  fireEvent.change(editor(), { target: { value: 'initial GET one two' } });
+  // Their edit and mine are both stored; the stream is ahead of my answer.
+  await deliver('r3', 'theirs first. initial GET one');
+  expect(editor().value).toBe('initial GET one two');
+  mocks.batch.mockResolvedValueOnce({
+    kind: 'committed',
+    revision: 'r4',
+    text: 'theirs first. initial GET one two',
+  });
+  await act(async () =>
+    settle({ kind: 'committed', revision: 'r2', text: 'initial GET one' }),
+  );
+  await waitFor(() =>
+    expect(editor().value).toBe('theirs first. initial GET one two'),
+  );
+  await waitFor(() => expect(mocks.plan).toHaveBeenCalledTimes(2));
+  expect(mocks.plan.mock.calls[1]![2]).toMatchObject({
+    baseText: 'theirs first. initial GET one',
+    desiredText: 'theirs first. initial GET one two',
+  });
+});
+
+test('a refused edit brings in what others wrote meanwhile', async () => {
+  await mountRoom();
+  let settle!: (value: unknown) => void;
+  mocks.batch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+  );
+  save('initial GET mine');
+  await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
+  await deliver('r2', 'theirs initial GET');
+  await act(async () => settle({ kind: 'rejected', reason: 'Stale' }));
+  await waitFor(() => expect(editor().value).toBe('theirs initial GET mine'));
+});
+
+test('the same words changed by both stay in both versions, and the person is told', async () => {
+  await mountRoom();
+  fireEvent.change(editor(), { target: { value: 'initial mine' } });
+  await deliver('r2', 'initial theirs');
+  await waitFor(() => expect(editor().value).toBe('initial theirs mine'));
+  expect(
+    screen.getByText(
+      'Somebody else changed the same words. Both versions are in the text.',
+    ),
+  ).toBeTruthy();
+  fireEvent.change(editor(), { target: { value: 'initial theirs' } });
+  expect(screen.queryByText(/Both versions are in the text/)).toBeNull();
+});
+
+test('the caret stays where the person is writing when others add text above', async () => {
+  await mountRoom();
+  editor().focus();
+  fireEvent.change(editor(), { target: { value: 'initial GET here' } });
+  editor().setSelectionRange('initial GET'.length, 'initial GET'.length);
+  await deliver('r2', 'A new first line\ninitial GET');
+  const wanted = 'A new first line\ninitial GET here';
+  await waitFor(() => expect(editor().value).toBe(wanted));
+  expect(editor().selectionStart).toBe('A new first line\ninitial GET'.length);
+});

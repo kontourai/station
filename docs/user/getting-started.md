@@ -2136,7 +2136,8 @@ issue; if the issue already has an open Task, Station opens that Task instead.
 After reload, an accepted card offers **Open Task**. The Task description is the Goal sentence. Its shared Task document keeps the complete accepted brief. If saving that document fails after creation, the proposal shows a recovery error: retry **Create Task** to finish saving the same Task.
 
 The Task opens on **Overview**, where you can read its goal, checklist and
-Activity. Choose **Chat** to open the Task room. Press Enter to send, or
+Activity. Several people and agents can write in the brief at once; if two change
+the same words, both versions stay and a note says so. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
 button sends. You can write the next message while one is being sent. If Station
 doesn't take a message, its text comes back into the box with the reason.
@@ -2666,6 +2667,10 @@ and start the stable local Station manually:
 station stop
 station start
 ```
+
+A chat whose agent was working then says **Interrupted when Station restarted**,
+and its row says **Interrupted** among the chats that need you. **Continue** picks
+the work up again.
 
 To uninstall the stable program while preserving Projects, connections, Tasks,
 and Sessions:

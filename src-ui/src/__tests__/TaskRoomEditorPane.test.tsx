@@ -185,7 +185,11 @@ describe('TaskRoomEditorPane', () => {
     expect((editor() as HTMLTextAreaElement).value).toBe(
       mocks.document.data.text,
     );
-    expect(screen.getByText('Changes save automatically.')).toBeTruthy();
+    // The hint and the save status take turns on one line.
+    const line = screen.getByText('Changes save automatically.').parentElement!;
+    fireEvent.change(editor(), { target: { value: '## Goal\nSet a date.' } });
+    expect(line.textContent).toBe('Saving brief…');
+    expect(screen.getByRole('status').parentElement).toBe(line);
   });
 
   test('a linked issue brief keeps images inert and editing preserves the exact source', async () => {
@@ -260,6 +264,11 @@ describe('TaskRoomEditorPane', () => {
           settle = resolve;
         }),
     );
+    mocks.adoptCommitted.mockReturnValueOnce({
+      kind: 'snapshot',
+      revision: 'revision-2',
+      text: 'first draft',
+    });
     render(<TaskRoomEditorPane taskId="task-1" />);
     changeDraft('first draft');
     await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
@@ -464,7 +473,10 @@ describe('TaskRoomEditorPane', () => {
       });
       expect(mocks.batch).not.toHaveBeenCalled();
       expect((editor() as HTMLTextAreaElement).readOnly).toBe(!recovered);
-      expect((editor() as HTMLTextAreaElement).value).toBe('pending gap draft');
+      // What came meanwhile stands beside the unsaved words.
+      expect((editor() as HTMLTextAreaElement).value).toBe(
+        recovered ? 'new truth pending gap draft' : 'pending gap draft',
+      );
     },
   );
 

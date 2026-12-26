@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type {
   CanonicalRuntimeEvent,
   TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
+import {
+  orchestrationLifecycleLabel,
+  sessionAttentionKind,
+} from '@kontourai/station-contracts/session-attention';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -123,6 +129,7 @@ const tasks = new Map<
 >();
 const live: Boot[] = [];
 afterEach(async () => {
+  vi.unstubAllGlobals();
   for (const boot of live.splice(0)) {
     boot.inbox.stop();
     await boot.service.shutdown();
@@ -341,6 +348,10 @@ async function finishTurn(boot: Boot, threadId: string): Promise<void> {
     expect(boot.service.hasActiveTurn(threadId)).toBe(false),
   );
 }
+
+const lifecycleOf = async (boot: Boot, threadId: string) =>
+  (await boot.service.readSession(threadId, INTERNAL_SESSION_READ_SCOPE))
+    ?.session.lifecycleState;
 
 const continuationsTo = (boot: Boot, threadId: string) =>
   boot.adapter.sends.filter(
@@ -636,6 +647,262 @@ describe('continue unattended work after a restart (#4512)', () => {
       { kind: 'skipped', threadId: 'task-person', reason: 'origin' },
     ]);
   });
+
+  test.each([
+    'while it runs',
+    'while it waits for an approval',
+    'while it waits for an answer',
+    'just before the restart',
+    'just before a crash',
+    'while it waits for an approval, just before a crash',
+  ] as const)(
+    'an agent stopped %s stays stopped after a restart, and only that one',
+    async (when) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({ environmentId: 'environment-current' }),
+        ),
+      );
+      const path = join(makeTempDir('station-restart-stopped-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      await startWork(first, 'task:stopped', 'delegation');
+      await startWork(first, 'task:other', 'delegation');
+      // What `delegate_task` binds a delegated agent's Session to.
+      first.adapter.events.push({
+        eventId: randomUUID(),
+        provider: first.adapter.provider,
+        threadId: 'task:stopped',
+        sessionId: 'task:stopped',
+        createdAt: new Date().toISOString(),
+        method: 'session.configured',
+        metadata: {
+          taskId: 'task:stopped',
+          environmentId: 'environment-current',
+          targetKind: 'agent',
+          targetId: 'reviewer',
+          userId: OWNER,
+        },
+      } as CanonicalRuntimeEvent);
+      await vi.waitFor(() =>
+        expect(
+          first.store.listEventsByMethods('task:stopped', [
+            'session.configured',
+          ]),
+        ).not.toHaveLength(0),
+      );
+      const request = {
+        eventId: randomUUID(),
+        provider: first.adapter.provider,
+        threadId: 'task:stopped',
+        createdAt: new Date().toISOString(),
+        requestId: 'request-1',
+      };
+      if (when.startsWith('while it waits')) {
+        const input = when === 'while it waits for an answer';
+        first.adapter.events.push({
+          ...request,
+          method: 'request.opened',
+          requestType: input ? 'input' : 'approval',
+          title: input ? 'Which port?' : 'Run a command',
+        } as CanonicalRuntimeEvent);
+        await vi.waitFor(async () =>
+          expect(await lifecycleOf(first, 'task:stopped')).toBe(
+            input ? 'needs_input' : 'review_pending',
+          ),
+        );
+      }
+      // A real engine ends the turn's open request and the turn, then answers.
+      const answers = !when.includes('just before');
+      first.adapter.interruptTurn = async (threadId, turnId) => {
+        if (!answers) return new Promise(() => {});
+        if (when.startsWith('while it waits'))
+          first.adapter.events.push({
+            ...request,
+            eventId: randomUUID(),
+            method: 'request.resolved',
+            status: 'cancelled',
+          } as CanonicalRuntimeEvent);
+        first.adapter.events.push({
+          eventId: randomUUID(),
+          provider: first.adapter.provider,
+          threadId,
+          createdAt: new Date().toISOString(),
+          method: 'turn.aborted',
+          turnId: turnId!,
+          // As real engines report it: the end of this very start.
+          invocationId:
+            first.store.latestOwnTurnStarted(threadId)?.payload.invocationId,
+          reason: 'interrupted',
+        } as CanonicalRuntimeEvent);
+        return { outcome: 'cancelled', turnId: turnId! };
+      };
+      const { interruptDelegatedTask } = await import(
+        '../../../tools/station-control-delegation.js'
+      );
+      const stopping = interruptDelegatedTask(
+        { taskId: 'task:stopped', userId: OWNER },
+        first.service,
+      );
+      if (answers) {
+        await expect(stopping).resolves.toMatchObject({
+          interruptOutcome: 'cooperative',
+        });
+        await vi.waitFor(async () =>
+          expect(await lifecycleOf(first, 'task:stopped')).toBe('canceled'),
+        );
+      } else {
+        void stopping.catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      let next = path;
+      if (when.endsWith('a crash')) {
+        // What is on the disk now, and no goodbye from the first Station.
+        next = join(makeTempDir('station-restart-crashed-'), 'o.sqlite');
+        for (const part of ['', '-wal'])
+          if (existsSync(path + part)) copyFileSync(path + part, next + part);
+        // Its process is gone; the one that runs this test is not.
+        const NO_PROCESS = 999_999_999;
+        const copy = new DatabaseSync(next);
+        copy
+          .prepare('UPDATE orchestration_turn_boundaries SET owner_pid = ?')
+          .run(NO_PROCESS);
+        copy.close();
+      } else await first.restart();
+
+      const { boot } = await nextBoot(next);
+      await vi.waitFor(() =>
+        expect(continuationsTo(boot, 'task:other')).toHaveLength(1),
+      );
+      await boot.inbox.idle();
+      expect(boot.adapter.sends.map((sent) => sent.threadId)).toEqual([
+        'task:other',
+      ]);
+      expect(await lifecycleOf(boot, 'task:stopped')).toBe('canceled');
+      expect(await lifecycleOf(boot, 'task:other')).toBe('running');
+      const events = boot.store.listEvents('task:stopped');
+      expect(
+        events.filter(({ payload }) => payload.method === 'turn.aborted'),
+      ).toHaveLength(1);
+      expect(
+        events.filter(({ payload }) => payload.method === 'turn.started'),
+      ).toHaveLength(1);
+      // The other one was only cut off, and goes on.
+      expect(
+        boot.store
+          .listEvents('task:other')
+          .some(({ payload }) => payload.method === 'session.stop-settled'),
+      ).toBe(false);
+    },
+  );
+
+  test.each([true, false])(
+    "an answer of Station's own engine that breaks off is interrupted only with a stopping Station (stopping=%s)",
+    async (stopping) => {
+      const path = join(makeTempDir('station-stop-own-engine-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      await startWork(first, 'chat', 'person');
+      const { turnId, invocationId } = await vi.waitFor(() => {
+        const started = first.store.latestOwnTurnStarted('chat');
+        expect(started).toBeDefined();
+        return started!.payload;
+      });
+      const idle = randomUUID();
+      if (stopping) first.service.stationIsStopping();
+      const base = {
+        provider: first.adapter.provider,
+        threadId: 'chat',
+        createdAt: new Date().toISOString(),
+      };
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'turn.aborted',
+        turnId,
+        ...(invocationId ? { invocationId } : {}),
+        reason: 'stream_ended_without_finish',
+      } as CanonicalRuntimeEvent);
+      first.adapter.events.push({
+        ...base,
+        eventId: idle,
+        method: 'session.state-changed',
+        sessionId: 'chat',
+        from: 'running',
+        to: 'idle',
+      } as CanonicalRuntimeEvent);
+      // Both are taken in order, so with the second one the first is through.
+      await vi.waitFor(() =>
+        expect(
+          first.store
+            .listEventsByMethods('chat', ['session.state-changed'])
+            .map(({ payload }) => payload.eventId),
+        ).toContain(idle),
+      );
+      expect(
+        first.store.listEventsByMethods('chat', ['turn.aborted']),
+      ).toHaveLength(stopping ? 0 : 1);
+      await first.restart();
+
+      const { boot } = await nextBoot(path);
+      const session = (
+        await boot.service.readSession('chat', INTERNAL_SESSION_READ_SCOPE)
+      )?.session;
+      expect(session?.interruptedBy !== undefined).toBe(stopping);
+      if (stopping) expect(sessionAttentionKind(session!)).toBe('interrupted');
+    },
+  );
+
+  test.each([true, false])(
+    'an engine that dies is interrupted with a stopping Station, and failed otherwise (stopping=%s)',
+    async (stopping) => {
+      const path = join(makeTempDir('station-stop-signal-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      await startWork(first, 'chat', 'person');
+      // `station stop` signals the whole process group at once.
+      if (stopping) first.service.stationIsStopping();
+      const base = {
+        provider: first.adapter.provider,
+        threadId: 'chat',
+        createdAt: new Date().toISOString(),
+      };
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'runtime.error',
+        severity: 'error',
+        message: 'Claude Code process terminated by signal SIGTERM',
+      } as CanonicalRuntimeEvent);
+      first.adapter.events.push({
+        ...base,
+        eventId: randomUUID(),
+        method: 'session.exited',
+        sessionId: 'chat',
+        reason: 'process-exit',
+      } as CanonicalRuntimeEvent);
+      const recorded = (boot: Boot, method: CanonicalRuntimeEvent['method']) =>
+        boot.store.listEventsByMethods('chat', [method]);
+      await vi.waitFor(() =>
+        expect(recorded(first, 'session.exited')).toHaveLength(1),
+      );
+      await first.restart();
+
+      const { boot } = await nextBoot(path);
+      const session = (
+        await boot.service.readSession('chat', INTERNAL_SESSION_READ_SCOPE)
+      )?.session;
+      expect(recorded(boot, 'runtime.error')).toHaveLength(stopping ? 0 : 1);
+      expect(orchestrationLifecycleLabel(session!)).toBe(
+        stopping ? 'Needs attention' : 'Failed',
+      );
+      if (stopping) expect(sessionAttentionKind(session!)).toBe('interrupted');
+    },
+  );
 
   test('done, canceled and blocked Tasks are skipped, and the oldest open Task is continued first', async () => {
     const path = join(makeTempDir('station-restart-continue-'), 'o.sqlite');

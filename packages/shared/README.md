@@ -142,6 +142,7 @@ read the module before using one in a browser bundle.
   restoration for dismissible surfaces), `/native-shell-origin` (packaged shell origins), `/random-id`
   (correlation ids outside a secure context), `/base64url` (the unpadded
   base64url byte encoder), `/setup-import-bounds`,
+  `/merge-text` (two people's changes to one text, applied together),
   `/authored-input` (whether a turn start carries authored input, shared by the
   Session inventory listing, its exact read, and the SDK).
 

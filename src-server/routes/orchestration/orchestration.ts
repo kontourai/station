@@ -123,6 +123,7 @@ import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/s
 import {
   TASK_ROOM_CONTEXT_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomFolderHolder,
   type TaskRoomWorkOutcome,
 } from '@kontourai/station-contracts/task-room-work';
 import {
@@ -310,9 +311,9 @@ import {
 import { formatTaskRoomPrompt } from '../../services/projects/task-room-context.js';
 import {
   type TaskRoomInvocationAdmission,
+  type TaskRoomWorkAccess,
   TaskRoomWorkAuthorityChangedError,
   type TaskRoomWorkModule,
-  type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
 import {
   WORKTREE_UNAVAILABLE_CODE,
@@ -417,6 +418,7 @@ const CHECKPOINT_RESTORE_REASONS = new Set([
   'checkpoint_identity_mismatch',
   'checkpoint_missing',
   'checkpoint_pruned',
+  'git_unanswered',
   'preview_invalid',
   'repository_config_refused',
   'repository_config_unreadable',
@@ -1060,6 +1062,7 @@ export const delegateTaskSchema = z.object({
         })
         .strict()
         .optional(),
+      startInBusyFolder: z.literal(true).optional(),
     })
     .strict()
     .optional(),
@@ -2478,12 +2481,12 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
-      /** The Task a busy Session works for, if this requester may see it. */
-      busyTask?(
+      /** Who has the folder, if this requester may see it. */
+      folderHolder?(
         sessionIds: readonly string[],
         request: Request,
         principal: PrincipalRef,
-      ): Promise<{ id: string; title: string } | undefined>;
+      ): Promise<TaskRoomFolderHolder | undefined>;
       onRecorded?(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
@@ -2510,7 +2513,7 @@ export function createOrchestrationRoutes(
         taskId: string,
         request: Request,
         principal: PrincipalRef,
-      ): Promise<TaskRoomWorkScope | undefined>;
+      ): Promise<TaskRoomWorkAccess>;
     };
     /**
      * #484 phase A: admits (or refuses) the explicit portable-execution
@@ -6071,6 +6074,7 @@ export function createOrchestrationRoutes(
           ),
           ...(stagedFiles ? { stagedFiles } : {}),
           ...(roomAttachments ? { taskRoomAttachments: roomAttachments } : {}),
+          ...(roomRequest?.startInBusyFolder ? { shareBusyFolder: true } : {}),
           ...(contextSnapshot
             ? {
                 prompt: formatTaskRoomPrompt(body.prompt, contextSnapshot),
@@ -6169,6 +6173,7 @@ export function createOrchestrationRoutes(
             c.req.raw,
             principal,
           );
+          if (scope === 'unreadable') return scope;
           return scope &&
             scope.projectSlug === workspace.projectSlug &&
             scope.taskCreatedAt === roomRequest.taskCreatedAt
@@ -6243,7 +6248,7 @@ export function createOrchestrationRoutes(
           );
           let outcome: TaskRoomWorkOutcome;
           if ('busySessionIds' in submitted) {
-            const task = await work.busyTask?.(
+            const holder = await work.folderHolder?.(
               submitted.busySessionIds,
               c.req.raw,
               principal,
@@ -6251,7 +6256,8 @@ export function createOrchestrationRoutes(
             outcome = {
               kind: 'refused',
               reason: 'folder-busy',
-              ...(task ? { task } : {}),
+              ...(holder ? { holder } : {}),
+              ...(submitted.canStartAnyway ? { canStartAnyway: true } : {}),
             };
           } else outcome = submitted;
           if (

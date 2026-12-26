@@ -213,6 +213,16 @@ Task open, the worker is started again for them. The page reads a brief that
 could not be read again every ten seconds, keeps showing the last one it read,
 and offers **Retry** in a notice on the panel.
 
+An edit says which text it was made from (`baseText`). The runtime applies only
+what the person changed to the newest text, so words that somebody else, or an
+agent, wrote meanwhile stay. The editor does the same with text that arrives
+while a person types, and keeps their caret in place. When both changed the same
+words, both versions stay in the text and a note on the brief says so. When one
+side deleted words the other one changed, the change stays. An edit without
+`baseText` still replaces the whole text. The rule is one function, `mergeText`,
+which compares whole words; past 400 differing words the rest of an edit counts
+as one change.
+
 A Task made from a chat proposal can exist before its brief is saved, because
 the two are stored separately. While that brief is empty and Station has no
 record of saving it, Overview says **The plan wasn't saved** and opens the chat,

@@ -343,8 +343,12 @@ uses the same projection for one Task, rechecks the principal and Task
 identity after the lookup and copies only the dispatch flag. Home, the
 Project's Board and List, and the Task header can show progress without
 claiming a live turn. Manual links alone supply no dispatch evidence.
-A failed continuation's unstarted lineage tail keeps
-the chat associated when Conversation open authorizes its exact predecessor;
+The projection does not open the chats, because that
+reads each one's whole history. It checks the lineage, the Project in the
+start/configuration metadata of every Session, and the reader's access to each.
+A chat in the conversation archive is read there and stays in it.
+A reserved or failed continuation's unstarted lineage tail keeps
+the chat associated when its earlier Sessions pass;
 the tail must still have no start/configuration metadata. A persisted control
 row alone does not establish that the reserved provider Session started.
 Materialized Sessions retain independent Project and reader checks.
@@ -359,10 +363,10 @@ its serialized text contains at most 2,097,152 UTF-16 code units. Every read
 still opens and reads the current primary or existing `.previous` recovery
 file through [JsonFileStore](../../../src-server/services/infra/json-store.ts).
 Only identical text reuses validation; size, mtime and TTL are never freshness
-authority. Returned records are detached from retained snapshots. If cloning a
-valid document fails, TaskGraph declines retention and returns the validated
-read. A failed cache-hit clone clears the snapshot and reparses and validates
-the current text; it never exposes the retained object or hides a storage,
+authority. Returned records are detached from retained snapshots. A look at one
+Task copies that Task, never the whole document, so it costs the same however many
+Tasks a home has. If copying a valid whole document fails, TaskGraph gives up the
+snapshot and hands that object to the caller alone. It never hides a storage,
 parse or validation error. Missing, unreadable or corrupt
 storage still follows the existing default, recovery or refusal path; it
 cannot fall back to the last good cache entry. Larger documents remain readable

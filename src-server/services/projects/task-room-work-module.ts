@@ -8,6 +8,7 @@ import {
   TASK_ROOM_CONTEXT_VERSION,
   TASK_ROOM_WORK_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomFolderHolder,
   type TaskRoomWorkInput,
   type TaskRoomWorkList,
   type TaskRoomWorkOutcome,
@@ -66,25 +67,39 @@ export type TaskRoomInvocationAdmission = ReceiverExecutionEffectAdmission & {
   readonly roomBinding: { readonly projectId: string; readonly taskId: string };
 };
 type Scope = TaskRoomWorkScope;
+/**
+ * `unreadable`: the requester may see the Task, but its room cannot be read
+ * right now. That is no refusal: an agent may be running for them already.
+ */
+export type TaskRoomWorkAccess = TaskRoomWorkScope | 'unreadable' | undefined;
 /** What Station knows about a start that failed. */
 export interface TaskRoomStartFailures {
   /** False only when no message of this Session can have reached the agent. */
   mayHaveReachedAgent(sessionId: string): boolean;
   log(message: string, meta: Record<string, unknown>): void;
 }
-/** A start that surely never reached the agent, before the route names a Task. */
+/** A start that surely never reached the agent, before the route names who has the folder. */
 export type TaskRoomWorkSubmission =
   | TaskRoomWorkOutcome
   | {
       kind: 'refused';
       reason: 'folder-busy';
       busySessionIds: readonly string[];
+      canStartAnyway?: true;
     };
+/** What a person who may open a Session can know of it. */
+export interface FolderHolderSession {
+  title?: string;
+  name?: string;
+  waitsFor?: TaskRoomFolderHolder['waitsFor'];
+  /** Whose work it is. */
+  ownerId?: string;
+}
 /**
- * The Task a busy Session works for, named only to a requester who could open
- * that Task's room themselves.
+ * Who has the folder. A Task or a chat is named only to a requester who could
+ * open it themselves; for anybody else the folder is just busy.
  */
-export function busyTaskReader(deps: {
+export function folderHolderReader(deps: {
   taskOfSession(sessionId: string): string | undefined;
   authorize(
     taskId: string,
@@ -92,18 +107,35 @@ export function busyTaskReader(deps: {
     principal: PrincipalRef,
   ): Promise<unknown>;
   readTask(taskId: string): { id: string; title: string } | null | undefined;
+  readSession(
+    sessionId: string,
+    principal: PrincipalRef,
+  ): Promise<FolderHolderSession | undefined>;
 }) {
   return async (
     sessionIds: readonly string[],
     request: Request,
     principal: PrincipalRef,
-  ): Promise<{ id: string; title: string } | undefined> => {
+  ): Promise<TaskRoomFolderHolder | undefined> => {
     for (const sessionId of sessionIds) {
       const taskId = deps.taskOfSession(sessionId);
-      if (!taskId || !(await deps.authorize(taskId, request, principal)))
-        continue;
-      const task = deps.readTask(taskId);
-      if (task) return { id: task.id, title: task.title };
+      const readable =
+        taskId && (await deps.authorize(taskId, request, principal));
+      const task = readable ? deps.readTask(taskId) : undefined;
+      const session = await deps.readSession(sessionId, principal);
+      if (!task && !session) continue;
+      return {
+        ...(session?.name ? { name: session.name } : {}),
+        ...(session?.waitsFor ? { waitsFor: session.waitsFor } : {}),
+        ...(session?.ownerId === principal.id ? { yours: true } : {}),
+        place: task
+          ? { kind: 'task', id: task.id, title: task.title }
+          : {
+              kind: 'chat',
+              sessionId,
+              ...(session?.title ? { title: session.title } : {}),
+            },
+      };
     }
     return undefined;
   };
@@ -156,20 +188,36 @@ function notStarted(
     current instanceof Error && depth < 4;
     current = current.cause, depth += 1
   ) {
-    const { code, activeWriters } = current as {
+    const { code, activeWriters, canShare } = current as {
       code?: unknown;
       activeWriters?: unknown;
+      canShare?: unknown;
     };
     if (code === PARALLEL_WRITER_REFUSED_CODE)
       return {
         kind: 'refused',
         reason: 'folder-busy',
         busySessionIds: Array.isArray(activeWriters) ? activeWriters : [],
+        ...(canShare === true ? { canStartAnyway: true } : {}),
       };
     if (code === WORKTREE_UNAVAILABLE_CODE)
       return { kind: 'refused', reason: 'own-copy' };
   }
   return { kind: 'refused', reason: 'not-started' };
+}
+
+function sameAccess(
+  now: Exclude<TaskRoomWorkAccess, 'unreadable'>,
+  before: Scope,
+): now is Scope {
+  return (
+    now !== undefined &&
+    now.projectId === before.projectId &&
+    now.roomProjectId === before.roomProjectId &&
+    now.projectSlug === before.projectSlug &&
+    now.taskCreatedAt === before.taskCreatedAt &&
+    now.requesterId === before.requesterId
+  );
 }
 
 function publishedRecord(record: StoredRecord): TaskRoomWorkRecord {
@@ -509,7 +557,7 @@ export class TaskRoomWorkModule {
     taskId: string,
     requesterId: string,
     input: TaskRoomWorkInput,
-    authorize: () => Promise<Scope | undefined>,
+    authorize: () => Promise<TaskRoomWorkAccess>,
     start: (
       sessionId: string,
       scope: Scope,
@@ -551,6 +599,9 @@ export class TaskRoomWorkModule {
         ? undefined
         : await taskRoomModelOptionsDigest(input.model.options);
     const scope = await authorize();
+    // Not "nothing was sent": an earlier try of the same request may run.
+    if (scope === 'unreadable')
+      throw new TaskRoomWorkUnavailableError('The Task room cannot be read.');
     if (!scope || scope.requesterId !== requesterId)
       return { kind: 'refused', reason: 'access' };
     let selected: TaskRoomWorkOutcome | undefined;
@@ -665,16 +716,14 @@ export class TaskRoomWorkModule {
     if (!selected)
       throw new TaskRoomWorkUnavailableError('Agent request was not recorded.');
     const current = await authorize();
-    if (
-      !current ||
-      current.projectId !== scope.projectId ||
-      current.roomProjectId !== scope.roomProjectId ||
-      current.projectSlug !== scope.projectSlug ||
-      current.taskCreatedAt !== scope.taskCreatedAt ||
-      current.requesterId !== scope.requesterId
-    ) {
-      if (selected.kind === 'recorded' && !selected.replayed)
+    if (current === 'unreadable' || !sameAccess(current, scope)) {
+      if (selected.kind === 'recorded' && !selected.replayed) {
         await this.settle(selected.record, 'refused');
+        if (current === 'unreadable')
+          return { kind: 'refused', reason: 'not-started' };
+      }
+      if (current === 'unreadable')
+        throw new TaskRoomWorkUnavailableError('The Task room cannot be read.');
       return { kind: 'refused', reason: 'access' };
     }
     if (selected.kind === 'refused' || selected.replayed) return selected;
@@ -687,14 +736,7 @@ export class TaskRoomWorkModule {
         current,
         async () => {
           const effectScope = await authorize();
-          if (
-            !effectScope ||
-            effectScope.projectId !== scope.projectId ||
-            effectScope.roomProjectId !== scope.roomProjectId ||
-            effectScope.projectSlug !== scope.projectSlug ||
-            effectScope.taskCreatedAt !== scope.taskCreatedAt ||
-            effectScope.requesterId !== scope.requesterId
-          )
+          if (effectScope === 'unreadable' || !sameAccess(effectScope, scope))
             throw new TaskRoomWorkAuthorityChangedError(
               'Task authority changed before agent invocation.',
             );
@@ -721,14 +763,8 @@ export class TaskRoomWorkModule {
     }
     const settled = await this.settle(record, state);
     const delivery = await authorize();
-    if (
-      !delivery ||
-      delivery.projectId !== scope.projectId ||
-      delivery.roomProjectId !== scope.roomProjectId ||
-      delivery.projectSlug !== scope.projectSlug ||
-      delivery.taskCreatedAt !== scope.taskCreatedAt ||
-      delivery.requesterId !== scope.requesterId
-    )
+    // What became of the start is known; only a clear no may hide it.
+    if (delivery !== 'unreadable' && !sameAccess(delivery, scope))
       return { kind: 'refused', reason: 'access' };
     return refusal ?? { kind: 'recorded', record: settled, replayed: false };
   }

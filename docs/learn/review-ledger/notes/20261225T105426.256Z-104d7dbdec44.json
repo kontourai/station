@@ -1,0 +1,17 @@
+{
+  "revision": "493eff2287d553606c0400a5ebb5ca843f7cefea",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"On a phone the greeting of an empty Task chat gives way while a notice stands above the message box. The page describes neither the greeting nor that notice.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"On a phone the greeting of an empty Task chat gives way while a notice stands above the message box. The page describes neither the greeting nor that notice.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"On a phone the greeting of an empty Task chat gives way while a notice stands above the message box. The page describes neither the greeting nor that notice.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"On a phone the greeting of an empty Task chat gives way while a notice stands above the message box. The page describes neither the greeting nor that notice.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"On a phone the greeting of an empty Task chat gives way while a notice stands above the message box. The page describes neither the greeting nor that notice.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"On a phone the greeting of an empty Task chat gives way while a notice stands above the message box. The picture shows the brief, not the chat.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

@@ -124,6 +124,7 @@
     "./sqlite-store-integrity": "./src/sqlite-store-integrity.ts",
     "./orchestration-store-quarantine": "./src/orchestration-store-quarantine.ts",
     "./setup-import-bounds": "./src/setup-import-bounds.ts",
+    "./merge-text": "./src/merge-text.ts",
     "./random-id": "./src/random-id.ts",
     "./base64url": "./src/base64url.ts",
     "./terminal-capability": "./src/terminal-capability.ts",

@@ -36,7 +36,10 @@ import {
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
 import { errorMessage } from '../../utils/error-message.js';
-import { UnavailableAgentProviderAmbiguousError } from '../execution-target/execution-target-resolver.js';
+import {
+  AgentCatalogRefreshingError,
+  UnavailableAgentProviderAmbiguousError,
+} from '../execution-target/execution-target-resolver.js';
 import {
   type StationFramedTurnSubmit,
   submitStationFramedTurn,
@@ -328,15 +331,17 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         input.onConversationStarted(conversationId);
         return this.queueExisting(input, conversationId, clientTurnId, message);
       }
-      started = await this.ports.startDedicated({
-        conversationId,
-        agent: target.agent,
-        ...(target.workspace ? { workspace: target.workspace } : {}),
-        message,
-        title: input.jobLabel,
-        clientTurnId,
-        actor: input.createdBy!,
-      });
+      started = await this.whenAgentsAreLoaded(input.signal, () =>
+        this.ports.startDedicated({
+          conversationId: conversationId!,
+          agent: target.agent,
+          ...(target.workspace ? { workspace: target.workspace } : {}),
+          message,
+          title: input.jobLabel,
+          clientTurnId,
+          actor: input.createdBy!,
+        }),
+      );
     } catch (error) {
       if (this.ports.isIndeterminateStart(error))
         return {
@@ -369,6 +374,28 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       started.sessionId,
       started.turnId,
     );
+  }
+
+  /**
+   * Just after a start, or while settings are applied, the Agents are being
+   * loaded and nothing starts. That says "not now", so the run waits for it.
+   */
+  private async whenAgentsAreLoaded<T>(
+    signal: AbortSignal,
+    start: () => Promise<T>,
+  ): Promise<T> {
+    const deadline = this.now() + this.deadlineMs();
+    for (;;) {
+      try {
+        return await start();
+      } catch (error) {
+        if (
+          !(error instanceof AgentCatalogRefreshingError) ||
+          (await this.wait(signal, deadline)) !== 'again'
+        )
+          throw error;
+      }
+    }
   }
 
   private async awaitPlacement(

@@ -89,6 +89,11 @@ export function createHomeTransferRoomRoutes(options: {
         'readTransferSourceSeal' | 'transferRoomReplica'
       >
     >;
+  /**
+   * Brings the chat of a Task up to date. The seal is for good: an answer that
+   * the last stop cut off would stay out of the moved Task.
+   */
+  catchUp?(taskId: string): Promise<void>;
 }) {
   const app = new Hono();
   const personal = createPersonalRuntimeRequestGuard();
@@ -326,6 +331,8 @@ export function createHomeTransferRoomRoutes(options: {
         return c.json({ kind: 'unavailable' }, 503);
       try {
         const environment = await security.getPublicHandshake();
+        if (action === 'inspect' || action === 'export')
+          await options.catchUp?.(taskId);
         const replica: ReplicaAction =
           action === 'import'
             ? { action, packet: input.packet }

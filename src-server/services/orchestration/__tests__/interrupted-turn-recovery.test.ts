@@ -3726,6 +3726,63 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
     expect(rebooted.takeInterruptedTurnBoundaries()).toEqual([]);
   });
 
+  test('chats cut off by one end of Station name the same restart, until they go on', async () => {
+    const path = databasePath();
+    const dying = new EventStore(path);
+    for (const threadId of ['chat-one', 'chat-two']) {
+      dying.appendEvent(sessionStartedEvent({ threadId, provider: 'acp' }));
+      const claimed = dying
+        .sessionTurnBoundaryAuthority()
+        .claim(threadId, '2026-08-16T00:00:00.800Z');
+      if (claimed.kind !== 'owner') throw new Error('expected boundary owner');
+      claimed.claim.beginInvocation('2026-08-16T00:00:00.900Z');
+      dying.appendEvent({
+        eventId: `turn-started:${threadId}`,
+        provider: 'acp',
+        threadId,
+        turnId: 'turn-1',
+        createdAt: '2026-08-16T00:00:01.000Z',
+        method: 'turn.started',
+        prompt: 'do the thing',
+      } as CanonicalRuntimeEvent);
+      claimed.claim.accepted('turn-1', '2026-08-16T00:00:02.500Z');
+    }
+    dying.close();
+    // A second Station ends before it recovered the first one's chats.
+    const eventStore = bootAfterCrash({
+      path,
+      threadId: 'chat-three',
+      provider: 'acp',
+      boundaryState: 'accepted',
+    });
+    stores.push(eventStore);
+    const threads = ['chat-one', 'chat-two', 'chat-three'];
+    for (const threadId of threads) upsertRunning(eventStore, threadId);
+    const service = serviceFor(eventStore);
+    await (service as any).interruptedTurns.consume();
+
+    const restartOf = async (threadId: string) =>
+      (await service.readSession(threadId, INTERNAL_SESSION_READ_SCOPE))
+        ?.session.interruptedBy?.restartId;
+    const [one, two, three] = await Promise.all(threads.map(restartOf));
+    expect(one).toEqual(expect.any(String));
+    expect(two).toBe(one);
+    expect(three).toEqual(expect.any(String));
+    expect(three).not.toBe(one);
+
+    eventStore.appendEvent({
+      eventId: 'turn-started-again',
+      provider: 'acp',
+      threadId: 'chat-one',
+      turnId: 'turn-2',
+      createdAt: new Date().toISOString(),
+      method: 'turn.started',
+      prompt: 'go on',
+    } as CanonicalRuntimeEvent);
+    expect(await restartOf('chat-one')).toBeUndefined();
+    expect(await restartOf('chat-two')).toBe(one);
+  });
+
   /**
    * A turn that starts, and opens a request, while consume() is awaiting the
    * FileMemory occupancy read: the window between the moved-on check and the

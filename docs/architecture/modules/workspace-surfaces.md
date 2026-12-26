@@ -1061,9 +1061,10 @@ for limits and retention. Focused SDK/HTTP/worker tests cover restart and author
 they do not qualify native image insertion or real-provider image understanding.
 [TaskRoomConversationModule](../../../src-server/services/projects/task-room-conversation-module.ts)
 composes request publication, todo/ready to in_progress transitions, exact-session
-thread replies, and canonical completed-answer reads. Turn events and startup
-reconcile the existing agent-publish text append path; no new history body or
-storage worker is needed.
+thread replies, and canonical completed-answer reads. Turn events and the catch-up
+after a start reconcile the existing agent-publish text append path; no new history
+body or storage worker is needed. Readiness never waits for that catch-up
+([details](../../design/task-room-agent-requests.md#independent-room-contributions)).
 When a canonical answer becomes unavailable, the runtime checks the room receipt
 for that Session and turn. A delivered answer leaves later replies free to post.
 An unconfirmed answer remains visibly blocked and is logged with its Task,

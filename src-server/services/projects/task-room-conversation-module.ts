@@ -23,6 +23,8 @@ import type {
   TaskRoomWorkScope,
 } from './task-room-work-module.js';
 
+const LONGEST_REST_MS = 1_000;
+
 interface Dependencies {
   graph: Pick<TaskGraphService, 'startTaskRoomWork'>;
   readAgentLabel?(agentId: string): Promise<string | undefined>;
@@ -120,6 +122,36 @@ export class TaskRoomConversationModule {
     });
     this.publications.set(taskId, pending);
     return pending.done;
+  }
+
+  /**
+   * After a start: brings into every Task's chat what the last stop cut off.
+   * This grows with the Tasks of a home, so nothing waits for it. One Task at a
+   * time, and it rests as long as it worked. A Task somebody opens or asks an
+   * agent in is brought up to date right then, by `reconcile`.
+   *
+   * Every step is recorded under its own id: ended halfway, the next start
+   * looks at all Tasks again and adds only what is missing.
+   */
+  async catchUp(
+    taskIds: readonly string[],
+    failed: (taskId: string, error: unknown) => void,
+  ): Promise<void> {
+    for (const taskId of taskIds) {
+      const room = this.deps.room();
+      if (!room || room.closed) return;
+      const began = performance.now();
+      try {
+        await this.reconcile(taskId);
+        await room.reconcileRevisionPublications([taskId]);
+      } catch (error) {
+        if (!room.closed) failed(taskId, error);
+      }
+      await new Promise<void>((resolve) => {
+        const rest = Math.min(performance.now() - began, LONGEST_REST_MS);
+        setTimeout(resolve, rest).unref?.();
+      });
+    }
   }
 
   async observe(event: CanonicalRuntimeEvent): Promise<void> {

@@ -139,16 +139,18 @@ export function useSubmitTaskRoomAgentRequestMutation(
       current(captured);
       return result;
     },
-    onSettled: () =>
-      Promise.all([
-        cache.invalidateQueries({
-          queryKey: requestKey(taskId, incarnation, scope),
-        }),
-        cache.invalidateQueries({ queryKey: ['tasks'] }),
-        cache.invalidateQueries({
-          queryKey: taskQueries.graph(taskId).queryKey,
-        }),
-      ]),
+    // Not awaited: the answer is known, and the list of all Tasks can take
+    // seconds to read. Refused, nothing ran, so nothing else has changed. After
+    // a conflict the first try may have.
+    onSettled: (outcome) => {
+      const refused =
+        outcome?.kind === 'refused' && outcome.reason !== 'conflict';
+      for (const queryKey of [
+        requestKey(taskId, incarnation, scope),
+        ...(refused ? [] : [['tasks'], taskQueries.graph(taskId).queryKey]),
+      ])
+        void cache.invalidateQueries({ queryKey });
+    },
   });
 }
 

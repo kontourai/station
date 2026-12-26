@@ -1614,6 +1614,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   pendingReview?: boolean;
   /** Current turn only. A matching committed terminal supersedes the loss. */
   turnObservationLost?: TurnObservationLoss;
+  /**
+   * Present while the chat waits because Station ended during its turn. Every
+   * chat cut off by the same end of Station carries the same `restartId`, so
+   * a list can show them as one entry. The id is opaque.
+   */
+  interruptedBy?: { restartId: string };
   blockedReason?: string;
   failureCode?: string;
   /**

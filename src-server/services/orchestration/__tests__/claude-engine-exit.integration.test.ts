@@ -42,6 +42,7 @@ import {
 } from '../../../providers/__tests__/claude-engine-process-test-utils.js';
 import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
+import { PollSessionSnapshot } from '../attached-session-poll-snapshot.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -110,25 +111,41 @@ function startEngine() {
 const alive = () =>
   engines.filter((c) => c.exitCode === null && c.signalCode === null);
 
-beforeEach(() => {
-  dir = tempDir('zz-verify-claude-');
-  store = new EventStore(join(dir, 'o.sqlite'));
-  mockFindCliBinaryAsync.mockResolvedValue(null);
-  mockRunCliCommand.mockResolvedValue(null);
-  adapter = new ClaudeAdapter({ engineExitStreamGraceMs: 20 } as never);
+/** Station over the current store and adapter; a second call is a restart. */
+function newService() {
   const registry: IProviderAdapterRegistry = {
     register() {},
     get: (p: string) => (p === 'claude' ? (adapter as never) : undefined),
     list: () => [adapter as never],
   } as never;
-  warn.mockReset();
-  service = new OrchestrationService({
+  return new OrchestrationService({
     adapterRegistry: registry,
     eventBus: new EventBus(),
     eventStore: store,
     logger: { debug: vi.fn(), warn },
     preToolPolicyReplaced: async (threadId: string) => replaced.has(threadId),
   });
+}
+
+/** Tied to the store the way the Station's runtime ties it. */
+const newAdapter = () =>
+  new ClaudeAdapter({
+    engineExitStreamGraceMs: 20,
+    nativeSessionOwnership: {
+      assertMutable: (id) => store.assertNativeSessionMutable(id),
+      claim: (key, id, rebind, resumeCursor) =>
+        store.claimNativeSessionIdentity(key, id, rebind, resumeCursor),
+      retired: (id) => store.recordNativeSessionRetired(id),
+    },
+  });
+beforeEach(() => {
+  dir = tempDir('zz-verify-claude-');
+  store = new EventStore(join(dir, 'o.sqlite'));
+  mockFindCliBinaryAsync.mockResolvedValue(null);
+  mockRunCliCommand.mockResolvedValue(null);
+  adapter = newAdapter();
+  warn.mockReset();
+  service = newService();
   engines.length = 0;
   replaced.clear();
 });
@@ -769,5 +786,71 @@ describe('a Claude engine that dies after its launch configuration was replaced'
     expect(kills).toHaveLength(killsAfterFailure);
     expect(mockQuery.mock.calls).toHaveLength(1);
     expect(alive()).toEqual([child]);
+  });
+
+  test('a first turn that ends at once keeps its Claude conversation over a restart', async () => {
+    const { q } = await start();
+    const sent = await send(T);
+    expect(sent).toMatchObject({ ok: true });
+    // The engine takes the message; only then can the turn end.
+    const input = mockQuery.mock.calls[0]![0].prompt[Symbol.asyncIterator]();
+    await input.next();
+    await vi.waitFor(() => expect(methods()).toContain('turn.started'));
+    // Named and finished in one go, before anything lists the live Sessions.
+    q.push({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'claude-native-1',
+      cwd: dir,
+      model: 'claude-sonnet',
+      tools: [],
+      mcp_servers: [],
+    });
+    q.push({
+      type: 'result',
+      subtype: 'success',
+      session_id: 'claude-native-1',
+      is_error: false,
+      result: 'done',
+      stop_reason: 'end_turn',
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      uuid: 'result-1',
+    });
+    await vi.waitFor(() => expect(methods()).toContain('turn.completed'));
+
+    const stored = store.readSessionByThread(T);
+    expect(adapter.nativeSessionIdentity(stored?.resumeCursor)).toEqual({
+      sessionId: 'claude-native-1',
+    });
+    // The transcript Claude Code wrote for this chat is Station's own, so it
+    // is not offered again as one from outside.
+    expect(
+      new PollSessionSnapshot(store.readSessions()).ownsNativeSession(
+        { provider: 'claude', sessionId: 'claude-native-1' } as never,
+        adapter as never,
+      ),
+    ).toBe(true);
+
+    // Station ends without a goodbye; the next one reads only the store.
+    const before = service;
+    const engineBefore = adapter;
+    adapter = newAdapter();
+    service = newService();
+    try {
+      mockQuery.mockClear();
+      mockQuery.mockReturnValue(endableQuery());
+      const { cont, sent: next } = await continueConversation('and tomorrow?');
+      expect(next).toMatchObject({ ok: true });
+      // The same Claude conversation goes on, not a new one with a copy.
+      expect(cont.transcriptSeed).toBeUndefined();
+      expect(mockQuery).toHaveBeenCalledOnce();
+      expect(mockQuery.mock.calls[0]![0].options.resume).toBe(
+        'claude-native-1',
+      );
+    } finally {
+      await before.shutdown().catch(() => undefined);
+      await engineBefore.stopAll().catch(() => undefined);
+    }
   });
 });

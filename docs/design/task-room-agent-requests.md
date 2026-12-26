@@ -291,6 +291,15 @@ best-effort reconciliation is scheduled after the response. Session exit also
 uses the immutable room binding to find independently requested work. Recovery
 reconciles lifecycle history and agent presence; it never retries provider execution.
 
+Station is ready before the chats of all Tasks caught up, because that work grows
+with the number of Tasks. They follow one at a time, Tasks in progress first, and
+Station rests between them as long as each one took, at most a second. Opening the
+chat of a Task brings that Task up to date at once. A chat that cannot catch up is
+logged with its Task and holds up neither the start nor the other chats. Every
+publication has an id of its own: after a start that ended halfway, the next one
+looks at all Tasks again and adds only what is missing. A move to another Station
+first brings the Task up to date, since the source is sealed for good.
+
 Local persistence tests at `9f8b407fa` exercised the real journal, SQLite binding
 and room history; the old lifecycle implementation failed the independent-agent
 case and the restored implementation passed. Scope-check repairs at `5a3d5b4e5`
@@ -460,7 +469,12 @@ trustworthy acknowledgement and Station's own records cannot rule it out.
 `refused` means it surely did not. Either the post-reservation authority check
 refused before entering delegation, or the start failed while the Session has
 no open or unclear turn start and no recorded turn. The response then carries
-`folder-busy`, `own-copy` or `not-started` instead of a record. The log names
+`folder-busy`, `own-copy` or `not-started` instead of a record. A busy folder
+comes with who has it, a Task or a chat, if the requester could open that
+themselves, and whether the agent only waits for a person. The person can then
+start beside it (**Start now anyway**): both agents change the same files, and
+both Sessions record the warning. A Project whose policy is `refuse` does not
+offer that. The log names
 the failure's class, code and functions, never its message, prompt or paths.
 No stored row automatically
 starts another execution. A settlement write failure remains an error rather
@@ -553,7 +567,11 @@ meanwhile, runs beside the new one. Concurrent views compare their last saved
 snapshot before a write or removal, so a stale composer cannot overwrite newer
 uncertain intent. Discard says that a request already sent may still run: it
 removes the local copy and ends the sending, not work Station has. Cancel keeps
-the saved copy.
+the saved copy. While one box is still sending, a second open box for the same
+Task leaves the copy to it. Discard always frees its own box: a copy that
+another box saved instead stays and is offered. A restored request, or one whose
+sending gave up, is looked up the same way while the box shows it, so nobody has
+to check its state by hand.
 
 Recovery partitions include the saved Station connection, API origin, current
 authorization generation, Project, Task ID and Task creation time, plus applicable

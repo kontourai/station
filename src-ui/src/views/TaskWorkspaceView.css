@@ -1425,6 +1425,11 @@
   .empty__description {
   visibility: hidden;
 }
+/* On a phone the notice is taller, and takes the place of the whole welcome. */
+.task-room-messages:has(~ .task-room-composer--compact .task-room-send-notice)
+  .task-room-welcome {
+  visibility: hidden;
+}
 .task-room-messages:has(.task-room-welcome)
   ~ .task-room-composer
   .room-composer__frame {
@@ -1474,10 +1479,6 @@
 .task-room-panel h2:not(:where(.task-relationships .page-section__title)) {
   font: 600 var(--k-text-lg) / var(--k-leading-normal) var(--k-font-ui);
   margin: 0 0 var(--k-space-2);
-}
-.task-room-hint {
-  color: var(--k-text-muted);
-  margin: 0 0 var(--k-space-5);
 }
 .task-room-rail {
   border-left: 1px solid var(--k-line);
@@ -1955,6 +1956,17 @@
 .task-room-editor > p:empty {
   display: none;
 }
+/* The hint and the save status take turns on one line, so nothing moves. */
+.task-room-save-line {
+  display: grid;
+  min-height: calc(var(--k-text-sm) * 1.5);
+}
+.task-room-save-line > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 /* Lies over the end of the brief, in view, and takes no room of its own. */
 .task-room-editor__note {
   position: sticky;
@@ -2204,11 +2216,6 @@
   align-items: center;
   gap: var(--k-space-2);
   margin: var(--k-space-2) 0 0;
-}
-
-.task-room-header-notices .button {
-  flex: none;
-  min-block-size: var(--touch-target-min, 0px);
 }
 
 .task-room-status-reason summary {

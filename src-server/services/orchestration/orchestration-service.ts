@@ -1595,6 +1595,12 @@ interface OrchestrationServiceOptions {
    * cannot re-bind, so the conversation's next turn starts a successor.
    */
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
+  /**
+   * Turns that a recovery sends again wait for `beginWaitingRecoveries()`: an
+   * engine started for one gets this Station's own tools by its address,
+   * which answers only once the startup is done.
+   */
+  recoveriesWaitForStation?: boolean;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
   /**
@@ -2426,6 +2432,32 @@ async function withSessionLocalProjectId(
       },
     };
   return _untrusted === undefined ? input : { ...input, metadata: rest };
+}
+
+/**
+ * What an engine's event says once Station is stopping. Its process was ended
+ * by the same signal, so an error is no failure of the engine, and its exit is
+ * Station's own: the open turn stays for the next start, which closes it as
+ * interrupted and offers to continue it.
+ */
+function endedWithStation(
+  event: CanonicalRuntimeEvent,
+): CanonicalRuntimeEvent | undefined {
+  if (event.method === 'runtime.error') return undefined;
+  // Station's own engine has no process: its answer just breaks off.
+  if (
+    event.method === 'turn.aborted' &&
+    event.reason === 'stream_ended_without_finish'
+  )
+    return undefined;
+  // An adapter that ended the session itself, such as for a person's Stop, said why.
+  if (
+    event.method === 'session.exited' &&
+    event.reason !== 'stopped' &&
+    event.reason !== 'superseded'
+  )
+    return { ...event, reason: ORCHESTRATION_SHUTDOWN_EXIT_REASON };
+  return event;
 }
 
 /**
@@ -3464,6 +3496,7 @@ export class OrchestrationService {
   /** Flow run / policy hooks / workflow sidecar (epic archive#4024, archive#4218). */
   private readonly flowPolicy: FlowPolicySidecar;
   private readonly recoveryCoordinator?: SessionRecoveryCoordinator;
+  private recoveriesWait: boolean;
   private readonly credentialRecovery?: CredentialRecoveryModule;
   private readonly conversationHistoryReader?: ConversationHistoryReadService;
   private readonly turnDeduplicator?: TurnDeduplicator;
@@ -3634,6 +3667,7 @@ export class OrchestrationService {
   }
 
   constructor(private readonly options: OrchestrationServiceOptions) {
+    this.recoveriesWait = options.recoveriesWaitForStation === true;
     this.nativeForkStoredReadVerifier = options.nativeForkStoredReadVerifier;
     this.finishedSessionParking = new FinishedSessionParking({
       afterMs: finishedSessionParkAfterMs({
@@ -4695,6 +4729,7 @@ export class OrchestrationService {
           this.options.eventStore?.listSessionProjectionEvents(threadId) ?? []
         ).map((stored) => stored.payload),
       sessionAdapterFor: (threadId) => this.sessionAdapters.get(threadId),
+      requestedStops: this.options.eventStore,
       publishEvent: (event) => {
         this.projectAndPublishEvent(event);
       },
@@ -4887,17 +4922,14 @@ export class OrchestrationService {
         this.sessionAttachmentSettledSignal.settle();
         receiptBus.publish({ kind: 'session.attachment.settled' });
         try {
-          this.recoveryCoordinator?.reconcile();
+          // First: nothing below may go on with a turn somebody stopped.
+          this.cooperativeStop.settleStopsFromBefore();
         } catch (error) {
-          // Startup recovery is intentionally fire-and-forget. A store may
-          // have been retired while its final settlement microtask was still
-          // queued; never turn that teardown race into an unhandled process
-          // rejection after attachment state has already settled.
-          this.options.logger.warn(
-            'Recovery-intent reconciliation did not complete after session attachment settled',
-            { error: errorMessage(error) },
-          );
+          this.options.logger.warn('Stops from before the start are unread', {
+            error: errorMessage(error),
+          });
         }
+        this.reconcileRecoveries();
         // archive#4080: after recovered sessions are tracked, so a
         // thread's provider/owner can resolve the same way any other
         // post-recovery read of it does. Fire-and-forget, like the
@@ -5779,6 +5811,30 @@ export class OrchestrationService {
     return this.adapterRetirement.settleRetirements();
   }
 
+  /** This Station answers: what `recoveriesWaitForStation` held back begins. */
+  beginWaitingRecoveries(): void {
+    if (!this.recoveriesWait) return;
+    this.recoveriesWait = false;
+    this.reconcileRecoveries();
+  }
+
+  /** Once the sessions are attached and, where asked for, Station answers. */
+  private reconcileRecoveries(): void {
+    if (this.recoveriesWait || !this.sessionAttachmentSettled) return;
+    try {
+      this.recoveryCoordinator?.reconcile();
+    } catch (error) {
+      // Startup recovery is intentionally fire-and-forget. A store may have
+      // been retired while its final settlement microtask was still queued;
+      // never turn that teardown race into an unhandled process rejection
+      // after attachment state has already settled.
+      this.options.logger.warn(
+        'Recovery-intent reconciliation did not complete after session attachment settled',
+        { error: errorMessage(error) },
+      );
+    }
+  }
+
   /**
    * Resolves once THIS runtime's `initialize()` has settled session
    * attachment — the same moment, and for the same reason, that
@@ -5842,7 +5898,20 @@ export class OrchestrationService {
     this.cascadeDeliveryAbort.abort();
   }
 
+  private stationStopping = false;
+
+  /**
+   * The stop signal reaches the engines at the same moment as Station, long
+   * before {@link shutdown} runs: a supervised Station drains its connections
+   * first. Called at the signal, so that an engine it ends is not recorded as
+   * one that failed.
+   */
+  stationIsStopping(): void {
+    this.stationStopping = true;
+  }
+
   async shutdown(): Promise<void> {
+    this.stationStopping = true;
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
     this.revokeServerLogReads();
@@ -5882,6 +5951,15 @@ export class OrchestrationService {
           this.adapterRetirement.runCleanupWithinDeadline(
             () => cascadeReconciliation,
             'Cascade stop delivery shutdown',
+          ),
+        ])
+      : [];
+    const openStops = this.cooperativeStop.settleOpenStops();
+    const openStopResults = openStops
+      ? await Promise.allSettled([
+          this.adapterRetirement.runCleanupWithinDeadline(
+            async () => void (await openStops),
+            'Open stops at shutdown',
           ),
         ])
       : [];
@@ -5956,6 +6034,7 @@ export class OrchestrationService {
     const failures = [
       ...(await retirementResults),
       ...cascadeResults,
+      ...openStopResults,
       ...roomParkingResults,
       ...cleanupResults,
     ].flatMap((result) =>
@@ -16792,6 +16871,17 @@ export class OrchestrationService {
             : undefined;
         try {
           if (!this.isAdapterCurrent(adapter)) continue;
+          if (this.stationStopping) {
+            const kept = endedWithStation(event);
+            if (!kept) {
+              this.options.logger.debug('Engine ended with Station', {
+                provider: adapter.provider,
+                threadId: event.threadId,
+              });
+              continue;
+            }
+            event = kept;
+          }
           this.observeStartedSessionEvent(adapter, event);
           if (event.method === ('content.host-images' as string)) {
             // Station derives this from files it read itself; an engine's
