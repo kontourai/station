@@ -3,7 +3,10 @@
  * Dispatches server-pushed events to React Query invalidations and callbacks.
  */
 
-import { TURN_COMPLETION_NOTIFICATION_SOURCE } from '@kontourai/station-contracts/notification';
+import {
+  type NotificationEnvelopeV1,
+  TURN_COMPLETION_NOTIFICATION_SOURCE,
+} from '@kontourai/station-contracts/notification';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   applyACPStatusEvent,
@@ -18,9 +21,11 @@ import {
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceContext';
+import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { isChatSnoozed } from '../utils/snoozed-chats';
 import { GENERAL_EVENTS_RESUMED_EVENT } from './orchestration/resumeCursor';
 import { subscribeSharedOrchestrationStream } from './orchestration/sharedStreamListeners';
 
@@ -84,22 +89,42 @@ export function handleNotificationDeliveredToast(
   if (!isCurrent()) return;
   const metadata = data.metadata as Record<string, unknown> | undefined;
   if (!metadata?.envelope) {
-    presentDelivery(data, metadata, isCurrent);
+    if (!isSnoozedNews(data)) presentDelivery(data, metadata, isCurrent);
     return;
   }
   // Load the envelope reader only on delivery. Never interrupt when we
   // cannot verify the envelope's silence policy.
   void import('@kontourai/station-shared/notification-envelope').then(
     ({ readNotificationEnvelope }) => {
-      if (
-        !isCurrent() ||
-        readNotificationEnvelope({ metadata })?.interrupt === 'silent'
-      )
+      if (!isCurrent()) return;
+      const envelope = readNotificationEnvelope({ metadata });
+      if (envelope?.interrupt === 'silent' || isSnoozedNews(data, envelope))
         return;
       presentDelivery(data, metadata, isCurrent);
     },
     () => {},
   );
+}
+
+/** An answer or a notice from a chat the person has snoozed. */
+function isSnoozedNews(
+  data: Record<string, unknown>,
+  envelope?: NotificationEnvelopeV1,
+): boolean {
+  const asks = envelope
+    ? envelope.urgency === 'attention' || envelope.urgency === 'failed'
+    : data.category !== 'turn-completed';
+  if (asks) return false;
+  const agent = envelope?.source.kind === 'agent' ? envelope.source : undefined;
+  const named = (data.metadata as Record<string, unknown> | undefined)
+    ?.sessionId;
+  const sessionId = typeof named === 'string' ? named : agent?.sessionId;
+  if (!sessionId) return false;
+  return isChatSnoozed([
+    agent?.conversationId,
+    activeChatsStore.getChatForExecutionSession(sessionId)?.conversationId,
+    sessionId,
+  ]);
 }
 
 function presentDelivery(

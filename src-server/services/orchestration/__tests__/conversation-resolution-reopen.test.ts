@@ -164,6 +164,7 @@ describe('quiet activity keeps it settled', () => {
     expect(store.readSnoozes(OWNER)['conversation-1']).toEqual({
       until,
       revision: 1,
+      at: expect.any(Number),
     });
     expect(settledFor(OWNER)).toEqual(['conversation-1', 'conversation-2']);
     expect(settledFor(CAROL)).toEqual(['conversation-1']);

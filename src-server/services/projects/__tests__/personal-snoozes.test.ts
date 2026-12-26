@@ -18,7 +18,7 @@ const at = (minutes: number) => new Date(NOW + minutes * 60_000).toISOString();
 const as = (userId: string) =>
   sessionReadAuthorityFromRequest(userId, undefined, undefined);
 const computer = as('human:local:operator');
-const phone = as('device:phone');
+const phone = as('human:device:phone');
 const guest = as('human:guest');
 const chat: SnoozeSubject = {
   id: 'needs_input:t1',
@@ -102,7 +102,7 @@ test('holds for alerts until something newer needs the person', () => {
 test('former snoozes of every sign-in are taken over, and the later time wins', () => {
   const { snoozes, formerSnoozes } = home({
     'human:local:operator': { [chat.id]: { version: at(-5), until: at(30) } },
-    'device:phone': { [chat.id]: { version: at(-5), until: at(90) } },
+    'human:device:phone': { [chat.id]: { version: at(-5), until: at(90) } },
     'human:guest': { [chat.id]: { version: at(-5), until: at(200) } },
   });
   expect(snoozes.read(computer, [chat], NOW).get(chat.id)).toBe(at(90));
@@ -113,7 +113,7 @@ test('former snoozes of every sign-in are taken over, and the later time wins', 
 
 test('a former snooze never shortens the kept one, nor puts back what was woken', () => {
   const former = {
-    'device:phone': { [chat.id]: { version: at(-5), until: at(30) } },
+    'human:device:phone': { [chat.id]: { version: at(-5), until: at(30) } },
   };
   const longer = home(former);
   longer.snoozes.change(computer, 'chat', NOW + 60 * 60_000, NOW);
@@ -126,7 +126,7 @@ test('a former snooze never shortens the kept one, nor puts back what was woken'
 
 test('a former snooze of something that has asked again since is dropped', () => {
   const { snoozes, formerSnoozes } = home({
-    'device:phone': { [chat.id]: { version: at(-20), until: at(30) } },
+    'human:device:phone': { [chat.id]: { version: at(-20), until: at(30) } },
   });
   expect(snoozes.read(phone, [chat], NOW).size).toBe(0);
   expect(formerSnoozes()).toEqual({});
@@ -135,7 +135,7 @@ test('a former snooze of something that has asked again since is dropped', () =>
 test('a deleted chat leaves nothing in the former snoozes, whoever made them', () => {
   const snooze = { version: at(-5), until: at(30) };
   const { store, formerSnoozes } = home({
-    'device:phone': {
+    'human:device:phone': {
       'needs_input:codex:t1': snooze,
       'session-failed:child': snooze,
       'session-failed:codex:t10': snooze,
@@ -144,7 +144,7 @@ test('a deleted chat leaves nothing in the former snoozes, whoever made them', (
   });
   store.forget(['chat', 'codex:t1', 'child']);
   expect(formerSnoozes()).toEqual({
-    'device:phone': { 'session-failed:codex:t10': snooze },
+    'human:device:phone': { 'session-failed:codex:t10': snooze },
     'human:guest': { 'approval:n1': snooze },
   });
 });

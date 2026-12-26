@@ -185,7 +185,9 @@ describe('personal conversation resolution through its routes', () => {
     expect(await h.snoozes(phone)).toEqual(state);
     expect(
       new ConversationWorkStateStore(h.directory).readSnoozes('personal:owner'),
-    ).toEqual(state);
+    ).toEqual({
+      conversation: { until, revision: 1, at: expect.any(Number) },
+    });
     expect(await h.snoozes('human:tailnet:other')).toEqual({});
     expect((await h.snooze(null, 1, phone)).status).toBe(200);
     expect((await h.snooze(until, 1)).status).toBe(409);
@@ -228,7 +230,7 @@ describe('personal conversation resolution through its routes', () => {
     const h = setup();
     h.enable();
     const owner = 'human:local:operator';
-    const phone = 'device:phone';
+    const phone = 'human:device:phone';
     const pin = async (
       pinned: boolean,
       ago: number,

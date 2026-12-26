@@ -332,6 +332,7 @@ agent-activity card.
   definition and goes out: it also ends the snooze. One whose alert was still
   waiting when the person snoozed is not sent after all.
 - The card leaves the chat out, so it has neither a row, a count nor an alert.
+- Inside the app, a snoozed chat's finished answer makes no banner and no sound.
 - Other people who can read the chat are not affected.
 - If the record cannot be read, the alert goes out.
 

@@ -4193,10 +4193,13 @@ describe('versioned attention snooze', () => {
     const item = (await service.list()).items[0]!;
     expect(item.kind).toBe('setup-incomplete');
     expect(await service.acknowledge(item.id)).toBe(false);
-    await service.snooze(item.id, until);
+    // It is dated when the Station noticed it, which is really now.
+    f.advance(Date.now() - Date.parse(now));
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    await service.snooze(item.id, later);
     expect(await service.list()).toMatchObject({
       pendingCount: 0,
-      items: [{ snoozedUntil: until }],
+      items: [{ snoozedUntil: later }],
     });
   });
 
@@ -4249,6 +4252,35 @@ describe('versioned attention snooze', () => {
     ).toBe(true);
   });
 
+  test('one snooze quiets every open request of a chat, and a new one brings all back', async () => {
+    const f = await fixture();
+    Object.assign(f.sessions[0], { lifecycleState: 'running' });
+    const request = (name: string, at = now) =>
+      registryApproval({
+        id: name,
+        createdAt: at,
+        updatedAt: at,
+        metadata: {
+          requestKind: 'registry',
+          approvalId: name,
+          sessionId: 'snooze',
+        },
+      });
+    const notifications = [request('first'), request('second')];
+    const service = makeService({
+      ...f,
+      notifications,
+      approvalRegistry: { has: () => true },
+    });
+    const { items, needsYouCount } = await service.list();
+    expect(needsYouCount).toBe(2);
+    await service.snooze(items[0].id, until);
+    expect((await service.list()).needsYouCount).toBe(0);
+
+    notifications.push(request('third', '2026-07-23T12:01:00.000Z'));
+    expect((await service.list()).needsYouCount).toBe(3);
+  });
+
   test('a finished answer leaves the chat snoozed, a new failure wakes it', async () => {
     const f = await fixture();
     Object.assign(f.sessions[0], {
@@ -4256,17 +4288,18 @@ describe('versioned attention snooze', () => {
       conversationId: 'chat',
       lifecycleChangedAt: now,
     });
+    const notifications = [
+      registryApproval({
+        metadata: {
+          requestKind: 'registry',
+          approvalId: 'asked-before',
+          sessionId: 'snooze',
+        },
+      }),
+    ];
     const service = makeService({
       ...f,
-      notifications: [
-        registryApproval({
-          metadata: {
-            requestKind: 'registry',
-            approvalId: 'asked-before',
-            sessionId: 'snooze',
-          },
-        }),
-      ],
+      notifications,
       approvalRegistry: { has: () => true },
     });
     const [approval] = (await service.list()).items;
@@ -4281,17 +4314,15 @@ describe('versioned attention snooze', () => {
     });
     expect((await service.list()).needsYouCount).toBe(0);
 
+    notifications.length = 0;
     Object.assign(f.sessions[0], {
       lifecycleState: 'failed',
       lifecycleChangedAt: '2026-07-23T12:02:00.000Z',
       updatedAt: '2026-07-23T12:02:00.000Z',
     });
     const awake = (await service.list()).items;
-    expect(awake.map(({ kind }) => kind).sort()).toEqual([
-      'approval',
-      'session-failed',
-    ]);
-    expect(awake.some(({ snoozedUntil }) => snoozedUntil)).toBe(false);
+    expect(awake.map(({ kind }) => kind)).toEqual(['session-failed']);
+    expect(awake[0]).not.toHaveProperty('snoozedUntil');
     expect(
       new ConversationWorkStateStore(f.home).readSnoozes(
         PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
@@ -4308,7 +4339,9 @@ describe('versioned attention snooze', () => {
     await expect(service.snooze(id, until)).rejects.toThrow(
       'Enable Attention snooze',
     );
-    expect(() => service.unsnooze(id)).toThrow('Enable Attention snooze');
+    await expect(service.unsnooze(id)).rejects.toThrow(
+      'Enable Attention snooze',
+    );
     await f.registry.setEnabled('attention-snooze', true);
     expect((await service.list()).pendingCount).toBe(0);
   });

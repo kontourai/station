@@ -107,6 +107,7 @@ function withSnoozes(sessions: unknown[] = []) {
       listSessionReadModel: async () => sessions,
       listOpenRequests: async () => new Map(),
       readSession: async () => null,
+      readSessionFlowRun: async () => undefined,
     } as never,
     {} as never,
     undefined,

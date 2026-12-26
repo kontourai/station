@@ -12,6 +12,7 @@ import {
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { stripAnsi, toastStore } from '../../contexts/ToastContext';
+import { isChatSnoozed } from '../../utils/snoozed-chats';
 import { isChatInForeground } from './chatForeground';
 import { isReplayThread } from './replay/replay-registry';
 
@@ -270,8 +271,15 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
   ) {
     return;
   }
-  const who = agentLabel(chat, terminal.provider);
   const answered = outcome === 'finished' || outcome === 'replied';
+  // Snoozed on the host: the answer waits in the chat list and the Inbox.
+  if (
+    answered &&
+    (!station || station.binding.affinity.kind === 'host') &&
+    isChatSnoozed([chat?.conversationId, terminal.threadId])
+  )
+    return;
+  const who = agentLabel(chat, terminal.provider);
   const navigateTo = chat?.conversationId ?? chatKey;
   const open = () => {
     navigationStore.setActiveChat(navigateTo);

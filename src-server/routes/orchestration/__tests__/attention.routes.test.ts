@@ -6,7 +6,7 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
@@ -153,6 +153,13 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
   const tempDir = trackTempDirs();
   const now = Date.parse('2026-10-28T12:00:00.000Z');
   const until = new Date(now + 3_600_000).toISOString();
+  // The requirement is dated when the projection notices it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   async function fixture(enabled = true) {
     const home = tempDir('attention-snooze-http-');
     const registry = new FeaturePreviewRegistry(

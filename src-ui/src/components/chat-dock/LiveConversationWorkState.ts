@@ -26,6 +26,7 @@ import {
   loadPendingSnoozes,
   savePendingSnoozes,
 } from '../../utils/pending-chat-snoozes';
+import { publishSnoozedChats } from '../../utils/snoozed-chats';
 import type { WorkFacts } from '../../views/home/work-facts';
 import type { PersonalWork, WorkState } from './useConversationWorkState';
 import { useSyncedPins } from './useSyncedPins';
@@ -293,6 +294,17 @@ function useSyncedSnoozes(
       );
     }
   }, [cache, key, namespace, pending, records, refreshedAt, scope]);
+
+  useEffect(() => {
+    const known = new Map<string, number>();
+    for (const [id, { until }] of Object.entries(records ?? {}))
+      if (until !== null) known.set(id, until);
+    // What this device has just chosen holds before the Station answers.
+    for (const [id, { snoozeUntil }] of Object.entries(pending))
+      if (snoozeUntil === null) known.delete(id);
+      else known.set(id, snoozeUntil);
+    return publishSnoozedChats(known);
+  }, [pending, records]);
 
   return useMemo<WorkState['snoozes']>(() => {
     if (!namespace || !records || snapshot === undefined) return;
