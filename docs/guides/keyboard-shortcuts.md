@@ -95,8 +95,12 @@ palette, also while you write in a message box. Use the arrow keys to move and
 Enter to open the selected chat. Ctrl+Enter opens it in the dock. Escape closes
 the palette.
 
+**⌘D** shows the chat with the cursor in its message box. Pressed there, it hides
+the chat again. In Chats it goes to the message box.
+
 On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
 **⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+A hidden list stays hidden the next time you open Station here.
 On Windows and Linux, use Alt for Option and Ctrl for Command.
 
 ## Shortcut list
