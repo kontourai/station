@@ -1,0 +1,7 @@
+{
+  "revision": "e4be9aa6b089615de7c6403a98ebf10bb5ea2581",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the browser and native review split against the changed adapter and Settings caller. Only the reporting of refused native reviews changed; the consent transaction, staging and supervisor handoff did not.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/routes/system/account-sharing-routes.ts","src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts","src-ui/src/platform/native/accountSharingConsent.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}

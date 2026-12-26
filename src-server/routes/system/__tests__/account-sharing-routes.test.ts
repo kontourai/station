@@ -134,7 +134,20 @@ async function harness(
     );
   };
   const approve = (response: Response) => decide(response);
+  const describeReview = async (response: Response) => {
+    const { data } = await readJson<{ data: { confirmation: { id: string } } }>(
+      response,
+    );
+    const review = consentChannel.store.renderReview(
+      consentChannel.tenantId,
+      data.confirmation.id,
+      'consent-session',
+    );
+    if (!review.ok) throw new Error(`Review failed: ${review.reason}`);
+    return review.transaction.description;
+  };
   return {
+    describeReview,
     homeDirectory,
     call,
     approve,
@@ -148,6 +161,48 @@ async function harness(
 const enable = { enabled: true, publicOrigin: OFFERED };
 
 describe('Project sharing settings route (#4305)', () => {
+  test('the review says what stops, and who a computer-only address can serve', async () => {
+    const summary =
+      'Station will restart to apply this setting. Chats and automations running now will stop.';
+    const h = await harness();
+    expect(await h.describeReview(await h.call('PUT', enable))).toMatchObject({
+      summary,
+      items: [{ label: 'Sign-in address', detail: OFFERED }],
+      warning: 'People can sign in and be invited to Projects.',
+    });
+    expect(
+      await h.describeReview(
+        await h.call('PUT', {
+          enabled: true,
+          publicOrigin: 'http://localhost:3000',
+        }),
+      ),
+    ).toMatchObject({
+      items: [{ label: 'Sign-in address', detail: 'http://localhost:3000' }],
+      warning:
+        'People can sign in and be invited to Projects, but only on the computer Station runs on.',
+    });
+
+    const on = await harness({
+      state: {
+        active: {
+          projectSharing: true,
+          localAccounts: true,
+          externalProvider: false,
+          publicOrigin: OFFERED,
+        },
+      },
+    });
+    expect(
+      await on.describeReview(await on.call('PUT', { enabled: false })),
+    ).toMatchObject({
+      title: 'Turn off Project sharing?',
+      summary,
+      items: [],
+      warning: 'People will no longer be able to sign in.',
+    });
+  });
+
   test('refuses approval when deployment authority changes after review was requested', async () => {
     const h = await harness();
     const response = await h.call('PUT', enable);

@@ -4,6 +4,7 @@ import type {
   AccountSharingOriginOption,
   AccountSharingSettingView,
 } from '@kontourai/station-contracts/local-accounts';
+import { isLoopbackOrUnspecifiedUrl } from '@kontourai/station-contracts/station-routes';
 import { type Context, Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import { z } from 'zod/v3';
@@ -380,16 +381,17 @@ export function createAccountSharingRoutes(
         title: choice.enabled
           ? 'Turn on Project sharing?'
           : 'Turn off Project sharing?',
-        summary: 'Station will restart to apply this setting.',
-        items: [
-          {
-            label: 'Sign-in address',
-            detail: choice.enabled ? choice.publicOrigin : 'Off',
-          },
-        ],
-        warning: choice.enabled
-          ? 'People can sign in and be invited to Projects.'
-          : 'People will no longer be able to sign in.',
+        // The outgoing generation aborts running agent turns as it shuts down.
+        summary:
+          'Station will restart to apply this setting. Chats and automations running now will stop.',
+        items: choice.enabled
+          ? [{ label: 'Sign-in address', detail: choice.publicOrigin }]
+          : [],
+        warning: !choice.enabled
+          ? 'People will no longer be able to sign in.'
+          : isLoopbackOrUnspecifiedUrl(choice.publicOrigin)
+            ? 'People can sign in and be invited to Projects, but only on the computer Station runs on.'
+            : 'People can sign in and be invited to Projects.',
         approveLabel: 'Confirm and restart',
         denyLabel: 'Cancel',
       },

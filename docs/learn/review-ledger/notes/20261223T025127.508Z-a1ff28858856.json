@@ -1,0 +1,7 @@
+{
+  "revision": "0087834ec0bcc19801f69b5139541f81fe037cd8",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the refused review sentence against the updated Settings caller. The reason and draft now also stay visible while Station cannot be reached; the 60 second reconciliation of a lost decision reply is unchanged.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts","src-ui/src/platform/native/accountSharingConsent.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}

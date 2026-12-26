@@ -107,18 +107,25 @@ Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
 (`project-sharing-setting`), also available in **Settings → Advanced →
 Feature previews**. Select a sign-in address and choose **Review change**,
-then **Open review** to confirm the restart separately. While the preview is off
+then **Review in the app dialog** in the native app or **Open review** in a
+browser to confirm the restart. While the preview is off
 the route refuses with `feature_preview_disabled`, but a saved choice stays in
 force, so turning the preview off never signs invited people out.
 
 - **Who and confirmation.** The operator can request a change with an operator
   credential or a home-possession Device. A paired Device with `access:manage`
   alone or a Project administrator cannot request one. App-origin scripts
-  with the host browser session can request a review but cannot decide it. Open the
+  with the host browser session can request a review but cannot decide it. In a browser, open the
   separate confirmation page and approve the displayed choice. On the same
   machine, the browser's transaction-bound consent session permits that review;
   the page's one-use nonce and origin keep app-origin scripts from deciding it.
   The listener and browser must be able to use the consent session on its host.
+  In the native app, the confirmation action instead opens the existing OS
+  consent dialog over the authenticated Station connection. It does not require
+  exposing the separate consent port to the phone. Browser review over Tailscale
+  still requires a separate HTTPS consent mapping, selected through the
+  dynamic publication preview or legacy `STATION_TRUSTED_CONSENT_ORIGIN`; see
+  [reaching the consent origin](deployment.md#reaching-the-consent-origin-over-https).
   This is not a passkey or proof that a person is present: a local script with
   the operator credential can automate the review and decision. A device-bound
   operator passkey session is not accepted by this setting yet.
@@ -137,9 +144,25 @@ force, so turning the preview off never signs invited people out.
   `<STATION_HOME>/config/account-sharing.json` and asks the
   [process supervisor](../design/process-supervisor.md) to hand off to a new
   generation. A staged choice is not eligible for boot until the handoff
-  starts draining. Open requests drain and clients reconnect. A Station started
+  starts draining. Open requests drain and clients reconnect. Running agent
+  turns stop, as in any restart, and the review says so. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
   sidecar) refuses the change instead of applying half of it.
+  When the active choice already matches an armed pending choice, Settings
+  refreshes for up to 30 seconds to observe the startup commit clearing it.
+  During this check, Settings shows **Saving**. If the change remains pending,
+  select **Check again** to recheck persistence without writing the choice
+  again or requesting another restart.
+  If a review fails before anything can be decided, Settings says why and keeps
+  the draft. An app connected at a different hostname from the
+  configured approval origin is told which address to use.
+  A lost review or apply reply is treated as uncertain: Settings checks the
+  server for up to 60 seconds before restoring an unconfirmed draft. A retry
+  first rechecks active and pending state to avoid submitting a late-applied
+  choice again. Restart watching uses the same bound. An unused confirmation
+  expires at its server-issued deadline; an opened review gets a bounded
+  reconciliation window because its decision might still be in flight.
+  The app action names the OS dialog; browsers open the separate review page.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for
   example, an account store whose authority secret is missing), Station starts

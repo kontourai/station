@@ -166,6 +166,20 @@
 
     "src-server/runtime/consent/consent-listener.ts",
 
+    "src-desktop/src/native_requester_consent.rs",
+
+    "src-ui/src/platform/native/requesterConsent.ts",
+
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
+
+    "src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx",
+
+    "src-server/routes/system/account-sharing-routes.ts",
+
+    "src-ui/src/platform/native/accountSharingConsent.ts",
+
+    "src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts",
+
     "src-server/services/identity/operator-sessions.ts",
 
     "src-server/adapters/pty-process-groups.ts",

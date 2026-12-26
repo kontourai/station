@@ -1,0 +1,15 @@
+{
+  "revision": "e4be9aa6b089615de7c6403a98ebf10bb5ea2581",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Read the tauri.ts change: only the native consent review command's error path changed, keeping the host's code and message through readNativeCommandError. The Android build, desktop build, tray and channel port guides make no claim about consent review; the adapter behaviour they describe is unchanged.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Read the tauri.ts change: only the native consent review command's error path changed, keeping the host's code and message through readNativeCommandError. The Android build, desktop build, tray and channel port guides make no claim about consent review; the adapter behaviour they describe is unchanged.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Read the tauri.ts change: only the native consent review command's error path changed, keeping the host's code and message through readNativeCommandError. The Android build, desktop build, tray and channel port guides make no claim about consent review; the adapter behaviour they describe is unchanged.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Read the tauri.ts change: only the native consent review command's error path changed, keeping the host's code and message through readNativeCommandError. The Android build, desktop build, tray and channel port guides make no claim about consent review; the adapter behaviour they describe is unchanged.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Read the tauri.ts change: only the native consent review command's error path changed, keeping the host's code and message through readNativeCommandError. The Android build, desktop build, tray and channel port guides make no claim about consent review; the adapter behaviour they describe is unchanged.","inputs":["src-ui/src/platform/native/tauri.ts"]}
+  ]
+}

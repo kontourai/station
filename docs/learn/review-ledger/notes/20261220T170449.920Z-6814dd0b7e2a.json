@@ -1,0 +1,21 @@
+{
+  "revision": "c665910652cd2fc20cb12ac24af53a45663e610a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the native HTTP response changes in lib.rs with the desktop startup readiness section. Capturing a sharing confirmation after profile revalidation leaves the sidecar identity ticket and window reveal transitions unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/memory-exhaustion-continuation.ts","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked native broker selection, pinned request rebasing, credential binding and response capture in lib.rs. HTTP 202 capture for the sharing transaction does not change the pinned target, local grant minting or desktop host eligibility. This review did not exercise an installed host.","inputs":["docs/design/local-host-trust.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the link to Coordinator in #general and its personal Station restriction in the Settings guide. The sharing edit distinguishes app and browser review actions. It leaves the coordinator restriction and shared Task handoff unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the project-sharing catalog entry, focusable System target, device-specific sign-in address hint and separate app and browser actions. The rendered caller test exercises focus and the accounts tests cover refresh after enable and disable. Installed app verification remains separate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the catalog integration against the operator route and persistence tests. The existing preview, supervised restart, attempted choice and rollback boundaries still apply.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/routes/consent/consent-native-routes.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the merged Settings caller with the catalog title and preview gate. Focused tests cover cancellation, late decisions, bounded retry, pending settlement and restoration of account state. The catalog wrapper introduces no new restart or permission path.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/consent/consent-native-routes.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Traced the merged sharing action to synchronous browser popup creation and to the native requester adapter. The broker captures the request path and retains the transaction in the current host binding. Route and adapter tests do not establish physical device behavior.","inputs":["docs/design/native-capabilities.md","src-server/routes/consent/consent-native-routes.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked native requester capture and decision authority after integration. An invalid supplied session still fails without host fallback. The renderer receives no requester secret. Kept one citation for the native route shared by both parents. Independent privacy and device review remain separate.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}

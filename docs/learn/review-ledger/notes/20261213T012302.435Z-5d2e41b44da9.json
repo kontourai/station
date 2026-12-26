@@ -1,0 +1,7 @@
+{
+  "revision": "b1fe838c491404641ee4d85ba04ba2a2119638e6",
+
+  "notes": [
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the superseded 1.0 design against the narrow native lib.rs integration diff at b1fe838c4: only requester cookie capture accepts 202 and passes the creation path into consent-envelope capture. Browser preview admission, loopback discovery, grant consumption, isolated windows and file-preview handoff are unchanged by this patch. Historical status and current Browser workspace successor links remain appropriate. No packaged browser or Android runtime qualification claimed.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/routes/browser.ts","src-server/services/browser/browser-local-targets.ts","src-server/services/browser/browser-project-settings.ts","src-server/services/browser/browser-service.ts","src-server/services/browser/browser-session-registry.ts","src-server/services/devices/device-hub-endpoint.ts","src-server/services/devices/device-live-surface-producer.ts","src-server/services/devices/toolchain/device-hub-connection.ts","src-server/services/live-surface/surface-hub.ts","src-ui/src/workspace-panes/browser-pane/BrowserAcquisitionPanel.tsx","src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts","src-desktop/src/lib.rs"]}
+  ]
+}

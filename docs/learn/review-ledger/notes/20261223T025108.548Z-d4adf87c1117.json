@@ -1,0 +1,7 @@
+{
+  "revision": "0087834ec0bcc19801f69b5139541f81fe037cd8",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Checked the reworded sentence against NOT_DECIDED_CODES in the sharing adapter: listed codes are shown, and uncertain, uncoded, internal and unknown codes reconcile. Adapter and settings tests cover each group. Device behaviour of this revision is checked separately.","inputs":["docs/design/native-capabilities.md","src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts","src-ui/src/platform/native/accountSharingConsent.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}

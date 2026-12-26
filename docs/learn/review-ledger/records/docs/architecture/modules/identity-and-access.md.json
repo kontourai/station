@@ -18,7 +18,23 @@
 
     "src-server/services/identity/__tests__/local-account-oidc.test.ts",
 
-    "patches/better-auth-1.7.16.patch"
+    "patches/better-auth-1.7.16.patch",
+
+    "src-desktop/src/native_requester_consent.rs",
+
+    "src-server/routes/consent/consent-native-routes.ts",
+
+    "src-server/routes/system/account-sharing-routes.ts",
+
+    "src-ui/src/platform/native/requesterConsent.ts",
+
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
+
+    "src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx",
+
+    "src-ui/src/platform/native/accountSharingConsent.ts",
+
+    "src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts"
   ],
 
   "checks": []

@@ -1401,10 +1401,12 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       }
       return { status: 'ok', value: { status } };
     } catch (error) {
+      const { code, message } = readNativeCommandError(error);
       return {
         status: 'error',
         command: 'review-consent-natively',
-        message: errorMessage(error),
+        message: message.slice(0, 500),
+        ...(code ? { code } : {}),
       };
     }
   }

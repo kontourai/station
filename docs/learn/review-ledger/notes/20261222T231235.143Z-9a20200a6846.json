@@ -1,0 +1,7 @@
+{
+  "revision": "e4be9aa6b089615de7c6403a98ebf10bb5ea2581",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared step 3 with the Settings caller. The button names and the Wait for On guidance still hold; a refused review now explains itself in place.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AccountSharingSection.tsx"]}
+  ]
+}
