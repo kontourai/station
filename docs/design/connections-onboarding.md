@@ -61,7 +61,7 @@ disabled apps are excluded, and the catalog is refreshed before dispatch.
 Credentials, account permissions, and a necessary target remain real user
 decisions. The full picker and configuration editors are optional customization.
 
-Usage sharing is a separate decision, asked by a card under the Home composer
+Usage numbers are a separate decision, asked once by a card under the Home composer
 that never blocks starting work (`first-run-01` change 6). It does not lead
 into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
 found (section 4.1), and About you is an optional section in Settings.

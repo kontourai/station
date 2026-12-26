@@ -424,8 +424,8 @@ outside a sandbox, needs a restart.
 
 ## Read recent conversations offline
 
-In the browser, open **Settings › Privacy & sharing** and enable **Save offline
-reading copies**. It starts off. Then open conversations while connected to save
+In the browser, open **Settings › Privacy & sharing** and turn on **Read chats
+without a connection**. It starts off. Then open conversations while connected to save
 text from their most recent history read: at most 20 conversations, 10 recent
 turns per conversation, 256 KiB per conversation and 2 MiB in total. Copies expire
 after 24 hours or a build change. Tools, reasoning, attachments and provider
@@ -435,7 +435,7 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-**Clear copies and stop saving** removes local text. Turning the switch off does the same. Signing out,
+Turning the switch off removes the local text. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
@@ -1199,14 +1199,13 @@ engine. Those engines run on the computer hosting your Station, including when
 you use a phone.
 An agent's setup warning names that agent; other ready agents can still run.
 
-You can start from Home while usage sharing is still undecided. On a new
-Station, one card under the message field asks about it, with your current
-setting selected and **See exactly what is sent**. **Save choice** keeps what you
-picked. Closing the card with × decides nothing and records nothing. If Station
-has not shown its usage notice yet, it sends no anonymous usage counts until
-you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
-you already confirmed is not held back by that notice. A Station started from a
-terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice and your earlier setting, so no usage is sent on it; if it cannot, it sends nothing until your next choice or the next start sets that right, and the card says so. After it, Home can offer
+You can start from Home without deciding about usage numbers. A card under the
+message field asks once: **Send nothing** or **Send the daily report**. Nothing is
+marked beforehand, and nothing is sent until you choose. Closing the card with ×
+decides nothing, and it does not come back; the choice stays in **Settings →
+Privacy & sharing → Usage numbers**. If you said yes when the report was still
+called “anonymous”, Station asks once more. A Station started from a terminal also
+prints how to choose. After the card, Home can offer
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
 with **Discover apps**. Each card shows once. Recent work shows this

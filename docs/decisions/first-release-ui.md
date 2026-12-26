@@ -104,8 +104,8 @@ each change amends its record in the same pull request:
   tool servers (slice 5.7).
 - [Telemetry tiers](telemetry-tiers.md), "Usage sharing presentation": the
   first-run dialog becomes a dismissible card that keeps the explicit-action
-  rule. Only Save choice records the notice; closing the card records nothing,
-  because a dismissal is not consent (slice 1.8). The
+  rule. A dismissal is not consent (slice 1.8). Since 2026-12-26 the card marks
+  nothing beforehand and does not come back. The
   [privacy policy working copy](../privacy-policy.md) and the public privacy
   page it maps to are reviewed in the same slice; both remain accurate.
   Amended while building: the old dialog recorded the notice when closed.

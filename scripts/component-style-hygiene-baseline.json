@@ -341,12 +341,6 @@
       "legacy-token:--color-accent": 1,
       "legacy-token:--space-3": 1
     },
-    "src-ui/src/components/UsageSharingPrompt.tsx": {
-      "literal-alert:PageCallout": 1
-    },
-    "src-ui/src/components/UsageTelemetryDisclosure.tsx": {
-      "literal-alert:p": 2
-    },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
       "bespoke-action:\"button button--secondary\"": 1,
       "literal-alert:div": 1
@@ -2809,14 +2803,6 @@
     },
     "src-ui/src/views/settings/SystemSection.tsx": {
       "kit-select:Select": 2
-    },
-    "src-ui/src/views/settings/TelemetryDelivery.tsx": {
-      "alert-with-action:p": 1,
-      "literal-alert:p": 3
-    },
-    "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
-      "raw-select:select": 1,
-      "literal-alert:PageCallout": 1
     },
     "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
       "kit-select:Select": 1
