@@ -8,7 +8,7 @@ running. Each follow-up can spend model credits.
 
 1. On a personal Station, turn on **Coordinator chat** and **Project
    supervision** in **Settings → Advanced → Feature previews**. [Choose
-   your coordinator](houston.md#set-up-houston) in a separate chat. Use
+   your coordinator](https://github.com/kontourai/station/blob/main/docs/user/houston.md#set-up-houston) in a separate chat. Use
    a chat whose agent can read Station Tasks.
 2. Open a Task you are working on. In **Plan**, save the goal and a
    **Done when** or **Checklist** list. If a question blocks the handoff,
@@ -28,7 +28,7 @@ handoff. Use the refresh icon beside the heading after resolving it.
 
 ## What happens while you’re away
 
-[Task supervision](../guides/agent-efficiency.md#retain-supervision-and-question-delivery)
+[Task supervision](https://github.com/kontourai/station/blob/main/docs/guides/agent-efficiency.md#retain-supervision-and-question-delivery)
 checks for actionable progress. For example, when the lead finishes a
 turn, Station can ask the coordinator to review the current work. The
 coordinator uses its existing permissions. Starting the handoff leaves
