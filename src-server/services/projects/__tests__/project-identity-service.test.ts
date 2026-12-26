@@ -83,7 +83,10 @@ function project(): ProjectConfig {
 const readRemotes: CheckoutRemoteReader = async () => ({
   ok: true,
   remotes: [{ name: 'origin', url: 'alice@git.example:acme/repo.git' }],
-});
+}); /** The real reader on a computer without Git. */
+const withoutGit: CheckoutRemoteReader = (path, options) =>
+  readCheckoutRemotes(path, { ...options, env: { PATH: directory() } });
+
 function harness(
   options: {
     home?: string;
@@ -661,6 +664,168 @@ describe('portable Project attachment', () => {
       (await createProjectIdentityRoutes(undefined).request('/local/identity'))
         .status,
     ).toBe(501);
+  });
+
+  test('HTTP preparation refuses to guess, says why, and writes nothing', async () => {
+    const anchored = (repoId: string) => ({
+      knowledgeNamespaces: [
+        {
+          id: 'runbooks',
+          label: 'Runbooks',
+          behavior: 'rag' as const,
+          repoRoot: { repoId, path: 'docs' },
+        },
+      ],
+    });
+    const remotes =
+      (...names: string[]): CheckoutRemoteReader =>
+      async () => ({
+        ok: true,
+        remotes: names.map((name) => ({
+          name,
+          url: `https://git.example/${name}/repo.git`,
+        })),
+      });
+    const folder = directory();
+    const checkout = directory();
+    mkdirSync(join(checkout, '.git'));
+    const cases: [
+      string,
+      Partial<ProjectConfig>,
+      CheckoutRemoteReader,
+      string | undefined,
+    ][] = [
+      [
+        'its folder is away',
+        { workingDirectory: join(folder, 'away') },
+        remotes('origin'),
+        'folder_missing',
+      ],
+      [
+        'a source belongs to another repository',
+        { workingDirectory: folder, ...anchored('git.example/other/repo') },
+        remotes('origin'),
+        'source_repository_missing',
+      ],
+      [
+        'a source belongs to a repository, and there is no folder',
+        anchored('git.example/origin/repo'),
+        remotes('origin'),
+        'source_repository_missing',
+      ],
+      [
+        'several remotes and none is origin',
+        { workingDirectory: folder },
+        remotes('mine', 'theirs'),
+        'origin_unclear',
+      ],
+      [
+        'Git gives no answer',
+        { workingDirectory: folder },
+        async () => ({ ok: false, reason: `git failed in ${folder}` }),
+        'repository_unreadable',
+      ],
+      [
+        'there is no Git, and the folder holds a repository',
+        { workingDirectory: checkout },
+        withoutGit,
+        'git_missing',
+      ],
+      [
+        'the source belongs to the repository in the folder',
+        { workingDirectory: folder, ...anchored('git.example/origin/repo') },
+        remotes('origin'),
+        undefined,
+      ],
+    ];
+    for (const [name, config, reader, obstacle] of cases) {
+      const { service, storage, home, manifests } = harness({ reader });
+      await storage.createProject({ ...project(), ...config });
+      const response = await withOperatorPrincipal(
+        createProjectIdentityRoutes(service),
+      ).request('/local/identity/prepare', { method: 'POST' });
+      const body = await response.text();
+      expect
+        .soft(existsSync(projectManifestPath(home, 'local')), name)
+        .toBe(obstacle === undefined);
+      expect.soft(response.status, name).toBe(obstacle ? 409 : 200);
+      if (!obstacle) {
+        // The whole Project can be read with the identity that was written.
+        expect(manifests.readProjectManifest('local')?.knowledge).toHaveLength(
+          1,
+        );
+        continue;
+      }
+      expect.soft(JSON.parse(body), name).toMatchObject({
+        success: false,
+        code: 'project_setup_unfinished',
+        details: { obstacle },
+      });
+      // Whoever asks may not be allowed to know where the folder is.
+      expect.soft(body, name).not.toContain(folder);
+      expect.soft(body, name).not.toContain(checkout);
+    }
+  });
+
+  test('a computer without Git makes a whole Project of a plain folder', async () => {
+    const { projects, manifests } = harness({ reader: withoutGit });
+    await projects.createProject({
+      name: 'Trail Notes',
+      slug: 'trail-notes',
+      workingDirectory: directory(),
+    });
+    expect(manifests.readRecord('trail-notes')?.repos).toEqual([
+      { kind: 'local-only', id: 'local:trail-notes' },
+    ]);
+  });
+
+  test('a Project whose folder Git could not read while it was created is prepared later, and a folder without origin says what to do', async () => {
+    let answer: Awaited<ReturnType<CheckoutRemoteReader>> = {
+      ok: false,
+      reason: 'git timed out',
+    };
+    const { projects, service } = harness({ reader: async () => answer });
+    const app = withOperatorPrincipal(createProjectIdentityRoutes(service));
+    const made = await projects.createProject({
+      name: 'Trail Notes',
+      slug: 'trail-notes',
+      workingDirectory: directory(),
+    });
+    expect(made.slug).toBe('trail-notes');
+    expect(
+      await (await app.request('/trail-notes/identity')).json(),
+    ).toMatchObject({ code: PROJECT_IDENTITY_NOT_PREPARED_CODE });
+    const prepare = () =>
+      app.request('/trail-notes/identity/prepare', { method: 'POST' });
+
+    const busy = await prepare();
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toMatchObject({
+      code: 'project_setup_unfinished',
+      details: { obstacle: 'repository_unreadable' },
+    });
+
+    answer = {
+      ok: true,
+      remotes: [
+        { name: 'upstream', url: 'git@git.example:acme/repo.git' },
+        { name: 'mirror', url: 'git@git.other:acme/repo.git' },
+      ],
+    };
+    const unnamed = await prepare();
+    expect(unnamed.status).toBe(409);
+    expect(await unnamed.json()).toMatchObject({
+      code: 'project_setup_unfinished',
+      details: { obstacle: 'origin_unclear' },
+      error: expect.stringContaining('none is called origin'),
+    });
+
+    answer = {
+      ok: true,
+      remotes: [{ name: 'origin', url: 'git@git.example:acme/repo.git' }],
+    };
+    expect((await prepare()).status).toBe(200);
+    expect((await app.request('/trail-notes/identity')).status).toBe(200);
   });
 
   test('HTTP identity read discriminates not-prepared from a removed Project', async () => {

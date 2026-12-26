@@ -852,6 +852,47 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         },
       ],
     });
+
+    // The conversation has shells of its own, in the same folder, opened over
+    // HTTP the way a docked Terminal opens its first one.
+    const call = (
+      path: string,
+      body?: unknown,
+      authorization: string | null = `Bearer ${OPERATOR_CREDENTIAL}`,
+    ) =>
+      fetch(`${base}/api/projects/${path}`, {
+        ...(body === undefined
+          ? {}
+          : { method: 'POST', body: JSON.stringify(body) }),
+        headers: {
+          ...(authorization ? { authorization } : {}),
+          'content-type': 'application/json',
+        },
+      });
+    const shell = { cols: 80, rows: 24, bindingKey: 'conversation:a-chat' };
+    const opened = await call('a-project/terminal-sessions', shell);
+    expect(opened.status, await opened.clone().text()).toBe(200);
+    expect(await opened.json()).toMatchObject({
+      data: { cwd: await realpath(join(terminalA, 'chat-folder')) },
+    });
+    const scripts = 'terminal-scripts?bindingKey=conversation:a-chat';
+    expect((await call(`a-project/${scripts}`)).status).toBe(200);
+    // Another Project's page cannot reach it.
+    expect((await call('b-project/terminal-sessions', shell)).status).toBe(403);
+    expect((await call(`b-project/${scripts}`)).status).toBe(403);
+    // It takes what the Project's own terminal takes, and no less.
+    for (const bindingKey of ['project', 'conversation:a-chat'])
+      for (const nobody of [null, 'Bearer not-a-credential'])
+        expect(
+          (
+            await call(
+              'a-project/terminal-sessions',
+              { ...shell, bindingKey },
+              nobody,
+            )
+          ).status,
+          `${bindingKey} ${nobody}`,
+        ).toBeGreaterThanOrEqual(401);
   });
 
   // #492: the production restore resolves each binding as it is NOW. Project

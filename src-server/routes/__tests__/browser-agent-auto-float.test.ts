@@ -201,6 +201,7 @@ function harness() {
         request.headers.get('authorization') === 'Bearer operator',
       resolveProject: (slug) => (slug === PROJECT.slug ? PROJECT : undefined),
       isStationInternalRequest: () => false,
+      isAgentRequest: () => false,
       isRequestPrincipalCurrent: () => true,
     }),
   );
@@ -365,7 +366,7 @@ describe('an agent-opened browser session floats in the chat that asked (#90)', 
     expect(await h.floaterPick('operator', chat)).toBeNull();
   });
 
-  test('another conversation of the same person finds the session through browser_status, as a list', async () => {
+  test('browser_status lists the session to its own chat, and to no other chat of the same person', async () => {
     const h = harness();
     const first = h.startAgent('exec-1', {
       principalId: OPERATOR_ID,
@@ -376,9 +377,13 @@ describe('an agent-opened browser session floats in the chat that asked (#90)', 
       principalId: OPERATOR_ID,
       conversationId: 'conv-Y',
     });
-    const status = await h.agentStatus(second);
+    expect(await h.agentStatus(second)).toMatchObject({
+      ok: true,
+      sessions: [],
+    });
+    const status = await h.agentStatus(first);
     // Found live: the route once returned the un-awaited promise, which
-    // serialises as `{}`, so a new chat saw no session to adopt.
+    // serialises as `{}`, so a chat saw none of its sessions.
     expect(status.ok).toBe(true);
     expect(Array.isArray(status.sessions)).toBe(true);
     expect(

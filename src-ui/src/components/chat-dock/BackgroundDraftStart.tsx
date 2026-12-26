@@ -277,7 +277,6 @@ export function BackgroundDraftStart({
   const chat = useChatDockViewModel({
     ...view,
     activeSessionId: request.sessionId,
-    readSessionGit: false,
   });
   const session = chat.activeSessionForHook;
   const connection = chat.conversationConnection;

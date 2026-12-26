@@ -12,7 +12,7 @@
 // has served under it once (`proven`), it gets MAX_TRIES starts; after that,
 // or when it cannot be loaded, `previous` runs, under which the update to
 // that version went through. So a launcher that does not work never keeps
-// the service from starting. A start is one start by the service manager: on
+// the service from starting. One that hangs is ended after an hour. A start is one start by the service manager: on
 // Windows a launcher that runs on without Station ever serving uses up one
 // each time the task starts, not one each time it tries Station again.
 //
@@ -40,6 +40,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MAX_TRIES = 2;
+/** Longer than a start on trial takes that nothing is wrong with. */
+const PATIENCE_MS =
+  Number(process.env.STATION_LAUNCHER_TEST_PATIENCE_MS) || 60 * 60_000;
 const runtime = dirname(fileURLToPath(import.meta.url));
 const file = join(runtime, 'station-launcher.json');
 const NAME = /^station-launcher-[0-9a-f]{16}\.mjs$/;
@@ -100,6 +103,31 @@ function countTry(choice) {
   renameSync(temp, file);
 }
 
+/**
+ * No service manager notices a launcher that runs on and does nothing. Ended
+ * after PATIENCE_MS, it has used up one start, and the next one follows. Not
+ * while a person has to decide what to do with the data: each start is a try
+ * of its own then.
+ */
+function endWhenItHangs(name, end) {
+  const timer = setTimeout(() => {
+    try {
+      const state = JSON.parse(
+        readFileSync(join(runtime, 'service-state.json'), 'utf8'),
+      );
+      if (state?.update?.status === 'needs-operator') return;
+    } catch {
+      // No record: nothing waits for a person.
+    }
+    if (readChoice().proven) return;
+    log(
+      `no Station came to serve under ${name} in ${Math.round(PATIENCE_MS / 60_000)} minutes; ending it`,
+    );
+    end();
+  }, PATIENCE_MS);
+  timer.unref();
+}
+
 async function run(name) {
   const path = join(runtime, name);
   // The launcher starts itself only when it is the program that was called.
@@ -125,6 +153,7 @@ function runBeside(name) {
       env: { ...process.env, STATION_SERVICE_LAUNCHER_FILE: name },
     },
   );
+  endWhenItHangs(name, () => child.kill());
   const wrapper = process.ppid;
   const watch = setInterval(() => {
     try {
@@ -169,6 +198,7 @@ async function main() {
     log(`${choice.current} ended with ${code}; running the launcher before it`);
     return run(choice.previous);
   }
+  endWhenItHangs(choice.current, () => process.exit(1));
   try {
     await run(choice.current);
   } catch (error) {

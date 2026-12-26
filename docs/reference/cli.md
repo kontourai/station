@@ -3292,7 +3292,8 @@ new version is committed, it puts its own launcher beside the one before, and
 that one runs from the service's next start on. A version that an installer
 switched to while the service stood still does the same once it serves. When no
 Station comes to serve under the new launcher in two starts of the service, or
-it cannot be loaded, the launcher before takes over by itself. On Windows a
+it cannot be loaded, the launcher before takes over by itself. One that hangs is
+ended after an hour, which uses up a start. On Windows a
 launcher that ends gives way at once, but one that runs on without Station ever
 serving uses up one start each time the task starts, so the one before runs
 from the third. The next update gives a launcher that was given up its two
@@ -4627,6 +4628,13 @@ retain their exact-ref validation. It skips the npm, tsx,
 Rust and `@kontourai/*` pin checks and the toolchain fix commands: an archive
 cannot build itself and ships no source manifest.
 
+A missing `git` is a fail for a source checkout, which updates itself with it,
+and a warn from an archive: chats, files and terminals work without git, while
+comparing and undoing an agent's changes, worktrees and anything from a Git
+address need it. On a Mac, `/usr/bin/git` without Apple's developer tools
+counts as missing, and doctor does not start it, so macOS does not ask to
+install them.
+
 The `Terminal PTY (node-pty)` check reports whether the `node-pty` native
 module loads from the checkout. When it does not — typically a Linux host that
 installed without a C++ toolchain — the check is a **warn**, not a fail:
@@ -5619,7 +5627,8 @@ station projects execution-root website-server --repo-id=github.com/example/webs
 ```
 
 `prepare-identity` explicitly prepares a missing identity and prints its portable
-snapshot. Use `station projects identity website --station=laptop` for a read-only
+snapshot. It refuses, and writes nothing, when the Project's folder is not there
+or its repository can't be told; the message says what to do. Use `station projects identity website --station=laptop` for a read-only
 export of an already prepared identity. Output contains the portable identity;
 local paths, local Project IDs and access grants are not exported. Mutating
 commands disclose their selected Station on stderr so JSON stdout stays usable.
