@@ -134,12 +134,18 @@ export function cliInvocation(
 
   if (statSync(command).size > 64 * 1024)
     throw new Error('The Windows CLI launcher is too large to inspect safely.');
-  const start = windowsLauncherTarget(command, readFileSync(command, 'utf8'));
+  const text = readFileSync(command, 'utf8');
+  let start: WindowsLauncherTarget | null = null;
+  try {
+    start = windowsLauncherTarget(command, text);
+    if (start && !statSync(start.entry).isFile()) start = null;
+  } catch {
+    // What the launcher counts on isn't there: half installed, or removed.
+    start = null;
+  }
   if (!start)
     throw new Error(
       `Station can’t start ${win32.basename(command)} on Windows yet. If its maker offers the engine through npm or as a program (.exe), use that.`,
     );
-  if (!statSync(start.entry).isFile())
-    throw new Error('The Windows npm CLI entry point is not a regular file.');
   return { command: start.command, args: [...start.args, ...args] };
 }

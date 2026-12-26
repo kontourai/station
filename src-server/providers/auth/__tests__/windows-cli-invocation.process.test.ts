@@ -24,6 +24,16 @@ const forProgram = (entry: string) => `${HEAD}"%dp0%\\${entry}"   %*\r\n`;
 const CURSOR =
   '@echo off\r\nsetlocal enabledelayedexpansion\r\nset "CURSOR_INVOKED_AS=%~nx0"\r\n\r\nREM Get the directory of this script\r\nset "SCRIPT_DIR=%~dp0"\r\nREM Remove trailing backslash\r\nif "%SCRIPT_DIR:~-1%"=="\\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"\r\n\r\n%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\\cursor-agent.ps1" %*\r\n';
 
+/** The lines of JetBrains' launcher that say what it starts, 2026-12-26. */
+const JUNIE = [
+  '@echo off',
+  ':: JUNIE_MANAGED_SHIM',
+  'set "VERSIONS_DIR=%JUNIE_DATA%\\versions"',
+  'set "JUNIE_EXE=%VERSIONS_DIR%\\%RESOLVED_VERSION%\\junie\\junie.exe"',
+  '"%JUNIE_EXE%" %* & set "JUNIE_EXIT_CODE=!ERRORLEVEL!"',
+  '',
+].join('\r\n');
+
 describe('the program behind a Windows launcher', () => {
   test.each([
     [
@@ -76,17 +86,8 @@ describe('the program behind a Windows launcher', () => {
   });
 
   test('Junie: the version its installer calls current, with its own arguments', () => {
-    // The lines of JetBrains' launcher that say what it starts, 2026-12-26.
-    const shim = [
-      '@echo off',
-      ':: JUNIE_MANAGED_SHIM',
-      'set "VERSIONS_DIR=%JUNIE_DATA%\\versions"',
-      'set "JUNIE_EXE=%VERSIONS_DIR%\\%RESOLVED_VERSION%\\junie\\junie.exe"',
-      '"%JUNIE_EXE%" %* & set "JUNIE_EXIT_CODE=!ERRORLEVEL!"',
-      '',
-    ].join('\r\n');
     const asked: string[] = [];
-    const start = (current: string, text = shim) =>
+    const start = (current: string, text = JUNIE) =>
       windowsLauncherTarget('C:\\Users\\Zoë B\\.local\\bin\\junie.bat', text, {
         foldersIn: () => [],
         read: (path) => {
@@ -105,9 +106,9 @@ describe('the program behind a Windows launcher', () => {
     for (const version of ['', '..', '..\\..\\other', '1.2 & calc', '4327'])
       expect(start(version)).toBeNull();
     // Without JetBrains' mark, or starting something else, it is any launcher.
-    expect(start('4327.12', shim.replace('JUNIE_MANAGED', 'MY'))).toBeNull();
+    expect(start('4327.12', JUNIE.replace('JUNIE_MANAGED', 'MY'))).toBeNull();
     expect(
-      start('4327.12', shim.replace('junie\\junie.exe', 'other.exe')),
+      start('4327.12', JUNIE.replace('junie\\junie.exe', 'other.exe')),
     ).toBeNull();
   });
 
@@ -123,6 +124,21 @@ describe('the program behind a Windows launcher', () => {
   ])('refuses %s', (_name, text) => {
     expect(windowsLauncherTarget(LAUNCHER, text)).toBeNull();
   });
+
+  test.runIf(process.platform === 'win32').each([
+    ['Cursor', 'cursor-agent.cmd', CURSOR],
+    ['Junie', 'junie.bat', JUNIE],
+    ['npm', 'engine.cmd', forScript('node_modules\\engine\\bin\\engine.js')],
+  ])(
+    '%s without the files beside it says what to do, not which file is missing',
+    (_name, file, text) => {
+      const launcher = join(temp('windows-launcher-'), file);
+      writeFileSync(launcher, text);
+      expect(() => cliInvocation(launcher, ['acp'])).toThrow(
+        `Station can’t start ${file} on Windows yet.`,
+      );
+    },
+  );
 
   test('a native program and its arguments pass through unchanged', () => {
     expect(cliInvocation('/tools/engine', ['acp', 'a b'])).toEqual({
