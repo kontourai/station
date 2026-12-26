@@ -766,10 +766,10 @@ export class SkillService {
     });
     skillDiscoveries.add(1, {
       count: found.size,
-      projectSlug: projectSlug || 'global',
+      scope: projectSlug ? 'project' : 'global',
     });
     skillDiscoveryDuration.record(Date.now() - start, {
-      projectSlug: projectSlug || 'global',
+      scope: projectSlug ? 'project' : 'global',
     });
   }
 

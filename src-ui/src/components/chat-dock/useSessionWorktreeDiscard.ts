@@ -1,3 +1,4 @@
+import { refreshAllFolderReads } from '@kontourai/station-sdk/folder-reads';
 import {
   discardSessionWorktree,
   getSessionWorktreeSettlement,
@@ -67,8 +68,7 @@ export function useSessionWorktreeDiscard(
         }),
       ]);
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['git-status'] }),
+    onSuccess: () => refreshAllFolderReads(queryClient),
   });
   return {
     inspection,

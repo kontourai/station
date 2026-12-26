@@ -1,0 +1,43 @@
+{
+  "revision": "e4804a0a03db4e0025edeefcd267fa611b876ff6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: ProjectRoom only passes the folder to the unfinished-setup notice; what this page describes is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked: one more code in the failure map; how failures are classified and written is unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked: ProjectRoom only passes the folder to the unfinished-setup notice; what this page describes is unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked: ProjectPage only hands the Project folder on to its room; what the page shows and does is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked: contracts.md gained one row in the failure table, which this page does not rely on.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: contracts.md gained one row in the failure table, which this page does not rely on.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked: ProjectPage only hands the Project folder on to its room; what the page shows and does is unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked: ProjectPage only hands the Project folder on to its room; what the page shows and does is unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: ProjectRoom only passes the folder to the unfinished-setup notice; what this page describes is unchanged.","inputs":["docs/reference/api.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Updated the failure table with project_setup_unfinished (conflict, not retryable). Compared with provider-failure.ts and its test.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/provider-failure.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the room and failure paragraphs: signatures are unchanged; the new code follows the table in contracts.md.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider-failure.ts","src-ui/src/views/ProjectPage.tsx","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked: ProjectRoom only passes the folder to the unfinished-setup notice; what this page describes is unchanged.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: ProjectPage only hands the Project folder on to its room; what the page shows and does is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"Checked: ProjectPage only hands the Project folder on to its room; what the page shows and does is unchanged.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Checked: ProjectPage only hands the Project folder on to its room; what the page shows and does is unchanged.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked: contracts.md gained one row in the failure table, which this page does not rely on.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked: ProjectPage only hands the folder on to its room; the screen in this picture looks the same.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked: ProjectPage only hands the folder on to its room; the screen in this picture looks the same.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked: ProjectPage only hands the folder on to its room; the screen in this picture looks the same.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

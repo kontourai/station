@@ -29,9 +29,10 @@ import type {
   LiveSurfaceController,
   LiveSurfaceInput,
 } from '@kontourai/station-contracts/live-surface';
-import type {
-  LiveSurfaceAuthorizationContext,
-  LiveSurfaceRegistry,
+import {
+  type LiveSurfaceAuthorizationContext,
+  type LiveSurfaceRegistry,
+  releaseAgentControl,
 } from '../live-surface/registry.js';
 import type { BrowserProjectAuthorizer } from './browser-access.js';
 import { browserAgentGrantAllows } from './browser-agent-authority.js';
@@ -65,6 +66,8 @@ export function browserSurfaceId(
 interface Binding {
   surfaceId: string;
   generation: number;
+  /** The chat whose agents may use the session, as last seen here. */
+  threadId: string | undefined;
   producer: ChromiumScreencastProducer;
   console: BrowserConsoleLog;
   network?: BrowserNetworkLog;
@@ -280,14 +283,24 @@ export class BrowserLiveSurfaces {
   private reconcile(
     record: Pick<
       BrowserSessionRecord,
-      'browserSessionId' | 'state' | 'generation' | 'projectId' | 'principalKey'
+      | 'browserSessionId'
+      | 'state'
+      | 'generation'
+      | 'projectId'
+      | 'principalKey'
+      | 'threadId'
     >,
   ): void {
     if (this.disposed) return;
     const id = record.browserSessionId;
     const current = this.bindings.get(id);
-    if (record.state === 'live' && current?.generation === record.generation)
+    if (record.state === 'live' && current?.generation === record.generation) {
+      if (current.threadId !== record.threadId) {
+        current.threadId = record.threadId;
+        this.endAgentHold(current.surfaceId);
+      }
       return;
+    }
     if (current) {
       this.bindings.delete(id);
       void this.release(current);
@@ -464,6 +477,7 @@ export class BrowserLiveSurfaces {
     this.bindings.set(id, {
       surfaceId,
       generation,
+      threadId: record.threadId,
       producer,
       console: consoleLog,
       networkCdp: cdp,
@@ -472,6 +486,18 @@ export class BrowserLiveSurfaces {
       offNavigated,
       offLease,
     });
+  }
+
+  /**
+   * The session changed chat: whatever an agent was still doing on it ends
+   * here, between two events. Ending the hold also releases a key or button it
+   * had down, the button outside the page.
+   */
+  private endAgentHold(surfaceId: string): void {
+    const entry = this.options.surfaces.get(surfaceId);
+    const { holder, fence } = entry?.lease.snapshot() ?? {};
+    if (entry && holder?.kind === 'agent' && fence !== undefined)
+      releaseAgentControl(entry, holder, fence);
   }
 
   private async release(binding: Binding): Promise<void> {

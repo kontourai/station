@@ -11,6 +11,7 @@ import {
 } from '@kontourai/station-sdk/project-rooms';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
 import {
   type ChannelEntry,
   channelEntries,
@@ -38,6 +39,8 @@ export interface ProjectConversationIndex {
     unsupported: boolean;
     /** The Project is not on this Station: nothing to list or retry. */
     projectMissing: boolean;
+    /** Its setup was cut off: its room says so and can finish it. */
+    setupUnfinished: boolean;
     retry(): void;
     /**
      * Channels are listed but their unread state could not be read: the rows
@@ -158,6 +161,7 @@ export function useProjectConversationIndex(
         !channels.projectMissing,
       unsupported: channels.unsupported,
       projectMissing: channels.projectMissing,
+      setupUnfinished: isUnfinishedProject(channels.list.error),
       retry: () => void channels.list.refetch(),
       unreadError: listed.length > 0 && summary.isError,
       retryUnread: () => void summary.refetch(),

@@ -28,6 +28,7 @@ import type { ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import { spawnOwnedChild } from '../../services/infra/process-utils.js';
+import { cliInvocation } from '../auth/windows-cli-invocation.js';
 import {
   OpenCodeServeClient,
   OpenCodeServeHttpError,
@@ -260,11 +261,19 @@ export class OpenCodeServePool {
     });
     let spawned: ReturnType<Spawn>;
     try {
-      spawned = this.spawn(
-        input.binary,
-        ['serve', '--stdio', '--hostname', '127.0.0.1', '--port', '0'],
-        { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] },
-      );
+      const invocation = cliInvocation(input.binary, [
+        'serve',
+        '--stdio',
+        '--hostname',
+        '127.0.0.1',
+        '--port',
+        '0',
+      ]);
+      spawned = this.spawn(invocation.command, invocation.args, {
+        cwd,
+        env,
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
     } catch (error) {
       markExited();
       const failed = Promise.reject(spawnFailure(error));

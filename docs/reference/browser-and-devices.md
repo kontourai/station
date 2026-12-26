@@ -234,18 +234,30 @@ session it listed, so a session opened, closed or driven between calls does
 not make an earlier one repeat or go missing; it is `null` on the last page. A
 cursor is an unauthenticated position marker, not a capability: any
 well-formed one is accepted and only sets where listing resumes, while what a
-page may contain is still limited to the caller's own Project profile.
+page may contain is still limited to the caller's own chat.
 `browser_close` closes a session through the same registry effect as
 the pane's **End for everyone**, recorded with the Agent as actor, and only when an
-Agent opened the session, it is bound to the caller's own conversation, and no
-person or other Agent Session holds control. Otherwise it is refused
-`opened-by-person`, `other-thread`, `human-controlling` or `held-by-other`; a
-session outside the caller's Project profile is `session-not-found`. The
+Agent opened the session and no person or other Agent Session holds control.
+Otherwise it is refused `opened-by-person`, `human-controlling` or
+`held-by-other`. The
 opened-by-Agent check reads the session's `created` history entry, so a
 session whose history no longer keeps it is refused rather than assumed.
 
+**A Browser belongs to one chat.** An Agent finds only the sessions of its own
+chat, in the profile of the person it acts for; every other one is
+`session-not-found` for each tool, captures and recordings included. A session
+an Agent opens is its chat's. One a person opens is no Agent's until they press
+**Let this chat use it** on it (`PUT /api/browser/sessions/:id/chat`), and
+**Take it back** ends that at once, also for an action already running: the
+Agent's hold on control ends and Station releases a key or mouse button it had
+down, the button outside the page. What was already sent to the page is not
+undone. Letting a chat use a session changes only that page; a page it opens
+afterwards has the same chat. Taking it back, or giving it to another chat, also
+changes the pages it led to that share its chat. Only a person can decide it.
+Cookies and logins are still shared by the chats of one person in a Project.
+
 [BrowserAutomation](../../src-server/services/browser/browser-automation.ts)
-selects only the caller's authorized Project profile. Its control operations
+selects only what `browserAgentMayUse` allows. Its control operations
 use the shared lease and check the captured fence around asynchronous steps.
 The [Browser Agent decision](../decisions/browser-agent-actions-and-bound-channel.md)
 describes the proposed cross-engine binding and remaining action slices. Existing
@@ -453,11 +465,10 @@ console API calls, uncaught exceptions and the browser's own log entries. It
 keeps the latest 500 entries, cuts each to 2,000 characters, and counts what
 it evicted; the pane's **Console** drawer reads it incrementally, filters by
 level and shows the dropped count; it can be resized and scrolls on its own.
-Reading it needs view standing. Console text can carry what the pixels never
-showed (a token a page logs), so a request that may be an Agent's (Station's
-internal principal, an Agent-tool marker, a delegation device) reads it only
-where the Project allows **Let agents run JavaScript in this Project's pages**;
-otherwise it is refused `403`. Agents have no console tool.
+Reading it needs view standing. Agents have no console tool, and a request that
+may be an Agent's (Station's internal principal, an Agent-tool marker, a
+delegation device) is refused `403` on every session route: those routes are a
+person's, and an Agent uses its browser tools.
 
 With the **Browser artifacts** Feature Preview enabled, the **Network**
 drawer shows requests for the current browser generation, starting when the

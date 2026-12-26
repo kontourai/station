@@ -215,6 +215,7 @@ describe('e2e manifest', () => {
       'tests/chat-dock-row-menu.spec.ts': expect.any(String),
       'tests/new-project-choices.spec.ts': expect.any(String),
       'tests/chat-history-reopen.spec.ts': expect.any(String),
+      'tests/left-panel.spec.ts': expect.any(String),
       'tests/sidebar-geometry.spec.ts': expect.any(String),
       'tests/mobile-dock-clearance.spec.ts': expect.any(String),
       'tests/flow-gate-verdicts.spec.ts': expect.any(String),
