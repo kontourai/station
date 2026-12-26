@@ -89,6 +89,8 @@ import { runWithUnattendedPrincipal } from './agents/unattended-principal-contex
 interface AutomationActionsOptions {
   hosted: boolean;
   featurePreviews: FeaturePreviewRegistry;
+  /** Optional pre-bound `github-automation-actions` preview selector. */
+  actionsPreview?: FeaturePreviewSelector | undefined;
   newItemsPreview?: FeaturePreviewSelector | undefined;
   untrustedMarks?: () => Pick<UntrustedConversationMarks, 'mark'> | undefined;
   store: Pick<AutomationStore, 'read'>;
@@ -234,18 +236,52 @@ function amendmentTurnKey(intentId: string, index: number): string {
   return `automation:${intentId}:amendment:${index}`;
 }
 
+export const GITHUB_AUTOMATION_ACTIONS_PREVIEW_REFUSAL = {
+  success: false,
+  error:
+    'Enable GitHub automation Tasks in Settings → Advanced → Feature previews.',
+  code: 'feature_preview_disabled',
+  previewId: 'github-automation-actions',
+  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+} as const;
+
+export function githubAutomationActionsPreviewEnabled(
+  preview: FeaturePreviewSelector | undefined,
+): boolean {
+  return (
+    preview?.select({ enabled: () => true, disabled: () => false }) === true
+  );
+}
+
+/**
+ * The one definition of the `github-automation-actions` preview, bound once at
+ * runtime composition and shared across automation actions, reactive watches,
+ * and `post-to-thread` proposals.
+ */
+export function bindGitHubAutomationActionsPreview(
+  featurePreviews: FeaturePreviewRegistry,
+  hosted: boolean,
+): FeaturePreviewSelector | undefined {
+  if (hosted) return undefined;
+  return featurePreviews.bind({
+    id: 'github-automation-actions',
+    label: 'GitHub automation Tasks',
+    description:
+      'Start bounded agent Tasks for configured GitHub rules. Can spend provider credits. Publication remains unavailable without credential-isolated execution.',
+  });
+}
+
 /** Automation actions have a separate operator opt-in from observe-only intake. */
 export function createAutomationActionsRuntime(
   options: AutomationActionsOptions,
 ): AutomationActions {
   const preview = options.hosted
     ? undefined
-    : options.featurePreviews.bind({
-        id: 'github-automation-actions',
-        label: 'GitHub automation Tasks',
-        description:
-          'Start bounded agent Tasks for configured GitHub rules. Can spend provider credits. Publication remains unavailable without credential-isolated execution.',
-      });
+    : (options.actionsPreview ??
+      bindGitHubAutomationActionsPreview(
+        options.featurePreviews,
+        options.hosted,
+      ));
   const stepsPreview = options.hosted
     ? undefined
     : bindAutomationStepsPreview(options.featurePreviews);
@@ -867,7 +903,9 @@ class AutomationActionsRuntime implements AutomationActions {
   private sessionPin(intent: AutomationActionIntent): {
     expectedInboxSessionId?: string;
   } {
-    return automationRunIsStepped(intent) && intent.sessionId
+    return (automationRunIsStepped(intent) ||
+      intent.action.kind === 'post-to-thread') &&
+      intent.sessionId
       ? { expectedInboxSessionId: intent.sessionId }
       : {};
   }
@@ -889,6 +927,15 @@ class AutomationActionsRuntime implements AutomationActions {
    * restart keeps the hand-over.
    */
   private takeOver(sessionId: string, intentId: string | undefined): void {
+    // Human-promoted hold lift: an authenticated human replying in this
+    // Session lifts the chat hold for sanitized-telemetry triggers even after
+    // the automation intent completed and was released. Untrusted external-
+    // author triggers remain strictly held by `automation-chat-hold.ts`.
+    try {
+      this.options.eventStore.promoteAutomationRuleSession?.(sessionId);
+    } catch {
+      // Fail closed: an unreadable promotion write leaves any hold intact.
+    }
     if (!intentId) return;
     try {
       const ledger = this.options.existingLedger();
@@ -918,10 +965,6 @@ class AutomationActionsRuntime implements AutomationActions {
         }
       }
       this.supervisor.abandon(sessionId);
-      // Human-promoted hold lift: an authenticated human replying in this
-      // Session lifts the chat hold for sanitized-telemetry triggers (external-
-      // author triggers remain strictly held by `automation-chat-hold.ts`).
-      this.options.eventStore.promoteAutomationRuleSession?.(sessionId);
       // The person's own typed turn may then write this Task (and nothing
       // else) through Station Control.
       if (intent.taskId)
@@ -1322,11 +1365,15 @@ class AutomationActionsRuntime implements AutomationActions {
         rule.action.threadId === notice.threadId &&
         sourceGrantsRuleAction(source, rule);
       if (authorized) {
-        const conversationId =
-          this.options.eventStore.conversationForSession(notice.threadId)
-            ?.conversationId ?? notice.threadId;
-        inbox.submit({
-          conversationId,
+        const lineage = this.options.eventStore.conversationForSession(
+          notice.threadId,
+        );
+        if (!lineage) {
+          ledger.settleThreadCloseNotice(notice.deliveryKey, notice.ruleId);
+          continue;
+        }
+        const result = inbox.submit({
+          conversationId: lineage.conversationId,
           clientTurnId: `automation-close:${notice.ruleId}:${notice.episodeId}`,
           payload: {
             message: notice.message,
@@ -1340,6 +1387,7 @@ class AutomationActionsRuntime implements AutomationActions {
             },
           },
         });
+        if (!result || result.outcome === 'capacity') continue;
       }
       ledger.settleThreadCloseNotice(notice.deliveryKey, notice.ruleId);
     }
@@ -1629,9 +1677,35 @@ class AutomationActionsRuntime implements AutomationActions {
       return;
     }
     const targetThreadId = intent.action.threadId;
-    const conversationId =
-      this.options.eventStore.conversationForSession(targetThreadId)
-        ?.conversationId ?? targetThreadId;
+    const lineage =
+      this.options.eventStore.conversationForSession(targetThreadId);
+    if (!lineage) {
+      claim.release();
+      ledger.updateIntent(
+        intent.intentId,
+        { state: 'refused', reason: 'target_thread_unavailable' },
+        Date.now(),
+      );
+      return;
+    }
+    const conversationId = lineage.conversationId;
+    const targetSessionId =
+      this.options.orchestration.currentConversationSessionId(conversationId) ||
+      targetThreadId;
+    const start = await this.startOptions(intent, project.slug);
+    if (start.kind === 'deferred' || !this.newItemStartEnabled(intent)) {
+      claim.release();
+      return;
+    }
+    if (start.kind === 'refused') {
+      claim.release();
+      ledger.updateIntent(
+        intent.intentId,
+        { state: 'refused', reason: start.reason },
+        Date.now(),
+      );
+      return;
+    }
     const outsideAuthors = admitsOutsideGitHubAuthors(
       rule.match.type,
       rule.match.where,
@@ -1659,12 +1733,18 @@ class AutomationActionsRuntime implements AutomationActions {
     // leaves the thread open for interactive human follow-up.
     if (!sanitizedTelemetry || outsideAuthors) {
       this.options.eventStore.recordAutomationRuleSessionStart({
-        sessionId: targetThreadId,
+        sessionId: targetSessionId,
         taskId: '',
         ruleId: intent.ruleId,
         intentId: intent.intentId,
         eventType: intent.event.type,
       });
+    }
+    if (
+      intent.action.approvalMode !== 'auto' &&
+      intent.action.approvalMode !== 'connection-default'
+    ) {
+      this.options.orchestration.recordAskWhereUndecided(targetSessionId);
     }
     if (claim.beginInvocation(Date.now()) !== 'applied') {
       claim.release();
@@ -1675,7 +1755,7 @@ class AutomationActionsRuntime implements AutomationActions {
       intent.intentId,
       {
         state: 'queued',
-        sessionId: targetThreadId,
+        sessionId: targetSessionId,
         conversationId,
         deadlineAt,
         ...(intent.mandate
@@ -1687,10 +1767,13 @@ class AutomationActionsRuntime implements AutomationActions {
     claim.settle({
       state: 'completed',
       now: Date.now(),
-      sessionId: targetThreadId,
+      sessionId: targetSessionId,
     });
     const retained = ledger.readIntent(intent.intentId);
-    if (retained) this.submit(retained);
+    if (retained) {
+      this.arm(retained);
+      this.submit(retained);
+    }
   }
 
   private async dispatch(
@@ -2178,8 +2261,8 @@ class AutomationActionsRuntime implements AutomationActions {
 
   private arm(intent: AutomationActionIntent): void {
     if (!nativeIntent(intent)) return;
-    if (!intent.sessionId || !intent.taskId || intent.deadlineAt === undefined)
-      return;
+    if (!intent.sessionId || intent.deadlineAt === undefined) return;
+    if (intent.action.kind !== 'post-to-thread' && !intent.taskId) return;
     let controller = this.active.get(intent.intentId);
     if (!controller) {
       controller = new AbortController();
@@ -2188,9 +2271,25 @@ class AutomationActionsRuntime implements AutomationActions {
     this.sessionIntents.set(intent.sessionId, intent.intentId);
     // #4511: a Session a person took over is theirs; no action budget applies.
     if (intent.personTakeoverAt) return;
+    const initialTurnId = intent.firstTurnId ?? intent.turnId;
+    // For `post-to-thread` into an existing persistent thread, exclude prior
+    // historical turns before this intent's turn starts so only this run's
+    // turns and tokens count toward its budget.
+    let ignoreTurnIds: ReadonlySet<string> | undefined;
+    if (intent.action.kind === 'post-to-thread' && !initialTurnId) {
+      const prior = new Set<string>();
+      for (const { payload } of this.options.eventStore.listEvents(
+        intent.sessionId,
+      )) {
+        if (payload.method === 'turn.started' && payload.turnId) {
+          prior.add(payload.turnId);
+        }
+      }
+      if (prior.size > 0) ignoreTurnIds = prior;
+    }
     this.supervisor.arm({
       triggerId: intent.intentId,
-      taskId: intent.taskId,
+      taskId: intent.taskId ?? '',
       sessionId: intent.sessionId,
       deadlineAt: intent.deadlineAt,
       limits: {
@@ -2201,9 +2300,8 @@ class AutomationActionsRuntime implements AutomationActions {
       // #5869: the budget counts from the action's first turn, so it spans
       // steps, amendment notices and restarts. An intent from before
       // `firstTurnId` existed has only `turnId`.
-      ...((intent.firstTurnId ?? intent.turnId)
-        ? { initialTurnId: intent.firstTurnId ?? intent.turnId }
-        : {}),
+      ...(initialTurnId ? { initialTurnId } : {}),
+      ...(ignoreTurnIds ? { ignoreTurnIds } : {}),
       onInitialTurnStarted: ({ turnId }) =>
         this.options
           .ledger()

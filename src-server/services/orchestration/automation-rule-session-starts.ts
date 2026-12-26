@@ -8,6 +8,8 @@
  * before then may be a rule's chat with no row, so the hold looks further
  * for it; one that began after has its answer here.
  */
+import { isSanitizedTelemetryEventType } from '@kontourai/station-contracts/automation';
+
 interface StartsDatabase {
   exec(sql: string): void;
   prepare(sql: string): {
@@ -67,20 +69,32 @@ export function recordAutomationRuleSessionStart(
   start: AutomationRuleSessionStart,
 ): void {
   ensureRuleSessionStartColumns(db);
+  const existing = db
+    .prepare(
+      'SELECT event_type FROM automation_rule_session_starts WHERE session_id = ?',
+    )
+    .get(start.sessionId) as { event_type: string | null } | undefined;
+  // Untrusted or unknown provenance is monotonic/sticky: a later sanitized
+  // telemetry post into the same Session must never overwrite an untrusted or
+  // legacy unknown event_type and downgrade its chat hold.
+  const nextEventType =
+    existing && !isSanitizedTelemetryEventType(existing.event_type)
+      ? existing.event_type
+      : (start.eventType ?? existing?.event_type ?? null);
   db.prepare(
     `INSERT INTO automation_rule_session_starts(session_id, task_id, rule_id, intent_id, recorded_at, event_type, human_promoted_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(session_id) DO UPDATE SET task_id = excluded.task_id,
        rule_id = excluded.rule_id, intent_id = excluded.intent_id,
        recorded_at = excluded.recorded_at,
-       event_type = COALESCE(excluded.event_type, automation_rule_session_starts.event_type)`,
+       event_type = excluded.event_type`,
   ).run(
     start.sessionId,
     start.taskId,
     start.ruleId,
     start.intentId,
     new Date().toISOString(),
-    start.eventType ?? null,
+    nextEventType,
     start.humanPromoted ? new Date().toISOString() : null,
   );
 }

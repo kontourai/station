@@ -26,6 +26,7 @@ import {
   type AutomationEvent,
   type GitHubWebhookAutomationSource,
   isAutomationEventType,
+  isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import {
   type Clock,
@@ -39,12 +40,18 @@ import {
   type WebhookCredentials,
 } from '@kontourai/telltale';
 import type { Logger } from '../../utils/logger.js';
+import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import {
   type AutomationIntakeResult,
   recordAutomationEvent,
 } from './automation-intake.js';
 import type { SharedAutomationLedger } from './automation-ledger.js';
 import type { AutomationStore } from './automation-store.js';
+import {
+  GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL,
+  githubAutomationObservationsPreviewEnabled,
+  githubNewItemsPreviewEnabled,
+} from './github-poll.js';
 
 const SOURCE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
@@ -70,12 +77,19 @@ export type GitHubWebhookIntakeResult =
       reason: string;
       retryable: boolean;
       retryAfterSeconds?: number;
+      error?: string;
+      previewId?: string;
+      settingsPath?: string;
     }>;
 
 export interface GitHubWebhookIntakeOptions {
   store: Pick<AutomationStore, 'read' | 'actionableRules'>;
   ledger: Pick<SharedAutomationLedger, 'get'>;
   logger: Pick<Logger, 'warn'>;
+  /** Live `github-automation-observations` Feature Preview selector. */
+  preview?: FeaturePreviewSelector | undefined;
+  /** Live `github-automation-new-items` Feature Preview selector. */
+  newItemsPreview?: FeaturePreviewSelector | undefined;
   clock?: Clock;
   replay?: ReplayLedger;
   unauthenticatedBudget?: UnauthenticatedBudget;
@@ -252,16 +266,26 @@ export class GitHubWebhookIntake {
       fields,
     };
     const source = this.lookupWebhookSource(sourceId);
-    const rules = this.options.store.actionableRules(sourceId);
-    const intake = recordAutomationEvent({
-      ledger: this.options.ledger.get(),
-      rules,
-      ...(source ? { source } : {}),
-      event,
-      transportId: telltaleEvent.deliveryId ?? semanticKey,
-      now: receivedAt,
-    });
-    this.deliveryOutcomes.set(telltaleEvent.id, { event, intake });
+    let intake: AutomationIntakeResult | undefined;
+    if (
+      !isGitHubNewItemEventType(stationType) ||
+      !this.options.newItemsPreview ||
+      githubNewItemsPreviewEnabled(this.options.newItemsPreview)
+    ) {
+      const rules = this.options.store.actionableRules(sourceId);
+      intake = recordAutomationEvent({
+        ledger: this.options.ledger.get(),
+        rules,
+        ...(source ? { source } : {}),
+        event,
+        transportId: telltaleEvent.deliveryId ?? semanticKey,
+        now: receivedAt,
+      });
+    }
+    this.deliveryOutcomes.set(
+      telltaleEvent.id,
+      intake ? { event, intake } : { event, ignored: true },
+    );
     if (this.options.onEvent) {
       try {
         await this.options.onEvent(event);
@@ -282,6 +306,21 @@ export class GitHubWebhookIntake {
       body: () => Promise<Uint8Array | null>;
     },
   ): Promise<GitHubWebhookIntakeResult> {
+    if (
+      this.options.preview &&
+      !githubAutomationObservationsPreviewEnabled(this.options.preview)
+    ) {
+      return {
+        accepted: false,
+        status: 404,
+        reason: GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.code,
+        retryable: false,
+        error: GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.error,
+        previewId: GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.previewId,
+        settingsPath:
+          GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.settingsPath,
+      };
+    }
     const now = this.clock.now();
     if (!SOURCE_ID_PATTERN.test(sourceId)) {
       if (!this.budget.admit(now)) {

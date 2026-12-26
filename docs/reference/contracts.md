@@ -130,11 +130,12 @@ omitted approval mode.
 `@kontourai/station-contracts/pull-request-watch` also publishes reactive
 event-driven watch shapes (`ReactiveWatchRecord`,
 `ReactivePullRequestWatchFilter`, `ReactiveWorkflowRunWatchFilter`,
-`REACTIVE_WATCH_KINDS`, `REACTIVE_PR_WATCH_UNTIL`).
-`@kontourai/station-contracts/usage-rollup` also publishes Landing Tax %
-analytics shapes (`LandingTaxSummary`, `LandingTaxTaskBreakdown`,
-`LandingTaxTaskMilestone`, `LandingTaxTurnTrigger`,
-`LandingTaxPrTerminalState`).
+`REACTIVE_WATCH_KINDS`, `REACTIVE_PR_WATCH_UNTIL`). The GitHub automation
+actions preview controls registration and delivery. A checks watch uses a
+fresh provider observation for the matching head. Pending checks, an empty
+required set or a truncated read cannot prove success. Station retains a wake
+until the conversation inbox accepts its delivery key. An inbox at capacity
+keeps the wake pending across restarts.
 
 Both new events carry `repository` and the resource-prefixed fields `id`,
 `number`, `html_url`, `author_association` and `created_at`. Pull requests

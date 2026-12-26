@@ -12,10 +12,15 @@
 import { REACTIVE_PR_WATCH_UNTIL } from '@kontourai/station-contracts/pull-request-watch';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
+import {
+  GITHUB_AUTOMATION_ACTIONS_PREVIEW_REFUSAL,
+  githubAutomationActionsPreviewEnabled,
+} from '../../runtime/automation-actions-runtime.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { ReactiveWatchService } from '../../services/automation/reactive-watch-service.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   stationControlRefusal,
   stationControlRefusalBody,
@@ -55,6 +60,8 @@ export interface ReactiveWatchRoutesDeps {
   isInternalRequest(request: Request): boolean;
   scope: StationControlDispatchScope | undefined;
   watches: ReactiveWatchService | undefined;
+  /** Live `github-automation-actions` Feature Preview selector. */
+  preview?: FeaturePreviewSelector | undefined;
 }
 
 async function readJsonBody(request: Request): Promise<unknown> {
@@ -75,7 +82,7 @@ export function createReactiveWatchRoutes(deps: ReactiveWatchRoutesDeps) {
       return c.json({ error: { code: 'not_found' } }, 404, NO_STORE);
     }
     const authority = stationControlRequestAuthority(c.req.raw);
-    if (authority?.kind !== 'caller') {
+    if (authority?.kind !== 'caller' || !authority.caller.principal?.id) {
       return c.json(
         stationControlRefusalBody(
           stationControlRefusal('station_control_caller_required'),
@@ -91,6 +98,9 @@ export function createReactiveWatchRoutes(deps: ReactiveWatchRoutesDeps) {
       remote: false,
     }));
     if (refused) return refused;
+    if (deps.preview && !githubAutomationActionsPreviewEnabled(deps.preview)) {
+      return c.json(GITHUB_AUTOMATION_ACTIONS_PREVIEW_REFUSAL, 404, NO_STORE);
+    }
     if (!deps.watches) {
       return c.json(
         {
@@ -105,7 +115,7 @@ export function createReactiveWatchRoutes(deps: ReactiveWatchRoutesDeps) {
     return {
       sessionId,
       conversationId: authority.caller.conversationId ?? sessionId,
-      ownerUserId: authority.caller.principal?.id ?? 'local-operator',
+      ownerUserId: authority.caller.principal.id,
       watches: deps.watches,
     };
   };

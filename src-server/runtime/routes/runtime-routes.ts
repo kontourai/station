@@ -173,7 +173,10 @@ import {
 } from '../../security/ui-bootstrap-capabilities.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
-import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
+import {
+  bindGitHubAutomationObservationsPreview,
+  bindGitHubNewItemsPreview,
+} from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -1351,6 +1354,7 @@ import {
 } from '../agents/request-delegation.js';
 import {
   bindAutomationStepsPreview,
+  bindGitHubAutomationActionsPreview,
   type createAutomationActionsRuntime,
 } from '../automation-actions-runtime.js';
 import {
@@ -2213,6 +2217,14 @@ export function configureRuntimeRoutes(
     context.configLoader.getProjectHomeDir(),
     undefined,
     securityAuditLog,
+  );
+  const automationObservationsPreview = bindGitHubAutomationObservationsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
+  const automationActionsPreview = bindGitHubAutomationActionsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
   );
   const automationNewItemsPreview = bindGitHubNewItemsPreview(
     context.featurePreviews,
@@ -3554,11 +3566,7 @@ export function configureRuntimeRoutes(
   );
   context.app.on(
     'GET',
-    [
-      '/api/analytics/usage-rollup',
-      '/api/analytics/usage-export',
-      '/api/analytics/landing-tax',
-    ],
+    ['/api/analytics/usage-rollup', '/api/analytics/usage-export'],
     bindConversationReadAuthority,
   );
   context.app.on(
@@ -4212,6 +4220,7 @@ export function configureRuntimeRoutes(
     createReactiveWatchRoutes({
       isInternalRequest: isStationInternalRequest,
       scope: stationControlDispatchScope,
+      preview: automationActionsPreview,
       get watches() {
         return reactiveWatches;
       },
@@ -9110,6 +9119,7 @@ export function configureRuntimeRoutes(
           clientTurnId: input.clientTurnId,
           userId: input.payload.actor.userId,
         }) ??
+        reactiveWatches?.placementRefusal(input) ??
         pullRequestFeedback?.placementRefusal(input),
       hasPossibleEffect: (threadId) =>
         eventStore.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
@@ -9789,7 +9799,13 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            observationsPreview: automationObservationsPreview,
+            actionsPreview: automationActionsPreview,
             newItemsPreview: automationNewItemsPreview,
+            conversationSessionIds: (conversationId: string) =>
+              context.orchestrationEventStore
+                ?.conversationSessions(conversationId)
+                .map((session) => session.sessionId) ?? [],
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -17175,7 +17191,11 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
+    automationObservationsPreview,
+    automationActionsPreview,
     automationNewItemsPreview,
+    pullRequestProviders: () =>
+      listProviders('pullRequest').map((entry) => entry.provider),
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -17210,6 +17230,9 @@ export function configureRuntimeRoutes(
     readAutomationTaskProjection(automationLedger.getExisting(), task);
   durableTaskFollowUpWake = taskFollowUpWake;
   threadInbox?.start();
+  void reactiveWatches?.flushPendingWakes().catch(() => {
+    context.logger.warn('Reactive watch startup wake flush failed');
+  });
   sharedAgentHost?.bridge();
   contextEfficiency?.start();
   const nativeInvocationRunReader =

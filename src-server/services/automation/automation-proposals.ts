@@ -273,6 +273,8 @@ function stableJson(value: unknown): string {
 
 export interface AutomationProposalPlanContext {
   readonly conversationId: string;
+  /** Verified session IDs belonging to `conversationId`, when available. */
+  readonly conversationSessionIds?: readonly string[];
   readonly authority: AutomationProposalAuthority;
   /** The current configuration; throws when it is unreadable. */
   configuration(): AutomationConfiguration;
@@ -528,6 +530,27 @@ export async function planRuleProposal(
       'automation_proposal_exceeds_authority',
       'An agent cannot propose a rule that approves its own tool calls. Leave approvalMode out (it runs as ask).',
     );
+  if (action.data.kind === 'post-to-thread') {
+    const ownsThread =
+      action.data.threadId === context.conversationId ||
+      context.conversationSessionIds?.includes(action.data.threadId) === true;
+    if (!ownsThread) {
+      return refuse(
+        'automation_proposal_exceeds_authority',
+        'An agent may only propose post-to-thread targeting its own conversation.',
+      );
+    }
+  }
+  if (
+    admitsOutsideGitHubAuthors(input.match.type, input.match.where) &&
+    action.data.approvalMode !== undefined &&
+    action.data.approvalMode !== 'ask'
+  ) {
+    return refuse(
+      'automation_proposal_exceeds_authority',
+      'Rules that admit outside GitHub authors require approvalMode ask (or omitted).',
+    );
+  }
   // #5869: who may start a new item rule is the proposal's to state, in so
   // many words; the refusal says what to add.
   if (isGitHubNewItemEventType(input.match.type)) {

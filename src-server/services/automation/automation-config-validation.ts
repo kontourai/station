@@ -614,19 +614,20 @@ function validateRule(
       problems.push(
         `${where}.match.where: ${GITHUB_NEW_ITEM_EVENTS[type].associationField} is required`,
       );
-    if (
-      isRecord(value.match) &&
-      isRecord(value.match.where) &&
-      admitsOutsideGitHubAuthors(type, value.match.where) &&
-      isRecord(value.action) &&
-      value.action.approvalMode !== undefined &&
-      value.action.approvalMode !== 'ask'
-    )
-      problems.push(
-        `${where}: rules that admit outside GitHub authors require approvalMode ask`,
-      );
   } else if (value.episode !== undefined) {
     validateEpisode(value.episode, type, `${where}.episode`, problems);
+  }
+  if (
+    isRecord(value.match) &&
+    isRecord(value.match.where) &&
+    admitsOutsideGitHubAuthors(type, value.match.where) &&
+    isRecord(value.action) &&
+    value.action.approvalMode !== undefined &&
+    value.action.approvalMode !== 'ask'
+  ) {
+    problems.push(
+      `${where}: rules that admit outside GitHub authors require approvalMode ask`,
+    );
   }
   validateAction(value.action, `${where}.action`, problems);
   if (

@@ -4,12 +4,17 @@ import { ManualClock } from '@kontourai/telltale';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createInboundWebhookRoutes } from '../../../routes/webhooks/inbound-webhooks.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import {
   createAutomationLedger,
   SharedAutomationLedger,
 } from '../automation-ledger.js';
 import { planSourceProposal } from '../automation-proposals.js';
 import { AutomationStore } from '../automation-store.js';
+import {
+  bindGitHubAutomationObservationsPreview,
+  bindGitHubNewItemsPreview,
+} from '../github-poll.js';
 import { GitHubWebhookIntake } from '../github-webhook-intake.js';
 import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
 
@@ -362,5 +367,121 @@ describe('GitHubWebhookIntake (Telltale 0.1.4)', () => {
     if (!withSecret.ok) {
       expect(withSecret.code).toBe('automation_proposal_exceeds_authority');
     }
+  });
+
+  test('gates POST /github/:sourceId behind github-automation-observations and new-item ledger intake behind github-automation-new-items', async () => {
+    const home = makeHome('station-gh-webhook-preview-');
+    const registry = new FeaturePreviewRegistry(home, {
+      info: () => undefined,
+      warn: () => undefined,
+    } as never);
+    const obsPreview = bindGitHubAutomationObservationsPreview(
+      registry,
+      false,
+    )!;
+    const newItemsPreview = bindGitHubNewItemsPreview(registry, false)!;
+    const store = new AutomationStore(home);
+    const created = await store.createSource({
+      kind: 'github-webhook',
+      name: 'Preview Gated Webhook',
+      repository: 'kontourai/station',
+    });
+    const sourceId = created.source.id;
+    const secret = created.secret!;
+    const fp = (
+      await import('../automation-intent.js')
+    ).automationConfigurationFingerprint(store.read());
+    await store.setEnabled({
+      kind: 'source',
+      id: sourceId,
+      expectedFingerprint: fp,
+      enabled: true,
+    });
+    const ledger = new SharedAutomationLedger(
+      () => createAutomationLedger({ directory: join(home, 'automation') }),
+      () => true,
+    );
+    const receivedEvents: string[] = [];
+    const intake = new GitHubWebhookIntake({
+      store,
+      ledger,
+      logger: { warn: () => undefined },
+      preview: obsPreview,
+      newItemsPreview,
+      clock: new ManualClock(NOW),
+      onEvent: (event) => {
+        receivedEvents.push(event.type);
+      },
+    });
+    const app = createInboundWebhookRoutes({
+      homeDir: home,
+      startTurn: async () => ({
+        conversationId: 'c1',
+        providerTurnId: 't1',
+      }),
+      logger: { warn: () => undefined },
+      githubWebhookIntake: intake,
+    });
+
+    const wfBody = JSON.stringify(workflowRunPayload());
+    // Preview OFF -> typed 404 feature_preview_disabled, zero side effects
+    const offRes = await app.request(`/github/${sourceId}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-github-event': 'workflow_run',
+        'x-github-delivery': '66666666-6666-4666-8666-666666666666',
+        'x-hub-signature-256': signGitHub(secret, wfBody),
+      },
+      body: wfBody,
+    });
+    expect(offRes.status).toBe(404);
+    const offJson = (await offRes.json()) as {
+      success: boolean;
+      code: string;
+      previewId: string;
+      settingsPath: string;
+    };
+    expect(offJson.success).toBe(false);
+    expect(offJson.code).toBe('feature_preview_disabled');
+    expect(offJson.previewId).toBe('github-automation-observations');
+    expect(offJson.settingsPath).toContain('/settings?view=feature-previews');
+    expect(receivedEvents).toHaveLength(0);
+
+    // Enable observations, keep new-items OFF -> workflow_run accepted, pull_request.opened ignored by ledger
+    await registry.setEnabled('github-automation-observations', true);
+    const onWfRes = await app.request(`/github/${sourceId}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-github-event': 'workflow_run',
+        'x-github-delivery': '77777777-7777-4777-8777-777777777777',
+        'x-hub-signature-256': signGitHub(secret, wfBody),
+      },
+      body: wfBody,
+    });
+    expect(onWfRes.status).toBe(202);
+    expect(receivedEvents).toEqual(['github.workflow_run.completed']);
+
+    const prOpenedBody = JSON.stringify(pullRequestPayload('opened', false));
+    const prOffRes = await app.request(`/github/${sourceId}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-github-event': 'pull_request',
+        'x-github-delivery': '88888888-8888-4888-8888-888888888888',
+        'x-hub-signature-256': signGitHub(secret, prOpenedBody),
+      },
+      body: prOpenedBody,
+    });
+    expect(prOffRes.status).toBe(202);
+    const prOffJson = (await prOffRes.json()) as {
+      data: { ignored?: boolean; intake?: unknown };
+    };
+    expect(prOffJson.data.ignored).toBe(true);
+    expect(prOffJson.data.intake).toBeUndefined();
+
+    intake.close();
+    ledger.close();
   });
 });

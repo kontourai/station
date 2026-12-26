@@ -9,14 +9,12 @@ import type {
   UsageExportRequest,
 } from '@kontourai/station-contracts/usage-export';
 import type {
-  LandingTaxTaskMilestone,
   UsageReceipt,
   UsageRollupGroupBy,
 } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageStats } from '@kontourai/station-contracts/usage-stats';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
 import { type Context, Hono } from 'hono';
-import { computeLandingTax } from '../../analytics/landing-tax.js';
 import { LocalUsageReceiptSource } from '../../analytics/local-usage-receipt-source.js';
 import type { UsageAggregator } from '../../analytics/usage-aggregator.js';
 import {
@@ -72,13 +70,6 @@ export function createAnalyticsRoutes(
     preview: FeaturePreviewSelector;
     listAgents(): Promise<readonly { slug: string; name: string }[]>;
   },
-  landingTaxMilestones?: (
-    authority: UsageRollupReadAuthority,
-    window: { from: string; to: string },
-    projectSlug?: string,
-  ) =>
-    | readonly LandingTaxTaskMilestone[]
-    | Promise<readonly LandingTaxTaskMilestone[]>,
 ) {
   const app = new Hono();
 
@@ -210,41 +201,6 @@ export function createAnalyticsRoutes(
     }
   });
 
-  const resolveExactWindow = (
-    c: Context,
-    days: number,
-  ): { from: string; to: string } | undefined => {
-    const requestedFrom = c.req.query('from');
-    const requestedTo = c.req.query('to');
-    const hasExactWindow =
-      requestedFrom !== undefined || requestedTo !== undefined;
-    const to = hasExactWindow
-      ? requestedTo
-      : new Date().toISOString().slice(0, 10);
-    const from = hasExactWindow
-      ? requestedFrom
-      : new Date(Date.now() - (days - 1) * MS_PER_DAY)
-          .toISOString()
-          .slice(0, 10);
-    if (
-      !from ||
-      !to ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(to) ||
-      from > to ||
-      ![7, 14, 30].includes(
-        Math.round(
-          (Date.parse(`${to}T00:00:00.000Z`) -
-            Date.parse(`${from}T00:00:00.000Z`)) /
-            MS_PER_DAY,
-        ) + 1,
-      )
-    ) {
-      return undefined;
-    }
-    return { from, to };
-  };
-
   app.get('/usage-rollup', async (c) => {
     if (!usageAggregator && !usageRollupService) {
       return c.json(
@@ -370,14 +326,37 @@ export function createAnalyticsRoutes(
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
       return c.json({ success: false, error: 'pageSize must be 1-100' }, 400);
     }
-    const window = resolveExactWindow(c, days);
-    if (!window) {
+    const requestedFrom = c.req.query('from');
+    const requestedTo = c.req.query('to');
+    const hasExactWindow =
+      requestedFrom !== undefined || requestedTo !== undefined;
+    const to = hasExactWindow
+      ? requestedTo
+      : new Date().toISOString().slice(0, 10);
+    const from = hasExactWindow
+      ? requestedFrom
+      : new Date(Date.now() - (days - 1) * MS_PER_DAY)
+          .toISOString()
+          .slice(0, 10);
+    if (
+      !from ||
+      !to ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(to) ||
+      from > to ||
+      ![7, 14, 30].includes(
+        Math.round(
+          (Date.parse(`${to}T00:00:00.000Z`) -
+            Date.parse(`${from}T00:00:00.000Z`)) /
+            MS_PER_DAY,
+        ) + 1,
+      )
+    ) {
       return c.json(
         { success: false, error: 'window must be an exact 7, 14, or 30 days' },
         400,
       );
     }
-    const { from, to } = window;
     try {
       const authority = readAuthorityForRequest?.(c.req.raw);
       if (!authority) {
@@ -471,78 +450,6 @@ export function createAnalyticsRoutes(
         data.taskOutcomes?.some((outcome) => outcome.state === 'available')
         ? guardProjectResponse(response, () => taskSource.isCurrent!())
         : response;
-    } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 500);
-    }
-  });
-
-  app.get('/landing-tax', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    if (!usageAggregator && !usageRollupService) {
-      return c.json(
-        { success: false, error: 'Analytics not initialized' },
-        500,
-      );
-    }
-    const days = Number(c.req.query('days') ?? '14');
-    if (![7, 14, 30].includes(days)) {
-      return c.json(
-        { success: false, error: 'days must be 7, 14, or 30' },
-        400,
-      );
-    }
-    const projectSlug = c.req.query('projectSlug');
-    if (
-      projectSlug !== undefined &&
-      !/^[a-z0-9][a-z0-9-]{0,127}$/.test(projectSlug)
-    ) {
-      return c.json(
-        { success: false, error: 'Invalid Project usage filter.' },
-        400,
-      );
-    }
-    const window = resolveExactWindow(c, days);
-    if (!window) {
-      return c.json(
-        { success: false, error: 'window must be an exact 7, 14, or 30 days' },
-        400,
-      );
-    }
-    const { from, to } = window;
-    try {
-      const authority = readAuthorityForRequest?.(c.req.raw);
-      if (!authority) {
-        return c.json(
-          { success: false, error: 'Landing tax analytics read denied' },
-          403,
-        );
-      }
-      const service =
-        usageRollupService ??
-        new UsageRollupServiceImpl([
-          new LocalUsageReceiptSource(localStationId, usageAggregator!),
-        ]);
-      const rollup = await service.read(
-        {
-          from,
-          to,
-          ...(projectSlug !== undefined ? { projectSlug } : {}),
-          drilldown: false,
-          includeAggregate: true,
-        },
-        authority,
-      );
-      const milestones = landingTaxMilestones
-        ? await landingTaxMilestones(authority, { from, to }, projectSlug)
-        : [];
-      const data = computeLandingTax({
-        window: rollup.window,
-        receipts: rollup.aggregateReceipts ?? rollup.receipts,
-        coverage: rollup.coverage,
-        milestones,
-      });
-      analyticsOps.add(1, { op: 'get_landing_tax' });
-      return c.json({ success: true, data });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }

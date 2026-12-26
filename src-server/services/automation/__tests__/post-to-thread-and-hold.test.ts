@@ -1,10 +1,13 @@
 import { join } from 'node:path';
 import type { AutomationEvent } from '@kontourai/station-contracts/automation';
+import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { pullRequestSemanticKey } from '@kontourai/telltale';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAutomationActionsRuntime } from '../../../runtime/automation-actions-runtime.js';
 import type { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventBus } from '../../orchestration/event-bus.js';
+import { EventStore } from '../../orchestration/event-store.js';
 import {
   type AutomationChatHoldPorts,
   createAutomationChatHold,
@@ -309,7 +312,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
           kind: 'post-to-thread',
           projectId: 'proj-1',
           agentId: 'guardian',
-          threadId: 'thread-guardian-1',
+          threadId: 'conv-1',
           instructions: 'Post alert into Guardian thread.',
           closeMessage: 'Resolved.',
           budget: { maxTurns: 3, maxTokens: 50_000, maxWallRuntimeMs: 60_000 },
@@ -336,8 +339,116 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
     expect(plan.ok).toBe(true);
     if (plan.ok && plan.kind === 'rule') {
       expect(plan.rule.action.kind).toBe('post-to-thread');
-      expect(plan.description.opens).toContain('thread-guardian-1');
+      expect(plan.description.opens).toContain('conv-1');
     }
+
+    // Proposing post-to-thread targeting another conversation is refused as authority escalation
+    const crossThread = await planRuleProposal(
+      {
+        name: 'Hijack another thread',
+        sourceId: created.source.id,
+        match: {
+          type: 'github.workflow_run.completed',
+          where: {
+            'workflow.path': '.github/workflows/ci.yml',
+            'run.conclusion': 'failure',
+          },
+        },
+        action: {
+          kind: 'post-to-thread',
+          projectId: 'proj-1',
+          agentId: 'guardian',
+          threadId: 'other-users-thread',
+          instructions: 'Post into someone else thread.',
+          budget: { maxTurns: 3, maxTokens: 50_000, maxWallRuntimeMs: 60_000 },
+        },
+        rateLimit: { maxStartsPerHour: 4 },
+      },
+      {
+        conversationId: 'conv-1',
+        authority: {
+          bind: async (projectId, agentId) => ({
+            projectId,
+            projectSlug: 'station',
+            agentId,
+            agentProject: null,
+            agentDigest: 'd1',
+            agentIncarnation: 'i1',
+          }),
+        },
+        configuration: () => store.read(),
+        proposal: () => undefined,
+        untrusted: false,
+      },
+    );
+    expect(crossThread.ok).toBe(false);
+    if (!crossThread.ok) {
+      expect(crossThread.code).toBe('automation_proposal_exceeds_authority');
+    }
+
+    // github.pull_request.synchronize admitting outside authors refuses auto/connection-default approval
+    const prOutside = await planRuleProposal(
+      {
+        name: 'PR sync outside authors',
+        sourceId: created.source.id,
+        match: {
+          type: 'github.pull_request.synchronize',
+          where: { 'pull_request.base_ref': 'main' },
+        },
+        action: {
+          kind: 'post-to-thread',
+          projectId: 'proj-1',
+          agentId: 'guardian',
+          threadId: 'conv-1',
+          instructions: 'Watch PR sync.',
+          approvalMode: 'auto',
+          budget: { maxTurns: 2, maxTokens: 20_000, maxWallRuntimeMs: 60_000 },
+        },
+        rateLimit: { maxStartsPerHour: 4 },
+      },
+      {
+        conversationId: 'conv-1',
+        authority: {
+          bind: async (projectId, agentId) => ({
+            projectId,
+            projectSlug: 'station',
+            agentId,
+            agentProject: null,
+            agentDigest: 'd1',
+            agentIncarnation: 'i1',
+          }),
+        },
+        configuration: () => store.read(),
+        proposal: () => undefined,
+        untrusted: false,
+      },
+    );
+    expect(prOutside.ok).toBe(false);
+    if (!prOutside.ok) {
+      expect(prOutside.code).toBe('automation_proposal_exceeds_authority');
+    }
+
+    // Store validation also refuses connection-default on PR synchronize admitting outside authors
+    await expect(
+      store.createRule({
+        name: 'PR sync outside authors connection-default',
+        sourceId: created.source.id,
+        match: {
+          type: 'github.pull_request.synchronize',
+          where: { 'pull_request.base_ref': 'main' },
+        },
+        action: {
+          kind: 'post-to-thread',
+          projectId: 'proj-1',
+          agentId: 'guardian',
+          threadId: 'conv-1',
+          instructions: 'Watch PR sync.',
+          approvalMode: 'connection-default',
+          budget: { maxTurns: 2, maxTokens: 20_000, maxWallRuntimeMs: 60_000 },
+        },
+        rateLimit: { maxStartsPerHour: 4 },
+      }),
+    ).rejects.toThrow(/outside GitHub authors require approvalMode ask/);
   });
 
   test('automation_chat_held lifts for sanitized telemetry on human-owned/promoted threads while untrusted external triggers STAY strictly held', () => {
@@ -428,5 +539,373 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
     expect(hold.heldFrom('untrusted-issue', { sessionId: 'other' })).toBe(true);
     expect(hold.forConversation('untrusted-pr')?.held).toBe(true);
     expect(hold.forConversation('legacy-unknown')?.held).toBe(true);
+  });
+
+  test('post-to-thread enforces real budgets (excluding prior thread turns), holds untrusted triggers with empty taskId, refuses nonexistent thread, and keeps untrusted hold sticky', async () => {
+    const home = makeHome('station-post-to-thread-budget-hold-');
+    const eventStore = new EventStore(join(home, 'events.sqlite'));
+    const store = new AutomationStore(home);
+    const createdSource = await store.createSource({
+      kind: 'github-webhook',
+      name: 'PR Hooks',
+      repository: 'kontourai/station',
+      grants: [
+        {
+          projectId: 'proj-1',
+          agentId: 'guardian',
+          actions: ['post-to-thread'],
+        },
+      ],
+    });
+    const sourceId = createdSource.source.id;
+    await store.setEnabled({
+      kind: 'source',
+      id: sourceId,
+      expectedFingerprint: automationConfigurationFingerprint(store.read()),
+      enabled: true,
+    });
+
+    // Rule 1: sanitized telemetry with tight token budget (1000 tokens, 1 turn)
+    const budgetRule = await store.createRule({
+      name: 'Budgeted Guardian',
+      sourceId,
+      match: {
+        type: 'github.workflow_run.completed',
+        where: {
+          'workflow.path': '.github/workflows/ci.yml',
+          'run.conclusion': 'failure',
+        },
+      },
+      action: {
+        kind: 'post-to-thread',
+        projectId: 'proj-1',
+        agentId: 'guardian',
+        threadId: 'thread-budget',
+        instructions: 'Triage within budget.',
+        budget: { maxTurns: 1, maxTokens: 1_000, maxWallRuntimeMs: 60_000 },
+      },
+      rateLimit: { maxStartsPerHour: 6 },
+    });
+    // Rule 2: untrusted PR trigger posting into a thread -> MUST hold even with taskId === ''
+    const untrustedRule = await store.createRule({
+      name: 'Untrusted PR Post',
+      sourceId,
+      match: {
+        type: 'github.pull_request.synchronize',
+        where: { 'pull_request.base_ref': 'main' },
+      },
+      action: {
+        kind: 'post-to-thread',
+        projectId: 'proj-1',
+        agentId: 'guardian',
+        threadId: 'thread-untrusted',
+        instructions: 'Inspect PR sync.',
+        budget: { maxTurns: 2, maxTokens: 10_000, maxWallRuntimeMs: 60_000 },
+      },
+      rateLimit: { maxStartsPerHour: 6 },
+    });
+    for (const ruleId of [budgetRule.id, untrustedRule.id]) {
+      await store.setEnabled({
+        kind: 'rule',
+        id: ruleId,
+        expectedFingerprint: automationConfigurationFingerprint(store.read()),
+        mode: 'live',
+      });
+    }
+
+    const ledger = createAutomationLedger({
+      directory: join(home, 'automation'),
+    });
+    const eventBus = new EventBus();
+    const interruptedSessions: string[] = [];
+    const askRecordedSessions: string[] = [];
+    const markedUntrusted: string[] = [];
+    const eventsByThread = new Map<
+      string,
+      Array<{ payload: Record<string, unknown> }>
+    >([
+      [
+        'thread-budget',
+        [
+          // Pre-existing historical turn with 50,000 tokens must NOT trip the new run's 1,000 token budget!
+          {
+            payload: {
+              method: 'turn.started',
+              threadId: 'thread-budget',
+              turnId: 'turn-historical-1',
+              createdAt: new Date(NOW - 30_000).toISOString(),
+            },
+          },
+          {
+            payload: {
+              method: 'token-usage.updated',
+              threadId: 'thread-budget',
+              turnId: 'turn-historical-1',
+              provider: 'claude',
+              promptTokens: 30000,
+              completionTokens: 20000,
+              totalTokens: 50000,
+              createdAt: new Date(NOW - 25_000).toISOString(),
+            },
+          },
+          {
+            payload: {
+              method: 'turn.completed',
+              threadId: 'thread-budget',
+              turnId: 'turn-historical-1',
+              createdAt: new Date(NOW - 20_000).toISOString(),
+            },
+          },
+        ],
+      ],
+      ['thread-untrusted', []],
+    ]);
+
+    const previews = {
+      bind: () => ({
+        select: <T>({ enabled }: { enabled: () => T; disabled: () => T }) =>
+          enabled(),
+      }),
+    } as unknown as FeaturePreviewRegistry;
+
+    const existingThreads = new Set(['thread-budget', 'thread-untrusted']);
+    const runtime = createAutomationActionsRuntime({
+      hosted: false,
+      featurePreviews: previews,
+      untrustedMarks: () => ({
+        mark: (id: string) => {
+          markedUntrusted.push(id);
+        },
+      }),
+      store,
+      projects: { listProjects: () => [{ id: 'proj-1', slug: 'station' }] },
+      checkAgentStart: async () => undefined,
+      steppedEngine: {
+        check: async () => ({ supported: false, message: '' }),
+        unchanged: () => false,
+        modelProvider: () => {
+          throw new Error('unused');
+        },
+      },
+      ledger: () => ledger,
+      existingLedger: () => ledger,
+      taskGraph: {
+        createTaskIdempotent: async () => {
+          throw new Error('post-to-thread must not create a Task');
+        },
+        readTaskView: () => null,
+        updateTaskStatus: async () => {
+          throw Error('post-to-thread cannot update Tasks');
+        },
+        recordAutomationTaskRun: async () => undefined,
+      },
+      taskDispatcher: {} as never,
+      orchestration: {
+        registerTurnAdmission: () => () => undefined,
+        interruptTurn: async (sessionId) => {
+          interruptedSessions.push(sessionId);
+        },
+        recordSessionBlocked: () => false,
+        recordAskWhereUndecided: (sessionId) => {
+          askRecordedSessions.push(sessionId);
+        },
+        recordPersonTakeover: () => undefined,
+        hasActiveTurn: () => false,
+        currentConversationSessionId: (id) => id,
+        sessionSteppedAutomationGround: () => undefined,
+        sessionEngineProvider: () => undefined,
+        configureSteppedModelProviders: () => undefined,
+        conversationArchiveBlocked: () => false,
+      },
+      eventStore: {
+        listEvents: (sessionId) =>
+          (sessionId ? eventsByThread.get(sessionId) ?? [] : []) as never,
+        conversationForSession: (id) =>
+          id && existingThreads.has(id)
+            ? {
+                conversationId: id,
+                sessionId: id,
+                ordinal: 1,
+                createdAt: new Date(0).toISOString(),
+              }
+            : undefined,
+        readProjectTaskRoomExecutionBinding: () => undefined,
+        taskMemoryStore: () => ({ listOpenQuestions: () => [] }) as never,
+        readTurnDigestFacts: () => ({ turns: [], hasMore: false }) as never,
+        taskReviewStore: () => ({ listThreadEntries: () => [] }) as never,
+        recordAutomationRuleSessionStart: (start) =>
+          eventStore.recordAutomationRuleSessionStart(start),
+        clearAutomationRuleSessionStart: (sessionId, intentId) =>
+          eventStore.clearAutomationRuleSessionStart(sessionId, intentId),
+        promoteAutomationRuleSession: (sessionId) =>
+          eventStore.promoteAutomationRuleSession(sessionId),
+      },
+      eventBus,
+      inbox: () => ({
+        submit: () => ({ outcome: 'queued' as const, entry: {} as never }),
+        entry: () => ({ state: 'queued' }) as never,
+      }),
+      logger: { warn: () => undefined } as never,
+    });
+
+    const source = store.read().sources[0]!;
+    const rules = store.actionableRules(sourceId);
+
+    // Exercise refusal before the two active runs fill the concurrent action limit.
+    const missingThreadRule = await store.createRule({
+      name: 'Missing Thread Rule',
+      sourceId,
+      match: {
+        type: 'github.workflow_run.completed',
+        where: {
+          'workflow.path': '.github/workflows/missing.yml',
+          'run.conclusion': 'failure',
+        },
+      },
+      action: {
+        kind: 'post-to-thread',
+        projectId: 'proj-1',
+        agentId: 'guardian',
+        threadId: 'thread-does-not-exist',
+        instructions: 'Should be refused.',
+        budget: { maxTurns: 1, maxTokens: 1_000, maxWallRuntimeMs: 60_000 },
+      },
+      rateLimit: { maxStartsPerHour: 6 },
+    });
+    await store.setEnabled({
+      kind: 'rule',
+      id: missingThreadRule.id,
+      expectedFingerprint: automationConfigurationFingerprint(store.read()),
+      mode: 'live',
+    });
+    recordAutomationEvent({
+      ledger,
+      rules: store.actionableRules(sourceId),
+      source,
+      event: {
+        ...makeWorkflowEvent(sourceId, '2099', 'failure'),
+        fields: {
+          ...makeWorkflowEvent(sourceId, '2099', 'failure').fields,
+          'workflow.path': '.github/workflows/missing.yml',
+        },
+      },
+      transportId: 'del-missing-1',
+      now: NOW,
+    });
+    const pending = ledger
+      .listActionIntents({ actionKinds: ['post-to-thread'] })
+      .find((i) => i.ruleId === missingThreadRule.id);
+    expect(pending?.state).toBe('pending');
+    await runtime.tick();
+    const missingIntent = ledger.readIntent(pending!.intentId);
+    expect(missingIntent?.state).toBe('refused');
+    expect(missingIntent?.reason).toBe('target_thread_unavailable');
+
+    // 1. Trigger budgeted post-to-thread
+    recordAutomationEvent({
+      ledger,
+      rules,
+      source,
+      event: makeWorkflowEvent(sourceId, '2001', 'failure'),
+      transportId: 'del-budget-1',
+      now: NOW,
+    });
+    await runtime.tick();
+
+    // Historical 50,000 tokens MUST NOT have interrupted the thread!
+    expect(interruptedSessions).toEqual([]);
+    expect(askRecordedSessions).toContain('thread-budget');
+
+    // Now the NEW post-to-thread turn starts and spends 1,500 tokens (> 1,000 maxTokens)
+    const startedEvent = {
+      method: 'turn.started',
+      threadId: 'thread-budget',
+      turnId: 'turn-post-1',
+      createdAt: new Date(NOW + 1_000).toISOString(),
+    };
+    const usageEvent = {
+      method: 'token-usage.updated',
+      threadId: 'thread-budget',
+      turnId: 'turn-post-1',
+      provider: 'claude',
+      promptTokens: 900,
+      completionTokens: 600,
+      totalTokens: 1500,
+      createdAt: new Date(NOW + 2_000).toISOString(),
+    };
+    eventsByThread
+      .get('thread-budget')!
+      .push({ payload: startedEvent }, { payload: usageEvent });
+    eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event: startedEvent });
+    eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event: usageEvent });
+    expect(interruptedSessions).toEqual(['thread-budget']);
+
+    // 2. Trigger untrusted PR synchronize post-to-thread -> MUST hold via real EventStore even though taskId === ''!
+    recordAutomationEvent({
+      ledger,
+      rules,
+      source,
+      event: {
+        schemaVersion: 1,
+        eventId: 'evt-pr-sync-1',
+        sourceId,
+        sourceKind: 'github-webhook',
+        type: 'github.pull_request.synchronize',
+        semanticKey: pullRequestSemanticKey('888', 'synchronize'),
+        occurredAt: new Date(NOW).toISOString(),
+        receivedAt: new Date(NOW).toISOString(),
+        fields: {
+          repository: 'kontourai/station',
+          'pull_request.id': '888',
+          'pull_request.number': '88',
+          'pull_request.html_url':
+            'https://github.com/kontourai/station/pull/88',
+          'pull_request.author_association': 'FIRST_TIME_CONTRIBUTOR',
+          'pull_request.created_at': new Date(NOW - 10_000).toISOString(),
+          'pull_request.draft': 'false',
+          'pull_request.base_ref': 'main',
+          'pull_request.head_sha': SHA,
+          'pull_request.head_repository_id': '999',
+          'pull_request.cross_repository': 'true',
+          'pull_request.merged': 'false',
+        },
+      },
+      transportId: 'del-pr-1',
+      now: NOW + 3_000,
+    });
+    await runtime.tick();
+
+    expect(markedUntrusted).toContain('thread-untrusted');
+    const realHold = createAutomationChatHold({
+      conversationForSession: (id) => ({
+        conversationId: id,
+        sessionId: id,
+        ordinal: 1,
+        createdAt: new Date(0).toISOString(),
+      }),
+      conversationSessions: (id) => [
+        { sessionId: id, createdAt: new Date(0).toISOString() },
+      ],
+      ruleStartFor: (id) => eventStore.readAutomationRuleSessionStart(id),
+      recordingSince: () => eventStore.automationRuleSessionStartsSince(),
+    });
+    // taskId === '' MUST still produce held: true!
+    expect(realHold.forConversation('thread-untrusted')?.held).toBe(true);
+
+    // Even after human promotion OR a later sanitized telemetry start on the same session,
+    // untrusted provenance is sticky and NEVER downgraded!
+    eventStore.promoteAutomationRuleSession('thread-untrusted');
+    eventStore.recordAutomationRuleSessionStart({
+      sessionId: 'thread-untrusted',
+      taskId: '',
+      ruleId: budgetRule.id,
+      intentId: 'later-sanitized',
+      eventType: 'github.workflow_run.completed',
+    });
+    expect(realHold.forConversation('thread-untrusted')?.held).toBe(true);
+
+    runtime.close();
+    ledger.close();
+    eventStore.close();
   });
 });

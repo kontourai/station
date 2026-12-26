@@ -256,18 +256,28 @@ export function isOutsideGitHubAuthor(association: unknown): boolean {
 }
 
 /**
- * Whether a new item rule's conditions admit an outside author: a run of
- * such a rule asks before every tool call. False for a workflow-run rule.
+ * Whether a GitHub item/PR rule's conditions admit an outside author: a run of
+ * such a rule asks before every tool call and marks the conversation untrusted.
+ * False for sanitized telemetry (`workflow_run`, `check_suite`) rules.
  */
 export function admitsOutsideGitHubAuthors(
   type: unknown,
   where: Readonly<Record<string, unknown>>,
 ): boolean {
-  if (!isGitHubNewItemEventType(type)) return false;
-  const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
-  return (Array.isArray(associations) ? associations : [associations]).some(
-    isOutsideGitHubAuthor,
-  );
+  if (isGitHubNewItemEventType(type)) {
+    const associations = where[GITHUB_NEW_ITEM_EVENTS[type].associationField];
+    return (Array.isArray(associations) ? associations : [associations]).some(
+      isOutsideGitHubAuthor,
+    );
+  }
+  if (typeof type === 'string' && type.startsWith('github.pull_request.')) {
+    const associations = where['pull_request.author_association'];
+    if (associations === undefined) return true;
+    return (Array.isArray(associations) ? associations : [associations]).some(
+      isOutsideGitHubAuthor,
+    );
+  }
+  return false;
 }
 
 /**

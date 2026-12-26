@@ -19,7 +19,6 @@
  */
 
 import type {
-  LandingTaxSummary,
   UsageRollup,
   UsageRollupGroupBy,
 } from '@kontourai/station-contracts/usage-rollup';
@@ -123,59 +122,6 @@ export async function fetchUsageRollup(
       'Usage rollup unavailable',
     );
   return response.json() as Promise<UsageRollupResponse>;
-}
-
-export interface LandingTaxQuery {
-  days?: 7 | 14 | 30;
-  from?: string;
-  to?: string;
-  projectSlug?: string;
-}
-
-export interface LandingTaxResponse {
-  success: boolean;
-  data?: LandingTaxSummary;
-  error?: string;
-  /** False when the connected Station host predates `/api/analytics/landing-tax` (404). */
-  supported?: boolean;
-}
-
-/**
- * `GET /api/analytics/landing-tax` — authenticated Landing Tax % analytics.
- * Treats a 404 from an older Station host cleanly as unsupported (`supported: false`)
- * rather than throwing an opaque error or fabricating zero metrics.
- */
-export async function fetchLandingTax(
-  apiBase: string,
-  query: LandingTaxQuery = {},
-  opts?: ClientRequestOptions,
-): Promise<LandingTaxResponse> {
-  const params = new URLSearchParams();
-  if (query.days !== undefined) params.set('days', String(query.days));
-  if (query.from) params.set('from', query.from);
-  if (query.to) params.set('to', query.to);
-  if (query.projectSlug) params.set('projectSlug', query.projectSlug);
-  const qs = params.toString();
-  const response = await getJson(
-    `${apiBase}/api/analytics/landing-tax${qs ? `?${qs}` : ''}`,
-    opts,
-  );
-  if (response.status === 404) {
-    return {
-      success: false,
-      supported: false,
-      error: 'Landing tax analytics is not supported by this Station host.',
-    };
-  }
-  if (!response.ok) {
-    throw envelopeError(
-      response,
-      await response.json().catch(unlessDeadline(() => null)),
-      'Landing tax analytics unavailable',
-    );
-  }
-  const body = (await response.json()) as LandingTaxResponse;
-  return { ...body, supported: true };
 }
 
 /** `GET /api/analytics/achievements` — usage achievements/milestones. */

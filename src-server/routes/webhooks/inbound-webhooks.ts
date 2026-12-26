@@ -522,6 +522,22 @@ export function createInboundWebhookRoutes(options: {
       if (result.retryAfterSeconds !== undefined) {
         c.header('Retry-After', String(result.retryAfterSeconds));
       }
+      if (
+        result.reason === 'feature_preview_disabled' &&
+        result.previewId &&
+        result.settingsPath
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: result.error ?? 'Feature preview is disabled.',
+            code: 'feature_preview_disabled',
+            previewId: result.previewId,
+            settingsPath: result.settingsPath,
+          },
+          404,
+        );
+      }
       return c.json(
         { success: false, code: result.reason, retryable: result.retryable },
         result.status,

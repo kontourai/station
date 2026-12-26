@@ -205,7 +205,7 @@ export function createAutomationChatHold(
           current,
           depth === 0 ? extra : undefined,
         );
-        if (taskId) found = { conversationId: current, taskId };
+        if (taskId !== undefined) found = { conversationId: current, taskId };
         if (!parent) break;
         current = conversationOf(parent);
       }
