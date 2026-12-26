@@ -295,6 +295,9 @@ export function parseServiceUpdateProgress(
   if (!isRecord(value)) return unavailable;
   const text = (key: string) =>
     isNonEmptyString(value[key]) ? (value[key] as string) : null;
+  // Absent when no start failed, and from older servers.
+  const lastStart = text('lastStart');
+  const failedStart = lastStart ? { lastStart } : {};
   switch (value.state) {
     case 'idle':
     case 'unavailable':
@@ -362,6 +365,7 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         attempts: value.attempts as number,
+        ...failedStart,
       };
     }
     case 'committed':
@@ -394,6 +398,7 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         reason,
+        ...failedStart,
         finishedAt,
       };
     }
@@ -418,6 +423,7 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         reason,
+        ...failedStart,
         restoreAttempts: value.restoreAttempts as number,
         finishedAt,
       };

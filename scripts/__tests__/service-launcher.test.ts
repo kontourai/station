@@ -899,6 +899,7 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       fromVersion: '1.0.0',
       targetVersion: '1.1.0',
       reason: 'candidate-exited:3',
+      lastStart: 'The last start ended by itself.',
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
     });
