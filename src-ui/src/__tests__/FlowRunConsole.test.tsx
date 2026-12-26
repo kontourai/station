@@ -1049,7 +1049,7 @@ describe('the words on the run’s page', () => {
 
   test('says once with what the run goes on after an exception', () => {
     runsState.data = [run({ status: 'active' })];
-    consoleState.data = {
+    const goesOn = {
       ...CONSOLE_PROJECTION,
       run: { ...CONSOLE_PROJECTION.run, status: 'active' },
       current_step: 'publish',
@@ -1065,13 +1065,14 @@ describe('the words on the run’s page', () => {
         },
       ],
     };
+    consoleState.data = goesOn;
     const view = render(<FlowRunConsole />);
     const line = 'An exception was accepted. The run goes on with “Publish”.';
     expect(screen.getByText(line)).toBeTruthy();
     expect(screen.queryByText('Now at Publish')).toBeNull();
 
     // Once the run has moved on, its place stands there as in every run.
-    consoleState.data = { ...consoleState.data, transitions: [] };
+    consoleState.data = { ...goesOn, transitions: [] };
     view.rerender(<FlowRunConsole />);
     expect(screen.queryByText(line)).toBeNull();
     expect(screen.getByText('Now at Publish')).toBeTruthy();
