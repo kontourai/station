@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import {
   type AgentData,
   useAgentCatalogRead,
@@ -7,28 +7,17 @@ import {
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { agentRunnability } from '../agent-runnability';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CheckGlyph } from '../icons/Glyph';
-import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-} from '../ResponsiveDialogSurface';
-import { Empty, SkeletonList } from '../state';
+import { SearchableChoice } from '../SearchableChoice';
+import { SkeletonList } from '../state';
 import {
   schedulerAgentOptions,
   schedulerAgentRunnability,
 } from './schedulerAgentOptions';
 import '../../views/ScheduleView.css';
-import '../ChoiceMenu.css';
 
-/** A long list opens on the current choice, as a select does. */
-function reveal(option: HTMLElement | null) {
-  if (!option) return;
-  // The panel takes its height from its trigger after the first commit.
-  const frame = requestAnimationFrame(() =>
-    option.scrollIntoView?.({ block: 'nearest' }),
-  );
-  return () => cancelAnimationFrame(frame);
-}
+const toolCount = ({ toolsConfig }: AgentData) =>
+  (toolsConfig?.available?.length ?? 0) +
+  (toolsConfig?.mcpServers?.length ?? 0);
 
 export function AgentPicker({
   value,
@@ -65,36 +54,10 @@ export function AgentPicker({
     () => schedulerAgentOptions(agents, { anyEngine }),
     [agents, anyEngine],
   );
-  const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState('');
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const filterRef = useRef<HTMLInputElement>(null);
-  const optionsRef = useRef<HTMLDivElement>(null);
   const selected = agents.find((a) => a.slug === value);
   const selectedRunnability = schedulerAgentRunnability(agents, value, {
     anyEngine,
   });
-
-  const filtered = useMemo(() => {
-    if (!filter) return eligible;
-    const q = filter.toLowerCase();
-    return eligible.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) || a.slug.toLowerCase().includes(q),
-    );
-  }, [eligible, filter]);
-
-  const toolCount = (a: AgentData) => {
-    const tc = a.toolsConfig;
-    if (!tc) return 0;
-    return (tc.available?.length || 0) + (tc.mcpServers?.length || 0);
-  };
-
-  const select = (slug: string) => {
-    onChange(slug);
-    setOpen(false);
-    setFilter('');
-  };
 
   // #1536 H1-2: an unanswered catalog is `[]`, which is indistinguishable from
   // one that genuinely holds nothing. "No runnable agents" is a verdict, so it
@@ -123,7 +86,7 @@ export function AgentPicker({
         // path is newer than that change, so the merge could not carry the
         // class onto it — every trigger in this picker wears it.
         id={id}
-        className={`choice-trigger agent-picker__trigger${label ? ' choice-trigger--field' : ''}`}
+        className={`choice-trigger searchable-choice__trigger${label ? ' choice-trigger--field' : ''}`}
         disabled
         // #1536 R5: "Agent unavailable" overclaimed — no Agent has been found
         // unavailable; the CATALOG did not load, which is a different fact and
@@ -144,7 +107,7 @@ export function AgentPicker({
     return (
       <button
         type="button"
-        className="choice-trigger agent-picker__trigger"
+        className="choice-trigger searchable-choice__trigger"
         disabled
       >
         {selected ? (
@@ -163,118 +126,49 @@ export function AgentPicker({
   }
 
   return (
-    <>
-      <button
-        type="button"
-        id={id}
-        ref={triggerRef}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={
-          label && `${label}, ${selected?.name ?? (value || 'Select agent…')}`
-        }
-        onClick={() => setOpen(!open)}
-        className={`choice-trigger agent-picker__trigger${label ? ' choice-trigger--field' : ''}`}
-      >
-        {selected && <AgentIcon agent={selected} size="small" />}
-        <span className="agent-picker__trigger-name">
-          {selected ? selected.name : value || 'Select agent…'}
-        </span>{' '}
-        {selected && (
-          <span className="agent-picker__trigger-model">
-            {allowUnavailable || selectedRunnability.runnable
-              ? agentRunsOn(selected).text
-              : 'Not runnable here'}
-          </span>
-        )}
-        <ArrowDownGlyph className="choice-caret" />
-      </button>
-      {open && (
-        <ResponsiveDialogSurface
-          layer="popover"
-          ariaLabel={label ?? 'Choose scheduled Agent'}
-          onClose={() => setOpen(false)}
-          historyMode="entry"
-          anchorRef={triggerRef}
-          returnFocusTarget={triggerRef.current}
-          // A desktop list opens ready to type into; a phone sheet does not
-          // raise the keyboard over the list it just opened.
-          initialFocusRef={filterRef}
-          initialFocusPolicy="desktop"
-          overlayClassName="composer-popover-overlay"
-          panelClassName="composer-popover-panel agent-picker__dropdown"
-        >
-          <ResponsiveDialogHeader
-            title={label ?? 'Agent'}
-            closeLabel="Close Agent picker"
-            onClose={() => setOpen(false)}
-          />
-          {eligible.length > 1 && (
-            <div className="agent-picker__filter-wrap">
-              <input
-                ref={filterRef}
-                aria-label="Filter agents"
-                value={filter}
-                onChange={(e) => {
-                  setFilter(e.target.value);
-                  // Matches start at the top, wherever the list was.
-                  if (optionsRef.current) optionsRef.current.scrollTop = 0;
-                }}
-                placeholder="Filter agents…"
-                onClick={(e) => e.stopPropagation()}
-                className="agent-picker__filter"
-              />
-            </div>
+    <SearchableChoice
+      id={id}
+      label={label}
+      listLabel={label ?? 'Choose scheduled Agent'}
+      listTitle={label ?? 'Agent'}
+      noun="agents"
+      value={value}
+      placeholder={selected?.name ?? (value || 'Select agent…')}
+      onChange={onChange}
+      trigger={
+        <>
+          {selected && <AgentIcon agent={selected} size="small" />}
+          <span className="agent-picker__trigger-name">
+            {selected ? selected.name : value || 'Select agent…'}
+          </span>{' '}
+          {selected && (
+            <span className="agent-picker__trigger-model">
+              {allowUnavailable || selectedRunnability.runnable
+                ? agentRunsOn(selected).text
+                : 'Not runnable here'}
+            </span>
           )}
-          <div ref={optionsRef} className="agent-picker__options">
-            {filtered.map((a) => {
-              const runnability = agentRunnability(a);
-              return (
-                <button
-                  type="button"
-                  key={a.slug}
-                  disabled={!allowUnavailable && !runnability.runnable}
-                  ref={a.slug === value && !filter ? reveal : undefined}
-                  aria-current={a.slug === value || undefined}
-                  onClick={() => select(a.slug)}
-                  className={`agent-picker__option ${a.slug === value ? 'agent-picker__option--selected' : ''}`}
-                >
-                  <AgentIcon agent={a} size={28} />
-                  <div className="agent-picker__option-info">
-                    <div className="agent-picker__option-name">
-                      {a.name}
-                      <span className="agent-picker__option-slug">
-                        {a.slug}
-                      </span>
-                    </div>
-                    <div className="agent-picker__option-meta">
-                      {allowUnavailable || runnability.runnable ? (
-                        <>
-                          {agentRunsOn(a).text}
-                          {toolCount(a) > 0 ? ` · ${toolCount(a)} tools` : ''}
-                        </>
-                      ) : (
-                        <span className="agent-picker__option-reason">
-                          Not runnable here — {runnability.reason}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {a.slug === value && (
-                    <span className="agent-picker__check">
-                      <CheckGlyph />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            {filtered.length === 0 && (
-              /* empty-state action: filter reset is adjacent */
-              <Empty variant="compact" label="No matching agents" />
-            )}
-          </div>
-        </ResponsiveDialogSurface>
-      )}
-    </>
+        </>
+      }
+      options={eligible.map((agent) => {
+        const runnability = agentRunnability(agent);
+        const usable = allowUnavailable || runnability.runnable;
+        const tools = toolCount(agent);
+        return {
+          id: agent.slug,
+          label: agent.name,
+          note: agent.slug,
+          icon: <AgentIcon agent={agent} size={28} />,
+          disabled: !usable,
+          detail: usable ? (
+            `${agentRunsOn(agent).text}${tools > 0 ? ` · ${tools} tools` : ''}`
+          ) : (
+            <span className="agent-picker__option-reason">
+              Not runnable here — {runnability.reason}
+            </span>
+          ),
+        };
+      })}
+    />
   );
 }

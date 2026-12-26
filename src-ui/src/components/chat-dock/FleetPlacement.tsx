@@ -22,6 +22,8 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { StatusChip } from '../StatusChip';
 import { ErrorState } from '../state';
+// First: this file's own rules narrow the launcher's.
+import './DelegationLauncher.css';
 import './FleetPlacement.css';
 
 type Intent = Omit<FleetPlacementRequest, 'destinations'>;

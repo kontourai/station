@@ -4305,6 +4305,24 @@ describe('Global Conversation Routes', () => {
     expect(body.data.agentSlug).toBe('station');
   });
 
+  test('the lookup says that a conversation is kept as a file, wherever the file is', async () => {
+    const adapter = createMockAdapter();
+    const lookup = async (inProject: unknown) => {
+      const app = createGlobalConversationRoutes(
+        new Map([['default', adapter]]) as any,
+        { getConversation: vi.fn().mockReturnValue(inProject) } as any,
+        mockLogger,
+        undefined,
+        emptyHistoryReader(),
+      );
+      return (await json(await app.request('/c1'))).data;
+    };
+    expect(await lookup(null)).toMatchObject({ id: 'c1', source: 'store' });
+    expect(
+      await lookup({ id: 'c1', agentSlug: 'default', projectSlug: 'alpha' }),
+    ).toMatchObject({ id: 'c1', source: 'store', projectSlug: 'alpha' });
+  });
+
   // archive#801: the map key names the adapter that answered, not the owner. An
   // adapter resolves conversations stored under any agent, so the first
   // adapter iterated used to be reported as the agent — relabelling the

@@ -1694,5 +1694,19 @@
       "tests/screenshots.spec.ts",
       "tests/tauri-shell/native-fresh-relay-fixture.md"
     ]
+  },
+  "7088": {
+    "merge": "89c59ed29f6a8d57c19a06a049bcf339c83cff36",
+    "paths": [
+      "docs/guides/plugins.md",
+      "docs/learn/review-ledger/notes/20261226T053022.278Z-5a2111c416e7.json",
+      "docs/learn/review-ledger/notes/20261226T060402.020Z-1484c87e7c6e.json",
+      "examples/registry/README.md",
+      "examples/registry/kontour.json",
+      "scripts/__tests__/portable-server-archive.test.ts",
+      "scripts/lib/bundled-registry.mjs",
+      "scripts/smoke-portable-server-archive.mjs",
+      "src-server/providers/registries/__tests__/register-manifest-registry.test.ts"
+    ]
   }
 }

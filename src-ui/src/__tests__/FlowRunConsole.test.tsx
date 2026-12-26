@@ -2,12 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -44,15 +46,28 @@ const evaluationState = {
   isLoading: false,
   error: null as Error | null,
 };
-let requestScopeState: { apiBase: string; authorityKey: string } | undefined = {
+type RequestScope = {
+  apiBase: string;
+  authorityKey: string;
+  isCurrent?: () => boolean;
+};
+let requestScopeState: RequestScope | undefined = {
   apiBase: 'http://station.test',
   authorityKey: 'authority-a',
 };
 
 let selectedProject: string | null = 'dev';
+const acceptFlowException = vi.fn();
+const invalidateQueries = vi.fn();
+const attentionState = { data: undefined as unknown };
+let definitionsState: unknown[] = [];
 
 vi.mock('@kontourai/station-sdk', () => ({
+  acceptFlowException: (input: unknown) => acceptFlowException(input),
+  useAttentionQuery: () => ({ data: attentionState.data }),
+  useQueryClient: () => ({ invalidateQueries }),
   useFlowRunsQuery: () => runsState,
+  useFlowDefinitionsQuery: () => ({ data: { definitions: definitionsState } }),
   useFlowRunConsoleQuery: (projectSlug: unknown, runId: unknown) => {
     consoleQueryArgs.push([projectSlug, runId]);
     return consoleState;
@@ -72,8 +87,13 @@ vi.mock('@kontourai/station-sdk/flow-gate-evaluations', () => ({
   useProjectFlowGateEvaluationQuery: () => evaluationState,
 }));
 
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { alias: 'robin', name: 'Robin Example' } }),
+}));
+
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => requestScopeState,
+  useHostRequestAuthorityScope: () =>
+    requestScopeState && { isCurrent: () => true, ...requestScopeState },
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -247,6 +267,14 @@ const CONSOLE_PROJECTION = {
   },
 };
 
+/** What a person does to reach the technical part. */
+function openDetails() {
+  for (const name of ['Check details', 'Run details'])
+    for (const toggle of screen.getAllByRole('button', { name }))
+      if (toggle.getAttribute('aria-expanded') === 'false')
+        fireEvent.click(toggle);
+}
+
 afterEach(() =>
   deviceSettingsStore.resetMany([
     'developerToolsEnabled',
@@ -277,6 +305,10 @@ beforeEach(() => {
     authorityKey: 'authority-a',
   };
   selectedProject = 'dev';
+  attentionState.data = undefined;
+  definitionsState = [];
+  acceptFlowException.mockReset().mockResolvedValue({});
+  invalidateQueries.mockReset();
   clipboardAbsent();
 });
 
@@ -290,10 +322,24 @@ describe('FlowRunConsole', () => {
     expect(consoleQueryArgs).toEqual([]);
     expect(screen.queryByRole('button', { name: /dogfood-005/ })).toBeNull();
   });
+  test('a link to one run opens it without the opt-in', () => {
+    deviceSettingsStore.set('experimentalFlowEnabled', false);
+    runsState.data = RUNS;
+    consoleState.data = CONSOLE_PROJECTION;
+    render(
+      <FlowRunConsole
+        projectSlug="dev"
+        initialRunId="dogfood-005-trust-surfaces"
+      />,
+    );
+    expect(screen.queryByText('Flow delivery preview is off')).toBeNull();
+    expect(consoleQueryArgs.length).toBeGreaterThan(0);
+  });
   test('renders the run list and the most recent run detail', () => {
     runsState.data = RUNS;
     consoleState.data = CONSOLE_PROJECTION;
     render(<FlowRunConsole />);
+    openDetails();
 
     // Retired definition and run identifiers remain routing identities only;
     // neither the list nor detail surface may disclose them.
@@ -314,19 +360,24 @@ describe('FlowRunConsole', () => {
     expect(document.body.textContent).not.toContain(
       'dogfood-004-survey-workbench-plugin',
     );
-    expect(screen.getByText('step: implement')).toBeTruthy();
+    expect(screen.getAllByText('Implement').length).toBeGreaterThan(0);
 
     // Detail: gate with outcome, open expectations, route-back state.
     expect(
       screen.getByRole('region', { name: 'Gate implement-gate' }),
     ).toBeTruthy();
-    expect(screen.getByText('implement-gate · route-back')).toBeTruthy();
+    // Its exception was accepted: neither an alarm nor a pass.
+    const check = screen.getByRole('region', { name: 'Gate implement-gate' });
+    expect(within(check).getByText('Exception accepted')).toBeTruthy();
+    expect(check.className).not.toMatch(/--(pass|block|route-back)/);
+    expect(screen.getByText(/implement-gate · route-back/)).toBeTruthy();
     expect(screen.getByText(/evidence_rejected · check_failed/)).toBeTruthy();
     expect(
       screen.getByText('check_failed · The static check failed.'),
     ).toBeTruthy();
-    expect(screen.getAllByText('static-gates-green').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('attempt 1 of 3').length).toBeGreaterThan(0);
+    // What is missing, in the definition's own words.
+    expect(screen.getByText('verify:static passes')).toBeTruthy();
+    expect(screen.getByText('attempt 1, 3 allowed')).toBeTruthy();
 
     // Exceptions + evidence manifest summary (status counts render through
     // the Console Kit Metric primitive: label span + value strong).
@@ -407,17 +458,17 @@ describe('FlowRunConsole', () => {
     runsState.data = RUNS;
     consoleState.data = CONSOLE_PROJECTION;
     const view = render(<FlowRunConsole />);
-    expect(screen.getByText('step: implement')).toBeTruthy();
+    expect(screen.getAllByText('Implement').length).toBeGreaterThan(0);
     runsState.error = new Error('access denied');
     consoleQueryArgs.length = 0;
     view.rerender(<FlowRunConsole />);
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.queryByText('step: implement')).toBeNull();
+    expect(screen.queryByText('Implement')).toBeNull();
     expect(screen.queryByText('Legacy delivery checks')).toBeNull();
     expect(consoleQueryArgs).toEqual([]);
     runsState.error = null;
     view.rerender(<FlowRunConsole />);
-    expect(screen.getByText('step: implement')).toBeTruthy();
+    expect(screen.getAllByText('Implement').length).toBeGreaterThan(0);
   });
 
   test('asks for a project when none is selected', () => {
@@ -471,6 +522,7 @@ describe('FlowRunConsole', () => {
       externalRevocation: 'not-observed',
     };
     render(<FlowRunConsole />);
+    openDetails();
 
     fireEvent.click(screen.getByRole('button', { name: 'Inspect evaluation' }));
     expect(screen.getByText(/Original verdict: route-back/)).toBeTruthy();
@@ -531,6 +583,7 @@ describe('FlowRunConsole', () => {
       consoleState.data = CONSOLE_PROJECTION;
       taskState.data = [{ id: 'task-a', title: 'Task A', status: 'todo' }];
       const view = render(<FlowRunConsole />);
+      openDetails();
       fireEvent.click(
         screen.getByRole('button', { name: /Keep gate evaluation/ }),
       );
@@ -556,6 +609,8 @@ describe('FlowRunConsole', () => {
         };
       }
       view.rerender(<FlowRunConsole />);
+      // Another check: its details start closed.
+      openDetails();
       expect(
         screen.getByRole('button', { name: /Keep gate evaluation/ }),
       ).toBeTruthy();
@@ -573,6 +628,7 @@ describe('FlowRunConsole', () => {
     consoleState.data = CONSOLE_PROJECTION;
     requestScopeState = undefined;
     render(<FlowRunConsole />);
+    openDetails();
     for (const name of [/Keep gate evaluation/, /Inspect evaluation/]) {
       expect(
         screen.getByRole('button', { name }).hasAttribute('disabled'),
@@ -585,6 +641,7 @@ describe('FlowRunConsole', () => {
     consoleState.data = CONSOLE_PROJECTION;
     taskState.data = [{ id: 'task-a', title: 'Task A', status: 'todo' }];
     const view = render(<FlowRunConsole />);
+    openDetails();
 
     fireEvent.click(
       screen.getByRole('button', { name: /Keep gate evaluation/ }),
@@ -615,6 +672,7 @@ describe('FlowRunConsole', () => {
       () => new Promise<void>((resolve) => (release = resolve)),
     );
     const view = render(<FlowRunConsole />);
+    openDetails();
     fireEvent.click(
       screen.getByRole('button', { name: /Keep gate evaluation/ }),
     );
@@ -687,7 +745,9 @@ describe('FlowRunConsole report path copy (station#3341)', () => {
   function renderConsole() {
     runsState.data = LIVE_RUNS;
     consoleState.data = LIVE_PROJECTION;
-    return render(<FlowRunConsole />);
+    const view = render(<FlowRunConsole />);
+    openDetails();
+    return view;
   }
 
   test('reports the copy only once the write resolved', async () => {
@@ -724,5 +784,266 @@ describe('FlowRunConsole report path copy (station#3341)', () => {
     expect(screen.getByRole('status').textContent).toContain(
       'refused clipboard access',
     );
+  });
+});
+
+describe('accepting an exception on the run’s page', () => {
+  const RUN = RUNS[0]!.run_id;
+  const gate = CONSOLE_PROJECTION.gates[0]!;
+  const stopped = {
+    ...CONSOLE_PROJECTION,
+    run: { ...CONSOLE_PROJECTION.run, status: 'blocked' },
+    exceptions: [],
+    gates: [
+      {
+        ...gate,
+        status: 'block',
+        attempt: 3,
+        max_attempts: 2,
+        limit_exceeded: true,
+        expectations: [
+          ...gate.expectations,
+          {
+            id: 'review',
+            kind: 'trust.bundle',
+            required: true,
+            description: 'Someone reviewed the change.',
+          },
+        ],
+        missing: ['static-gates-green', 'review'],
+      },
+    ],
+  };
+  const entry = (overrides: object = {}) => ({
+    items: [
+      {
+        id: 'gate-exception:dev:run',
+        kind: 'gate-exception',
+        title: 'Small change stopped',
+        createdAt: '2026-06-12T02:00:00.000Z',
+        updatedAt: '2026-06-12T02:00:00.000Z',
+        source: { runId: RUN, gateId: gate.id, projectSlug: 'dev' },
+        openHref: `/projects/dev/flow-console?run=${RUN}`,
+        limitExceeded: true,
+        step: { id: 'implement', label: 'Change and tests' },
+        viewerCanAccept: true,
+        ...overrides,
+      },
+    ],
+  });
+  const openRun = () => {
+    // As most people have it: the preview is off, the Inbox leads here.
+    deviceSettingsStore.set('experimentalFlowEnabled', false);
+    requestScopeState = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-a',
+      isCurrent: () => true,
+    };
+    runsState.data = RUNS;
+    consoleState.data = stopped;
+    const page = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <FlowRunConsole initialRunId={RUN} />
+      </QueryClientProvider>
+    );
+    const view = render(page());
+    openDetails();
+    return { refresh: () => view.rerender(page()) };
+  };
+  const button = () =>
+    screen.queryByRole('button', { name: 'Accept exception…' });
+
+  test('says why the run stopped, and only what this person can do', () => {
+    attentionState.data = entry();
+    const view = openRun();
+    expect(
+      screen.getByText(
+        /check of “Implement” failed \d+ times?\. You can accept/,
+      ),
+    ).toBeTruthy();
+    attentionState.data = { items: [] };
+    view.refresh();
+    expect(screen.queryByText(/You can accept/)).toBeNull();
+    expect(
+      screen.getByText(/waits for somebody who may accept an exception/),
+    ).toBeTruthy();
+  });
+
+  test('shows the whole decision and records the owner, never the account name', async () => {
+    attentionState.data = entry();
+    openRun();
+    fireEvent.click(button()!);
+
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Accept exception' }),
+    );
+    expect(
+      dialog.getByText(
+        '“Change and tests” will count as passed, although this is missing:',
+      ),
+    ).toBeTruthy();
+    expect(
+      dialog.getAllByRole('listitem').map(({ textContent }) => textContent),
+    ).toEqual(['verify:static passes', 'Someone reviewed the change.']);
+    expect(dialog.getByText(/does not go on by itself/)).toBeTruthy();
+    expect(dialog.getByText('Recorded as: the owner.')).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/robin/i);
+    expect(dialog.getAllByRole('textbox')).toHaveLength(1);
+
+    const accept = dialog.getByRole('button', { name: 'Accept exception' });
+    expect(accept.matches(':disabled')).toBe(true);
+    fireEvent.change(dialog.getByLabelText('Reason'), {
+      target: { value: '  Known, tracked elsewhere ' },
+    });
+    fireEvent.click(accept);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(acceptFlowException.mock.calls).toEqual([
+      [
+        {
+          projectSlug: 'dev',
+          runId: RUN,
+          gate: gate.id,
+          reason: 'Known, tracked elsewhere',
+          authority: 'the owner',
+        },
+      ],
+    ]);
+    expect(JSON.stringify(acceptFlowException.mock.calls)).not.toMatch(
+      /robin/i,
+    );
+    expect(invalidateQueries.mock.calls.map(([query]) => query)).toEqual([
+      { queryKey: ['attention'] },
+      { queryKey: ['flow-run-console', 'dev', RUN] },
+      { queryKey: ['flow-runs', 'dev'] },
+    ]);
+  });
+
+  test('keeps the form and says why when Station refuses', async () => {
+    attentionState.data = entry();
+    acceptFlowException.mockRejectedValue(new Error('refused'));
+    openRun();
+    fireEvent.click(button()!);
+    const reason = screen.getByLabelText('Reason') as HTMLTextAreaElement;
+    fireEvent.change(reason, { target: { value: 'Known' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept exception' }));
+    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+    expect(reason.value).toBe('Known');
+    expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['nobody is sent an entry', { items: [] }],
+    ['the reader may not accept', entry({ viewerCanAccept: undefined })],
+    [
+      'the entry is for the same run name in another Project',
+      entry({ source: { runId: RUN, gateId: gate.id, projectSlug: 'other' } }),
+    ],
+    [
+      'the entry is for another step',
+      entry({ source: { runId: RUN, gateId: 'other', projectSlug: 'dev' } }),
+    ],
+  ])('shows what is missing without the button when %s', (_case, data) => {
+    attentionState.data = data;
+    openRun();
+    expect(screen.getByText('Someone reviewed the change.')).toBeTruthy();
+    expect(button()).toBeNull();
+  });
+
+  test('takes the button away once the entry is gone', () => {
+    attentionState.data = entry();
+    const view = openRun();
+    expect(button()).toBeTruthy();
+    attentionState.data = { items: [] };
+    view.refresh();
+    expect(button()).toBeNull();
+  });
+});
+
+describe('the words on the run’s page', () => {
+  const run = (overrides: object) => ({
+    ...RUNS[0]!,
+    definition_id: 'small-change',
+    ...overrides,
+  });
+  const names = () =>
+    [...document.querySelectorAll('.flow-run-console__run-id')].map(
+      ({ textContent }) => textContent,
+    );
+
+  test('names a run by its Flow and by what it was started for, or by its time', () => {
+    definitionsState = [
+      {
+        id: 'release-checks',
+        title: 'Release checks',
+        steps: [{ id: 'implement', label: 'Change and tests' }],
+      },
+    ];
+    runsState.data = [
+      run({
+        run_id: 'run.3',
+        definition_id: 'release-checks',
+        subject: 'invoice-export',
+        updated_at: '2026-06-12T03:00:00.000Z',
+      }),
+      run({
+        run_id: 'run.2',
+        subject: 'run.2',
+        updated_at: '2026-06-12T02:00:00.000Z',
+      }),
+      run({
+        run_id: 'run.1',
+        subject: 'run.1',
+        updated_at: '2026-06-12T01:00:00.000Z',
+      }),
+    ];
+    consoleState.data = CONSOLE_PROJECTION;
+    render(<FlowRunConsole />);
+    const [named, second, third] = names();
+    expect(named).toBe('Release checks · invoice-export');
+    // The name first: that is what one looks for.
+    expect(second).toMatch(/^Small change · ./);
+    expect(third).toMatch(/^Small change · ./);
+    expect(second).not.toBe(third);
+    expect(screen.getByText('Change and tests')).toBeTruthy();
+    expect(
+      document.querySelector('.flow-run-console__runs')?.textContent,
+    ).not.toMatch(/run\.\d|small-change/);
+  });
+
+  test('an accepted exception is not drawn as a success', () => {
+    runsState.data = [run({ status: 'accepted_by_exception' })];
+    consoleState.data = {
+      ...CONSOLE_PROJECTION,
+      run: {
+        ...CONSOLE_PROJECTION.run,
+        definition_id: 'small-change',
+        status: 'accepted_by_exception',
+      },
+    };
+    render(<FlowRunConsole />);
+    const chips = document.querySelectorAll('.flow-run-console__status');
+    expect(chips).toHaveLength(2);
+    for (const chip of chips) {
+      expect(chip.textContent).toBe('Exception accepted');
+      expect(chip.outerHTML).toContain('neutral');
+      expect(chip.outerHTML).not.toContain('positive');
+    }
+    expect(
+      screen.getByText(/goes on the next time it is checked/),
+    ).toBeTruthy();
+  });
+
+  test('keeps the technical part closed until it is asked for', () => {
+    runsState.data = RUNS;
+    consoleState.data = CONSOLE_PROJECTION;
+    render(<FlowRunConsole />);
+    const summary = screen.getByText('evidence failed static checks');
+    expect(summary.closest('[hidden]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check details' }));
+    expect(summary.closest('[hidden]')).toBeNull();
+    const evidence = screen.getByText('Evidence (3)');
+    expect(evidence.closest('[hidden]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run details' }));
+    expect(evidence.closest('[hidden]')).toBeNull();
   });
 });

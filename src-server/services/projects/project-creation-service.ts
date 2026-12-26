@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { opendir, rmdir } from 'node:fs/promises';
+import { opendir, readdir, rmdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
@@ -37,6 +37,8 @@ const recordSchema = z
     projectId: z.string().uuid(),
     request: z.record(z.unknown()),
     phase: z.enum(['creating', 'created']),
+    /** The Project was deleted. What was asked for is gone from here too. */
+    deleted: z.literal(true).optional(),
     starter: z
       .object({
         catalogId: z.string().min(1),
@@ -68,6 +70,9 @@ export type PublishProject = (
   projectId: string,
   request: Record<string, unknown>,
 ) => Promise<ProjectConfig>;
+
+/** Gives a Project that exists the parts it misses. */
+export type CompleteProject = ProjectService['completeProject'];
 
 export class ProjectCreationConflict extends Error {}
 /** The same request is being worked on right now. */
@@ -208,20 +213,24 @@ export class ProjectCreationService {
   }
 
   /**
-   * At startup, before anyone can delete a Project: finish what was cut off.
-   * Whatever is wrong with the files here, Station still starts.
+   * At startup, before anyone can delete a Project: finish what was cut off,
+   * and give a Project that was made the parts it still misses. Whatever is
+   * wrong with the files here, Station still starts.
    */
-  async finishInterrupted(publish: PublishProject): Promise<void> {
+  async finishInterrupted(
+    publish: PublishProject,
+    complete: CompleteProject,
+  ): Promise<void> {
     if (!existsSync(this.root)) return;
     try {
       for await (const entry of await opendir(this.root)) {
         const id = entry.name;
-        if (
-          !entry.isDirectory() ||
-          !z.string().uuid().safeParse(id).success ||
-          !existsSync(this.attemptPath(id))
-        )
+        if (!entry.isDirectory() || !z.string().uuid().safeParse(id).success)
           continue;
+        if (!existsSync(this.attemptPath(id))) {
+          await this.completeOne(id, complete);
+          continue;
+        }
         const release = await acquireFileMutationLockAsync(
           join(this.root, id, 'operation.mutation'),
           { timeoutMs: STARTUP_LOCK_WAIT_MS },
@@ -232,10 +241,38 @@ export class ProjectCreationService {
         } catch (error) {
           warnUnfinished(error, id);
         }
+        await this.completeOne(id, complete);
         await release().catch((error: unknown) => warnUnfinished(error, id));
       }
     } catch (error) {
       warnUnfinished(error);
+    }
+  }
+
+  /** A Project whose request is known here is only done with all its parts. */
+  private async completeOne(id: string, complete: CompleteProject) {
+    let project: ProjectConfig | undefined;
+    try {
+      const record = this.read(id);
+      project = record ? this.observe(record).project : undefined;
+      if (!project) return;
+      const result = await complete(project.slug);
+      if (result.state === 'completed')
+        logger.info('An interrupted Project got its missing identity', {
+          project: project.slug,
+        });
+      if (result.state === 'incomplete') throw new Error(result.reason);
+    } catch (error) {
+      // A receipt that can't be read names no Project; it is reported where
+      // it is used.
+      if (project)
+        logger.warn(
+          'A Project has no identity, so its channels stay closed until its setup is finished',
+          {
+            project: project.slug,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
     }
   }
 
@@ -402,6 +439,35 @@ export class ProjectCreationService {
     }
   }
 
+  /**
+   * The Project is gone, and with it what was asked for when it was made. The
+   * bare receipt stays: a late repeat of the request must not make the Project
+   * again.
+   */
+  async forgetProject(projectId: string): Promise<void> {
+    if (!existsSync(this.root)) return;
+    for (const id of await readdir(this.root)) {
+      if (!z.string().uuid().safeParse(id).success) continue;
+      if (this.read(id)?.projectId !== projectId) continue;
+      const release = await acquireFileMutationLockAsync(
+        join(this.root, id, 'operation.mutation'),
+      );
+      try {
+        this.store(id).writeForGood({
+          requestId: id,
+          projectId,
+          request: { slug: 'deleted' },
+          phase: 'created',
+          deleted: true,
+        });
+        // It can name the Project's folder.
+        rmSync(this.attemptPath(id), { force: true });
+      } finally {
+        await release();
+      }
+    }
+  }
+
   get(id: string): ProjectCreationRequest | null {
     const record = this.read(id);
     return record ? this.observe(record) : null;
@@ -437,6 +503,7 @@ export class ProjectCreationService {
     try {
       const prior = this.read(id);
       if (prior) {
+        if (prior.deleted) return this.observe(prior);
         if (!isDeepStrictEqual(prior.request, request)) {
           throw new ProjectCreationConflict(
             'This creation request already names different Project inputs.',

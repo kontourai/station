@@ -35,6 +35,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import { assertBundledCatalog } from './lib/bundled-registry.mjs';
 import {
   highestSymbolVersion,
   symbolVersionFloor,
@@ -522,19 +523,13 @@ async function bootAndProbe({
         'utf8',
       ),
     );
-    const remote = official.filter(
-      (entry) => !pins.some((pin) => pin.id === entry.catalog?.itemId),
-    );
-    if (
-      remote.length !== 5 ||
-      !remote.every(
-        (entry) =>
-          entry.showcase &&
-          entry.source.startsWith('https://github.com/kontourai/') &&
-          entry.source.endsWith(`v${entry.version}`),
-      )
-    )
-      fail('Fresh archive is missing versioned Kontour AI listings or covers');
+    const listings = JSON.parse(
+      readFileSync(
+        new URL('../examples/registry/kontour.json', import.meta.url),
+        'utf8',
+      ),
+    ).plugins;
+    assertBundledCatalog(official, listings, pins);
     for (const pin of pins) {
       const item = official.find((entry) => entry.catalog?.itemId === pin.id);
       if (

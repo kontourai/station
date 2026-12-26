@@ -7,7 +7,6 @@
     "packages/shared/src/windows-system-utility.mjs",
     "packages/shared/src/prebuilt-archive.ts",
     "scripts/smoke-install-ps1.mjs",
-    "scripts/install-smoke-file-server.mjs",
     "scripts/install-script-generated.mjs",
     ".gitattributes",
     "scripts/package-portable-release.sh",
@@ -25,8 +24,7 @@
     "packages/cli/src/**",
     "scripts/station-cli.ts",
     ".github/workflows/install-smoke.yml",
-    ".github/workflows/release.yml",
-    "scripts/smoke-install-source.sh"
+    ".github/workflows/release.yml"
   ],
   "portable": [
     ".github/workflows/portable-server-archives.yml",

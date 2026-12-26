@@ -40,8 +40,14 @@ export function inboxUpdates(
       .map((item) => ({ kind: 'notification' as const, id: item.id, item })),
   ];
   return updates.sort((a, b) => {
+    // Automation notices that name nothing come last. One that names its run
+    // for this reader is news like any other, newest first.
     const rank = (row: InboxUpdate) =>
-      row.kind === 'notification' && row.item.source === 'scheduler' ? 1 : 0;
+      row.kind === 'notification' &&
+      row.item.source === 'scheduler' &&
+      row.item.metadata?.link === '/automations'
+        ? 1
+        : 0;
     return (
       rank(a) - rank(b) ||
       Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt)

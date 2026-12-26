@@ -269,8 +269,8 @@ export function ActionOverflowMenu({
   /** A form field's label target, and keys a choice opens on. */
   triggerProps?: Pick<
     React.ComponentPropsWithoutRef<'button'>,
-    'id' | 'onKeyDown'
-  >;
+    'id' | 'onKeyDown' | 'aria-describedby'
+  > & { 'data-testid'?: string };
   /** Open at least as wide as the trigger, as a form field's list does. */
   matchTriggerWidth?: boolean;
   /** Back closes the open menu, not the page: a form keeps what it holds. */

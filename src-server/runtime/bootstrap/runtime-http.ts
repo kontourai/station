@@ -129,6 +129,7 @@ import {
   codexToolRequestIsBound,
   transferCodexToolRequestProof,
 } from '../mcp/codex-bound-request.js';
+import { installRequestRecordRoute } from './request-record-route.js';
 import {
   buildRuntimeRouteVocabulary,
   isRuntimeRouteMounted,
@@ -300,7 +301,8 @@ const envelopeMarkedApps = new WeakSet<object>();
  * marker and without the peer's.
  *
  * It must wrap every writer, so it is installed before any other middleware.
- * This earliest composition seam also installs the compiled outside-agent refusal.
+ * This earliest composition seam also installs the compiled outside-agent refusal
+ * and the route name of a request record.
  * `configureRuntimeHttp` installs it; runtime composition calls it earlier
  * still, ahead of the hosted tenant gate, and the second call is a no-op.
  */
@@ -309,6 +311,8 @@ export function installStationEnvelopeMarker(
 ): void {
   if (envelopeMarkedApps.has(app)) return;
   envelopeMarkedApps.add(app);
+  // First, so a refused request is recorded under its route as well.
+  installRequestRecordRoute(app);
   app.use('*', async (c, next) => {
     const upload = mediaUploadPolicy(
       c.req.method,

@@ -16,12 +16,13 @@ import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../../src-server/domain/file-storage-adapter.js';
 import { ProjectCreationService } from '../../../../src-server/services/projects/project-creation-service.js';
+import { ProjectManifestStore } from '../../../../src-server/services/projects/project-manifest-store.js';
+import { ProjectService } from '../../../../src-server/services/projects/project-service.js';
 import { RepositoryAcquisitionService } from '../../../../src-server/services/projects/repository-acquisition-service.js';
 import { execGitSync } from '../../../../src-server/utils/git-exec.js';
 import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
-  restoreStationHomeUpdateBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   STATION_HOME_UPDATE_BACKUP_SCHEMA,
@@ -39,6 +40,7 @@ import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '../station-home-schema.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -263,8 +265,14 @@ describe('update backup and in-place restore (#2675 D)', () => {
       await storage().createProject(project);
       return project;
     };
-    await restarted.finishInterrupted(publish);
-    await restarted.finishInterrupted(publish);
+    const manifests = new ProjectManifestStore(fixture.home, storage());
+    const projects = new ProjectService(storage(), manifests);
+    const complete = (slug: string) => projects.completeProject(slug);
+    await restarted.finishInterrupted(publish, complete);
+    const identity = manifests.readRecord('research')?.id;
+    expect(identity).toMatch(/^prj_/);
+    await restarted.finishInterrupted(publish, complete);
+    expect(manifests.readRecord('research')?.id).toBe(identity);
     expect(publications).toBe(1);
     expect(restarted.get(id)).toMatchObject({
       phase: 'created',
@@ -951,7 +959,7 @@ describe('update backup and in-place restore (#2675 D)', () => {
     ).toBe('{"manifest":1}\n');
   });
 
-  it('finishes a restore interrupted after it removed the state entries', () => {
+  it('puts the home back when a restore fails, and a retry finishes it', () => {
     const fixture = serviceHome();
     mkdirSync(join(fixture.root, 'update-backups'));
     createStationHomeUpdateBackup({
@@ -968,9 +976,10 @@ describe('update backup and in-place restore (#2675 D)', () => {
         },
       }),
     ).toThrow(StationHomeArchiveError);
-    // Interrupted: the state is gone, the live roots are not.
-    expect(existsSync(join(fixture.home, STATION_HOME_SCHEMA_FILE))).toBe(
-      false,
+    // Not half a home: everything is where it was before the attempt.
+    expect(schemaVersion(fixture.home)).toBe(99);
+    expect(existsSync(join(fixture.home, 'data', 'orchestration.sqlite'))).toBe(
+      true,
     );
     expect(existsSync(join(fixture.home, 'service', 'default.json'))).toBe(
       true,

@@ -48,6 +48,11 @@ import type {
  */
 export const SERVICE_LAUNCHER_ENV = 'STATION_SERVICE_LAUNCHER';
 export const SERVICE_LAUNCHER_PROTOCOL = 1;
+/**
+ * The record's protocol while a person's choice is applied: every launcher
+ * refuses it (`parseServiceState`), so none restores in between.
+ */
+export const SERVICE_LAUNCHER_SETTLING = 0;
 
 export interface ServiceLauncherContext {
   protocol: typeof SERVICE_LAUNCHER_PROTOCOL;
@@ -320,6 +325,24 @@ export function serviceVersionIsStaged(
   }
 }
 
+/**
+ * Whether the installed version has `station service recover`. Every version
+ * ships the launcher it installs, and the first launcher that names the
+ * command came with it. An older one's advice is to restart the service,
+ * which puts the earlier data back over the home, so nothing may send a
+ * person to its commands.
+ */
+export function installedVersionCanRecover(installRoot: string): boolean {
+  try {
+    return readFileSync(
+      join(installRoot, 'current', 'bin', 'station-launcher.mjs'),
+      'utf8',
+    ).includes('station service recover');
+  } catch {
+    return false;
+  }
+}
+
 type ReadResult<T> = { kind: 'absent' } | { kind: 'invalid' } | T;
 
 function readJson(path: string): ReadResult<{ kind: 'ok'; value: unknown }> {
@@ -405,7 +428,12 @@ function launcherUpdateProgress(
   value: unknown,
 ): ServiceUpdateProgress | null | undefined {
   const state = record(value);
-  if (!state || state.protocol !== SERVICE_LAUNCHER_PROTOCOL) return null;
+  if (
+    !state ||
+    (state.protocol !== SERVICE_LAUNCHER_PROTOCOL &&
+      state.protocol !== SERVICE_LAUNCHER_SETTLING)
+  )
+    return null;
   if (!isVersion(state.activeVersion)) return null;
   if (state.update === undefined) return undefined;
   const update = record(state.update);

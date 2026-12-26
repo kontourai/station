@@ -81,10 +81,7 @@ describe('station#3309 chat dock motion', () => {
   });
 
   test('the visibility chevrons turn with a token-timed transform transition', () => {
-    for (const selector of [
-      '.chat-dock__chevron-svg',
-      '.chat-dock__mobile-dock-toggle-glyph',
-    ]) {
+    for (const selector of ['.chat-dock__chevron-svg']) {
       const bodies = rulesFor(indexCss, selector);
       const transitions = bodies
         .flatMap((body) => body.split(';'))

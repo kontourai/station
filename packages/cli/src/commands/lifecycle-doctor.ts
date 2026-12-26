@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
+import { gitCommand } from '@kontourai/station-shared/git';
 import { readInstanceRegistry } from '@kontourai/station-shared/instance-registry';
 import {
   inspectLock,
@@ -14,6 +15,10 @@ import {
   SUPPORTED_NODE_MAJOR,
 } from '@kontourai/station-shared/node-runtime';
 import { redactDeep } from '@kontourai/station-shared/redaction';
+import {
+  describeStationHomeUpdateRecovery,
+  readStationHomeUpdateHold,
+} from '@kontourai/station-shared/station-home-update-hold';
 import {
   describeTerminalPtyLoadFailure,
   type TerminalCapability,
@@ -218,6 +223,9 @@ function doctorStatusSymbol(status: DoctorCheckStatus): string {
 async function inspectSupervisorWedges(
   projectHome: string,
 ): Promise<ReadonlyArray<string>> {
+  // Its remedy starts the service, which would put the earlier data back over
+  // whatever is in this home. The check for that says what to do instead.
+  if (readStationHomeUpdateHold(projectHome)) return [];
   const instances = readInstanceRegistry(projectHome).instances;
   const wedges: string[] = [];
   for (const instanceId of Object.keys(instances)) {
@@ -344,8 +352,10 @@ function buildFixCommands(input: {
   if (!input.gitVersion) {
     fixes.push({
       label: 'Install git',
-      command: 'git --version',
-      reason: 'git is required for repo-backed workflows and updates.',
+      command: GIT_INSTALL[process.platform] ?? 'https://git-scm.com/downloads',
+      reason: source
+        ? 'A source checkout updates itself with git.'
+        : 'Optional: only for what the git line above names.',
     });
   }
   if (source && !input.tsxVersion) {
@@ -416,6 +426,14 @@ const SOURCE_TOOLCHAIN_CHECKS = new Set([
   'Kontour package pins',
   'Rust',
 ]);
+
+const WITHOUT_GIT =
+  "Not found. Chats, files and terminals work without it. Comparing and undoing an agent's changes, separate worktrees, and anything from a Git address need it.";
+
+const GIT_INSTALL: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'xcode-select --install',
+  win32: 'winget install --id Git.Git -e',
+};
 
 /**
  * #2675: from a prebuilt archive, report the runtime it ships and its release
@@ -517,7 +535,7 @@ export async function collectDoctorReport(
     ? runtimeDeps.processRuntime.version
     : runtimeDeps.exec('node -v');
   const npmVersion = archive ? null : runtimeDeps.exec('npm -v');
-  const gitVersion = runtimeDeps.exec('git --version');
+  const gitVersion = runtimeDeps.exec(`${gitCommand()} --version`);
   const tsxVersion = archive
     ? null
     : parseTsxVersion(runtimeDeps.exec('tsx --version'));
@@ -529,6 +547,7 @@ export async function collectDoctorReport(
   const dependencyState: KontourDependencyState = archive
     ? { exactPins: [], mismatches: [] }
     : runtimeDeps.inspectKontourDependencies(runtimeDeps.repoRoot);
+  const unfinishedUpdate = readStationHomeUpdateHold(runtimeDeps.projectHome);
   const supervisorWedges = await runtimeDeps.inspectSupervisorWedges(
     runtimeDeps.projectHome,
   );
@@ -639,8 +658,10 @@ export async function collectDoctorReport(
     },
     {
       label: 'git',
-      status: gitVersion ? 'pass' : 'fail',
-      detail: gitVersion ?? 'Not found',
+      // A source checkout updates itself with git; an installed Station runs
+      // without it.
+      status: gitVersion ? 'pass' : archive ? 'warn' : 'fail',
+      detail: gitVersion ?? (archive ? WITHOUT_GIT : 'Not found'),
     },
     {
       label: 'tsx',
@@ -678,6 +699,15 @@ export async function collectDoctorReport(
         ? appConfigPath
         : 'No app config yet; it will be created on first start.',
     },
+    ...(unfinishedUpdate
+      ? [
+          {
+            label: 'Unfinished update',
+            status: 'fail' as const,
+            detail: `An update${unfinishedUpdate.targetVersion ? ` to Station ${unfinishedUpdate.targetVersion}` : ''} didn't finish, and the earlier data wasn't put back. Don't restart the service. ${describeStationHomeUpdateRecovery(unfinishedUpdate)}`,
+          },
+        ]
+      : []),
     {
       label: 'Supervisor probe wedge',
       status: supervisorWedges.length === 0 ? 'pass' : 'fail',

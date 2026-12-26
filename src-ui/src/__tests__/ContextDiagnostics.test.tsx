@@ -106,9 +106,8 @@ test('choosing a conversation shows its own occupancy, engine and model until it
   expect(screen.getByText('12.0%')).toBeTruthy();
   expect(screen.getByText('codex')).toBeTruthy();
 
-  fireEvent.change(screen.getByRole('combobox', { name: 'Conversation' }), {
-    target: { value: 'other-session' },
-  });
+  fireEvent.click(screen.getByLabelText('Conversation'));
+  fireEvent.click(screen.getByRole('button', { name: 'Other investigation' }));
   expect(screen.getByText('64.0%')).toBeTruthy();
   expect(screen.getByText('claude')).toBeTruthy();
   expect(screen.getByText('reported-model')).toBeTruthy();

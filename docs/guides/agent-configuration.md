@@ -770,7 +770,8 @@ badge is the same deduplicated active-attention count shown in the Inbox.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.
-The Inbox can accept a gate exception, while Survey/Flow gate-review items
+The Inbox leads to a run that waits for a gate exception, which a person
+accepts on the run's page, while Survey/Flow gate-review items
 open the review workbench for decisions and continuation.
 
 The [attention projection](../../src-server/services/projects/attention-projection.ts)
@@ -944,7 +945,13 @@ unattended approval patterns.
 To let an agent run a tool unattended, list it in `unattendedAutoApprove`. For
 a scheduled job, an operator can instead record an unattended tool grant for
 that job alone through `/api/agents/unattended-grants`, keyed by the exact
-runtime tool name (the name a denial quotes).
+runtime tool name. Station's log names it where the call was refused.
+
+A scheduled job that stops at such a tool has **failed**. Its page says what it
+wanted to use and offers **Use its own chat**: later runs then land in a chat,
+where it asks you. Its schedule, past runs and output files stay. The Inbox
+names the automation and the reason only to someone who may open that run;
+push notifications never do.
 
 Example:
 

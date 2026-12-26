@@ -201,7 +201,7 @@
     {
       "id": "experimental-flow",
       "label": "Flow delivery preview",
-      "help": "Opt in to experimental Flow delivery plans and setup tools in Coding.",
+      "help": "Opt in to experimental Flow delivery plans and setup tools, under Add a pane in a Project’s Files.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-flow",
@@ -210,7 +210,7 @@
     {
       "id": "experimental-readiness",
       "label": "Veritas readiness preview",
-      "help": "Opt in to experimental Veritas readiness and setup tools in Coding.",
+      "help": "Opt in to experimental Veritas readiness and setup tools, under Add a pane in a Project’s Files.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-readiness",

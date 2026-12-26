@@ -216,6 +216,18 @@ p.automation-page__muted {
   overflow-wrap: anywhere;
 }
 
+/* A chat can be named by its whole first message: the name gives way, and the
+   way there stays on its line. */
+.automation-page__facts dd.automation-page__chat {
+  display: flex;
+  align-items: baseline;
+}
+
+.automation-page__chat > button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .automation-page__flag {
   display: inline-flex;
   margin-inline-start: var(--k-space-2);
@@ -297,4 +309,9 @@ p.automation-page__muted.automation-page__notice {
 /* The notice sits above the cards with the page's own gap. */
 .automation-page .automation-page__callout {
   margin-bottom: var(--k-space-4);
+}
+
+/* Keeps its place, and is there for nobody, until Station knows what to offer. */
+.automation-page__finding {
+  visibility: hidden;
 }

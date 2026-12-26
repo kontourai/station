@@ -384,6 +384,29 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'packages/shared/src/input-request.ts',
       ],
     },
+    {
+      path: 'tests/engine-sign-in-expired.spec.ts',
+      journey:
+        'an engine login that expired: signed in again from the chat, then the refused message and the waiting ones go on',
+      inputs: [
+        'tests/engine-sign-in-expired.spec.ts',
+        'tests/fixtures/stand-in-claude.mjs',
+        'tests/helpers/live-station-task.ts',
+        'src-server/providers/adapters/claude-adapter-events.ts',
+        'src-server/providers/adapters/claude-usage-limit.ts',
+        'src-server/routes/connections/app-home.ts',
+        'src-server/services/connections/browser-code-login.ts',
+        'src-server/services/connections/connection-service.ts',
+        'src-server/services/connections/login-attempts.ts',
+        'src-server/services/connections/runtime-auth-health-monitor.ts',
+        'src-server/services/orchestration/thread-inbox.ts',
+        'src-server/services/projects/attention-projection.ts',
+        'src-ui/src/components/chat/transcriptProjection.ts',
+        'src-ui/src/components/engine-sign-in/',
+        'src-ui/src/hooks/orchestration/turnHandlers.ts',
+        'src-ui/src/utils/chatErrorTranslation.ts',
+      ],
+    },
   ],
 };
 
@@ -426,6 +449,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'Read-only live shell and new-project form; writes only this browser context’s device-local inbox scope and theme.',
     'tests/chat-history-reopen.spec.ts':
       'Owns a unique temporary SQLite directory; shell requests are page-scoped fixtures and the store is closed and removed in finally.',
+    'tests/left-panel.spec.ts':
+      'Page-scoped Project, chat and request fixtures; opens the Chats page and the dock list in the browser only.',
     'tests/sidebar-geometry.spec.ts':
       'Page-scoped Project and layout fixtures, browser-local workspace map collapse and keyboard focus.',
     'tests/mobile-dock-clearance.spec.ts':
@@ -481,6 +506,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/diagnostics-bundle.spec.ts',
     'tests/monitoring-and-chrome.spec.ts',
     'tests/keyboard-shortcuts.spec.ts',
+    'tests/left-panel.spec.ts',
     'tests/sidebar-geometry.spec.ts',
     'tests/project-lifecycle.spec.ts',
     'tests/project-forms.spec.ts',
@@ -1074,6 +1100,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Global ⌘/ shortcuts cheatsheet: opens, derives friendly categories + kbd hints from the registry, Esc closes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/left-panel.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The left panel lists no chats on desktop and phone; its Chats row counts what needs the person and leads to every chat, and a search finds an old chat in a folded section of the Chats page and the dock list.',
     exceptions: [],
   },
   {
@@ -2145,6 +2181,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct/Deliver/Learn/Operate authority and unavailable-state boundaries (including hostile owner-shaped metadata), task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/engine-sign-in-expired.spec.ts',
+    bucket: 'extended',
+    surface: 'Engine sign-in',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An isolated Station with a stand-in Claude Code program whose login ends: the chat offers Sign in, the code finishes it there, and the refused message goes out once. A second journey cuts work off halfway with two messages waiting: Continue goes on and they follow in order. No provider, account or keychain is reached.',
     exceptions: [],
   },
   {

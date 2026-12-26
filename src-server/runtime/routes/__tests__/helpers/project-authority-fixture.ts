@@ -9,10 +9,14 @@ import { afterEach, expect, vi } from 'vitest';
 import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../../knowledge-store/knowledge-store-provider.js';
+import { LanceDBProvider } from '../../../../providers/lancedb-provider.js';
 import { FeaturePreviewRegistry } from '../../../../services/feature-previews/feature-preview-registry.js';
+import type { FlowRunService } from '../../../../services/flow/flow-run-service.js';
+import type { FlowRunProject } from '../../../../services/flow/stopped-flow-runs.js';
 import { createApplicationSessionRuntime } from '../../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../../services/identity/local-account-runtime.js';
+import { KnowledgeService } from '../../../../services/knowledge/knowledge-service.js';
 import { EventBus } from '../../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../../services/orchestration/event-store.js';
 import { FileTreeService } from '../../../../services/projects/file-tree-service.js';
@@ -25,13 +29,26 @@ import * as gitProcess from '../../../../utils/git-exec.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../../runtime-routes.js';
 
+/** A test that needs the real Inbox composes it here, from the real options. */
+export const fixtureSupport: {
+  attention?: (
+    flowRunService: FlowRunService,
+    options: { flowRunProjects?: () => readonly FlowRunProject[] },
+  ) => unknown;
+} = {};
+
 vi.mock('../../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
-    configureRuntimeSupportServices: () => ({
+    configureRuntimeSupportServices: (
+      _context: unknown,
+      flowRunService: FlowRunService,
+      options: Parameters<NonNullable<typeof fixtureSupport.attention>>[1],
+    ) => ({
       schedulerService: stub,
       notificationService: stub,
-      attentionProjection: stub,
+      attentionProjection:
+        fixtureSupport.attention?.(flowRunService, options) ?? stub,
       webPushService: stub,
       webPushEnabled: false,
     }),
@@ -58,16 +75,19 @@ const makeTempDir = trackTempDirs();
 const closers: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   for (const close of closers.splice(0).reverse()) await close();
+  fixtureSupport.attention = undefined;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 const origin = fixtureOrigin;
-const stationId = 'room-members-fixture';
 const operator = humanPrincipal('fixture', 'operator', 'Operator');
 const authority = {
   current: async () => ({ principal: operator, verifiedEmails: [] }),
   operator: async () => {},
 };
+
+/** The Station's operator, for the membership service itself. */
+export const operatorAuthority = authority;
 
 export async function projectAuthorityFixture() {
   const root = realpathSync(makeTempDir('project-operator-boundary-'));
@@ -80,6 +100,8 @@ export async function projectAuthorityFixture() {
   vi.stubEnv('ALLOWED_ORIGINS', origin);
   const security = new EnvironmentSecurityService({ homeDir: home });
   await security.initialize();
+  // One Station, one id: channels, membership and accounts all name it.
+  const stationId = security.devicePairing.environmentId();
   const logger = createLogger({
     name: 'project-operator-boundary-test',
     level: 'error',
@@ -121,6 +143,12 @@ export async function projectAuthorityFixture() {
   });
   const app = new Hono();
   const eventBus = new EventBus();
+  // Its folder lies in this Station's home, so no other Station uses it.
+  vi.stubEnv('STATION_HOME', home);
+  const searchIndex = new LanceDBProvider({ dataDir: join(home, 'vectordb') });
+  vi.stubEnv('STATION_HOME', join(root, 'home'));
+  const scopedTerminals: { sessions?: { dispose(): Promise<void> } } = {};
+  closers.push(() => scopedTerminals.sessions?.dispose());
   const context = deepStub({
     app,
     port: 4321,
@@ -140,11 +168,19 @@ export async function projectAuthorityFixture() {
     localAccounts: accounts,
     applicationSessions,
     storageAdapter: storage,
+    knowledgeService: new KnowledgeService(
+      () => searchIndex,
+      () => null,
+      home,
+      storage,
+    ),
     knowledgeStoreProvider: new KnowledgeStoreProvider(storage),
     projectService: projects,
     fileTreeService: new FileTreeService(),
     taskGraphService: graph,
     orchestrationEventStore: store,
+    // The routes put real terminals here. A stub would claim to have history.
+    scopedTerminals,
     // No chat is running. Left to the stub, the active-turn read answers a
     // proxy whose length is never 0, so Delete would wait on invented chats.
     orchestrationService: deepStub({ listActiveTurnThreadIds: () => [] }),
@@ -313,6 +349,7 @@ export async function projectAuthorityFixture() {
   return {
     app,
     membership,
+    scope,
     security,
     storage,
     projects,

@@ -2,8 +2,9 @@ name: Nightly
 
 # Nightly proves source usability and signed artifact custody independently of
 # scheduled full qualification. Stable RC/final retain exact-SHA full regression.
-# Source usability is the merge queue's fast-checks statics on this exact SHA
-# when that run passed, and otherwise the source gate's own checks below.
+# Source usability is ci.yml's fast-checks statics on this exact SHA when a
+# merge_group or push-to-main run passed, and otherwise the source gate's own
+# checks below.
 on:
   schedule:
     - cron: '47 * * * *'
@@ -111,12 +112,12 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
-      # The merge queue ran these checks on this exact SHA when its merge_group
-      # run of ci.yml passed fast-checks statics, journey step included
+      # ci.yml ran these exact checks on this exact SHA when its merge_group or
+      # push-to-main run passed fast-checks statics, journey step included
       # (scripts/nightly-source-gate-receipt.mjs). Only accepted=true skips
       # them; no receipt, an API error or a failure of this step runs them all.
       - id: receipt
-        name: Accept the merge queue's source gate for this exact SHA
+        name: Accept the verified ci.yml source gate for this exact SHA
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -641,10 +642,18 @@ jobs:
   # scripts/nightly-retry.mjs owns the rule. A run cannot restart itself, so
   # `main-health.yml` does it when this job leaves its artifact. A person's
   # cancel skips this job, so a cancelled Nightly is never retried.
+  #
+  # It decides after every Nightly on main whose source gate passed, and a
+  # quiet night reads "no job was lost". The condition must not read what the
+  # jobs that call other workflows report. The lost builds run inside them, and
+  # on 2026-12-25 (runs 51775184807 and 51794216854) a first attempt still
+  # needed one of them to report `failure` or `cancelled`. None did, this job
+  # was skipped, and neither Nightly was retried. The script reads each job's
+  # own conclusion from the jobs API, so it decides alone.
   retry:
     name: 5 · Decide on a retry
     needs: [delivery-decide, station-weight, fleet-staging, test-gate, advisory, security-exception, native-stage, advisory-rerun, native-cohort, native-reservation, portable-nightly, nightly-cli, record-cli-ledger]
-    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && (github.run_attempt != '1' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
@@ -660,8 +669,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RETRY_PAUSED: ${{ vars.STATION_RETRY_PAUSED }}
+          # Written to the summary first, so what the callers reported for a
+          # lost build is read from the run and not inferred.
+          CALLER_RESULTS: ${{ format('native-stage={0} portable-nightly={1} native-cohort={2} nightly-cli={3}', needs['native-stage'].result, needs['portable-nightly'].result, needs['native-cohort'].result, needs['nightly-cli'].result) }}
         run: |
           set -euo pipefail
+          echo "Jobs that call other workflows concluded: $CALLER_RESULTS" >> "$GITHUB_STEP_SUMMARY"
           jobs="$RUNNER_TEMP/run-attempt-jobs.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$jobs"
           node scripts/nightly-retry.mjs "$jobs"

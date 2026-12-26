@@ -136,6 +136,7 @@ export const TEST_TIMINGS = {
 export type RunningLauncher = {
   process: ChildProcess;
   output: () => string;
+  /** Settles once it ended and all it said before that is in `output`. */
   exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
 };
 
@@ -177,7 +178,13 @@ export function startLauncher(
     code: number | null;
     signal: NodeJS.Signals | null;
   }>((resolvePromise) =>
-    child.once('exit', (code, signal) => resolvePromise({ code, signal })),
+    child.once('exit', (code, signal) => {
+      // When several children end together, Node reports the end before it has
+      // read the last output (128 of 11,356 launches on Linux). That output is
+      // in the pipe by then, so the next round of the event loop reads it. Not
+      // `close`: a server the launcher left behind can hold the pipe open.
+      setImmediate(() => setImmediate(() => resolvePromise({ code, signal })));
+    }),
   );
   return { process: child, output: () => output, exited };
 }

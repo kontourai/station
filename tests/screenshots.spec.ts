@@ -98,6 +98,10 @@ import {
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
+  assertScreenTheme,
+  resetScreenMedia,
+} from './helpers/gallery-screen-theme';
+import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
@@ -305,9 +309,9 @@ function galleryFreshEngineRows(): ExternalEngineReadinessProjection[] {
 /**
  * `GET /api/environments/ssh/sessions` for a Station with no SSH computers:
  * the authorized empty inventory. Home reads it for its remote-work badge, and
- * the runner's host refuses the read, which Home answers with "Ask the Station
- * operator for access to remote work." A scene that photographs a refusal or an
- * unavailable computer registers its own handler after this one.
+ * the runner's host refuses the read, which Home can answer with "Remote work
+ * unavailable". A scene that photographs a refusal or an unavailable computer
+ * registers its own handler after this one.
  */
 function fulfillGalleryRemoteSessions(route: Route): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
@@ -557,9 +561,7 @@ async function assertGalleryEngineChoice(page: Page): Promise<void> {
     '/api/environments/ssh/sessions',
     "Home's remote-work read",
   );
-  await expect(
-    page.getByText('Ask the Station operator for access to remote work.'),
-  ).toHaveCount(0);
+  await expect(page.getByText('Remote work unavailable')).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
@@ -4945,19 +4947,35 @@ function projectOverviewScreens(): Screen[] {
                   (await tabs.boundingBox())?.y ?? 0,
                 );
               }
+              const search = page.getByPlaceholder('Search reviews…');
               if (surface === 'legacy-review') {
                 await expect(
-                  page.getByText('That review item is no longer pending.'),
+                  page.getByText('That review is no longer waiting.'),
+                ).toBeVisible();
+                await expect(
+                  page.getByText('Nothing else to review.'),
                 ).toBeVisible();
                 const list = page.locator('.review-layout .split-pane__left');
                 const split = page.locator('.review-layout .split-pane');
                 expect((await list.boundingBox())?.width).toBe(
                   (await split.boundingBox())?.width,
                 );
+                expect(
+                  (await list.locator('.empty__icon').boundingBox())?.x,
+                ).toBeCloseTo((await search.boundingBox())!.x, 0);
               } else if (surface === 'legacy-review-pending') {
                 await expect(
-                  page.getByText(`Project ${project.name}`, { exact: true }),
-                ).toBeVisible();
+                  page.getByTestId('review-queue-detail'),
+                ).toContainText(project.name);
+                if (!phone)
+                  expect(
+                    (
+                      await page
+                        .locator('.split-pane__item-text')
+                        .first()
+                        .boundingBox()
+                    )?.x,
+                  ).toBeCloseTo((await search.boundingBox())!.x, 0);
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeInViewport({ ratio: 0.9 });
@@ -5139,9 +5157,9 @@ function projectOverviewScreens(): Screen[] {
                   .getByRole('menuitem', { name: 'Delete…', exact: true })
                   .click();
                 const confirmation = page.getByRole('alertdialog', {
-                  name: 'Delete Project',
+                  name: /^Delete “/,
                 });
-                for (const title of ['Removes', 'Stops', 'Keeps']) {
+                for (const title of ['Gone for good', 'Stays', 'Stops']) {
                   await expect(
                     confirmation.getByText(title, { exact: true }),
                   ).toBeVisible();
@@ -6690,8 +6708,12 @@ function channelNavigationScreens(): Screen[] {
                 const projectRow = sidebar
                   .locator('.sidebar__project-row')
                   .filter({ has: project });
+                // The narrow panel shows a dot, not the count, in the badges
+                // beside the Project's button.
                 await expect(
-                  projectRow.getByText('1', { exact: true }),
+                  projectRow.locator(
+                    '.sidebar__rail-project-badges .nav-row__dot',
+                  ),
                 ).toBeVisible();
                 await project.click();
                 const views = page.getByRole('dialog', {
@@ -12849,6 +12871,9 @@ test('build gallery — capture key screens', async ({ page }) => {
       `Gallery fault injection is ACTIVE for this targeted capture: ${JSON.stringify(faults)}`,
     );
 
+  // The configured default (playwright.config.ts), for screens that name none.
+  const defaultTheme =
+    test.info().project.use.colorScheme === 'light' ? 'light' : 'dark';
   mkdirSync(join(GALLERY_DIR, GALLERY_DIAGNOSTICS), { recursive: true });
   const checkoutStart = readGalleryCheckout();
   // Every declared screen gets its own bucket, even in a targeted capture.
@@ -13163,7 +13188,8 @@ test('build gallery — capture key screens', async ({ page }) => {
           capture: async (photo) => {
             if (faulted) await evictFaultedChunks();
             await page.setViewportSize(screen.viewport);
-            await page.emulateMedia({
+            await resetScreenMedia(page, {
+              colorScheme: defaultTheme,
               reducedMotion: screen.reducedMotion ? 'reduce' : 'no-preference',
             });
             if (screen.beforeGoto) {
@@ -13311,6 +13337,7 @@ test('build gallery — capture key screens', async ({ page }) => {
                     screen.expectedTheme,
                   );
                 }
+                await assertScreenTheme(page, screen.name, defaultTheme);
                 await photo();
                 if (screen.name === 'overlay-dock-project-mismatch') {
                   const before = await statusRasterState(page);

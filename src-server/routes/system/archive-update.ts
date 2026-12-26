@@ -524,7 +524,7 @@ export async function applyArchiveUpdate(
     return {
       ok: false,
       status: 409,
-      error: `The update to ${progress.targetVersion} could not be rolled back and needs an operator on the host first.`,
+      error: `The update to ${progress.targetVersion} didn't finish, and needs a decision on the host first.`,
     };
   }
   if (intent === 'apply') {
