@@ -37,16 +37,14 @@ const sessionId = z
   .string()
   .min(1)
   .max(512)
-  .describe('Use a sessionId or conversationId returned by Station Control.');
+  .describe('Station sessionId or conversationId.');
 
 const requestKey = z
   .string()
   .min(8)
   .max(128)
   .regex(/^[A-Za-z0-9._:-]+$/)
-  .describe(
-    'Use a unique key per request (e.g. UUID). Reuse it only for identical retries to get the first result. Different arguments cause request_key_conflict.',
-  );
+  .describe('Unique per request. Retry identical arguments with the same key.');
 
 export const sendToSessionInputSchema = z
   .object({
@@ -56,24 +54,22 @@ export const sendToSessionInputSchema = z
       .trim()
       .min(1)
       .max(CHAT_INPUT_MAX_CHARS)
-      .describe('The message to deliver to the Session.'),
+      .describe('Message text.'),
     mode: z
       .enum(['auto', 'start', 'steer'])
       .default('auto')
       .describe(
-        '`auto` (default): steer a running Session, start an idle one. `start`: only start a turn on an idle Session (a running one answers session_busy). `steer`: only add to a running turn (an idle one answers no_active_turn).',
+        'auto starts idle or steers running. start and steer require idle and running respectively.',
       ),
     requestKey,
     notifyOnSettle: z
       .boolean()
       .optional()
-      .describe('Wake the sending Session when this turn settles.'),
+      .describe('Wake sender on settlement.'),
     notifyOnAttention: z
       .boolean()
       .optional()
-      .describe(
-        'Also wake the sending Session when this turn needs the person.',
-      ),
+      .describe('Also wake sender if human input is needed.'),
   })
   .strict();
 
@@ -85,22 +81,18 @@ export const interruptSessionInputSchema = z
       .min(1)
       .max(512)
       .optional()
-      .describe(
-        'Interrupt only this turn; it is refused as already finished if another turn is running.',
-      ),
+      .describe('Refuse if this turn ended.'),
     requestKey,
   })
   .strict();
 
 export const waitSessionInputSchema = z
   .object({
-    sessionId: sessionId.describe(
-      'The Session to wait on: pass the sessionId send_to_session returned.',
-    ),
+    sessionId: sessionId.describe('sessionId from send_to_session.'),
     until: z
       .enum(['turn-settled', 'idle'])
       .describe(
-        '`turn-settled`: a turn finished after `afterEventCursor` (without one, the turn running now). `idle`: no turn is running.',
+        'turn-settled waits for a turn after the cursor or the current turn. idle waits for no active turn.',
       ),
     timeoutMs: z
       .number()
@@ -108,27 +100,25 @@ export const waitSessionInputSchema = z
       .min(1)
       .max(WAIT_SESSION_MAX_TIMEOUT_MS)
       .default(30_000)
-      .describe(
-        `How long to wait, at most ${WAIT_SESSION_MAX_TIMEOUT_MS} ms. Timing out only stops this wait: the Session keeps running. Call again to keep waiting.`,
-      ),
+      .describe(`Timeout stops only this wait.`),
     afterEventCursor: z
       .number()
       .int()
       .min(0)
       .optional()
       .describe(
-        'With until=turn-settled: the `eventCursor` send_to_session (or a previous wait) returned. Use it so a turn that finished before this call is still seen.',
+        'Pass eventCursor from send or wait to catch turns already settled.',
       ),
   })
   .strict();
 
 const SEND_TO_SESSION_DESCRIPTION =
-  "Send a message to another Session in your Project: it starts a turn if the Session is idle, or steers the turn it is running (once, when its engine supports it). The Session runs under its own Agent's saved settings; you cannot change its approvals, model or environment. Returns the sessionId, the turnId and an `eventCursor`; pass the sessionId and cursor to wait_session (until=turn-settled) to wait for the turn to finish. If the Session is busy and cannot take the message, it answers `session_busy` (or `no_active_turn` for mode `steer` on an idle Session); nothing is sent and the same requestKey may be reused to try again. Repeating a call that delivered returns its first answer (`replayed: true`) and never delivers twice; use a new requestKey for each new message. An `indeterminate` answer means the message may have been delivered: do not send it again under a new key.";
+  'Message another Project Session under its own settings. Pass the returned sessionId and eventCursor to wait_session with until=turn-settled. For session_busy or no_active_turn, nothing was sent. Retry with the same requestKey to replay a result. Never retry indeterminate delivery with a new key.';
 
 const INTERRUPT_SESSION_DESCRIPTION =
-  'Interrupt the turn another Session in your Project is running. It stops the Session cooperatively (forcing it only if the engine does not stop). Answers `no-active-turn` when nothing is running (nothing happened, so the same requestKey may be reused). Repeating a call that interrupted returns its first answer; use a new requestKey for a new interrupt.';
+  'Interrupt another Project Session cooperatively, forcing a stop if needed. no-active-turn means no effect. Reuse the key only for retries.';
 
-const WAIT_SESSION_DESCRIPTION = `Wait, up to ${WAIT_SESSION_MAX_TIMEOUT_MS / 1000} seconds, until a Session you can read finishes a turn (\`turn-settled\`) or has no turn running (\`idle\`). It only observes: on timeout the Session keeps running; call again. After send_to_session, wait with until=turn-settled and the returned afterEventCursor (idle can read true before the turn has begun). Returns \`settled\`, \`timedOut\`, the Session's \`state\`, \`settledTurn\` once a turn finished, and \`waitingOnPerson\` when its turn is blocked on an unanswered approval or question: tell the person instead. If a newer Session serves the conversation, the answer carries \`superseded: true\` and \`currentSessionId\`; wait on that one. At most 4 waits per session, 256 in all.`;
+const WAIT_SESSION_DESCRIPTION = `Observe a readable Session for up to ${WAIT_SESSION_MAX_TIMEOUT_MS / 1000}s. On timedOut, wait again. After send use turn-settled and afterEventCursor since idle can precede startup. On waitingOnPerson tell the person. On superseded use currentSessionId. Limit 4 waits per session, 256 total.`;
 
 type ToolBody = Record<string, unknown>;
 
@@ -173,7 +163,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
 
   registry.toolWithSchema(
     'cancel_coordination_subscription',
-    'Cancel a Session or pull request subscription this conversation created. A delivery already in flight may still arrive.',
+    'Cancel this conversation’s Session or PR subscription. In-flight delivery can still arrive.',
     z.object({ subscriptionId: z.string().min(1).max(2048) }).strict(),
     async (input) =>
       callRoute(`${SESSION_CONTROL_API}/cancel-subscription`, {
@@ -184,7 +174,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
 
   registry.toolWithSchema(
     'watch_pull_request_status',
-    'Watch a linked Project PR with agent feedback preview enabled. Set until for checks to settle, review activity, readiness for handoff or merge. notifyOn selects extra changes. Read the baseline and end your turn while waiting. Cancel by subscription id. No authority to fix or merge.',
+    'Watch a linked Project PR with agent feedback preview. Set until and optional notifyOn. Read the baseline and end your turn. Cancel by subscription ID. Grants no fix or merge authority.',
     z
       .object({
         sessionId,
@@ -192,7 +182,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
           .string()
           .regex(/^[1-9]\d*$/)
           .max(32)
-          .describe('Pull request number linked to the source Session.'),
+          .describe('PR number linked to the Session.'),
         until: z.enum(PR_WAIT_GOALS).optional(),
         notifyOn: z
           .array(z.enum(PR_WAIT_EVENTS))

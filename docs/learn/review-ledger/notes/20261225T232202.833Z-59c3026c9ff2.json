@@ -1,0 +1,7 @@
+{
+  "revision": "53369c3bc2040437fb4b0aa491723e79a907e2c1",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Verified AgentScheduleNotes narrows steps display to dispatch-task actions and AgentSchedule.test.tsx constructs dispatch-task action explicitly; proposal contract unchanged.","inputs":["docs/decisions/agent-proposed-automations.md","src-ui/src/__tests__/AgentSchedule.test.tsx","src-ui/src/components/chat-dock/AgentScheduleNotes.tsx"]}
+  ]
+}

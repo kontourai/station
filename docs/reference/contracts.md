@@ -106,15 +106,36 @@ or a new item rule's conditions, reach outside `GITHUB_TRUSTED_AUTHOR_ASSOCIATIO
 (`OWNER`, `MEMBER`, `COLLABORATOR`), and `sourceGrantsRuleAction` whether a
 source authorizes a rule's action now.
 
-`AUTOMATION_EVENT_TYPES` includes the poll-only `github.issue.opened` and
-`github.pull_request.opened` types. The GitHub webhook allow-list still covers
-only completed workflow runs. `GITHUB_NEW_ITEM_EVENTS` describes each
-poll-only type: its stream, its required association field, its link path and
-its optional fields; `githubNewItemRequiredFields` gives the rest. The two
-types require an `author_association` condition, accept a `github-poll`
-source, and use one episode per delivery. An explicit episode policy is refused. If an association
-other than `OWNER`, `MEMBER` or `COLLABORATOR` is allowed, the action requires
-`approvalMode: "ask"` or an omitted approval mode.
+`AUTOMATION_EVENT_TYPES` includes `github.workflow_run.completed`,
+`github.check_suite.completed`, `github.issue.opened`, and
+`github.pull_request.{opened,synchronize,closed,reopened,ready_for_review}`.
+`GITHUB_AUTOMATION_EVENT_ALLOWLIST` covers the matching signed GitHub webhook
+deliveries normalized through `@kontourai/telltale` 0.1.4;
+`GITHUB_WEBHOOK_ONLY_EVENT_TYPES` require a `github-webhook` source, while
+`SANITIZED_TELEMETRY_EVENT_TYPES` (`github.workflow_run.completed`,
+`github.check_suite.completed`) mark closed-schema telemetry where actor free
+text is stripped so human-owned or human-promoted threads may lift
+`automation_chat_held` while untrusted external-author triggers stay held.
+`AUTOMATION_ACTION_KINDS` includes `post-to-thread` (posting alerts and
+optional `closeOn` recovery notices into an existing persistent thread).
+`GITHUB_NEW_ITEM_EVENTS` describes `github.issue.opened` and
+`github.pull_request.opened`: their stream, required association field, link
+path and optional fields; `githubNewItemRequiredFields` gives the rest. The two
+types require an `author_association` condition, accept a `github-poll` or
+`github-webhook` source, and use one episode per delivery. An explicit episode
+policy is refused. If an association other than `OWNER`, `MEMBER` or
+`COLLABORATOR` is allowed, the action requires `approvalMode: "ask"` or an
+omitted approval mode.
+
+`@kontourai/station-contracts/pull-request-watch` also publishes reactive
+event-driven watch shapes (`ReactiveWatchRecord`,
+`ReactivePullRequestWatchFilter`, `ReactiveWorkflowRunWatchFilter`,
+`REACTIVE_WATCH_KINDS`, `REACTIVE_PR_WATCH_UNTIL`). The GitHub automation
+actions preview controls registration and delivery. A checks watch uses a
+fresh provider observation for the matching head. Pending checks, an empty
+required set or a truncated read cannot prove success. Station retains a wake
+until the conversation inbox accepts its delivery key. An inbox at capacity
+keeps the wake pending across restarts.
 
 Both new events carry `repository` and the resource-prefixed fields `id`,
 `number`, `html_url`, `author_association` and `created_at`. Pull requests
@@ -618,6 +639,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-lifecycle` | Pause and Archive for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork` and the held-turn refusal |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
 | `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
+| `@kontourai/station-contracts/project-setup` | What keeps Station from finishing a Project's setup (`ProjectSetupObstacle`), with a sentence for each (`PROJECT_SETUP_OBSTACLES`). Comes with `project_setup_unfinished` from `project-identity`. |
 | `@kontourai/station-contracts/project-worktree-sizes` | Size results by kept chat conversation ID and the completeness flag for the [worktree sizes route](api.md#kept-project-worktrees). |
 | `@kontourai/station-contracts/project-membership` | Exact Station/local/portable Project scope, member roles/actions including Commenter (view and discuss), invitations, administration projections, sharing enablement and refusal details |
 | `@kontourai/station-contracts/provider` | Provider kinds and provider-facing contract enums/types, including `PROVIDER_OPENCODE` and `isAcpFamilyEngine` (`ACP_FAMILY_ENGINE_IDS`: `acp` and `opencode`, the engines that run saved ACP connection records). Read it where a behaviour belongs to the ACP connection a session runs on, never to tell the engines apart. See [the OpenCode native transport decision](../decisions/opencode-native-transport.md) |
@@ -2496,7 +2518,7 @@ it does not discover every provider's quota policy.
 native-ref identities for Conversation links. Explicit links, branch-derived
 associations, and Task-kept declarations retain distinct `source` values.
 A current observation can include a timed `LinkedPullRequestSnapshot` with
-draft, checks, review decision, mergeability, updated, closed and merged
+draft, checks, review decision, mergeability, created, updated, closed and merged
 times, diff counts and landing state. Checks can be passing, failing,
 pending or awaiting approval. Queue entries can include a position and
 removals have a forge event ID, a timestamp and an optional reason. A
@@ -2504,7 +2526,9 @@ removal matches the failing filter for up to 15 minutes unless checks pass.
 A forge can explicitly report that review requirements are satisfied even
 when it omits a review decision. GitLab has no merge queue status here.
 A missing fact is unknown. Unsupported and unavailable observations carry a
-reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
+reason. The optional `createdAt` on a snapshot or `PullRequest` records
+the forge opening time independently of when Station linked it.
+`PullRequest.headSha` and `baseSha` carry exact revisions when the
 provider supplies them. `pullRequestWording` names a link's number by
 provider: a GitLab merge request reads `!42`, any other pull request `#42`.
 

@@ -23,6 +23,8 @@ type MonitorSession = {
   /** Set once a limit stopped the turn, so later events do not stop it again. */
   stopped?: boolean;
   initialTurnId?: string;
+  /** Pre-existing turns on a persistent thread excluded from this run's budget. */
+  ignoreTurnIds?: ReadonlySet<string>;
   /** Latest canonical terminal event for this Task's observed turns. */
   terminalAt?: number;
   terminalTurnId?: string;
@@ -94,6 +96,7 @@ export class MonitorTaskTurnSupervisor {
     limits: { maxTurns: number; maxTokens: number };
     signal: AbortSignal;
     initialTurnId?: string;
+    ignoreTurnIds?: ReadonlySet<string>;
     onInitialTurnStarted: MonitorSession['onInitialTurnStarted'];
   }): void {
     const current = this.sessions.get(input.sessionId);
@@ -360,6 +363,7 @@ export class MonitorTaskTurnSupervisor {
     // turn has started, a later one still counts toward the task's budgets
     // (every start after the initial one does).
     if (isProviderTriggeredTurn(event)) return;
+    if (session.ignoreTurnIds?.has(event.turnId)) return;
     session.initialTurnId = event.turnId;
     session.onInitialTurnStarted({
       taskId: session.taskId,

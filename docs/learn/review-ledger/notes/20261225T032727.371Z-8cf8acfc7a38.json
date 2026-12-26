@@ -1,0 +1,65 @@
+{
+  "revision": "05fae50e1ef9269d2f9262011197f0997a28c250",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/architecture/abstraction-review.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/session-recovery-coordinator.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/session-recovery-coordinator.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/session-recovery-coordinator.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/config.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked what the page says about recovery and shutdown: a recovery under way now has half a second before the engines stop and up to three seconds beside them. The page makes no claim about those limits or that order.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

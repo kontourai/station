@@ -226,7 +226,7 @@ vi.mock('../../components/coding-layout/PullRequestsPanel', () => ({
 }));
 
 import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry';
-import { PanesBesideChatContext } from '../usePanelThread';
+import { PanesBesideChatContext } from '../panesBesideChatContext';
 
 afterEach(() => {
   mocks.setLayout.mockReset();

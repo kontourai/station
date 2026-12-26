@@ -1,0 +1,7 @@
+{
+  "revision": "a65ef5b150cce6ad1dfbe932c500b30ea0c4ee3c",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Reviewed confirmation and proposal card rendering. The card can name a Task or this chat. Webhook configuration belongs to the operator, with no signing secret rendered in chat.","inputs":["docs/user/automations.md"]}
+  ]
+}
