@@ -42,6 +42,14 @@ function defaultFocusId(section: string) {
   return `section-${section}`;
 }
 
+/** Its heading already stands where the person looks: nothing to scroll. */
+function startsInView(target: HTMLElement) {
+  const { top, height } = target.getBoundingClientRect();
+  const margin =
+    Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+  return height > 0 && top >= margin && top <= window.innerHeight / 2;
+}
+
 function focusSection(targetId: string, scroll: boolean) {
   const reveal = () => {
     const target = document.getElementById(targetId);
@@ -56,10 +64,14 @@ function focusSection(targetId: string, scroll: boolean) {
     // A dialog is handing focus back to its visible opener on this very
     // return: leave it there.
     if (returnIntentHolds(window.location)) return true;
-    if (scroll && typeof target?.scrollIntoView === 'function') {
+    if (
+      scroll &&
+      !startsInView(target) &&
+      typeof target.scrollIntoView === 'function'
+    ) {
       target.scrollIntoView({ block: 'start' });
     }
-    target?.focus({ preventScroll: true });
+    target.focus({ preventScroll: true });
     return true;
   };
 

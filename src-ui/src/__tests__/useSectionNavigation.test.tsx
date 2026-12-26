@@ -49,6 +49,28 @@ describe('useSectionNavigation', () => {
     target.remove();
   });
 
+  test.each([
+    ['its heading is in view', 116, 0],
+    ['it starts further down', 900, 1],
+    ['it has been scrolled past', -300, 1],
+  ])('a section opened by its address when %s', async (_, top, scrolls) => {
+    window.history.replaceState({}, '', '/customize/knowledge?section=agents');
+    const target = document.createElement('section');
+    target.id = 'section-agents';
+    target.tabIndex = -1;
+    target.style.scrollMarginTop = '88px';
+    target.scrollIntoView = vi.fn();
+    target.getBoundingClientRect = () => new DOMRect(0, top, 600, 400);
+    document.body.append(target);
+    try {
+      renderHook(() => useSectionNavigation(sections, 'models'));
+      await waitFor(() => expect(document.activeElement).toBe(target));
+      expect(target.scrollIntoView).toHaveBeenCalledTimes(scrolls);
+    } finally {
+      target.remove();
+    }
+  });
+
   test('removes an invalid section without dropping unrelated query state', async () => {
     window.history.replaceState(
       {},
