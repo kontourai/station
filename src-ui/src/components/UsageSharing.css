@@ -27,7 +27,7 @@
   margin: var(--k-space-1) 0 0;
   accent-color: var(--k-brand);
 }
-.usage-sharing-choices small {
+.usage-sharing-choices__note {
   display: block;
   margin-top: var(--k-space-1);
   color: var(--k-text-muted);
@@ -36,7 +36,7 @@
 }
 /* A choice this caller cannot make must not read as selectable. */
 .usage-sharing-choices label:has(input:disabled),
-.usage-sharing-choices label:has(input:disabled) small {
+.usage-sharing-choices label:has(input:disabled) .usage-sharing-choices__note {
   color: var(--k-text-faint);
   cursor: not-allowed;
 }

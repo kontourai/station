@@ -303,6 +303,12 @@
         "text": "Runs on this computer · Updates separately from this app"
       }
     ],
+    "src-ui/src/views/settings/privacy/PrivacySection.tsx": [
+      {
+        "class": "host",
+        "text": "Sent from this computer"
+      }
+    ],
     "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx": [
       {
         "class": "not-a-device",

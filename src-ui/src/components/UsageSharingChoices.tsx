@@ -344,7 +344,12 @@ export function SharingChoice({
           <span>
             {SHARING_LABELS[tier]}
             {CHOICE_WORDS[tier] && (
-              <small id={`${name}-${tier}`}>{CHOICE_WORDS[tier]}</small>
+              <small
+                id={`${name}-${tier}`}
+                className="usage-sharing-choices__note"
+              >
+                {CHOICE_WORDS[tier]}
+              </small>
             )}
           </span>
         </label>
