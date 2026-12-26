@@ -1,0 +1,7 @@
+{
+  "revision": "28fade8b180a5e38dcd6f10d4720999c908e591a",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only one line of a test about an open request changed; what the page says about it stays true.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx"]}
+  ]
+}
