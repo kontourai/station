@@ -53,8 +53,9 @@ Keep the verified Session owner, canonical Project, active operator/admin
 standing and exact profile grant as the authority chain. A browser session ID,
 locator, ref or cursor is a selector, never authority. Reads remain scoped to
 the authorized profile; “read any tab” cannot mean crossing another principal's
-profile. Existing drive policy is profile-scoped, not limited to tabs an Agent
-opened. Close retains the stricter opened-by-Agent and same-conversation checks.
+profile. Within that profile an Agent may use only the sessions of its own chat
+(`browserAgentMayUse`); one a person opened joins a chat when they press **Let
+this chat use it**. Close also needs the session to be opened by an Agent.
 Changing those policies is separate work, not implied by parity tools.
 
 Hover, pointer drag, native select and color-scheme emulation go through

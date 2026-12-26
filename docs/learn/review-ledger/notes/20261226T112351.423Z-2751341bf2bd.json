@@ -1,0 +1,17 @@
+{
+  "revision": "d40b55b2af9bf7b299dda100c6029a60079727e9",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Two rows of the destination registry changed: Automations has a place in the left panel, and Chats is there without the preview flag. The page only names the registry as the source of Workspace composition; that holds.","inputs":["CONTEXT-MAP.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The narrow panel's two scenes in the picture script wait for the dot instead of the count. The page describes motion, not that scene; no statement is affected.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The narrow panel's two scenes in the picture script wait for the dot instead of the count. Read the passages on SCREENS, --screens, frozen motion and waitForResponse: none is affected.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The narrow panel's two scenes in the picture script wait for the dot instead of the count. No shared helper changed.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The approval text stands together, says that Ask me waits for approval, and what each engine receives has its own heading. The moved sentences are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The narrow panel's two scenes in the picture script wait for the dot instead of the count. The usage scenes the page names are unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

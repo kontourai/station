@@ -42,7 +42,7 @@ const fixture = `
         )}
         {sheet && (
           <ActiveWorkContextFrame
-            panel="files" isMobile session={session} gitStatus={gitStatus} link={{projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: () => {}}} readsSessionDirectory={false}
+            panel="files" isMobile session={session} gitStatus={gitStatus} link={{projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: () => {}}}
             returnFocusTarget={document.getElementById('open-sheet')}
             onClose={() => setSheet(false)} onOpenProjectContext={() => {}}
           />

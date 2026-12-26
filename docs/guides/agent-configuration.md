@@ -770,7 +770,8 @@ badge is the same deduplicated active-attention count shown in the Inbox.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.
-The Inbox can accept a gate exception, while Survey/Flow gate-review items
+The Inbox leads to a run that waits for a gate exception, which a person
+accepts on the run's page, while Survey/Flow gate-review items
 open the review workbench for decisions and continuation.
 
 The [attention projection](../../src-server/services/projects/attention-projection.ts)

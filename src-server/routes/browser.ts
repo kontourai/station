@@ -113,6 +113,8 @@ export interface BrowserRoutesDeps {
     | 'navigateHistory'
     | 'inspectNavigation'
     | 'setViewport'
+    | 'setSessionChat'
+    | 'chatUnsaved'
     | 'getSessionSummary'
     | 'captureScreenshot'
     | 'captureAnnotationScreenshot'
@@ -182,9 +184,15 @@ export interface BrowserRoutesDeps {
   /**
    * Whether a request may be an agent's rather than a person's (Station's
    * internal principal, an agent-tool marker, a delegation device). Such a
-   * request may never change a permission that constrains agents.
+   * request reaches no session here, and may never change a permission that
+   * constrains agents.
    */
-  isAgentRequest?(request: Request): boolean;
+  isAgentRequest(request: Request): boolean;
+  /**
+   * The id a chat's agents carry (`BrowserAgentAuthority.threadId`), for a
+   * chat the caller may read. Absent, or undefined: no such chat.
+   */
+  chatFor?(request: Request, chat: string): Promise<string | undefined>;
   /**
    * Station's own internal principal (review S4). The pane's routes are for
    * people: an agent holding the internal token would otherwise stand as
@@ -274,6 +282,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     session: T,
   ): T & {
     surfaceId?: string;
+    chatUnsaved?: true;
     serverNow: string;
     pendingDialog?: {
       dialogId: string;
@@ -296,6 +305,9 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return {
       ...session,
       ...(surfaceId ? { surfaceId } : {}),
+      ...(deps.registry.chatUnsaved(session.browserSessionId)
+        ? { chatUnsaved: true as const }
+        : {}),
       serverNow,
       ...(dialog
         ? {
@@ -332,6 +344,14 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     }
     await next();
   });
+
+  // A session is a chat's or a person's, and these routes cannot tell which
+  // chat an agent speaks for. So a request that may be an agent's reaches none
+  // of them: agents use the browser tools, which know their own chat.
+  const peopleOnly = async (c: Context, next: () => Promise<void>) =>
+    deps.isAgentRequest(c.req.raw) ? c.json(denied, 403) : next();
+  app.use('/sessions', peopleOnly);
+  app.use('/sessions/*', peopleOnly);
 
   // Map domain failures to typed responses; anything unknown propagates.
   app.onError((error, c) => {
@@ -458,7 +478,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   app.post('/sessions', async (c) => {
     const body = await readJsonObject(c.req.raw, [
       'projectSlug',
-      'threadId',
       'url',
       'viewport',
       'reuse',
@@ -467,9 +486,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
       !body ||
       (body.reuse !== undefined && typeof body.reuse !== 'boolean') ||
       !isValidBrowserProjectId(body.projectSlug) ||
-      typeof body.url !== 'string' ||
-      (body.threadId !== undefined &&
-        (typeof body.threadId !== 'string' || !THREAD_ID.test(body.threadId)))
+      typeof body.url !== 'string'
     )
       return c.json(invalid, 400);
     // A viewport refusal names the field; the other fields keep the bare code.
@@ -524,7 +541,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
       projectSlug: project.slug,
       url: body.url,
       actor,
-      ...(typeof body.threadId === 'string' ? { threadId: body.threadId } : {}),
       ...(body.viewport ? { viewport: body.viewport as BrowserViewport } : {}),
     });
     return c.json({ success: true, data: present(session) }, 201);
@@ -566,9 +582,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return found;
     if (
       !deps.isRequestPrincipalCurrent(request) ||
-      !deps.networkPreviewEnabled?.() ||
-      !deps.isAgentRequest ||
-      deps.isAgentRequest(request)
+      !deps.networkPreviewEnabled?.()
     )
       return { status: 403 as const };
     return { ...found, owner: JSON.stringify(found.actor) };
@@ -960,8 +974,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   // prompt). Never an agent's request: the dialog was held BECAUSE a person
   // was in control, and an agent must not answer what they are being shown.
   app.post('/sessions/:browserSessionId/dialog', async (c) => {
-    if (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw))
-      return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, [
       'dialogId',
       'accept',
@@ -1029,15 +1041,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    // Console text can carry what the pixels never showed (tokens a page
-    // logs). A request that may be an agent's reads it only where the
-    // Project lets agents read page script output (`browserEvaluate`, D4).
-    if (
-      (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw)) &&
-      deps.projectSettings?.get(found.session.projectId).browserEvaluate !==
-        true
-    )
-      return c.json(denied, 403);
     if (found.session.state !== 'live')
       return c.json({ success: false, code: 'not-live' }, 409);
     const snapshot = deps.consoleFor?.(
@@ -1070,12 +1073,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     if (!deps.networkPreviewEnabled?.()) return c.json(ARTIFACTS_DISABLED, 404);
-    if (
-      (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw)) &&
-      deps.projectSettings?.get(found.session.projectId).browserEvaluate !==
-        true
-    )
-      return c.json(denied, 403);
     if (found.session.state !== 'live')
       return c.json({ success: false, code: 'not-live' }, 409);
     const snapshot = await deps.networkFor?.(
@@ -1094,12 +1091,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (current.status !== 200)
       return c.json(refuse(current.status), current.status);
-    if (
-      (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw)) &&
-      deps.projectSettings?.get(current.session.projectId).browserEvaluate !==
-        true
-    )
-      return c.json(denied, 403);
     if (!snapshot)
       return c.json({ success: false, code: 'network-unavailable' }, 503);
     if (
@@ -1118,8 +1109,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    if (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw))
-      return c.json(denied, 403);
     if (!deps.networkPreviewEnabled?.()) return c.json(ARTIFACTS_DISABLED, 404);
     const body = await readJsonObject(c.req.raw, [
       'x',
@@ -1214,12 +1203,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     if (c.req.query('annotation') === '1') {
-      if (
-        !deps.networkPreviewEnabled?.() ||
-        !deps.isAgentRequest ||
-        deps.isAgentRequest(c.req.raw)
-      )
-        return c.json(denied, 403);
+      if (!deps.networkPreviewEnabled?.()) return c.json(denied, 403);
       const shot = await deps.registry.captureAnnotationScreenshot(
         found.session.browserSessionId,
       );
@@ -1289,6 +1273,35 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     const session = await deps.registry.reopenSession(
       found.session.browserSessionId,
+      found.actor,
+    );
+    return c.json({ success: true, data: present(session) });
+  });
+
+  // Which chat's agents may use this session (`browserAgentMayUse`): a person
+  // lets one chat use it, or takes it back with null. A person's decision, so
+  // only a person's request may make it.
+  app.put('/sessions/:browserSessionId/chat', async (c) => {
+    const body = await readJsonObject(c.req.raw, ['conversationId']);
+    const chat = body?.conversationId;
+    if (chat !== null && (typeof chat !== 'string' || !THREAD_ID.test(chat)))
+      return c.json(invalid, 400);
+    const found = await sessionFor(
+      c.req.raw,
+      c.req.param('browserSessionId'),
+      'drive',
+    );
+    if (found.status !== 200) return c.json(refuse(found.status), found.status);
+    const threadId =
+      chat === null ? null : await deps.chatFor?.(c.req.raw, chat);
+    if (threadId === undefined)
+      return c.json({ success: false, code: 'chat-not-found' }, 404);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    if (chat !== null && found.session.state === 'closed')
+      return c.json({ success: false, code: 'not-live' }, 409);
+    const session = deps.registry.setSessionChat(
+      found.session.browserSessionId,
+      threadId,
       found.actor,
     );
     return c.json({ success: true, data: present(session) });
@@ -1447,8 +1460,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   });
 
   app.put('/projects/:projectSlug/settings', async (c) => {
-    if (!deps.projectSettings || !deps.isAgentRequest)
-      return c.json(denied, 403);
+    if (!deps.projectSettings) return c.json(denied, 403);
     if (deps.isAgentRequest(c.req.raw)) return c.json(denied, 403);
     const slug = c.req.param('projectSlug');
     const project = isValidBrowserProjectId(slug)

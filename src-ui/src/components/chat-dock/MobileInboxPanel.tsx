@@ -485,6 +485,7 @@ function MobileInboxPanelImpl({
             projectNames={scope.projectNames}
             projectIconBySlug={projectIconBySlug}
             showGroupCounts
+            searching={controller.searching}
             collapsible={{
               sections: inboxSections,
               order: inboxSections.order,

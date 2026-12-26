@@ -46,6 +46,12 @@ export interface ConversationSummary {
 
 export interface ConversationLookup {
   id: string;
+  /**
+   * `store`: kept as a file, or a fork nobody has continued. It never ran in
+   * a folder of its own. `runtime`: it has Sessions, which say where it works.
+   * Absent from an older Station.
+   */
+  source?: 'runtime' | 'store';
   agentSlug: string;
   projectSlug?: string;
   title?: string;

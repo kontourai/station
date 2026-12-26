@@ -1432,7 +1432,11 @@ last digit mod 5 plus the shard index, mod 5 (the table is in `ci.yml`), so one
 PR's shards 1 to 4 never share a bucket and every plan's first shard spreads across all
 five; a larger plan's legs 5 to 16 continue the same ring through those five
 buckets, so PR source shard work stays within five running shared slots whatever
-the plan size. A queued leg waits as pending (`queue: max`), but GitHub bounds
+the plan size. A train, a combined PR on a `train/…` branch of this repository,
+uses none of these. Trains have eight shard buckets, four for even and four for
+odd PR numbers (`ci-pr-train-even-a` to `ci-pr-train-odd-d`), and one statics
+bucket for each, so two trains run side by side. Forks and merge groups never
+get them. A queued leg waits as pending (`queue: max`), but GitHub bounds
 that queue at 100 pending jobs per concurrency group and cancels any additional
 job once it is full; legs 5 and up can share a bucket with an earlier leg of
 the same PR. The
@@ -3198,6 +3202,17 @@ whole test run.
 
 - N is the smaller of one slot per four logical CPUs (floored) and one per
   8 GiB of RAM (rounded), between 1 and 4. A 4-core, 15 GiB host gets 1.
+  A 15-core Mac with 48 GiB gets 3.
+- Before claiming a free slot on macOS, the waiter checks that one-minute
+  load is below three times the available CPU count and macOS reports normal
+  memory pressure. High load, elevated pressure or an unavailable reading
+  leaves the ticket in place without taking a slot. The wait message names
+  the reason. The same timeout applies throughout. Existing holders and
+  their nested checks continue.
+- Set `STATION_HEAVY_CHECK_MAX_LOAD` to a positive absolute load limit
+  to override the Mac threshold or opt into the load check on Linux.
+  For example, use `12` for a four-core Linux host. Windows does not
+  report a usable load average. Hosted GitHub Actions still bypasses the pool.
 - A queued check prints `[heavy-check-slots] waiting for a heavy-check slot
   for <label>: 1/1 held by pid <N> (<holder label>) in <worktree>`, repeated
   every minute.
@@ -4314,7 +4329,7 @@ at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
 On GitHub's runners every shard of an ordinary PR still takes one of the five
-shared PR slots, and
+shared PR slots, a train's one of its own, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
 twenty-minute budget plus setup. Four waves are estimated to fit the merge
