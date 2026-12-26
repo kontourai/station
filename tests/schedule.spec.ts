@@ -884,14 +884,14 @@ test.describe('Schedule Page', () => {
     });
     await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
-    // instructions; the back link returns to the list.
+    // instructions; the way back in the top bar returns to the list.
     await weekly
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
     await expect(page.getByText(instructions)).toBeVisible();
     await page
-      .locator('#station-main')
+      .locator('.app-toolbar__breadcrumb')
       .getByRole('link', { name: 'Automations', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations$/);
