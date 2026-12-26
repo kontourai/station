@@ -1,0 +1,7 @@
+{
+  "revision": "cba9f0b3a3048d64ec57443db23384e6cf3decab",
+
+  "notes": [
+    {"path":"docs/user/away.md","note":"Checked the supervision warning and history disclosure against the linked delivery guide. The warning and original delivery lookup remain visible while activity is folded. Expanding history does not send a follow-up.","inputs":["docs/user/away.md","src-ui/src/__tests__/ContextEfficiencyControls.test.tsx"]}
+  ]
+}
