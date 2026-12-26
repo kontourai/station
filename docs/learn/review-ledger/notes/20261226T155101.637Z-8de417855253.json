@@ -1,0 +1,19 @@
+{
+  "revision": "3056cf646987b159eae8fd61f01f68414d53b7b4",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"What changed: agent_catalog_refreshing, a refusal just after a start that the inbox already waits on, now stands in the table of failure kinds as busy. The page names only the engine-start capacity code, which is unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only a test's timing changed: it counts the second before a request is called unconfirmed from the lost answer. The page's sentences on open requests still hold.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"What changed: agent_catalog_refreshing, a refusal just after a start that the inbox already waits on, now stands in the table of failure kinds as busy. The glossary links to the contracts page and names no code; nothing here is affected.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"What changed: agent_catalog_refreshing, a refusal just after a start that the inbox already waits on, now stands in the table of failure kinds as busy. The guide links to the contracts page and names no code; nothing here is affected.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"What changed: agent_catalog_refreshing, a refusal just after a start that the inbox already waits on, now stands in the table of failure kinds as busy. Added its row to the table and compared kind and retry with the code and its test.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"What changed: agent_catalog_refreshing, a refusal just after a start that the inbox already waits on, now stands in the table of failure kinds as busy. The page points to the contract for codes and lists none of them that changed.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"What changed: agent_catalog_refreshing, a refusal just after a start that the inbox already waits on, now stands in the table of failure kinds as busy. The rules for this package are unaffected.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}
