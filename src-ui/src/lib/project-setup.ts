@@ -1,8 +1,8 @@
+import { PROJECT_SETUP_UNFINISHED_CODE } from '@kontourai/station-contracts/project-identity';
 import {
   PROJECT_SETUP_OBSTACLES,
-  PROJECT_SETUP_UNFINISHED_CODE,
   type ProjectSetupObstacle,
-} from '@kontourai/station-contracts/project-identity';
+} from '@kontourai/station-contracts/project-setup';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 
 /** What keeps Station from finishing a Project's setup, if it said so. */

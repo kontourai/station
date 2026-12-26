@@ -43,7 +43,7 @@ import {
   modelIdentityLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
-import { conversationWorkplace } from '../../workspace-panes/usePanelFolder';
+import { conversationWorkplace } from '../../workspace-panes/conversationWorkplace';
 
 type ModelOption = { id: string; name: string };
 

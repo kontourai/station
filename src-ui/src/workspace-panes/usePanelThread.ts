@@ -1,21 +1,10 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useConversationPointRead } from '../components/chat-dock/useSideChatRelation';
 import { useNavigation } from '../contexts/NavigationContext';
-import { conversationWorkplace } from './usePanelFolder';
-
-/**
- * Whether a host's panes stand beside a chat: docked in a region, or in Coding
- * around its chat. Panes on a page of their own are the Project's.
- */
-export const PanesBesideChatContext = createContext(false);
+import { conversationWorkplace } from './conversationWorkplace';
+import { PanesBesideChatContext } from './panesBesideChatContext';
 
 export interface OpenChat {
   conversationId: string;

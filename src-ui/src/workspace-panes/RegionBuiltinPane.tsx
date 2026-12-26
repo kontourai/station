@@ -15,7 +15,7 @@ import type {
 import { WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-pull-request-pane';
 import { WORKSPACE_TERMINAL_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-terminal-pane';
 import { getBuiltinWorkspacePaneRenderer } from './builtinWorkspacePaneRegistry';
-import { PanesBesideChatContext } from './usePanelThread';
+import { PanesBesideChatContext } from './panesBesideChatContext';
 import { WORKSPACE_VISUAL_REPLY_PANE_DESCRIPTOR } from './visual-reply-pane';
 
 /**
