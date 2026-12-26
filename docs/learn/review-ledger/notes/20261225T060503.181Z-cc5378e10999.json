@@ -1,0 +1,7 @@
+{
+  "revision": "c7392d2059141aa94e865f65c5e51170eb7d6368",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Added the one-notice rule for a chat that was just started, the title rule of the turn notice, and what the bell does with an answer it cannot read. Checked against ToastContext (startsChat, chatKey, alreadyEnded), turnAttentionNotifications, derive-session-title, HeaderBell and fetchAttention, and their tests. The other statements about reading time, grouping, overflow and dismissal are unchanged by this change.","inputs":["docs/design/notification-delivery.md","src-ui/src/contexts/ToastContext.tsx"]}
+  ]
+}

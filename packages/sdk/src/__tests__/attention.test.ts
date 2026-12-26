@@ -44,6 +44,38 @@ describe('attention SDK domain', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['no list', { pendingCount: 0 }],
+    ['a list that is none', { pendingCount: 0, items: {} }],
+    ['an item that is none', { pendingCount: 1, items: [null] }],
+    ['an item of no kind', { pendingCount: 1, items: [{ id: 'a' }] }],
+    [
+      'a count that is none',
+      { pendingCount: 0, items: [], needsYouCount: 'x' },
+    ],
+    ['no answer', undefined],
+  ])(
+    'does not read an answer with %s as an empty Inbox',
+    async (_case, data) => {
+      vi.mocked(fetch).mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data }),
+      } as Response);
+
+      await expect(fetchAttention()).rejects.toThrow('could not be read');
+    },
+  );
+
+  it('reads an item it can tell apart, whatever else is missing', async () => {
+    const data = { pendingCount: 1, items: [{ kind: 'approval' }] };
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data }),
+    } as Response);
+
+    await expect(fetchAttention()).resolves.toEqual(data);
+  });
+
   it('surfaces a safe API error instead of returning a malformed projection', async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: false,
