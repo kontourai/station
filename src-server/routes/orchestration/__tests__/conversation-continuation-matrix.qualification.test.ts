@@ -396,6 +396,68 @@ describe('fork and handoff deliver the transcript seed across engine families', 
     },
   );
 
+  test.each([0, 1600])(
+    'long handoff delivers the correction and accounts for every message with %i filler characters per turn',
+    async (filler) => {
+      const h = harness();
+      const id = 'correction-check';
+      h.adapters.get('codex')!.turnShape = {
+        toolCalls: 1,
+        toolOutputBytes: 256,
+        deltas: 0,
+      };
+      const turns = Array.from(
+        { length: 40 },
+        (_, index) =>
+          `[start-${index}] ${index === 0 ? 'Limit 10 guests.' : index === 38 ? 'Correction: limit 27 guests.' : 'Check availability.'} ${'x'.repeat(filler)} [end-${index}]`,
+      );
+      for (const text of turns) await h.turn('codex', id, text);
+      const source = h.store.conversationSessions(id)[0]!.sessionId;
+      const transcript = () =>
+        projectRuntimeEventsToMessages(
+          h.store.listEvents(source).map((row) => row.payload),
+          { stableIds: true },
+        );
+      const original = transcript();
+      expect(
+        original.filter((message) => message.role === 'user'),
+      ).toHaveLength(40);
+      const { sent } = await h.turn(
+        'opencode',
+        id,
+        'Apply the latest limit.',
+        'correction-handoff',
+      );
+      const seed = sent.ambientContext ?? '';
+      expect(transcript()).toEqual(original);
+      const included = seed.match(/^(User|Assistant): /gm)?.length ?? 0;
+      expect(included).toBeGreaterThanOrEqual(4);
+      if (process.env.STATION_HANDOFF_REPORT === '1')
+        process.stdout.write(
+          `Handoff fixture • filler ${filler} • delivered ${included} of 80 • omitted ${80 - included}\n`,
+        );
+      if (filler) {
+        expect(included).toBeLessThan(80);
+        expect(seed).toContain(
+          `Only the ${included} most recent of 80 user and assistant text messages`,
+        );
+        expect(seed).toContain(`The ${80 - included} earlier ones are omitted`);
+      } else {
+        expect(included).toBe(80);
+        expect(seed).toContain(
+          'All 80 earlier user and assistant text messages',
+        );
+      }
+      const delivered = turns.slice(40 - Math.floor(included / 2));
+      expect(
+        seed.split('\n').filter((line) => line.startsWith('User: ')),
+      ).toEqual(delivered.map((text) => `User: ${text}`));
+      expect(seed.match(/Correction: limit 27 guests\./g)).toHaveLength(1);
+      expect(seed.includes('Limit 10 guests.')).toBe(!filler);
+      expect(seed).not.toContain('o'.repeat(128));
+    },
+  );
+
   const HANDOFF_PAIRS = ENGINES.flatMap((source) =>
     SEED_TARGETS.filter((target) => target !== source).map(
       (target) => [source, target] as const,
