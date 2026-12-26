@@ -1,5 +1,11 @@
 import * as fs from 'node:fs';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
@@ -71,6 +77,25 @@ describe('writeServiceUpdateRequest', () => {
     } finally {
       cleanup.mockRestore();
     }
+  });
+
+  test('tells its id before the service can see it, and publishes nothing after a throw', () => {
+    const installRoot = makeTempDir('station-before-publish-');
+    const { request, runtime } = serviceUpdatePaths(installRoot);
+    expect(() =>
+      writeServiceUpdateRequest(installRoot, '1.1.0', {
+        beforePublish: () => {
+          throw new Error('nobody to tell');
+        },
+      }),
+    ).toThrow('nobody to tell');
+    expect(readdirSync(runtime)).toEqual([]);
+    const told: [string, boolean][] = [];
+    const written = writeServiceUpdateRequest(installRoot, '1.1.0', {
+      beforePublish: ({ id }) => told.push([id, existsSync(request)]),
+    });
+    expect(told).toEqual([[written.id, false]]);
+    expect(existsSync(request)).toBe(true);
   });
 
   test('refuses a target that is not an exact version', () => {

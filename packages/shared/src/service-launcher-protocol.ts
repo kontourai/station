@@ -180,7 +180,15 @@ export class ServiceUpdateAlreadyRequestedError extends Error {
 export function writeServiceUpdateRequest(
   installRoot: string,
   targetVersion?: string,
-  options: { mode?: ServiceUpdateRequestMode } = {},
+  options: {
+    mode?: ServiceUpdateRequestMode;
+    /**
+     * The request, complete and on the disk, before the service can see it: to
+     * say its id first. It can still fail to be published after this, and a
+     * throw here publishes nothing.
+     */
+    beforePublish?: (request: ServiceUpdateRequest) => void;
+  } = {},
 ): ServiceUpdateRequest {
   if (targetVersion !== undefined && !VERSION.test(targetVersion))
     throw new Error(`Not an exact Station version: ${targetVersion}`);
@@ -200,6 +208,7 @@ export function writeServiceUpdateRequest(
   const temp = temporaryPath(paths.request);
   writeTemporaryFile(temp, `${JSON.stringify(request)}\n`);
   try {
+    options.beforePublish?.(request);
     linkSync(temp, paths.request);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST')
