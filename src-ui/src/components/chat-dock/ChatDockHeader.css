@@ -158,18 +158,13 @@
   position: relative;
 }
 
-/* On the icon's corner, so it takes no room and nothing beside it moves. */
-.chat-workspace-header
-  .chat-dock__inbox-toggle:not(.chats-back)
-  > .working-mark {
-  position: absolute;
-  inset-block-start: -3px;
-  inset-inline-end: -5px;
-  border-radius: 50%;
-}
-
-.chat-dock__inbox-toggle > .working-mark:not(:empty) {
-  background: var(--k-panel);
+/* Beside the icon, never on it, and its place is there while none works. */
+.chat-dock__inbox-toggle:not(.chats-back):has(> .working-mark) {
+  display: inline-flex;
+  align-items: center;
+  inline-size: auto;
+  padding-inline: 6px;
+  gap: var(--k-space-1);
 }
 
 .chat-dock__inbox-working {

@@ -4672,6 +4672,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // front is none of the working chats, so every one of them is behind it.
   const frontChat =
     showNewChatModal || importedSessionId ? undefined : activeSession;
+  const frontWorking = Boolean(
+    frontChat &&
+      activeTaskItem &&
+      inboxWorkingChats.has(inboxWorkingKey(activeTaskItem)),
+  );
   const headerAutomation =
     !showNewChatModal && !showOpeningIdentity && !importedSessionId
       ? activeOwningAutomation
@@ -7147,13 +7152,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : mobileInboxShown,
                             needsYou: inboxNeedsYou,
                             working: inboxWorking,
-                            workingHere: Boolean(
-                              frontChat &&
-                                activeTaskItem &&
-                                inboxWorkingChats.has(
-                                  inboxWorkingKey(activeTaskItem),
-                                ),
-                            ),
+                            workingHere: frontWorking,
                             unread: unreadCount,
                             trigger: inboxTriggerRef,
                             onToggle: previewInboxColumn
@@ -7265,8 +7264,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? undefined
                         : visibleSessionProjectMismatchLabel
                     }
-                    activeCount={activeSessionCount}
-                    activeChatWorking={isSessionWorkActive(frontChat)}
+                    activeCount={inboxWorking}
+                    activeChatWorking={frontWorking}
                     unreadCount={unreadCount}
                     inboxTriggerRef={inboxTriggerRef}
                     onToggleInbox={toggleMobileInbox}

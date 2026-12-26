@@ -369,7 +369,21 @@ test('the toggle’s working count is the inbox’s Running rows', async () => {
     );
     expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
     expect(toggle.textContent).toBe('');
+    // The phone's own bar says the same, whichever tabs this window has open.
+    cleanup();
+    dockProbe.mobile = true;
+    renderInProviders(
+      <DockShell>
+        {(shellChrome) => (
+          <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+        )}
+      </DockShell>,
+    );
+    expect(
+      (await screen.findByTestId('mobile-dock-work-badge')).textContent,
+    ).toBe('2');
   } finally {
+    dockProbe.mobile = false;
     deviceSettingsStore.reset('inboxOpen');
     for (const id of ['one', 'two', 'rest']) activeChatsStore.removeChat(id);
   }
