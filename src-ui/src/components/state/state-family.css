@@ -130,10 +130,13 @@
   margin: 0;
   justify-self: start;
 }
-/* Its words start where the label's do. */
+/* Its words start where the label's do. The focus ring keeps all four sides,
+   with the label far enough above it. */
 .empty.empty--compact.empty--glyph > .empty__action .button--link {
-  border-inline-start-width: 0;
-  padding-inline-start: 0;
+  justify-content: flex-start;
+  margin-block-start: var(--k-space-2);
+  padding-inline: 0;
+  border-width: 0;
 }
 
 .empty.empty--glyph > .empty__icon {
