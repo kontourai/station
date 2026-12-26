@@ -1,6 +1,10 @@
+import type { TaskHistoryText } from '@kontourai/station-contracts/task-graph';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
-import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
+import type {
+  ChangeText,
+  RecordedChangesStore,
+} from '../../services/orchestration/recorded-changes-store.js';
 import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import { keptPullRequestReference } from '../../services/projects/task-change-diff.js';
 import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
@@ -15,6 +19,17 @@ const readInput = z.object({
   limit: z.coerce.number().int().min(1).max(MOST).default(PAGE),
   before: z.coerce.number().int().positive().optional(),
 });
+const identityInput = z.object({
+  taskId: z.string(),
+  taskCreatedAt: z.string(),
+});
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 const removeInput = z.object({ taskCreatedAt: z.string().datetime() }).strict();
 
 /**
@@ -23,7 +38,11 @@ const removeInput = z.object({ taskCreatedAt: z.string().datetime() }).strict();
  * to edit the Task. No station-control tool names either route.
  */
 export function createTaskHistoryRoutes(deps: {
-  graph: Pick<AuthoredTaskGraph, 'readTask' | 'listKeptDeclaredPullRequests'>;
+  graph: Pick<
+    AuthoredTaskGraph,
+    'readTask' | 'listKeptDeclaredPullRequests' | 'listTaskWorkChats'
+  >;
+  chatTitle(conversationId: string): string | undefined;
   /** The rule of the Task's own list of kept pull requests. */
   canReadSession(request: Request, sessionId: string): boolean;
   store: RecordedChangesStore;
@@ -46,6 +65,50 @@ export function createTaskHistoryRoutes(deps: {
       : undefined;
   };
 
+  /** Names a linked chat or Task only where the Task page would open it, too. */
+  const opensFor = ({
+    access,
+    task,
+  }: NonNullable<Awaited<ReturnType<typeof open>>>) => {
+    let chats: Set<string> | undefined;
+    const readableChats = () => {
+      try {
+        chats ??= new Set(
+          deps.graph
+            .listTaskWorkChats(
+              { taskId: task.id, taskCreatedAt: task.createdAt },
+              access,
+            )
+            .map(({ conversationId }) => conversationId),
+        );
+      } catch {
+        chats = new Set();
+      }
+      return chats;
+    };
+    return ({ field, before, after }: ChangeText): TaskHistoryText['opens'] => {
+      const what = after ?? before;
+      if (what === undefined) return undefined;
+      if (field === 'chat') {
+        if (!readableChats().has(what)) return undefined;
+        const title = deps.chatTitle(what);
+        return {
+          kind: 'chat',
+          conversationId: what,
+          ...(title ? { title } : {}),
+        };
+      }
+      if (field !== 'parent') return undefined;
+      const parent = identityInput.safeParse(parsed(what));
+      const target = parent.success && deps.graph.readTask(parent.data.taskId);
+      return target &&
+        target.createdAt === parent.data.taskCreatedAt &&
+        access.canReadTask(target)
+        ? { kind: 'task', taskId: target.id, title: target.title }
+        : undefined;
+    };
+  };
+
   app.get('/:taskId/history', async (c) => {
     c.header('Cache-Control', 'private, no-store');
     const input = readInput.safeParse(c.req.query());
@@ -65,6 +128,7 @@ export function createTaskHistoryRoutes(deps: {
       success: true,
       data: readTaskHistory({
         showsPullRequest: (reference) => pullRequests.has(reference),
+        opens: opensFor(opened),
         store: deps.store,
         task: opened.task,
         readerId: deps.readerId(c.req.raw),

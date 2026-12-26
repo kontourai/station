@@ -1091,7 +1091,12 @@ function TaskWorkspaceContent({
         {requestScope && tab === 'Details' && (
           <LazyBoundary
             load={loadTaskHistory}
-            componentProps={{ task: graph.task, scope: requestScope, agents }}
+            componentProps={{
+              task: graph.task,
+              projectId,
+              scope: requestScope,
+              agents,
+            }}
             pending={<SkeletonList count={3} label="Loading the history" />}
           />
         )}

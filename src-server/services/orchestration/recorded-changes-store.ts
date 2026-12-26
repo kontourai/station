@@ -149,6 +149,8 @@ export interface RecordedChangesStore {
    * nobody can be told from it any more; the entries stay. A Task goes with its
    * whole history, except who deleted it and when. A Project goes with its own;
    * its Tasks stay when it is deleted, and so do their histories.
+   * Removing a person ends with this: a change recorded for them afterwards,
+   * also that of their own leaving, says that they are here again.
    */
   forget(
     what:

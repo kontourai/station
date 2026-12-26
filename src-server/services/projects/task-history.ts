@@ -45,6 +45,8 @@ export function readTaskHistory(input: {
   limit: number;
   before?: number;
   canRemoveTexts: boolean;
+  /** What a linked chat or Task is, if this reader may open it. */
+  opens?(change: ChangeText): TaskHistoryText['opens'];
   /** Whether this reader sees that kept pull request on the Task itself. */
   showsPullRequest(reference: string): boolean;
 }): TaskHistory {
@@ -132,8 +134,10 @@ export function readTaskHistory(input: {
         input.showsPullRequest(change.after ?? change.before ?? ''))
     )
       return change;
+    const opens = change.removed ? undefined : input.opens?.(change);
     return {
       field: change.field,
+      ...(opens ? { opens } : {}),
       ...(change.removed ? { removed: true } : {}),
       ...(change.after !== undefined
         ? { link: 'added' as const }

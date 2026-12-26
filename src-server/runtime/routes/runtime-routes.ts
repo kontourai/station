@@ -7396,6 +7396,8 @@ export function configureRuntimeRoutes(
         graph: context.taskGraphService,
         store: context.orchestrationEventStore.recordedChangesStore(),
         access: taskRelationshipAuthority,
+        chatTitle: (id) =>
+          context.orchestrationEventStore!.conversationTitle([id]),
         canReadSession: (request, sessionId) =>
           context.orchestrationService.canUserReadSession(
             sessionId,

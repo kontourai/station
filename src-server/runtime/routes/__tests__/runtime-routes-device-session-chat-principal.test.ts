@@ -1095,6 +1095,179 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(text).not.toMatch(/owner@github|human:/);
   });
 
+  test("a guest who signs in on the owner's browser is recorded as themselves, and the browser stays the owner's", async () => {
+    const issuer = 'urn:station:record-test';
+    const account = (subject: string) => ({
+      subject,
+      email: `${subject}@example.test`,
+      principal: deploymentAccountPrincipal(issuer, subject, subject),
+    });
+    const guest = account('guest');
+    const other = account('other');
+    const service = new DeploymentAuthenticationService({
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer,
+      displayName: 'Fixture accounts',
+      sessionCookies: ['test_account'],
+      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
+      authenticate: async (request: Request) => {
+        const who = [guest, other].find(({ subject }) =>
+          request.headers.get('cookie')?.includes(`test_account=${subject}`),
+        )!;
+        return {
+          kind: 'authenticated',
+          session: {
+            subject: who.subject,
+            displayName: who.subject,
+            sessionId: `session-${who.subject}`,
+            authenticatedAt: new Date(Date.now() - 1000).toISOString(),
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            contacts: [
+              {
+                kind: 'email',
+                value: who.email,
+                verifiedAt: new Date().toISOString(),
+              },
+            ],
+          },
+        };
+      },
+      handle: async () => new Response(null, { status: 204 }),
+    });
+    const h = await setup(
+      'device',
+      false,
+      { service, publicOrigin: 'https://station.example.test' },
+      true,
+      false,
+      { ownerDeviceStanding: true },
+    );
+    searchCleanup.unshift(async () => {
+      await h.roomRuntime.close();
+    });
+    const owner = {
+      current: async () => ({
+        principal: humanPrincipal('fixture', 'operator', 'Operator'),
+        verifiedEmails: [],
+      }),
+      operator: async () => {},
+    };
+    const membership = h.membership!.service;
+    const shared = h.sharedProject!;
+    const { scope } = await membership.enable(shared.slug, shared.id, owner);
+    for (const { email, principal } of [guest, other]) {
+      const offer = await membership.invite(
+        scope,
+        {
+          email,
+          role: 'contributor',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        },
+        owner,
+      );
+      await membership.accept(offer.token, {
+        ...owner,
+        current: async () => ({ principal, verifiedEmails: [email] }),
+      });
+    }
+    // The guest's own device, tied to their account when it was paired.
+    const offer = h.pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('standard'),
+    });
+    const asked = h.pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: "The guest's phone",
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'guest@github' },
+      requireAccountBinding: true,
+      accountCandidate: { issuer, subject: 'guest', displayName: 'guest' },
+      accountCandidateSessionId: 'session-guest',
+    });
+    h.pairing.confirmRequest(
+      asked.requestId,
+      operatorApproval,
+      { principalId: guest.principal.id, kind: 'account' },
+      { matchNumber: asked.matchNumber, mayDeny: true },
+    );
+    const guestPhone = h.pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: asked.requestId,
+    });
+
+    const task = await h.taskGraph!.by(TEST_AUTHOR).createTask({
+      projectId: shared.id,
+      title: 'Berths',
+    });
+    const rename = (
+      credential: string,
+      as: string | undefined,
+      title: string,
+    ) =>
+      h.app.request(
+        `/api/tasks/${task.id}/title`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${credential}`,
+            ...(as ? { Cookie: `test_account=${as}` } : {}),
+          },
+          body: JSON.stringify({ title, expectedCreatedAt: task.createdAt }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+    const record = h.store.recordedChangesStore();
+    const database = new DatabaseSync(h.store.databasePath, { readOnly: true });
+    searchCleanup.unshift(async () => database.close());
+    const belongsTo = (principalId: string) =>
+      (
+        database
+          .prepare(
+            'SELECT belongs_to FROM recorded_people WHERE principal_id = ?',
+          )
+          .get(principalId) as { belongs_to: string | null } | undefined
+      )?.belongs_to;
+    const people = () =>
+      record
+        .chain({ task })
+        .filter(({ what }) => what.length === 1 && what[0] === 'title')
+        .map(({ person }) => person);
+    const browser = `human:device:${h.paired.device.id}`;
+
+    const first = await rename(h.paired.credential, undefined, 'By the owner');
+    expect(first.status, await first.text()).toBe(200);
+    const ownersNumber = record.person(LOCAL_OPERATOR_PRINCIPAL_ID)!;
+    expect(ownersNumber).toBeDefined();
+    const before = belongsTo(browser);
+    const second = await rename(h.paired.credential, 'guest', 'By the guest');
+    expect(second.status, await second.text()).toBe(200);
+    const guestsNumber = record.person(guest.principal.id)!;
+    // The change is the guest's; the owner's older one stays the owner's.
+    expect(people()).toEqual([ownersNumber, guestsNumber]);
+    expect(belongsTo(browser)).toBe(before);
+    expect(belongsTo(browser)).not.toBe(guestsNumber);
+
+    // Counter-check: a device really tied to somebody does get them.
+    const phone = `human:device:${guestPhone.device.id}`;
+    const third = await rename(
+      guestPhone.credential,
+      'guest',
+      'By the guest, on their phone',
+    );
+    expect(third.status, await third.text()).toBe(200);
+    expect(people()).toEqual([ownersNumber, guestsNumber, guestsNumber]);
+    // Somebody else on the guest's phone is refused, and changes nothing.
+    const fourth = await rename(guestPhone.credential, 'other', 'By nobody');
+    expect(fourth.status).toBe(401);
+    expect(people()).toHaveLength(3);
+    expect(record.person(other.principal.id)).toBeUndefined();
+    expect(belongsTo(phone)).not.toBe(record.person(other.principal.id) ?? '-');
+  });
+
   test.each(['device', 'whois', 'home', 'operator'] as const)(
     'search and exact open use actual %s ingress ownership, not the OS alias',
     async (mode) => {

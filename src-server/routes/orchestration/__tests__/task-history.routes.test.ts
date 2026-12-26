@@ -30,6 +30,12 @@ const scout: ChangeAuthor = {
   actingFor: maya.kind === 'person' ? maya.person : undefined,
 };
 
+const TASKS = [
+  task,
+  { ...task, id: 'task-open', title: 'Regatta' },
+  { ...task, id: 'task-private', title: 'Prize money' },
+];
+
 let store: RecordedChangesStore;
 let may: { read: boolean; edit: boolean };
 let reader: string;
@@ -52,7 +58,9 @@ const change = (
 const app = () =>
   createTaskHistoryRoutes({
     graph: {
-      readTask: (id) => (id === task.id ? (task as never) : null),
+      readTask: (id) =>
+        (TASKS.find((known) => known.id === id) ?? null) as never,
+      listTaskWorkChats: () => [{ conversationId: 'chat-open', revision: 1 }],
       listKeptDeclaredPullRequests: () =>
         [482, 7].map((ref) => ({
           host: 'github.com',
@@ -61,13 +69,15 @@ const app = () =>
           provenance: { sessionId: ref === 7 ? 'private' : 'open' },
         })) as never,
     },
+    chatTitle: () => 'Moorings',
     canReadSession: (_request, sessionId) => sessionId !== 'private',
     store,
     access: {
       isCurrent: () => true,
       authorityForRequest: async () =>
         ({
-          canReadTask: () => may.read,
+          canReadTask: ({ id }: { id: string }) =>
+            may.read && id !== 'task-private',
           canMutateTask: () => may.edit,
         }) as never,
     },
@@ -198,4 +208,35 @@ test('removing a text takes the right to edit, and leaves the line', async () =>
     textsRemovedBy: { kind: 'person', you: true },
   });
   expect((await removeTexts('unknown')).status).toBe(404);
+});
+
+test('names a linked chat or Task only to a reader who may open it', async () => {
+  const parent = (id: string) =>
+    JSON.stringify({ taskId: id, taskCreatedAt: task.createdAt });
+  change(maya, [
+    { field: 'chat', after: 'chat-open' },
+    { field: 'chat', after: 'chat-private' },
+    { field: 'parent', after: parent('task-open') },
+    { field: 'parent', before: parent('task-private') },
+    { field: 'parent', after: parent('task-gone') },
+    { field: 'parent', after: 'not an identity' },
+  ]);
+  const { data, text } = await read();
+  expect(data?.entries[0]?.texts).toEqual([
+    {
+      field: 'chat',
+      link: 'added',
+      opens: { kind: 'chat', conversationId: 'chat-open', title: 'Moorings' },
+    },
+    { field: 'chat', link: 'added' },
+    {
+      field: 'parent',
+      link: 'added',
+      opens: { kind: 'task', taskId: 'task-open', title: 'Regatta' },
+    },
+    { field: 'parent', link: 'taken_off' },
+    { field: 'parent', link: 'added' },
+    { field: 'parent', link: 'added' },
+  ]);
+  expect(text).not.toMatch(/chat-private|task-private|task-gone|Prize/);
 });

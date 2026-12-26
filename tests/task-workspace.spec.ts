@@ -751,9 +751,10 @@ test.describe
         await expect(
           details.getByRole('heading', { name: 'Answer details', exact: true }),
         ).toBeVisible();
-        await expect(details.getByText(answer, { exact: true })).toBeVisible({
-          timeout: 30_000,
-        });
+        // The list names each answer by its first line; this is the answer.
+        await expect(
+          details.getByRole('article').getByText(answer, { exact: true }),
+        ).toBeVisible({ timeout: 30_000 });
         await expect(
           details.getByText('No supporting claim linked yet.'),
         ).toBeVisible();
