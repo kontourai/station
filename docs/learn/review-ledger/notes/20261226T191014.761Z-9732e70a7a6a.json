@@ -1,0 +1,13 @@
+{
+  "revision": "bf8c627f98f848efa3745c4147464b44c12cd8c7",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the timing assertions against the Settings query and its notification scheduler. The updated test observes the result after delivery and verifies that an offline read ran. The 15-second refresh interval, access rules and consent routes are unchanged.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the timing assertions against the Settings query and its notification scheduler. The updated test observes the result after delivery and verifies that an offline read ran. The 15-second refresh interval, access rules and consent routes are unchanged.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the timing assertions against the Settings query and its notification scheduler. The updated test observes the result after delivery and verifies that an offline read ran. The 15-second refresh interval, access rules and consent routes are unchanged.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the timing assertions against the Settings query and its notification scheduler. The updated test observes the result after delivery and verifies that an offline read ran. The 15-second refresh interval, access rules and consent routes are unchanged.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}
