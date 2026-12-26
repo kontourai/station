@@ -87,8 +87,9 @@ Recovery waits for a live replacement service even at the same registry id.
 Retraction clears only the supervisor's own PID and birth. Existing Dockerfile
 and Compose commands need no policy-registration step.
 
-Direct `command-station.js` launches remain unfenced and can serve the same
-writable home as a registry claimant. When bound to `0.0.0.0`, they are reachable
+Direct `command-station.js` launches make no such claim, but take the home's one
+lock, so none of them serves a home beside another Station. When bound to
+`0.0.0.0`, they are reachable
 through container networking and any published or proxied ports. The recipes
 and historical qualifications below are not current image or cloud proof.
 

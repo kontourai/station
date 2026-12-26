@@ -3126,11 +3126,11 @@ writes policy and a live installer reservation before starting the backend,
 restoring prior policy if backend startup fails.
 
 The container image's existing `service run` invocation self-claims a fresh
-home without a policy-registration step. Direct `command-station.js` is still
-unfenced and must not be described as exclusive ownership when sharing a
-writable home.
-`station start` remains the detached lifecycle command with its separate
-shared-home checks and overrides.
+home without a policy-registration step. Direct `command-station.js` makes no
+such claim, but takes the home's one lock like every other start, so it never
+runs beside another Station on that home.
+`station start` remains the detached lifecycle command; it starts nothing while
+another Station runs on the home, and there is no option to go around that.
 
 The default service uses the selected channel's runtime home and generated
 server/UI ports (`~/.station/instances/stable`, `18141`, and `18000` for
