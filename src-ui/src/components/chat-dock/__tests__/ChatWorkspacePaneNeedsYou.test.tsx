@@ -20,6 +20,7 @@ import { RegionModelProvider } from '../../../contexts/RegionModelContext';
 import { ToastProvider } from '../../../contexts/ToastContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { clearSnooze, writeSnooze } from '../../../utils/activity-snooze-store';
+import { DockShell } from '../DockShell';
 
 const { createChatSession, sendMessage, updateChat, pickerProps, dockProbe } =
   vi.hoisted(() => ({
@@ -321,8 +322,8 @@ test('a hidden inbox’s toggle says how many need you, and a snooze takes the r
 });
 
 /**
- * The toggle's "N working" badge counts the inbox's own Running rows, not
- * the dock's open tabs: a chat the inbox shows Running (here, from the
+ * The toggle's mark and words count the inbox's own Running rows, not the
+ * dock's open tabs: a chat the inbox shows Running (here, from the
  * chats store the inbox reads) counts even when the dock's session list has
  * not caught up (it reads idle, as after a reload).
  */
