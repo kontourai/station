@@ -6,15 +6,21 @@ import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { Button } from '../Button';
 import { EngineInstallHint } from '../engine-install/EngineInstallHint';
 import {
-  InstalledButNotFound,
   LookingForEngine,
   SETTINGS_UNREADABLE_LINE,
-} from '../engine-install/InstalledButNotFound';
+} from '../engine-install/LookingForEngine';
 import { AgentIcon } from '../icons/AgentIcon';
 import { DownloadGlyph, LockGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import './EngineChoice.css';
 import './HomeSlotNarrow.css';
 import { type InstallCheckState, useWatchInstall } from './install-check';
+
+/** Only after an install that ended well and left nothing to find. */
+const loadInstalledButNotFound = () =>
+  import('../engine-install/InstalledButNotFound').then((module) => ({
+    default: module.InstalledButNotFound,
+  }));
 
 /** The two engines Station installs itself, through its own reviewed recipes. */
 export interface NativeInstallEngine {
@@ -186,11 +192,25 @@ function NativeCard({
           className="engine-choice__line"
         />
       ) : check === 'not-found' ? (
-        <InstalledButNotFound
-          engineName={engine.name}
-          hostName={hostName}
-          docsUrl={recipe?.docsUrl}
-          onCheckAgain={() => installCheck.look(engine.id)}
+        <LazyBoundary
+          load={loadInstalledButNotFound}
+          surface={{
+            id: 'installed-but-not-found',
+            label: 'the result of this install',
+          }}
+          pending={
+            <LookingForEngine
+              engineName={engine.name}
+              hostName={hostName}
+              className="engine-choice__line"
+            />
+          }
+          componentProps={{
+            engineName: engine.name,
+            hostName,
+            docsUrl: recipe?.docsUrl,
+            onCheckAgain: () => installCheck.look(engine.id),
+          }}
         />
       ) : check === 'settings-unreadable' ? (
         // The host could not read its own settings: nothing says the program

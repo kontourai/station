@@ -455,14 +455,16 @@ describe('the three engine cards', () => {
       ).toBeNull();
     });
 
-    test('once it looked and did not find it, the notice replaces Install, with the guide', () => {
+    test('once it looked and did not find it, the notice replaces Install, with the guide', async () => {
       host.installer = { claude: finished };
       mount({
         installCheck: { checks: { claude: 'not-found' }, look: vi.fn() },
       });
       const card = cardFor('Claude Code');
+      // It loads only now, so the card goes on saying that it looks until then.
+      expect(within(card).getByText(/Looking for/)).toBeTruthy();
       expect(
-        within(card).getByText(
+        await within(card).findByText(
           'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
         ),
       ).toBeTruthy();
@@ -479,12 +481,14 @@ describe('the three engine cards', () => {
       );
     });
 
-    test('Check again looks for that engine again', () => {
+    test('Check again looks for that engine again', async () => {
       host.installer = { codex: finished };
       const look = vi.fn();
       mount({ installCheck: { checks: { codex: 'not-found' }, look } });
       fireEvent.click(
-        within(cardFor('Codex')).getByRole('button', { name: 'Check again' }),
+        await within(cardFor('Codex')).findByRole('button', {
+          name: 'Check again',
+        }),
       );
       expect(look).toHaveBeenCalledWith('codex');
     });
