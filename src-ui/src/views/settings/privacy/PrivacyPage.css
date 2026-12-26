@@ -25,7 +25,8 @@
 .privacy-mark--depends {
   background: color-mix(in srgb, var(--k-text-muted) 14%, var(--k-panel));
 }
-.privacy-mark--none {
+.privacy-mark--none,
+.privacy-mark--unread {
   border: var(--k-border-thin) dashed var(--k-line);
 }
 .privacy-mark--trouble {

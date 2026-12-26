@@ -9,14 +9,16 @@ import './PrivacyPage.css';
 
 /**
  * `out`: something leaves this computer. `none`: nothing does. `depends`:
- * Station cannot tell, because a local model or tool keeps it here.
+ * Station cannot tell, because a local model or tool keeps it here. `unread`:
+ * not read yet, or not readable, so the row claims nothing.
  */
-export type PrivacyMark = 'out' | 'none' | 'trouble' | 'depends';
+export type PrivacyMark = 'out' | 'none' | 'trouble' | 'depends' | 'unread';
 
 const MARKS: Record<PrivacyMark, { glyph: ReactNode; words: string }> = {
   out: { glyph: <ArrowUpRightGlyph />, words: 'Something is sent' },
   none: { glyph: '–', words: 'Nothing is sent' },
   depends: { glyph: <MessageGlyph />, words: 'Depends on what you use' },
+  unread: { glyph: null, words: 'Not read yet' },
   trouble: { glyph: <WarningGlyph />, words: 'It doesn’t arrive' },
 };
 

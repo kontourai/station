@@ -38,6 +38,7 @@ export function useDeliveryStatus() {
  */
 export function PrivacySection({
   status,
+  statusFailed,
   config,
   savedConfig,
   authority,
@@ -46,6 +47,7 @@ export function PrivacySection({
   onChange,
 }: {
   status: TelemetryStatus | undefined;
+  statusFailed: boolean;
   config: AppConfig;
   savedConfig: AppConfig;
   authority: TelemetryChoiceAuthority;
@@ -57,12 +59,13 @@ export function PrivacySection({
   const delivery = useDeliveryStatus();
   const shares = useAnswerSharesQuery();
   const now = Date.now();
-  const kontour = kontourLine(status?.publishers.kontour);
-  const links = linksLine(shares.data);
+  const kontour = kontourLine(status?.publishers.kontour, statusFailed);
+  const links = linksLine(shares.data, shares.isError);
   const monitoring = monitoringLine(
     delivery.data,
     savedConfig.otelTelemetryEndpoint ?? undefined,
     now,
+    delivery.isError,
   );
   const ownReceiver =
     status?.publishers.operator?.endpointConfigured === true ||

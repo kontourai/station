@@ -1531,6 +1531,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           {sectionVisible('telemetry') && (
             <PrivacySection
               status={telemetryStatus.data}
+              statusFailed={telemetryStatus.isError}
               config={config}
               savedConfig={savedConfig}
               authority={usageSharingChoiceAuthority(telemetryDisclosure)}

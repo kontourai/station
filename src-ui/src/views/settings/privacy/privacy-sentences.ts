@@ -29,10 +29,17 @@ export function sharingAnswer(
   return draft ?? status?.userChoice ?? status?.confirmationTier;
 }
 
+/** Nothing is claimed before it was read. */
+const unread = (failed: boolean): PrivacyLine => ({
+  mark: 'unread',
+  ...(failed && { description: 'Station couldn’t read this' }),
+});
+
 export function kontourLine(
   status: TelemetryPublisherStatus | undefined,
+  failed = false,
 ): PrivacyLine {
-  if (!status) return { mark: 'none' };
+  if (!status) return unread(failed);
   const nothing = (description?: string, value = 'Off'): PrivacyLine => ({
     mark: 'none',
     description,
@@ -70,8 +77,9 @@ export function kontourLine(
 
 export function linksLine(
   shares: readonly { state: string }[] | undefined,
+  failed = false,
 ): PrivacyLine {
-  if (!shares) return { mark: 'none' };
+  if (!shares) return unread(failed);
   const live = shares.filter((share) => share.state === 'active');
   if (live.length === 0) return { mark: 'none', value: 'None' };
   return {
@@ -106,18 +114,20 @@ export function monitoringLine(
   delivery: TelemetryDeliveryStatus | undefined,
   address: string | undefined,
   now: number,
+  failed = false,
 ): PrivacyLine {
+  if (!delivery) return unread(failed);
   const name = host(address) ?? 'your collector';
-  const otel = delivery?.otel;
-  if (otel?.managedDenial)
+  const { otel } = delivery;
+  if (otel.managedDenial)
     return { mark: 'none', description: otel.managedDenial, value: 'Off' };
-  if (otel?.phase === 'restart-required')
+  if (otel.phase === 'restart-required')
     return {
       mark: 'trouble',
       description: address ? 'Sends after Station restarts' : 'Nothing is sent',
       value: address ? 'On' : 'Off',
     };
-  if (!otel?.endpointConfigured)
+  if (!otel.endpointConfigured)
     return {
       mark: 'none',
       value: 'Off',

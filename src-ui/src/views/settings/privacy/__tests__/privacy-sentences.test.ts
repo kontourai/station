@@ -139,6 +139,24 @@ test.each([
   },
 );
 
+test('a row claims nothing before it was read, and says so when it could not be', () => {
+  for (const line of [
+    kontourLine(undefined),
+    linksLine(undefined),
+    monitoringLine(undefined, 'https://otel.example.com', NOW),
+  ])
+    expect(line).toEqual({ mark: 'unread' });
+  for (const line of [
+    kontourLine(undefined, true),
+    linksLine(undefined, true),
+    monitoringLine(undefined, 'https://otel.example.com', NOW, true),
+  ])
+    expect(line).toEqual({
+      mark: 'unread',
+      description: 'Station couldn’t read this',
+    });
+});
+
 test('links count only while they work', () => {
   expect(linksLine([{ state: 'expired' }])).toEqual({
     mark: 'none',

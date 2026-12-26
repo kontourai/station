@@ -33,6 +33,7 @@ export function OwnMonitoringSection({
     delivery.data,
     savedConfig.otelTelemetryEndpoint ?? undefined,
     now,
+    delivery.isError,
   );
   const otel = delivery.data?.otel;
   const product = delivery.data?.product;
