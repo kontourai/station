@@ -169,7 +169,10 @@ describe.each(Object.entries(drivers))(
     it('fails closed naming why each own-pid probe returned nothing', async () => {
       harness.respond = (file) =>
         file === 'pwsh.exe' ? missing(file) : coldStartTimeout();
-      await expect(async () => acquire(temporaryLockPath())).rejects.toThrow(
+      await expect(async () =>
+        acquire(temporaryLockPath()),
+      ).rejects.toHaveProperty(
+        'cause.message',
         `process birth fingerprint is required for lock ownership: Windows PowerShell probe (${POWERSHELL}) returned no start time for pid ${process.pid} (powershell.exe timed out after 10000ms; stderr: still loading; pwsh.exe spawn failed (ENOENT))`,
       );
     });

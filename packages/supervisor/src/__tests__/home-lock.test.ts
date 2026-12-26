@@ -165,6 +165,36 @@ describe('the supervisor', () => {
     expect(readFileSync(old, 'utf8')).toContain('"nonce":"x"');
   }, 60_000);
 
+  // Linux and Windows don't ask `ps`.
+  it.skipIf(process.platform !== 'darwin')(
+    'leaves an earlier version’s lock file to its owner while `ps` can’t say who that is',
+    async () => {
+      const home = makeShortHome();
+      const first = await startSupervisor({ home });
+      await kill(first.child);
+      await first.exited;
+      const old = join(supervisorRunDir(home), 'instance-test.lock.7');
+      writeFileSync(
+        old,
+        JSON.stringify({ pid: process.pid, startFingerprint: 'ps:its start' }),
+      );
+      const bin = makeTempDir('no-ps-');
+      writeFileSync(join(bin, 'ps'), '#!/bin/sh\nexit 2\n', { mode: 0o755 });
+      const refused = await startSupervisor({
+        home,
+        waitForServing: false,
+        env: { PATH: `${bin}:${process.env.PATH}` },
+      });
+      expect(await refused.exited).toMatchObject({ code: 1 });
+      expect(refused.output()).toContain('Station is already running');
+      expect(readFileSync(old, 'utf8')).toContain('its start');
+      // The next start gets an answer: that number is somebody else's now.
+      const second = await startSupervisor({ home });
+      expect((await second.status()).state).toBe('serving');
+    },
+    60_000,
+  );
+
   it('starts at once after a hard stop, over whatever lock files lie there', async () => {
     const home = makeShortHome();
     const first = await startSupervisor({ home });
