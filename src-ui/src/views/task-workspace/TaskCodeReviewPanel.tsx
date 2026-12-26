@@ -11,7 +11,7 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Input } from '@kontourai/ui/react';
+import { Field, Textarea } from '@kontourai/ui/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -326,11 +326,15 @@ export function TaskCodeReviewPanel({
             </div>
           </dl>
           <Field label="Base commit" htmlFor={`${id}-base`}>
-            <Input
+            <Textarea
+              rows={2}
+              autoCapitalize="none"
               className="task-code-review__base"
               id={`${id}-base`}
               value={selectedBase}
-              onChange={(event) => setBase(event.target.value)}
+              onChange={(event) =>
+                setBase(event.target.value.replace(/[\r\n]/g, ''))
+              }
               placeholder="Full commit SHA"
               spellCheck={false}
               disabled={uncertain || mutation.isPending}

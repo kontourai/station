@@ -135,6 +135,14 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
         await revision.evaluate((el) => getComputedStyle(el).fontFamily),
       ).toMatch(/^"JetBrains Mono"/);
     }
+    expect(await base.inputValue()).toMatch(/^[a-f0-9]{40}$/);
+    expect(
+      await base.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth &&
+          el.scrollHeight <= el.clientHeight,
+      ),
+    ).toBe(true);
     await checkout.tap();
     await choose.tap();
     expect(
