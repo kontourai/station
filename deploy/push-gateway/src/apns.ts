@@ -18,6 +18,7 @@ import {
   livePriority,
 } from './apns-request.ts';
 import { type ApnsCredentials, providerToken } from './apns-token.ts';
+import { apnsReasonForLog, faultForLog } from './log-safe.ts';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 /** A stored activity push older than this is worthless: drop it. */
@@ -198,9 +199,9 @@ export class ApnsSender {
       {},
     );
     if (!response?.ok) {
-      const reason = response ? await reasonOf(response) : 'unreachable';
+      const reason = response ? await reasonOf(response) : undefined;
       console.error(
-        `apns channel list failed for ${environment}:${bundleId}: ${response?.status ?? ''} ${reason ?? ''}`.trim(),
+        `apns channel list failed for ${environment}:${bundleId}: ${response?.status ?? ''} ${response ? apnsReasonForLog(reason) : 'unreachable'}`,
       );
       return null;
     }
@@ -215,7 +216,7 @@ export class ApnsSender {
     const count = body.channels.length;
     if (extra.length > 0 || (count >= 1000 && count % 100 === 0))
       console.error(
-        `apns channel list for ${environment}:${bundleId} may be paged: ${count} channels, extra keys [${extra.join(',').slice(0, 128)}]`,
+        `apns channel list for ${environment}:${bundleId} may be paged: ${count} channels, ${extra.length} extra keys`,
       );
     const ids: string[] = [];
     for (const entry of body.channels) {
@@ -347,7 +348,7 @@ export class ApnsSender {
     } catch (error) {
       console.error(
         'apns provider token unavailable (configuration fault):',
-        error instanceof Error ? error.message : 'unknown error',
+        faultForLog(error),
       );
       // Classified like an APNs outage: retryable for the caller.
       return new Response(null, { status: 503 });
@@ -382,19 +383,23 @@ export class ApnsSender {
     if (target === 'device' && reason && UNREGISTERED_REASONS.has(reason))
       return { kind: 'unregistered' };
     if (reason && GATEWAY_CONFIG_REASONS.has(reason)) {
-      console.error(`apns ${status} (gateway configuration fault): ${reason}`);
+      console.error(
+        `apns ${status} (gateway configuration fault): ${apnsReasonForLog(reason)}`,
+      );
       return { kind: 'unavailable', status: 503 };
     }
     if (status === 403 || status === 429) {
       // A provider-token, key or throttling problem is the gateway's own, not
       // the Station's: retryable for the caller, the reason stays in the log.
-      console.error(`apns ${status} (gateway fault): ${reason ?? 'no reason'}`);
+      console.error(
+        `apns ${status} (gateway fault): ${apnsReasonForLog(reason)}`,
+      );
       return { kind: 'unavailable', status: 503 };
     }
     if (status >= 500) return { kind: 'unavailable', status };
     if (status === 404)
       // Not evidence the channel is gone: a wrong path or host answers 404 too.
-      console.error(`apns 404 with unrecognised reason: ${reason ?? 'none'}`);
+      console.error(`apns 404 not understood: ${apnsReasonForLog(reason)}`);
     return { kind: 'rejected', status };
   }
 }
