@@ -1578,7 +1578,7 @@ describe('HomeView', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  test('a Task that waits is listed when chats cannot be read, and opens', async () => {
+  test('a Task that waits is counted at its Project, also when chats cannot be read', async () => {
     fixtures.sessionsError = true;
     fixtures.tasks = [
       {
@@ -1593,20 +1593,13 @@ describe('HomeView', () => {
         updatedAt: '2026-07-14T00:00:00Z',
       },
     ];
-    const onNavigate = vi.fn();
-    await renderHomeView({ onNavigate });
-    expect(
-      within(screen.getByRole('region', { name: 'Needs you 1' })).getAllByText(
-        'Durable local work',
-      ),
-    ).toHaveLength(1);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Open: Durable local work' }),
-    );
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'task',
-      taskId: 'task/durable',
-    });
+    await renderHomeView({ onNavigate: vi.fn() });
+    const tasks = within(
+      screen.getByRole('region', { name: 'Your projects' }),
+    ).getByRole('link', { name: /1 waiting/ });
+    expect(tasks.getAttribute('href')).toBe('/projects/station/layouts/tasks');
+    // It asks this person nothing.
+    expect(screen.queryByRole('region', { name: 'Needs you 1' })).toBeNull();
   });
 
   test('uses only exact persisted session correlations to open durable Tasks', async () => {

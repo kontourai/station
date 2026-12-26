@@ -113,8 +113,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useUnsnoozeAttentionItemMutation: () => ({ mutate: vi.fn() }),
   useSnoozeNotificationMutation: () => ({ mutate: vi.fn() }),
 }));
+const bell = vi.hoisted(() => ({ items: [] as unknown[] }));
 vi.mock('../../../hooks/useScopedAttention', () => ({
-  useScopedAttention: () => ({ attention: { items: [] }, query: {} }),
+  useScopedAttention: () => ({ attention: bell, query: {} }),
 }));
 vi.mock('../../../contexts/NavigationContext', async (original) => ({
   ...(await original<typeof import('../../../contexts/NavigationContext')>()),
@@ -248,6 +249,7 @@ test('Home refreshes from the page top and leaves nested scrolling to the list',
 describe('HomeSurface composition', () => {
   beforeEach(() => {
     localStorage.clear();
+    bell.items = [];
     showSurface.mockClear();
     showSurfacePage.mockClear();
   });
@@ -262,6 +264,16 @@ describe('HomeSurface composition', () => {
   });
 
   test('the message box, what needs you, what runs, what finished, the Projects, then the last days', async () => {
+    bell.items = [
+      {
+        id: 'needs_input:a',
+        kind: 'needs_input',
+        title: 'Pick a region',
+        sessionId: 'a',
+        source: { threadId: 'a' },
+        updatedAt: new Date().toISOString(),
+      },
+    ];
     await renderHome({
       workItems: [
         item('a', 'Pick a region', 'Station', 3, 'Needs attention'),

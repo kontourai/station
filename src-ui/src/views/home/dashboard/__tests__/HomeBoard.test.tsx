@@ -719,6 +719,7 @@ describe('The last 14 days', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const report = vi.spyOn(console, 'error').mockImplementation(() => {});
     reads.usage.mockResolvedValue([]);
+    reads.attention = { items: [asks('Which region?')] };
     const { client } = mount({
       needsYou: [work('Which region?', { lifecycleLabel: 'Needs attention' })],
     });
@@ -750,12 +751,15 @@ describe('The last 14 days', () => {
 });
 
 describe('an answer that is not what was asked for', () => {
-  const asks = () =>
+  const waits = () =>
     work('Which region?', { lifecycleLabel: 'Needs attention' });
+  beforeEach(() => {
+    reads.attention = { items: [asks('Which region?')] };
+  });
   const runs = () => work('Trim the bundle', { lifecycleLabel: 'Running' });
   const done = () => work('Write the guide', { unread: true });
   const everything = () => {
-    mount({ needsYou: [asks()], running: [runs()], idle: [done()] });
+    mount({ needsYou: [waits()], running: [runs()], idle: [done()] });
     expect(part(/^Needs you/).getByText('Which region?')).toBeTruthy();
     expect(part(/^Working now/).getByText('Trim the bundle')).toBeTruthy();
     expect(part(/^Finished/).getByText(/Write the guide/)).toBeTruthy();
@@ -775,11 +779,12 @@ describe('an answer that is not what was asked for', () => {
     reads.jobs.mockResolvedValue({});
     everything();
     expect(
-      await part(/^Needs you/).findByText(/Couldn't check everything/),
-    ).toBeTruthy();
-    expect(
       await part('Automations').findByText(/Couldn't load automations/),
     ).toBeTruthy();
+    // The bell says which one paused itself, so its list is still whole.
+    expect(
+      part('Needs you 1').queryByText(/Couldn't check everything/),
+    ).toBeNull();
     expect(screen.queryByText('No automations yet')).toBeNull();
   });
 
@@ -875,6 +880,8 @@ describe('the page keeps its shape', () => {
   test('a failed read gives no count: no "nothing", no room lost, asked again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     writeCardSizes(scope.apiBase, kept);
+    reads.attention = undefined;
+    reads.attentionError = new Error('busy');
     for (const read of [reads.sessions, reads.inventory, reads.tasks])
       read.mockRejectedValue(new Error('busy'));
     const retryWork = vi.fn();
@@ -897,16 +904,14 @@ describe('the page keeps its shape', () => {
     expect(retryWork).toHaveBeenCalled();
   });
 
-  test('chats that fail alone are not called quiet beside Tasks that answered', async () => {
+  test("chats that fail alone cast no doubt on the bell's answer", async () => {
     reads.sessions.mockRejectedValue(new Error('busy'));
     mount({}, { sessionsPending: true, unreadPending: true });
     expect(
       await part('Working now').findByText('Chats not loaded'),
     ).toBeTruthy();
-    expect(part('Needs you').queryByText('Nothing needs you')).toBeNull();
-    expect(
-      part('Needs you').getByText(/Couldn't check everything/),
-    ).toBeTruthy();
+    expect(part('Needs you').getByText('Nothing needs you')).toBeTruthy();
+    expect(screen.queryByText('Nothing is running')).toBeNull();
   });
 
   test('what this person may not read holds nothing up', async () => {
