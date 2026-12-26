@@ -229,7 +229,7 @@ const GITHUB_PULL_REQUEST_DETAIL_FIELDS =
  * comments, which are the expensive parts of a full read.
  */
 const GITHUB_PULL_REQUEST_STATUS_FIELDS =
-  'number,url,title,state,headRefName,baseRefName,headRefOid,mergeable,mergeStateStatus,isDraft,reviewDecision,autoMergeRequest,statusCheckRollup,updatedAt,mergedAt,closedAt,additions,deletions,changedFiles';
+  'number,url,title,state,headRefName,baseRefName,headRefOid,mergeable,mergeStateStatus,isDraft,reviewDecision,autoMergeRequest,statusCheckRollup,createdAt,updatedAt,mergedAt,closedAt,additions,deletions,changedFiles';
 
 /**
  * Whether an open pull request sits in its repository's merge queue (#5064).
@@ -337,7 +337,7 @@ export function normalizeGitHubPullRequest(
   const snapshot = {
     ...(checks ? { checks } : {}),
     ...Object.fromEntries(
-      ['updatedAt', 'mergedAt', 'closedAt'].flatMap((key) =>
+      ['createdAt', 'updatedAt', 'mergedAt', 'closedAt'].flatMap((key) =>
         typeof value[key] === 'string' ? [[key, value[key]]] : [],
       ),
     ),

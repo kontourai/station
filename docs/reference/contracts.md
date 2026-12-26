@@ -2495,7 +2495,7 @@ it does not discover every provider's quota policy.
 native-ref identities for Conversation links. Explicit links, branch-derived
 associations, and Task-kept declarations retain distinct `source` values.
 A current observation can include a timed `LinkedPullRequestSnapshot` with
-draft, checks, review decision, mergeability, updated, closed and merged
+draft, checks, review decision, mergeability, created, updated, closed and merged
 times, diff counts and landing state. Checks can be passing, failing,
 pending or awaiting approval. Queue entries can include a position and
 removals have a forge event ID, a timestamp and an optional reason. A
@@ -2503,7 +2503,9 @@ removal matches the failing filter for up to 15 minutes unless checks pass.
 A forge can explicitly report that review requirements are satisfied even
 when it omits a review decision. GitLab has no merge queue status here.
 A missing fact is unknown. Unsupported and unavailable observations carry a
-reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
+reason. The optional `createdAt` on a snapshot or `PullRequest` records
+the forge opening time independently of when Station linked it.
+`PullRequest.headSha` and `baseSha` carry exact revisions when the
 provider supplies them. `pullRequestWording` names a link's number by
 provider: a GitLab merge request reads `!42`, any other pull request `#42`.
 

@@ -509,6 +509,7 @@ import type { Agent } from '@voltagent/core';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
+import { landingOverhead } from '../../analytics/landing-tax.js';
 import {
   servesCliSessionGroups,
   servesCoordinatorSession,
@@ -3553,7 +3554,11 @@ export function configureRuntimeRoutes(
   );
   context.app.on(
     'GET',
-    ['/api/analytics/usage-rollup', '/api/analytics/usage-export'],
+    [
+      '/api/analytics/usage-rollup',
+      '/api/analytics/usage-export',
+      '/api/analytics/landing-tax',
+    ],
     bindConversationReadAuthority,
   );
   context.app.on(
@@ -5010,6 +5015,29 @@ export function configureRuntimeRoutes(
             'Group recorded usage on this Station by the Agent that ran each turn.',
         }),
         listAgents: () => context.agentService.listAgents(),
+      },
+      {
+        enabled: () => pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
+        read(request, receipts) {
+          const ids = [
+            ...new Set(receipts.flatMap((r) => (r.taskId ? [r.taskId] : []))),
+          ].filter((id) => canonicalTaskSourceMayRead(request, id));
+          const keeps = context.taskGraphService
+            .listKeptDeclaredPullRequestsForTasks(ids)
+            .filter((keep) =>
+              canReadConversation(
+                request,
+                context.orchestrationEventStore?.conversationForSession(
+                  keep.provenance.sessionId,
+                )?.conversationId ?? keep.provenance.sessionId,
+              ),
+            );
+          return landingOverhead(
+            receipts,
+            keeps,
+            pullRequestFeedback?.workSnapshots(keeps) ?? new Map(),
+          );
+        },
       },
     ),
   );
