@@ -131,7 +131,10 @@ import { PairingSection } from './settings/PairingSection';
 import { PermissionsSettings } from './settings/PermissionsSettings';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
 import { OwnMonitoringSection } from './settings/privacy/OwnMonitoringSection';
-import { PrivacySection } from './settings/privacy/PrivacySection';
+import {
+  KeptOnDeviceSection,
+  PrivacySection,
+} from './settings/privacy/PrivacySection';
 import {
   type UsageChoiceProps,
   UsageNumbersSection,
@@ -1525,6 +1528,24 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         /api/feature-previews/:id), so the section lives in this scope. */}
           {sectionVisible('feature-previews') && <FeaturePreviewsSection />}
 
+          {sectionVisible('telemetry') && (
+            <PrivacySection
+              status={telemetryStatus.data}
+              config={config}
+              savedConfig={savedConfig}
+              authority={usageSharingChoiceAuthority(telemetryDisclosure)}
+              readOnly={stationReadOnly}
+              hrefForSection={hrefForSection}
+              onChange={setConfig}
+            />
+          )}
+          {sectionVisible('usage-numbers') && (
+            <UsageNumbersSection {...usageChoice} />
+          )}
+          {sectionVisible('own-monitoring') && (
+            <OwnMonitoringSection {...usageChoice} provenance={provenance} />
+          )}
+
           {/* archive#1423: answer permalinks the operator has minted. Station
         scope because the shares live on this Station and every client
         of it sees the same list. */}
@@ -1599,24 +1620,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         and a section arriving with its own pictogram would grow it for
         decoration. ⚙ is the dissolved card's own glyph, kept for
         Sources; ◉ and ◆ were already carried. */}
-          {sectionVisible('telemetry') && (
-            <PrivacySection
-              status={telemetryStatus.data}
-              config={config}
-              savedConfig={savedConfig}
-              authority={usageSharingChoiceAuthority(telemetryDisclosure)}
-              readOnly={stationReadOnly}
-              hrefForSection={hrefForSection}
-              onChange={setConfig}
-            />
-          )}
-          {sectionVisible('usage-numbers') && (
-            <UsageNumbersSection {...usageChoice} />
-          )}
-          {sectionVisible('own-monitoring') && (
-            <OwnMonitoringSection {...usageChoice} provenance={provenance} />
-          )}
-
           {sectionVisible('diagnostics') && (
             <Section icon="◫" title="Diagnostics" id="section-diagnostics">
               {isOperator && <StorageReportPanel apiBase={currentApiBase} />}
@@ -1686,6 +1689,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
         </StationFields>
       )}
+
+      {/* This device's own, so it stays usable for a member and offline. */}
+      {sectionVisible('telemetry') && <KeptOnDeviceSection />}
 
       {/* ── Defaults scope ── */}
       {stationGroupVisible('control') && (

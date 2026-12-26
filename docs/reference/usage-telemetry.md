@@ -54,7 +54,7 @@ Each receiver has its own choice. A choice is a draft until **Save**. Picking
 **Detailed** shows what it adds; Save then confirms exactly what was shown. If
 that changed in the meantime, nothing is confirmed and Settings asks you to read
 it again. Importing `full` does not confirm anything: the page then says that
-only the daily report is sent, with **Confirm Detailed**. While what is in force
+only the daily report is sent, with **Confirm this choice**. While what is in force
 cannot be read, only **Send nothing** is offered.
 
 A confirmation for Kontour is bound to its build-provided address as well as to
@@ -743,7 +743,7 @@ real HTTP receivers and writer-shaped files, including restart and eviction.
 [Service tests](../../src-server/services/__tests__/usage-telemetry-service.test.ts)
 and the [disclosure route test](../../src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts)
 cover activation, inventory rejection, buffering and disclosure.
-The [UI route-seam tests](../../src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx)
+The [UI route-seam tests](../../src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx)
 mount the real components against config and telemetry routes with real local
 persistence, and observe feedback transport before Off is persisted. They also
 exercise hidden notices, stale revisions, and dropped-payload presentation.

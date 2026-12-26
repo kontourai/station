@@ -96,7 +96,7 @@ export function TelemetryChoiceLimit({
   if (authority === 'error')
     return (
       <p data-testid="usage-sharing-limit">
-        Couldn’t load the choices. You can still choose to send nothing.{' '}
+        Couldn't load the choices. You can still choose to send nothing.{' '}
         {onRetry && (
           <Button variant="secondary" onClick={onRetry}>
             Try again
@@ -167,10 +167,10 @@ export const DAILY_REPORT_WORDS: Record<
   keyof typeof STATION_DAILY_FIELDS,
   string
 > = {
-  event: 'That this is a daily report',
+  event: 'The kind of report: a daily one',
   event_id: 'A random number, new in every report, so that doubles are dropped',
   version: 'Station’s version',
-  channel: 'Its release channel, such as Stable or Nightly',
+  channel: 'Its release channel, for example the nightly one',
   platform: 'The operating system',
   arch: 'The kind of processor',
   surfaces_today:
@@ -187,7 +187,7 @@ export const DAILY_REPORT_WORDS: Record<
   private_plugins_bucket: 'How many apps are installed, as a range',
   branding_overridden:
     'Whether the name, logo, colors or welcome text were changed',
-  home_replaced: 'Whether Home was replaced',
+  home_replaced: 'Whether the start page was replaced',
   layouts_customized: 'Whether layouts were changed',
   setup_abandoned_step: 'The step at which setup was left, if it was',
   engine_tokens_today:
@@ -296,7 +296,7 @@ export function KontourAddressNote() {
 const CHOICE_WORDS: Record<TelemetryTier, string> = {
   off: 'No usage numbers are sent there.',
   lite: 'Station’s version, the kind of computer, which engines you used and roughly how much. No code links one day to the next.',
-  full: 'Also single events with their time, for example that a turn ended. One code links them for a month. You confirm it first.',
+  full: 'Also single events with their time, for example that a turn ended; you confirm it first. One code links them for a month.',
 };
 
 /** What is sent to one receiver. Nothing is marked while nobody has chosen. */

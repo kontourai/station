@@ -1,9 +1,16 @@
+/* What a row says stands under its title, not under the mark. */
+.privacy-row {
+  --privacy-mark: 1.75rem;
+}
+.privacy-row .page-row__description {
+  padding-inline-start: calc(var(--privacy-mark) + var(--k-space-2));
+}
 /* The mark says at a glance whether something leaves this computer. */
 .privacy-mark {
   display: grid;
   place-items: center;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: var(--privacy-mark, 1.75rem);
+  block-size: var(--privacy-mark, 1.75rem);
   border-radius: 50%;
   color: var(--k-text-muted);
 }
@@ -38,12 +45,12 @@
 .privacy-counts dt {
   color: var(--k-text-muted);
 }
-.privacy-counts dd {
+.privacy-counts dd,
+.privacy-counts ul {
   margin: 0;
 }
-.privacy-group {
-  margin: var(--k-space-4) 0 0;
-  font-size: var(--k-text-md);
+.privacy-counts ul {
+  padding-inline-start: var(--k-space-4);
 }
 .sent-reports {
   margin: 0;

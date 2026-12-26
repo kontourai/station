@@ -63,12 +63,9 @@ export function OwnMonitoringSection({
       <PageRow
         {...settingsRow('otel-delivery')}
         description={
-          <>
-            {line.description} No messages, and no text of errors.
-            {otel?.endpointConfigured
-              ? ' Clear the address to stop.'
-              : ' Restart Station after a change.'}
-          </>
+          otel?.managedDenial
+            ? line.description
+            : `${line.description} A new address or key counts after Station restarts.`
         }
         status={line.value}
       >
@@ -77,9 +74,15 @@ export function OwnMonitoringSection({
           <dl className="privacy-counts">
             <dt>What is sent</dt>
             <dd>
-              How long requests took and how they ended, token counts, and names
-              of agents, tools, tool servers, skills, apps, models and the
-              servers Station asked.
+              <ul>
+                <li>How long requests took, and how they ended</li>
+                <li>Token counts</li>
+                <li>
+                  Names of agents, tools, tool servers, skills, apps, models and
+                  the servers Station asked
+                </li>
+                <li>No messages, and no text of errors</li>
+              </ul>
             </dd>
             {otel?.endpointConfigured && (
               <>

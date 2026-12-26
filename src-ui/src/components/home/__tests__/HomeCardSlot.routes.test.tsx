@@ -393,9 +393,8 @@ test('the question marks nothing, leaves the focus where it is, and says who get
     for (const run of [...startup.ended]) run();
     expect(document.activeElement).toBe(box);
     expect(card.textContent).toContain(
-      'If you say yes, Kontour, who makes Station, and receiver.test each get one small report for each day you use Station.',
+      'Nothing is sent until you choose. If you say yes, Kontour, who makes Station, and receiver.test each get one small report for each day you use Station.',
     );
-    expect(card.textContent).toContain('Nothing is sent until you choose.');
     expect(card.textContent?.toLowerCase()).not.toContain('anonymous');
     expect(within(card).queryAllByRole('radio')).toEqual([]);
     // Two answers of the same weight; Start keeps the one filled primary.
@@ -717,7 +716,7 @@ test('an answer that cannot be saved changes nothing, says so, and can be given 
       screen.getByRole('button', { name: 'Send the daily report' }),
     );
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your choice wasn’t saved, and nothing is sent. Try again.',
+      'Your choice wasn’t saved, and nothing is sent',
     );
     expect((await host.loader.loadAppConfig()).telemetryTier).toBeUndefined();
     bridge.request.mockImplementation(real);

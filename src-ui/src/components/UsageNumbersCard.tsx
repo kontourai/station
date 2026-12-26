@@ -9,7 +9,7 @@ import { useDecisionSurface } from '../lib/custom-appearance/decision-surfaces';
 import { Button } from './Button';
 import { HomeCard } from './home/HomeCard';
 import { ShieldGlyph } from './icons/Glyph';
-import { PageCallout } from './PageCallout';
+import { ErrorState } from './state';
 import { DailyReportContents, KontourAddressNote } from './UsageSharingChoices';
 
 /** Who gets the report, in the words of the question. */
@@ -109,14 +109,11 @@ export function UsageNumbersCard({
             </div>
           )}
           {choose.isError && (
-            <PageCallout
-              calloutId="usage-numbers-error"
-              tone="error"
-              role="alert"
-              ariaLabel="Choice not saved"
-            >
-              Your choice wasn’t saved, and nothing is sent. Try again.
-            </PageCallout>
+            <ErrorState
+              variant="compact"
+              title="Your choice wasn’t saved, and nothing is sent"
+              description="Try again."
+            />
           )}
           <div className="home-card__footer">
             {counts ? (
@@ -149,10 +146,11 @@ export function UsageNumbersCard({
       }
     >
       <p>
-        If you say yes, {receivers(question, host)} one small report for each
-        day you use Station. It doesn’t say who you are and holds no messages or
-        files. Nothing is sent until you choose.
+        Nothing is sent until you choose. If you say yes,{' '}
+        {receivers(question, host)} one small report for each day you use
+        Station.
       </p>
+      <p>It doesn’t say who you are and holds no messages or files.</p>
       {askedAgain && (
         <p>
           You said yes before, when this was called “anonymous”. That word

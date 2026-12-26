@@ -28,6 +28,7 @@ export function PrivacyRow({
   return (
     <PageRow
       {...row}
+      className="privacy-row"
       icon={
         <span
           className={`privacy-mark privacy-mark--${mark}`}

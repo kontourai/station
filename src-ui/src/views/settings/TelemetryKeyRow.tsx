@@ -1,5 +1,5 @@
 import { useTelemetrySecretBindingsQuery } from '@kontourai/station-sdk/secret-bindings-query';
-import { Select } from '@kontourai/ui/react';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { InlineLink } from '../../components/InlineLink';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { RegistryRowComponentProps } from './registry-row-types';
@@ -48,20 +48,17 @@ export function TelemetryKeyRow({
         )
       }
       control={
-        <Select
-          aria-label={definition.label}
+        <ChoiceMenu
+          label={definition.label}
           value={chosen}
           disabled={readOnly || !keys.data}
-          onChange={(event) => onChange(event.target.value || null)}
-        >
-          <option value="">No key</option>
-          {chosen && !key && <option value={chosen}>{chosen}</option>}
-          {usable.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name}
-            </option>
-          ))}
-        </Select>
+          options={[
+            { id: '', label: 'No key' },
+            ...(chosen && !key ? [{ id: chosen, label: chosen }] : []),
+            ...usable.map(({ id, name }) => ({ id, label: name })),
+          ]}
+          onChange={(id) => onChange(id || null)}
+        />
       }
     />
   );

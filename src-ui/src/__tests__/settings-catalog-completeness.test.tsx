@@ -3909,7 +3909,7 @@ describe('settings catalog completeness', () => {
     expect(receiverChoice('kontour', 'Send nothing').disabled).toBe(false);
     expect(receiverChoice('kontour', 'Daily report').disabled).toBe(true);
     expect(screen.getByTestId('usage-sharing-limit').textContent).toBe(
-      'Couldn’t load the choices. You can still choose to send nothing. Try again',
+      "Couldn't load the choices. You can still choose to send nothing. Try again",
     );
   });
 
@@ -3991,7 +3991,7 @@ describe('settings catalog completeness', () => {
       await renderSettings();
       fireEvent.click(
         saved === 'full'
-          ? screen.getByRole('button', { name: 'Confirm Detailed' })
+          ? screen.getByRole('button', { name: 'Confirm this choice' })
           : receiverChoice('operator', 'Detailed'),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));

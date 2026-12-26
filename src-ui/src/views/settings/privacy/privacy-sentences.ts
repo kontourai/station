@@ -66,7 +66,7 @@ export function kontourLine(
     ? {
         mark: 'out',
         description:
-          'Kontour, who makes Station, gets the daily report and single events with their time. They don’t say who you are and hold no messages or files.',
+          'Kontour, who makes Station, gets the daily report and single events with their time. No messages or files.',
         value: SHARING_LABELS.full,
       }
     : {

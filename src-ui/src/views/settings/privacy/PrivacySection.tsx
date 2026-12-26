@@ -7,8 +7,9 @@ import {
   useAnswerSharesQuery,
   useTelemetryDeliveryStatusQuery,
 } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
+import { ChoiceMenu } from '../../../components/ChoiceMenu';
 import { InlineLink } from '../../../components/InlineLink';
+import { PageSection } from '../../../components/PageSection';
 import {
   canChooseTelemetryTier,
   SHARING_LABELS,
@@ -19,7 +20,6 @@ import { useDeviceSettings } from '../../../contexts/DeviceSettingsContext';
 import type { TelemetryStatus } from '../../../hooks/useTelemetryStatus';
 import type { AppConfig } from '../../../types';
 import { OfflineReadingRow } from '../OfflineReadingSection';
-import { SettingsSection } from '../SettingsSection';
 import { PrivacyRow } from './PrivacyRow';
 import { kontourLine, linksLine, monitoringLine } from './privacy-sentences';
 
@@ -79,10 +79,11 @@ export function PrivacySection({
       entry[1]?.endpointConfigured === true,
   );
   return (
-    <SettingsSection
-      icon="◉"
-      title="Sent from this computer"
+    <PageSection
       id="section-telemetry"
+      className="settings__section"
+      title="Sent from this computer"
+      bodyClassName="settings__section-body"
     >
       <PrivacyRow
         {...kontour}
@@ -125,14 +126,25 @@ export function PrivacySection({
           }
         />
       ))}
-      <h3 className="privacy-group">Kept on this device</h3>
-      <OfflineReadingRow />
       <p className="privacy-note">
         Your messages go to the engine you pick for each chat, and elsewhere
         only if you set that up.{' '}
         <InlineLink to="/customize/engines">Your engines</InlineLink>
       </p>
-    </SettingsSection>
+    </PageSection>
+  );
+}
+
+/** What stays on the device this page is open on, whoever reads there. */
+export function KeptOnDeviceSection() {
+  return (
+    <PageSection
+      className="settings__section"
+      title="Kept on this device"
+      bodyClassName="settings__section-body"
+    >
+      <OfflineReadingRow />
+    </PageSection>
   );
 }
 
@@ -164,22 +176,19 @@ function AppReportsRow({
           : 'They go to the app’s maker and can contain codes. Detailed adds a code that stays the same for a month.'
       }
       control={
-        <Select
-          aria-label={`Reports of the app ${name}`}
+        <ChoiceMenu
+          label={`Reports of the app ${name}`}
           value={value}
           disabled={disabled}
-          onChange={(event) => onChange(event.target.value as TelemetryTier)}
-        >
-          {(['off', 'lite', 'full'] as const).map((tier) => (
-            <option
-              key={tier}
-              value={tier}
-              disabled={!may(tier) || (tier === 'full' && !app.fullAvailable)}
-            >
-              {SHARING_LABELS[tier]}
-            </option>
-          ))}
-        </Select>
+          options={(['off', 'lite', 'full'] as const)
+            .filter(
+              (tier) =>
+                tier === value ||
+                (may(tier) && (tier !== 'full' || app.fullAvailable)),
+            )
+            .map((tier) => ({ id: tier, label: SHARING_LABELS[tier] }))}
+          onChange={onChange}
+        />
       }
     />
   );

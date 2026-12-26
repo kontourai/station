@@ -114,7 +114,7 @@ export function ReceiverChoice({
                 disabled={readOnly}
                 onClick={() => onDetailedIntent(receiver)}
               >
-                Confirm Detailed
+                Confirm this choice
               </Button>
             )
           }
