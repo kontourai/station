@@ -26,6 +26,10 @@ import {
   THREAD_ID,
 } from './helpers/stored-conversation-fixture';
 
+// The pages say times in the reader's zone; the fixtures' zone is UTC. Without
+// this the test reads 9:00 AM only on a computer that is set to UTC itself.
+test.use({ timezoneId: 'UTC' });
+
 type ScheduleJobRecord = {
   unattendedPrincipal: { kind: 'scheduled-job'; jobId: string };
   name: string;
