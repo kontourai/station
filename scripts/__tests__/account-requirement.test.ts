@@ -415,6 +415,19 @@ describe('usability feedback', () => {
       join(input, 'core-loop-journeys', 'summary.json'),
       JSON.stringify(journeys),
     );
+    writeFileSync(
+      join(input, 'main-full-runs.json'),
+      JSON.stringify({
+        workflow_runs: [
+          {
+            conclusion: 'success',
+            updated_at: new Date().toISOString(),
+            head_sha: 'c'.repeat(40),
+            html_url: 'https://example.test/run',
+          },
+        ],
+      }),
+    );
     const run = spawnSync(
       process.execPath,
       ['scripts/usability-feedback.mjs', input, output],
@@ -423,7 +436,6 @@ describe('usability feedback', () => {
         encoding: 'utf8',
         env: childEnv({
           UI_AUDIT_REVISION: 'b'.repeat(40),
-          UI_SWEEP_RESULT: 'success',
           // A key that would be sent if the review were attempted: the
           // DISABLED decision must win before any request.
           OPENAI_API_KEY: 'sk-must-not-be-used',

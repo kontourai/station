@@ -230,8 +230,14 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   // Session control and Project activity.
   send_to_session: asks(SESSION_CONTROL),
   cancel_coordination_subscription: exempt(OWN_ONLY),
+  watch_pull_request: exempt(
+    "reactive pull request event watch delivered only to the caller's own chat",
+  ),
   watch_pull_request_status: exempt(
     "pull request status delivered to the caller's own chat",
+  ),
+  watch_workflow_run: exempt(
+    "reactive workflow run event watch delivered only to the caller's own chat",
   ),
   interrupt_session: asks(SESSION_CONTROL),
   wait_session: asks(SESSION_CONTROL),

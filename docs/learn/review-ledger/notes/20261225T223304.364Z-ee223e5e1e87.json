@@ -1,0 +1,7 @@
+{
+  "revision": "e67fbb4991724dcec05d787afd58eefd9b15861e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Replaced inline single-quoted node -e with single-quoted heredoc to satisfy actionlint shellcheck SC2016 and bumped @kontourai/plumb to 0.3.1; no behavior or doc claims changed.","inputs":[".github/workflows/main-guardian.yml"]}
+  ]
+}

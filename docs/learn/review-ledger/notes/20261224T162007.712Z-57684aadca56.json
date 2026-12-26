@@ -1,0 +1,65 @@
+{
+  "revision": "e152c463a1ca414c204f18b28a20d70492f7b68c",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Shortened the help table to messages whose next step is not on the screen; found each kept message in the app source. Removed a start choice that no longer exists and said who runs a Station in plain words.","inputs":["docs/user/concepts.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Rewrote the Add engine paragraph from EngineAddFlow: confirm, check, then start a chat, sign in, finish setup or done. Two passages describe the step without naming buttons the app no longer has.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Corrected two action names against the Task room menu and the account list, and the word for the person who runs a Station. No access rule changed.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Named the current way to set up a task connection, checked in the Station page. The connections change does not affect this page.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/nightly.md","note":"Corrected the title of the dialog shown after an update against PostUpdateChangelog.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"docs/reference/api.md","note":"Station owner now reads Station operator, the word the glossary sets for references. Who may call what is unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/config.md","note":"Station owner now reads Station operator, the word the glossary sets for references. Who may call what is unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Station owner now reads Station operator, the word the glossary sets for references. Who may call what is unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Station owner now reads Station operator, the word the glossary sets for references. Who may call what is unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/glossary.md","note":"The row for the person who runs a Station follows the maintainer's decision of 2026-12-24: plain words where people read, operator in references and code.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Tools topic: named the Tools tab sections and Add tool server as the agent editor shows them. Regenerated the shipped content.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Only the word for the person who runs a Station changed (operator instead of owner). No contract, default or access rule cited from this page changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"One label row changed: who runs a Station. The domain, Task and tracker words the citing pages use did not change.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"One label row changed: who runs a Station. The domain, Task and tracker words the citing pages use did not change.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"One label row changed: who runs a Station. The domain, Task and tracker words the citing pages use did not change.","inputs":["docs/glossary.md"]},
+
+    {"path":"README.md","note":"Two action names and one word changed. The sign-in, invitation and limit statements the citing pages link to are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Two action names and one word changed. The sign-in, invitation and limit statements the citing pages link to are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Two action names and one word changed. The sign-in, invitation and limit statements the citing pages link to are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"README.md","note":"One dialog title changed; install, channel and signing statements are unchanged.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The Add engine paragraph and two setup sentences changed; the registry and relationship statements the citing pages use are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The Add engine paragraph and two setup sentences changed; the registry and relationship statements the citing pages use are unchanged.","inputs":["docs/guides/connections.md"]}
+  ]
+}

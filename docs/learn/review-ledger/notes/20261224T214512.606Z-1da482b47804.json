@@ -1,0 +1,11 @@
+{
+  "revision": "31b870f44f152693789c6944e64dede927ab4bf0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. scripts/vitest-resource-manifest.mjs lists one more test that starts processes, e2e-public-log.test.ts. The guide explains the groups and does not count or list their members.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. scripts/vitest-resource-manifest.mjs lists one more test that starts processes, e2e-public-log.test.ts. Its rule to classify such a test is what this follows.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. scripts/vitest-resource-manifest.mjs lists one more test that starts processes, e2e-public-log.test.ts. It names the manifest, not its members.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}
