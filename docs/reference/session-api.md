@@ -2933,6 +2933,14 @@ the two that used to be reachable only from `/review-queue`:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
 
+`kind: 'task-question'` is a question an agent left open in a Task's memory. The
+title is the Task's and `body` the whole question; `openHref` opens the Task at
+it. A caller is sent it only when it is a person who may answer: whoever may
+write the Task's records, or for a question an automation run asked, the person
+that run names. A question a person wrote is not sent. The item goes when the
+question is answered or retired, or when the Task is done or canceled, and it
+can't be acknowledged. Asking again makes a new item.
+
 `kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
 reads the runs in each Project's folder and projects one item for every gate
 that is out of attempts and has no accepted exception. Such an item has no

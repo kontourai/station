@@ -7,6 +7,7 @@ import {
   type TaskRecordKind,
   type TaskSummaryRevision,
   taskMemoryRefusalMessage,
+  taskQuestionTarget,
   taskSummaryRefusal,
 } from '@kontourai/station-contracts/task-memory';
 import {
@@ -33,7 +34,6 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
-import { taskQuestionTarget } from '../home/work-facts';
 import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{

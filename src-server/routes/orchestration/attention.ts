@@ -4,6 +4,7 @@ import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type {
   AttentionProjectionService,
+  OpenTaskQuestion,
   StoppedAutomation,
 } from '../../services/projects/attention-projection.js';
 import { param } from '../schemas/schemas.js';
@@ -95,6 +96,8 @@ export function createAttentionRoutes(
     viewerStoppedAutomations?: (
       c: Context,
     ) => Promise<readonly StoppedAutomation[]>;
+    /** The open Task questions THIS request's person may answer. */
+    viewerTaskQuestions?: (c: Context) => Promise<readonly OpenTaskQuestion[]>;
   } = {},
 ) {
   const app = new Hono();
@@ -145,6 +148,9 @@ export function createAttentionRoutes(
       ? {
           stoppedAutomations: () => options.viewerStoppedAutomations!(c),
         }
+      : {}),
+    ...(options.viewerTaskQuestions
+      ? { taskQuestions: () => options.viewerTaskQuestions!(c) }
       : {}),
   });
   app.get('/', async (c) =>

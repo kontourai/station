@@ -278,6 +278,38 @@ test('a bound operator station-control caller may respond (control)', async () =
  * Accepting an exception lets work past a failed check, so the Inbox offers it
  * to a person who may post it and to nobody else.
  */
+test('a Task question reaches a person and never an agent', async () => {
+  const options = runtimeAttentionRouteOptions({
+    readAuthorityForRequest: sessionReadAuthorityFromRequest,
+    readableProjectSlugs: async () => new Set(),
+    isProjectMemberCaller: async () => false,
+    resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }) as never,
+    security,
+    stationControlDispatchScope: undefined,
+    taskQuestions: async () => [
+      {
+        task: { id: 'task-1', title: 'Ferry times', createdAt: 'created' },
+        record: { key: 'pier', version: 1, text: 'Which?', createdAt: 'asked' },
+      },
+    ],
+  });
+  const asked = (principal: RuntimeAuthenticatedRequestPrincipal) => {
+    const request = new Request('http://station.test/api/attention');
+    setRuntimeAuthenticatedRequestPrincipal(request, principal);
+    return options.viewerTaskQuestions!(new Context(request));
+  };
+
+  expect(await asked(principalFor(OPERATOR))).toHaveLength(1);
+  expect(
+    await asked({
+      kind: 'internal',
+      credential: 'internal',
+      authority: undefined,
+      source: 'bearer',
+    }),
+  ).toEqual([]);
+});
+
 test('only a person who may post a Flow exception is offered it', async () => {
   const mayAccept = async (
     principal: RuntimeAuthenticatedRequestPrincipal,

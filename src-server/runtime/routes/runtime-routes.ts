@@ -489,6 +489,7 @@ import {
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import { parseStationTaskBasisCollection } from '@kontourai/station-contracts/task-basis';
+import type { TaskRecordAutomationMark } from '@kontourai/station-contracts/task-memory';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   type SessionReadAuthority,
@@ -7332,6 +7333,26 @@ export function configureRuntimeRoutes(
         events: context.orchestrationEventStore,
       })
     : undefined;
+  /** Which runs' own questions this request's person may answer. */
+  const runQuestionsFor = async (
+    request: Request,
+  ): Promise<(task: TaskRecord, mark: TaskRecordAutomationMark) => boolean> => {
+    if (!automationActions || !mayReviewAutomation(request)) return () => false;
+    const reviewer = await automationReviewer(request);
+    const operator = await automationOperator(request).catch(() => undefined);
+    const mayAnswer = automationActions.inboxQuestions({
+      operator: Boolean(operator),
+      ...(reviewer ? { reviewerId: reviewer.principalId } : {}),
+    });
+    return (task, mark) =>
+      (!reviewer || reviewer.current()) &&
+      mayAnswer(task, mark) &&
+      runtimeRequestPrincipalMayAccessHttpRoute(
+        request,
+        context.environmentSecurityService,
+        { method: 'POST', path: `/automations/runs/${mark.runId}/answer` },
+      );
+  };
   // #4511: bound below, once the Automation ledger is composed.
   let readAutomationTask:
     | ((task: TaskRecord) => TaskRecord['automation'])
@@ -7448,27 +7469,7 @@ export function configureRuntimeRoutes(
                 })
               )
                 return;
-              if (!automationActions || !mayReviewAutomation(request))
-                return () => false;
-              const reviewer = await automationReviewer(request);
-              const operator = await automationOperator(request).catch(
-                () => undefined,
-              );
-              const mayAnswer = automationActions.inboxQuestions({
-                operator: Boolean(operator),
-                ...(reviewer ? { reviewerId: reviewer.principalId } : {}),
-              });
-              return (task, mark) =>
-                (!reviewer || reviewer.current()) &&
-                mayAnswer(task, mark) &&
-                runtimeRequestPrincipalMayAccessHttpRoute(
-                  request,
-                  context.environmentSecurityService,
-                  {
-                    method: 'POST',
-                    path: `/automations/runs/${mark.runId}/answer`,
-                  },
-                );
+              return runQuestionsFor(request);
             },
             openQuestionCounts: (tasks, includeAutomation) =>
               projectTaskRoomRuntime && !isHostedTenantExecutionRequired()
@@ -18049,6 +18050,14 @@ export function configureRuntimeRoutes(
         security: context.environmentSecurityService,
         stationControlDispatchScope,
         pullRequestFeedback,
+        taskQuestions: async (c) =>
+          projectTaskRoomRuntime && !isHostedTenantExecutionRequired()
+            ? projectTaskRoomRuntime.openQuestionsFor({
+                tasks: context.taskGraphService.listTasks(),
+                request: c.req.raw,
+                mayAnswerRun: await runQuestionsFor(c.req.raw),
+              })
+            : [],
         stoppedAutomations: async (c) => {
           const jobs = (await schedulerService.listJobs()).filter(
             (job) => job.stoppedAtTool,
