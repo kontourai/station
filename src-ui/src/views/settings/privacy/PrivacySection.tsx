@@ -85,7 +85,7 @@ export function PrivacySection({
       bodyClassName="settings__section-body"
     >
       <PrivacyRow
-        mark="out"
+        mark="depends"
         title="Your messages"
         description="To the engines and tools you use"
         to="/customize/engines"

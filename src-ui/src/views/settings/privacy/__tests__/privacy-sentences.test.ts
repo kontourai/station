@@ -147,7 +147,7 @@ test('links count only while they work', () => {
   expect(linksLine([{ state: 'active' }, { state: 'revoked' }])).toEqual({
     mark: 'out',
     value: '1',
-    description: 'Anyone with a link can read one',
+    description: 'Anyone with a link can read that answer',
   });
 });
 

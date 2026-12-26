@@ -1,17 +1,22 @@
 import type { ComponentProps, ReactNode } from 'react';
 import {
   ArrowUpRightGlyph,
+  MessageGlyph,
   WarningGlyph,
 } from '../../../components/icons/Glyph';
 import { PageRow } from '../../../components/PageRow';
 import './PrivacyPage.css';
 
-/** `out`: something leaves this computer. `none`: nothing does. */
-export type PrivacyMark = 'out' | 'none' | 'trouble';
+/**
+ * `out`: something leaves this computer. `none`: nothing does. `depends`:
+ * Station cannot tell, because a local model or tool keeps it here.
+ */
+export type PrivacyMark = 'out' | 'none' | 'trouble' | 'depends';
 
 const MARKS: Record<PrivacyMark, { glyph: ReactNode; words: string }> = {
   out: { glyph: <ArrowUpRightGlyph />, words: 'Something is sent' },
   none: { glyph: '–', words: 'Nothing is sent' },
+  depends: { glyph: <MessageGlyph />, words: 'Depends on what you use' },
   trouble: { glyph: <WarningGlyph />, words: 'It doesn’t arrive' },
 };
 

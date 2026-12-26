@@ -393,7 +393,7 @@ test('the question marks nothing, leaves the focus where it is, and says who get
     for (const run of [...startup.ended]) run();
     expect(document.activeElement).toBe(box);
     expect(card.textContent).toContain(
-      'A small report to Kontour and to receiver.test for each day you use Station.',
+      'Nothing is sent until you choose.If you say yes, Kontour and receiver.test get a small report for each day you use Station.',
     );
     expect(card.textContent?.toLowerCase()).not.toContain('anonymous');
     expect(within(card).queryAllByRole('radio')).toEqual([]);
@@ -607,7 +607,7 @@ test('only the receiver nobody has answered for is asked about, and the other an
   const { view } = mount(host, { fresh: false });
   try {
     expect((await question()).textContent).toContain(
-      'A small report to Kontour for each day',
+      'Nothing is sent until you choose.If you say yes, Kontour gets a small report for each day',
     );
     fireEvent.click(
       screen.getByRole('button', { name: 'Send the daily report' }),
@@ -617,6 +617,25 @@ test('only the receiver nobody has answered for is asked about, and the other an
       kontour: 'lite',
       operator: 'off',
     });
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('it never says that nothing is sent while another receiver already gets the report', async () => {
+  const host = await hostFixture({
+    choices: { operator: 'lite' },
+    authorEndpoint: 'lite',
+  });
+  await host.service.refreshLiteConfirmations({
+    via: 'settings',
+    publishers: ['operator'],
+  });
+  const { view } = mount(host, { fresh: false });
+  try {
+    expect((await question()).textContent).toContain(
+      'Nothing is sent to Kontour until you choose.',
+    );
   } finally {
     await finish(host, view);
   }
@@ -666,7 +685,7 @@ test('a yes given to the word “anonymous” is asked about once more, and the 
   const { view } = mount(host, { fresh: false });
   try {
     expect((await question()).textContent).toContain(
-      'Asked once more: “anonymous” promised too much.',
+      'You said yes when this was called “anonymous”. That promised too much.',
     );
   } finally {
     await finish(host, view);

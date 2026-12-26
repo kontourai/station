@@ -22,6 +22,9 @@
   background: color-mix(in srgb, var(--k-brand) 14%, var(--k-panel));
   color: var(--k-brand);
 }
+.privacy-mark--depends {
+  background: color-mix(in srgb, var(--k-text-muted) 14%, var(--k-panel));
+}
 .privacy-mark--none {
   border: var(--k-border-thin) dashed var(--k-line);
 }

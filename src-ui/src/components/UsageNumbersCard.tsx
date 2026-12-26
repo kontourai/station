@@ -13,10 +13,10 @@ import { ErrorState } from './state';
 import { DailyReportContents, KontourAddressNote } from './UsageSharingChoices';
 
 /** Who gets the report, in the words of the question. */
-function receivers(ids: readonly UsageReceiver[], host?: string): string {
-  const own = host ?? 'your own receiver';
-  if (!ids.includes('operator')) return 'Kontour';
-  return ids.includes('kontour') ? `Kontour and to ${own}` : own;
+function receivers(ids: readonly UsageReceiver[], host?: string): string[] {
+  return ids.map((id) =>
+    id === 'kontour' ? 'Kontour' : (host ?? 'your own receiver'),
+  );
 }
 
 /**
@@ -91,6 +91,17 @@ export function UsageNumbersCard({
     ).then(refresh);
   };
   const counts = status.data?.liteInventory;
+  const names = receivers(question, host);
+  // "Nothing" is true only while no other receiver was given a yes before.
+  const othersGetIt = (['kontour', 'operator'] as const).some((id) => {
+    const other = status.data?.publishers[id];
+    return (
+      !question.includes(id) &&
+      other?.endpointConfigured === true &&
+      other.tier !== 'off' &&
+      other.confirmationTier !== undefined
+    );
+  });
   return (
     <HomeCard
       testId="usage-numbers-card"
@@ -144,11 +155,20 @@ export function UsageNumbersCard({
         </>
       }
     >
+      {askedAgain && (
+        <p>
+          You said yes when this was called “anonymous”. That promised too much.
+        </p>
+      )}
       <p>
-        A small report to {receivers(question, host)} for each day you use
+        Nothing is sent {othersGetIt && `to ${names.join(' or ')} `}until you
+        choose.
+      </p>
+      <p>
+        If you say yes, {names.join(' and ')}{' '}
+        {names.length > 1 ? 'get' : 'gets'} a small report for each day you use
         Station. It doesn’t say who you are and holds no messages or files.
       </p>
-      {askedAgain && <p>Asked once more: “anonymous” promised too much.</p>}
     </HomeCard>
   );
 }

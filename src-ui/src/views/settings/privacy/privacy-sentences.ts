@@ -76,7 +76,7 @@ export function linksLine(
   if (live.length === 0) return { mark: 'none', value: 'None' };
   return {
     mark: 'out',
-    description: 'Anyone with a link can read one',
+    description: 'Anyone with a link can read that answer',
     value: String(live.length),
   };
 }

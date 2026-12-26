@@ -70,7 +70,7 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
       className="page-row--control-inline"
       description={
         <>
-          Anyone using {currentDeviceNoun().noun} can read them, pasted
+          Anyone using {currentDeviceNoun().noun} can read the copies, pasted
           passwords too
         </>
       }

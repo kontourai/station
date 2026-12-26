@@ -161,6 +161,7 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
           receiver="kontour"
           label="What Kontour gets"
         />
+        <KontourAddressNote />
       </div>
       <SentReports receiver="kontour" />
       <PageRow
@@ -178,10 +179,7 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
         }
       >
         {showContents && status?.liteInventory && (
-          <>
-            <DailyReportContents counts={status.liteInventory} />
-            <KontourAddressNote />
-          </>
+          <DailyReportContents counts={status.liteInventory} />
         )}
       </PageRow>
       {kontour?.installationManagement && <InstallationAnalytics />}

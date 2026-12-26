@@ -9,6 +9,8 @@ numbers?**, while a receiver has an address and nobody has answered for it:
   daily report**, with the same weight. An answer is saved only for the receivers
   the question named; an answer given before stays as it is.
 - It takes no focus and waits while somebody is typing.
+- It says that nothing is sent until somebody chooses, and who gets the report
+  after a yes.
 - The × closes it without an answer. Nothing is chosen and nothing is sent.
   Station notes only that the question was closed (a notice for that receiver and
   wording, on which no send rests), so it does not come back on another device
@@ -42,9 +44,12 @@ The page has one row for each receiver and says who gets what: **Usage numbers**
 (Kontour), **Links to your answers**, and **Your own monitoring** when a
 collector or an own receiver is set up or Developer tools are on. An app that can
 report to its own maker has a row too; it is off until somebody turns it on.
+**Your messages** has a neutral mark, because Station cannot tell whether an engine or
+tool you use keeps them on this computer, as a local model does.
 Everything else is one click further:
 
-- **Usage numbers** has the choice for Kontour, **Sent last** with every report
+- **Usage numbers** has the choice for Kontour, below it what the receiver sees
+  of your network address, **Sent last** with every report
   word for word, and **Everything a report can hold**. Kontour's official
   receiver takes only the daily report, so **Detailed** is not shown there.
 - **Your own monitoring** has the collector's address and key, the choice for

@@ -3811,6 +3811,8 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings?view=usage-numbers');
     withChoices({ kontour: 'off', operator: 'full' });
     await renderSettings();
+    // Needed before the choice, so it stands there without a click.
+    expect(screen.getByText(/sees your network address/)).toBeTruthy();
     // Another device persists Off while this form still holds the old snapshot.
     let persisted: TelemetryTierChoices = { kontour: 'off', operator: 'off' };
     updateConfig.mockImplementation(async (delta) => {
