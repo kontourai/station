@@ -322,7 +322,7 @@ test('a hidden inbox’s toggle says how many need you, and a snooze takes the r
 });
 
 /**
- * The toggle's mark and words count the inbox's own Running rows, not the
+ * The toggle's number and words count the inbox's own Running rows, not the
  * dock's open tabs: a chat the inbox shows Running (here, from the
  * chats store the inbox reads) counts even when the dock's session list has
  * not caught up (it reads idle, as after a reload).
@@ -368,8 +368,10 @@ test('the toggle’s working count is the inbox’s Running rows', async () => {
       { name: 'Show chats, 2 chats are working' },
       { timeout: 15_000 },
     );
-    expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
-    expect(toggle.textContent).toBe('');
+    // This header, without the chat workspace, still draws the number.
+    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
+      '2',
+    );
     // The phone's own bar says the same, whichever tabs this window has open.
     cleanup();
     dockProbe.mobile = true;

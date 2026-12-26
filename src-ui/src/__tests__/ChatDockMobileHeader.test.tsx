@@ -466,12 +466,14 @@ describe('mobile conversation focus', () => {
     expect(describedBy(back)).toBe('12 unread chats');
   });
 
-  test('nothing waiting means no mark and no description', () => {
+  test('nothing waiting means an empty place and no description', () => {
     renderHeader();
     const back = screen.getByRole('button', { name: 'Chats' });
     expect(back.getAttribute('aria-describedby')).toBeNull();
     expect(back.getAttribute('title')).toBe('Back to chats');
-    expect(back.querySelector('.chats-back__behind')).toBeNull();
+    // Kept, so the title does not move when a mark arrives.
+    expect(back.querySelector('.chats-back__behind')?.textContent).toBe('');
+    expect(back.querySelector('[data-kind="working"]')).toBeNull();
   });
 
   test('the line under the title is the one the open chat shows', () => {

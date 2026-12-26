@@ -15,7 +15,7 @@ const chatsUnread = (count: number) =>
  *
  * "Need you" is named only while the inbox is hidden: open, the rows say it.
  * Working and unread are named in both states. How many work is said here and
- * nowhere drawn as a number: the one number on a screen is the bell's.
+ * not drawn as a number: the one number on a screen is the bell's.
  */
 export function inboxToggleLabel(
   isInboxOpen: boolean,
