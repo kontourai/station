@@ -185,12 +185,18 @@ Owner decision (2026-11-04): a source identifies a **product**, not a channel.
 It lists the channels it admits, and the ping's own channel selects among them,
 so one baked-in URL (`/v1/lite/station` for Kontour) serves every release ring.
 The publisher still comes only from the source mapping. Kontour's hosted
-receiver is a Cloudflare Worker that keeps the open day's salt in Durable Object
-storage so an evicted object does not re-key networks mid-day. Discarding a
-closed day's salt and contributor hashes removes them from live storage only:
-the platform's point-in-time recovery can restore the object for 30 days, and
-restoring it is forbidden by policy. See the
-[Worker receiver](../../deploy/telemetry-worker/README.md#state-and-lifecycle).
+receiver is a Cloudflare Worker. Its first version kept the open day's salt and
+contributor hashes in Durable Object storage; the next decision ends that.
+
+Owner decision (2026-12-26): **Kontour's Worker keeps no form of the client
+address**, coded or not, and no key. It uses the address in memory to bound
+attempts and forgets it with the object. The price is accepted: it counts daily
+reports instead of distinct daily networks, for the private and the public view,
+and a forger can add up to 60 a day per network instead of one. What follows
+about network keys, contributor-days and network-days describes the Node
+receiver. The decision takes effect when the Worker is deployed; coded addresses
+an earlier version stored stay in the platform's storage history for 30 more
+days. See [the receiver](../../deploy/telemetry-worker/README.md#state-and-lifecycle).
 
 Owner decision (2026-10-17): Kontour's analytics view is **exact and operator-only**.
 `/v1/operator/lite/daily` and `/weekly` require the private `sto_` key and expose

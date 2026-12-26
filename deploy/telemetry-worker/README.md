@@ -28,7 +28,7 @@ The [Node receiver](../../packages/telemetry-broker/README.md#lite-observations)
 - validation through the shared `parseStationDailyPing` and
   `parseTelemetryFeedback`, and the source channel and publisher checks;
 - ping normalization and marginal values, both driven by `STATION_DAILY_FIELDS`;
-- daily network keys and the per-network attempt budget;
+- the per-network attempt budget;
 - source provisioning rules;
 - the fixed public domain, noise and publication cells;
 - signed publication cursors;
@@ -78,28 +78,37 @@ from running one process. Each request runs its SQL inside one
 `transactionSync`, so a refused write leaves nothing behind.
 
 - **Client address.** The Worker reads `CF-Connecting-IP`. Anything that is not
-  one bare address keys as `unavailable` and is counted in diagnostics. Attempt
-  budgets key by IPv4 address or IPv6 /64. Distinct-contributor keys use the
-  IPv4 address or the IPv6 /48. The address is never stored, logged or echoed.
-- **Daily salt.** A random salt for the current UTC day is stored in object
-  storage (`lite_salts`), so an evicted and reconstructed object keys a
-  network the same way all day. Keeping it in memory instead would re-key
-  networks after every eviction and inflate contributor counts. The day's
-  first arrival deletes every other day's salt, and the alarm deletes closed
-  days' salts even without traffic.
-- **What erasure covers.** After a day closes, its salt and contributor hashes
-  are erased from live storage: no route, export or operator can read or
-  recompute them. They are not erased from the platform's storage history.
-  Durable Object point-in-time recovery can restore the whole object, SQL
-  data included, to any moment in the past 30 days, which would bring back a
-  deleted salt and the hashes erased since. Restoring this object is
-  forbidden by policy (see the restore warning below), so that history is
-  reachable only by deliberately breaking the policy, by someone with access
-  to the Cloudflare account, and only for those 30 days.
+  one bare address keys as `unavailable` and is counted in diagnostics. The
+  address, or the IPv6 /64 it belongs to, bounds how often one network may ask:
+  at the edge through Cloudflare's rate limiters and in the object through the
+  attempt budget. The budget codes it with a random key that exists only in
+  memory. **What a request stores is the same whatever address it came from:**
+  no address, no coded form of one and no key. A test compares two whole
+  databases to hold that.
+- **What the counts mean without it.** A report counts once. An installation
+  sends at most one report per publisher and UTC day, so a day's number is the
+  number of installations that reported.
+  - Before, the receiver counted distinct daily networks (IPv4 address or IPv6
+    /48). Two computers behind one address counted once then and count twice
+    now, so numbers go up where homes or offices run several.
+  - Nothing recognizes a sender any more. One IPv4 address or IPv6 /64 could
+    add up to 60 invented reports a day, the attempt budget, where it could add
+    one before, and more if the object restarts in between. The edge limits
+    bound the total at 1,200 requests a minute per location. The same holds
+    for feedback.
+  - Weeks published before the change stay as they were, so the series has a
+    step at that point.
+  - The Node receiver still counts networks and stores a coded address for the
+    open day.
+- **What an earlier version left.** Its coded addresses and the open day's key
+  are erased from live storage at the first start of this version. They stay in
+  the platform's storage history until it ends: Durable Object point-in-time
+  recovery reaches back 30 days. Restoring this object is forbidden by policy
+  (see the restore warning below).
 - **The clock is trusted; faults cost availability, never data.** The
   Worker uses the platform clock, which Cloudflare keeps in sync and this
   receiver does not control. Recovering from clock jumps is out of scope. The
-  guards only make a fault harmless to the data: one salt per day and one
+  guards only make a fault harmless to the data: one opening and one
   finalization per day. Publication depends only on the clock and
   configuration, never on traffic.
   - A day closes once a later day has begun, maintenance has passed it, or it
@@ -110,27 +119,26 @@ from running one process. Each request runs its SQL inside one
     its changed-payload meaning.
   - **Backward step** from day C to an earlier day B: every arrival is
     refused until the clock reaches C again. Day C is not affected.
-  - **Forward jump** from day R to a later day F: day F opens with its one
-    salt, and every day from R+1 through F−1 can no longer receive pings.
+  - **Forward jump** from day R to a later day F: day F opens, and every
+    day from R+1 through F−1 can no longer receive pings.
     After the clock is corrected, arrivals are refused until real time
-    reaches F, and then day F's original salt is used. Pings in the refused
+    reaches F, and then day F takes them again. Pings in the refused
     windows are lost, because senders do not retry.
   - Every closed week is published whether or not it had traffic, so a
     forward jump can publish the skipped weeks from zero data, and they stay
     frozen (publications are immutable). That is accepted under the
     trusted-clock assumption, not guarded: gating publication on arrivals
-    would release an unnoised bit that one network's ping could flip,
+    would release an unnoised bit that one report could flip,
     breaking the differential-privacy guarantee.
   - `lite_finalized` and `lite_closed_days` hold about one row per publisher
     per day and are never pruned: pruning would let an old day reopen after
     a long jump.
 - **Finalization and erasure.** An alarm runs once per UTC hour. For each closed
-  publisher/day it computes exact marginals and erases that day's contributor
-  hashes and contribution arrays in one transaction. Finalization happens once
-  per publisher/day: a pending row that appears for a finalized day has its
-  key erased but never changes the day's marginals, and the pass records
-  `day_already_finalized`. It then clears feedback
-  hashes for closed days. A failed publisher/day is skipped, retried on the
+  publisher/day it computes exact marginals and erases the contribution arrays
+  they were counted from in one transaction. Finalization happens once
+  per publisher/day: a pending row that appears for a finalized day is
+  erased but never changes the day's marginals, and the pass records
+  `day_already_finalized`. A failed publisher/day is skipped, retried on the
   next pass and recorded as a content-free code in the exact view's
   `finalizationDiagnostics`.
 - **Weekly publication.** Each of the last four closed ISO weeks is
@@ -154,9 +162,9 @@ Differences from the Node receiver:
   process memory.
 - There is no restore fence. **Never restore this object with Durable Object
   point-in-time recovery.** It would roll back publication markers, and a week
-  published twice under the same noise seeds exposes the exact difference. It
-  would also bring back erased salts and contributor hashes (see *What erasure
-  covers*).
+  published twice under the same noise seeds exposes the exact difference. For
+  30 days after this version first starts, it would also bring back the coded
+  addresses an earlier one stored.
 - Public aggregate pages are cached in Cloudflare's cache for at most 60
   seconds and never past UTC midnight.
 
@@ -312,7 +320,7 @@ Bonferroni threshold for its m candidate cells, `ln(m / (0.05·(1+α))) / ε`
 with α = e^(−ε), so a card has at most a 5% chance of showing any false bar.
 Everything else reads "within noise". It names a top harness or platform
 only when the leader also beats its runner-up by the 95% bound for the
-difference of two noisy cells (about 1,151). Values are network-days with
+difference of two noisy cells (about 1,151). Values are daily reports with
 privacy noise, not people.
 
 Both pages load only same-origin script under a `script-src 'self'` policy and

@@ -1181,10 +1181,9 @@ driven by `STATION_DAILY_FIELDS`, daily network keys, source parsing,
 publication cells, cursors and response shapes. It is shared with the
 [Cloudflare Worker receiver](../../../deploy/telemetry-worker/README.md), whose
 [SQLite Durable Object](../../../deploy/telemetry-worker/src/receiver.ts) stores
-the open day's salt, erases closed days' salts and contributor keys from live
-storage (Durable Object point-in-time recovery can still restore them for 30
-days; restoring is forbidden by policy), refuses arrivals for closed days,
-finalizes each day once, and adds an exact per-day insights view for its owner
+nothing that comes from a client address, coded or not, and therefore counts
+reports where the Node receiver counts networks. It refuses arrivals for closed
+days, finalizes each day once, and adds an exact per-day insights view for its owner
 dashboard.
 Each receiver keeps only its storage adapter. The Worker implements the Lite
 and public routes, not the Full-tier, private-usage or publisher routes.

@@ -22,38 +22,54 @@ const operator = async (env: ReturnType<typeof testEnv>, path: string) => {
   return response.json();
 };
 
-test('the daily salt lives in object storage: a restarted object keys a network the same way', async () => {
-  at('2026-11-04T08:00:00Z');
-  const receiver = fakeReceiver();
-  const env = testEnv(receiver);
-  await provision(env);
-  await post(env, LITE, ping(), { ip: '2001:db8:5:1::1' });
-  receiver.restart();
-  // Same /48, different /64 and a later arrival on the same UTC day.
-  at('2026-11-04T20:00:00Z');
-  await post(env, LITE, ping(), { ip: '2001:db8:5:2::9' });
-  await post(env, LITE, ping(), { ip: '198.51.100.1' });
-
-  at('2026-11-05T00:30:00Z');
-  receiver.restart();
-  await receiver.object.alarm();
-  const daily = await operator(env, '/v1/operator/lite/daily');
-  const linux = daily.marginals.find(
-    (row: Record<string, string>) =>
-      row.dimension === 'platform' && row.value === 'linux',
+/** Every row of every table. */
+const everythingStored = (receiver: ReturnType<typeof fakeReceiver>) =>
+  Object.fromEntries(
+    receiver
+      .rows("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .map(({ name }) => String(name))
+      .map((name) => [
+        name,
+        receiver.rows(`SELECT * FROM "${name}"`).map((row) => ({ ...row })),
+      ]),
   );
-  expect(linux).toEqual({
-    period: '2026-11-04',
+
+test('what a report leaves behind is the same whatever address it came from', async () => {
+  const reports = [ping(), ping(), ping()];
+  const feedback = {
     publisher: 'kontour',
-    dimension: 'platform',
-    value: 'linux',
-    pings: '3',
-    contributors: '2',
-  });
+    action: 'tier-lowered',
+    reason: 'privacy',
+  };
+  const stored = async (addresses: readonly string[]) => {
+    at('2026-11-04T08:00:00Z');
+    const receiver = fakeReceiver();
+    const env = testEnv(receiver);
+    await provision(env);
+    // The one random value a receiver starts with; the same for both here.
+    receiver.storage.db.exec(
+      `UPDATE lite_noise_key SET secret = '${'0'.repeat(64)}'`,
+    );
+    for (const [index, ip] of addresses.entries()) {
+      const answer = await post(env, LITE, reports[index], { ip });
+      expect(answer.status).toBe(202);
+      expect((await post(env, LITE, feedback, { ip })).status).toBe(202);
+    }
+    const open = everythingStored(receiver);
+    at('2026-11-05T00:30:00Z');
+    await receiver.object.alarm();
+    return { open, closed: everythingStored(receiver) };
+  };
+  const oneNetwork = await stored(['192.0.2.1', '192.0.2.1', '192.0.2.1']);
+  const three = await stored(['198.51.100.7', '2001:db8:5:1::1', 'not an ip']);
+  expect(oneNetwork.open.lite_pings).toHaveLength(3);
+  expect(oneNetwork.open.lite_feedback).toHaveLength(3);
+  expect(oneNetwork.closed.lite_marginals.length).toBeGreaterThan(0);
+  expect(three).toEqual(oneNetwork);
 });
 
-test('closing a day erases its salt and every contributor key', async () => {
-  at('2026-11-04T23:59:00Z');
+test('a first start erases the coded addresses and the day key an earlier version stored', async () => {
+  at('2026-11-04T08:00:00Z');
   const receiver = fakeReceiver();
   const env = testEnv(receiver);
   await provision(env);
@@ -63,42 +79,72 @@ test('closing a day erases its salt and every contributor key', async () => {
     action: 'tier-lowered',
     reason: 'privacy',
   });
-  expect(receiver.rows('SELECT day FROM lite_salts')).toEqual([
+  const { db } = receiver.storage;
+  db.exec(`UPDATE lite_pings SET client_hash = '${'a'.repeat(64)}'`);
+  db.exec(`UPDATE lite_feedback SET client_hash = '${'b'.repeat(64)}'`);
+  db.exec('CREATE TABLE lite_salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL)');
+  db.exec(`INSERT INTO lite_salts VALUES ('2026-11-04', '${'c'.repeat(64)}')`);
+  db.exec('DELETE FROM lite_open_days');
+
+  receiver.restart();
+  // The day stays open and its report is still counted when it closes.
+  expect((await post(env, LITE, ping())).status).toBe(202);
+  const stored = JSON.stringify(everythingStored(receiver));
+  for (const old of ['a', 'b', 'c'])
+    expect(stored).not.toContain(old.repeat(64));
+  expect(receiver.rows('SELECT day FROM lite_open_days')).toEqual([
     { day: '2026-11-04' },
   ]);
+  at('2026-11-05T00:30:00Z');
+  await receiver.object.alarm();
+  const daily = await operator(env, '/v1/operator/lite/daily');
+  expect(daily.contributorUnit).toBe('reports');
   expect(
-    receiver.rows(
-      'SELECT count(*) AS n FROM lite_pings WHERE client_hash IS NOT NULL',
+    daily.marginals.find(
+      (row: Record<string, string>) =>
+        row.dimension === 'platform' && row.value === 'linux',
     ),
-  ).toEqual([{ n: 1 }]);
+  ).toEqual({
+    period: '2026-11-04',
+    publisher: 'kontour',
+    dimension: 'platform',
+    value: 'linux',
+    pings: '2',
+    contributors: '2',
+  });
+});
 
-  // The next day's first arrival replaces the salt before any alarm runs.
+test('closing a day erases what its counts were made from', async () => {
+  at('2026-11-04T23:59:00Z');
+  const receiver = fakeReceiver();
+  const env = testEnv(receiver);
+  await provision(env);
+  await post(env, LITE, ping());
+  expect(receiver.rows('SELECT day FROM lite_open_days')).toEqual([
+    { day: '2026-11-04' },
+  ]);
+
+  // The next day's first arrival closes the day before any alarm runs.
   at('2026-11-05T00:00:02Z');
   await post(env, LITE, ping(), { ip: '192.0.2.1' });
-  expect(receiver.rows('SELECT day FROM lite_salts')).toEqual([
+  expect(receiver.rows('SELECT day FROM lite_open_days')).toEqual([
     { day: '2026-11-05' },
   ]);
 
   await receiver.object.alarm();
   expect(
     receiver.rows(
-      "SELECT client_hash, contributions FROM lite_pings WHERE day = '2026-11-04'",
+      'SELECT day, contributions IS NULL AS erased FROM lite_pings ORDER BY day',
     ),
-  ).toEqual([{ client_hash: null, contributions: null }]);
-  expect(receiver.rows('SELECT client_hash FROM lite_feedback')).toEqual([
-    { client_hash: null },
+  ).toEqual([
+    { day: '2026-11-04', erased: 1 },
+    { day: '2026-11-05', erased: 0 },
   ]);
-  // Today's keys stay until today closes.
-  expect(
-    receiver.rows(
-      "SELECT count(*) AS n FROM lite_pings WHERE day = '2026-11-05' AND client_hash IS NOT NULL",
-    ),
-  ).toEqual([{ n: 1 }]);
   expect(receiver.storage.alarmAt()).toBe(nextMaintenance(Date.now()));
 });
 
 // The Worker trusts the platform clock. These guards only make a clock
-// fault harmless to the data: one salt per day, one finalization per day.
+// fault harmless to the data: one opening and one finalization per day.
 // Refused pings are the accepted cost. Publication depends only on the clock
 // and configuration, never on traffic.
 
@@ -137,12 +183,12 @@ test('a backward step into a day with no traffic is refused and keeps the real d
   expect(await refused.json()).toEqual({ error: 'day_closed' });
   at('2026-11-04T11:00:00Z');
   expect((await post(env, LITE, ping(), { ip: '192.0.2.3' })).status).toBe(202);
-  expect(receiver.rows('SELECT day FROM lite_salts')).toEqual([
+  expect(receiver.rows('SELECT day FROM lite_open_days')).toEqual([
     { day: '2026-11-04' },
   ]);
 });
 
-test('a forward jump refuses the skipped days and keeps one salt per day; its skipped weeks publish and stay frozen', async () => {
+test('a forward jump refuses the skipped days and keeps the jumped day open; its skipped weeks publish and stay frozen', async () => {
   at('2026-11-04T10:00:00Z');
   const receiver = fakeReceiver();
   const env = testEnv(receiver);
@@ -150,9 +196,6 @@ test('a forward jump refuses the skipped days and keeps one salt per day; its sk
   expect((await post(env, LITE, ping(), { ip: '192.0.2.1' })).status).toBe(202);
   at('2027-01-04T10:00:00Z');
   expect((await post(env, LITE, ping(), { ip: '192.0.2.2' })).status).toBe(202);
-  const jumpedSalt = receiver.rows(
-    "SELECT salt FROM lite_salts WHERE day = '2027-01-04'",
-  );
   at('2027-01-04T11:00:05Z');
   await receiver.object.alarm();
   // Accepted under the trusted-clock assumption: the four closed weeks
@@ -166,15 +209,15 @@ test('a forward jump refuses the skipped days and keeps one salt per day; its sk
     { week: '2026-12-28' },
   ]);
   // Corrected: every day up to the jumped one is refused until real time
-  // reaches it; then the jumped day's one salt is still the day's salt.
+  // reaches it; then the jumped day takes arrivals again.
   at('2026-11-05T10:00:00Z');
   const refused = await post(env, LITE, ping(), { ip: '192.0.2.3' });
   expect(refused.status).toBe(422);
   expect(await refused.json()).toEqual({ error: 'day_closed' });
   at('2027-01-04T12:00:00Z');
   expect((await post(env, LITE, ping(), { ip: '192.0.2.4' })).status).toBe(202);
-  expect(receiver.rows('SELECT day, salt FROM lite_salts')).toEqual([
-    { day: '2027-01-04', salt: jumpedSalt[0].salt },
+  expect(receiver.rows('SELECT day FROM lite_open_days')).toEqual([
+    { day: '2027-01-04' },
   ]);
 });
 
@@ -225,14 +268,14 @@ test('a clock that steps back cannot reopen or refinalize a closed day', async (
   });
 
   // The clock steps back into the closed day: refused with a content-free,
-  // non-transient answer, and no salt is recreated for it.
+  // non-transient answer, and the day is not opened again.
   at('2026-11-04T23:00:00Z');
   const refused = await post(env, LITE, ping(), { ip: '192.0.2.1' });
   expect(refused.status).toBe(422);
   expect(await refused.json()).toEqual({ error: 'day_closed' });
   expect(
     receiver.rows(
-      "SELECT count(*) AS n FROM lite_salts WHERE day = '2026-11-04'",
+      "SELECT count(*) AS n FROM lite_open_days WHERE day = '2026-11-04'",
     ),
   ).toEqual([{ n: 0 }]);
   at('2026-11-05T02:00:00Z');
@@ -240,7 +283,7 @@ test('a clock that steps back cannot reopen or refinalize a closed day', async (
   expect(marginals()).toEqual(finalized);
 
   // Finalization is one-time: a pending row for a finalized day (from any
-  // path) has its key erased but never replaces the day's marginals.
+  // path) is erased but never replaces the day's marginals.
   const source = receiver.rows(
     'SELECT source_id, ping FROM lite_pings LIMIT 1',
   )[0];
@@ -251,14 +294,14 @@ test('a clock that steps back cannot reopen or refinalize a closed day', async (
       crypto.randomUUID(),
       '2026-11-04',
       String(source.ping),
-      'f'.repeat(64),
+      null,
       '{"platform":["darwin"]}',
     );
   await receiver.object.alarm();
   expect(marginals()).toEqual(finalized);
   expect(
     receiver.rows(
-      'SELECT count(*) AS n FROM lite_pings WHERE client_hash IS NOT NULL',
+      'SELECT count(*) AS n FROM lite_pings WHERE contributions IS NOT NULL',
     ),
   ).toEqual([{ n: 0 }]);
   const daily = await operator(env, '/v1/operator/lite/daily');
@@ -272,7 +315,7 @@ test('a clock that steps back cannot reopen or refinalize a closed day', async (
   ]);
 });
 
-test("the alarm erases a closed day's salt even when no request follows", async () => {
+test('the alarm closes and counts a past day even when no request follows', async () => {
   at('2026-11-04T18:00:00Z');
   const receiver = fakeReceiver();
   const env = testEnv(receiver);
@@ -280,12 +323,12 @@ test("the alarm erases a closed day's salt even when no request follows", async 
   await post(env, LITE, ping());
   at('2026-11-05T01:00:05Z');
   await receiver.object.alarm();
-  expect(receiver.rows('SELECT count(*) AS n FROM lite_salts')).toEqual([
+  expect(receiver.rows('SELECT count(*) AS n FROM lite_open_days')).toEqual([
     { n: 0 },
   ]);
   expect(
     receiver.rows(
-      'SELECT count(*) AS n FROM lite_pings WHERE client_hash IS NOT NULL',
+      'SELECT count(*) AS n FROM lite_pings WHERE contributions IS NOT NULL',
     ),
   ).toEqual([{ n: 0 }]);
 });

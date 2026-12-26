@@ -52,8 +52,7 @@
   // All receiver state: one SQLite-backed Durable Object (src/receiver.ts),
   // which the Workers Free plan includes. Deploying creates it; there is no
   // namespace to create by hand. Its hourly alarm finalizes closed days,
-  // erases their salts and contributor keys, publishes closed weeks and
-  // applies retention.
+  // publishes closed weeks and applies retention.
   "durable_objects": {
     "bindings": [{ "name": "LITE_RECEIVER", "class_name": "LiteReceiver" }]
   },

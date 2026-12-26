@@ -127,7 +127,7 @@ test('bodies over 16 KiB are refused before the receiver is asked', async () => 
   expect(fits.status).toBe(400);
 });
 
-test('feedback is deduplicated per publisher, action, day and network', async () => {
+test('every feedback counts, and a wrong publisher is refused', async () => {
   const receiver = fakeReceiver();
   const env = testEnv(receiver);
   await provision(env);
@@ -136,16 +136,14 @@ test('feedback is deduplicated per publisher, action, day and network', async ()
     action: 'tier-lowered',
     reason: 'privacy',
   };
-  expect((await post(env, LITE, feedback)).status).toBe(202);
-  const changed = await post(env, LITE, { ...feedback, reason: 'other' });
-  expect(changed.status).toBe(202);
-  expect(await changed.json()).toEqual({ accepted: true });
-  expect((await post(env, LITE, feedback, { ip: '198.51.100.9' })).status).toBe(
-    202,
-  );
+  for (const reason of ['privacy', 'other']) {
+    const answer = await post(env, LITE, { ...feedback, reason });
+    expect(answer.status).toBe(202);
+    expect(await answer.json()).toEqual({ accepted: true });
+  }
   expect(
     receiver.rows('SELECT reason FROM lite_feedback ORDER BY rowid'),
-  ).toEqual([{ reason: 'privacy' }, { reason: 'privacy' }]);
+  ).toEqual([{ reason: 'privacy' }, { reason: 'other' }]);
   const wrongPublisher = await post(env, LITE, {
     ...feedback,
     publisher: 'operator',
