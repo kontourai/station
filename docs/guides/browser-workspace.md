@@ -200,8 +200,8 @@ sees, and a pane says when someone else changed the page size. Your own pane
 always fits the page to itself and a pinch zooms only your view; see
 [the viewport decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md).
 
-The live page also has a corner **Full screen** button, and a pinch zooms your
-view without zooming the page. See
+**Full screen** is in the page's corner when you point at it, and in **⋯** on a
+touch screen. A pinch zooms your view without zooming the page. See
 [viewing a live surface](../reference/browser-and-devices.md#viewing-a-live-surface-zoom-full-screen-and-the-chat-floater).
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to

@@ -111,7 +111,8 @@ in the Browser pane, the Device pane and the chat floater.
 - **Presses on touch** go out when the finger lifts, moves 8 px, or stays down
   for 150 ms. A second finger before then cancels the press, so a pinch never
   clicks the page.
-- **Full screen** (the pane's corner button, or the floater's controls) lays
+- **Full screen** (the pane's corner button, the Browser's **⋯** on a touch
+  screen, or the floater's controls) lays
   the same viewer over the whole screen, inside the safe area. It uses the
   Fullscreen API where the platform grants it and a full-viewport layer where
   it does not. The stream is not restarted. Touch input drives the surface

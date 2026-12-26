@@ -28,6 +28,7 @@ import {
   CameraGlyph,
   CloseGlyph,
   EditGlyph,
+  ExpandGlyph,
   FitGlyph,
   GlobeGlyph,
   glyph,
@@ -1672,7 +1673,9 @@ function BrowserSessionPane({
         }
         agentActionsEnabled={experienceEnabled}
         onControlState={setControl}
-        fullScreenButton
+        // On touch it couldn't wait for a hover and would always lie on the
+        // page, so it is in the ⋯ menu there.
+        fullScreenButton={!coarsePointer}
         onImmersiveChange={setImmersive}
         onTakingControl={fit.taking}
         {...(fit.refitsOnControl
@@ -1828,6 +1831,18 @@ function BrowserSessionPane({
   ] satisfies PaneMenuItem[];
   const menuItems: PaneMenuItem[] = [
     ...(narrow ? historyActions : []),
+    ...(coarsePointer
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'full-screen',
+            label: 'Full screen',
+            glyph: <ExpandGlyph />,
+            disabled: !live || control?.status !== 'live',
+            onSelect: () => control?.enterImmersive(),
+          },
+        ]
+      : []),
     ...nativeSite.items,
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
