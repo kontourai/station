@@ -1,11 +1,16 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { Button } from '../../../components/Button';
 import { InfoTip } from '../../../components/InfoTip';
 import { CheckGlyph } from '../../../components/icons/Glyph';
-import { NeedGroup } from '../../../components/needs/NeedGroup';
 import { NeedRow } from '../../../components/needs/NeedRow';
-import type { Need } from '../../../components/needs/needs-model';
+import type {
+  Need,
+  waitsElsewhere,
+} from '../../../components/needs/needs-model';
 import { useOpenNeed } from '../../../components/needs/useOpenNeed';
+import { useInboxSnooze } from '../../../components/notifications/snooze';
 import { HeldReadNote, SkeletonBlock } from '../../../components/state';
+import { useNavigationActions } from '../../../contexts/NavigationContext';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { isLoopbackOrigin } from '../../../lib/accountSharingOrigin';
 import { usePlatformProfile } from '../../../platform/PlatformProfileContext';
@@ -13,10 +18,10 @@ import type { HomeBoardProps } from './HomeBoard';
 import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice } from './HomeStats';
 
-/** Everything that waits for the person, one row each, whatever it is. */
+/** What asks something of the person: the bell's things, one row each. */
 export function HomeNeeds({
   needs,
-  waiting,
+  elsewhere,
   expected,
   answered,
   incomplete,
@@ -24,10 +29,9 @@ export function HomeNeeds({
   lanes,
   model,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
-  /** The rows; one may stand for several things. */
+  /** One row for each thing the bell counts. */
   needs: readonly Need[];
-  /** How many things wait. */
-  waiting: number;
+  elsewhere: ReturnType<typeof waitsElsewhere>;
   /** Rows to keep room for until every read has answered. */
   expected: number;
   answered: boolean;
@@ -37,6 +41,8 @@ export function HomeNeeds({
   missing: boolean;
 }) {
   const open = useOpenNeed(model.continueWork);
+  const { navigate } = useNavigationActions();
+  const snooze = useInboxSnooze();
   const failed = model.workError || model.workDegraded;
   // A Station that is away is asked again too, so its work comes back.
   useKeepTrying(
@@ -68,7 +74,7 @@ export function HomeNeeds({
       <HomeHeading
         id="home-needs-you-heading"
         title="Needs you"
-        count={waiting}
+        count={needs.length}
         notice={
           failed ? (
             <CardNotice
@@ -92,25 +98,27 @@ export function HomeNeeds({
         style={roomFor(expected)}
       >
         {needs.length > 0 ? (
-          <HomeRows rows={needs} all={() => `Show all ${waiting}`}>
-            {(need) => {
-              const row = {
-                need,
-                now: lanes.now,
-                onOpen: open,
-                onSnooze: lanes.snooze,
-              };
-              return 'group' in need.target ? (
-                <NeedGroup
-                  key={need.key}
-                  {...row}
-                  members={need.target.group}
-                  factsOf={factsOf}
-                />
-              ) : (
-                <NeedRow key={need.key} {...row} facts={factsOf(need)} />
-              );
-            }}
+          <HomeRows rows={needs} all={(total) => `Show all ${total}`}>
+            {(need) => (
+              <NeedRow
+                key={need.key}
+                need={need}
+                now={lanes.now}
+                onOpen={open}
+                onSnooze={
+                  snooze.enabled
+                    ? ({ attention, target }, wakeAt) => {
+                        if ('work' in target)
+                          lanes.snooze(target.work.id, wakeAt);
+                        // The bell's own, or its number would stay.
+                        if (attention)
+                          void snooze.attention(attention, new Date(wakeAt));
+                      }
+                    : undefined
+                }
+                facts={factsOf(need)}
+              />
+            )}
           </HomeRows>
         ) : calm ? (
           <p className="home-board__calm">
@@ -125,6 +133,23 @@ export function HomeNeeds({
           <SkeletonBlock count={1} label="Checking what needs you" />
         )}
       </div>
+      {elsewhere.map(({ id, name, chats }) => (
+        <p key={id} className="home-board__elsewhere">
+          {chats.length === 1 ? '1 waits' : `${chats.length} wait`} on{' '}
+          <Button
+            variant="ghost"
+            tone="link"
+            className="home-board__link"
+            onClick={() =>
+              chats.length === 1
+                ? model.continueWork(chats[0])
+                : navigate('/chats')
+            }
+          >
+            {name}
+          </Button>
+        </p>
+      ))}
     </section>
   );
 }

@@ -2548,21 +2548,24 @@ Reading a receipt does not satisfy a gate. See
 Under the message box, Home answers three questions in order: what needs you,
 where to pick up, and how it has been going. Each thing is listed once.
 
-- **Needs you** lists every chat, Task, access request and failing automation
-  that waits for you, with one button each. A request opens with **Review**;
-  Home never allows anything itself. Tasks with the same name, Project and
-  state share a row that says how many there are; **Show** lists them by when
-  they were created. A paired Station that can't be reached is named beside
-  the heading until it answers again.
+- **Needs you** lists what asks something of you: questions, approvals, devices
+  that want access, and automations that paused themselves. Its number is the
+  one on the bell, and the numbers beside the Projects and Chats are parts of
+  it. Each row has one button that leads there; Home never allows anything
+  itself. If a chat on another Station waits, a quiet line under the list says
+  how many and leads there. A paired Station that can't be reached is named
+  beside the heading until it answers again.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
-  reports that. A chat that failed has a warning mark and says why; if an engine needs a new sign-in, **Sign in** leads there. Open a chat
-  on any of your devices and its line leaves. Chats you stopped, and chats an
+  reports that. A chat that failed has a warning mark and says why; if an
+  engine needs a new sign-in, **Sign in** leads there. Open a chat on any of
+  your devices and its line leaves. Chats you stopped, and chats an
   automation started, are not listed here.
 - **Your projects** shows, for each Project, the turns recorded on each of the
-  last 14 days, its open Tasks and what you last worked on. **Continue** opens
-  that work. Chats without a Project have a row of their own.
+  last 14 days, its open Tasks and what you last worked on. A Task that is
+  blocked or ready for review is **waiting**; the number leads to the Tasks.
+  **Continue** opens that work. Chats without a Project have a row of their own.
 - **The last 14 days** shows the tokens of each day by engine, the cost engines
   reported, and how the latest runs of each automation ended. An estimated cost
   stands beside the reported one, unless you turned off **Show estimates** in

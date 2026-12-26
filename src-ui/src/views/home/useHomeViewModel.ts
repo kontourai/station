@@ -124,8 +124,6 @@ interface HomeWorkData {
   sessionsPending: boolean;
   /** The inventory, which knows the chats the person has opened, as well. */
   unreadPending: boolean;
-  /** Chats can answer first; Tasks may still add to what needs the person. */
-  tasksPending: boolean;
   workDegraded: boolean;
   workError: boolean;
   /** Rows are on screen from an earlier answer: when it came, and whether a refresh failed over it. */
@@ -356,7 +354,6 @@ function useHomeWorkData(): HomeWorkData {
     retryProjects: () => void projectsQuery.refetch(),
     sessionsPending: !sessions.data,
     unreadPending: !sessions.data || !inventory.data,
-    tasksPending: !tasks.data || taskStatus.pending,
     // Quiet, not empty: until the failure is its own, the list still loads.
     workLoading: workLoading || (workError && !ownWorkError),
     workDegraded: workQueryState === 'degraded',

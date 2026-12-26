@@ -1,9 +1,5 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import {
-  deriveTaskLane,
-  type TaskLaneId,
-  type TaskShelfId,
-} from '@kontourai/station-contracts/task-lane';
+import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -12,35 +8,21 @@ import { currentExecution } from '../../project-page/task-run-session';
 
 /** The period every usage figure on Home covers: the Usage page's default. */
 export const DASHBOARD_DAYS = 14;
-/** Open work by the Tasks page's lanes; its two review lanes are one here. */
-export const OPEN_TASK_STATES = [
-  'needs_you',
-  'running',
-  'in_review',
-  'idle',
-  'backlog',
-] as const;
-export type OpenTaskState = (typeof OPEN_TASK_STATES)[number];
 
 export interface ProjectTaskRow {
   /** Absent when no Project this Station lists owns these Tasks. */
   slug?: string;
   name: string;
-  states: Record<OpenTaskState, number>;
   open: number;
   done: number;
-}
-
-function openState(
-  placement: TaskLaneId | TaskShelfId,
-): OpenTaskState | 'done' | 'canceled' {
-  return placement === 'ready_to_merge' ? 'in_review' : placement;
+  /** Of the open ones: blocked, or ready for review. */
+  waiting: number;
 }
 
 /**
- * Tasks by Project and state, filed by the derivation Home's rows and the
- * Tasks page use. Pull requests are not read here, so a Task waiting only on
- * its pull request stays where its run and its own status put it.
+ * Tasks by Project, by the derivation the Tasks page uses. Pull requests are
+ * not read here, so a Task waiting only on its pull request stays where its run
+ * and its own status put it.
  */
 export function projectTaskRows(
   tasks: readonly TaskListRecord[],
@@ -53,17 +35,15 @@ export function projectTaskRows(
   const rows = new Map<string, ProjectTaskRow>();
   for (const task of tasks) {
     const sessionId = task.sessionId?.trim();
-    const { placement } = deriveTaskLane({
+    const { placement, rung } = deriveTaskLane({
       task,
       session: sessionId
         ? currentExecution(sessionsById, sessionId)
         : undefined,
       pullRequests: undefined,
     });
-    const state = openState(
-      placement.kind === 'shelf' ? placement.shelf : placement.lane,
-    );
-    if (state === 'canceled') continue;
+    const shelf = placement.kind === 'shelf' ? placement.shelf : undefined;
+    if (shelf === 'canceled') continue;
     const project = projects.find(
       ({ slug, id }) => slug === task.projectId || id === task.projectId,
     );
@@ -73,22 +53,17 @@ export function projectTaskRows(
       row = {
         slug: project?.slug,
         name: project?.name || project?.slug || 'Project unavailable',
-        states: {
-          needs_you: 0,
-          running: 0,
-          in_review: 0,
-          idle: 0,
-          backlog: 0,
-        },
         open: 0,
         done: 0,
+        waiting: 0,
       };
       rows.set(key, row);
     }
-    if (state === 'done') row.done += 1;
+    if (shelf === 'done') row.done += 1;
     else {
-      row.states[state] += 1;
       row.open += 1;
+      // A Task whose agent asks something is a question to a person instead.
+      if (rung === 'markedBlocked' || rung === 'markedReview') row.waiting += 1;
     }
   }
   return [...rows.values()].sort(

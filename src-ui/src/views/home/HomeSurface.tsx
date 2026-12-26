@@ -24,7 +24,6 @@ import type { NavigationView } from '../../types';
 import { finishedChats } from './finished-chats';
 import { HomeBoardFrame } from './HomeBoardFrame';
 import { readCardSizes } from './home-card-sizes';
-import { foldWaitingTasks } from './home-lane-model';
 import type { useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
 
@@ -166,10 +165,7 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
   );
   const frame = (
     <HomeBoardFrame
-      needs={Math.max(
-        foldWaitingTasks(lanes.needsYou, lanes.childrenById, lanes.now).length,
-        held.needs,
-      )}
+      needs={held.needs}
       working={model.sessionsPending ? held.working : lanes.running.length}
       finished={
         model.unreadPending

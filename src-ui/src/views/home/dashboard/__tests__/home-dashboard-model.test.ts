@@ -18,13 +18,16 @@ describe('Tasks by Project', () => {
       ...extra,
     }) as TaskListRecord;
 
-  test('files by lane, leaves canceled out and counts done apart', () => {
+  test('counts what is open and what waits, leaves canceled out and done apart', () => {
     const rows = projectTaskRows(
       [
         task('a', 'web'),
         task('b', 'web', { status: 'blocked' }),
         task('c', 'web', { status: 'done' }),
         task('d', 'web', { status: 'canceled' }),
+        task('r', 'web', { status: 'review' }),
+        // Its agent asks something: that is a question to a person.
+        task('q', 'web', { status: 'blocked', sessionId: 'asks' }),
         task('e', 'gone', { sessionId: 'run' }),
       ],
       [
@@ -38,6 +41,15 @@ describe('Tasks by Project', () => {
           updatedAt: '2026-12-20T00:00:00Z',
           answerability: { answerable: true },
         } as OrchestrationSessionSummary,
+        {
+          threadId: 'asks',
+          provider: 'codex',
+          status: 'running',
+          lifecycleState: 'needs_input',
+          createdAt: '2026-12-20T00:00:00Z',
+          updatedAt: '2026-12-20T00:00:00Z',
+          answerability: { answerable: true },
+        } as OrchestrationSessionSummary,
       ],
       [{ slug: 'web', name: 'Web' }],
     );
@@ -45,15 +57,15 @@ describe('Tasks by Project', () => {
       expect.objectContaining({
         slug: 'web',
         name: 'Web',
-        open: 2,
+        open: 4,
         done: 1,
-        states: expect.objectContaining({ needs_you: 1, backlog: 1 }),
+        waiting: 2,
       }),
       expect.objectContaining({
         slug: undefined,
         name: 'Project unavailable',
         open: 1,
-        states: expect.objectContaining({ running: 1 }),
+        waiting: 0,
       }),
     ]);
   });

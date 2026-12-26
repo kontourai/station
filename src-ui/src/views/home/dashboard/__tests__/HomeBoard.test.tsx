@@ -263,31 +263,56 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const asks = (thread: string, extra = {}) => ({
+  id: `needs_input:${thread}`,
+  kind: 'needs_input',
+  title: thread,
+  sessionId: thread,
+  source: { threadId: thread },
+  updatedAt: new Date().toISOString(),
+  ...extra,
+});
+
 describe('Needs you', () => {
-  test('lists a chat, an automation and nothing twice, and never offers Allow', async () => {
-    const asks = work('Which region?', { lifecycleLabel: 'Needs attention' });
+  test('lists what the bell counts, nothing twice, and never offers Allow', async () => {
+    const chat = work('Which region?', { lifecycleLabel: 'Needs attention' });
+    reads.attention = {
+      items: [
+        asks('Which region?'),
+        asks('triage', {
+          id: 'automation-stopped:triage',
+          kind: 'automation-stopped',
+          sessionId: undefined,
+          source: { jobName: 'triage' },
+        }),
+      ],
+    };
+    // One failed run is the automations' to show, not a question.
     reads.jobs.mockResolvedValue([
-      job('triage', ['failed'], { consecutiveFailures: 3 }),
+      job('weekly', ['failed'], { consecutiveFailures: 1 }),
     ]);
-    mount({ needsYou: [asks] });
-    const needs = part(/^Needs you/);
-    expect(await needs.findByText(/triage/)).toBeTruthy();
+    mount({ needsYou: [chat] });
+    const needs = part('Needs you 2');
     expect(needs.getAllByRole('listitem')).toHaveLength(2);
     expect(needs.getAllByText('Which region?')).toHaveLength(1);
+    expect(needs.getByText(/Paused itself after failures/)).toBeTruthy();
+    expect(await screen.findByText('weekly')).toBeTruthy();
+    expect(needs.queryByText('weekly')).toBeNull();
     expect(screen.queryByRole('button', { name: /Allow/ })).toBeNull();
+    fireEvent.click(
+      needs.getByRole('button', { name: 'Answer: Which region?' }),
+    );
+    expect(continueWork).toHaveBeenCalledWith(chat);
   });
 
-  test('"Nothing needs you" waits for every read', async () => {
-    let answer: (jobs: unknown[]) => void = () => {};
-    reads.jobs.mockReturnValue(
-      new Promise((resolve) => {
-        answer = resolve;
-      }),
-    );
-    mount();
+  test('"Nothing needs you" waits for the bell', () => {
+    reads.attention = undefined;
+    const view = mount();
     expect(screen.queryByText('Nothing needs you')).toBeNull();
-    await act(async () => answer([]));
-    expect(await screen.findByText('Nothing needs you')).toBeTruthy();
+    view.unmount();
+    reads.attention = { items: [] };
+    mount();
+    expect(screen.getByText('Nothing needs you')).toBeTruthy();
   });
 
   test('a read that fails says so and is not called quiet', async () => {
@@ -302,46 +327,43 @@ describe('Needs you', () => {
     expect(needs.queryByRole('button')).toBeNull();
   });
 
-  test('more than five are behind one button', async () => {
+  test('more than five are behind one button', () => {
+    const chats = Array.from({ length: 7 }, (_, index) => `chat ${index}`);
+    reads.attention = { items: chats.map((id) => asks(id)) };
     mount({
-      needsYou: Array.from({ length: 7 }, (_, index) =>
-        work(`chat ${index}`, { lifecycleLabel: 'Needs attention' }),
+      needsYou: chats.map((id) =>
+        work(id, { lifecycleLabel: 'Needs attention' }),
       ),
     });
-    const needs = part(/^Needs you/);
+    const needs = part('Needs you 7');
     expect(needs.getAllByRole('listitem')).toHaveLength(5);
     fireEvent.click(needs.getByRole('button', { name: 'Show all 7' }));
     expect(needs.getAllByRole('listitem')).toHaveLength(7);
   });
-});
 
-describe('Tasks that read the same', () => {
-  const task = (id: string) =>
-    work(id, {
-      kind: 'task',
-      kindLabel: 'Task · In review',
-      title: 'Retry failed invoices nightly',
-      lifecycleLabel: 'Needs attention',
-    });
+  test('what waits on another Station is a quiet line that leads there', () => {
+    const there = (id: string) =>
+      work(id, {
+        kind: 'remote-session',
+        environmentId: 'e1',
+        environmentLabel: 'Studio Mac',
+        lifecycleLabel: 'Needs attention',
+      });
+    const only = there('a');
+    const view = mount({ needsYou: [only] });
+    const needs = part('Needs you');
+    expect(needs.getByText('Nothing needs you')).toBeTruthy();
+    expect(needs.getByText(/^1 waits on/).textContent).toBe(
+      '1 waits on Studio Mac',
+    );
+    fireEvent.click(needs.getByRole('button', { name: 'Studio Mac' }));
+    expect(continueWork).toHaveBeenCalledWith(only);
+    view.unmount();
 
-  test('take one row, count one by one, and unfold in place', () => {
-    mount({ needsYou: ['t1', 't2', 't3'].map(task) });
-    const needs = part('Needs you 3');
-    expect(needs.getAllByRole('listitem')).toHaveLength(1);
-    expect(needs.getByText(/3 Tasks/)).toBeTruthy();
-    const unfold = needs.getByRole('button', {
-      name: 'Show: Retry failed invoices nightly',
-    });
-    expect(unfold.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(unfold);
-    expect(needs.getAllByRole('listitem')).toHaveLength(4);
-    const [first] = needs.getAllByRole('button', { name: /^Review: / });
-    fireEvent.click(first);
-    expect(continueWork).toHaveBeenCalledOnce();
-    fireEvent.click(needs.getByRole('button', { name: /^Hide: / }));
-    expect(needs.getAllByRole('listitem')).toHaveLength(1);
-    // The page keeps room for one row next time, not for three.
-    expect(readCardSizes(scope.apiBase).needs).toBeLessThanOrEqual(1);
+    mount({ needsYou: [there('a'), there('b')] });
+    expect(screen.getByText(/^2 wait on/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Studio Mac' }));
+    expect(navigate).toHaveBeenLastCalledWith('/chats');
   });
 });
 
@@ -495,6 +517,27 @@ describe('Your projects', () => {
     expect(continueWork).toHaveBeenCalledWith(last);
     fireEvent.click(projects.getByRole('button', { name: 'New project' }));
     expect(onNewProject).toHaveBeenCalledOnce();
+  });
+
+  test('a Task that is blocked or ready for review waits at its Project, not at the person', async () => {
+    reads.tasks.mockResolvedValue([
+      task('a', { status: 'blocked' }),
+      task('b', { status: 'review' }),
+      task('c'),
+    ]);
+    mount({
+      needsYou: [
+        work('a', {
+          kind: 'task',
+          kindLabel: 'Task · Blocked',
+          lifecycleLabel: 'Needs attention',
+        }),
+      ],
+    });
+    const projects = part('Your projects');
+    expect(await projects.findByText('2 waiting')).toBeTruthy();
+    expect(projects.getByText('3 open')).toBeTruthy();
+    expect(part('Needs you').getByText('Nothing needs you')).toBeTruthy();
   });
 
   test('what did not load is said in its place, never as nothing', async () => {
@@ -782,7 +825,6 @@ describe('the page keeps its shape', () => {
     projectsPending: true,
     sessionsPending: true,
     unreadPending: true,
-    tasksPending: true,
   };
   const heldRows = () =>
     [/^Needs you/, /^Working now/, /^Finished/, 'Your projects'].map((name) =>

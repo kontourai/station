@@ -4,7 +4,7 @@ import {
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
-import { needRows } from '../../../components/needs/needs-model';
+import { waitsElsewhere } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
 import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { listRead } from '../../../lib/list-read';
@@ -67,7 +67,6 @@ export function HomeBoard({
   // refused has no rows for this person, so nothing waits for it.
   const sessionsFailure = useOwnReadFailure(sessions);
   const inventoryFailure = useOwnReadFailure(inventory);
-  const tasksFailure = useOwnReadFailure(tasks);
   const chatsMissing =
     sessionsFailure?.retryable === true || inventoryFailure?.retryable === true;
   const taskRows = useMemo(
@@ -82,23 +81,18 @@ export function HomeBoard({
     tasks: taskRows,
     canContinue: (item) => canContinue(item, workFacts?.get(item.id)),
   });
-  const { sessionsPending, projectsPending, tasksPending, unreadPending } =
-    model;
+  const { sessionsPending, projectsPending, unreadPending } = model;
   const answered =
     needsAnswered &&
     (!missed || incomplete) &&
-    (!sessionsPending || sessionsFailure?.retryable === false) &&
-    (!tasksPending || tasksFailure?.retryable === false);
-  const unchecked =
-    incomplete || chatsMissing || tasksFailure?.retryable === true;
-  const lines = needRows({ needs, lanes, workFacts });
-  const waiting = lines.length;
+    (!sessionsPending || sessionsFailure !== null);
+  const waiting = needs.length;
   const working = lanes.running.length;
   const loose = rows.length - projects.length;
   const done = finished.length;
   // Each is kept from an answer only: a read that failed says nothing about
   // how many there are, and the next start needs the room of the last answer.
-  const sizesKnown = answered && !unchecked;
+  const sizesKnown = answered && !incomplete;
   useEffect(() => {
     if (sizesKnown) writeCardSizes(apiBase, { needs: waiting });
   }, [apiBase, sizesKnown, waiting]);
@@ -137,12 +131,12 @@ export function HomeBoard({
       >
         <PartBoundary name="needs" title="Needs you">
           <HomeNeeds
-            needs={lines}
-            waiting={needs.length}
+            needs={needs}
+            elsewhere={waitsElsewhere(lanes.needsYou)}
             expected={expected}
             lanes={lanes}
             model={model}
-            incomplete={unchecked}
+            incomplete={incomplete}
             missing={chatsMissing}
             answered={answered}
           />

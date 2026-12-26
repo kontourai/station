@@ -3,13 +3,7 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { relativeTime } from '../../utils/relativeTime';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
-import {
-  LockGlyph,
-  QuestionGlyph,
-  ShieldGlyph,
-  TargetGlyph,
-  WarningGlyph,
-} from '../icons/Glyph';
+import { QuestionGlyph, ShieldGlyph, WarningGlyph } from '../icons/Glyph';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import type { Need, NeedKind } from './needs-model';
 import { WorkDraft } from './WorkDraft';
@@ -22,8 +16,6 @@ const GLYPHS: Record<NeedKind, () => ReactNode> = {
   answer: () => <QuestionGlyph />,
   waiting: () => <QuestionGlyph />,
   failed: () => <WarningGlyph />,
-  blocked: () => <LockGlyph />,
-  review: () => <TargetGlyph />,
 };
 
 /** The mark of what a waiting thing asks for; its words say the same. */
@@ -46,21 +38,14 @@ export function NeedRow({
   onOpen,
   onSnooze,
   menuItems = [],
-  expanded,
-  member = false,
 }: {
   need: Need;
   now: number;
   facts?: WorkFacts;
   onOpen: (need: Need) => void;
-  /** For a chat or a Task. */
-  onSnooze?: (id: string, wakeAt: number) => void;
+  onSnooze?: (need: Need, wakeAt: number) => void;
   /** What else can be done with it from here, such as Mark done. */
   menuItems?: readonly RowMenuItem[];
-  /** Set when the button unfolds what the row stands for. */
-  expanded?: boolean;
-  /** Unfolded from the row above it, which already carries their mark. */
-  member?: boolean;
 }) {
   const { target } = need;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -74,14 +59,7 @@ export function NeedRow({
   });
   const text = (
     <>
-      {need.count ? (
-        <span className="need-row__title need-row__title--counted">
-          <span>{need.title}</span>
-          <span className="need-row__count"> · {need.count}</span>
-        </span>
-      ) : (
-        <span className="need-row__title">{need.title}</span>
-      )}{' '}
+      <span className="need-row__title">{need.title}</span>{' '}
       <span className="need-row__detail">
         {need.place}
         {'work' in target && <WorkDraft item={target.work} />}
@@ -91,7 +69,7 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row" data-member={member || undefined} {...gesture}>
+    <li className="need-row" {...gesture}>
       <NeedMark kind={need.kind} />
       {'work' in target ? (
         <WorkEntry
@@ -100,7 +78,7 @@ export function NeedRow({
           now={now}
           className="need-row__text"
           onOpen={() => onOpen(need)}
-          onSnooze={onSnooze && ((wakeAt) => onSnooze(target.work.id, wakeAt))}
+          onSnooze={onSnooze && ((wakeAt) => onSnooze(need, wakeAt))}
         >
           {text}
         </WorkEntry>
@@ -129,7 +107,6 @@ export function NeedRow({
       <Button
         size="sm"
         className="need-row__do"
-        aria-expanded={expanded}
         aria-label={`${need.action}: ${need.title}`}
         onClick={() => onOpen(need)}
       >

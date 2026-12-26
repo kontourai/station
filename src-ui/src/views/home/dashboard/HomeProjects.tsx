@@ -3,7 +3,7 @@ import { useApiQuery } from '@kontourai/station-sdk';
 import { fetchUsageRollup } from '@kontourai/station-sdk/usage-rollup-query';
 import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
-import { ArrowDownGlyph } from '../../../components/icons/Glyph';
+import { ArrowDownGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { ProjectIcon } from '../../../components/icons/ProjectIcon';
 import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
@@ -264,7 +264,7 @@ function Turns({
 }
 
 /** The column's title says what is open; a phone has no such title. */
-function OpenCount({ open }: { open: number }) {
+function OpenCount({ open, waiting }: { open: number; waiting: number }) {
   const count = open.toLocaleString();
   return (
     <>
@@ -274,6 +274,15 @@ function OpenCount({ open }: { open: number }) {
           ? `${count} ${open === 1 ? 'Task' : 'Tasks'} open`
           : 'No Tasks open'}
       </span>
+      {waiting > 0 && (
+        <>
+          {' · '}
+          <span className="home-projects__waiting">
+            <WarningGlyph />
+            {waiting.toLocaleString()} waiting
+          </span>
+        </>
+      )}
     </>
   );
 }
@@ -301,7 +310,7 @@ function OpenTasks({
             'Tasks'
           )
         ) : (
-          <OpenCount open={open} />
+          <OpenCount open={open} waiting={row.tasks?.waiting ?? 0} />
         )}
       </InlineLink>
     </div>
