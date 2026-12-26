@@ -42,19 +42,6 @@ export function createProposedChangeRoutes(service: ProposedChangeService) {
   });
 
   app.post(
-    '/bulk/approve',
-    validate(proposedChangeBulkDecisionSchema),
-    async (c) => {
-      try {
-        const changes = await service.bulkApprove(getBody(c));
-        return c.json({ success: true, data: changes });
-      } catch (error) {
-        return mapProposedChangeError(c, error);
-      }
-    },
-  );
-
-  app.post(
     '/bulk/reject',
     validate(proposedChangeBulkDecisionSchema),
     async (c) => {
