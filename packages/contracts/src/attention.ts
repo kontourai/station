@@ -11,6 +11,7 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
+import type { TaskStatus } from './task-graph.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
 export interface AttentionRequestReference {
@@ -121,6 +122,11 @@ export interface AttentionItemBase {
   createdAt: string;
   updatedAt: string;
   sessionId?: string;
+  /**
+   * The conversation `sessionId` runs in, only when its id is a different one.
+   * One conversation can have run in several Sessions, and it is one chat.
+   */
+  conversationId?: string;
   /**
    * Set when the user dismisses this current attention fact without deleting
    * any underlying activity. Presence means the user acknowledged THIS EXACT
@@ -923,6 +929,78 @@ export function attentionProjectCounts(
     counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
   }
   return counts;
+}
+
+/** The parts of an attention read that say what needs the reader. */
+export type NeedsYouRead = Pick<AttentionProjection, 'items'> &
+  Partial<
+    Pick<AttentionProjection, 'needsYouCount' | 'needsYouCountByProject'>
+  >;
+
+/**
+ * What needs the reader, from one attention read: the bell's number and
+ * everything that must agree with it. A surface that says "Needs you" asks
+ * this and nothing else. A Task that is blocked or ready for review, with
+ * nothing asked, is "waiting": it isn't in here.
+ */
+export interface NeedsYou {
+  /**
+   * `false` until a read arrived. The numbers are then 0 because nothing is
+   * known, so a surface must not say that nothing needs the reader.
+   */
+  known: boolean;
+  /** Open requests: the bell's number. */
+  requests: number;
+  /** Open requests by Project slug. A Project without one has no entry. */
+  requestsByProject: ReadonlyMap<string, number>;
+  /**
+   * How many chats have an open request, for a surface that leads to a list
+   * of chats. One chat can ask several things, and some requests have no chat
+   * (a device that wants to connect), so this differs from `requests`.
+   */
+  chats: number;
+  /**
+   * Open requests of one chat or Task, named by its conversation and every
+   * Session it has run in. 0 means it doesn't need the reader.
+   */
+  requestsOf(ids: Iterable<string | undefined>): number;
+}
+
+export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
+  const open = (read?.items ?? []).filter(isNeedsYouAttentionItem);
+  return {
+    known: read !== undefined,
+    // The Station's own numbers win: older Stations don't send them.
+    requests: read?.needsYouCount ?? open.length,
+    requestsByProject: read?.needsYouCountByProject
+      ? new Map(Object.entries(read.needsYouCountByProject))
+      : attentionProjectCounts(open),
+    chats: new Set(
+      open.flatMap(
+        ({ conversationId, sessionId }) => conversationId ?? sessionId ?? [],
+      ),
+    ).size,
+    requestsOf(ids) {
+      const wanted = new Set(ids);
+      wanted.delete(undefined);
+      return open.filter(
+        ({ conversationId, sessionId }) =>
+          wanted.has(conversationId) || wanted.has(sessionId),
+      ).length;
+    },
+  };
+}
+
+/**
+ * Whether a Task is "waiting": blocked or ready for review, with nothing
+ * asked. With an open request (`NeedsYou.requestsOf`) it needs the reader
+ * instead, and is never both.
+ */
+export function isTaskWaiting(status: TaskStatus, requests: number): boolean {
+  return (
+    requests === 0 &&
+    (status === 'blocked' || status === 'review' || status === 'verification')
+  );
 }
 
 export type AttentionInputReplyContext =

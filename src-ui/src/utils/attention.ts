@@ -2,6 +2,8 @@ import {
   isAcknowledgeableAttentionKind,
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
+  type NeedsYouRead,
+  needsYou,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
@@ -100,16 +102,8 @@ export function countPendingAttention(items: AttentionItem[]): number {
 }
 
 /** Shared by the Inbox page, the bell list and the bell badge. */
-export function needsYouAttentionTotal(
-  attention:
-    | { items: readonly AttentionItem[]; needsYouCount?: number }
-    | undefined,
-): number {
-  return (
-    attention?.needsYouCount ??
-    attention?.items.filter(isNeedsYouAttentionItem).length ??
-    0
-  );
+export function needsYouAttentionTotal(read: NeedsYouRead | undefined): number {
+  return needsYou(read).requests;
 }
 
 /**

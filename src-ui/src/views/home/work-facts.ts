@@ -96,6 +96,11 @@ export interface WorkFacts {
    * list row can show that differs between Tasks named alike.
    */
   taskCreatedAt?: string;
+  /**
+   * The Session a durable Task runs in now, once its conversation has moved on
+   * from the first one the Task names (`currentExecution`).
+   */
+  taskRunSessionId?: string;
   taskOpenQuestionCount?: number;
   taskQuestionsUnavailable?: true;
   taskAttention?:
@@ -390,6 +395,11 @@ export function buildWorkFacts({
       entry.cutOff = true;
     const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
     if (task?.createdAt) entry.taskCreatedAt = task.createdAt;
+    const taskRun = sessionByThread
+      .get(task?.sessionId?.trim() ?? '')
+      ?.currentSessionId?.trim();
+    if (taskRun && taskRun !== task?.sessionId?.trim())
+      entry.taskRunSessionId = taskRun;
     if (task?.openQuestionCountUnavailable)
       entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {

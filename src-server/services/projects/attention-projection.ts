@@ -5,7 +5,6 @@ import {
   type AttentionProjection,
   type AttentionSourceUnavailable,
   type AutomationStoppedAttentionItem,
-  attentionProjectCounts,
   type DevicePairingAttentionItem,
   type GateExceptionAttentionItem,
   type GateReviewAttentionItem,
@@ -13,6 +12,7 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  needsYou,
   type PluginLifecycleProposalAttentionItem,
   type ProposedChangeAttentionItem,
   type PullRequestFeedbackAttentionItem,
@@ -714,8 +714,10 @@ export class AttentionProjectionService {
     const decorated = undecorated.map((item) => {
       const version = acknowledgements?.get(item.id);
       const snooze = snoozes?.get(item.id);
+      const conversationId = this.otherConversationId(item, sessionsById);
       return {
         ...item,
+        ...(conversationId ? { conversationId } : {}),
         ...(version && version >= item.updatedAt
           ? { acknowledgedAt: version }
           : {}),
@@ -732,17 +734,35 @@ export class AttentionProjectionService {
     // acknowledge-not-dismiss design for a kind with nothing to delete.
     const pendingCount = items.filter(isPendingAttentionItem).length;
     attentionProjectionResults.record(items.length);
+    const needs = needsYou({ items });
     return {
       items,
       pendingCount,
-      needsYouCount: items.filter(isNeedsYouAttentionItem).length,
-      needsYouCountByProject: Object.fromEntries(attentionProjectCounts(items)),
+      needsYouCount: needs.requests,
+      needsYouCountByProject: Object.fromEntries(needs.requestsByProject),
       // #2064 review (c): absent when the read covered everything, so a
       // consumer cannot mistake an empty array for "not reported".
       ...(gateReviews.unavailable.length > 0
         ? { unavailableSources: gateReviews.unavailable }
         : {}),
     };
+  }
+
+  /**
+   * The conversation behind an item's Session when its id is a different one.
+   * A task on a paired Station carries that Station's conversation id, which
+   * names nothing here.
+   */
+  private otherConversationId(
+    item: AttentionItem,
+    sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  ): string | undefined {
+    const session = item.sessionId && sessionsById.get(item.sessionId);
+    return session &&
+      session.delegation?.environmentKind !== 'peer' &&
+      session.conversationId !== item.sessionId
+      ? session.conversationId
+      : undefined;
   }
 
   private snoozeEnabled(): boolean {

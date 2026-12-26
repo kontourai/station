@@ -1,7 +1,4 @@
-import {
-  attentionProjectCounts,
-  isNeedsYouAttentionItem,
-} from '@kontourai/station-contracts/attention';
+import { needsYou } from '@kontourai/station-contracts/attention';
 import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
@@ -231,22 +228,7 @@ function ProjectSidebarImpl() {
     hostRequestAuthority,
     projects.length > 0,
   );
-  const attentionByProject = useMemo(
-    () =>
-      attention?.needsYouCountByProject
-        ? new Map(Object.entries(attention.needsYouCountByProject))
-        : attentionProjectCounts(attention?.items ?? []),
-    [attention],
-  );
-  const chatsNeedYou = useMemo(
-    () =>
-      new Set(
-        (attention?.items ?? [])
-          .filter(isNeedsYouAttentionItem)
-          .flatMap(({ sessionId }) => sessionId ?? []),
-      ).size,
-    [attention],
-  );
+  const needs = useMemo(() => needsYou(attention), [attention]);
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
@@ -490,7 +472,7 @@ function ProjectSidebarImpl() {
             collapsed={effectiveCollapsed}
             onNavigate={isMobile ? closeMobile : undefined}
             accent={accentBySlug.get(project.slug)}
-            attentionCount={attentionByProject.get(project.slug) ?? 0}
+            attentionCount={needs.requestsByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
           />
         );
@@ -649,7 +631,7 @@ function ProjectSidebarImpl() {
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
-                chatsNeedYou={chatsNeedYou}
+                chatsNeedYou={needs.chats}
                 dockChats={chatInSideDock ? 'dock' : 'list in the dock'}
                 onOpenDockChats={openDockChats}
               />
