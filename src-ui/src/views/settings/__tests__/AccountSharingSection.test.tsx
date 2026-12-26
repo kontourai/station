@@ -177,7 +177,7 @@ test.each([false, true])(
       ),
     ).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(45_000));
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(ready ? 4 : 1);
   },
 );
 
@@ -224,43 +224,28 @@ test('refreshes an already active choice until its pending commit clears, then s
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-test('a stalled save stops polling and lets the operator confirm persistence without another write', async () => {
+test('a stalled save confirms persistence automatically without another write', async () => {
   const choice = { enabled: true as const, publicOrigin: OFFERED };
-  const active = {
-    ...off.active,
-    projectSharing: true,
-    localAccounts: true,
-    publicOrigin: OFFERED,
-  };
   let saved = false;
-  const read = vi.fn(async () =>
-    reply(
-      saved
-        ? { ...off, active, stored: choice }
-        : { ...off, active, pending: { choice, ready: true } },
-    ),
-  );
+  const read = vi.fn(async (_url: string, _init?: RequestInit) => {
+    return reply(saved ? on : { ...on, pending: { choice, ready: true } });
+  });
   vi.stubGlobal('fetch', read);
   vi.useFakeTimers();
-  try {
-    mount();
-    await act(() => vi.advanceTimersByTimeAsync(200));
-    expect(screen.getByText('Saving')).toBeTruthy();
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
-    expect(screen.getByText(/could not confirm it will survive/)).toBeTruthy();
-    expect(read.mock.calls.length).toBeGreaterThan(1);
-    const check = screen.getByRole('button', { name: 'Check again' });
-    const count = read.mock.calls.length;
-    await act(() => vi.advanceTimersByTimeAsync(5000));
-    expect(read).toHaveBeenCalledTimes(count);
-    saved = true;
-    fireEvent.click(check);
-    await act(() => vi.advanceTimersByTimeAsync(200));
-    expect(screen.getByText('On')).toBeTruthy();
-    expect(read).toHaveBeenCalledTimes(count + 1);
-  } finally {
-    vi.useRealTimers();
-  }
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(200));
+  expect(screen.getByText('Saving')).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(31_000));
+  const count = read.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(read).toHaveBeenCalledTimes(count);
+  saved = true;
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(count + 1);
+  expect(read.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(
+    false,
+  );
 });
 
 function signInMethods() {
@@ -421,9 +406,7 @@ test.each([
       expect(link.getAttribute('href')).toContain(
         '/consent/12345678-1234-4123-8123-123456789abc',
       );
-    expect(
-      screen.queryByText(/Waiting for Station to finish applying this change/),
-    ).toBeNull();
+    expect(screen.queryByText('Restarting')).toBeNull();
     if (outcome === undefined)
       expect(link.getAttribute('target')).toBe('_blank');
     expect(link.closest('.account-sharing__actions')).toBeTruthy();
@@ -450,17 +433,9 @@ test.each([
       );
       expect(review.close).not.toHaveBeenCalled();
       if (outcome === 'approved') {
-        expect(
-          await screen.findByText(
-            'Waiting for Station to finish applying this change…',
-          ),
-        ).toBeTruthy();
+        expect(await screen.findByText('Restarting')).toBeTruthy();
       } else {
-        expect(
-          screen.queryByText(
-            'Waiting for Station to finish applying this change…',
-          ),
-        ).toBeNull();
+        expect(screen.queryByText('Restarting')).toBeNull();
       }
     } else {
       expect(
@@ -516,13 +491,13 @@ test.each([
     'the app lost its credential',
     { code: 'credential_missing', message: 'credential_missing' },
     undefined,
-    ['Reconnect this app to Station', 'Then review the change again.'],
+    ['Reconnect this app to your Station', 'Then review the change again.'],
   ],
   [
     'the local Station does not match its pinned identity',
     { code: 'transport_tls', message: 'transport_tls' },
     undefined,
-    ['Reconnect this app to Station', 'Then review the change again.'],
+    ['Reconnect this app to your Station', 'Then review the change again.'],
   ],
   [
     'an approval origin on another host',
@@ -556,7 +531,7 @@ test.each([
     mount();
     await beginNativeReview();
     expect(screen.getByRole('alert').textContent).toBe(message.join(''));
-    expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
+    expect(screen.queryByText('Checking')).toBeNull();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
       'true',
     );
@@ -761,16 +736,17 @@ test('reconciles a lost native decision reply with late success without resubmis
   mount(true);
   await beginNativeReview();
   await act(() => vi.advanceTimersByTimeAsync(20_000));
-  expect(screen.getByText(/Checking whether Station applied/)).toBeTruthy();
+  expect(screen.getByText('Checking')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
-  await act(() => vi.advanceTimersByTimeAsync(24_000));
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
   expect(screen.queryByText(/Invite someone from Project settings/)).toBeNull();
   current = {
     ...on,
     pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready: true },
   };
-  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
   expect(screen.getByText('Saving')).toBeTruthy();
   expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
   expect(screen.queryByText(/Restart Station/)).toBeNull();
@@ -789,7 +765,7 @@ test('reconciles a lost native decision reply with late success without resubmis
 });
 
 test.each(['approved', 'lost-reply'] as const)(
-  'bounds %s reconciliation when the active choice never settles, then permits a fresh review',
+  'slows down checks after %s and allows a fresh review without automatically resubmitting',
   async (outcome) => {
     vi.useFakeTimers();
     review.mode.mockReturnValue('native');
@@ -808,7 +784,7 @@ test.each(['approved', 'lost-reply'] as const)(
     await beginNativeReview();
     expect(screen.queryByRole('alert')).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+    expect(screen.getByText('Still checking')).toBeTruthy();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
       'true',
     );
@@ -817,7 +793,8 @@ test.each(['approved', 'lost-reply'] as const)(
     ).toHaveProperty('disabled', false);
     const reads = fetch.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(90_000));
-    expect(fetch).toHaveBeenCalledTimes(reads);
+    expect(fetch).toHaveBeenCalledTimes(reads + 6);
+    expect(writes).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(writes).toBe(2);
@@ -879,7 +856,7 @@ test('a refused creation preserves draft and retry without watching for an apply
     'disabled',
     false,
   );
-  expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
+  expect(screen.queryByText('Checking')).toBeNull();
   const reads = fetch.mock.calls.length;
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   expect(fetch).toHaveBeenCalledTimes(reads);
@@ -910,14 +887,14 @@ test('says at once that no review could be opened, without watching for an apply
   expect(screen.getByRole('alert').textContent).toBe(
     'Station could not open the reviewNothing changed. Try again in a minute, or restart Station if this continues.',
   );
-  expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
+  expect(screen.queryByText('Checking')).toBeNull();
   expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
 });
 
 test.each([
-  ['settled by Retry', 'Retry', false],
+  ['settled automatically', undefined, false],
   ['settled by Cancel', 'Cancel', false],
-  ['kept on Retry while the change can still apply', 'Retry', true],
+  ['kept while the change can still apply', undefined, true],
   ['kept on Cancel while the change can still apply', 'Cancel', true],
   ['kept on a new review while it can still apply', 'Review change', true],
 ])(
@@ -936,7 +913,7 @@ test.each([
     mount();
     await beginNativeReview();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+    expect(screen.getByText('Still checking')).toBeTruthy();
     const choice = { enabled: true as const, publicOrigin: OFFERED };
     current = armed
       ? { ...off, pending: { choice, ready: true } }
@@ -949,21 +926,22 @@ test.each([
             reason: 'Station did not start with this setting.',
           },
         };
-    fireEvent.click(screen.getByRole('button', { name: button }));
-    await act(() => vi.advanceTimersByTimeAsync(1));
+    if (button) fireEvent.click(screen.getByRole('button', { name: button }));
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
     if (armed) {
-      expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+      expect(screen.getByText('Still checking')).toBeTruthy();
       return;
     }
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText(/last change was rolled back/)).toBeTruthy();
+    expect(screen.queryByText('Still checking')).toBeNull();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
-      String(button === 'Retry'),
+      String(button !== 'Cancel'),
     );
   },
 );
 
-test.each(['Retry', 'Review change'])(
+test.each(['automatic check', 'Review change'])(
   'an unconfirmed change keeps its warning when %s cannot read Station',
   async (button) => {
     vi.useFakeTimers();
@@ -971,11 +949,12 @@ test.each(['Retry', 'Review change'])(
     review.show.mockRejectedValue(new Error('lost reply'));
     let offline = false;
     let writes = 0;
+    let current = off;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
         if (offline) throw new TypeError('Failed to fetch');
-        if (init?.method !== 'PUT') return reply(off);
+        if (init?.method !== 'PUT') return reply(current);
         writes++;
         return confirmationReply();
       }),
@@ -984,12 +963,17 @@ test.each(['Retry', 'Review change'])(
     await beginNativeReview();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     offline = true;
-    fireEvent.click(screen.getByRole('button', { name: button }));
-    await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+    if (button === 'Review change')
+      fireEvent.click(screen.getByRole('button', { name: button }));
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(screen.getByText('Still checking')).toBeTruthy();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
       'true',
     );
+    offline = false;
+    current = on;
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(screen.getByText('On')).toBeTruthy();
     expect(writes).toBe(1);
   },
 );
@@ -1037,14 +1021,14 @@ test.each([
     await beginNativeReview();
     reviewing = false;
     await act(() => vi.advanceTimersByTimeAsync(4_500));
-    expect(screen.getByText(/Waiting for Station to finish/)).toBeTruthy();
+    expect(screen.getByText('Restarting')).toBeTruthy();
     current = on;
     await act(() => vi.advanceTimersByTimeAsync(1_500));
     expect(screen.getByText('On')).toBeTruthy();
   },
 );
 
-test('a retry rechecks server state and does not resubmit a change applied after the watch cutoff', async () => {
+test('a fresh review rechecks server state and does not resubmit a late success', async () => {
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
   review.show.mockRejectedValue(new Error('lost reply'));
@@ -1063,7 +1047,7 @@ test('a retry rechecks server state and does not resubmit a change applied after
   mount();
   await beginNativeReview();
   await act(() => vi.advanceTimersByTimeAsync(60_000));
-  expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+  expect(screen.getByText('Still checking')).toBeTruthy();
   current = on;
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   await act(() => vi.advanceTimersByTimeAsync(1));
@@ -1108,7 +1092,7 @@ test.each(['withdrawn', 'rolled-back'] as const)(
     expect(
       screen.getByRole('button', { name: 'Review change' }),
     ).toHaveProperty('disabled', false);
-    expect(screen.queryByText(/Checking whether/)).toBeNull();
+    expect(screen.queryByText('Checking')).toBeNull();
   },
 );
 
@@ -1146,7 +1130,7 @@ test.each([
       ...(pending ? { pending: { choice, ...pending } } : {}),
     };
     await act(() => vi.advanceTimersByTimeAsync(4_500));
-    expect(screen.getByText(/Checking whether Station applied/)).toBeTruthy();
+    expect(screen.getByText('Checking')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
     current = on;
     await act(() => vi.advanceTimersByTimeAsync(1_500));
@@ -1156,7 +1140,7 @@ test.each([
 );
 
 test.each([false, true])(
-  'an abandoned browser confirmation expires and stops polling (opened=%s)',
+  'an expired browser confirmation keeps checking only when opened (opened=%s)',
   async (opened) => {
     vi.useFakeTimers();
     let writes = 0;
@@ -1181,13 +1165,11 @@ test.each([false, true])(
       );
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     if (opened) {
-      expect(screen.getByText(/Checking whether Station applied/)).toBeTruthy();
+      expect(screen.getByText('Checking')).toBeTruthy();
       await act(() => vi.advanceTimersByTimeAsync(60_000));
     }
     expect(
-      screen.getByText(
-        opened ? /The change was not confirmed/ : /Confirmation expired/,
-      ),
+      screen.getByText(opened ? 'Still checking' : /Confirmation expired/),
     ).toBeTruthy();
     expect(
       screen.queryByRole('link', {
@@ -1202,7 +1184,7 @@ test.each([false, true])(
     ).toHaveProperty('disabled', false);
     const reads = fetch.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(90_000));
-    expect(fetch).toHaveBeenCalledTimes(reads);
+    expect(fetch).toHaveBeenCalledTimes(reads + (opened ? 6 : 0));
     expect(writes).toBe(1);
   },
 );
@@ -1351,9 +1333,7 @@ test('a caller that is not the operator is told so, and an uncertain apply is ch
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
-  expect(
-    await screen.findByText(/Checking whether Station applied/),
-  ).toBeTruthy();
+  expect(await screen.findByText('Checking')).toBeTruthy();
 });
 
 test('the section is absent until its Feature Preview is on, and asks for nothing', async () => {

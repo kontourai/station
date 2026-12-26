@@ -34,7 +34,8 @@ import { settingsRow } from './settings-catalog';
 /** How often to look again while the Station restarts into a change. */
 const RESTART_POLL_MS = 1_500;
 
-const RECONCILE_MAX_MS = 60_000;
+const FAST_CHECKS_MS = 60_000;
+const SLOW_CHECK_MS = 15_000;
 
 const SOURCE_LABEL: Record<
   AccountSharingOriginOption['sources'][number],
@@ -151,7 +152,7 @@ function reviewNotDecidedError(
       break;
     default:
       return {
-        title: 'Reconnect this app to Station',
+        title: 'Reconnect this app to your Station',
         description: 'Then review the change again.',
       };
   }
@@ -182,13 +183,15 @@ function SharingControls({
     authority.apiBase,
     authority.authorityKey,
   ];
-  const [restarting, setRestarting] = useState<{
+  const [watch, setWatch] = useState<{
     choice: AccountSharingChoice;
     /** `lastOutcomeAt` before this change could be approved. */
     previousApplyAt: string | null | undefined;
     until: number;
+    delayed?: boolean;
     replyLost?: boolean;
   }>();
+  const restarting = watch?.delayed ? undefined : watch;
   const [confirmation, setConfirmation] = useState<{
     id: string;
     reviewUrl: string;
@@ -215,10 +218,17 @@ function SharingControls({
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: ({ state }) =>
-      restarting || confirmation || (!commitDelayed && isCommitting(state.data))
-        ? RESTART_POLL_MS
-        : false,
+    refetchInterval: ({ state }) => {
+      if (
+        state.error instanceof StationHttpError &&
+        [401, 403, 404].includes(state.error.status)
+      )
+        return false;
+      if (restarting || confirmation) return RESTART_POLL_MS;
+      if (isCommitting(state.data))
+        return commitDelayed ? SLOW_CHECK_MS : RESTART_POLL_MS;
+      return watch || state.data?.pending?.ready ? SLOW_CHECK_MS : false;
+    },
   });
   const mutation = useMutation({
     gcTime: 0,
@@ -242,7 +252,6 @@ function SharingControls({
   const [error, setError] = useState<SharingError>();
   const [uncertain, setUncertain] = useState(false);
 
-  const [needsRecheck, setNeedsRecheck] = useState(false);
   const view = query.data;
   const committing = isCommitting(view);
   useEffect(() => {
@@ -289,10 +298,10 @@ function SharingControls({
         setConfirmation(undefined);
         setDraft(confirmation.choice);
         if (confirmation.opened) {
-          setRestarting({
+          setWatch({
             choice: confirmation.choice,
             previousApplyAt: confirmation.previousApplyAt,
-            until: Date.now() + RECONCILE_MAX_MS,
+            until: Date.now() + FAST_CHECKS_MS,
             replyLost: true,
           });
         } else {
@@ -305,56 +314,51 @@ function SharingControls({
   }, [confirmation, view]);
 
   useEffect(() => {
-    if (!restarting) return;
+    if (!watch) return;
     if (query.isSuccess && view) {
-      if (sameChoice(activeChoice(view), restarting.choice)) {
-        setRestarting(undefined);
-        setDraft(undefined);
+      if (sameChoice(activeChoice(view), watch.choice)) {
+        setWatch(undefined);
         setError(undefined);
         return;
       }
-      // Compare Station's own times: this device's clock may differ. A change
-      // that is still pending has no outcome, whatever the last one was.
+      // Compare Station's own times. A pending change has no outcome yet.
       if (
         !view.pending &&
         view.lastApply &&
-        restarting.previousApplyAt !== undefined &&
-        view.lastApply.at !== restarting.previousApplyAt &&
-        sameChoice(view.lastApply.choice, restarting.choice) &&
+        watch.previousApplyAt !== undefined &&
+        view.lastApply.at !== watch.previousApplyAt &&
+        sameChoice(view.lastApply.choice, watch.choice) &&
         view.lastApply.outcome !== 'applied'
       ) {
-        setRestarting(undefined);
-        setDraft(restarting.choice);
+        setWatch(undefined);
+        if (!watch.delayed) setDraft(watch.choice);
         return;
       }
     }
+    if (watch.delayed) return;
     const timer = window.setTimeout(
       () => {
-        setRestarting(undefined);
-        setDraft(restarting.choice);
-        setNeedsRecheck(true);
-        setError({
-          title: 'The change was not confirmed',
-          description: 'Check Station before trying again.',
-        });
+        setDraft(watch.choice);
+        setWatch({ ...watch, delayed: true });
       },
-      Math.max(0, restarting.until - Date.now()),
+      Math.max(0, watch.until - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [restarting, view, query.isSuccess]);
+  }, [watch, view, query.isSuccess]);
 
   async function apply() {
     if (!draft) return;
-    if (!needsRecheck) setError(undefined);
+    setError(undefined);
     let previousApplyAt = lastOutcomeAt(view);
     try {
-      if (needsRecheck) {
+      if (watch?.delayed) {
         const checked = await query.refetch();
         if (!checked.isSuccess) return;
         previousApplyAt = lastOutcomeAt(checked.data);
         const applied = sameChoice(activeChoice(checked.data), draft);
-        if (!applied && checked.data.pending?.ready) return;
-        setNeedsRecheck(false);
+        if (checked.data.storedUnreadable || checked.data.pending?.ready)
+          return;
+        setWatch(undefined);
         setError(undefined);
         if (applied) {
           setDraft(undefined);
@@ -373,10 +377,10 @@ function SharingControls({
       } else {
         setUncertain(result.changed && result.durabilityUncertain === true);
         if (result.changed)
-          setRestarting({
+          setWatch({
             choice: draft,
             previousApplyAt,
-            until: Date.now() + RECONCILE_MAX_MS,
+            until: Date.now() + FAST_CHECKS_MS,
           });
       }
       setDraft(undefined);
@@ -401,10 +405,10 @@ function SharingControls({
         setError({ title: userFacingErrorMessage(cause) });
         return;
       }
-      setRestarting({
+      setWatch({
         choice: draft,
         previousApplyAt,
-        until: Date.now() + RECONCILE_MAX_MS,
+        until: Date.now() + FAST_CHECKS_MS,
         replyLost: true,
       });
       await client.invalidateQueries({ queryKey: key });
@@ -417,8 +421,8 @@ function SharingControls({
     const shown = error;
     const { isSuccess, data } = await query.refetch();
     // An armed change can still take effect, so its warning stays.
-    if (!isSuccess || (needsRecheck && data.pending?.ready)) return;
-    setNeedsRecheck(false);
+    if (!isSuccess || data.storedUnreadable || data.pending?.ready) return;
+    setWatch((current) => (current === watch ? undefined : current));
     setError((current) => (current === shown ? undefined : current));
   }
 
@@ -439,7 +443,7 @@ function SharingControls({
       );
       if (typeof status === 'object') {
         setConfirmation(undefined);
-        setRestarting(undefined);
+        setWatch(undefined);
         const active = observedActiveChoice.current;
         if (!active || !sameChoice(active, confirmation.choice)) {
           setDraft(confirmation.choice);
@@ -455,13 +459,13 @@ function SharingControls({
       } else if (status !== undefined) {
         setConfirmation(undefined);
         if (status === 'approved') {
-          setRestarting({
+          setWatch({
             choice: confirmation.choice,
             previousApplyAt: confirmation.previousApplyAt,
-            until: Date.now() + RECONCILE_MAX_MS,
+            until: Date.now() + FAST_CHECKS_MS,
           });
         } else {
-          setRestarting(undefined);
+          setWatch(undefined);
           if (status === 'expired') {
             setDraft(confirmation.choice);
             setError(CONFIRMATION_EXPIRED);
@@ -475,10 +479,10 @@ function SharingControls({
       surface.close();
       setDraft(confirmation.choice);
       setConfirmation(undefined);
-      setRestarting({
+      setWatch({
         choice: confirmation.choice,
         previousApplyAt: confirmation.previousApplyAt,
-        until: Date.now() + RECONCILE_MAX_MS,
+        until: Date.now() + FAST_CHECKS_MS,
         replyLost: true,
       });
       await client.invalidateQueries({ queryKey: key });
@@ -495,7 +499,14 @@ function SharingControls({
   const unreachable =
     query.isError &&
     !(query.error instanceof StationHttpError && query.error.status < 500);
-  const working = !!(error || draft || confirmation || mutation.isPending);
+  const working = !!(
+    watch ||
+    committing ||
+    error ||
+    draft ||
+    confirmation ||
+    mutation.isPending
+  );
   if (query.isError && !restarting && !(view && working && unreachable)) {
     const status =
       query.error instanceof StationHttpError ? query.error.status : undefined;
@@ -554,31 +565,35 @@ function SharingControls({
     '';
   const changed = !sameChoice(choice, active);
   const canRestart = view.restart === 'supervised';
-  const statusBadge = committing ? (
-    commitDelayed ? (
-      <StatusChip tone="caution">Unconfirmed</StatusChip>
-    ) : (
-      <StatusChip tone="active" running>
+  const statusBadge =
+    (committing && commitDelayed) || watch?.delayed ? (
+      <StatusChip role="status" tone="caution" running>
+        Still checking
+      </StatusChip>
+    ) : committing ? (
+      <StatusChip role="status" tone="active" running>
         Saving
       </StatusChip>
-    )
-  ) : confirmation ? (
-    <StatusChip tone="caution">Awaiting review</StatusChip>
-  ) : restarting ? (
-    <StatusChip tone="active" running>
-      {restarting.replyLost ? 'Checking' : 'Restarting'}
-    </StatusChip>
-  ) : changed ? (
-    <StatusChip tone="caution">Unsaved</StatusChip>
-  ) : (
-    <StatusChip tone={view.active.localAccounts ? 'positive' : 'neutral'}>
-      {view.active.localAccounts
-        ? 'On'
-        : view.active.externalProvider
-          ? 'Provider'
-          : 'Off'}
-    </StatusChip>
-  );
+    ) : confirmation ? (
+      <StatusChip tone="caution">Awaiting review</StatusChip>
+    ) : restarting ? (
+      <StatusChip role="status" tone="active" running>
+        {restarting.replyLost ? 'Checking' : 'Restarting'}
+      </StatusChip>
+    ) : changed ? (
+      <StatusChip tone="caution">Unsaved</StatusChip>
+    ) : (
+      <StatusChip
+        role="status"
+        tone={view.active.localAccounts ? 'positive' : 'neutral'}
+      >
+        {view.active.localAccounts
+          ? 'On'
+          : view.active.externalProvider
+            ? 'Provider'
+            : 'Off'}
+      </StatusChip>
+    );
 
   return (
     <div className="content-stack account-sharing">
@@ -658,13 +673,6 @@ function SharingControls({
               )}
             </fieldset>
           )}
-          {restarting ? (
-            <p className="settings__field-hint" role="status">
-              {restarting.replyLost
-                ? 'Checking whether Station applied this change…'
-                : 'Waiting for Station to finish applying this change…'}
-            </p>
-          ) : null}
           {!restarting && !confirmation && changed && (
             <ActionRow
               className="account-sharing__actions"
@@ -674,7 +682,7 @@ function SharingControls({
                   disabled={mutation.isPending}
                   onClick={() => {
                     setDraft(undefined);
-                    if (needsRecheck) void recheck();
+                    if (watch?.delayed) void recheck();
                     else setError(undefined);
                   }}
                 >
@@ -717,24 +725,10 @@ function SharingControls({
           {view.lastApply.reason}
         </p>
       )}
-      {committing && commitDelayed && (
-        <ErrorState
-          title="Save unconfirmed"
-          description="The change is active, but Station could not confirm it will survive a restart."
-          action={
-            <Button
-              disabled={query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              Check again
-            </Button>
-          }
-        />
-      )}
-      {view.pending && !committing && !restarting && !confirmation && (
+      {view.pending && !committing && !watch && !confirmation && (
         <p className="settings__field-hint" role="status">
           {view.pending.ready
-            ? 'A change is still pending. Check Station before trying again.'
+            ? 'A change is still pending. Checking automatically…'
             : 'A previous change is still pending. Apply again to finish it.'}
         </p>
       )}
@@ -779,7 +773,7 @@ function SharingControls({
           {view.startupFailure}
         </p>
       )}
-      {!restarting && (unreachable || (needsRecheck && error)) ? (
+      {!watch && !committing && unreachable ? (
         <ErrorState
           variant="compact"
           {...(error ?? {

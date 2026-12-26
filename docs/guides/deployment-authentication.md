@@ -148,20 +148,19 @@ force, so turning the preview off never signs invited people out.
   turns stop, as in any restart, and the review says so. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
   sidecar) refuses the change instead of applying half of it.
-  When the active choice already matches an armed pending choice, Settings
-  refreshes for up to 30 seconds to observe the startup commit clearing it.
-  During this check, Settings shows **Saving**. If the change remains pending,
-  select **Check again** to recheck persistence without writing the choice
-  again or requesting another restart.
+  When the active choice matches an armed pending change, Settings shows
+  **Saving**. If the new process has yet to commit it after 30 seconds, the
+  row says **Still checking** and refreshes every 15 seconds while visible.
   If a review fails before anything can be decided, Settings says why and keeps
   the draft. An app connected at a different hostname from the
   configured approval origin is told which address to use.
-  A lost review or apply reply is treated as uncertain: Settings checks the
-  server for up to 60 seconds before restoring an unconfirmed draft. A retry
-  first rechecks active and pending state to avoid submitting a late-applied
-  choice again. Restart watching uses the same bound. An unused confirmation
-  expires at its server-issued deadline; an opened review gets a bounded
-  reconciliation window because its decision might still be in flight.
+  If a reply is lost or a restart takes time, Settings checks the active
+  choice and the last recorded outcome. After a minute it restores the draft
+  and continues checking every 15 seconds while the page is visible. These
+  checks never submit a change. Starting another review first checks whether
+  the change already took effect or a restart is still pending.
+  An unused confirmation expires at its deadline. If the review was opened,
+  Settings keeps checking because a decision may already be on its way.
   The app action names the OS dialog; browsers open the separate review page.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for

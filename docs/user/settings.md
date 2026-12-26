@@ -204,8 +204,8 @@ search Settings for **password** and open **Accounts and sign-in**.
    when inviting someone on another device.
 3. Select **Review change**. In the native app, select **Review in the app dialog**
    and confirm the restart in the system dialog. In a browser, select **Open review**
-   and confirm on the separate page. Wait for **On**. If saving stays unconfirmed, select
-   **Check again** to check whether Station saved the change.
+   and confirm on the separate page. Wait for **On**. If you see **Still checking**,
+   leave Settings open. It checks automatically without sending the change again.
 4. Open **Project settings → People and access** and invite someone. They
    choose a username and password, sign in and accept the invitation. Approve
    their browser separately. A Project invitation covers that Project's
