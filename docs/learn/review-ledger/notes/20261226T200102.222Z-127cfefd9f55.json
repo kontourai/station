@@ -1,0 +1,17 @@
+{
+  "revision": "ee1fa20eb8a41c4f650ba3322e08a403abf49aad",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the row that names the proposal card: its owner and what it does are unchanged. A failure now shows through the shared ErrorState instead of a plain paragraph.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the paragraphs on Create Task, the first step and Show all: they do not describe how a failure looks. Its words are the same; only the shared error look is new.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Task proposal paragraphs: requests, refusals and codes are unchanged. The card shows the same sentence for a failure in the shared error look.","inputs":["docs/reference/api.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the standing Task proposal paragraph: no client call or shape changed, only how the card shows a failure.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the proposal section: Create Task, Open Task and staying in the chat work as described. Only the look of a failure on the card changed.","inputs":["docs/reference/station-docs.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the steps for Create Task, Not now and Open Task, and the sentence about the recovery error with its retry: the error keeps its words and Create Task still finishes saving the same Task.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/TaskProposalCard.tsx"]}
+  ]
+}

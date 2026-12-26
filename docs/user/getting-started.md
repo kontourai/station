@@ -74,14 +74,16 @@ a phone, open the answer’s **⋯** menu to find **Basis**.
 Choose **New Project** on Home. Pick **A folder** to use one already on the
 computer, or **Clone from Git** for a repository. Open the Project and choose
 **New Task**, describe the idea and choose **Start**. The agent proposes a
-title, a goal and a checklist; choose **Create Task** on the proposal.
+title, a goal and a checklist; choose **Create Task** on the proposal, then
+**Open Task**.
 [Start Your First Task](#start-your-first-task) explains what creating a Task
 does, and what it leaves to you.
 
 ### 5. Ask an agent inside the Task
 
 Open **Chat** in the Task. Choose **Ask an agent**, pick the Agent
-you want to do the work and write your request.
+you want to do the work and write your request. Agents that can't answer now
+come last in the list, with the reason.
 Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
@@ -2003,7 +2005,7 @@ unavailable.
 
 1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
-3. Choose **Create Task** on the proposal to keep its brief and linked chat. The Task opens with its brief and references; accepting does not assign an Agent or start an execution Session.
+3. Choose **Create Task** on the proposal to keep its brief and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Linked chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
 
 In new chats and New Task conversations, drop an image onto the composer or paste
@@ -2027,9 +2029,9 @@ while the image fits the screen, or tap the chevrons below the image. Pinch to
 zoom and drag to pan. Open **⋯** for fit, actual size, and zoom controls. Use
 the download icon to save the current image.
 
-An existing chat can become a Task through **New Task from this** in its More menu.
-The **Add to Task** picker also offers **New Task from this** for an answer or input.
-**New Task from this** prepares shaping in the same chat without clearing your
+An existing chat can become a Task through **Make this a Task** in its More menu.
+The **Add to Task** picker also offers **Make this a Task** for an answer or input.
+**Make this a Task** prepares shaping in the same chat without clearing your
 unsent text or staged files. If a turn is running, the shaping request waits as
 a follow-up. Navigating away or changing Station while the request is being
 prepared cancels it. Type any focus or refinement as your next message. New
