@@ -1,0 +1,7 @@
+{
+  "revision": "e67fbb4991724dcec05d787afd58eefd9b15861e",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Lockfile updated only for devDependency @kontourai/plumb 0.3.0 -> 0.3.1 (zero runtime deps); no security, privacy, or Play data-safety claims changed.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

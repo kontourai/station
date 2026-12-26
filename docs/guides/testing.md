@@ -739,6 +739,51 @@ Qualification`, whose repair episode and health trackers report it. An
 allowlist entry for a workflow that is gone or no longer scheduled fails the
 test.
 
+### Main: Guardian (`PR: CI` push failures)
+
+[`.github/workflows/main-guardian.yml`](../../.github/workflows/main-guardian.yml)
+(**Main: Guardian**) watches completed canonical `push`-to-`main` runs of
+**PR: CI** (`workflow_run`, filtered to `branches: [main]`, plus manual
+`workflow_dispatch` with `run_id`) with least-privilege `contents: read`,
+`actions: read`, and `issues: write` under concurrency group
+`main-guardian-main` (`cancel-in-progress: false`).
+
+- On `failure` or `timed_out`, [`scripts/main-guardian-incident.mjs`](../../scripts/main-guardian-incident.mjs)
+  (`record-failure`) consumes `@kontourai/plumb/incident` (`collectGitHubCiIncident`,
+  `formatCiIncidentMarker`) and `@kontourai/plumb/lease` (`GitHubIssueLeaseStore`,
+  `escalateCiIncident`) to collect a bounded `ci-incident/v1` packet (failed
+  jobs and steps, token-redacted log tails, last green `main` SHA, suspect
+  commits and PR numbers), upload it as a 14-day workflow artifact, and
+  maintain the issue under Plumb's default `plumb:ci-incident` label.
+  Station also applies `ci:red`, `bug`, and `P1`. Manual dispatch checks the
+  source run's identity, repository, event, branch and conclusion before
+  publishing evidence. The intake waits for the issue to appear in GitHub's
+  label index before releasing its lease. A failed readback fails the workflow.
+- On `success`, `record-green` looks for matching open episodes. It requires
+  the current main tip, a verified Nightly source receipt for that exact SHA,
+  non-provisional fast checks, a successful job for each failed job name
+  across the episode (including Plumb's `recoveryJobNames`) and proof that
+  the failed commit is an ancestor. Incomplete recovery evidence blocks
+  closure. Guardian checks Plumb's trusted issue number against a direct
+  read, compares the issue body and rechecks the main tip before writing.
+  Plumb requires a closed tracker and a verifier comment from
+  `github-actions[bot]`. This identity is shared across workflows that use the
+  repository token. Limit issue write permissions to trusted workflows.
+  If someone closes an unverified tracker, reopen that issue before
+  retrying intake. Creating a replacement would lose prior job requirements
+  and active leases. Reconcile duplicate trackers before resuming.
+  GitHub offers no atomic check-and-close operation. Skipped, unrelated or older
+  successes leave the issue open. A changed job name or inconclusive proof
+  requires operator review. A matching job name alone cannot prove that an
+  individual failing test ran again.
+
+The [Guardian decision](../decisions/ci-guardian.md) describes the
+observation period and the evidence required before changing the queue.
+The [official plugin](https://github.com/kontourai/station-plugins/tree/main/plugins/ci-guardian)
+starts offline. Configure its private GitHub CLI connection and allow the
+repository to discover the issue. The workflow records
+evidence and recovery. A person still owns remediation.
+
 The sidebar names below describe the primary trigger or delivery family.
 `PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs every six hours or by manual dispatch. `Repo:` identifies housekeeping even when scheduled
 or driven by PR events. `Tool:` identifies dispatch-only diagnostics and
@@ -785,6 +830,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
+| [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |

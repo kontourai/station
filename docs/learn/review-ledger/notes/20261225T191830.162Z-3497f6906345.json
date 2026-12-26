@@ -1,0 +1,19 @@
+{
+  "revision": "1970b8bb17ff8b9786d89ca84406c0cd69be1c89",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only added the Main: Guardian subsection and workflow table entry in docs/guides/testing.md; all existing verification lanes, headings, anchors, fixture rules, and host-slot rules cited by downstream docs are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
