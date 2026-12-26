@@ -67,6 +67,9 @@ vi.mock(
       typeof import('@kontourai/station-sdk/task-relationships')
     >()),
     useTaskChildrenQuery: () => ({ isSuccess: true, data: { children: [] } }),
+    // Its own behavior is task-history.test.tsx. A failed read would add an
+    // alert to Details in the middle of another test.
+    useTaskHistoryQuery: () => ({ isLoading: true }),
   }),
 );
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
