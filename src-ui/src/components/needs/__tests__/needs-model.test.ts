@@ -112,6 +112,31 @@ describe('what needs the person', () => {
     });
   });
 
+  test('a stopped Flow run is one row that opens the run', () => {
+    const openHref = '/projects/web/flow-console?run=run.1';
+    const [need] = collectNeeds({
+      lanes: lanes([]),
+      attention: [
+        attention({
+          id: 'gate-exception:web:run.1:verify',
+          kind: 'gate-exception',
+          title: 'Release stopped at “Verify”',
+          openHref,
+          projectSlug: 'web',
+          source: { runId: 'run.1', gateId: 'verify', projectSlug: 'web' },
+        } as Partial<AttentionItem>),
+      ],
+      projectNames: names,
+    });
+    expect(need).toMatchObject({
+      title: 'Release stopped at “Verify”',
+      place: 'Web',
+      what: 'Needs a decision',
+      action: 'Review',
+      target: { attention: { openHref } },
+    });
+  });
+
   test('two requests of one chat are two rows, each with its own words', () => {
     const titles = collectNeeds({
       lanes: lanes([waiting('chat')]),

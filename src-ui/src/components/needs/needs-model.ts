@@ -88,7 +88,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'proposed-change': 'A proposed change',
   'plugin-lifecycle-proposal': 'An agent asks to change an app',
   'gate-review': 'A review waits for you',
-  'gate-exception': 'A check waits for your decision',
+  'gate-exception': 'Needs a decision',
   review_pending: 'A review waits for you',
   approval: attentionWord('approval'),
   'automation-stopped': 'Paused itself after failures',
