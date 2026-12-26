@@ -246,6 +246,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
 
   // Generates a synthetic frame and encodes a private WebM with real FFmpeg when available.
   'src-server/services/browser/__tests__/browser-human-recording.test.ts',
+  // Starts one idle Node child that holds a browser profile, and waits until
+  // the system no longer lists it, before the profile may go.
+  'src-server/services/browser/__tests__/browser-project-deletion.test.ts',
   // Explicit opt-in ffmpeg fixture; owns its video, children and Project home.
   'src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts',
   'src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts',
@@ -756,6 +759,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2961: six real claimants race the one host-owner claim, and a real
   // SIGKILLed process proves stale-sidecar reclamation.
   'packages/shared/src/__tests__/instance-registry.test.ts',
+  // Runs one `sh` to prove the command a refusal names is safe to paste.
+  'packages/shared/src/__tests__/station-home-update-hold.test.ts',
+  // Reads folder permissions with one PowerShell run, on Windows only.
+  'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Runs small node children to prove when a quiet command is ended.
+  'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // Real child processes contend for a lock whose release was made to fail.
   'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
@@ -839,8 +848,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/heavy-check-slots.test.ts',
   // Drives verification CLI admission without launching compilers.
   'scripts/__tests__/live-service-verification.process.test.ts',
-  // Real loopback file-server CLI with owned child cleanup and artifact replacement.
-  'scripts/__tests__/install-smoke-file-server.test.ts',
+  // Runs the package-release script as a real child against a stand-in `gh`
+  // on PATH, to see the exact commands it gives it. Single-shot children.
+  'scripts/__tests__/publish-package-releases.test.ts',
   // Asks git (`check-ignore`, `ls-files`) whether the generated Basis MCP app
   // bundles are ignored and untracked, because .gitignore's text cannot say
   // whether a rule still matches or a file was force-added. Two single-shot
@@ -876,10 +886,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // paths' EXIT STATUS and printed verdicts are proven, not just the pure
   // evaluation functions.
   'scripts/__tests__/codeql-sarif-policy.cli.test.ts',
-  // Runs the security-analysis gate-change job's real bash/git script as a
-  // child process against throwaway fixture repositories (partial fetch,
-  // merge base, .github/ diff). Single-shot spawns, no wall-clock assertion.
-  'scripts/__tests__/security-analysis-gate-change.test.ts',
   // station#1312: same shape again — the issue-lifecycle module graph is
   // loaded in fresh node children, one entry module per case, because only a
   // cold import proves the graph has no evaluation-order cycle; in-process
@@ -997,6 +1003,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // bash against disposable Git repositories (merge, worktree, judge child,
   // a fake npm standing in for the capture).
   'scripts/__tests__/gallery-pr-composition.test.ts',
+  // Starts the wrapper and a stand-in runner, once through a bash pipe.
+  'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.
   'scripts/__tests__/gallery-ui-audit.browser.test.ts',
   // Launches one headless Chromium for the gallery error-surface probe's
@@ -1200,6 +1208,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
+  // Runs the real process supervisor and server on throwaway homes, ephemeral
+  // ports, to prove which process may open a home whose update is trialled.
+  'scripts/__tests__/service-update-admission.test.ts',
+  // Settles a failed update against the real launcher, as service-launcher.test.
+  'scripts/__tests__/service-update-recovery.test.ts',
+  // Stops applying a choice at every change to the disk, one short child each,
+  // and starts the real launcher on what is left; no wall-clock assertion.
+  'scripts/__tests__/service-update-interruptions.test.ts',
   // #2675 D: installs two fixture archives with the real install.sh and runs
   // the real launcher, whose child stages with install.sh again.
   'scripts/__tests__/service-launcher-e2e.test.ts',
@@ -1450,9 +1466,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Executes the Station three-state readiness boundary as a real child so
   // its JSON and 0/1/2 process contract cannot be mistaken for a unit mock.
   'scripts/__tests__/veritas-readiness-evidence.test.ts',
+  'scripts/__tests__/veritas-repo-map.test.ts',
   'scripts/__tests__/verification-stress.test.ts',
   'scripts/__tests__/verify-desktop-clean-checkout.test.ts',
   // Vite's real page/worker fixture owns an esbuild service child.
+  'scripts/__tests__/vite-import-helper.test.ts',
   'scripts/__tests__/vite-ui-assets.test.ts',
   // Same real Vite build fixture shape, so the same esbuild service child.
   'scripts/__tests__/vite-third-party-licenses.test.ts',
@@ -1710,6 +1728,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Task binding mounts the real renderer over a public diff route and real Git fixture.
   'src-ui/src/__tests__/TaskWorkspaceView.test.tsx',
   'src-server/services/projects/__tests__/workspace-diff-service.test.ts',
+  // Commits chosen files in real repositories and reads each commit with plain git.
+  'src-server/services/projects/__tests__/commit-choice.test.ts',
   // Capture primitives exercise real Git repositories, including storage exclusion.
   'src-server/routes/__tests__/browser-agent-capture.test.ts',
   'src-server/routes/__tests__/device-agent-capture.test.ts',
@@ -1818,6 +1838,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
+  // A second process keeps replacing the identity record while this one reads.
+  'src-server/services/ssh/__tests__/environment-record-replaced.process.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',

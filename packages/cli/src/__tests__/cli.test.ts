@@ -694,14 +694,14 @@ describe('runCli', () => {
   });
   test('dispatches environment commands through the injected root security service', async () => {
     const { runCli } = await loadCliWithLifecycleMocks();
-    const initialize = vi.fn().mockResolvedValue({
+    const readExistingRecord = vi.fn().mockResolvedValue({
       schemaVersion: 1,
       environmentId: '11111111-1111-4111-8111-111111111111',
       credential: 'secret-not-for-logs',
     });
     const createEnvironmentSecurityService = vi.fn(() => ({
-      initialize,
-      readExistingRecord: vi.fn(),
+      initialize: vi.fn(),
+      readExistingRecord,
       rotateCredential: vi.fn(),
       resetEnvironment: vi.fn(),
     }));
@@ -715,7 +715,7 @@ describe('runCli', () => {
     expect(createEnvironmentSecurityService).toHaveBeenCalledWith(
       expect.stringMatching(/instances\/stable$/),
     );
-    expect(initialize).toHaveBeenCalledOnce();
+    expect(readExistingRecord).toHaveBeenCalledOnce();
     expect(JSON.stringify(stdout.mock.calls)).not.toContain(
       'secret-not-for-logs',
     );

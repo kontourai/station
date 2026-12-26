@@ -42,6 +42,8 @@ import {
 
 const makeTempDir = trackTempDirs();
 const RACE_MS = 1_500;
+/** The longest a race goes on while it has not yet seen what it must see. */
+const RACE_LIMIT_MS = 15_000;
 const SENTINEL = Buffer.from('SENTINEL-BYTES-OUTSIDE-THE-LIBRARY');
 const INSIDE = Buffer.from('inside the Library');
 
@@ -144,10 +146,14 @@ function isTypedRefusal(error: unknown) {
 /**
  * Run `operation` repeatedly while `churn` keeps changing the Library tree.
  * Each churn step must leave the tree as it found it once it completes.
+ * The race lasts RACE_MS. On a busy machine that can be too few operations to
+ * see each outcome in `mustSee`, so it goes on until it has, for at most
+ * RACE_LIMIT_MS; `expectSeen` then fails for an outcome that never came.
  */
 async function race(
   operation: (index: number) => Promise<Buffer | undefined>,
   churn: () => Promise<void>,
+  mustSee: readonly ('insideReads' | 'refusals')[] = [],
 ) {
   const result = {
     churns: 0,
@@ -157,15 +163,23 @@ async function race(
     refusals: 0,
     untyped: [] as string[],
   };
-  const stop = Date.now() + RACE_MS;
+  const start = Date.now();
+  const racing = () => {
+    const elapsed = Date.now() - start;
+    if (elapsed < RACE_MS) return true;
+    return (
+      elapsed < RACE_LIMIT_MS &&
+      mustSee.some((outcome) => result[outcome] === 0)
+    );
+  };
   const churning = (async () => {
-    while (Date.now() < stop) {
+    while (racing()) {
       await churn();
       result.churns += 1;
       if (result.churns % 32 === 0) await yieldToLoop();
     }
   })();
-  while (Date.now() < stop) {
+  while (racing()) {
     result.operations += 1;
     try {
       const bytes = await operation(result.operations);
@@ -182,6 +196,17 @@ async function race(
   }
   await churning;
   return result;
+}
+
+/** A race that never saw this outcome proves nothing, so it must not pass. */
+function expectSeen(
+  result: Awaited<ReturnType<typeof race>>,
+  outcome: 'insideReads' | 'refusals',
+) {
+  expect(
+    result[outcome],
+    `the race saw no ${outcome} in ${result.operations} operations within ${RACE_LIMIT_MS} ms, so it proved nothing`,
+  ).toBeGreaterThan(0);
 }
 
 /** Swap two names, then swap them back, so the tree ends where it began. */
@@ -225,13 +250,14 @@ test.skipIf(process.platform === 'win32' || !swap)(
     const result = await race(
       async () => (await library.read('project', 'a/b/file.txt')).bytes,
       swapPair(join(folder, 'a'), link),
+      ['insideReads', 'refusals'],
     );
 
     expect(result.churns).toBeGreaterThan(0);
     expect(result.untyped).toEqual([]);
     expect(result.leaks).toBe(0);
-    expect(result.insideReads).toBeGreaterThan(0);
-    expect(result.refusals).toBeGreaterThan(0);
+    expectSeen(result, 'insideReads');
+    expectSeen(result, 'refusals');
     await expectSentinelUnchanged(outside, before);
     expect(
       (await library.read('project', 'a/b/file.txt')).bytes.equals(INSIDE),
@@ -249,20 +275,18 @@ test.skipIf(process.platform === 'win32' || !swap)(
     await symlink(join(outside, 'b', 'file.txt'), link, 'file');
 
     const swapFile = swapPair(join(folder, 'a', 'b', 'file.txt'), link);
-    const result = await race(
-      async () => (await library.read('project', 'a/b/file.txt')).bytes,
-      async () => {
-        await swapFile();
-        // Every rename changes the file's ctime, so a read overlapping one is
-        // refused. Pause past one read's settle so some reads can finish.
-        await sleep(80);
-      },
-    );
+    const result = await race(async () =>
+      (await library.read('project', 'a/b/file.txt')).bytes, async () => {
+      await swapFile();
+      // Every rename changes the file's ctime, so a read overlapping one is
+      // refused. Pause past one read's settle so some reads can finish.
+      await sleep(80);
+    }, ['insideReads']);
 
     expect(result.churns).toBeGreaterThan(0);
     expect(result.untyped).toEqual([]);
     expect(result.leaks).toBe(0);
-    expect(result.insideReads).toBeGreaterThan(0);
+    expectSeen(result, 'insideReads');
     await expectSentinelUnchanged(outside, before);
   },
 );
@@ -277,12 +301,13 @@ test.skipIf(process.platform === 'win32')(
     const result = await race(
       async () => (await library.read('project', 'a/b/file.txt')).bytes,
       renameChurn(join(folder, 'a'), join(folder, 'parked'), outside),
+      ['refusals'],
     );
 
     expect(result.churns).toBeGreaterThan(0);
     expect(result.untyped).toEqual([]);
     expect(result.leaks).toBe(0);
-    expect(result.refusals).toBeGreaterThan(0);
+    expectSeen(result, 'refusals');
     await expectSentinelUnchanged(outside, before);
   },
 );
@@ -332,23 +357,27 @@ test.skipIf(process.platform === 'win32')(
       ? swapPair(join(folder, 'a'), link)
       : renameChurn(join(folder, 'a'), join(folder, 'parked'), outside);
 
-    const result = await race(async () => {
-      const { uploads } = await library.list('project');
-      // The only Library file is a/b/file.txt; anything else came from outside.
-      const foreign = uploads.filter(
-        (upload) =>
-          upload.relativePath !== 'a/b/file.txt' ||
-          upload.byteLength !== INSIDE.byteLength ||
-          upload.modifiedAt !== inside.mtime.toISOString(),
-      );
-      if (foreign.length) return SENTINEL;
-      return uploads.length ? INSIDE : undefined;
-    }, churn);
+    const result = await race(
+      async () => {
+        const { uploads } = await library.list('project');
+        // The only Library file is a/b/file.txt; anything else came from outside.
+        const foreign = uploads.filter(
+          (upload) =>
+            upload.relativePath !== 'a/b/file.txt' ||
+            upload.byteLength !== INSIDE.byteLength ||
+            upload.modifiedAt !== inside.mtime.toISOString(),
+        );
+        if (foreign.length) return SENTINEL;
+        return uploads.length ? INSIDE : undefined;
+      },
+      churn,
+      ['insideReads'],
+    );
 
     expect(result.churns).toBeGreaterThan(0);
     expect(result.untyped).toEqual([]);
     expect(result.leaks).toBe(0);
-    expect(result.insideReads).toBeGreaterThan(0);
+    expectSeen(result, 'insideReads');
     await expectSentinelUnchanged(outside, before);
     expect((await library.list('project')).uploads).toEqual([
       expect.objectContaining({
@@ -500,32 +529,29 @@ test.skipIf(process.platform === 'win32')(
     await placeProjectTree(home, folder, outside);
 
     // Follow the folder through its retiring and deleted names.
-    const result = await race(
-      async () => {
-        await library.removeProject('project', async () => undefined);
-        await placeProjectTree(home, folder, outside);
-        return INSIDE;
-      },
-      async () => {
-        for (const name of await readdir(root).catch(() => [] as string[])) {
-          const current = join(root, name);
-          try {
-            if (swap)
-              await swapPair(join(current, 'a'), join(current, '.swap-link'))();
-            else
-              await renameChurn(
-                join(current, 'a'),
-                join(current, 'parked'),
-                outside,
-              )();
-          } catch {
-            // The folder moved or was removed meanwhile.
-          }
+    const result = await race(async () => {
+      await library.removeProject('project', async () => undefined);
+      await placeProjectTree(home, folder, outside);
+      return INSIDE;
+    }, async () => {
+      for (const name of await readdir(root).catch(() => [] as string[])) {
+        const current = join(root, name);
+        try {
+          if (swap)
+            await swapPair(join(current, 'a'), join(current, '.swap-link'))();
+          else
+            await renameChurn(
+              join(current, 'a'),
+              join(current, 'parked'),
+              outside,
+            )();
+        } catch {
+          // The folder moved or was removed meanwhile.
         }
-      },
-    );
+      }
+    }, ['insideReads']);
 
-    expect(result.insideReads).toBeGreaterThan(0);
+    expectSeen(result, 'insideReads');
     expect(result.untyped).toEqual([]);
     await expectSentinelUnchanged(outside, before);
     // A later delete sweeps any folder an interrupted removal left behind.

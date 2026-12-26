@@ -28,6 +28,8 @@ vi.mock('@kontourai/station-sdk', async () => ({
     return { data: undefined };
   },
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  // No engine has a sign-in to report in these chats.
+  useEngineConnectionsQuery: () => ({ data: [] }),
   // #3418: the live body names Sessions in Station tool rows.
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   // The rewind row's live-continuity read: nothing declared in these chats.

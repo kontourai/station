@@ -414,7 +414,7 @@ describe('station-docs plugin-authoring topic', () => {
       ],
       [
         'plugins',
-        'The registry is the unified place to browse and install agents, skills, integrations, and plugins (a plugin only with a person\u2019s approval of its preview), with an install lifecycle that includes updates and removal.',
+        'Installing a plugin always needs a person who has approved its preview.',
       ],
       [
         'plugins',

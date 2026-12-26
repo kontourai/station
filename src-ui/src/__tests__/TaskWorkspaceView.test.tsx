@@ -257,6 +257,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     mutateAsync: vi.fn(),
   }),
+  useCodingChangesQuery: () => ({ data: undefined }),
   useCodingDiffQuery: (location: {
     workingDir?: string;
     projectSlug?: string;
@@ -1134,6 +1135,8 @@ describe('TaskWorkspaceView', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
 
     expect(screen.getByText('Project deleted')).toBeTruthy();
+    // The question before Delete says so: only title and status can be opened.
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByText(/Chats and Task details remain/)).toBeTruthy();
     expect(
       screen.getByText(/Project workspace controls are unavailable/),
@@ -1728,6 +1731,8 @@ describe('TaskWorkspaceView', () => {
       '2026-07-19T00:00:00.000Z',
       'alpha',
       taskWorkspaceAuthorityScope,
+      // What ends this one sending.
+      expect.any(Function),
     );
     expect(roomAgentSend.mock.calls[0][0]).toMatchObject({
       agentId: 'researcher',

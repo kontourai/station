@@ -35,7 +35,7 @@ export interface ComposerActionsMenuProps {
    * the dock is already scoped to a Project layout.
    */
   onOpenCodingLayout?: () => void;
-  /** "Open in Coding", or the contributed layout's own name. */
+  /** "Open in Chats", or a contributed layout's own "Open in …" name. */
   codingLayoutLabel?: string;
   detailsPreview?: boolean;
   onOpenHandoff?: () => void;
@@ -89,7 +89,7 @@ export function ComposerActionsMenu({
   onOpenTerminal,
   terminalDisabledReason,
   onOpenCodingLayout,
-  codingLayoutLabel = 'Open in Coding',
+  codingLayoutLabel = 'Open in Chats',
   detailsPreview,
   onOpenHandoff,
   handoffDisabled = false,

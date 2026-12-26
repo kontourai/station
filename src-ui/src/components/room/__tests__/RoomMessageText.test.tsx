@@ -2,9 +2,15 @@
 
 import { parseProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 import { RoomMessageText } from '../RoomMessageText';
 
+// The renderer is a separate chunk. On a busy machine loading it can take
+// longer than `findByText` waits, so load it first and wait for the module
+// itself: the tests below are about the text, not about how fast it loads.
+beforeAll(async () => {
+  await import('../../chat/MarkdownRenderer');
+});
 afterEach(cleanup);
 
 /**

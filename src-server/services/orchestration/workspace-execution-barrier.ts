@@ -1,3 +1,6 @@
+/** The workspace of a turn whose folder identity could not be read. It may be any. */
+export const UNKNOWN_WORKSPACE_KEY = 'unknown';
+
 type WorkspaceState = {
   activeThreads: Set<string>;
   starting: number;
@@ -16,8 +19,12 @@ export class WorkspaceExecutionBarrier {
     operation: () => Promise<T>,
     retain: () => boolean,
   ): Promise<T> {
+    for (;;) {
+      const blocking = this.exclusiveFor(workspaceKey);
+      if (!blocking) break;
+      await this.wait(blocking);
+    }
     const state = this.state(workspaceKey);
-    while (state.exclusive) await this.wait(state);
     state.starting += 1;
     this.workspaceByThread.set(threadId, workspaceKey);
     try {
@@ -44,6 +51,9 @@ export class WorkspaceExecutionBarrier {
     workspaceKey: string,
     operation: () => Promise<T>,
   ): Promise<T> {
+    const unknown = this.states.get(UNKNOWN_WORKSPACE_KEY);
+    if (unknown && (unknown.starting > 0 || unknown.activeThreads.size > 0))
+      throw new WorkspaceExecutionUnknownError();
     const state = this.state(workspaceKey);
     if (state.exclusive || state.starting > 0 || state.activeThreads.size > 0)
       throw new WorkspaceExecutionBusyError();
@@ -64,6 +74,14 @@ export class WorkspaceExecutionBarrier {
     if (!state) return;
     state.activeThreads.delete(threadId);
     this.drain(workspaceKey, state);
+  }
+
+  /** The restore this turn must wait for: with an unknown workspace, any. */
+  private exclusiveFor(workspaceKey: string): WorkspaceState | undefined {
+    if (workspaceKey === UNKNOWN_WORKSPACE_KEY)
+      return [...this.states.values()].find((state) => state.exclusive);
+    const state = this.states.get(workspaceKey);
+    return state?.exclusive ? state : undefined;
   }
 
   private wait(state: WorkspaceState): Promise<void> {
@@ -97,5 +115,12 @@ export class WorkspaceExecutionBusyError extends Error {
   constructor() {
     super('workspace_has_active_turn');
     this.name = 'WorkspaceExecutionBusyError';
+  }
+}
+
+export class WorkspaceExecutionUnknownError extends Error {
+  constructor() {
+    super('workspace_of_active_turn_unknown');
+    this.name = 'WorkspaceExecutionUnknownError';
   }
 }

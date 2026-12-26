@@ -1,0 +1,15 @@
+{
+  "revision": "16849756e3081e9f05ae221fa59a03dc5dcbe230",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"The sidebar tests now wait for the account button, because Customize and Settings are there from the first paint. The order this page gives (Customize, Settings, Updates, account) is what they still check.","inputs":["docs/design/pane-relationships.md","src-ui/src/__tests__/QuietSidebar.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the step that closed an outage notice left the composer spec. The Discard target, the three docks and the Queue dialog this page lists are unchanged in the spec.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The state word is hidden on a phone by index.css alone and shown for the two states the page names. Measured again on Home at 390, 360, 320 and 300px: every button stays on screen, as the page says.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Only the step that closed an outage notice left the composer spec. Nothing this page says about pictures or attachments depends on it.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the step that closed an outage notice left the composer spec. The passages on queued messages and Discard still match what the spec checks.","inputs":["docs/user/getting-started.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

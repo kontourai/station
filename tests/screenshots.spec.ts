@@ -306,9 +306,9 @@ function galleryFreshEngineRows(): ExternalEngineReadinessProjection[] {
 /**
  * `GET /api/environments/ssh/sessions` for a Station with no SSH computers:
  * the authorized empty inventory. Home reads it for its remote-work badge, and
- * the runner's host refuses the read, which Home answers with "Ask the Station
- * operator for access to remote work." A scene that photographs a refusal or an
- * unavailable computer registers its own handler after this one.
+ * the runner's host refuses the read, which Home can answer with "Remote work
+ * unavailable". A scene that photographs a refusal or an unavailable computer
+ * registers its own handler after this one.
  */
 function fulfillGalleryRemoteSessions(route: Route): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
@@ -558,9 +558,7 @@ async function assertGalleryEngineChoice(page: Page): Promise<void> {
     '/api/environments/ssh/sessions',
     "Home's remote-work read",
   );
-  await expect(
-    page.getByText('Ask the Station operator for access to remote work.'),
-  ).toHaveCount(0);
+  await expect(page.getByText('Remote work unavailable')).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
@@ -4989,19 +4987,35 @@ function projectOverviewScreens(): Screen[] {
                   (await tabs.boundingBox())?.y ?? 0,
                 );
               }
+              const search = page.getByPlaceholder('Search reviews…');
               if (surface === 'legacy-review') {
                 await expect(
-                  page.getByText('That review item is no longer pending.'),
+                  page.getByText('That review is no longer waiting.'),
+                ).toBeVisible();
+                await expect(
+                  page.getByText('Nothing else to review.'),
                 ).toBeVisible();
                 const list = page.locator('.review-layout .split-pane__left');
                 const split = page.locator('.review-layout .split-pane');
                 expect((await list.boundingBox())?.width).toBe(
                   (await split.boundingBox())?.width,
                 );
+                expect(
+                  (await list.locator('.empty__icon').boundingBox())?.x,
+                ).toBeCloseTo((await search.boundingBox())!.x, 0);
               } else if (surface === 'legacy-review-pending') {
                 await expect(
-                  page.getByText(`Project ${project.name}`, { exact: true }),
-                ).toBeVisible();
+                  page.getByTestId('review-queue-detail'),
+                ).toContainText(project.name);
+                if (!phone)
+                  expect(
+                    (
+                      await page
+                        .locator('.split-pane__item-text')
+                        .first()
+                        .boundingBox()
+                    )?.x,
+                  ).toBeCloseTo((await search.boundingBox())!.x, 0);
                 await expect(
                   page.getByRole('button', { name: 'Approve', exact: true }),
                 ).toBeInViewport({ ratio: 0.9 });
@@ -5183,9 +5197,9 @@ function projectOverviewScreens(): Screen[] {
                   .getByRole('menuitem', { name: 'Delete…', exact: true })
                   .click();
                 const confirmation = page.getByRole('alertdialog', {
-                  name: 'Delete Project',
+                  name: /^Delete “/,
                 });
-                for (const title of ['Removes', 'Stops', 'Keeps']) {
+                for (const title of ['Gone for good', 'Stays', 'Stops']) {
                   await expect(
                     confirmation.getByText(title, { exact: true }),
                   ).toBeVisible();

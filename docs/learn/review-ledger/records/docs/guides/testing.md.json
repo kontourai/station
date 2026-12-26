@@ -186,10 +186,6 @@
 
     "scripts/__tests__/typecheck-host-slots.test.ts",
 
-    "scripts/install-smoke-file-server.mjs",
-
-    "scripts/__tests__/install-smoke-file-server.test.ts",
-
     "package.json#/scripts",
 
     "package.json#/engines",
@@ -380,7 +376,11 @@
 
     "scripts/__tests__/engine-compatibility.test.ts",
 
-    "scripts/__tests__/selection-accuracy.test.ts"
+    "scripts/__tests__/selection-accuracy.test.ts",
+
+    ".github/workflows/main-guardian.yml",
+
+    "scripts/main-guardian-incident.mjs"
   ],
 
   "checks": [

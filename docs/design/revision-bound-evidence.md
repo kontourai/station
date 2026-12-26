@@ -138,9 +138,10 @@ receive one bounded restore/retry; the retry's exact inserted count determines
 returning.
 
 The SQLite write batch temporarily sets its connection's busy timeout to zero,
-then restores the prior value. A room worker may hold `BEGIN IMMEDIATE` while
-waiting for main-thread authorization; synchronously waiting for that lock
-would prevent the authorization from running ([#4204](https://github.com/kontourai/station/issues/4204)).
+then restores the prior value. A room worker that saves a document edit or
+moves a Task holds `BEGIN IMMEDIATE` for up to 100 ms while it waits for
+main-thread authorization; synchronously waiting for that lock would prevent
+the authorization from running ([#4204](https://github.com/kontourai/station/issues/4204)).
 Contention therefore returns unavailable immediately and leaves a requested
 freeze in the durable publication outbox. When a later person or agent save encounters
 `revision-publication-pending`, the runtime drains that publication and retries

@@ -35,6 +35,15 @@ when another operation remains active. Human takeover advances the fence,
 interrupts queued events and stops producer sends. Screenshot/accessibility
 publication also checks its fence after the observation completes. Input uses the existing allowlisted device-hub transport,
 not arbitrary shell commands. Captures retain the existing 8 MiB PNG bound.
+The lease covers one call, so on its own it let two chats use one device in
+turns and undo each other's work. A device therefore stays with the chat whose
+Agent last used it: at most 30 minutes after the last use while that Agent's
+reply runs, otherwise five. Another chat's Agent is refused `device-in-use`, with
+how long that may last and which other devices are free. This is Station's own
+in-memory record beside the lease, not a lease: it never holds back a person,
+and it is a courtesy between chats, not a separation. Whoever uses a shared
+device next sees what was left open.
+
 `device_logs` and `device_record_to_task` also claim this input lease. They
 are refused while a person controls the device and hold the lease until the
 operation finishes. `device_install_app`, `device_launch_app`,

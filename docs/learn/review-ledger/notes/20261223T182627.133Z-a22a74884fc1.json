@@ -1,0 +1,49 @@
+{
+  "revision": "511a493f587627ebfeaeb8ab3bac665bdbd4c991",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. Checked the voice registry, SDK setup and headless Agent entry passages that cite the SDK; none names the coding queries or exports counted here. No text change.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The review prompt now tells an agent to commit only the files it changed. Checked the map's entries for the owning module; ownership and paths are unchanged.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","src-server/services/orchestration/__tests__/task-review-send.test.ts","src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the Task review send passage against task-review-send.ts and its test. The frame now asks the agent to commit only the files it changed before claiming a commit; the sentence says so. Size cap, refusal and delivery text still match.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/orchestration/__tests__/task-review-send.test.ts","src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Only the SDK mock in TaskWorkspaceView.test.tsx changed: it now answers useCodingChangesQuery. Checked the Mounted Task path passage; the view and its claims are unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Worktree diff entry against workspace-diff-service.ts, coding.ts, DiffPanel.tsx and the client query. It now says the comparison is with the last commit, which files are named instead of drawn, who still gets a refusal, and when Retry shows. Added the Commit chooser entry from CommitChooser.tsx and coding-git-actions.ts.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","src-server/routes/projects/__tests__/coding-git-read-confinement.routes.test.ts","src-server/routes/projects/__tests__/fixtures/coding-worktree-diff.ts","src-server/routes/projects/coding.ts","src-server/services/projects/__tests__/workspace-diff-service.test.ts","src-server/services/projects/workspace-diff-service.ts","src-ui/src/__tests__/DiffPanel.test.tsx","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/components/coding-layout/DiffPanel.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. KnowledgeRecall and its exports are untouched. No text change.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. The related panes host contract is untouched. No text change.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the SDK mock in TaskWorkspaceView.test.tsx changed. The agent request negotiation it cites is untouched.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/guides/development.md","note":"coding.ts changed its git diff and commit answers. Checked the guide's statements that cite it; none describes those two answers.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference changed only the commit mutation entry. Checked the row that sends integrators there; still correct.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. The PackageDialog and Chats passages it supports are untouched. No text change.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-core.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. rootThemeSignature is untouched. No text change.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-core.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. Checked the page's SDK statements; none covers the changed helper. No text change.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-core.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. Checked the query-core passage: the five and ten minute defaults and the persisted retention floor are unchanged, and select is still described as the way to narrow a shared read.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-core.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. The API page does not document the coding diff or commit routes, and the review prompt text is not quoted there. No text change.","inputs":["docs/reference/api.md","packages/sdk/src/queries.ts","src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the useGitCommitMutation entry against projectData.ts, chatRuntimeCoding.ts, coding-write-response.ts, coding.ts, the request schema and coding-git-actions.ts: arguments, nested, undrawn, patchError, each 409 code, error.details.files for secrets, and changedByHook.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx","packages/sdk/src/index.ts","packages/sdk/src/query-core.ts","packages/sdk/src/query-domains/chatRuntimeCoding.ts","packages/sdk/src/query-domains/coding-write-response.ts","packages/sdk/src/query-domains/projectData.ts","src-server/routes/projects/__tests__/coding-git-ops.routes.test.ts","src-server/routes/projects/coding.ts","src-server/routes/schemas/schema-definitions/system.ts","src-server/services/projects/coding-git-actions.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped copy was regenerated because the getting started guide gained a paragraph on committing. The documented topics and tool behaviour are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the new paragraph on committing from Changes against CommitChooser.tsx and the refusal for a folder that changed.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/work-board.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. Board behaviour is untouched. No text change.","inputs":["docs/user/work-board.md","packages/sdk/src/query-core.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. The exports this example uses are untouched. No text change.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. Additive exports from the main entry, so the export map and its audit count are unchanged. No text change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md","packages/sdk/src/query-core.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The SDK change adds useCodingChangesQuery, fetchCodingChanges and their types, and lets one query-core helper take a select. The entries this README links to are untouched. No text change.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]}
+  ]
+}

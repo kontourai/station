@@ -1,0 +1,9 @@
+{
+  "revision": "be0120ffb6f49b8b3115cecee4ac040ca7c0a9cd",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.png","note":"Viewed it: an approval in the Inbox with its details open and closed. The changed source only gives a recovery more time at shutdown; nothing on this screen depends on it.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Viewed it: an approval in the Inbox with its details open and closed. The changed source only gives a recovery more time at shutdown; nothing on this screen depends on it.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

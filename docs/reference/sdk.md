@@ -1556,7 +1556,9 @@ The server also checks the expected Task incarnation.
 `@kontourai/station-sdk/project-task-rooms` exports
 `useTaskRoomAgentOptionsQuery(projectSlug, scope, enabled?)`,
 `useTaskRoomAgentRequestsQuery(taskId, taskCreatedAt, scope, enabled?)` and
-`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope)`.
+`useSubmitTaskRoomAgentRequestMutation(taskId, taskCreatedAt, projectSlug, scope, signalOf?)`.
+`signalOf(input)` returns the signal that ends that one sending. Offline, the
+mutation fails at once instead of going out when the connection returns.
 The captured scope requires `apiBase`, `authorityKey` and `isCurrent()`; absent
 or stale scope never falls back to the ambient connection. Request caches
 include connection authority, Task identity and incarnation. Request cards
@@ -1575,8 +1577,11 @@ a retry itself was not sent.
 After the create starts, an error can mean the execution already exists.
 Retain the exact operation and intent for an explicit retry or inspection;
 never generate a replacement operation automatically. A retry preflight failure
-proves only that retry was not sent; it does not resolve a prior unknown create. Server non-success
-envelopes throw HTTP errors rather than returning every refusal union arm.
+proves only that retry was not sent; it does not resolve a prior unknown create.
+A `409` that proves the agent was never reached returns `kind: 'refused'` with
+`folder-busy` (and the busy `task`, when readable), `own-copy`, `not-started`,
+`capacity` or `input`. That request can be sent again under a new operation.
+Other server non-success envelopes throw HTTP errors.
 `dispatched` records acknowledgement, not result quality, Task completion or
 customer acceptance.
 
@@ -2638,6 +2643,11 @@ exposes the same scoped key for explicit invalidation. The default sources are
 personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
+`station.messages` finds what a person asked and everything the agent wrote in
+its answer. After an update, Station adds the missing parts of older answers in the
+background. Until then this source answers `partial` with the reason
+`source-partial`, beside its results.
+
 Include `session` in `filters.kinds` to search for chats by linked pull request.
 The `station.linked-pull-requests` source requires **Pull request agent feedback**
 on a personal Station. It checks up to 500 recent history rows and returns up
@@ -3303,7 +3313,8 @@ workspace checks when an Agent starts. See [repository acquisition](api.md#repos
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the
-UUID at `/api/projects/creation-requests/:id` after an uncertain response.
+UUID at `/api/projects/creation-requests/:id` after an uncertain response. A 404
+there means that nothing was made, and the same UUID can be sent again.
 `applyProjectLayout(apiBase, slug, layoutId, opts?)` accepts
 `opts.creationRequestId` and optional `opts.retryUncertain` alongside the
 captured request scope. These fields are sent as apply input; the server still
@@ -3335,6 +3346,11 @@ Pauses, resumes, archives or unarchives a Project
 
 What deleting the Project removes, stops and keeps
 (`GET /api/projects/:slug/deletion-preview`), as `ProjectDeletionPreview`.
+A count that could not be read is `null`, not 0. `describeProjectDeletion`
+from `@kontourai/station-contracts/project-deletion` turns the preview into
+the lines the app and the command line show, and `projectDeletionRefusal` says
+why the Project can't be deleted now. `deleteProject` returns `{ cleaned }`;
+with `false`, Station keeps clearing the rest by itself.
 
 ### `useProjectSchedulesCapability()`
 
@@ -3434,7 +3450,9 @@ currently becomes `null`, so that value is not proof of a clean repository.
 The status endpoint accepts `compareProjectBase=1` for an optional
 `projectBase` comparison to the Project repository's locally recorded
 `origin` default branch. The response identifies the exact ref and reports
-ahead and behind separately from the upstream counts. An unresolved comparison
+ahead and behind separately from the upstream counts. `unpushed` is what is
+still to be pushed: the same as `ahead`, or for a branch that follows none yet,
+the commits no remote has. An unresolved comparison
 returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
@@ -3513,14 +3531,30 @@ the message names the folder. Nothing is switched.
 
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits staged and unstaged changes, including staged
-renames and deletions, and adds non-ignored untracked files. Station skips
-nested repositories.
-If the index has unresolved conflicts, `/api/coding/git/commit` returns
-`409 unresolved-conflicts` before staging anything. Resolve and stage those
-files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
-The server resolves the Project's own folder from `projectSlug`.
-`workingDir` selects a repository inside it.
+`mutate({ message, revision, paths })` commits the chosen files as the folder
+holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
+from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
+nested?, undrawn?, revision, patchError? }` compared with the last commit.
+`nested` lists repositories a commit leaves out. `undrawn` lists new files the
+patch does not contain: a possible secret, a link, or one that is too large.
+Say so beside the patch. `fetchCodingDiff` returns only a string, so it fails
+instead. When Station knows the files but cannot draw the patch, `patchError`
+says why, and the files can still be committed. Each file has its `path`,
+`change` (`new`, `changed` or `deleted`), whether any of it is `staged`, and a
+`concern` when a new file looks like a secret.
+
+If the folder no longer matches `revision`, nothing is committed and the route
+returns `409 changes-moved`. A file left out keeps its change, and stays staged
+if it was. During a merge, cherry-pick or revert Git records everything or
+nothing, so leaving a file out returns `409 partial-merge`. `409 detached-head`
+and `409 no-author` name what to set up first. A `409 secrets` names the files
+in `error.details.files`. Station skips nested repositories. If the index has
+unresolved conflicts, `/api/coding/git/commit` returns `409
+unresolved-conflicts` before staging anything. Resolve and stage those files in
+Git before retrying. Success resolves to `GitCommitResult` (`{ sha,
+changedByHook? }`); the second lists files a Git hook changed. The server
+resolves the Project's own folder from `projectSlug`. `workingDir` selects a
+repository inside it.
 
 ### `useGitPushMutation(location)`
 
@@ -3529,15 +3563,18 @@ The server resolves the Project's own folder from `projectSlug`.
 `remote` is optional: Stations released before SDK 0.8.0 answer with `output`
 alone.
 
-Commit and push are the Station operator's act: the server answers any other
-caller with `403`, and the SDK grants nothing of its own. A write whose
+Commit and push act in the Project's folder, a repository inside it, or one of
+its own worktrees (a chat's separate copy), on that folder's branch. They are
+the Station operator's act: the server answers any other caller with `403`,
+and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
 when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
 reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
-so an open pane refreshes, and a closed pane refreshes when it reopens.
+so an open pane refreshes, and a closed pane refreshes when it reopens. A refused
+commit invalidates them too, because the folder may no longer be what was shown.
 
 ### `useProviderCommandsQuery(provider, config?)`
 
@@ -6480,7 +6517,9 @@ await confirmCheckpointRestore(
 
 The server consumes a preview once and refuses stale authority, expiry,
 session/turn mismatch, workspace changes after preview, or a workspace with an
-active or starting local turn. Restore changes repository files only; it does
+active or starting local turn. It also refuses while git cannot say which
+repository an active turn works in (`workspace_of_active_turn_unknown`).
+Restore changes repository files only; it does
 not rewind conversation history or external tool effects. Treat an
 indeterminate response as possible effect and inspect the workspace before
 retrying. Previews are held in server memory, so a restart requires a new one.
@@ -8272,7 +8311,7 @@ The hook polls every 30 seconds while enabled and refreshes stale data on mount/
 HTTP 401/403 stops polling; explicit retry can reauthorize the read. A consumer
 must hide cached data on an error or lost authority, as the Profile operator
 panel does. A query key is not an operator grant. The server requires the bound
-Station owner (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
+Station operator (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
 workers are refused. Ordinary usage/rescan responses omit the person breakdown.
 
 The [monitoring guide](../guides/monitoring.md#operator-view-of-this-instance)

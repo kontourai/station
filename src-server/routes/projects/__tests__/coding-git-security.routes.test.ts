@@ -41,6 +41,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { createCodingRoutes } from '../coding.js';
+import { withShownFiles } from './fixtures/shown-commit.js';
 
 const OPERATOR: PrincipalRef = {
   id: LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -120,10 +121,14 @@ async function post(
   body: Record<string, unknown>,
   caller: 'operator' | 'collaborator' = 'operator',
 ) {
+  const sent =
+    path === '/git/commit'
+      ? await withShownFiles((read) => makeApp().request(read), body)
+      : body;
   const res = await makeApp().request(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-test-caller': caller },
-    body: JSON.stringify(body),
+    body: JSON.stringify(sent),
   });
   return { status: res.status, json: (await res.json()) as any };
 }
@@ -866,6 +871,66 @@ describe.skipIf(process.platform === 'win32')(
       );
     });
 
+    test('a chat’s separate copy commits and pushes its own branch, and only from its own folder', async () => {
+      const copy = join(root, 'copy-fix-tide');
+      plain(project, ['worktree', 'add', '-q', '-b', 'fix/tide', copy]);
+      const main = head();
+      dirty();
+      writeFileSync(join(copy, 'tide.txt'), 'rounded\n');
+
+      const committed = await post('/git/commit', {
+        projectSlug: 'acme',
+        path: copy,
+        message: 'round the tide',
+      });
+      expect(committed.status, JSON.stringify(committed.json)).toBe(200);
+      expect(plain(copy, ['show', '--name-only', '--format=%s', 'HEAD'])).toBe(
+        'round the tide\n\ntide.txt',
+      );
+      // Its branch follows none yet, and still says what is to be pushed: this
+      // remote has nothing, so the repository's first commit counts too.
+      const waiting = async () => (await status(copy)).json.data.unpushed;
+      expect(await waiting()).toBe(2);
+      const pushed = await post('/git/push', {
+        projectSlug: 'acme',
+        path: copy,
+      });
+      expect(pushed.status, JSON.stringify(pushed.json)).toBe(200);
+      expect(bareHead('fix/tide')).toBe(head(copy));
+      expect(await waiting()).toBe(0);
+      // The Project's own folder, its branch and its changes are untouched.
+      expect(head()).toBe(main);
+      expect((await status()).json.data.changes).not.toHaveLength(0);
+
+      // A repository nested in the copy is not the Project's.
+      const nested = join(copy, 'inner');
+      mkdirSync(nested);
+      plain(nested, ['init', '-q', '-b', 'main']);
+      writeFileSync(join(nested, 'a.txt'), 'a\n');
+      // Nor is a copy of another repository.
+      const foreign = join(root, 'foreign');
+      mkdirSync(foreign);
+      plain(foreign, ['init', '-q', '-b', 'main']);
+      for (const path of [nested, foreign])
+        for (const [route, body] of [
+          [
+            '/git/commit',
+            { message: 'no', revision: 'a'.repeat(64), paths: ['a.txt'] },
+          ],
+          ['/git/push', {}],
+        ] as const) {
+          const refused = await makeApp().request(route, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ projectSlug: 'acme', path, ...body }),
+          });
+          expect(refused.status).toBe(403);
+          expect(await refused.json()).toMatchObject({
+            code: 'outside-project',
+          });
+        }
+    });
+
     test('commits the Project folder, and a repository inside it the toolbar selected', async () => {
       const nested = join(project, 'packages', 'inner');
       mkdirSync(nested, { recursive: true });
@@ -1012,6 +1077,24 @@ describe.skipIf(process.platform === 'win32')(
         'refs/heads/main',
       );
     });
+
+    test.each([
+      ['/srv/harbor.git', 'a folder on the computer Station runs on'],
+      ['../harbor.git', 'a folder on the computer Station runs on'],
+      ['file:///srv/harbor.git', 'a folder on the computer Station runs on'],
+      ['http://git.example.test/harbor.git', 'another kind of address'],
+      ['ext::sh', 'another kind of address'],
+    ])(
+      'a refused push to %s says in plain words what the remote is, without its address',
+      async (url, kind) => {
+        plain(project, ['remote', 'set-url', 'origin', url]);
+        const res = await post('/git/push', { projectSlug: 'acme' });
+        expect(res.status).toBe(409);
+        expect(res.json.error).toBe(
+          `Not pushed: Station pushes only to https:// or SSH addresses. This repository's remote is ${kind}`,
+        );
+      },
+    );
 
     test.each([
       ['ext::sh -c touch% /tmp/station-2363-pwned', 'remote-malformed'],

@@ -800,7 +800,14 @@ export function SplitPaneLayout({
         // A modal dialog that already owns focus keeps it: narrowing the
         // window under an open dialog shows the sheet, but the person is
         // still working in the dialog (#6597).
-        if (back && !focusHeldByOtherModal(back)) back.focus();
+        if (back && !focusHeldByOtherModal(back))
+          // Opened by its address, not from a row: nobody pressed a key, so
+          // Back takes focus unseen.
+          back.focus(
+            mobileFocusReturnRef.current.length > 0
+              ? undefined
+              : { focusVisible: false },
+          );
         pendingMobileFocusRef.current = null;
       };
       if (initialStartupIsActive()) return afterInitialStartup(focusBack);
@@ -826,7 +833,10 @@ export function SplitPaneLayout({
       mobileReturnFocusFrameRef.current =
         returnChain.length > 0
           ? restoreReturnFocus(returnChain, closingSurface)
-          : requestAnimationFrame(() => listRef.current?.focus());
+          : // Nobody pressed a key to get here, so the list takes focus unseen.
+            requestAnimationFrame(() =>
+              listRef.current?.focus({ focusVisible: false }),
+            );
       mobileFocusReturnRef.current = [];
       returningFromMobileDetailRef.current = false;
       pendingMobileFocusRef.current = null;

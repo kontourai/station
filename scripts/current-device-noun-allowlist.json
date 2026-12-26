@@ -144,7 +144,7 @@
     "src-ui/src/platform/native/localServiceOffer.ts": [
       {
         "class": "desktop-only",
-        "text": "Station couldn’t confirm the Station on this computer. Run , then ."
+        "text": "Station couldn’t confirm the Station on this computer. Otherwise, run , then ."
       },
       {
         "class": "desktop-only",
@@ -172,7 +172,7 @@
       },
       {
         "class": "desktop-only",
-        "text": "The Station on this computer stopped. Run in a terminal, then try again."
+        "text": "The Station on this computer stopped. Otherwise, run in a terminal, then try again."
       },
       {
         "class": "desktop-only",

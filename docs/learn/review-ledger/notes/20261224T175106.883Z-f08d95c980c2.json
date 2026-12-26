@@ -1,0 +1,29 @@
+{
+  "revision": "7a7455471a5757dfb5d185d173fa6c9351681bca",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. Both sets of exports are described; none was renamed or dropped by the merge.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/query-domains/chatRuntimeCoding.ts","packages/sdk/src/query-domains/projectData.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The passages on Files and on Changes both hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The README names neither, and its examples still hold.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/architecture.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["docs/reference/api.md","packages/sdk/src/queries.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Merge of main: the SDK's index holds main's useAskToAddPluginMutation beside this branch's fetchCodingChanges and useCodingChangesQuery; the coding queries hold the file list and the commit additions. The page links to these files for other exports, which are unchanged.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]}
+  ]
+}

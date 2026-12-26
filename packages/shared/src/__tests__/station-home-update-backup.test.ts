@@ -21,7 +21,6 @@ import { execGitSync } from '../../../../src-server/utils/git-exec.js';
 import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
-  restoreStationHomeUpdateBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   STATION_HOME_UPDATE_BACKUP_SCHEMA,
@@ -39,6 +38,7 @@ import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '../station-home-schema.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -210,22 +210,30 @@ describe('update backup and in-place restore (#2675 D)', () => {
     ).toThrow(/file-count limit/);
   });
 
-  it('restores an uncertain creation intent without admitting another publication', async () => {
+  it('restores an interrupted creation, and the next start finishes it once', async () => {
     const fixture = serviceHome();
-    const service = new ProjectCreationService(
-      fixture.home,
-      new FileStorageAdapter(fixture.home),
-    );
+    const storage = () => new FileStorageAdapter(fixture.home);
+    const service = new ProjectCreationService(fixture.home, storage());
     const id = randomUUID();
-    const request = { slug: 'research', name: 'Research' };
-    let publications = 0;
-    const publish = async (): Promise<never> => {
-      publications += 1;
-      throw new Error('publication interrupted');
+    const request = {
+      slug: 'research',
+      name: 'Research',
+      workingDirectory: fixture.root,
     };
-    await expect(service.create(id, request, publish)).rejects.toThrow(
-      'publication interrupted',
+    const files = ['operation.json', 'attempt.json'].map((name) =>
+      join(fixture.home, 'project-creation-requests', id, name),
     );
+    // What is on disk when Station stops for the update meanwhile.
+    let saved: string[] = [];
+    await expect(
+      service.create(id, request, async () => {
+        saved = files.map((path) => readFileSync(path, 'utf8'));
+        throw new Error('Station stopped');
+      }),
+    ).rejects.toThrow('Station stopped');
+    files.forEach((path, index) => {
+      writeFileSync(path, saved[index]!);
+    });
     const before = service.get(id);
     expect(before?.phase).toBe('uncertain');
     mkdirSync(join(fixture.root, 'update-backups'));
@@ -240,13 +248,29 @@ describe('update backup and in-place restore (#2675 D)', () => {
       homeDir: fixture.home,
       backupDir: fixture.backupDir,
     });
-    const restarted = new ProjectCreationService(
-      fixture.home,
-      new FileStorageAdapter(fixture.home),
-    );
+    const restarted = new ProjectCreationService(fixture.home, storage());
     expect(restarted.get(id)).toEqual(before);
-    expect(await restarted.create(id, request, publish)).toEqual(before);
+    let publications = 0;
+    const publish = async (projectId: string) => {
+      publications += 1;
+      const now = new Date().toISOString();
+      const project = {
+        ...request,
+        id: projectId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await storage().createProject(project);
+      return project;
+    };
+    await restarted.finishInterrupted(publish);
+    await restarted.finishInterrupted(publish);
     expect(publications).toBe(1);
+    expect(restarted.get(id)).toMatchObject({
+      phase: 'created',
+      projectId: before?.projectId,
+    });
+    expect(storage().listProjects()).toHaveLength(1);
   });
 
   it('preserves user edits in a real acquired Project checkout while restoring receipts', async () => {
@@ -927,7 +951,7 @@ describe('update backup and in-place restore (#2675 D)', () => {
     ).toBe('{"manifest":1}\n');
   });
 
-  it('finishes a restore interrupted after it removed the state entries', () => {
+  it('puts the home back when a restore fails, and a retry finishes it', () => {
     const fixture = serviceHome();
     mkdirSync(join(fixture.root, 'update-backups'));
     createStationHomeUpdateBackup({
@@ -944,9 +968,10 @@ describe('update backup and in-place restore (#2675 D)', () => {
         },
       }),
     ).toThrow(StationHomeArchiveError);
-    // Interrupted: the state is gone, the live roots are not.
-    expect(existsSync(join(fixture.home, STATION_HOME_SCHEMA_FILE))).toBe(
-      false,
+    // Not half a home: everything is where it was before the attempt.
+    expect(schemaVersion(fixture.home)).toBe(99);
+    expect(existsSync(join(fixture.home, 'data', 'orchestration.sqlite'))).toBe(
+      true,
     );
     expect(existsSync(join(fixture.home, 'service', 'default.json'))).toBe(
       true,

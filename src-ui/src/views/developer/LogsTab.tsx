@@ -3,6 +3,7 @@ import { Input, Select } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import { Button } from '../../components/Button';
+import { DateField } from '../../components/DateField';
 import { HostAction } from '../../components/host-action/HostAction';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
@@ -139,7 +140,7 @@ export default function LogsTab() {
         >
           <label htmlFor={`${id}-start`}>
             From
-            <Input
+            <DateField
               id={`${id}-start`}
               type="datetime-local"
               value={start}
@@ -148,7 +149,7 @@ export default function LogsTab() {
           </label>
           <label htmlFor={`${id}-end`}>
             Until
-            <Input
+            <DateField
               id={`${id}-end`}
               type="datetime-local"
               min={start || undefined}

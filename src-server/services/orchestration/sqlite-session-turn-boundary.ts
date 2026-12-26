@@ -466,7 +466,10 @@ export function createSqliteSessionTurnBoundaryCoordinator({
         inTransaction = false;
         return { kind: 'applied' };
       } catch (error) {
-        if (inTransaction && db.isTransaction !== false) {
+        // The transaction never began (another writer held the database), so
+        // nothing was prepared. Only a lost transaction below is uncertain.
+        if (!inTransaction) return { kind: 'stale' };
+        if (db.isTransaction !== false) {
           try {
             db.exec('ROLLBACK');
           } catch {

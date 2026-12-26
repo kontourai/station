@@ -125,6 +125,12 @@ export async function findMergeGroupVerdict({
     const named = jobs.filter((job) => job?.name === name);
     if (named.length !== 1)
       return unverified(`required-job-count-${named.length}:${name}`);
+    if (
+      named[0].run_id !== run.id ||
+      named[0].run_attempt !== run.run_attempt ||
+      named[0].head_sha !== sha
+    )
+      return unverified(`required-job-identity:${name}`);
     if (named[0].status !== 'completed' || named[0].conclusion !== 'success')
       return unverified(`required-job-not-success:${name}`);
   }

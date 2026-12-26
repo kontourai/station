@@ -215,10 +215,10 @@ export function refetchOnMountWhenInvalidated(query: {
  * only the boolean forms, and this keeps the function form off the public
  * surface.
  */
-export function useApiQueryRefetchingInvalidatedOnMount<T = any>(
+export function useApiQueryRefetchingInvalidatedOnMount<T = any, TSelected = T>(
   queryKey: (string | number | object | null)[],
   queryFn: (signal?: AbortSignal) => Promise<T>,
-  config?: QueryConfig<T>,
+  config?: QueryConfig<T> & { select?: (data: T) => TSelected },
 ) {
   return useApiQueryWithMountPolicy(
     queryKey,

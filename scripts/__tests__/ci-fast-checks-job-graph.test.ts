@@ -63,6 +63,7 @@ type Job = {
 type Context = {
   event: string;
   action?: string;
+  prState?: 'open' | 'closed';
   /** Repository variables; unset ones read as ''. */
   vars?: Record<string, string>;
   retarget?: boolean;
@@ -227,6 +228,24 @@ function simulate(
     outputs: new Map(),
     shards: new Map(),
   };
+  const isPr = context.event === 'pull_request_target';
+  const github = new Map<string, unknown>([
+    ['event_name', context.event],
+    ['event.action', context.action ?? 'synchronize'],
+    [
+      'event.pull_request.state',
+      isPr ? (context.prState ?? 'open') : undefined,
+    ],
+    [
+      'event.pull_request.head.repo.full_name',
+      isPr ? context.headRepository : undefined,
+    ],
+    [
+      'event.changes.base',
+      context.retarget ? { ref: { from: 'release' } } : undefined,
+    ],
+    ['repository', context.repository],
+  ]);
   const pending = new Set(Object.keys(jobs));
   while (pending.size) {
     const ready = [...pending].find((id) =>
@@ -250,15 +269,7 @@ function simulate(
       const [head, ...rest] = path;
       if (head === 'github') {
         const key = rest.join('.');
-        if (key === 'event_name') return context.event;
-        if (key === 'event.action') return context.action ?? 'synchronize';
-        if (key === 'event.changes.base')
-          return context.retarget ? { ref: { from: 'release' } } : undefined;
-        if (key === 'repository') return context.repository;
-        if (key === 'event.pull_request.head.repo.full_name')
-          return context.event === 'pull_request_target'
-            ? context.headRepository
-            : undefined;
+        if (github.has(key)) return github.get(key);
         throw new Error(`unmodelled github context ${key}`);
       }
       if (head === 'vars' && rest.length === 1)
@@ -635,6 +646,16 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       expect(state.shards.size).toBe(0);
     },
   );
+
+  test('a metadata edit after merge cannot overwrite the source title status', () => {
+    const state = simulate(readJobs(), {
+      ...sameRepositoryPr,
+      action: 'edited',
+      prState: 'closed',
+    });
+    expect(state.results.get('pr-title')).toBe('skipped');
+    expect(new Set(state.results.values())).toEqual(new Set(['skipped']));
+  });
 
   test('merge queue emits the independent title context without source dependencies', () => {
     const state = simulate(readJobs(), {
@@ -2189,6 +2210,80 @@ describe('the zsh provisioning text, executed', () => {
       expect(result.stdout).not.toContain('zsh 5.9');
     },
   );
+});
+
+/**
+ * A corpus job that stops before its tests start (a failed install, for
+ * example) must say so, and a job whose tests ran must still list the failed
+ * files. The step is taken from the workflow and run in real bash.
+ */
+describe('the failing-files step of a full regression job, executed', () => {
+  type RunStep = { name?: string; run?: string; env?: Record<string, string> };
+  const parsed = load(
+    readFileSync(
+      resolve(root, '.github/workflows/full-regression.yml'),
+      'utf8',
+    ),
+    { schema: JSON_SCHEMA },
+  ) as { jobs: Record<string, { steps?: RunStep[] }> };
+  const jobs = [
+    ['ordinary', 'Ordinary corpus'],
+    ['process-heavy', 'Process-heavy corpus'],
+    ['exclusive', 'Exclusive corpora'],
+  ] as const;
+  const makeListDir = trackTempDirs();
+  const runStep = (jobId: string, log?: string) => {
+    const step = parsed.jobs[jobId]?.steps?.find(
+      ({ name }) => name === 'List failing test files',
+    );
+    const temp = makeListDir('failing-files-');
+    const summary = join(temp, 'summary.md');
+    if (log !== undefined)
+      writeFileSync(join(temp, 'full-regression.log'), log);
+    const result = spawnSyncBounded(
+      'bash',
+      ['--noprofile', '--norc', '-eo', 'pipefail', '-c', String(step?.run)],
+      {
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true,
+        env: {
+          PATH: process.env.PATH ?? '',
+          RUNNER_TEMP: temp,
+          GITHUB_STEP_SUMMARY: summary,
+          PART: 'this part',
+        },
+      },
+    ) as SpawnSyncReturns<string>;
+    const text = (file: string) =>
+      existsSync(file) ? readFileSync(file, 'utf8') : '';
+    return {
+      step,
+      result,
+      summary: text(summary),
+      failures: text(join(temp, 'full-regression-failures.txt')),
+    };
+  };
+
+  test.each(jobs)('%s says that its tests did not run', (jobId, part) => {
+    const { step, result, summary } = runStep(jobId);
+    expect(step?.env?.PART).toContain(part);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      '::error title=Tests did not run::this part stopped before its tests started',
+    );
+    expect(summary).toContain('**this part: its tests did not run.**');
+  });
+
+  test.each(jobs)('%s lists the failed files once its tests ran', (jobId) => {
+    const { result, summary, failures } = runStep(
+      jobId,
+      ' ✓ a.test.ts (1 test)\n FAIL  b.test.ts > fails\n',
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(failures).toBe(' FAIL  b.test.ts > fails\n');
+    expect(`${result.stdout}${summary}`).toBe('');
+  });
 });
 
 /**
