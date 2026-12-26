@@ -167,8 +167,8 @@
   color: var(--text-primary);
 }
 
-/* What a closed panel holds: a dot for a chat that needs the person, and a
-   number for the chats that work. */
+/* What a closed panel holds: a dot for a chat that needs the person, and the
+   turning mark while chats work. */
 .app-toolbar__region-mark {
   position: absolute;
   inset-block-start: 3px;
@@ -180,25 +180,18 @@
   outline: 1px solid var(--k-bg);
 }
 
-.app-toolbar__region-mark:has(+ .app-toolbar__region-count) {
+.app-toolbar__region-mark:has(+ .app-toolbar__region-working) {
   inset-inline: 2px auto;
 }
 
-.app-toolbar__region-count {
+.app-toolbar__region-working {
   position: absolute;
   inset-block-start: -3px;
   inset-inline-end: -3px;
-  box-sizing: border-box;
-  min-inline-size: 16px;
-  padding-inline: var(--k-space-1);
-  border-radius: var(--st-radius-pill);
+  display: grid;
+  border-radius: 50%;
   background: var(--k-panel);
-  color: var(--k-text);
-  outline: 1px solid var(--k-line-strong);
-  font-size: var(--st-label);
-  font-weight: var(--st-w-strong);
-  line-height: 16px;
-  text-align: center;
+  color: var(--k-active);
 }
 
 /* Under the bottom panel's button, which stands before the right one's. */

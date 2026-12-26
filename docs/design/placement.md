@@ -982,14 +982,16 @@ same for every tool:
   tooltip names the shortcut when there is one. Hiding a panel that held the
   keyboard's focus sends it to the page's message box, or to the page
   ([`leave-panel.ts`](../../src-ui/src/regions/leave-panel.ts)).
-- A hidden bottom panel keeps a bar with only its tabs. For Chat it adds how
-  many chats are working and New chat. Pressing a tab shows the panel again. A
+- A hidden bottom panel keeps a bar with only its tabs. For Chat it adds New
+  chat and the turning mark while chats work
+  ([`WorkingMark.tsx`](../../src-ui/src/components/status/WorkingMark.tsx)). How
+  many is its tooltip, never a number: the one on a screen is the bell's. Pressing a tab shows the panel again. A
   hidden side panel has no bar.
 - The bar is a choice per device, on by default (`closedPanelBar`): **Hide this
   bar when the panel is closed** in the row's menus, or **Show a bar for the
   closed bottom panel** in Settings → Chat. Without it the panel takes no room.
-  Its toolbar button then carries the number of working chats and the mark for a
-  chat that needs the person, also while another tab covers Chat
+  Its toolbar button then carries the turning mark while chats work and a dot for
+  a chat that needs the person, also while another tab covers Chat
   ([`panel-marks.ts`](../../src-ui/src/regions/panel-marks.ts)), and says once
   where the panel opens now. Phones, tablets and windows with a single panel
   have no such choice.
@@ -2473,8 +2475,8 @@ crowded and that nothing said what belonged in it. The rule:
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the Chats toggle shows the working count and unread indicator
-while the list is closed. A Chat pane at least 640 pixels wide can show the
+On desktop, the Chats toggle turns while chats work and shows an unread
+indicator while the list is closed. A Chat pane at least 640 pixels wide can show the
 Chats column beside the conversation. Drag the divider or use its arrow
 keys to resize the column. Double-click the divider to reset it. Station
 remembers the width on this device. If a vertical display crease crosses the

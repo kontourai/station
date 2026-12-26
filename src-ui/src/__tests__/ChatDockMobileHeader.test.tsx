@@ -415,9 +415,9 @@ describe('mobile conversation focus', () => {
     const back = screen.getByRole('button', { name: 'Chats' });
     // The name is unchanged; what the mark means is the description, for a
     // screen reader, and the tooltip, for a pointer.
-    expect(describedBy(back)).toBe('2 other chats working, 3 unread');
+    expect(describedBy(back)).toBe('2 other chats are working, 3 unread');
     expect(back.getAttribute('title')).toBe(
-      'Back to chats, 2 other chats working, 3 unread',
+      'Back to chats, 2 other chats are working, 3 unread',
     );
     // One mark, drawn for the eye only: the working dot, then the count.
     const marks = back.querySelectorAll('.chats-back__behind');
@@ -425,7 +425,7 @@ describe('mobile conversation focus', () => {
     expect(marks[0].getAttribute('aria-hidden')).toBe('true');
     expect(
       Array.from(marks[0].children).map((child) => child.className),
-    ).toEqual(['chat-dock__working-glyph', 'count-pill count-pill--attention']);
+    ).toEqual(['working-mark', 'count-pill count-pill--attention']);
     expect(back.querySelector('.count-pill')?.textContent).toBe('3');
     // Chat actions no longer wears a mark of its own.
     const actions = screen.getByRole('button', { name: 'Chat actions' });
@@ -437,15 +437,16 @@ describe('mobile conversation focus', () => {
   test('a chat working behind this one draws the working dot alone', () => {
     renderHeader({ activeCount: 1 });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.chat-dock__working-glyph')).not.toBeNull();
+    expect(back.querySelector('[data-kind="working"]')).not.toBeNull();
     expect(back.querySelector('.count-pill')).toBeNull();
-    expect(describedBy(back)).toBe('1 other chat working');
+    expect(describedBy(back)).toBe('1 other chat is working');
   });
 
   test('the chat on screen working is not one of the chats behind it', () => {
     renderHeader({ activeCount: 1, activeChatWorking: true });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.chats-back__behind')).toBeNull();
+    // Its place is kept, so the title doesn't move when another starts.
+    expect(back.querySelector('.working-mark')?.childElementCount).toBe(0);
     expect(back.getAttribute('aria-describedby')).toBeNull();
     expect(back.getAttribute('title')).toBe('Back to chats');
   });
@@ -453,8 +454,8 @@ describe('mobile conversation focus', () => {
   test('this chat and another both working: the dot speaks for the other', () => {
     renderHeader({ activeCount: 2, activeChatWorking: true });
     const back = screen.getByRole('button', { name: 'Chats' });
-    expect(back.querySelector('.chat-dock__working-glyph')).not.toBeNull();
-    expect(describedBy(back)).toBe('1 other chat working');
+    expect(back.querySelector('[data-kind="working"]')).not.toBeNull();
+    expect(describedBy(back)).toBe('1 other chat is working');
   });
 
   test('a long unread count is capped in the mark and exact in words', () => {

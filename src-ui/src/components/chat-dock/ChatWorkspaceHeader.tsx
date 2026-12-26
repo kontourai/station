@@ -28,6 +28,7 @@ import {
   SidebarGlyph,
 } from '../icons/Glyph';
 import { StationRunLabel } from '../StationRunLabel';
+import { WorkingMark } from '../status/WorkingMark';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { ChatsBackMark } from './ChatsBackMark';
@@ -44,7 +45,11 @@ import {
   dockChromeActions,
   dockSizeLabel,
 } from './dockChromeActions';
-import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
+import {
+  chatsBehind,
+  chatsWorking,
+  inboxToggleLabel,
+} from './inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
@@ -375,11 +380,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       ) : (
         <>
           {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-          {!inbox.open && inbox.working > 0 && (
-            <span className="chat-dock__inbox-working" aria-hidden="true">
-              {inbox.working}
-            </span>
-          )}
+          {!inbox.open && <WorkingMark working={inbox.working > 0} />}
         </>
       )}
     </button>
@@ -410,8 +411,8 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     >
       {isMobile && !compactInboxOpen && hostLeading}
       {!model.panel && chatsToggle}
-      {working > 0 && (
-        <span className="panel-header__count">{working} working</span>
+      {folded && (
+        <WorkingMark working={working > 0} words={chatsWorking(working)} />
       )}
       {props.parentChat && !compactInboxOpen && (
         <div className="chat-workspace-header__leading">

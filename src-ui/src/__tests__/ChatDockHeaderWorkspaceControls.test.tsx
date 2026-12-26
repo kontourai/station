@@ -570,7 +570,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
   test('the inbox toggle shows the working count and names it', async () => {
     renderWorking({ isInboxOpen: false, inboxNeedsYouCount: 1 }, 2);
     const toggle = await screen.findByRole('button', {
-      name: 'Show chats, 2 working, 1 needs you, 2 unread',
+      name: 'Show chats, 2 chats are working, 1 needs you, 2 unread',
     });
     expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
       '2',
@@ -578,7 +578,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     expect(toggle.hasAttribute('data-unread')).toBe(true);
     // The bar's old "N chats working" dropdown and unread pill are gone.
     expect(
-      screen.queryByRole('button', { name: /chats? working$/ }),
+      screen.queryByRole('button', { name: /chats? (is|are) working$/ }),
     ).toBeNull();
     expect(document.querySelector('.chat-dock__badge')).toBeNull();
   });
@@ -601,7 +601,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
   test('the toggle’s number is the inbox’s Running rows when the dock has them, not the open tabs', async () => {
     renderWorking({ isInboxOpen: true, inboxWorkingCount: 3 });
     const toggle = await screen.findByRole('button', {
-      name: 'Hide chats, 3 working',
+      name: 'Hide chats, 3 chats are working',
     });
     expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
       '3',
@@ -627,7 +627,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     renderWorking({ showInboxToggle: false }, 1);
     await screen.findByRole('button', { name: /^More dock actions/ });
     const trigger = screen.getByRole('button', {
-      name: 'More dock actions — 2 chats working, 1 unread',
+      name: 'More dock actions — 2 chats are working, 1 unread',
     });
     expect(
       trigger.querySelector('.action-overflow__status-dot'),

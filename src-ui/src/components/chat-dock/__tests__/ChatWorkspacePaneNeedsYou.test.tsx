@@ -364,12 +364,11 @@ test('the toggle’s working count is the inbox’s Running rows', async () => {
     );
     const toggle = await screen.findByRole(
       'button',
-      { name: 'Show chats, 2 working' },
+      { name: 'Show chats, 2 chats are working' },
       { timeout: 15_000 },
     );
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '2',
-    );
+    expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
+    expect(toggle.textContent).toBe('');
   } finally {
     deviceSettingsStore.reset('inboxOpen');
     for (const id of ['one', 'two', 'rest']) activeChatsStore.removeChat(id);

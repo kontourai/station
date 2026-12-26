@@ -15,7 +15,9 @@ import { useLongPress } from '../../hooks/useLongPress';
 import { focusPage, panelHasFocus } from '../../regions/leave-panel';
 import { usePanelChat, usePanelNotice } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
+import { chatsWorking } from '../chat-dock/inbox-toggle-label';
 import { LazyBoundary } from '../LazyBoundary';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import './HeaderMenu.css';
 import {
   type RegionToggle,
@@ -173,7 +175,7 @@ function RegionToggleButton({
     `panel.toggle${toggle.label}`,
     useShortcutDisplayLookup(),
   )}${needsYou ? '\nNeeds you' : ''}${
-    working ? `\n${working} ${working === 1 ? 'chat' : 'chats'} working` : ''
+    working ? `\n${chatsWorking(working)}` : ''
   }\nHold or right-click to choose what goes here`;
   // A press takes the keyboard before the click arrives, so where it was is
   // read as the press begins. From the keyboard itself there is no press.
@@ -203,14 +205,14 @@ function RegionToggleButton({
         region={toggle.region}
         fill={toggle.visible ? 'filled' : holds ? 'outlined' : 'none'}
       />
-      {/* Two facts, two signs: a number in the need's colour would read as
-          that many chats needing the person. */}
+      {/* Two facts, two signs, and no number: the one on a screen is the
+          bell's. How many work is in the title. */}
       {needsYou && (
         <span className="app-toolbar__region-mark" aria-hidden="true" />
       )}
       {!!working && (
-        <span className="app-toolbar__region-count" aria-hidden="true">
-          {working}
+        <span className="app-toolbar__region-working">
+          <LiveStatusGlyph kind="working" />
         </span>
       )}
     </button>

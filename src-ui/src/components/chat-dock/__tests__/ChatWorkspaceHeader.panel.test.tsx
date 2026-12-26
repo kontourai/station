@@ -133,12 +133,19 @@ test('a hidden panel says how many chats work and offers New chat, once', () => 
     { inbox: inbox(), showing: 'start', onNewChat: vi.fn(), title: 'New chat' },
     false,
   );
-  expect(screen.getByText('2 working')).toBeTruthy();
+  // Drawn without a number, and its place is kept while none works.
+  expect(screen.getByRole('img', { name: '2 chats are working' }).title).toBe(
+    '2 chats are working',
+  );
   expect(
     screen.getAllByRole('button').map((button) => button.ariaLabel),
   ).toEqual(['New chat']);
   // No chat yet, so its tab is plain Chat.
   expect(said().title).toBeNull();
+  cleanup();
+  showInPanel(1200, { inbox: inbox({ working: 0 }) }, false);
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(document.querySelectorAll('.working-mark')).toHaveLength(1);
 });
 
 test('what leaves this chat is in the menu, once each, and still works', () => {

@@ -158,6 +158,20 @@
   position: relative;
 }
 
+/* On the icon's corner, so it takes no room and nothing beside it moves. */
+.chat-workspace-header
+  .chat-dock__inbox-toggle:not(.chats-back)
+  > .working-mark {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -5px;
+  border-radius: 50%;
+}
+
+.chat-dock__inbox-toggle > .working-mark:not(:empty) {
+  background: var(--k-panel);
+}
+
 .chat-dock__inbox-working {
   position: absolute;
   top: -2px;

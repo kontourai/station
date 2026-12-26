@@ -299,46 +299,44 @@ describe('a phone’s Back to chats says what the chats behind this one are doin
   const described = () =>
     document.getElementById(back().getAttribute('aria-describedby') ?? '')
       ?.textContent;
-  const dot = () => back().querySelector('.chat-dock__working-glyph');
+  const dot = () => back().querySelector('[data-kind="working"]');
   const count = () => back().querySelector('.count-pill')?.textContent;
 
-  test('another chat working draws the working dot and says so', () => {
+  test('another chat working draws the turning mark and says so', () => {
     renderBar({ phone: true, working: 1 });
     expect(dot()).not.toBeNull();
     expect(dot()?.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(count()).toBeUndefined();
-    expect(described()).toBe('1 other chat working');
+    expect(described()).toBe('1 other chat is working');
     expect(back().getAttribute('title')).toBe(
-      'Back to chats, 1 other chat working',
+      'Back to chats, 1 other chat is working',
     );
   });
 
-  test('the chat on screen working alone draws no dot', () => {
+  test('the chat on screen working alone draws no mark', () => {
     renderBar({ phone: true, working: 1, workingHere: true });
     expect(dot()).toBeNull();
     expect(back().getAttribute('aria-describedby')).toBeNull();
     expect(back().getAttribute('title')).toBe('Back to chats');
   });
 
-  test('this chat and two others working, with unread replies: one mark, the dot then the count', () => {
+  test('this chat and two others working, with unread replies: one mark, then the count', () => {
     renderBar({ phone: true, working: 3, workingHere: true, unread: 4 });
     const mark = back().querySelectorAll('.chats-back__behind');
     expect(mark).toHaveLength(1);
     expect(
       Array.from(mark[0].children).map((child) => child.className),
-    ).toEqual(['chat-dock__working-glyph', 'count-pill count-pill--attention']);
+    ).toEqual(['working-mark', 'count-pill count-pill--attention']);
     expect(count()).toBe('4');
-    expect(described()).toBe('2 other chats working, 4 unread');
+    expect(described()).toBe('2 other chats are working, 4 unread');
   });
 
-  test('a computer’s toggle keeps its own count of every working chat', () => {
+  test('a computer’s toggle turns for every working chat and says how many, without a number', () => {
     renderBar({ working: 1, workingHere: true });
     const toggle = screen.getByRole('button', {
-      name: 'Show chats, 1 working',
+      name: 'Show chats, 1 chat is working',
     });
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '1',
-    );
-    expect(toggle.querySelector('.chat-dock__working-glyph')).toBeNull();
+    expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
+    expect(toggle.textContent).toBe('');
   });
 });

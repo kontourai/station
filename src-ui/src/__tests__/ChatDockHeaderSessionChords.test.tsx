@@ -114,7 +114,7 @@ describe('working chat rows show per-session chords (#1649)', () => {
     // rides the More trigger.
     expect(
       screen.getByRole('button', {
-        name: 'More dock actions — 1 chat working',
+        name: 'More dock actions — 1 chat is working',
       }),
     ).not.toBeNull();
     openMore();

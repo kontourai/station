@@ -346,7 +346,7 @@ function measure(page: Page) {
     );
     const backBox = box(back);
     const at = (x: number, y: number) => document.elementFromPoint(x, y);
-    const dot = back?.querySelector('.chat-dock__working-glyph');
+    const dot = back?.querySelector('.working-mark');
     // Colours as the browser paints them, whichever notation it computes.
     const painted = (color: string) => {
       const canvas = document.createElement('canvas');
@@ -372,7 +372,7 @@ function measure(page: Page) {
     // The dot against the first opaque fill behind it.
     const dotContrast = () => {
       if (!dot) return null;
-      const fill = painted(getComputedStyle(dot).backgroundColor);
+      const fill = painted(getComputedStyle(dot).color);
       if (fill[3] !== 255) return 1;
       for (let under = dot.parentElement; under; under = under.parentElement) {
         const ground = painted(getComputedStyle(under).backgroundColor);
@@ -396,6 +396,7 @@ function measure(page: Page) {
       dot: box(dot),
       dotContrast: dotContrast(),
       marks: back?.querySelectorAll('.chats-back__behind').length ?? 0,
+      turning: back?.querySelector('[data-kind="working"]') != null,
       backSays:
         document.getElementById(back?.getAttribute('aria-describedby') ?? '')
           ?.textContent ?? null,
@@ -735,8 +736,8 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
       const bars: Measured[] = [];
       for (const bar of ['workspace', 'dock'] as const) {
         const label = `${theme} ${bar}`;
-        // The chat on screen working, and no other: no mark on Back, and
-        // nothing said, since its own status is in front of the person.
+        // The chat on screen working, and no other: Back only keeps the mark's
+        // place, and nothing is said, since its own status is in front of the person.
         await scene(page, {
           bar,
           dock: 'full',
@@ -746,20 +747,21 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
           workingHere: true,
         });
         const quiet = await measure(page);
-        expect(quiet.marks, label).toBe(0);
+        expect(quiet.turning, label).toBe(false);
         expect(quiet.backSays, label).toBeNull();
         await capture(page, `bar-${bar}-390-${theme}`);
 
-        // Another chat working behind this one: the green dot alone, on the
+        // Another chat working behind this one: the turning mark alone, on the
         // arrow's centre line in the arrow box's spare room, and in words.
         await scene(page, { working: 2 });
         const working = await measure(page);
         await capture(page, `bar-working-${bar}-390-${theme}`);
+        expect(working.turning, label).toBe(true);
         expect(working.marks, label).toBe(1);
         expect(working.count, label).toBeNull();
-        expect(working.backSays, label).toBe('1 other chat working');
-        expect(working.dot!.width, label).toBe(7);
-        expect(working.dot!.height, label).toBe(7);
+        expect(working.backSays, label).toBe('1 other chat is working');
+        expect(working.dot!.width, label).toBe(16);
+        expect(working.dot!.height, label).toBe(16);
         expect(
           Math.abs(working.dot!.middle - working.arrow!.middle),
           label,
@@ -770,9 +772,9 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         );
         // Seen against the bar: 3:1, the floor for a mark that is not text.
         expect(working.dotContrast, label).toBeGreaterThanOrEqual(3);
-        // The arrow does not move for it, and the title gives it its 7px.
+        // Neither the arrow nor the title moves for it.
         expect(working.arrow!.left, label).toBe(quiet.arrow!.left);
-        expect(working.titleStart! - quiet.titleStart!, label).toBe(7);
+        expect(working.titleStart, label).toBe(quiet.titleStart);
 
         await scene(page, { unread: 3 });
         await page.evaluate(() => window.raise());
@@ -801,7 +803,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         expect(m.arrowBox!.width, label).toBe(44);
         expect(m.arrow!.left, label).toBe(quiet.arrow!.left);
         expect(m.marks, label).toBe(1);
-        expect(m.backSays, label).toBe('1 other chat working, 3 unread');
+        expect(m.backSays, label).toBe('1 other chat is working, 3 unread');
         expect(m.countText, label).toBe('3');
         expect(Math.abs(m.count!.middle - m.arrow!.middle), label).toBeLessThan(
           0.75,

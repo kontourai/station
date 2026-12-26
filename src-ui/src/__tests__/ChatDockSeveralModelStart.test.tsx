@@ -841,7 +841,9 @@ test('focuses a fresh draft only after the sent chat is accepted', async () => {
     ]),
   );
   expect(screen.getByRole('button', { name: 'Project: Sample' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /1 working/ })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: /1 chat is working/ }),
+  ).toBeTruthy();
 });
 
 test('keeps the draft files read-only while Station answers', async () => {

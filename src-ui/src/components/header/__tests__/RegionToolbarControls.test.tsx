@@ -1563,8 +1563,8 @@ describe('RegionToolbarControls', () => {
 describe('the bottom button of a closed panel without a bar', () => {
   const button = () => screen.getByRole('button', { name: 'Bottom region' });
   const mark = () => button().querySelector('.app-toolbar__region-mark');
-  const count = () =>
-    button().querySelector('.app-toolbar__region-count')?.textContent;
+  const turning = () =>
+    button().querySelector('.app-toolbar__region-working') !== null;
 
   beforeEach(() => {
     harness.bottomOnly = false;
@@ -1584,32 +1584,34 @@ describe('the bottom button of a closed panel without a bar', () => {
   test('says how many chats work and that one needs the person', () => {
     render(<RegionToolbarControls />);
     // One needs the person and two work, so the two are never one sign.
-    expect(count()).toBe('2');
+    expect(turning()).toBe(true);
+    // The one number on a screen is the bell's.
+    expect(button().textContent).toBe('');
     expect(mark()?.textContent).toBe('');
     expect(button().title).toContain('Needs you');
-    expect(button().title).toContain('2 chats working');
+    expect(button().title).toContain('2 chats are working');
     act(() =>
       reportPanelChat({ region: 'bottom', needsYou: false, working: 1 }),
     );
     expect(mark()).toBeNull();
-    expect(count()).toBe('1');
-    expect(button().title).toContain('1 chat working');
+    expect(turning()).toBe(true);
+    expect(button().title).toContain('1 chat is working');
     act(() =>
       reportPanelChat({ region: 'bottom', needsYou: false, working: 0 }),
     );
-    expect(count()).toBeUndefined();
+    expect(turning()).toBe(false);
   });
 
-  test('leaves the count to the bar while there is one, and all of it to an open panel', () => {
+  test('leaves the working mark to the bar while there is one, and all of it to an open panel', () => {
     harness.closedPanelBar = true;
     const { rerender } = render(<RegionToolbarControls />);
     expect(mark()).toBeTruthy();
-    expect(count()).toBeUndefined();
+    expect(turning()).toBe(false);
     harness.closedPanelBar = false;
     harness.regions.bottom.visible = true;
     rerender(<RegionToolbarControls />);
     expect(mark()).toBeNull();
-    expect(count()).toBeUndefined();
+    expect(turning()).toBe(false);
     expect(button().title).not.toContain('Needs you');
   });
 

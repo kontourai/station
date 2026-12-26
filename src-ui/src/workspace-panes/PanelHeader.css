@@ -214,11 +214,8 @@
   display: contents;
 }
 
-.panel-header__count {
-  padding-inline: var(--k-space-2);
-  color: var(--k-text-muted);
-  font-size: var(--st-meta);
-  white-space: nowrap;
+.panel-header .chat-workspace-header > .working-mark {
+  margin-inline: var(--k-space-2);
 }
 
 .panel-header__space {

@@ -68,6 +68,10 @@ export function PendingMobileHeader({
             <span className="chats-back__glyph">
               <ArrowLeftGlyph />
             </span>
+            {/* `ChatsBackMark` keeps this place for its mark. */}
+            <span className="chats-back__behind">
+              <span className="working-mark" />
+            </span>
           </button>
         )}
       </div>

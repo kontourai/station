@@ -1,3 +1,7 @@
+/** "3 chats are working", the one way every bar and button says it. */
+export const chatsWorking = (count: number, other = '') =>
+  `${count} ${other}${count === 1 ? 'chat is' : 'chats are'} working`;
+
 /**
  * The inbox toggle's name, the one control that shows and hides the inbox
  * for a keyboard or a screen reader. It carries what the inbox is holding —
@@ -6,8 +10,8 @@
  * edge is a pointer-only shortcut with the same words as its tooltip.
  *
  * "Need you" is named only while the inbox is hidden: open, the rows say it.
- * Working and unread are named in both states, because the toggle's badge
- * shows the working count in both.
+ * Working and unread are named in both states. How many work is said here and
+ * nowhere drawn as a number: the one number on a screen is the bell's.
  */
 export function inboxToggleLabel(
   isInboxOpen: boolean,
@@ -16,7 +20,7 @@ export function inboxToggleLabel(
   unread = 0,
 ): string {
   const facts = [
-    working > 0 ? `${working} working` : null,
+    working > 0 ? chatsWorking(working) : null,
     !isInboxOpen && needsYou > 0
       ? `${needsYou} need${needsYou === 1 ? 's' : ''} you`
       : null,
@@ -40,9 +44,7 @@ export function chatsBehind(
 ): { working: number; label: string | undefined } {
   const behind = Math.max(0, working - (frontWorking ? 1 : 0));
   const facts = [
-    behind > 0
-      ? `${behind} other ${behind === 1 ? 'chat' : 'chats'} working`
-      : '',
+    behind > 0 ? chatsWorking(behind, 'other ') : '',
     unread > 0 ? `${unread} unread` : '',
   ].filter(Boolean);
   return {
@@ -61,7 +63,7 @@ export function workingChatsLabel(
   unread: number,
 ): string | undefined {
   const facts = [
-    working > 0 ? `${working} ${working === 1 ? 'chat' : 'chats'} working` : '',
+    working > 0 ? chatsWorking(working) : '',
     unread > 0 ? `${unread} unread` : '',
   ].filter(Boolean);
   return facts.length > 0 ? facts.join(', ') : undefined;

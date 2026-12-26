@@ -75,6 +75,16 @@
   opacity: 0.6;
 }
 
+/* `WorkingMark`: its place is the same with and without the mark. Here, with
+   the glyph, because the phone's bar keeps that place before its file loads. */
+.working-mark {
+  display: inline-grid;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--k-active);
+}
+
 :root[data-page-hidden] .live-status-glyph *,
 :root[data-page-hidden] .chat-status-pill,
 :root[data-page-hidden] .chat-status-pill *,
