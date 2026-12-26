@@ -3737,6 +3737,7 @@ function LiveConversationBody({
             <LazyBoundary
               load={loadChatSignIn}
               pending={null}
+              surface={{ id: 'chat-sign-in', label: 'the sign-in window' }}
               componentProps={{
                 engineId: signingIn,
                 engineName: refusingEngineLabel ?? 'this engine',
