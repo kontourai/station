@@ -976,12 +976,27 @@ export interface NeedsYou {
    */
   chats: number;
   /**
-   * Open requests of one chat or Task, named by its conversation and every
-   * Session it has run in, and a Task also by its own id. A question left on a
-   * Task belongs to the Task and not to its chat. 0 means it doesn't need the
-   * reader.
+   * Open requests of one chat or Task, by the ids `isRequestOf` takes. 0 means
+   * it doesn't need the reader.
    */
   requestsOf(ids: Iterable<string | undefined>): number;
+}
+
+/**
+ * Whether a request is one chat's or Task's. `ids` are its conversation and
+ * every Session it has run in, and for a Task also its own id. A question left
+ * on a Task belongs to the Task and not to its chat.
+ */
+export function isRequestOf(
+  request: AttentionItem,
+  ids: Iterable<string | undefined>,
+): boolean {
+  const names =
+    request.kind === 'task-question'
+      ? [request.source.taskId]
+      : [request.conversationId, request.sessionId];
+  for (const id of ids) if (id && names.includes(id)) return true;
+  return false;
 }
 
 export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
@@ -1002,25 +1017,25 @@ export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
       ),
     ).size,
     requestsOf(ids) {
-      const wanted = new Set(ids);
-      wanted.delete(undefined);
-      return open.filter((item) =>
-        item.kind === 'task-question'
-          ? wanted.has(item.source.taskId)
-          : wanted.has(item.conversationId) || wanted.has(item.sessionId),
-      ).length;
+      const names = [...ids];
+      return open.filter((item) => isRequestOf(item, names)).length;
     },
   };
 }
 
 /**
  * Whether a Task is "waiting": blocked or ready for review, with nothing
- * asked. With an open request (`NeedsYou.requestsOf`) it needs the reader
- * instead, and is never both.
+ * asked and nobody at work. With an open request (`NeedsYou.requestsOf`) it
+ * needs the reader, and while its agent runs it is working. A Task is only
+ * ever one of the three.
  */
-export function isTaskWaiting(status: TaskStatus, requests: number): boolean {
+export function isTaskWaiting(
+  status: TaskStatus,
+  { requests, running }: { requests: number; running: boolean },
+): boolean {
   return (
     requests === 0 &&
+    !running &&
     (status === 'blocked' || status === 'review' || status === 'verification')
   );
 }

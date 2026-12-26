@@ -81,3 +81,20 @@ test('a chat on another Station is not matched by a Session id of the same name'
     ),
   ).toBe(0);
 });
+
+test('a question an agent left on a Task belongs to the Task’s row and not to its chat’s', () => {
+  const asked = needsYou({
+    items: [
+      {
+        ...question('run-1'),
+        id: 'task-question:task',
+        kind: 'task-question',
+        source: { taskId: 'task', key: 'pier', version: 1 },
+      },
+    ],
+  });
+  const task = row({ id: 'task', kind: 'task', taskSessionId: 'run-1' });
+
+  expect(workRequests(asked, task)).toBe(1);
+  expect(workRequests(asked, row({ orchestrationThreadId: 'run-1' }))).toBe(0);
+});

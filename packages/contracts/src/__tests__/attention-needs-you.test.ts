@@ -124,7 +124,7 @@ test('before the first read nothing is known, which is not the same as nothing',
   expect(needsYou({ items: [] })).toMatchObject({ known: true, requests: 0 });
 });
 
-test('a Task waits when blocked or ready for review, and needs you once it asks', () => {
+test('a Task waits when blocked or ready for review, unless it asks or its agent runs', () => {
   const waiting = {
     backlog: false,
     todo: false,
@@ -137,7 +137,13 @@ test('a Task waits when blocked or ready for review, and needs you once it asks'
     canceled: false,
   } satisfies Record<TaskStatus, boolean>;
   for (const status of Object.keys(waiting) as TaskStatus[]) {
-    expect(isTaskWaiting(status, 0), status).toBe(waiting[status]);
-    expect(isTaskWaiting(status, 1), status).toBe(false);
+    const quiet = { requests: 0, running: false };
+    expect(isTaskWaiting(status, quiet), status).toBe(waiting[status]);
+    expect(isTaskWaiting(status, { ...quiet, requests: 1 }), status).toBe(
+      false,
+    );
+    expect(isTaskWaiting(status, { ...quiet, running: true }), status).toBe(
+      false,
+    );
   }
 });
