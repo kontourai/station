@@ -153,6 +153,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     )) as LauncherModule;
     expect(launcher.DEFAULT_TIMINGS.stopGraceMs).toBe(65_000);
     expect(launcher.DEFAULT_TIMINGS.preparedTimeoutMs).toBe(240_000);
+    expect(launcher.DEFAULT_TIMINGS.trialLimitMs).toBe(4 * 60 * 60_000);
     expect(launcher.MAX_TRIAL_ATTEMPTS).toBe(2);
     expect(launcher.MAX_RESTORE_ATTEMPTS).toBe(3);
     // The unit's stop timeout covers the launcher's whole stop.
@@ -314,6 +315,32 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(update.status).toBe('committed');
     expect(fixtureLog(install)).toContain('1.1.0 trial-slow');
     expect(currentVersion(install)).toBe('1.1.0');
+  });
+
+  it('goes back from a trial that moves on for too long in all, and says so', async () => {
+    const { install, launcher } = await runningV1(
+      { trial: 'slow' },
+      {},
+      {
+        STATION_LAUNCHER_TEST_TIMINGS: JSON.stringify({
+          ...TEST_TIMINGS,
+          trialLimitMs: 6_500,
+        }),
+      },
+    );
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update).toMatchObject({
+      status: 'rolled-back',
+      reason: 'prepared-timeout',
+      lastStart: expect.stringContaining('still starting after'),
+    });
+    expect(currentVersion(install)).toBe('1.0.0');
   });
 
   it('goes back from a trial that moved and then stands still', async () => {

@@ -3226,7 +3226,11 @@ identity; if it does, the update commits and `current` follows it. If it does
 not, the launcher restores the backup, including `.station-home-schema.json`,
 and restarts the previous version. A new version that crashes at every start
 goes back after the third time, without waiting for the 240 seconds; one that
-finds its port taken is tried for the whole time. What its last start came to
+finds its port taken is tried for the whole time. One that keeps moving on, such
+as through a large database, gets more time with each step, but no more than
+four hours in all. `station service recover --use=earlier` ends a trial that
+still runs, at any point of it, and goes back to the data from before the update.
+What its last start came to
 is kept as `lastStart` with the update in `service-state.json` and in
 `GET /core-update/service-update`. So are `startedAt`, `backedUpAt` and
 `trialStartedAt`, and after a way back `restored`: `yes` when the data from
@@ -3293,7 +3297,8 @@ that one runs from the service's next start on. A version that an installer
 switched to while the service stood still does the same once it serves. When no
 Station comes to serve under the new launcher in two starts of the service, or
 it cannot be loaded, the launcher before takes over by itself. One that hangs is
-ended after an hour, which uses up a start. On Windows a
+ended after an hour, which uses up a start. One that blocks completely is not
+noticed: restart the service twice, and the launcher before runs. On Windows a
 launcher that ends gives way at once, but one that runs on without Station ever
 serving uses up one start each time the task starts, so the one before runs
 from the third. The next update gives a launcher that was given up its two

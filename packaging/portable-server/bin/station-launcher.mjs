@@ -81,6 +81,8 @@ export const DEFAULT_TIMINGS = Object.freeze({
   ownStopTimeoutMs: 60_000,
   handoffAckMs: 15_000,
   preparedTimeoutMs: 240_000,
+  /** One trial in all, however much it moves: Station is away meanwhile. */
+  trialLimitMs: 4 * 60 * 60_000,
   /** Without progress, not in all (`waitForCommand`). */
   homeSnapshotTimeoutMs: 30 * 60_000,
   // Self-supervision (see selfSupervised): the first relaunch waits what
@@ -1122,6 +1124,7 @@ class Launcher {
       this.enqueue(() => this.onExit(managed, code, signal)),
     );
     if (role === 'trial') {
+      this.trialEndsAt = Date.now() + this.timings.trialLimitMs;
       this.timer = setTimeout(
         () => this.enqueue(() => this.onPreparedTimeout(managed)),
         this.timings.preparedTimeoutMs,
@@ -1368,9 +1371,10 @@ class Launcher {
     const step = Number.isSafeInteger(limitMs)
       ? Math.min(Math.max(limitMs, 0), MAX_STEP_MS)
       : 0;
+    const left = this.trialEndsAt - Date.now();
     this.timer = setTimeout(
       () => this.enqueue(() => this.onPreparedTimeout(managed)),
-      this.timings.preparedTimeoutMs + step,
+      Math.max(0, Math.min(this.timings.preparedTimeoutMs + step, left)),
     );
   }
 
@@ -1491,7 +1495,17 @@ class Launcher {
       update?.status !== 'pending'
     )
       return;
-    await this.rollBack(update, 'prepared-timeout', managed);
+    const hours = Math.round(this.timings.trialLimitMs / 3_600_000);
+    await this.rollBack(
+      Date.now() < this.trialEndsAt
+        ? update
+        : {
+            ...update,
+            lastStart: `The new version was still starting after ${hours} hours.`,
+          },
+      'prepared-timeout',
+      managed,
+    );
   }
 
   async onExit(managed, code, signal) {

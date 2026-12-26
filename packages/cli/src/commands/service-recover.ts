@@ -199,9 +199,11 @@ export async function runServiceRecover(
     for (const line of readServiceRecovery(homeDir).kept) console.log(line);
     return;
   }
-  if (hold.state === 'pending' && updateLauncherIsRunning(hold.installRoot)) {
+  const running =
+    hold.state === 'pending' && updateLauncherIsRunning(hold.installRoot);
+  if (running && use !== 'earlier') {
     console.log(
-      `The update${hold.targetVersion ? ` to Station ${hold.targetVersion}` : ''} is still running. Close Station if it is open on this computer, wait, then run this again.`,
+      `The update${hold.targetVersion ? ` to Station ${hold.targetVersion}` : ''} is still running and finishes by itself, or goes back.\nTo end it now and go back to your data from before the update, run this command again with --use=earlier`,
     );
     process.exitCode = 1;
     return;
@@ -222,6 +224,17 @@ export async function runServiceRecover(
   // Through the service manager: a launcher that is only killed is started
   // again, and an installed one restores on every start.
   await dependencies.stopService(hold.instance);
+  if (
+    running &&
+    readStationHomeUpdateHold(homeDir)?.updateId !== hold.updateId
+  ) {
+    process.exitCode = 1;
+    console.log(
+      'The update was finished before it could be ended. Nothing was changed.',
+    );
+    await dependencies.startService(hold.instance);
+    return;
+  }
   const { keptCopy } = await settleStationHomeUpdateWhenReleased(
     hold,
     use,
