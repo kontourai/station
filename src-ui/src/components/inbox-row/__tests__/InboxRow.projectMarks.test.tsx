@@ -6,7 +6,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
 import { buildHomeWorkItems } from '../../../views/home/home-view-model';
 import { buildWorkFacts } from '../../../views/home/work-facts';
-import { renderHomeWorkRow } from '../HomeWorkRow';
+import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
+import { rowProjectMarks } from '../row-project-marks';
 
 // #4695: a Session row reads its plan; these rows report none.
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -41,27 +42,28 @@ function markFor(
   const items = buildHomeWorkItems({ chats: {}, agents: [], sessions });
   const { container } = render(
     <ul>
-      {renderHomeWorkRow({
-        task: { ...task, stableId: task.id },
-        isWoken: false,
-        agents: [],
-        onOpen: () => {},
-        context: {
-          now: Date.parse(AT),
-          workFacts: buildWorkFacts({ items, sessions }),
-          detailsFor: null,
-          setDetailsFor: () => {},
-          chrome: 'hover',
-          projectAccentBySlug: new Map([['station', 'var(--accent-orange)']]),
-          projectIconBySlug: icons,
-        },
-      })}
+      <li>
+        <InboxRow
+          item={task}
+          now={Date.parse(AT)}
+          facts={buildWorkFacts({ items, sessions }).get(task.id)}
+          isCurrent={false}
+          isSnoozed={false}
+          chrome="hover"
+          onActivate={() => {}}
+          {...rowProjectMarks(
+            task,
+            new Map([['station', 'var(--accent-orange)']]),
+            icons,
+          )}
+        />
+      </li>
     </ul>,
   );
   return container.querySelector<HTMLElement>('.inbox-row__project-accent');
 }
 
-describe("Home rows take a project's colour and icon only for this Station's projects", () => {
+describe("Rows take a project's colour and icon only for this Station's projects", () => {
   afterEach(cleanup);
 
   const icons = new Map([['station', '🚀']]);

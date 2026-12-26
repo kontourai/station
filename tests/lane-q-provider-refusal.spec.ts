@@ -276,21 +276,15 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('historical provider failure on Home and the dock hover card', async ({
+test('historical provider failure in the dock and its hover card', async ({
   page,
 }, info) => {
   await mount(page, 'work', 1280);
-  const home = page.getByRole('region', { name: 'Home Continue' });
   const dock = page.getByRole('region', { name: 'Dock Chats' });
-  for (const [row, name] of [
-    [home, 'home-failed'],
-    [dock, 'dock-failed'],
-  ] as const) {
-    await expect(row).toContainText('Failed');
-    await expect(row).toContainText('more than one provider');
-    await expect(row).not.toContainText('LLM provider connections');
-    await captureProviderEvidence(row, info, `${name}-1280`);
-  }
+  await expect(dock).toContainText('Failed');
+  await expect(dock).toContainText('more than one provider');
+  await expect(dock).not.toContainText('LLM provider connections');
+  await captureProviderEvidence(dock, info, 'dock-failed-1280');
   await dock
     .getByRole('button', { name: /^Prepare the release summary/ })
     .hover();

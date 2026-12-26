@@ -1,6 +1,6 @@
 import { useNotificationsQuery } from '@kontourai/station-sdk';
 import { InlineLink } from '../../../components/InlineLink';
-import { CheckGlyph } from '../../../components/icons/Glyph';
+import { CheckGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { FinishedLine } from '../../../components/needs/FinishedLine';
 import {
   finishedAt,
@@ -15,6 +15,7 @@ import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
 import { listRead } from '../../../lib/list-read';
 import { HOME_FINISHED_ROWS } from '../home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
+import { workStatus } from '../work-status';
 import type { HomeBoardProps } from './HomeBoard';
 import { HomeHeading, roomFor } from './HomeListCard';
 
@@ -86,7 +87,16 @@ export function HomeFinished({
           ))}
         <ul>
           {chats.slice(0, HOME_FINISHED_ROWS).map((item) => {
-            const result = resultOf(item);
+            const status = workStatus(
+              item,
+              lanes.now,
+              model.workFacts?.get(item.id),
+            );
+            const failed = status.rung === 'failed';
+            // Why it failed says more than how far it got.
+            const result = failed
+              ? [status.word, status.detail].filter(Boolean).join(': ')
+              : resultOf(item);
             return (
               <li key={item.stableId} className="finished-row">
                 <WorkEntry
@@ -98,8 +108,11 @@ export function HomeFinished({
                 >
                   <FinishedLine
                     mark={
-                      <span className="need-row__mark" data-kind="calm">
-                        <CheckGlyph />
+                      <span
+                        className="need-row__mark"
+                        data-kind={failed ? 'failed' : 'calm'}
+                      >
+                        {failed ? <WarningGlyph /> : <CheckGlyph />}
                       </span>
                     }
                     title={item.title}

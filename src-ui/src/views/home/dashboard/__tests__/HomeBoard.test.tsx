@@ -384,7 +384,7 @@ describe('Finished', () => {
         ],
         settled: [
           finished('old', 900, { unread: true }),
-          finished('failed', 3, { unread: true, lifecycleLabel: 'Failed' }),
+          finished('stopped', 3, { unread: true, lifecycleLabel: 'Stopped' }),
           finished('nightly', 3, { unread: true }),
         ],
       },
@@ -406,6 +406,22 @@ describe('Finished', () => {
     expect(navigate).toHaveBeenLastCalledWith('/inbox');
     // Named here too: it is what its Project was last worked on.
     expect(part('Your projects').getByText('one')).toBeTruthy();
+  });
+
+  test('a chat that failed says so and why, until it is opened', () => {
+    const broke = finished('broke', 1, {
+      unread: true,
+      lifecycleLabel: 'Failed',
+      failureNotice: 'The engine is signed out',
+    });
+    mount({ recentlyFinished: [broke] });
+    const [row] = part('Finished 1').getAllByRole('listitem');
+    expect(row.querySelector('.need-row__text')?.textContent).toBe(
+      'New: brokeWeb · Failed: The engine is signed out',
+    );
+    expect(row.querySelector('[data-kind="failed"]')).toBeTruthy();
+    fireEvent.click(within(row).getByRole('button', { name: /broke/ }));
+    expect(continueWork).toHaveBeenCalledWith(broke);
   });
 
   test('is not there when nothing finished, and is remembered when it is', () => {

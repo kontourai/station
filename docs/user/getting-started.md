@@ -1211,9 +1211,7 @@ you already confirmed is not held back by that notice. A Station started from a
 terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice and your earlier setting, so no usage is sent on it; if it cannot, it sends nothing until your next choice or the next start sets that right, and the card says so. After it, Home can offer
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
-with **Discover apps**. Each card shows once. Recent work shows this
-Station's saved conversations under **Earlier in Station**. Read-only
-conversations discovered from other tools appear under **From other apps**.
+with **Discover apps**. Each card shows once.
 
 Once you connect to a new Station, you start on Home. Under the message
 field it lists the coding engines Station found on the
@@ -1487,8 +1485,7 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-To bring a chat back early, open **Recent work → Snoozed** on Home and
-choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
+To bring a chat back early, choose **Wake now** in Chats. With **Open and Settled
 inbox** on, the change follows your Station chat across devices. An approval,
 question, failure or stop also wakes the chat. If you lose connection, your
 choice takes effect here and syncs when you reconnect. A newer choice on
@@ -2172,15 +2169,12 @@ Existing guided starter links keep their focused title entry and dispatch receip
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When an Agent reports a plan, a full-size local Session row on Home shows
-**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
-board card and Project task row. Home refreshes the plan every few seconds
-while the Session is running or needs you. **Earlier turn** means the latest
-available plan predates the current turn.
-
-**Canceled** or **Failed** follows the count when a turn ends with steps open.
-**Needs you** appears when the Session is waiting for input or approval.
-Home skips Drafts, one-line **Earlier** rows and rows from another Station.
+When an Agent reports a plan, its row under **Working now** on Home shows
+**3/5** and a thin bar, except for work on another Station. A running Task also
+shows progress on its board card and Project task row, as **Agent plan 3/5**.
+Home refreshes the plan every few seconds. On those two, **Earlier turn** means
+the latest available plan predates the current turn, and **Canceled** or
+**Failed** follows the count when a turn ends with steps open.
 Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
@@ -2525,8 +2519,8 @@ engine, the continuation is still created and you continue it from
 
 See [continuation and recovery details](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#continue-an-attached-session).
 
-If **Recent work** can’t load sessions from another Station, Home shows an
-explanation alongside any work it could load locally.
+If Home can’t read work on another Station, it says so beside **Needs you**,
+shows the work it has here, and tries again by itself.
 
 ## Arrange Work You Already Own
 
@@ -2563,8 +2557,9 @@ where to pick up, and how it has been going. Each thing is listed once.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
-  reports that. Open a chat on any of your devices and its line leaves.
-  Failed chats and chats an automation started are not listed here.
+  reports that. A chat that failed has a warning mark and says why. Open a chat
+  on any of your devices and its line leaves. Chats you stopped, and chats an
+  automation started, are not listed here.
 - **Your projects** shows, for each Project, the turns recorded on each of the
   last 14 days, its open Tasks and what you last worked on. **Continue** opens
   that work. Chats without a Project have a row of their own.

@@ -10,7 +10,6 @@ import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixt
 import { buildOrchestrationItems } from '../../../views/home/home-view-model';
 import { buildWorkFacts } from '../../../views/home/work-facts';
 import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
-import { renderHomeWorkRow } from '../../home/HomeWorkRow';
 import { InboxRowStatusLine } from '../../inbox-row/InboxRowStatus';
 import { ChatStatusPill } from '../ChatStatusPill';
 import { deriveChatStatus } from '../chatStatus';
@@ -92,22 +91,6 @@ test('request and background pills fit desktop and phone in both themes', async 
             onActivate={() => {}}
           />
         ))}
-        <h2>Home · Needs you</h2>
-        {items.map((item) =>
-          renderHomeWorkRow({
-            task: { ...item, stableId: item.id },
-            agents: [],
-            isWoken: false,
-            onOpen: () => {},
-            context: {
-              now,
-              workFacts,
-              detailsFor: null,
-              setDetailsFor: () => {},
-              chrome: 'touch',
-            },
-          }),
-        )}
         <InboxRowStatusLine
           id="running-row"
           now={now}
@@ -139,7 +122,6 @@ test('request and background pills fit desktop and phone in both themes', async 
     '../../../index.css',
     '../live-status.css',
     '../../inbox-row/InboxRow.css',
-    '../../home/HomeWorkRow.css',
     '../../icons/BrandIcon.css',
     '../../icons/ProjectIcon.css',
   ]
@@ -164,7 +146,7 @@ test('request and background pills fit desktop and phone in both themes', async 
           // app-wide approval pill does; forms and rows keep "Needs you".
           expect(
             await page.getByText('Needs you', { exact: true }).count(),
-          ).toBe(8);
+          ).toBe(5);
           expect(
             await page.getByText('Needs approval', { exact: true }).count(),
           ).toBe(2);

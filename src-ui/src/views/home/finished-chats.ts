@@ -3,11 +3,12 @@ import type { HomeWorkLanes } from './useHomeWorkLanes';
 import type { WorkFactsById } from './work-facts';
 
 /**
- * Chats that finished something the person has not opened yet, newest first.
+ * Chats that ended something the person has not opened yet, newest first.
  * The Station keeps that for each person, so a chat opened on one device
  * leaves this list on all of them, and what is older than its record counts
- * as opened. One that failed did not finish, and an automation's own chats
- * stay quiet: Home shows how its runs ended.
+ * as opened. A chat that failed is one of them, and its row says so: nowhere
+ * else on Home would. One a person stopped is not news to them, and an
+ * automation's own chats stay quiet: Home shows how its runs ended.
  */
 export function finishedChats(
   lanes: Pick<HomeWorkLanes, 'idle' | 'recentlyFinished' | 'settled'>,
@@ -19,7 +20,6 @@ export function finishedChats(
         item.unread === true &&
         !workFacts?.get(item.id)?.startedByAutomation &&
         !item.environmentId &&
-        item.lifecycleLabel !== 'Failed' &&
         item.lifecycleLabel !== 'Stopped' &&
         item.lifecycleLabel !== 'Unanswerable',
     )

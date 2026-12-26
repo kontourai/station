@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { buildHomeWorkItems } from '../../../views/home/home-view-model';
 import { buildWorkFacts } from '../../../views/home/work-facts';
-import { renderHomeWorkRow } from '../HomeWorkRow';
+import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
 
 // #4695: a running row reads its Session's plan; these rows report none.
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -17,7 +17,7 @@ const LAST_PROGRESS_AT = '2026-08-24T12:00:00.000Z';
 
 /**
  * This is the exact serialized summary shape `listSessionReadModel` writes:
- * the fixture intentionally does not manufacture a Home-only quiet-state
+ * the fixture intentionally does not manufacture a client-only quiet-state
  * field, so a server/UI field-name drift fails at the render boundary (#1715).
  */
 function session(
@@ -50,19 +50,18 @@ function renderSession(
   const [item] = items;
   render(
     <ul>
-      {renderHomeWorkRow({
-        task: { ...item, stableId: item.id },
-        isWoken: false,
-        agents: [],
-        onOpen: () => {},
-        context: {
-          now: Date.now(),
-          workFacts: buildWorkFacts({ items, sessions }),
-          detailsFor: null,
-          setDetailsFor: () => {},
-          chrome,
-        },
-      })}
+      <li>
+        <InboxRow
+          item={item}
+          now={Date.now()}
+          facts={buildWorkFacts({ items, sessions }).get(item.id)}
+          isCurrent={false}
+          isSnoozed={false}
+          compact={chrome === 'touch'}
+          chrome={chrome}
+          onActivate={() => {}}
+        />
+      </li>
     </ul>,
   );
 }
@@ -76,7 +75,7 @@ function visibleStatus(): string {
   return clone.textContent ?? '';
 }
 
-describe('HomeWorkRow status line from the server projections (station#4054)', () => {
+describe('InboxRow status line from the server projections (station#4054)', () => {
   afterEach(() => vi.restoreAllMocks());
 
   test('a completed parent with a running child says how many are running', () => {

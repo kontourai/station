@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 
 /**
- * #3075 review: Home's work rows are the same row as the dock inbox's, and
- * the conversation on screen in a focused window is being read there too.
- * Without that, Home flashed the open chat's row as unread on each new turn.
+ * #3075 review: the conversation on screen in a focused window is being read
+ * there. Without that, the open chat's row flashed as unread on each new turn.
  */
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { conversationOnScreenStore } from '../../../contexts/conversation-on-screen-store';
 import type { HomeLaneItem } from '../../../views/home/home-lane-model';
-import { renderHomeWorkRow } from '../HomeWorkRow';
+import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
 
 const AT = Date.parse('2026-11-11T12:00:00.000Z');
 
@@ -32,18 +31,16 @@ const item: HomeLaneItem = {
 function rowUnread(): boolean {
   const { container } = render(
     <ul>
-      {renderHomeWorkRow({
-        task: item,
-        isWoken: false,
-        agents: [],
-        onOpen: () => {},
-        context: {
-          now: AT,
-          detailsFor: null,
-          setDetailsFor: () => {},
-          chrome: 'hover',
-        },
-      })}
+      <li>
+        <InboxRow
+          item={item}
+          now={AT}
+          isCurrent={false}
+          isSnoozed={false}
+          chrome="hover"
+          onActivate={() => {}}
+        />
+      </li>
     </ul>,
   );
   return (
@@ -56,7 +53,7 @@ function rowUnread(): boolean {
 const owner = Symbol('test-dock');
 let focused = true;
 
-describe('Home rows and the conversation on screen', () => {
+describe('Rows and the conversation on screen', () => {
   beforeEach(() => {
     focused = true;
     vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
@@ -67,7 +64,7 @@ describe('Home rows and the conversation on screen', () => {
     vi.restoreAllMocks();
   });
 
-  test('the chat on screen in a focused window does not read unread on Home', () => {
+  test('the chat on screen in a focused window does not read unread', () => {
     act(() => conversationOnScreenStore.publish(owner, 'chat-1'));
     expect(rowUnread()).toBe(false);
   });
