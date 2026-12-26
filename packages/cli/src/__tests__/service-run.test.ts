@@ -35,6 +35,7 @@ import type {
 } from '../commands/lifecycle.js';
 import type { ServiceLauncherLink } from '../commands/service-launcher-link.js';
 import { superviseService } from '../commands/service-run.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 
 // The real reader, observable: one test leaves `hostPressure` uninjected to
 // prove the supervisor's production default is this module's reader.
@@ -1617,6 +1618,47 @@ describe('supervised service liveness (station#3064)', () => {
       });
     },
   );
+
+  test('an entry nobody can prove leaves the last word to the lock of the folder', async () => {
+    const home = makeTempDir('station-svc-whose-');
+    const other = await holdStationHome(home);
+    const entry = live('service', { pid: other.pid, birth: undefined });
+    upsertInstance('service-test', entry, home);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let looks = 0;
+    const start = vi.fn(async (_opts?: StartOptions) => {
+      expect(other.signalCode).toBe('SIGKILL');
+    });
+    const supervision = superviseService(serviceLifecycle(home), {
+      collect: readyCollect() as never,
+      exit: vi.fn(),
+      launcherLink: null,
+      needsBuildForInstance: () => false,
+      onSignal: vi.fn(),
+      processIsAlive: () => true,
+      setTimer: (callback) => {
+        if (start.mock.calls.length === 0) {
+          looks += 1;
+          // While the other one lives, it is neither started beside nor
+          // written over.
+          if (looks <= 3)
+            expect(
+              readInstanceRegistry(home).instances['service-test'],
+            ).toMatchObject({ pid: other.pid });
+          if (looks === 3) other.kill('SIGKILL');
+          setTimeout(callback, 5);
+        }
+        return 1 as never;
+      },
+      start,
+      stop: vi.fn(),
+    });
+    await supervision;
+    expect(looks).toBeGreaterThanOrEqual(3);
+    expect(start).toHaveBeenCalledOnce();
+    // The start asks the same once more before it opens the folder.
+    expect(start.mock.calls[0]![0]!.homeIsTaken!()).toBe(false);
+  });
 
   test('retracts liveness on shutdown without disturbing policy', async () => {
     const home = mkdtempSync(join(tmpdir(), 'station-svc-live-'));
