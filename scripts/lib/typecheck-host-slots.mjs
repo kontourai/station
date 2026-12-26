@@ -589,6 +589,8 @@ function waitersAhead(
  *   pool?: SlotPool,
  *   fifo?: boolean,
  *   arrival?: number,
+ *   observeAtLeast?: number,
+ *   admissionBlock?: () => string | null,
  * }} [options]
  * @returns {Promise<{ index: number, dir: string, slots: number, nonce?: string, reentrant: boolean, release: () => void }>}
  */
@@ -609,6 +611,8 @@ export async function acquireTypecheckSlot({
   pool = TYPECHECK_POOL,
   fifo = false,
   arrival,
+  observeAtLeast = slots,
+  admissionBlock,
 } = {}) {
   if (env[pool.heldEnv]) {
     return { index: -1, dir, slots, reentrant: true, release: () => {} };
@@ -625,8 +629,12 @@ export async function acquireTypecheckSlot({
   const birthCache = new Map();
   const ticketCache = new Map();
   const startedAt = now();
+  // A lower cap must still count live holders in the previous range.
+  // Their claim files stay untouched until their original owners release them.
+  const observedSlots = Math.max(slots, observeAtLeast);
   const ticket = fifo ? enqueue(dir, record, arrival ?? startedAt) : null;
   let lastLogAt = null;
+  let waitingOnPressure = false;
   try {
     for (;;) {
       const tickNow = now();
@@ -655,10 +663,14 @@ export async function acquireTypecheckSlot({
       // waiter cannot claim any slot yet, so skip reading slot lockfiles.
       const observed =
         ticket && (ahead < slots || needFullStatus)
-          ? observeHolders(dir, slots, liveness)
+          ? observeHolders(dir, observedSlots, liveness)
           : null;
+      // Only a waiter owed a free slot samples the host. Keep its original
+      // ticket and deadline while blocked, without occupying a slot.
+      const eligible = !ticket || (observed && ahead < slots - observed.length);
+      const reason = eligible ? admissionBlock?.() : null;
       const { index, holders } =
-        !ticket || (observed && ahead < slots - observed.length)
+        eligible && !reason
           ? scanSlots(dir, slots, record, liveness)
           : { index: -1, holders: observed ?? [] };
       const seconds = Math.round((now() - startedAt) / 1000);
@@ -679,10 +691,14 @@ export async function acquireTypecheckSlot({
         };
       }
       if (now() - startedAt >= waitMs) {
+        if (reason)
+          throw new Error(
+            `FAIL: waited ${seconds}s for a ${pool.noun}${forLabel(label)}; ${reason}. Wait for the host to recover before retrying.`,
+          );
         const finalHolders =
           holders.length > 0 || !ticket
             ? holders
-            : observeHolders(dir, slots, liveness);
+            : observeHolders(dir, observedSlots, liveness);
         const finalAhead =
           !needFullStatus && ticket
             ? waitersAhead(ticket, liveness, { ticketCache })
@@ -695,13 +711,19 @@ export async function acquireTypecheckSlot({
         );
       }
       // Only a full-status tick counted every holder and waiter.
-      if (needFullStatus) {
+      if (reason && (!waitingOnPressure || needFullStatus)) {
+        lastLogAt = now();
+        log(
+          `[${pool.tag}] waiting for a ${pool.noun}${forLabel(label)}: ${reason}. Keeping queue position.`,
+        );
+      } else if (!reason && needFullStatus) {
         lastLogAt = now();
         log(
           `[${pool.tag}] waiting for a ${pool.noun}${forLabel(label)}: ${holders.length}/${slots} held by ${describeHolders(holders)}${queued}. ` +
             `Bounded by ${pool.countEnv}=${slots} across every worktree on this host.`,
         );
       }
+      waitingOnPressure = Boolean(reason);
       const backoff =
         ahead >= slots ? Math.min(4, 1 + Math.floor(ahead / slots)) : 1;
       // A backed-off wait never runs far past the wait limit.
