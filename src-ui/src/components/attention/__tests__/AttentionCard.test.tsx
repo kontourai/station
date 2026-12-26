@@ -97,7 +97,6 @@ vi.mock('../../../hooks/useActiveStationName', () => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   StationStepUpRequiredError: class extends Error {},
-  acceptFlowException: vi.fn(),
   DevicePairingRequestActionError:
     pairingMocks.MockDevicePairingRequestActionError,
   evaluateFlowGate: vi.fn(),
@@ -937,7 +936,6 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
   const cases = [
     { item: routeBack, action: 'Re-evaluate' },
     { item: blocked, action: 'Re-evaluate' },
-    { item: exception, action: 'Accept exception…' },
   ] as const;
 
   afterEach(() =>
@@ -1011,6 +1009,19 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       const link = screen.getByRole('link', { name: 'Open flow console' });
       expect(link.getAttribute('href')).toBe(FLOW_HREF);
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    },
+  );
+
+  test.each([true, false])(
+    'a run out of attempts leads to its page and decides nothing here (Flow preview %s)',
+    (preview) => {
+      deviceSettingsStore.set('developerToolsEnabled', preview);
+      deviceSettingsStore.set('experimentalFlowEnabled', preview);
+      renderCard({ ...exception, viewerCanAccept: true });
+
+      const link = screen.getByRole('link', { name: 'Open the run' });
+      expect(link.getAttribute('href')).toBe(FLOW_HREF);
+      expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
     },
   );
 });

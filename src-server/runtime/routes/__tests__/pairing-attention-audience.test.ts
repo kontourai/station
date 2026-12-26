@@ -150,6 +150,8 @@ async function harness(kind: 'device' | 'delegation' = 'device') {
       createAttentionRoutes(
         projection,
         runtimeAttentionRouteOptions({
+          readableProjectSlugs: async () => new Set(),
+          isProjectMemberCaller: async () => false,
           readAuthorityForRequest: () =>
             sessionReadAuthorityFromRequest('default', undefined, undefined),
           resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
