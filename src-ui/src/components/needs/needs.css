@@ -53,6 +53,14 @@
 .need-row[data-member] > .need-row__mark {
   visibility: hidden;
 }
+/* For how long, over how far. */
+.need-row__aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--k-space-1) / 2);
+}
 /* The size of the other rows' buttons, not the kit's smaller one. */
 .need-row > .need-row__do {
   flex: none;
@@ -84,7 +92,8 @@
     min-block-size: 5.5rem;
   }
   .need-row__by,
-  .need-row > .need-row__time {
+  .need-row > .need-row__time,
+  .need-row__aside > .need-row__time {
     display: none;
   }
   .need-row .need-row__title:not(.need-row__title--counted) {

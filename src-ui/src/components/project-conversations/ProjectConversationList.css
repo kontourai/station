@@ -209,6 +209,12 @@
 .conversation-list--sidebar .conversation-list__heading {
   padding: 0 0 0 var(--k-space-2);
 }
+/* Its "+" under the one at Projects; on touch both are as wide as a finger. */
+.conversation-list--sidebar:not(.conversation-list--touch)
+  > .conversation-list__section
+  > .conversation-list__heading {
+  padding-inline-end: calc(var(--k-space-2) - var(--k-border-thin));
+}
 
 /* Phone page: full-width rows, room for a thumb. */
 .conversation-list--page {

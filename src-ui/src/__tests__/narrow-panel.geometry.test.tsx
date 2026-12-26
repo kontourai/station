@@ -445,6 +445,11 @@ describe.skipIf(!chromiumAvailable)('the left panel, in a real engine', () => {
           );
           for (const { name, icon } of column)
             expect(icon!.off[0], name).toBeCloseTo(column[0].icon!.off[0], 0);
+          // One plus stands under the other.
+          const [add, addChannel] = ['New Project', 'New channel'].map(
+            (start) => icons.find(({ name }) => name.startsWith(start))!,
+          );
+          expect(addChannel.icon!.off[0]).toBeCloseTo(add.icon!.off[0], 0);
           return;
         }
         for (const { name, icon, height, off } of icons) {

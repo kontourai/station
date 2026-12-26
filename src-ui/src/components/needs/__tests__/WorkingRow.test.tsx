@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+
+import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { buildHomeWorkItems } from '../../../views/home/home-view-model';
+import { buildWorkFacts } from '../../../views/home/work-facts';
+import { WorkingRow } from '../WorkingRow';
+
+const activity = vi.hoisted(() => vi.fn());
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useOrchestrationSessionActivityQuery: activity,
+}));
+
+const AT = '2026-11-12T12:00:00.000Z';
+const SESSION: OrchestrationSessionSummary = {
+  provider: 'acp',
+  threadId: 'thread-1',
+  status: 'running',
+  controlMode: 'station-owned',
+  answerability: { answerable: true },
+  createdAt: AT,
+  updatedAt: AT,
+  isLoaded: true,
+  isPersisted: true,
+  eventCount: 4,
+  lifecycleState: 'running',
+  hasActiveTurn: true,
+};
+const plan = (...statuses: string[]) => ({
+  session: { lifecycleState: 'running' },
+  events: [
+    { sequence: 1, event: { method: 'turn.started', turnId: 'turn-1' } },
+    {
+      sequence: 2,
+      event: {
+        method: 'plan.updated',
+        turnId: 'turn-1',
+        entries: statuses.map((status, index) => ({
+          content: `Step ${index + 1}`,
+          status,
+        })),
+      },
+    },
+  ],
+});
+
+async function renderRow(kind?: 'remote-session') {
+  const [item] = buildHomeWorkItems({
+    chats: {},
+    agents: [],
+    sessions: [SESSION],
+  });
+  render(
+    <ul>
+      <WorkingRow
+        item={{ ...item, ...(kind && { kind }), stableId: item.id }}
+        now={Date.parse(AT)}
+        facts={buildWorkFacts({ items: [item], sessions: [SESSION] }).get(
+          item.id,
+        )}
+        onOpen={() => {}}
+      />
+    </ul>,
+  );
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
+describe('how far a running agent is with its plan', () => {
+  beforeEach(() => void activity.mockReset());
+  afterEach(cleanup);
+
+  test('is a count and a bar, named in words, and keeps refreshing', async () => {
+    activity.mockReturnValue({
+      data: plan('completed', 'completed', 'in_progress', 'pending'),
+    });
+    await renderRow();
+    const line = screen.getByRole('img', {
+      name: 'Agent-reported plan: 2 of 4 steps done',
+    });
+    expect(line.textContent).toBe('2/4');
+    expect(
+      line.querySelector<HTMLElement>('.task-plan-progress__fill')?.style.width,
+    ).toBe('50%');
+    // Beside the row's own control, never a second one inside it.
+    expect(line.closest('button, a')).toBeNull();
+    expect(activity).toHaveBeenCalledWith(
+      'thread-1',
+      undefined,
+      expect.objectContaining({ enabled: true, refetchInterval: 5_000 }),
+    );
+  });
+
+  test('is absent without a plan', async () => {
+    activity.mockReturnValue({ data: plan() });
+    await renderRow();
+    expect(activity).toHaveBeenCalled();
+    expect(screen.queryByRole('img', { name: /plan/ })).toBeNull();
+  });
+
+  test("is not read for another Station's chat", async () => {
+    activity.mockReturnValue({ data: plan('completed') });
+    await renderRow('remote-session');
+    expect(activity).not.toHaveBeenCalled();
+    expect(screen.queryByRole('img', { name: /plan/ })).toBeNull();
+  });
+});
