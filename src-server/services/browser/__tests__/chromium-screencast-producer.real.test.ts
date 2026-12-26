@@ -536,22 +536,25 @@ describe('Browser live surface against a real installed Chromium', () => {
       { principal: HUMAN.principal, device: HUMAN.device },
       { stills: true },
     );
-    /** Each picture of the next `ms`: its header's width, and its real one. */
-    const during = async (ms: number) => {
-      const seen: { box: number; pixels: number }[] = [];
-      const until = Date.now() + ms;
-      while (Date.now() < until) {
-        const abort = new AbortController();
-        const timer = setTimeout(() => abort.abort(), until - Date.now());
-        const record = await viewer.next(abort.signal);
-        clearTimeout(timer);
-        if (record?.kind === 'frame')
-          seen.push({
+    const stop = new AbortController();
+    const pictures: { box: number; pixels: number }[] = [];
+    // One reader for the whole test: a cancelled wait ends a viewer.
+    const reading = (async () => {
+      for (;;) {
+        const record = await viewer.next(stop.signal);
+        if (!record) return;
+        if (record.kind === 'frame')
+          pictures.push({
             box: record.header.width,
             pixels: jpegSize(record.body)!.width,
           });
       }
-      return seen;
+    })();
+    /** Each picture of the next `ms`: its header's width, and its real one. */
+    const during = async (ms: number) => {
+      const from = pictures.length;
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      return pictures.slice(from);
     };
     const sharp = { box: 400, pixels: 800 };
     try {
@@ -569,6 +572,8 @@ describe('Browser live surface against a real installed Chromium', () => {
         scrolled.filter(({ pixels }) => pixels === sharp.pixels),
       ).toHaveLength(1);
     } finally {
+      stop.abort();
+      await reading;
       viewer.close();
     }
   }, 60_000);
