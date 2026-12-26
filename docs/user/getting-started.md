@@ -2164,7 +2164,7 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Ready for you to look at**. Open
+Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Waiting for review**. Open
 **Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. For the plan, one line covers half an hour of one person's changes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.

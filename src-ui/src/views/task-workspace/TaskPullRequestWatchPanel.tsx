@@ -40,7 +40,7 @@ export function watchStateBadge(state: TaskPullRequestWatchState): {
     case 'reviewing':
       return { word: 'Review pending', tone: 'active' };
     case 'review-needed':
-      return { word: 'Review needs you', tone: 'caution' };
+      return { word: 'Waiting for your review', tone: 'caution' };
     case 'budget-spent':
       return { word: 'Fix attempts used', tone: 'caution' };
     case 'elsewhere':

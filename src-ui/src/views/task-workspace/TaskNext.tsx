@@ -72,7 +72,7 @@ export function TaskNext({
     <NextBox
       title={
         task.status === 'review'
-          ? 'Ready for you to look at'
+          ? 'Waiting for review'
           : task.status === 'done'
             ? 'What came of it'
             : 'What came of it so far'
