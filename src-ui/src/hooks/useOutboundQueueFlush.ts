@@ -39,7 +39,6 @@ import {
   rowBelongsToStation,
 } from '../lib/outboundQueue';
 import { reportOutboundQueueUnavailable } from '../lib/outboundQueueReporting';
-import { loadSendPart } from '../lib/send-parts';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
@@ -324,8 +323,7 @@ export function useOutboundQueueFlush(
       }
       supervisor.flushing = true;
       supervisor.changedWhileFlushing = false;
-      void loadSendPart
-        .delivery()
+      void import('../lib/deliveryLookup')
         .then(async (delivery) => {
           const {
             lookupTurnDelivery,
