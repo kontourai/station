@@ -75,8 +75,10 @@
   margin: 0;
 }
 
+/* Behind a page that doesn't fill it. Most pages are white, so the panel's white
+   would look like more of the page. */
 .live-surface__stage {
-  background: var(--k-panel);
+  background: var(--k-bg);
   border-radius: var(--radius-md, 6px);
   flex: 1 1 auto;
   min-height: 0;
