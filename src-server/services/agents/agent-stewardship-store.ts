@@ -232,6 +232,35 @@ export class AgentStewardshipStore {
     );
   }
 
+  /**
+   * The Project is gone, with its teams and the people named for its Agents.
+   * The Agents stay, and so does what holds one of them back: deleting a
+   * Project must not set a held Agent to work again.
+   */
+  async forgetProject(projectId: string): Promise<void> {
+    if (!this.store.holds(JSON.stringify(projectId))) return;
+    const release = await acquireFileMutationLockAsync(`${this.file}.lock`);
+    try {
+      const state = this.read();
+      delete state.teams[projectId];
+      for (const [slug, stored] of Object.entries(state.agents)) {
+        if (stored.projectId !== projectId) continue;
+        const { revision, suspended, maintainerLeftAt } = stored;
+        const held = { projectId, revision: revision + 1, history: [] };
+        const rest: StoredRecord = {
+          ...held,
+          ...(suspended ? { suspended } : {}),
+          ...(maintainerLeftAt ? { maintainerLeftAt } : {}),
+        };
+        if (agentHoldMessage(rest)) state.agents[slug] = rest;
+        else delete state.agents[slug];
+      }
+      this.store.writeForGood(stateSchema.parse(state));
+    } finally {
+      release();
+    }
+  }
+
   teams(projectId: string): readonly ProjectAgentTeam[] {
     const teams = this.read().teams;
     return Object.hasOwn(teams, projectId) ? (teams[projectId] ?? []) : [];

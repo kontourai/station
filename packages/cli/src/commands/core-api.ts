@@ -21,7 +21,9 @@ import {
   parseCoreArgs,
   parseRequestTimeoutEnv,
   type ResolvedApiBase,
+  refuseRuntimeSelectors,
   rememberResolvedApiBase,
+  STATION_TARGET_ADVICE,
 } from './cli-runtime-state.js';
 import { DEFAULT_SERVER_PORT } from './helpers.js';
 
@@ -128,6 +130,7 @@ export function resolveApiBaseDetailed(
 }
 
 function computeApiBaseDetailed(parsed: ParsedCoreArgs): ResolvedApiBase {
+  refuseRuntimeSelectors(parsed.flags, STATION_TARGET_ADVICE);
   const explicit = parsed.flags['api-base'];
   if (explicit !== undefined && parsed.flags.station !== undefined) {
     throw new Error(

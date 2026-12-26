@@ -902,6 +902,10 @@
   white-space: nowrap;
 }
 
+.project-page__doc-lost {
+  color: var(--st-warning-ink);
+}
+
 .project-page__doc-remove {
   background: none;
   border: none;

@@ -277,7 +277,7 @@ function ConnectionRow({
   const isPendingApproval = connection.id === pendingConnectionId;
   // An approval wait is not an outage: the Station is unreachable to this
   // device only because it has no access yet, so the row reads as in
-  // progress rather than "Can't connect".
+  // progress rather than "Offline".
   const dotStatus = isPendingApproval
     ? 'connecting'
     : (injectedConnectionDotStatus(connection) ?? getStatus(connection));
@@ -357,7 +357,7 @@ function ConnectionRow({
                       ? 'Connected'
                       : 'Reachable'
                     : dotStatus === 'error'
-                      ? "Can't connect"
+                      ? 'Offline'
                       : isPendingApproval && rawMeta
                         ? rawMeta.line
                         : 'Connecting'}

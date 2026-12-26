@@ -48,6 +48,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { ParallelWriterPolicy } from '@kontourai/station-contracts/workspace-isolation';
@@ -699,6 +700,100 @@ describe('station#4543: delegate create -> status/events binding survives for an
       projectDirectory,
     );
   });
+
+  /** An agent asked in a Task's room, as Station's route hands it on. */
+  async function askInTask(
+    taskId: string,
+    recheck: () => Promise<void> = async () => {},
+    sessionId = `task:${randomUUID()}`,
+  ) {
+    const { delegateTask } = await import('../station-control-delegation.js');
+    return delegateTask(
+      {
+        prompt: 'Check the crane times',
+        userId: OWNER,
+        clientTurnId: randomUUID(),
+        sessionId,
+        delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(tmp),
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('opencode-agent'),
+          workspace: { kind: 'project', projectSlug: 'workspace' },
+        },
+        taskRoomInvocationAdmission: {
+          roomBinding: { projectId: 'project-workspace', taskId },
+          recheck,
+        },
+      },
+      service,
+    );
+  }
+
+  test('an agent asked in a second Task is told which Session keeps the folder', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const first = await askInTask('task-one');
+    expect(service.hasActiveTurn(first.taskId)).toBe(true);
+    const second = `task:${randomUUID()}`;
+    await expect(
+      askInTask('task-two', undefined, second),
+    ).rejects.toMatchObject({
+      code: 'parallel_writer_refused',
+      activeWriters: [first.taskId],
+      message: expect.stringContaining('Nothing was sent'),
+    });
+    expect(service.mayHaveReachedEngine(second)).toBe(false);
+    expect(service.mayHaveReachedEngine(first.taskId)).toBe(true);
+
+    acp.completeTurn(first.taskId, first.turnId!);
+    await waitFor(
+      () => service.hasActiveTurn(first.taskId),
+      (active) => !active,
+    );
+    expect((await askInTask('task-two')).turnId).toBeTruthy();
+  });
+
+  test('a start refused by a database lock holds up no later start', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    // A real writer on a second connection, taken once the turn is reserved:
+    // the next write on this thread is the one that records the message.
+    const writer = new DatabaseSync(join(tmp, 'orchestration.sqlite'));
+    let locked = false;
+    try {
+      const refusedSession = `task:${randomUUID()}`;
+      const sendTurn = vi.spyOn(acp, 'sendTurn');
+      const holdLock = async () => {
+        if (locked) return;
+        const reserved = writer
+          .prepare(
+            "SELECT 1 FROM orchestration_turn_boundaries WHERE state='reserved'",
+          )
+          .get();
+        if (!reserved) return;
+        writer.exec('BEGIN IMMEDIATE');
+        locked = true;
+      };
+      const refused = await askInTask(
+        'task-one',
+        holdLock,
+        refusedSession,
+      ).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(refused).toBeInstanceOf(Error);
+      expect(refused).not.toMatchObject({ outcome: 'indeterminate' });
+      expect(locked).toBe(true);
+      expect(sendTurn).not.toHaveBeenCalled();
+      writer.exec('ROLLBACK');
+      expect(service.mayHaveReachedEngine(refusedSession)).toBe(false);
+      const second = await askInTask('task-two');
+      expect(second.turnId).toBeTruthy();
+    } finally {
+      writer.close();
+    }
+  }, 60_000);
 
   test('a plan-mode child can start in the folder of an active writer', async () => {
     mkdirSync(projectDirectory);

@@ -16,6 +16,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [automations-unify-schedules](./automations-unify-schedules.md) | current | Automations are scheduled work that runs in a conversation, on any engine |
 | [browser-agent-actions-and-bound-channel](./browser-agent-actions-and-bound-channel.md) | current | Browser Agent actions and cross-engine binding |
 | [browser-viewport-is-shared-fit-is-per-viewer](./browser-viewport-is-shared-fit-is-per-viewer.md) | current | The Browser page viewport is shared by every viewer; each viewer's fit and zoom are local |
+| [ci-guardian](./ci-guardian.md) | current | Keep merge protection while validating repository-owned CI recovery |
 | [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI, behind a Feature Preview |
 | [custom-appearance](./custom-appearance.md) | current | A person's own palette and CSS; agents propose, the person previews and keeps |
 | [delegation-grants](./delegation-grants.md) | current | Operator-controlled access for delegated sessions |

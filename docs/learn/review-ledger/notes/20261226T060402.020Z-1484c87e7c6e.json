@@ -1,0 +1,13 @@
+{
+  "revision": "ff38c57f12dba06c54592ccfda8cb4f15ff63f99",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Checked portable qualification against the launched archive. The smoke now checks IDs, versions, remote sources and covers against the reviewed catalog. The separate checks for local pinned paths, package files and the uninstalled state still run. Packaging, signatures and consent are unchanged.","inputs":["docs/guides/native-releases.md","scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced the shared portable build and long-path smoke used by Nightly. This fixes the catalog assertion after startup without changing the five targets, signing, source identity or publication conditions.","inputs":["docs/guides/nightly.md","scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the portable workflow selection and test suite. Catalog growth, missing and duplicate entries and incorrect source, version and cover now have focused tests. No schedule or required check changes. Reproduced and corrected the failure against one unchanged Darwin ARM64 archive.","inputs":["docs/guides/testing.md","scripts/__tests__/portable-server-archive.test.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the staging helper and default integration recipes. The new smoke assertion reads the Kontour AI plugin rows only. The files selected for the starter catalog, recipe handling and activation rules are unchanged.","inputs":["examples/registry/integrations/README.md","scripts/lib/bundled-registry.mjs"]}
+  ]
+}

@@ -77,3 +77,24 @@
 .knowledge-view__test-result--fail {
   color: var(--st-danger-ink, var(--k-text));
 }
+
+.knowledge-status__leftover:focus {
+  outline: none;
+}
+
+.knowledge-status__leftover:empty {
+  display: contents;
+}
+
+.knowledge-status__folder {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.knowledge-status__folder summary {
+  min-height: var(--touch-target-min, 0);
+  padding-block: var(--k-space-1);
+  align-content: center;
+  cursor: pointer;
+}

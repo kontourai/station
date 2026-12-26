@@ -1,0 +1,13 @@
+{
+  "revision": "e65c7e131fde408ebb8b73f93001e34a33ad3289",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The action inventory gained one line, for the sidebar's fixed Customize and Settings rows. The rule this page gives (44px on a phone, exceptions listed with a reason) is what the line follows.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The action inventory gained one line, for the sidebar's fixed Customize and Settings rows. Nothing on this page depends on it.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The action inventory gained one line, for the sidebar's fixed Customize and Settings rows. Nothing on this page depends on it.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The action inventory gained one line, for the sidebar's fixed Customize and Settings rows. The page's pointer to the inventory still holds.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

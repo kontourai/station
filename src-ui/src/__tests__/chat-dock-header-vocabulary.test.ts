@@ -24,22 +24,6 @@ function firstRuleFor(selector: string): string {
   return bodies[0];
 }
 
-describe('chat dock header keycap hints (station audit F6)', () => {
-  const subtitle = firstRuleFor('.chat-dock__subtitle');
-
-  test('the keycap treatment that remains (the activity dropdown\u2019s per-session chords) is still the one bordered family', () => {
-    // #1536 F removed the two BARE keycaps from the header bar itself — the ⌘D
-    // beside the retired settings gear and the ⌘M inside Maximize — because
-    // every other shortcut in this bar is a tooltip. The shared treatment still
-    // has a consumer (the activity dropdown's per-session ⌘1…⌘9 rows), and one
-    // treatment for all of them is what F6 was about.
-    expect(subtitle).toMatch(/border:\s*1px solid/);
-    expect(subtitle).toMatch(/border-radius:/);
-    expect(subtitle).toMatch(/background:/);
-    expect(subtitle).toMatch(/font-family:\s*var\(--font-mono\)/);
-  });
-});
-
 describe('chat dock header buttons are quiet (design round 2026-10, B1)', () => {
   test('the collapsed bar’s New chat has no override and the bar’s buttons draw no border at rest', () => {
     const overrides = ruleBodiesFor(

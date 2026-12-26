@@ -240,11 +240,12 @@ which case that occurrence is recorded missed. A schedule's Project is set
 when it is created and cannot change. Turning the preview off holds every
 Project schedule the same way.
 
-Station removes the Project before cleaning up its schedules. If deletion
-stops because the Project changed, the schedules stay intact. If cleanup
-fails after deletion, any remaining schedules cannot run, even after
-restart. The Station operator can open **Automations**, find the schedule
-under **All automations** and choose **⋯ → Delete**.
+Station removes the Project before cleaning up its schedules and their
+history. If deletion stops because the Project changed, the schedules stay
+intact. If cleanup fails after deletion, any remaining schedules cannot run,
+even after restart, and Station tries the cleanup again when it starts. If one
+still remains, the Station operator can open **Automations**, find it under
+**All automations** and choose **⋯ → Delete**.
 
 ## What a chat shows
 
@@ -262,9 +263,12 @@ later:
 An approved chat-targeted proposal runs in its named chat. A Project proposal runs as a Task.
 
 A GitHub source or rule proposal is a card that says, in Station's words,
-what it watches, what it opens, which agent it wakes, and with what limits.
+what it watches, where the work goes, which agent it wakes, and with what limits.
+A rule can start a Task or post to the chat that proposed it. For a signed
+webhook source, ask the Station operator to [connect GitHub](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md)
+after confirmation. Keep signing secrets out of chat.
 On a rule card, check **Watches** for the repository and the event that
-starts the Task. It can be a completed workflow run, a new issue or a new
+triggers the rule. It can be a completed workflow run, a new issue or a new
 pull request. The card warns you if people outside the repository can start
 an issue or pull request rule. Compare the event with the agent’s
 **Conditions**. Choose **Decline** if anything is unclear or differs from

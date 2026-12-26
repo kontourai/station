@@ -14,7 +14,7 @@ import { isObjectRecord } from './record-guard.js';
 /**
  * Station#1369 Wave 1 — the versioned Workspace Pane descriptor/instance
  * contract. Data-only: no renderer execution, installation, authorization, or
- * availability claims. See docs/contexts/workspace-surfaces/CONTEXT.md for
+ * availability claims. See docs/architecture/modules/workspace-surfaces.md for
  * the vocabulary and the baseline `LayoutComponentRef` adapter boundary
  * this reuses rather than replaces.
  */
