@@ -47,7 +47,9 @@ function startsInView(target: HTMLElement) {
   const { top, height } = target.getBoundingClientRect();
   const margin =
     Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
-  return height > 0 && top >= margin && top <= window.innerHeight / 2;
+  // Two thirds: on a small phone a section starts just below the middle, under
+  // the page's name, search and section picker, which have to stay in reach.
+  return height > 0 && top >= margin && top <= (window.innerHeight * 2) / 3;
 }
 
 function focusSection(targetId: string, scroll: boolean) {
