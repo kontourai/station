@@ -36,7 +36,7 @@ export type ModelProviderOption = {
 };
 
 const VERSION_DOT = /(?<=\d)\.(?=\d)/g;
-const UPPERCASE_PARTS = new Set(['gpt']);
+const UPPERCASE_PARTS = new Set(['gpt', 'glm']);
 
 /**
  * A model id made readable WITHOUT claiming a name the catalog never gave:
@@ -99,6 +99,21 @@ export function prettifyModelId(modelId: string): string {
 export const MODEL_NOT_REPORTED = 'Model not reported';
 
 /**
+ * A provider's own name for a model wins. One that only repeats the id is not
+ * a name: it reads as that id does anywhere else, or one model has two names,
+ * the id in the pickers and the readable one under its answers.
+ */
+function offeredName(
+  name: string | undefined,
+  id: string,
+  originalId = id,
+): string {
+  return name && name !== id && name !== originalId
+    ? name
+    : prettifyModelId(name || id) || id;
+}
+
+/**
  * The one derivation of "what do we call this model id" (archive#3391).
  *
  * Home rendered two answers for one session: the start card resolved the id
@@ -113,12 +128,12 @@ export const MODEL_NOT_REPORTED = 'Model not reported';
  * about our catalog. The prettified id says exactly what is known.
  */
 export function modelOptionLabel(
-  model: Pick<ModelOption, 'name' | 'catalogRoute'>,
+  model: Pick<SelectableModel, 'id' | 'originalId' | 'name' | 'catalogRoute'>,
   showProvider = false,
 ): string {
   const route = model.catalogRoute;
-  if (!route) return model.name;
-  const label = route.displayName ?? route.modelId;
+  if (!route) return offeredName(model.name, model.id, model.originalId);
+  const label = offeredName(route.displayName, route.modelId);
   return showProvider ? `${label} (${route.providerId})` : label;
 }
 
@@ -131,10 +146,7 @@ export function modelDisplayLabel(
   const known = catalog.find(
     (model) => model.id === id || model.originalId === id,
   );
-  // `|| id` is the last guard: a catalog entry with an empty `name` would
-  // otherwise render blank, and an entry that exists is not a reason to show
-  // nothing.
-  return (known && modelOptionLabel(known)) || prettifyModelId(id) || id;
+  return known ? modelOptionLabel(known) : offeredName(undefined, id);
 }
 
 /**
@@ -452,11 +464,12 @@ export function resolveModelChoice(
     label: choice?.modelId
       ? selected
         ? modelOptionLabel(selected)
-        : choice.modelId
-      : (sourceModel ??
-        (effectiveOption?.catalogRoute
+        : modelDisplayLabel(choice.modelId, models)
+      : sourceModel
+        ? modelDisplayLabel(sourceModel, models)
+        : effectiveOption?.catalogRoute
           ? modelOptionLabel(effectiveOption)
-          : effective.label)),
+          : effective.label,
     source: choice?.modelId
       ? ('session override' as const)
       : sourceModel

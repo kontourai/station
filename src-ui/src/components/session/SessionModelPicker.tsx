@@ -22,9 +22,10 @@ import {
   modelChoiceKey,
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
-import type {
-  ModelProviderOption,
-  SelectableModel,
+import {
+  type ModelProviderOption,
+  modelOptionLabel,
+  type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import {
@@ -132,9 +133,10 @@ const ModelRow = memo(function ModelRow({
     direction: -1 | 1 | 'first' | 'last',
   ) => void;
 }) {
+  const name = modelOptionLabel(model);
   const favoriteTarget = model.providerName
-    ? `${model.name} (${model.providerName})`
-    : model.name;
+    ? `${name} (${model.providerName})`
+    : name;
   return (
     <div className="session-model-picker__model-row">
       <button
@@ -157,7 +159,7 @@ const ModelRow = memo(function ModelRow({
         }
       >
         <ModelIcon model={model} />
-        <span className="session-model-picker__model-name">{model.name}</span>
+        <span className="session-model-picker__model-name">{name}</span>
         <small>
           {[model.engineName, model.providerName, model.stationName]
             .filter(Boolean)

@@ -30,6 +30,7 @@ import {
 } from '../../settings/modelPickerSelection';
 import {
   effortLabel,
+  modelOptionLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { agentUnavailableReason } from '../agent-runnability';
@@ -327,7 +328,7 @@ export function AgentModelPicker({
           variant="ghost"
           aria-current={selected}
           aria-label={[
-            model.name,
+            modelOptionLabel(model),
             rail === COLLECTIONS
               ? entries.find((entry) => entry.slug === owner)?.name
               : undefined,
@@ -354,7 +355,7 @@ export function AgentModelPicker({
               {providerBadge(badge)}
             </small>
           )}
-          <span>{model.name}</span>
+          <span>{modelOptionLabel(model)}</span>
           {rail === COLLECTIONS && (
             <small className="agent-model-picker__owner-label">
               {entries.find((entry) => entry.slug === owner)?.name}
@@ -372,8 +373,8 @@ export function AgentModelPicker({
           variant="ghost"
           aria-label={
             favorites.has(key)
-              ? `Remove ${model.name} from favorites`
-              : `Add ${model.name} to favorites`
+              ? `Remove ${modelOptionLabel(model)} from favorites`
+              : `Add ${modelOptionLabel(model)} to favorites`
           }
           aria-pressed={favorites.has(key)}
           onClick={() =>

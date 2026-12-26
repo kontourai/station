@@ -1,5 +1,8 @@
 import { formatUsdBreakdown } from '../../lib/cost-formatting';
-import { modelOptionLabel } from '../../utils/modelCapabilities';
+import {
+  modelOptionLabel,
+  prettifyModelId,
+} from '../../utils/modelCapabilities';
 
 export function formatRecordedCost(
   stats: {
@@ -65,7 +68,7 @@ export function getUsageModelDisplayName(
   const modelInfo = models.find(
     (model) => model.id === modelId || model.originalId === modelId,
   );
-  return (modelInfo && modelOptionLabel(modelInfo)) || modelId;
+  return modelInfo ? modelOptionLabel(modelInfo) : prettifyModelId(modelId);
 }
 
 export function getAgentModelBreakdown({

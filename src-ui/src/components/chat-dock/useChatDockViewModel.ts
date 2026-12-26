@@ -84,7 +84,7 @@ function ensureActiveModelOption(
   return [
     {
       id: currentModelId,
-      name: modelIdentityLabel(currentModelId),
+      name: modelIdentityLabel(currentModelId, models),
       providerId,
       providerName,
       providerType,

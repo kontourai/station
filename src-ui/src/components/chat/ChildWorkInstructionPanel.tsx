@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { useComposerAttachments } from '../../hooks/useComposerAttachments';
 import { clientOriginSurfaceForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
@@ -24,7 +25,6 @@ import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
 } from '../../types';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import {
@@ -164,6 +164,7 @@ export function ChildWorkInstructionPanel({
   name: string;
   historyAvailable: boolean;
 }) {
+  const modelName = useModelName();
   const editorId = useId();
   const authority = useAuthorityPersistence();
   const host = useHostRequestAuthorityScope();
@@ -664,7 +665,7 @@ export function ChildWorkInstructionPanel({
     composer &&
     [
       composer.run.engineLabel,
-      composer.run.model && modelIdentityLabel(composer.run.model),
+      composer.run.model && modelName(composer.run.model),
     ]
       .filter(Boolean)
       .join(' · ');

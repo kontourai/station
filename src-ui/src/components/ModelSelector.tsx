@@ -16,7 +16,10 @@ import {
   modelChoiceKey,
   visibleModelChoices,
 } from '../settings/modelPickerSelection';
-import type { SelectableModel } from '../utils/modelCapabilities';
+import {
+  modelOptionLabel,
+  type SelectableModel,
+} from '../utils/modelCapabilities';
 import {
   type AutocompleteKey,
   type AutocompleteKeyboardController,
@@ -56,7 +59,7 @@ function findModelById(
 
 function modelSearchFields(model: SelectableModel): SearchField[] {
   return [
-    { text: model.name, kind: 'name' },
+    { text: modelOptionLabel(model), kind: 'name' },
     // A model's id is its name in another form; where it runs only describes it.
     ...[model.id, model.originalId].map((text) => ({
       text,
@@ -122,7 +125,7 @@ export function ModelSelectorAutocomplete({
           model.executionAgentId,
           modelChoiceKey(model),
         ]),
-        title: model.name,
+        title: modelOptionLabel(model),
         description: [
           model.engineName,
           model.providerName,
@@ -256,7 +259,7 @@ export function ModelSelector({
     () =>
       filteredModels.map((model) => ({
         id: model.id || 'default',
-        title: model.name,
+        title: modelOptionLabel(model),
         metadata: model,
       })),
     [filteredModels],

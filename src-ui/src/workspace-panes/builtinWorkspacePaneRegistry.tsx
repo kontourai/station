@@ -922,8 +922,8 @@ function LayoutWorkspacePaneEntry({ instance }: BuiltinWorkspacePaneProps) {
 }
 
 const LazyAgentsWorkspacePane = lazy(() =>
-  import('./AgentsWorkspacePane').then(({ AgentsWorkspacePane }) => ({
-    default: AgentsWorkspacePane,
+  import('./AgentsPaneWithModelNames').then(({ AgentsPaneWithModelNames }) => ({
+    default: AgentsPaneWithModelNames,
   })),
 );
 

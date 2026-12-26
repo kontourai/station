@@ -48,6 +48,7 @@ import {
 } from '../utils/execution';
 import {
   modelIdentityLabel,
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -447,8 +448,10 @@ export function useChatInput({
   const chosenModel = activeChatState?.requestedModel;
   const modelNotice =
     chosenModel == null && activeChatState?.droppedModel
-      ? `${modelIdentityLabel(activeChatState.droppedModel)} is no longer offered. Using ${
-          currentModel ? modelIdentityLabel(currentModel) : 'the default model'
+      ? `${modelIdentityLabel(activeChatState.droppedModel, availableModels)} is no longer offered. Using ${
+          currentModel
+            ? modelIdentityLabel(currentModel, availableModels)
+            : 'the default model'
         }.`
       : modelsUnchecked &&
           chosenModel &&
@@ -1369,7 +1372,7 @@ export function useChatInput({
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
-          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
+          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${modelOptionLabel(model)}**`,
         });
       }
       if (!keepPickerOpen) closeModel();
