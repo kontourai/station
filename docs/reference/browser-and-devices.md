@@ -95,6 +95,12 @@ Every live surface (a Browser session or a device) uses one viewer,
 [`LiveSurfaceCanvas`](../../src-ui/src/live-surface/LiveSurfaceCanvas.tsx),
 in the Browser pane, the Device pane and the chat floater.
 
+- **Sharpness (Browser).** While a page moves, its picture has one pixel for
+  each of the page's CSS pixels, so it stays quick. Half a second after the last
+  change or input it comes once more as fine as the page's screen, in a JPEG of
+  at most 160 KB. A page that never rests, such as one with a blinking cursor,
+  stays at the first. So does one on a data-saving connection or a viewer that
+  is still taking the picture before.
 - **Zoom** changes this view only; the page or device never receives it.
   (The Browser pane's **⋯ › Zoom** is different: it zooms the page itself.)
   Pinch with two fingers, or pinch a trackpad (Ctrl+wheel, or Safari's gesture
