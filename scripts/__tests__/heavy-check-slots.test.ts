@@ -96,13 +96,15 @@ function poolEnv(
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.CI;
-  delete env.STATION_HEAVY_CHECK_MAX_LOAD;
   delete env.GITHUB_ACTIONS;
   delete env[HEAVY_CHECK_HELD_ENV];
   // A push that runs this file exports its own arrival.
   delete env[QUEUED_AT_ENV];
   return {
     ...env,
+    // These private pools exercise claim and queue semantics inside a
+    // slotted test. Changes in host load must not consume fixture timeouts.
+    STATION_HEAVY_CHECK_MAX_LOAD: String(Number.MAX_VALUE),
     STATION_HEAVY_CHECK_SLOT_DIR: slotDir,
     STATION_HEAVY_CHECK_SLOTS: '1',
     STATION_HEAVY_CHECK_SLOT_WAIT_MS: '20000',
@@ -188,6 +190,12 @@ describe('heavy-check slot count', () => {
 });
 
 describe('heavy-check host pressure', () => {
+  function pressureEnv(dir: string) {
+    const env = poolEnv(dir);
+    delete env.STATION_HEAVY_CHECK_MAX_LOAD;
+    return env;
+  }
+
   test('keeps the original ticket and no slot through high load and memory pressure, then admits', async () => {
     const { slotDir } = workspace();
     const queue = join(slotDir, 'queue');
@@ -195,7 +203,7 @@ describe('heavy-check host pressure', () => {
     const tickets: string[] = [];
     let tick = 0;
     const slot = await acquireHeavyCheckSlot({
-      env: poolEnv(slotDir),
+      env: pressureEnv(slotDir),
       host: {
         platform: 'darwin',
         cpus: 15,
@@ -303,7 +311,10 @@ describe('heavy-check host pressure', () => {
       host,
     });
     expect(hosted.skipped).toBe(true);
-    const local = await acquireHeavyCheckSlot({ env: poolEnv(slotDir), host });
+    const local = await acquireHeavyCheckSlot({
+      env: pressureEnv(slotDir),
+      host,
+    });
     local.release();
     expect(local.index).toBe(0);
   });
