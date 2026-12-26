@@ -9,18 +9,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import { processFingerprint } from '../generation-registry.ts';
 import { HOME_LOCK_FILE, homeIsLocked, lockHome } from '../home-lock.ts';
 import { supervisorRunDir } from '../protocol.ts';
-import { makeShortHome, startSupervisor } from './harness.ts';
+import { HOME_HOLDER, makeShortHome, startSupervisor } from './harness.ts';
 
 const makeTempDir = trackTempDirs();
-const HOLDER = fileURLToPath(
-  new URL('./__fixtures__/home-holder.mjs', import.meta.url),
-);
 const children = new Set<ChildProcess>();
 const survivors = new Set<number>();
 afterEach(() => {
@@ -39,7 +35,7 @@ afterEach(() => {
 async function holder(home: string, withChild = false) {
   const child = spawn(
     process.execPath,
-    [HOLDER, home, ...(withChild ? ['child'] : [])],
+    [HOME_HOLDER, home, ...(withChild ? ['child'] : [])],
     { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
   );
   children.add(child);
