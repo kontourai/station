@@ -24,6 +24,7 @@ import { Button } from '../Button';
 import { PublishedHtmlReply } from '../chat/PublishedHtmlReply';
 import { Dialog } from '../Dialog';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { SearchableChoice } from '../SearchableChoice';
 import { ErrorState, SkeletonBlock } from '../state';
 import type { ReferenceKind } from './TaskReferenceMenu';
 
@@ -474,30 +475,33 @@ export default function TaskReferences({
             {chosen && context && plan.checklist.length > 0 && (
               <div className="task-references__fields">
                 <Field label="Build from this page" htmlFor={`${id}-build`}>
-                  <Select
+                  <SearchableChoice
                     id={`${id}-build`}
+                    label="Build from this page"
+                    noun="requirements"
+                    placeholder="Choose a requirement"
                     disabled={busy}
-                    value={build?.index ?? ''}
-                    onChange={({ target }) =>
+                    value={build ? String(build.index) : ''}
+                    options={[
+                      { id: '', label: 'Reference only' },
+                      ...plan.checklist.map((entry, index) => ({
+                        id: String(index),
+                        label: `${index + 1}. ${entry.text}`,
+                      })),
+                    ]}
+                    onChange={(value) =>
                       setBuild(
-                        target.value === ''
+                        value === ''
                           ? undefined
                           : {
-                              index: Number(target.value),
+                              index: Number(value),
                               digest: context.digest,
                               revision: context.documentRevision,
                               result: '',
                             },
                       )
                     }
-                  >
-                    <option value="">Reference only</option>
-                    {plan.checklist.map((entry, index) => (
-                      <option key={entry.index} value={index}>
-                        {index + 1}. {entry.text}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 </Field>
                 {build && item && !buildStale && (
                   <p>
@@ -506,21 +510,23 @@ export default function TaskReferences({
                 )}
                 {build && resultOptions.length > 0 && (
                   <Field label="Compare with" htmlFor={`${id}-result`}>
-                    <Select
+                    <SearchableChoice
                       id={`${id}-result`}
+                      label="Compare with"
+                      noun="outputs"
+                      placeholder="Choose an output"
                       disabled={busy}
                       value={build.result}
-                      onChange={({ target }) =>
-                        setBuild({ ...build, result: target.value })
-                      }
-                    >
-                      <option value="">No current result</option>
-                      {resultOptions.map((output) => (
-                        <option key={output.id} value={outputRef(output)}>
-                          {output.title} · {formatDateTime(output.createdAt)}
-                        </option>
-                      ))}
-                    </Select>
+                      options={[
+                        { id: '', label: 'No current result' },
+                        ...resultOptions.map((output) => ({
+                          id: outputRef(output),
+                          label: output.title,
+                          note: formatDateTime(output.createdAt),
+                        })),
+                      ]}
+                      onChange={(result) => setBuild({ ...build, result })}
+                    />
                   </Field>
                 )}
                 {build && (

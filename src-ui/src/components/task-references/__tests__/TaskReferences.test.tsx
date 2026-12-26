@@ -308,11 +308,12 @@ async function choosePrototype() {
 test('draft a correction for one version and the second identical criterion without sending either page', async () => {
   const { onAdd } = mount(`${context.text}\n- [ ] No double bookings`);
   await choosePrototype();
-  change('Build from this page', '1');
-  change(
-    'Compare with',
-    screen.getByRole<HTMLOptionElement>('option', { name: /Report/ }).value,
+  fireEvent.click(screen.getByRole('button', { name: /Build from this page/ }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: /2. No double bookings/ }),
   );
+  fireEvent.click(screen.getByRole('button', { name: /Compare with/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Report/ }));
   fireEvent.click(screen.getByText('Draft correction'));
   await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
   const request = onAdd.mock.calls[0][0];
@@ -331,7 +332,10 @@ test('draft a correction for one version and the second identical criterion with
 test('a build draft cannot be added across a plan change or past the composer limit', async () => {
   const { onAdd, changePlan } = mount(context.text, 'x'.repeat(11999));
   await choosePrototype();
-  change('Build from this page', '0');
+  fireEvent.click(screen.getByRole('button', { name: /Build from this page/ }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: /1. No double bookings/ }),
+  );
   expect(screen.getByText(/draft exceeds/)).toBeTruthy();
   expect(screen.getByText('Draft build').matches(':disabled')).toBe(true);
   changePlan();
@@ -343,7 +347,10 @@ test('a build draft cannot be added across a plan change or past the composer li
 test('a removed prototype is refused during the final read before adding a build draft', async () => {
   const { onAdd } = mount();
   await choosePrototype();
-  change('Build from this page', '0');
+  fireEvent.click(screen.getByRole('button', { name: /Build from this page/ }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: /1. No double bookings/ }),
+  );
   currentOutputs = outputs.filter((item) => item.title !== 'Agenda');
   fireEvent.click(screen.getByText('Draft build'));
   await screen.findByText(/Selections changed|Could not confirm/);

@@ -305,37 +305,43 @@ test('work defaults stay with the verified identity and reject unavailable model
     </AuthorityPersistenceContext.Provider>
   );
   const panel = render(picker('a'));
-  const label = 'Model defaults by task';
+  const label = 'Work defaults';
   expect(screen.queryByLabelText(label)).toBeNull();
   preview.add('project-coordination');
   try {
     panel.rerender(picker('a'));
-    fireEvent.change(await screen.findByLabelText(label), {
-      target: { value: 'save:Review' },
-    });
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    fireEvent.click(await screen.findByText('Save for Review'));
     expect(
       await screen.findByText('Review default saved on this device.'),
     ).toBeTruthy();
     panel.rerender(picker('b'));
     expect(screen.queryByText(/Review default saved/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(await screen.findByText('Save for Review')).toBeTruthy();
     expect(screen.queryByText(/Review · /)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: label }));
     panel.rerender(picker('a', false));
-    expect(screen.getByText('Review · Unavailable').matches(':disabled')).toBe(
-      true,
-    );
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(
+      (await screen.findByText('Review · Unavailable')).closest('button')
+        ?.disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: label }));
     expect(apply).not.toHaveBeenCalled();
     panel.rerender(picker('a'));
-    fireEvent.change(screen.getByLabelText(label), {
-      target: { value: 'use:Review' },
-    });
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    fireEvent.click(await screen.findByText('Review · Deep model'));
     expect(apply).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'deep-model' }),
       'Review',
     );
-    fireEvent.change(screen.getByLabelText(label), {
-      target: { value: 'clear:Review' },
-    });
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    fireEvent.click(await screen.findByText('Forget Review'));
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(await screen.findByText('Save for Review')).toBeTruthy();
     expect(screen.queryByText(/Review · /)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: label }));
   } finally {
     preview.clear();
   }

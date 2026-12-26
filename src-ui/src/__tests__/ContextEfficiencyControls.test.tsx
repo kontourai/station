@@ -307,12 +307,10 @@ test('Finish while away needs answered questions, confirms explicit limits and r
   expect(start).toHaveProperty('disabled', true);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh plan' }));
   await waitFor(() => expect(start).toHaveProperty('disabled', false));
-  fireEvent.change(screen.getByLabelText('Follow up for'), {
-    target: { value: '1' },
-  });
-  fireEvent.change(screen.getByLabelText('Maximum follow-ups'), {
-    target: { value: '2' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: /Follow up for/ }));
+  fireEvent.click(await screen.findByText('1 hour'));
+  fireEvent.click(screen.getByRole('button', { name: /Maximum follow-ups/ }));
+  fireEvent.click(await screen.findByText('2'));
   expect(api.mutate).not.toHaveBeenCalled();
   fireEvent.click(start);
   const stop = await screen.findByRole('button', { name: 'Stop follow-ups' });

@@ -46,8 +46,10 @@ test.each(
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;
       }, theme);
-      await page.getByLabel('Follow up for').selectOption('8');
-      await page.getByLabel('Maximum follow-ups').selectOption('2');
+      await page.getByRole('button', { name: /Follow up for/ }).click();
+      await page.getByText('8 hours', { exact: true }).click();
+      await page.getByRole('button', { name: /Maximum follow-ups/ }).click();
+      await page.getByText('2', { exact: true }).click();
       await start.focus();
       if (process.env.STATION_GUIDE_SCREENSHOTS)
         await page.screenshot({

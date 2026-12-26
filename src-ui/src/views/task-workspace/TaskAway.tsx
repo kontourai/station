@@ -5,6 +5,7 @@ import type {
 } from '@kontourai/station-contracts/project-supervision';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { navigationStore } from '../../contexts/navigation-store';
 import { absoluteTime } from '../../utils/relativeTime';
 
@@ -173,34 +174,28 @@ export function TaskAway({
           {away.plan && <ReviewedPlan plan={away.plan} />}
           {away.blocked && <p>{away.blocked}</p>}
           <OpenWork away={away} />
-          <label>
-            Follow up for
-            <select
-              value={hours}
-              onChange={(event) => setHours(Number(event.target.value))}
-            >
-              {[1, 4, 8, 24].map((value) => (
-                <option key={value} value={value}>
-                  {value} {value === 1 ? 'hour' : 'hours'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Maximum follow-ups
-            <select
-              value={maxWakes}
-              onChange={(event) => setMaxWakes(Number(event.target.value))}
-            >
-              {Array.from({ length: 12 }, (_, index) => index + 1).map(
-                (value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
+          <ChoiceMenu
+            label="Follow up for"
+            showLabel
+            value={String(hours)}
+            disabled={busy}
+            options={[1, 4, 8, 24].map((n) => ({
+              id: String(n),
+              label: `${n} ${n === 1 ? 'hour' : 'hours'}`,
+            }))}
+            onChange={(value) => setHours(Number(value))}
+          />
+          <ChoiceMenu
+            label="Maximum follow-ups"
+            showLabel
+            value={String(maxWakes)}
+            disabled={busy}
+            options={Array.from({ length: 12 }, (_, i) => ({
+              id: String(i + 1),
+              label: String(i + 1),
+            }))}
+            onChange={(value) => setMaxWakes(Number(value))}
+          />
           <p>
             Each follow-up can spend credits under existing permissions. Limits
             apply to coordinator messages only. Running work may continue.

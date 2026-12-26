@@ -298,8 +298,9 @@ test.each([320, 1440])(
       await page.addStyleTag({ content: cascade });
       const open = page.getByRole('button', { name: 'Pick model' });
       await open.click();
-      const select = page.getByLabel('Model defaults by task');
-      await select.selectOption('save:Writing');
+      const select = page.getByLabel('Work defaults');
+      await select.click();
+      await page.getByText('Save for Writing', { exact: true }).click();
       await page.getByText('Writing default saved on this device.').waitFor();
       await page.keyboard.press('Escape');
       await open.click();
@@ -316,7 +317,8 @@ test.each([320, 1440])(
           ),
           animations: 'disabled',
         });
-      await select.selectOption('use:Writing');
+      await select.click();
+      await page.getByText(/Writing · Long model name/).click();
       expect(await page.evaluate(() => Reflect.get(window, 'applied'))).toEqual(
         ['deep', 'Writing'],
       );

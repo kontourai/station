@@ -1,4 +1,3 @@
-import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
@@ -15,6 +14,7 @@ import {
 } from '../../settings/modelPickerSelection';
 import type { SelectableModel } from '../../utils/modelCapabilities';
 import { PROJECT_COORDINATION_PREVIEW_ID } from '../../views/project-settings/projectCoordinationPreview';
+import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 
 const jobs = ['Coding', 'Research', 'Writing', 'Review'] as const;
 
@@ -64,68 +64,51 @@ export function WorkModelDefaults({
     };
   });
   const stored = choices.filter((entry) => entry.value);
+  const change = ({ job, key }: (typeof choices)[number], value?: string) => {
+    if (value) trackLastChosenModel(key, value);
+    else clearLastChosenModel(key);
+    const changed = getLastChosenModelMap()[key] === value;
+    setNotice({
+      namespace,
+      text: changed
+        ? `${job} default ${value ? 'saved on this device' : 'cleared'}.`
+        : 'Could not save this preference on this device.',
+    });
+  };
+  const actions: OverflowAction[] = stored.map(({ job, model }) => ({
+    key: `use:${job}`,
+    label: `${job} · ${model?.name ?? 'Unavailable'}`,
+    disabled: !model,
+    onSelect: () => model && onApply(model, job),
+  }));
+  if (canSave) {
+    for (const row of choices)
+      actions.push({
+        key: `save:${row.job}`,
+        label: `Save for ${row.job}`,
+        heading:
+          row === choices[0]
+            ? `Save ${current.name} for this Project and Agent`
+            : undefined,
+        onSelect: () => change(row, identity(current)),
+      });
+  }
+  for (const row of stored)
+    actions.push({
+      key: `clear:${row.job}`,
+      label: `Forget ${row.job}`,
+      separatorBefore: row === stored[0],
+      onSelect: () => change(row),
+    });
   return (
     <>
-      <Select
-        aria-label="Model defaults by task"
-        value=""
-        onChange={({ target }) => {
-          const [action, kind] = target.value.split(':');
-          const row = choices.find((entry) => entry.job === kind);
-          if (!row) return;
-          if (action === 'use') {
-            if (row.model) onApply(row.model, row.job);
-            return;
-          }
-          if (action === 'save' && canSave)
-            trackLastChosenModel(row.key, identity(current));
-          else if (action === 'clear') clearLastChosenModel(row.key);
-          else return;
-          const changed = getLastChosenModelMap()[row.key];
-          setNotice({
-            namespace,
-            text:
-              changed ===
-              (action === 'save' && current ? identity(current) : undefined)
-                ? action === 'save'
-                  ? `${kind} default saved on this device.`
-                  : `${kind} default cleared.`
-                : 'Could not save this preference on this device.',
-          });
-        }}
-      >
-        <option value="">Work defaults</option>
-        {stored.length > 0 && (
-          <optgroup label="Use a default">
-            {stored.map(({ job, model }) => (
-              <option key={job} value={`use:${job}`} disabled={!model}>
-                {job} · {model?.name ?? 'Unavailable'}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {canSave && (
-          <optgroup label={`Save ${current.name} for this Project and Agent`}>
-            {choices.map(({ job }) => (
-              <option key={job} value={`save:${job}`}>
-                Save for {job}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {stored.length > 0 && (
-          <optgroup label="Forget a default">
-            {stored.map(({ job }) => (
-              <option key={job} value={`clear:${job}`}>
-                Forget {job}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {!canSave && !stored.length && (
-          <option disabled>Choose a model first</option>
-        )}
-      </Select>
+      <ActionOverflowMenu
+        label="Work defaults"
+        triggerText={actions.length ? 'Work defaults' : 'Choose a model first'}
+        triggerClassName="choice-trigger"
+        disabled={!actions.length}
+        actions={actions}
+      />
       {notice?.namespace === namespace && <p role="status">{notice.text}</p>}
     </>
   );

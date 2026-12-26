@@ -196,7 +196,10 @@ test.each([390, 1440])(
         await page.getByRole('menuitem', { name: 'Compare pages' }).click();
         await page.getByRole('checkbox', { name: /Booking prototype/ }).click();
         await page.getByLabel('Use Booking prototype').check();
-        await page.getByLabel('Build from this page').selectOption('1');
+        await page
+          .getByRole('button', { name: /Build from this page/ })
+          .click();
+        await page.getByRole('button', { name: /2. Rescheduling/ }).click();
         await capture('prototype');
         await page.getByRole('button', { name: 'Draft build' }).click();
         await page.getByRole('dialog').waitFor({ state: 'hidden' });
