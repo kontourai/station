@@ -823,10 +823,8 @@ export function JobFormModal({
               </div>
             )}
           {!isChat && !runsOn && !agentsSettled && !job?.monitor && (
-            <span className="schedule__field-hint" aria-hidden="true">
-              <span className="awaited-text">
-                Runs on Station. Change in Customize › Agents
-              </span>
+            <span className="schedule__field-hint">
+              <AwaitedText likely="Runs on Station. Change in Customize › Agents" />
             </span>
           )}
           {!isChat && runsOn && !job?.monitor && !waitingForChatAgent && (
@@ -866,12 +864,13 @@ export function JobFormModal({
             // Almost always the answer, but not shown as one before it is.
             <>
               <span className="schedule__readonly-value">
-                <AwaitedText label="Loading where results go">
-                  Its own chat
-                </AwaitedText>
+                <AwaitedText
+                  label="Loading where results go"
+                  likely="Its own chat"
+                />
               </span>
-              <span className="schedule__field-hint" aria-hidden="true">
-                <span className="awaited-text">{OWN_CHAT_HINT}</span>
+              <span className="schedule__field-hint">
+                <AwaitedText likely={OWN_CHAT_HINT} />
               </span>
             </>
           ) : runIn === 'project' ? (

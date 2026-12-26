@@ -138,12 +138,12 @@ function ReadBack({
       return `Next: ${dates.map(moment).join(' · ')}${whose && `,${whose}`}`;
     if (isLoading)
       return (
-        <AwaitedText label="Loading next runs">
-          Next:{' '}
-          {[1, 2, 3]
+        <AwaitedText
+          label="Loading next runs"
+          likely={`Next: ${[1, 2, 3]
             .map((day) => moment(Date.now() + day * DAY_MS))
-            .join(' · ')}
-        </AwaitedText>
+            .join(' · ')}`}
+        />
       );
     if (isError) return 'Couldn’t read the next runs.';
     return undefined;

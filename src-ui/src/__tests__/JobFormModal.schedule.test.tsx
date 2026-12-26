@@ -988,7 +988,7 @@ describe('JobFormModal schedule compatibility', () => {
   const pendingWords = (footer: Element) =>
     footer.textContent?.match(/(Saving|Checking|Creating|Deleting)…/g) ?? [];
 
-  test('the footer’s chip is the footer’s own child and leads it, so the buttons stay together', async () => {
+  test('the chip has the footer’s first place, so the buttons stay together', async () => {
     addMutate.mockImplementation((_: unknown, options: any) =>
       options.onError(new StationHttpError(504, 'Gateway Timeout')),
     );
@@ -997,7 +997,9 @@ describe('JobFormModal schedule compatibility', () => {
     await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
     const chip = document.getElementById('schedule-create-outcome')!;
     expect(chip.classList.contains('write-outcome--lead')).toBe(true);
-    expect(chip.parentElement).toBe(chip.closest('.station-dialog__footer'));
+    // That place is there before the chip is, so nothing moves for it.
+    const footer = chip.closest('.station-dialog__footer')!;
+    expect(chip.parentElement).toBe(footer.firstElementChild);
   });
 
   test('a create that is pending is said once, by the chip: the button keeps its label, off and busy', async () => {
@@ -1575,7 +1577,7 @@ describe('JobFormModal schedule compatibility', () => {
    * message blaming a missing Agent sends the reader to fix the wrong thing.
    */
   describe('an unanswered Agent catalog', () => {
-    test('says it is loading rather than naming a missing Agent', () => {
+    test('names no missing Agent, and leaves it to the picker to say it is loading', () => {
       agentCatalog.agents = [];
       agentCatalog.read = {
         loaded: false,
@@ -1586,9 +1588,9 @@ describe('JobFormModal schedule compatibility', () => {
 
       render(<JobFormModal onClose={vi.fn()} />);
 
-      // The shared loading primitive names the wait in its `label`, which lands
-      // as the placeholder's accessible name — not as a bespoke sentence.
-      expect(screen.getByLabelText('Loading agents')).toBeTruthy();
+      // The picker (a stand-in here, see AgentPicker.scheduler.test.tsx) says
+      // it, once: a second placeholder below it went away with a jump.
+      expect(screen.queryByLabelText('Loading agents')).toBeNull();
       expect(screen.queryByText(/No Agent named/)).toBeNull();
     });
 

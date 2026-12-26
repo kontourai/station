@@ -1,24 +1,27 @@
-import type { ReactNode } from 'react';
 import './AwaitedText.css';
 
 /**
- * Words that are on their way, in the place they will take: the likely text
- * itself, drawn as bars and read by nobody. So it wraps as the text will, and
- * nothing below it moves when the answer comes.
+ * Words that are on their way, in the place they will take: the likely text,
+ * drawn as bars. So it wraps as the text will, and nothing below it moves when
+ * the answer comes. It is drawn by the style alone, because it is no answer
+ * yet: neither a screen reader nor a search in the page finds it.
  */
 export function AwaitedText({
   label,
-  children,
+  likely,
 }: {
-  /** What a screen reader hears while it waits. */
-  label: string;
-  children: ReactNode;
+  /** What a screen reader hears while it waits; none where another says it. */
+  label?: string;
+  likely: string;
 }) {
-  return (
+  const bars = (
+    <span className="awaited-text" aria-hidden="true" data-likely={likely} />
+  );
+  return label ? (
     <span role="status" aria-busy="true" aria-label={label}>
-      <span className="awaited-text" aria-hidden="true">
-        {children}
-      </span>
+      {bars}
     </span>
+  ) : (
+    bars
   );
 }

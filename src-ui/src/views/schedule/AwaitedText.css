@@ -6,3 +6,6 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+.awaited-text::before {
+  content: attr(data-likely);
+}
