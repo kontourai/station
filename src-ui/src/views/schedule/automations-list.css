@@ -14,7 +14,7 @@
 }
 
 .automations-section + .automations-section {
-  margin-top: var(--k-space-5);
+  margin-top: var(--k-space-4);
 }
 
 .automations-notice {
@@ -439,18 +439,12 @@
 
 /* ── Empty page ── */
 
-.automations-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-5);
-}
-
 .automations-empty__intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--k-space-5);
-  padding: var(--k-space-5);
+  padding: var(--st-card-pad);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);

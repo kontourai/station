@@ -228,11 +228,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* Desktop keeps the compact 24px control. Touch-sized controls belong only
-     to the coarse/mobile branch below, so dense desktop lists retain their
-     established vertical rhythm. */
-  width: 24px;
-  height: 24px;
+  /* As high as the filter field beside it; the touch size is below. */
+  width: var(--st-control-h);
+  height: var(--st-control-h);
   border: 1px solid var(--border-primary);
   border-radius: 5px;
   background: var(--bg-primary);
@@ -570,7 +568,7 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
-  padding: 0.55rem 0.75rem 0.18rem;
+  padding: 0.55rem var(--split-pane-edge) 0.18rem;
 }
 
 .split-pane__group-header {
@@ -578,7 +576,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
-  margin: 0.25rem 0.75rem 0.15rem;
+  margin: 0.25rem var(--split-pane-edge) 0.15rem;
 }
 
 .split-pane__group-toggle {

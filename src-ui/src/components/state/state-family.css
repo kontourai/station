@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: stretch;
   gap: 0;
-  padding: var(--st-row-y) var(--st-row-x);
+  padding: var(--st-row-y) var(--empty-inset, var(--st-row-x));
   text-align: left;
 }
 
