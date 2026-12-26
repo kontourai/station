@@ -167,7 +167,11 @@ export async function projectAuthorityFixture() {
     scopedTerminals,
     // No chat is running. Left to the stub, the active-turn read answers a
     // proxy whose length is never 0, so Delete would wait on invented chats.
-    orchestrationService: deepStub({ listActiveTurnThreadIds: () => [] }),
+    orchestrationService: deepStub({
+      listActiveTurnThreadIds: () => [],
+      // Nor did one reach an engine: the stub's answer would count as yes.
+      mayHaveReachedEngine: () => false,
+    }),
     environmentSecurityService: security,
     eventBus,
     activeAgents: new Map(),
