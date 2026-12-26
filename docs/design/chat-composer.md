@@ -578,7 +578,8 @@ runtime can offer Standard, Fast, Ultrafast or another supported tier.
 Reviewed canonical model identities still own grouping across provider routes;
 similar names do not establish equivalence.
 
-Agent choices are grouped as **Station**, **Coding apps**, and **My agents**;
+Agent choices are grouped as **Station**, **Coding apps** (with “Work on code in a
+folder” once beside that heading), and **My agents**;
 recent use orders rows inside their group. Bundled engine and model marks identify
 known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
@@ -1883,7 +1884,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### 3.1 Provider and model picker
 
-- In replies, the **Agent & model** chip shows the Agent and engine marks, model
+- In replies, the **Agent & model** chip shows the Agent and engine marks (one
+  mark when both are the same picture), model
   and reported effort. Its accessible description names the active binding
   and any refusal. Full access and pending or refused approval changes add a
   warning mark to the chip. Open the picker to browse agents and provider
