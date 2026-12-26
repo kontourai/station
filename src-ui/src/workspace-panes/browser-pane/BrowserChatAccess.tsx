@@ -5,16 +5,8 @@ import { Button } from '../../components/Button';
 import { WarningGlyph } from '../../components/icons/Glyph';
 import type { BrowserPaneApi } from './browserPaneApi';
 import { browserPaneKeys } from './browserPaneApi';
+import { NamedWords } from './NamedWords';
 import { useActiveProjectChat, useChatTitle } from './useActiveProjectChat';
-
-/** Words around a chat's name: only the name is cut when narrow. */
-const named = (before: string, name: string, after: string) => (
-  <span className="browser-pane__access-named">
-    <span>{`${before}“`}</span>
-    <span>{name}</span>
-    <span>{`”${after}`}</span>
-  </span>
-);
 
 /**
  * Which chat's agents may use this Browser, and the one press that changes
@@ -25,11 +17,14 @@ export function BrowserChatAccess({
   apiBase,
   projectSlug,
   session,
+  narrow = false,
 }: {
   api: BrowserPaneApi;
   apiBase: string;
   projectSlug: string;
   session: BrowserSessionView;
+  /** A phone: fewer words, so that something of the chat's name is left. */
+  narrow?: boolean;
 }) {
   const queryClient = useQueryClient();
   const chat = useActiveProjectChat(projectSlug);
@@ -68,21 +63,31 @@ export function BrowserChatAccess({
   // With no chat of this Project selected there is none to offer it to.
   if (offer && !chat && !unsaved && !stays) return null;
   const mine = threadId !== undefined && here && chat.ids.includes(threadId);
-  const says = change.isError
-    ? 'That didn’t work. Try again.'
-    : unsaved
-      ? offer
-        ? 'Taken back, but not saved yet. Station keeps trying.'
-        : 'Shared, but not saved yet. Station keeps trying.'
-      : offer
-        ? here && !chat?.conversationId
-          ? 'Send a message in this chat to let it use this Browser.'
-          : 'Only you can use this Browser'
-        : mine
-          ? 'This chat can use this Browser'
-          : owner
-            ? named('The chat ', owner, ' can use this Browser')
-            : 'Another chat can use this Browser';
+  const says = change.isError ? (
+    'That didn’t work. Try again.'
+  ) : unsaved ? (
+    offer ? (
+      'Taken back, but not saved yet. Station keeps trying.'
+    ) : (
+      'Shared, but not saved yet. Station keeps trying.'
+    )
+  ) : offer ? (
+    here && !chat?.conversationId ? (
+      'Send a message in this chat to let it use this Browser.'
+    ) : (
+      'Only you can use this Browser'
+    )
+  ) : mine ? (
+    'This chat can use this Browser'
+  ) : owner ? (
+    <NamedWords
+      before={narrow ? '' : 'The chat '}
+      name={owner}
+      after={narrow ? ' can use it' : ' can use this Browser'}
+    />
+  ) : (
+    'Another chat can use this Browser'
+  );
   const to = offer ? (chat?.conversationId ?? null) : null;
   return (
     <div className="browser-pane__access">
@@ -105,11 +110,13 @@ export function BrowserChatAccess({
           pending={change.isPending}
           onClick={() => change.mutate(to)}
         >
-          {!offer
-            ? 'Take it back'
-            : here
-              ? 'Let this chat use it'
-              : named('Let ', candidate ?? '', ' use it')}
+          {!offer ? (
+            'Take it back'
+          ) : here ? (
+            'Let this chat use it'
+          ) : (
+            <NamedWords before="Let " name={candidate ?? ''} after=" use it" />
+          )}
         </Button>
       )}
     </div>

@@ -337,15 +337,30 @@
   white-space: nowrap;
 }
 
-.browser-pane__access-named {
+.browser-pane__named {
   display: flex;
   min-width: 0;
+  position: relative;
   white-space: pre;
 }
 
-.browser-pane__access-named > span:nth-child(2):not(:last-child) {
+.browser-pane__named-full {
+  display: flex;
+  min-width: 0;
+}
+
+.browser-pane__named-full > span:nth-child(2) {
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* Drawn over the full words, which keep their place and stay readable aloud. */
+.browser-pane__named[data-cut] > .browser-pane__named-full {
+  opacity: 0;
+}
+
+.browser-pane__named-cut {
+  inset-inline-start: 0;
+  position: absolute;
 }
 
 /* The omnibox: lock, host, path, then back / forward / reload inside it. */

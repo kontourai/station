@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function mount(threadId?: string) {
+function mount(threadId?: string, narrow = false) {
   const client = new QueryClient();
   const key = browserPaneKeys.session('', ID);
   const session = {
@@ -59,6 +59,7 @@ function mount(threadId?: string) {
         apiBase=""
         projectSlug="harbor"
         session={current}
+        narrow={narrow}
       />
     </QueryClientProvider>
   );
@@ -183,6 +184,13 @@ describe('BrowserChatAccess', () => {
       'Only you can use this Browser',
     );
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  test('a phone says it in fewer words, so that more of the name is left', () => {
+    mount('conv-9', true);
+    expect(screen.getByRole('status').textContent).toBe(
+      '“Page 2 repeats” can use it',
+    );
   });
 
   test('a chat with no message yet is told what to do; with no chat selected it can only be taken back', () => {

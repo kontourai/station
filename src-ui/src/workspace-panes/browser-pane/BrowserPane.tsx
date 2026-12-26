@@ -1663,6 +1663,7 @@ function BrowserSessionPane({
         // The pane's control line says who drives and offers Take control
         // and the hand-back; the canvas keeps status, notices and input.
         hostControls
+        pageAtTop
         readOnly={!canDrive}
         visualAssistance={
           artifactsEnabled && flags.has('visual-assistance')
@@ -2154,6 +2155,7 @@ function BrowserSessionPane({
           apiBase={apiBase}
           projectSlug={projectSlug}
           session={record}
+          narrow={narrow}
         />
       ) : null}
       {panel === 'console' ? (

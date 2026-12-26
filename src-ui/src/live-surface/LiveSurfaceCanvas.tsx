@@ -217,6 +217,12 @@ export interface LiveSurfaceCanvasProps {
   /** A Full screen button on the stage (a pane; the float has its pill). */
   fullScreenButton?: boolean;
   /**
+   * The page starts at the top of its pane, so nothing above it moves when its
+   * size changes, and its own corners are round. Without it, and in full
+   * screen, the page is centred.
+   */
+  pageAtTop?: boolean;
+  /**
    * Optional (foldable devices; fit mode only): draw the frame through a
    * host-owned presentation instead of flat. The canvas stays the input
    * target, invisible, and `toFrame` maps a client point on it to the
@@ -819,7 +825,13 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const projecting = fitting && props.projection !== undefined;
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if ((!fitting && !props.agentActionsEnabled && !assisting) || !stage)
+    if (
+      (!fitting &&
+        !props.agentActionsEnabled &&
+        !props.pageAtTop &&
+        !assisting) ||
+      !stage
+    )
       return;
     const pane = assisting && containerRef.current;
     const measure = () => {
@@ -840,7 +852,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     observer.observe(stage);
     if (pane) observer.observe(pane);
     return () => observer.disconnect();
-  }, [fitting, props.agentActionsEnabled, assisting]);
+  }, [fitting, props.agentActionsEnabled, props.pageAtTop, assisting]);
   let fitStyle: CSSProperties | undefined;
   let dockStyle: (CSSProperties & { '--frame-width': string }) | undefined;
   if (props.fit && stageBox) {
@@ -1632,6 +1644,11 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (holdsControl(surfaceRef.current)) void keepControlAlive();
     onImmersiveChange?.(immersive);
   }, [immersive, keepControlAlive, onImmersiveChange]);
+  /** Where the page is drawn, when it starts at the top of its pane. */
+  const pageBox =
+    props.pageAtTop && !fitting && !immersive && actionBox
+      ? actionBox
+      : undefined;
   const requiresLease = props.inputRequiresLease === true && !immersive;
   requiresLeaseRef.current = requiresLease;
   // A touch press held back before eligibility changed (read-only, lost
@@ -1855,15 +1872,19 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
         <div
           className="live-surface__zoom"
           data-testid="live-surface-zoom"
-          style={
-            zoom.scale === 1
-              ? undefined
-              : { transform: surfaceZoomTransform(zoom) }
-          }
+          style={{
+            // As high as the page: what is drawn over the page is centred in
+            // this layer, and so stays on it.
+            ...(pageBox ? { bottom: 'auto', height: pageBox.height } : {}),
+            ...(zoom.scale === 1
+              ? {}
+              : { transform: surfaceZoomTransform(zoom) }),
+          }}
         >
           <canvas
             ref={canvasRef}
-            style={fitStyle}
+            style={fitStyle ?? pageBox}
+            data-page={pageBox ? '' : undefined}
             data-refitting={refitting || undefined}
             className={`live-surface__canvas${fitting ? ' live-surface__canvas--fit' : ''}${projecting ? ' live-surface__canvas--projected' : ''}`}
             role="img"

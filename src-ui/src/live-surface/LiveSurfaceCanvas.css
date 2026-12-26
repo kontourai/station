@@ -109,6 +109,12 @@
   width: 100%;
 }
 
+/* The page itself, not the space beside it: its own corners are round. */
+.live-surface__canvas[data-page] {
+  border-radius: var(--radius-md, 6px);
+  margin-inline: auto;
+}
+
 /*
  * Focus target for keys, text and IME; invisible, and never takes pointers.
  * Its own outline is NOT suppressed (it is simply not visible at opacity 0);
