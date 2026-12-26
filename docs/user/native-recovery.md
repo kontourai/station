@@ -55,8 +55,9 @@ starting and offers a choice once for that epoch:
   appears when you open the window. If the cover cannot be shown, the dialog
   described next appears instead; it can stay open after the window appears,
   and its buttons are then ignored.
-- On Windows and Linux, a **Station is still starting** dialog offers **Restart**, **Quit** and **Keep Waiting**. Closing it or
-  pressing Escape is the same as **Keep Waiting**; only **Quit** closes the app.
+- On Windows and Linux, a **Station is still starting** dialog offers
+  **Keep Waiting**, **Restart** and **Quit**. Return, Escape and closing it all
+  keep waiting; only **Quit** closes the app.
   After **Keep Waiting**, the message comes back after 30 seconds, then 60,
   then every 2 minutes while Station still has not finished starting.
 

@@ -13589,17 +13589,26 @@ const SLOW_START_DIALOG_QUIT: &str = "Quit";
 #[cfg(not(mobile))]
 const SLOW_START_DIALOG_WAIT: &str = "Keep Waiting";
 
+/// The first button is the one Return presses, so it changes nothing: a start
+/// that only takes long must not begin again because somebody pressed a key.
+#[cfg(not(mobile))]
+fn slow_start_dialog_buttons() -> [&'static str; 3] {
+    [
+        SLOW_START_DIALOG_WAIT,
+        SLOW_START_DIALOG_RESTART,
+        SLOW_START_DIALOG_QUIT,
+    ]
+}
+
 /// Maps the native dialog's answer. Only an explicit Restart or Quit acts:
 /// dismissing the dialog (Esc, the close box) or choosing Keep Waiting must
 /// never quit, because Station opens on its own once the start completes.
+/// The dialog plugin reports a dismissal as its last button, so this reads
+/// `rfd`'s own answer, which tells the two apart.
 #[cfg(not(mobile))]
-fn slow_start_dialog_choice(
-    result: &tauri_plugin_dialog::MessageDialogResult,
-) -> Option<SlowStartupChoice> {
-    use tauri_plugin_dialog::MessageDialogResult;
+fn slow_start_dialog_choice(result: &rfd::MessageDialogResult) -> Option<SlowStartupChoice> {
+    use rfd::MessageDialogResult;
     match result {
-        MessageDialogResult::Yes => Some(SlowStartupChoice::Restart),
-        MessageDialogResult::No => Some(SlowStartupChoice::Quit),
         MessageDialogResult::Custom(label) if label == SLOW_START_DIALOG_RESTART => {
             Some(SlowStartupChoice::Restart)
         }
@@ -13707,21 +13716,19 @@ impl StartupRecoveryHost for AppStartupRecoveryHost<'_> {
     }
 
     fn ask_slow_start_choice(&self, epoch: u64, attempt: u32) {
-        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
         // Non-blocking: a blocking alert scheduled on the main thread would
         // queue later cover tasks, including a late reveal, behind it.
         let app = self.app.clone();
-        self.app
-            .dialog()
-            .message("This can take a while on a slow computer or after an update. It opens by itself when it's ready. Restart begins the start again; Quit closes Station.")
-            .title("Station is still starting")
-            .kind(MessageDialogKind::Warning)
-            .buttons(MessageDialogButtons::YesNoCancelCustom(
-                SLOW_START_DIALOG_RESTART.into(),
-                SLOW_START_DIALOG_QUIT.into(),
-                SLOW_START_DIALOG_WAIT.into(),
-            ))
-            .show_with_result(move |result| {
+        let shown = self.app.run_on_main_thread(move || {
+            let [wait, restart, quit] = slow_start_dialog_buttons().map(String::from);
+            let answer = rfd::AsyncMessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Station is still starting")
+                .set_description("This can take a while on a slow computer or after an update. It opens by itself when it's ready. Restart begins the start again; Quit closes Station.")
+                .set_buttons(rfd::MessageButtons::YesNoCancelCustom(wait, restart, quit))
+                .show();
+            std::thread::spawn(move || {
+                let result = tauri::async_runtime::block_on(answer);
                 let Some(state) = app.try_state::<DesktopServerState>() else {
                     return;
                 };
@@ -13735,6 +13742,10 @@ impl StartupRecoveryHost for AppStartupRecoveryHost<'_> {
                     slow_start_dialog_choice(&result),
                 );
             });
+        });
+        if let Err(error) = shown {
+            log::warn!("the slow start dialog could not be shown: {error}");
+        }
     }
 
     fn arm_slow_start_reoffer(&self, epoch: u64, attempt: u32) {
@@ -19698,7 +19709,7 @@ mod tests {
     #[test]
     #[cfg(not(mobile))]
     fn dialog_dismissal_never_quits() {
-        use tauri_plugin_dialog::MessageDialogResult;
+        use rfd::MessageDialogResult;
         assert_eq!(
             slow_start_dialog_choice(&MessageDialogResult::Custom("Restart".into())),
             Some(SlowStartupChoice::Restart)
@@ -19707,9 +19718,12 @@ mod tests {
             slow_start_dialog_choice(&MessageDialogResult::Custom("Quit".into())),
             Some(SlowStartupChoice::Quit)
         );
+        // Return presses the first button.
         assert_eq!(
-            slow_start_dialog_choice(&MessageDialogResult::Yes),
-            Some(SlowStartupChoice::Restart)
+            slow_start_dialog_choice(&MessageDialogResult::Custom(
+                slow_start_dialog_buttons()[0].into()
+            )),
+            None
         );
         for kept_waiting in [
             MessageDialogResult::Cancel,

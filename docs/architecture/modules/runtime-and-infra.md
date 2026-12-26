@@ -97,7 +97,7 @@ computer, or an update), **Restart** (the default button) and
 **Quit**; a background (tray-only) launch defers it until
 activation. Hosts without a cover (Windows, Linux, a macOS cover dispatcher
 that did not start, or an overdue cover task that failed) show a native dialog
-with **Restart**, **Quit** and **Keep Waiting**. The dialog does not block the
+with **Keep Waiting** (the default), **Restart** and **Quit**. The dialog does not block the
 main thread; dismissing it keeps waiting and re-offers the choice after 30,
 then 60, then every 120 seconds while that epoch is still overdue. Like the
 Windows/Linux dialog, a macOS fallback alert can outlive the condition that
