@@ -3,6 +3,7 @@ import type {
   TaskHistoryActor,
   TaskHistoryEntry,
   TaskHistoryPerson,
+  TaskHistoryText,
   TaskStatus,
 } from '@kontourai/station-contracts/task-graph';
 import {
