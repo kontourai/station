@@ -830,8 +830,7 @@ describe('writing on while a message is sent', () => {
     vi.useFakeTimers();
     try {
       render(<TaskRoomComposer {...props} />);
-      write('@researcher Check the crane times');
-      enter();
+      askInWords();
       await act(() => vi.advanceTimersByTimeAsync(900));
       expect(mocks.agent).toHaveBeenCalledOnce();
       expect(screen.queryByText(/hasn’t confirmed this request/)).toBeNull();

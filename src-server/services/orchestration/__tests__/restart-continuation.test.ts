@@ -806,12 +806,10 @@ describe('continue unattended work after a restart (#4512)', () => {
       first.service.initialize();
       await first.service.whenInterruptedTurnsRecovered();
       await startWork(first, 'chat', 'person');
-      const turnId = await vi.waitFor(() => {
-        const [started] = first.store.listEventsByMethods('chat', [
-          'turn.started',
-        ]);
+      const { turnId, invocationId } = await vi.waitFor(() => {
+        const started = first.store.latestOwnTurnStarted('chat');
         expect(started).toBeDefined();
-        return started!.payload.turnId;
+        return started!.payload;
       });
       const idle = randomUUID();
       if (stopping) first.service.stationIsStopping();
@@ -825,6 +823,7 @@ describe('continue unattended work after a restart (#4512)', () => {
         eventId: randomUUID(),
         method: 'turn.aborted',
         turnId,
+        ...(invocationId ? { invocationId } : {}),
         reason: 'stream_ended_without_finish',
       } as CanonicalRuntimeEvent);
       first.adapter.events.push({
