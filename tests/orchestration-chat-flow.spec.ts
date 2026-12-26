@@ -1615,6 +1615,39 @@ test.describe('Orchestration Chat Flow', () => {
     await announcesItsHeight(page, 'nothing open');
   });
 
+  test('a closed bar keeps its height while its chat is still loading', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked = false;
+    await page.route(
+      /\/ChatWorkspaceHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/,
+      async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      },
+    );
+    await page.goto('/projects/dev?chat=conv-1');
+    await expect
+      .poll(() => asked, { timeout: FIRST_RENDER_TIMEOUT_MS })
+      .toBe(true);
+    await expect(
+      page.locator('.chat-dock.is-collapsed .panel-header'),
+    ).toBeVisible();
+    await announcesItsHeight(page, 'before the header has loaded');
+    release();
+    await expect(
+      page.locator('.panel-header .chat-workspace-header'),
+    ).toBeAttached();
+    await announcesItsHeight(page, 'after it');
+  });
+
   test.describe('on a wide touch tablet', () => {
     test.use({
       viewport: { width: 1440, height: 1000 },

@@ -27,6 +27,7 @@ import {
   describeStationFailure,
 } from '../../utils/stationFailure';
 import { setPageChat, usePageChat } from '../../workspace-panes/page-chat';
+import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
   projectAgentScopeAllows,
@@ -590,10 +591,18 @@ function ChatWorkspaceHeader(
     typeof import('./ChatWorkspaceHeader').ChatWorkspaceHeader
   >,
 ) {
+  // In a panel it goes into the panel's own row, so it holds no place here:
+  // below that row it made a closed panel 44px higher until it had loaded.
+  const slots = useRegionChromeSlots();
+  const inPanelRow = slots && !props.fullscreen && !props.isMobile;
   return (
     <LazyBoundary
       load={loadWorkspaceHeader}
-      pending={<div className="chat-workspace-header" aria-hidden="true" />}
+      pending={
+        inPanelRow ? null : (
+          <div className="chat-workspace-header" aria-hidden="true" />
+        )
+      }
       componentProps={props}
     />
   );
