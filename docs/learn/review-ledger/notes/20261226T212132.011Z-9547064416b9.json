@@ -1,0 +1,67 @@
+{
+  "revision": "905ebf0dc9d697d0dd571035a74e65237ce8dc58",
+
+  "notes": [
+    {"path":"deployment/telemetry/README.md","note":"The archive now also carries bin/station-launcher-select.mjs, which picks among the launchers after an update. Searched this page for what it says about the archive's launcher and bin files: it lists no complete set of them, and its statements about packing, publishing and staging stay true.","inputs":["deployment/telemetry/README.md","scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"The starting cover's words and its keys changed there (Station is still starting; Return is swallowed too). Searched this page for the old words and for the key handling: it repeats neither.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"The reader passes on lastStart of a failed start. The page's four places of the protocol value are unchanged. Corrected here: the launcher that runs an update stays only until the service's next start.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/shared/src/service-launcher-protocol.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The starting cover's words and its keys changed there (Station is still starting; Return is swallowed too). Searched this page for the old words and for the key handling: it repeats neither.","inputs":["docs/design/connection-broker.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/design/local-host-trust.md","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/design/native-capabilities.md","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/glossary.md","note":"The contracts reference gains lastStart in ServiceUpdateProgress. Searched this page for the update progress and its fields: it lists none of them.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected. The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/guides/android-build.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected. The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/guides/desktop-build.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected. The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/guides/desktop-tray.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/development.md","note":"The archive now also carries bin/station-launcher-select.mjs, which picks among the launchers after an update. Searched this page for what it says about the archive's launcher and bin files: it lists no complete set of them, and its statements about packing, publishing and staging stay true.","inputs":["docs/guides/development.md","scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The contracts reference gains lastStart in ServiceUpdateProgress. Searched this page for the update progress and its fields: it lists none of them.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The starting cover's words and its keys changed there (Station is still starting; Return is swallowed too). Searched this page for the old words and for the key handling: it repeats neither.","inputs":["docs/guides/local-collaboration-lab.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected. The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/guides/mobile-release.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The archive now also carries bin/station-launcher-select.mjs, which picks among the launchers after an update. Searched this page for what it says about the archive's launcher and bin files: it lists no complete set of them, and its statements about packing, publishing and staging stay true. The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected.","inputs":["docs/guides/native-releases.md","scripts/lib/portable-server-archive.mjs","src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected.","inputs":["docs/guides/native-shell-verification.md","src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"The archive now also carries bin/station-launcher-select.mjs, which picks among the launchers after an update. Searched this page for what it says about the archive's launcher and bin files: it lists no complete set of them, and its statements about packing, publishing and staging stay true. The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected.","inputs":["docs/guides/nightly.md","scripts/lib/portable-server-archive.mjs","src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected. The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["docs/guides/release-channel-ports.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The archive now also carries bin/station-launcher-select.mjs, which picks among the launchers after an update. Searched this page for what it says about the archive's launcher and bin files: it lists no complete set of them, and its statements about packing, publishing and staging stay true.","inputs":["docs/guides/release-rings.md","scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The starting cover's words and its keys changed there (Station is still starting; Return is swallowed too). Searched this page for the old words and for the key handling: it repeats neither.","inputs":["docs/guides/self-hosted-broker.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"The starting cover's words and its keys changed there (Station is still starting; Return is swallowed too). Searched this page for the old words and for the key handling: it repeats neither.","inputs":["docs/guides/testing.md","docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"The archive now also carries bin/station-launcher-select.mjs, which picks among the launchers after an update. Searched this page for what it says about the archive's launcher and bin files: it lists no complete set of them, and its statements about packing, publishing and staging stay true.","inputs":["docs/plans/2675-slice-w-install-ps1.md","scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/reference/api.md","note":"The page sends readers to the update state's route and lists no fields of the outcome; the optional lastStart changes none of its statements, nor do the conditions for service-update.","inputs":["docs/reference/api.md","packages/contracts/src/system-status.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Read the paragraphs on the service's launcher, trial times and going back against station-launcher.mjs and station-launcher-select.mjs. Corrected: the five hours with an update on the way, and that the unit's file picks the launcher after an update.","inputs":["docs/reference/cli.md","scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/reference/contracts.md","note":"The page names lastStart with the update progress, as the contract has it.","inputs":["docs/reference/contracts.md","packages/contracts/src/system-status.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The parser passes on the optional lastStart. The page says how a progress body is parsed and what an unreadable one becomes; both stay true, and it lists no fields.","inputs":["docs/reference/sdk.md","packages/sdk/src/system-update-status-parser.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The generated text follows the shipped pages edited here. This page describes how the bundle is made and read, not its contents.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected.","inputs":["docs/user/native-recovery.md","src-desktop/Cargo.lock"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The contracts reference gains lastStart in ServiceUpdateProgress. Searched this page for the update progress and its fields: it lists none of them.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"The lock gains one line, rfd among the app's own dependencies; no version changes. Searched this page for dependency and version claims: none is affected. The manifest names rfd 0.18 directly, the library the dialog plugin already brings, without features of its own. Searched this page for the dialog library, versions and dependency claims: none names it or changes.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"The starting cover's words and its keys changed there (Station is still starting; Return is swallowed too). Searched this page for the old words and for the key handling: it repeats neither.","inputs":["src-desktop/AGENTS.md","docs/guides/native-shell-verification.md"]}
+  ]
+}

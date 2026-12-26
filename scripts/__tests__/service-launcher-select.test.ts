@@ -51,6 +51,13 @@ function version(name: string, text: string): string {
   writeFileSync(join(dir, 'bin', 'station-launcher.mjs'), text);
   return dir;
 }
+/**
+ * On Windows nothing starts the service's program again, so the entry behaves
+ * differently there. Both ways are tried on every system.
+ */
+const as = (platform: string) => ({
+  NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(`Object.defineProperty(process,'platform',{value:'${platform}'})`)}`,
+});
 /** As the unit runs it. */
 const start = (...args: string[]) => startWith({}, ...args);
 function startWith(env: Record<string, string>, ...args: string[]) {
@@ -60,7 +67,11 @@ function startWith(env: Record<string, string>, ...args: string[]) {
       join(runtime, 'station-launcher.mjs'),
       ...(args.length ? args : ['service', 'run']),
     ],
-    { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true },
+    {
+      encoding: 'utf8',
+      env: { ...process.env, ...as('linux'), ...env },
+      windowsHide: true,
+    },
   );
   return { said: stdout.trim(), stderr, status };
 }
@@ -262,6 +273,17 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       expect(startWith(quick).said).toMatch(/^first /);
     });
 
+    it('gives way at once on Windows, as one that fails does', () => {
+      const windows = { ...quick, ...as('win32') };
+      commit(version('2', runsOn('hangs')));
+      const { said, stderr, status } = startWith(windows);
+      expect(said).toMatch(/^hangs\s+first service run /);
+      expect(stderr).toContain('ending it');
+      expect(status).toBe(0);
+      commit(version('3', launcher('third', 1)));
+      expect(startWith(windows).said).toMatch(/^third .*\s+first /);
+    });
+
     it('is left alone while a person has to decide', () => {
       commit(version('2', runsOn('hangs')));
       state('needs-operator');
@@ -347,7 +369,7 @@ lock.release();
         const env = {
           // Long enough for its Station to take the home.
           STATION_LAUNCHER_TEST_MINUTE_MS: '25',
-          NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(`Object.defineProperty(process,'platform',{value:'${platform}'})`)}`,
+          ...as(platform),
         };
         startWith(env);
         if (platform === 'linux') {
@@ -357,15 +379,19 @@ lock.release();
           startWith(env);
         }
         const lines = () => readFileSync(says, 'utf8').trim().split('\n');
-        await expect
-          .poll(lines, { timeout: 10_000 })
-          .toEqual([
-            'hanging serves',
-            'before waits',
-            'hanging ends',
-            'before serves',
-            'before ends',
-          ]);
+        await expect.poll(lines, { timeout: 10_000 }).toEqual(
+          process.platform === 'win32'
+            ? // Windows ends a program's children with it, so nothing says
+              // that it ends; the lock is free by then all the same.
+              ['hanging serves', 'before serves']
+            : [
+                'hanging serves',
+                'before waits',
+                'hanging ends',
+                'before serves',
+                'before ends',
+              ],
+        );
       },
       30_000,
     );
