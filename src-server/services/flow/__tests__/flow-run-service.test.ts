@@ -43,8 +43,11 @@ const {
   FlowRunNotFoundError,
   commandOutcomePassed,
 } = await import('../flow-run-service.js');
-const { attachFlowRunForSessionStart, evaluateFlowCompletionGate } =
-  await import('../orchestration-flow-gate.js');
+const {
+  attachFlowRunForSessionStart,
+  evaluateFlowCompletionGate,
+  sessionHeldAtGate,
+} = await import('../orchestration-flow-gate.js');
 
 /** Minimal valid Flow Definition: two steps, one gated with route-back. */
 const TEST_DEFINITION = {
@@ -1055,6 +1058,42 @@ describe('FlowRunService', () => {
       expect(repeated.verdict).toBe('not-evaluated');
       expect(repeated.gateId).toBeUndefined();
       expect(repeated.summary).toContain('No gate outcome was recorded');
+    });
+
+    test('a session held at a gate hears of its exception, and nobody else does', async () => {
+      const cwd = createPinnedWorkspace();
+      const flowRunService = new FlowRunService();
+      const binding = { cwd, runId: 'r1', definitionId: 'pinned-readiness' };
+      await flowRunService.startRun(cwd, {
+        definition: binding.definitionId,
+        runId: binding.runId,
+      });
+      const complete = (heldAtGate?: string) =>
+        evaluateFlowCompletionGate({
+          flowRunService,
+          binding,
+          provider: 'codex',
+          threadId: 'thread',
+          ...(heldAtGate ? { heldAtGate } : {}),
+        });
+      const held = await complete();
+      expect(['block', 'wait', 'route-back']).toContain(held.verdict);
+      const gate = 'readiness-gate';
+      expect(held.gateId).toBe(gate);
+      expect(sessionHeldAtGate([held], 'r1')).toBe(gate);
+      expect(sessionHeldAtGate([held], 'another-run')).toBeUndefined();
+
+      await flowRunService.acceptException(cwd, 'r1', {
+        gate,
+        reason: 'known flake',
+        authority: 'team-lead',
+      });
+      const passed = await complete(gate);
+      expect(passed).toMatchObject({ verdict: 'pass', gateId: gate });
+      expect(sessionHeldAtGate([held, passed], 'r1')).toBeUndefined();
+      // Without that history, or for another gate, no pass is claimed.
+      expect((await complete()).verdict).toBe('not-evaluated');
+      expect((await complete('another-gate')).verdict).toBe('not-evaluated');
     });
 
     test('a workspace without a bound Flow makes no attach or reachability claim', async () => {
