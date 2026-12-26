@@ -5,6 +5,7 @@ import type {
   OutboundDeliveryLookup,
   OutboundStationIdentity,
 } from './outboundQueue';
+import { loadSendPart } from './send-parts';
 
 /**
  * Station's delivery lookup (`GET …/turn-deliveries/:key`) as the outbox and
@@ -23,9 +24,8 @@ export function lookupTurnDelivery(
   requestScope?: ApiRequestScope,
 ): OutboundDeliveryLookup {
   return async (turn) => {
-    const { getTurnDelivery, listConversationInbox } = await import(
-      '@kontourai/station-sdk/client'
-    );
+    const { getTurnDelivery, listConversationInbox } =
+      await loadSendPart.client();
     if (turn.inboxSteerHead) {
       if (!turn.conversationId)
         throw new Error('The steer has no conversation identity.');

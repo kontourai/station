@@ -84,6 +84,8 @@ export const loadSendPart = {
   citations: sendPart(() => import('../utils/citations'), 'citations'),
   queue: sendPart(() => import('./outboundQueue')),
   delivery: sendPart(() => import('./deliveryLookup'), 'deliveryLookup'),
+  /** Asks Station what became of a message, before it goes out again. */
+  client: sendPart(() => import('@kontourai/station-sdk/client')),
   dispatch: sendPart(
     () => import('./composerForegroundDispatch'),
     'composerForegroundDispatch',

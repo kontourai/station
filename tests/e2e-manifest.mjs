@@ -811,7 +811,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Also a message sent from a fresh page while Station is away for an update: it stays in the chat and starts one turn when Station is back; a page whose own files the update removed keeps the words and offers the reload. Live because the turn ledger, the in-flight record and the event window are the real server's.",
+      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Also a message sent from a fresh page while Station is away for an update: it stays in the chat and starts one turn when Station is back, also when the update left none of this page's other files; a page whose sending files the update removed keeps the words and offers the reload. Live because the turn ledger, the in-flight record and the event window are the real server's.",
     exceptions: [],
   },
   {
