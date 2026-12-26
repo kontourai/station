@@ -992,9 +992,7 @@ for (const viewport of [
       expect(box?.width).toBe(44);
       expect(box?.height).toBe(44);
     }
-    const timeLabel = form
-      .locator('.schedule-mode-editor__time-row > label')
-      .filter({ hasText: /^At/ });
+    const timeLabel = form.getByText('Time', { exact: true });
     await expect(timeLabel).toBeVisible();
     const timeLabelStyle = await timeLabel.evaluate((label) => {
       const view = getComputedStyle(label);
@@ -1009,7 +1007,10 @@ for (const viewport of [
     expect(timeLabelStyle[0]).not.toBe(valueStyle[0]);
     const formForecast = form.getByText(/^Next:/);
     await expect(formForecast).toHaveClass('schedule-read-back__next');
-    const formTimes = (await formForecast.textContent())?.split(' · ') ?? [];
+    const formTimes =
+      (await formForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(formTimes).toHaveLength(3);
     expect(
       formTimes.every((time) => /(?:Mon|Tue|Wed|Thu|Fri).*8:00 AM/.test(time)),
