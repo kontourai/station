@@ -1,0 +1,13 @@
+{
+  "revision": "7e02c8d310fd1c608968a2fb9c57a667e21a697d",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"A section that starts in the upper two thirds of the screen, no longer only the upper half, stays where it is when it opens. The citing pages do not state where a section comes to stand.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"A section that starts in the upper two thirds of the screen, no longer only the upper half, stays where it is when it opens. The citing pages do not state where a section comes to stand.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"A section that starts in the upper two thirds of the screen, no longer only the upper half, stays where it is when it opens. The citing pages do not state where a section comes to stand.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"A section that starts in the upper two thirds of the screen, no longer only the upper half, stays where it is when it opens. The citing pages do not state where a section comes to stand.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]}
+  ]
+}
