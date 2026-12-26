@@ -6433,6 +6433,10 @@ export class StationRuntime {
       }
     };
 
+    // First, as in shutdown(). A retry builds its own: this one counts the
+    // automations of the scheduler that goes away below.
+    await attempt(() => this.keepAwake?.stop());
+    this.keepAwake = undefined;
     this.failedInitializationOrchestration = this.orchestrationService;
     await attempt(() => this.orchestrationService?.shutdown());
     await attempt(() => this.retireFailedSearch());
