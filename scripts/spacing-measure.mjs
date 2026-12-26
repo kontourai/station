@@ -167,6 +167,7 @@ async function main() {
             '--trace=off',
           ],
           {
+            windowsHide: true,
             stdio: ['ignore', log, log],
             env: {
               ...process.env,
