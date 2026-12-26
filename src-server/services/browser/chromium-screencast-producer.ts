@@ -144,6 +144,8 @@ type OnFrame = Parameters<LiveSurfaceProducer['start']>[1];
 const STILL_AFTER_MS = 700;
 /** A page that keeps moving by itself is left alone for up to this long. */
 const STILL_AFTER_MAX_MS = 30_000;
+/** A still that was on screen for this long was worth taking. */
+const STILL_WORTH_MS = 5_000;
 /** Over this a still is taken again in lower quality, or not sent at all. */
 export const STILL_MAX_BYTES = 160 * 1024;
 const STILL_QUALITIES = [70, 50];
@@ -341,6 +343,8 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
   private restMs: number;
   /** A still is being taken, or is on screen, and nobody touched the page since. */
   private untouched = false;
+  /** When the last still was taken. */
+  private stillAt = 0;
   /** Until when Chromium may still send its echo of a still. */
   private echoUntil = 0;
   /** Changes with every picture and input; a still from before is dropped. */
@@ -554,8 +558,15 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     this.stillTimer = null;
   }
 
+  /** What comes next is somebody's doing, not a page that never rests. */
+  private restAnew(): void {
+    this.untouched = false;
+    this.restMs = this.options.stillAfterMs ?? STILL_AFTER_MS;
+  }
+
   private forgetStill(): void {
     this.cancelStill();
+    this.restAnew();
     this.shown = null;
     this.onFrame = null;
   }
@@ -590,6 +601,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     )
       return;
     this.untouched = true;
+    this.stillAt = this.now();
     for (const quality of STILL_QUALITIES) {
       this.echoUntil = Number.POSITIVE_INFINITY;
       const { data } = await this.cdp
@@ -637,6 +649,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       return;
     // The next picture has another size, whatever moved.
     this.cancelStill();
+    this.restAnew();
     this.shown = null;
     await this.cdp.send('Page.stopScreencast', {}, this.session);
     this.pendingAcks.clear();
@@ -661,8 +674,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     }
     // Typing, scrolling, a press: what is on screen may be about to change.
     // If it doesn't, the page is at rest again from now on.
-    this.untouched = false;
-    this.restMs = this.options.stillAfterMs ?? STILL_AFTER_MS;
+    this.restAnew();
     this.armStill();
     try {
       this.options.onInput?.(input);
@@ -1068,11 +1080,17 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
           ? Math.round(timestamp * 1000)
           : this.now(),
     };
-    // The page changed by itself right after a still: a clock, a blinking
+    // The page changed by itself soon after a still: a clock, a blinking
     // cursor. It would turn sharp and soft in turn, so it gets longer to rest.
-    if (this.untouched)
+    // Not so a page that got another size, or had been still for a while.
+    if (
+      this.untouched &&
+      samePage &&
+      this.now() - this.stillAt < STILL_WORTH_MS
+    ) {
       this.restMs = Math.min(this.restMs * 2, STILL_AFTER_MAX_MS);
-    this.untouched = false;
+      this.untouched = false;
+    } else if (this.untouched) this.restAnew();
     this.shown = { header, body, sharp: false, pageWidth };
     this.armStill();
     onFrame(header, body);

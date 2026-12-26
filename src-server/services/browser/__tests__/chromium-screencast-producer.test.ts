@@ -1396,6 +1396,26 @@ describe('a page at rest comes once more, sharp', () => {
     await page.end();
   });
 
+  test('a new size, or a change after a while, does not make it wait longer', async () => {
+    const page = await watch({ still: sharp });
+    // Opened, fitted, turned, full screen: a change soon after each still.
+    for (const [index, width] of [350, 400, 350, 844].entries()) {
+      if (index === 3) await page.p.updateParams({ ...PHONE, maxWidth: 1280 });
+      page.resized(width);
+      await page.pass(700);
+      expect(page.stills).toHaveLength(index + 1);
+      await page.pass(300);
+    }
+    // A list that gets a new row every ten seconds is worth a still each time.
+    for (let row = 0; row < 4; row++) {
+      page.live(row);
+      await page.pass(700);
+      expect(page.sent.at(-1)?.still).toBe(true);
+      await page.pass(9_300);
+    }
+    await page.end();
+  });
+
   test('never more than 160 KB: lower quality first, then none', async () => {
     const heavy = await watch({
       still: (quality) => picture(700, 9, quality === 70 ? 170_000 : 90_000),
