@@ -67,6 +67,9 @@ function readChoice() {
   if (choice?.schema === 1) {
     const previous = isThere(choice.previous) ? choice.previous : null;
     if (isThere(choice.current)) return { ...choice, previous };
+    log(
+      `${choice.current} is missing or damaged; running the launcher before it`,
+    );
     if (previous) return { ...choice, current: previous, previous: null };
   }
   const [current, previous = null] = readdirSync(runtime)
