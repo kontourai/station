@@ -187,7 +187,15 @@ test('supervision pause and stop use the displayed generation and retain visible
     state: 'cancelled',
   });
   expect(screen.getByText('Original wake outcome is unconfirmed')).toBeTruthy();
+  expect(screen.getByText('No resend permitted')).toBeTruthy();
+  const history = screen.getByRole('button', { name: 'Limits and activity' });
+  expect(history.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByText('attention: No resend permitted')).toBeNull();
+  fireEvent.click(history);
   expect(screen.getByText('attention: No resend permitted')).toBeTruthy();
+  fireEvent.click(history);
+  expect(screen.queryByText('attention: No resend permitted')).toBeNull();
+  expect(api.delivery).not.toHaveBeenCalled();
   api.delivery.mockResolvedValue({ outcome: 'indeterminate' });
   fireEvent.click(
     screen.getByRole('button', { name: 'Check original delivery' }),
