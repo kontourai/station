@@ -11845,7 +11845,15 @@ export function configureRuntimeRoutes(
           }
         : {}),
     });
+    const requestMayBeAgent = (request: Request) =>
+      mayBeAgentRequest(request, (credential) =>
+        context.environmentSecurityService.identifyDevice(credential),
+      );
     let humanTaskClip: BrowserHumanTaskClip | undefined;
+    context.app.use(
+      '/api/browser/sessions/:browserSessionId/chat',
+      bindConversationReadAuthority,
+    );
     context.app.use('/api/browser/*', async (c, next) => {
       roomRequestPrincipals.set(
         c.req.raw,
@@ -11858,20 +11866,19 @@ export function configureRuntimeRoutes(
       createBrowserRoutes({
         registry: browserService.registry,
         browserExperienceEnabled,
+        chatFor: async (request, chat) => {
+          const conversationId = conversationIdForResolution(chat) ?? chat;
+          return (await canReadConversation(request, conversationId))
+            ? conversationId
+            : undefined;
+        },
         withHumanControl: async (c, browserSessionId, operation) => {
           const caller = resolveLiveSurfaceHumanCaller?.(c);
           const surfaceId = browserService?.surfaceIdFor(browserSessionId);
           const entry = surfaceId
             ? liveSurfaceRegistry?.get(surfaceId)
             : undefined;
-          if (
-            !caller ||
-            !entry ||
-            !surfaceId ||
-            mayBeAgentRequest(c.req.raw, (credential) =>
-              context.environmentSecurityService.identifyDevice(credential),
-            )
-          )
+          if (!caller || !entry || !surfaceId || requestMayBeAgent(c.req.raw))
             throw new BrowserSessionError(
               'control-refused',
               'Browser control is unavailable.',
@@ -11909,10 +11916,7 @@ export function configureRuntimeRoutes(
         // Station's internal principal (every station-control child), an
         // agent-tool marker, or a delegation device may be an agent: none of
         // them may change a permission that constrains agents (D4).
-        isAgentRequest: (request) =>
-          mayBeAgentRequest(request, (credential) =>
-            context.environmentSecurityService.identifyDevice(credential),
-          ),
+        isAgentRequest: requestMayBeAgent,
         // S4: the pane's routes are for people; Station's internal token
         // (home possession, readable by any same-user process) is refused.
         isStationInternalRequest,
@@ -12043,6 +12047,7 @@ export function configureRuntimeRoutes(
       context.app.route(
         '/api/tasks',
         createTaskReviewCaptureRoutes({
+          isAgentRequest: requestMayBeAgent,
           localProjectIdFor: captureProjectIdFor,
           logger: context.logger,
           runtime: captureRuntime,
@@ -13571,10 +13576,16 @@ export function configureRuntimeRoutes(
   });
   // Commands agents ask to run (#3994); absent on a host with no terminals.
   let terminalRuns: TerminalRunRequests | undefined;
+  /** The Session a conversation works in now; a Session names itself. */
+  const currentSessionId = (conversation: string) =>
+    context.orchestrationEventStore?.conversationSessions(conversation).at(-1)
+      ?.sessionId ?? conversation;
   /**
    * Where a terminal in a binding starts: the Project's directory, or a
    * thread's own directory as `threadDirectory` reads it (the Project's when
-   * the thread names none).
+   * the thread names none). A conversation's terminals start where its current
+   * Session works: a conversation outlives its Sessions, so its terminals stay
+   * its own when it changes engine.
    */
   const terminalBindingRoot = async (
     scope: { projectId: string; bindingKey: string },
@@ -13587,9 +13598,12 @@ export function configureRuntimeRoutes(
       .listProjects()
       .find((item) => item.id === scope.projectId);
     if (!project) throw new TerminalSessionRefusal('Project not found');
+    const conversation = scope.bindingKey.startsWith('conversation:')
+      ? scope.bindingKey.slice('conversation:'.length)
+      : undefined;
     const thread = scope.bindingKey.startsWith('thread:')
       ? scope.bindingKey.slice('thread:'.length)
-      : undefined;
+      : conversation && currentSessionId(conversation);
     const root =
       scope.bindingKey === 'project'
         ? resolveWorkspacePath(project.slug)
@@ -13815,6 +13829,13 @@ export function configureRuntimeRoutes(
       '/api/terminal/history',
       createTerminalHistoryRoutes(terminalSessions, authorizeTerminalRequest),
     );
+    // A chat's terminal starts in that chat's directory, read as the caller.
+    // Who may open one is `authorizeTerminalRequest`, the same for every one.
+    for (const path of ['terminal-sessions', 'terminal-scripts'])
+      context.app.use(
+        `/api/projects/:slug/${path}/*`,
+        bindConversationReadAuthority,
+      );
     context.app.route(
       '/api/projects',
       createTerminalSessionRoutes(
@@ -14623,6 +14644,7 @@ export function configureRuntimeRoutes(
         } catch {
           return { available: false, reason: 'Project is unavailable' };
         }
+        const thread = routeContext.req.query('thread');
         const threaded = await pullRequestSessionForReader(
           {
             canRead: (id) =>
@@ -14635,7 +14657,7 @@ export function configureRuntimeRoutes(
                 INTERNAL_SESSION_READ_SCOPE,
               ),
           },
-          routeContext.req.query('thread'),
+          thread,
           projectSlug,
         );
         if (threaded === 'refused')
@@ -14650,6 +14672,14 @@ export function configureRuntimeRoutes(
             ? resolve(expandTilde(project.workingDirectory))
             : project.workingDirectory,
           workspaceIsolation: session?.workspaceIsolation,
+          // Read for a caller who may read that session (checked above). The
+          // list may not know its Project; the resolver takes the folder only
+          // if Git names it a worktree of this one.
+          sessionWorkingDirectory: thread
+            ? context.orchestrationEventStore?.readSessionByThread(
+                currentSessionId(thread),
+              )?.cwd
+            : undefined,
           requestedWorkingDirectory: routeContext.req.query('workingDirectory'),
           requireBranchState: request.requireBranchState,
           ...(request.repository?.owner && request.repository.name

@@ -185,6 +185,10 @@ function harness(
       suggestLocalTargets,
       resolveProject: (slug) => projects[slug],
       isStationInternalRequest,
+      isAgentRequest: (request) => request.headers.has('x-test-agent'),
+      // `run-1` is the running session of chat `conv-1`, the only readable one.
+      chatFor: async (_request, chat) =>
+        chat === 'conv-1' || chat === 'run-1' ? 'conv-1' : undefined,
       mayDriveBrowser: (request) =>
         runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
           method: 'POST',
@@ -210,6 +214,7 @@ function harness(
     path: string,
     credential?: string,
     body?: unknown,
+    headers: Record<string, string> = {},
   ) =>
     app.request(
       `/api/browser${path}`,
@@ -218,6 +223,7 @@ function harness(
         headers: {
           ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
           'Content-Type': 'application/json',
+          ...headers,
         },
         ...(body === undefined
           ? {}
@@ -249,6 +255,87 @@ function harness(
     },
   };
 }
+
+describe('browser routes: which chat may use a session', () => {
+  const opened = async (h: ReturnType<typeof harness>) =>
+    (
+      (await (await h.create('operator')).json()) as {
+        data: { browserSessionId: string; threadId?: string };
+      }
+    ).data;
+
+  test('a person lets a chat use their session and takes it back; it starts as no chat’s', async () => {
+    const h = harness();
+    const { browserSessionId: id, threadId } = await opened(h);
+    expect(threadId).toBeUndefined();
+    const put = async (conversationId: unknown) => {
+      const answer = await h.request(
+        'PUT',
+        `/sessions/${id}/chat`,
+        'operator',
+        {
+          conversationId,
+        },
+      );
+      return { status: answer.status, body: await answer.json() };
+    };
+    // Named by its running session, kept as the chat its agents name.
+    expect(await put('run-1')).toMatchObject({
+      status: 200,
+      body: { data: { threadId: 'conv-1' } },
+    });
+    expect(await put('conv-9')).toMatchObject({
+      status: 404,
+      body: { code: 'chat-not-found' },
+    });
+    expect((await put(undefined)).status).toBe(400);
+    expect(h.registry.getSession(id)?.threadId).toBe('conv-1');
+    expect((await put(null)).status).toBe(200);
+    expect(h.registry.getSession(id)?.threadId).toBeUndefined();
+  });
+
+  test('seeing a session is not enough to decide it, also with the right to drive others', async () => {
+    const h = harness();
+    const { browserSessionId: id } = await opened(h);
+    h.authorizeProject.mockImplementation(async (_request, _project, need) =>
+      need === 'view' ? { kind: 'operator' } : undefined,
+    );
+    expect((await h.request('GET', `/sessions/${id}`, 'operator')).status).toBe(
+      200,
+    );
+    expect(
+      (
+        await h.request('PUT', `/sessions/${id}/chat`, 'operator', {
+          conversationId: 'conv-1',
+        })
+      ).status,
+    ).toBe(403);
+    expect(h.registry.getSession(id)?.threadId).toBeUndefined();
+  });
+
+  test('an agent, a viewer and another person cannot decide it, and opening cannot name a chat', async () => {
+    const h = harness({ admins: { 'p-alpha': ['admin-alpha'] } });
+    const { browserSessionId: id } = await opened(h);
+    const body = { conversationId: 'conv-1' };
+    const path = `/sessions/${id}/chat`;
+    expect(
+      (await h.request('PUT', path, 'operator', body, { 'x-test-agent': '1' }))
+        .status,
+    ).toBe(403);
+    for (const who of ['viewer', 'admin-alpha', 'contributor-alpha'])
+      expect((await h.request('PUT', path, who, body)).status).toBe(403);
+    expect(h.registry.getSession(id)?.threadId).toBeUndefined();
+    expect(
+      (
+        await h.request('POST', '/sessions', 'operator', {
+          projectSlug: 'alpha',
+          url: 'https://example.com',
+          threadId: 'conv-1',
+        })
+      ).status,
+    ).toBe(400);
+  });
+});
 
 describe('browser routes: pairing scope classification', () => {
   test('reads sit at orchestration:read; every mutation needs terminal:operate', () => {
@@ -660,6 +747,7 @@ describe('browser routes: a principal that stopped being current (review M3)', (
       ['GET', '/sessions', undefined],
       ['POST', '/sessions', { projectSlug: 'alpha', url: 'https://a.b' }],
       ['GET', `/sessions/${id}`, undefined],
+      ['PUT', `/sessions/${id}/chat`, { conversationId: 'conv-1' }],
       ['POST', `/sessions/${id}/navigate`, { url: 'https://example.org' }],
       ['POST', `/sessions/${id}/reopen`, {}],
       ['DELETE', `/sessions/${id}`, undefined],
@@ -722,6 +810,7 @@ describe('browser routes: a principal that expires mid-request (review M3)', () 
       ],
       ['GET', '/projects/alpha/access', undefined],
       ['DELETE', `/projects/alpha/local-targets/${target.id}`, undefined],
+      ['PUT', `/sessions/${id}/chat`, { conversationId: 'conv-1' }],
       ['POST', `/sessions/${id}/navigate`, { url: 'https://example.org' }],
       ['DELETE', `/sessions/${id}`, undefined],
     ] as const) {
@@ -735,6 +824,7 @@ describe('browser routes: a principal that expires mid-request (review M3)', () 
     const after = h.registry.getSession(id);
     expect(after?.state).toBe('live');
     expect(after?.viewport).toEqual(before?.viewport);
+    expect(after?.threadId).toBeUndefined();
     expect(after?.history.total).toBe(before?.history.total);
     expect(h.localTargets.list('p-alpha')).toHaveLength(1);
   });

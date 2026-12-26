@@ -58,6 +58,7 @@ vi.mock('../contexts/useShowSurface', () => ({
 // is the no-provider mount every other test here uses.
 const sidebarRegion = vi.hoisted(() => ({
   mainOccupant: undefined as string | null | undefined,
+  chatIn: 'bottom' as 'bottom' | 'right',
 }));
 vi.mock('../contexts/RegionModelContext', () => ({
   useRegionModelOptional: () =>
@@ -76,11 +77,16 @@ vi.mock('../contexts/RegionModelContext', () => ({
               occupant: sidebarRegion.mainOccupant,
             },
             left: { visible: false, size: 400, panes: [], occupant: null },
-            right: { visible: false, size: 400, panes: [], occupant: null },
+            right: {
+              visible: false,
+              size: 400,
+              panes: sidebarRegion.chatIn === 'right' ? ['chat'] : [],
+              occupant: null,
+            },
             bottom: {
               visible: false,
               size: 320,
-              panes: ['chat'],
+              panes: sidebarRegion.chatIn === 'bottom' ? ['chat'] : [],
               occupant: 'chat',
             },
           },
@@ -96,6 +102,7 @@ const {
   chats,
   agents,
   navigate,
+  setActiveChat,
   setProject,
   setLayout,
   projects,
@@ -117,6 +124,7 @@ const {
   chats: {} as Record<string, unknown>,
   agents: [] as Array<{ slug: string; name: string }>,
   navigate: vi.fn(),
+  setActiveChat: vi.fn(),
   setProject: vi.fn(),
   setLayout: vi.fn(),
   projects: [] as Array<{ id: string; slug: string; name: string }>,
@@ -193,6 +201,7 @@ vi.mock('../contexts/NavigationContext', () => {
     selectedProject: null,
     selectedProjectLayout: null,
     navigate,
+    setActiveChat,
     setProject,
     setLayout,
     pathname: presentation.pathname,
@@ -329,6 +338,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
+import { subscribeChatListRequests } from '../app-shell/chat-placement';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HeaderActions } from '../components/header/HeaderActions';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
@@ -425,6 +435,7 @@ function resetState() {
   presentation.pathname = '/';
   presentation.isMobile = false;
   sidebarRegion.mainOccupant = undefined;
+  sidebarRegion.chatIn = 'bottom';
   for (const key of Object.keys(chats)) delete chats[key];
   agents.length = 0;
   projects.length = 0;
@@ -472,6 +483,79 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
     fireEvent.click(screen.getByRole('button', { name: 'Station home' }));
     expect(showSurfaceStub).toHaveBeenCalledWith('home');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      chatIn: 'bottom',
+      name: 'Chats, opens the list in the dock',
+      showsList: true,
+      focused: 'chat-dock-inbox',
+    },
+    // A side dock has no list, and stays where the person put it.
+    {
+      chatIn: 'right',
+      name: 'Chats, opens the dock',
+      showsList: false,
+      focused: 'chat-dock__more-btn',
+    },
+  ] as const)(
+    'Chats opens the $chatIn dock in place and moves focus into it',
+    async ({ chatIn, name, showsList, focused }) => {
+      resetState();
+      sidebarRegion.mainOccupant = 'home';
+      sidebarRegion.chatIn = chatIn;
+      deviceSettingsStore.set('inboxOpen', false);
+      showSurfaceStub.mockClear();
+      setActiveChat.mockClear();
+      renderSidebar(<ProjectSidebar />);
+
+      fireEvent.click(screen.getByRole('button', { name }));
+      // No region named: the dock is revealed where it is.
+      await waitFor(() =>
+        expect(showSurfaceStub.mock.calls).toEqual([['chat']]),
+      );
+      expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(showsList);
+      // The open chat stays open.
+      expect(setActiveChat).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+
+      // The dock draws a moment later, and focus goes there.
+      const target = document.createElement('div');
+      target.className = focused;
+      target.tabIndex = -1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      document.body.append(target);
+      try {
+        await waitFor(() => expect(document.activeElement).toBe(target));
+      } finally {
+        target.remove();
+      }
+    },
+  );
+
+  test('a phone asks its dock for the list, and leaves the chat only with no dock mounted', async () => {
+    resetState();
+    presentation.isMobile = true;
+    deviceSettingsStore.set('inboxOpen', false);
+    showSurfaceStub.mockClear();
+    setActiveChat.mockClear();
+    renderSidebar(<ProjectSidebar />);
+    const row = screen.getByRole('button', {
+      name: 'Chats, opens the list in the dock',
+      hidden: true,
+    });
+    const showList = vi.fn();
+    const unsubscribe = subscribeChatListRequests(showList);
+    fireEvent.click(row);
+    await waitFor(() => expect(showList).toHaveBeenCalledOnce());
+    expect(setActiveChat).not.toHaveBeenCalled();
+    unsubscribe();
+    fireEvent.click(row);
+    await waitFor(() => expect(setActiveChat.mock.calls).toEqual([[null]]));
+    expect(showSurfaceStub.mock.calls).toEqual([['chat'], ['chat']]);
+    // The desktop's list setting is not a phone's to change.
+    expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(false);
   });
 
   test('renders the sidebar custom-appearance hook on its navigation', () => {
@@ -869,7 +953,7 @@ describe('ProjectSidebar panel order (#2059)', () => {
       ).textContent?.trim(),
     );
 
-  test('lists Home and Activity before the projects', () => {
+  test('lists Home and the places before the projects', () => {
     resetState();
     projects.push(
       { id: 'p1', slug: 'station', name: 'Station' },
@@ -883,6 +967,8 @@ describe('ProjectSidebar panel order (#2059)', () => {
     // The last two are the footer's, here before the rest of it loads.
     expect(panelRowLabels()).toEqual([
       'Home',
+      'Chats',
+      'Automations',
       'Station',
       'Ferry',
       'Customize',

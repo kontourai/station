@@ -15,6 +15,7 @@ import {
   type ProjectMembershipScope,
   type ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
 import { z } from 'zod/v3';
 import {
   eraseRows,
@@ -39,6 +40,8 @@ export class ProjectMembershipRefusal extends Error {
       /** The invitation was good until its Project was deleted. */
       | 'project_gone'
       | 'unavailable',
+    /** Sharing needs the Project's identity, and this is in its way. */
+    readonly obstacle?: ProjectSetupObstacle,
   ) {
     super(`Project access ${code}.`);
   }

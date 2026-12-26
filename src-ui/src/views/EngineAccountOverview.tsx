@@ -43,6 +43,7 @@ import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusR
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
+import { computerName } from '../utils/computerName';
 import {
   formatDateTime,
   formatDuration,
@@ -185,7 +186,7 @@ function AccountCard({
   // Named as Home names it: the engine, not the company.
   const engineName =
     engine === 'claude' ? 'Claude Code' : ENGINE_ACCOUNT_LABELS[engine];
-  const hostName = useDevicePresentation(scope.apiBase)?.hostName;
+  const hostName = computerName(useDevicePresentation(scope.apiBase));
   const active = accounts.data?.activeProfileRef ?? null;
   const ref =
     justAdded !== undefined &&

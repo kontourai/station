@@ -346,7 +346,7 @@ function ChatInboxCardBody({
   // that have Git. A checkout the endpoint positively reported as a non-repo
   // suppresses the section; "unknown yet" does not (explicit and Task-kept
   // links stay visible while git is still being read or has no local cwd).
-  const gitIsNonRepo = git.data != null && git.data.isRepo === false;
+  const gitIsNonRepo = git.data?.isRepo === false && !git.data.folderMissing;
   const cachedLinks = hostDetails ? facts?.pullRequests : undefined;
   const links = useQuery({
     queryKey: [

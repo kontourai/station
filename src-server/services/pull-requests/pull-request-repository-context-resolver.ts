@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { lstat, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type {
@@ -15,6 +16,10 @@ import {
   type CheckoutRemoteReader,
   readCheckoutRemotes,
 } from '../projects/checkout-remote-reader.js';
+import {
+  linkedWorktreeLocation,
+  locateGitDirectories,
+} from '../projects/git-directory-confinement.js';
 
 type PullRequestRepositoryContextResolution =
   | { available: true; context: PullRequestRepositoryContext }
@@ -28,6 +33,11 @@ type PullRequestRepositoryContextResolution =
 interface PullRequestRepositoryContextInput {
   projectWorkingDirectory?: string;
   workspaceIsolation?: WorkspaceIsolationMetadata;
+  /**
+   * Where the Session the caller may read works. It counts only when it is one
+   * of the Project repository's own worktrees: the separate copy of a chat.
+   */
+  sessionWorkingDirectory?: string;
   requestedWorkingDirectory?: string;
   /**
    * Whether the checkout must be on a branch pushed to its upstream with a
@@ -55,6 +65,37 @@ const UMBRELLA_CACHE_MAX_ENTRIES = 64;
 const UMBRELLA_GIT_CONCURRENCY = 8;
 
 const PULL_REQUEST_RESOLVER_GIT_TIMEOUT_MS = 5_000;
+
+/** `folder`, when Git's records name it a worktree of the Project's repository. */
+async function ownWorktree(
+  projectDirectory: string,
+  folder: string,
+): Promise<string | undefined> {
+  try {
+    const project = await realpath(projectDirectory);
+    const dotGit = join(project, '.git');
+    const repository = await locateGitDirectories(
+      project,
+      dotGit,
+      await lstat(dotGit, { bigint: true }),
+    );
+    if (!repository) return undefined;
+    const copy = await realpath(folder);
+    const link = await linkedWorktreeLocation(copy, repository.commonDir);
+    return link.shape === 'directory' ? copy : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isWithin(folder: string, root: string): boolean {
+  const displacement = relative(root, folder);
+  return !(
+    displacement === '..' ||
+    displacement.startsWith(`..${sep}`) ||
+    isAbsolute(displacement)
+  );
+}
 
 export class PullRequestRepositoryContextResolver {
   constructor(
@@ -104,6 +145,27 @@ export class PullRequestRepositoryContextResolver {
     return result;
   }
 
+  /** The chat's separate copy, unless the request names a folder elsewhere. */
+  private async sessionCopy(
+    input: PullRequestRepositoryContextInput,
+  ): Promise<string | undefined> {
+    if (!input.sessionWorkingDirectory || !input.projectWorkingDirectory)
+      return undefined;
+    const copy = await ownWorktree(
+      input.projectWorkingDirectory,
+      input.sessionWorkingDirectory,
+    );
+    if (!copy || !input.requestedWorkingDirectory) return copy;
+    try {
+      const requested = realpathSync(
+        resolve(expandTilde(input.requestedWorkingDirectory)),
+      );
+      return isWithin(requested, copy) ? copy : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async resolve(
     input: PullRequestRepositoryContextInput,
   ): Promise<PullRequestRepositoryContextResolution> {
@@ -111,7 +173,7 @@ export class PullRequestRepositoryContextResolver {
     const recordedWorkingDirectory =
       isolation?.mode === 'worktree'
         ? isolation.path
-        : input.projectWorkingDirectory;
+        : ((await this.sessionCopy(input)) ?? input.projectWorkingDirectory);
     if (!recordedWorkingDirectory)
       return { available: false, reason: 'No recorded checkout' };
     const git = this.deps.git ?? execGit;
@@ -128,12 +190,7 @@ export class PullRequestRepositoryContextResolver {
         const requestedRoot = realpathSync(
           resolve(expandTilde(input.requestedWorkingDirectory)),
         );
-        const displacement = relative(recordedRoot, requestedRoot);
-        if (
-          displacement === '..' ||
-          displacement.startsWith(`..${sep}`) ||
-          isAbsolute(displacement)
-        ) {
+        if (!isWithin(requestedRoot, recordedRoot)) {
           return {
             available: false,
             reason: 'Requested repository is outside the project checkout',
