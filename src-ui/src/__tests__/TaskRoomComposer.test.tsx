@@ -826,7 +826,6 @@ describe('writing on while a message is sent', () => {
 
   test('a request without an answer is called unconfirmed only once that lasts', async () => {
     mocks.agent.mockRejectedValueOnce(new Error('lost'));
-    requestsCannotBeRead();
     vi.useFakeTimers();
     try {
       render(<TaskRoomComposer {...props} />);
