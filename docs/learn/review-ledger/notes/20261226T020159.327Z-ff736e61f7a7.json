@@ -1,0 +1,39 @@
+{
+  "revision": "fa62dcb2bf516baaceee2422469f95553f9f27b8",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reconciled proposal inputs with the source and rule parsers, own-conversation checks and signed webhook watches. Verified that the send, wait and interrupt descriptions retain their original transport behavior.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/automation/automation-proposals.ts","src-server/tools/station-control-automation-proposal-tools.ts","src-server/tools/station-control-session-tools.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed confirmation and proposal card rendering. The card can name a Task or this chat. Webhook configuration belongs to the operator, with no signing secret rendered in chat.","inputs":["docs/user/automations.md","src-server/services/automation/automation-proposals.ts","src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Compared the four GitHub event subscriptions, source ID, header and endpoint with the webhook intake and routes. Verified the private store path and one-time confirmation response. Other named inbound tokens use a separate flow.","inputs":["docs/guides/inbound-webhooks.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler, dispatcher, tracker follow-up, notification and SDK guides against the new github-watch-composition module. The same options and inbox delivery are used, with idempotent shutdown. Task polling and Web Push routes are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the scheduler, dispatcher, tracker follow-up, notification and SDK guides against the new github-watch-composition module. The same options and inbox delivery are used, with idempotent shutdown. Task polling and Web Push routes are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the scheduler, dispatcher, tracker follow-up, notification and SDK guides against the new github-watch-composition module. The same options and inbox delivery are used, with idempotent shutdown. Task polling and Web Push routes are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked the scheduler, dispatcher, tracker follow-up, notification and SDK guides against the new github-watch-composition module. The same options and inbox delivery are used, with idempotent shutdown. Task polling and Web Push routes are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the scheduler, dispatcher, tracker follow-up, notification and SDK guides against the new github-watch-composition module. The same options and inbox delivery are used, with idempotent shutdown. Task polling and Web Push routes are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the scheduler, dispatcher, tracker follow-up, notification and SDK guides against the new github-watch-composition module. The same options and inbox delivery are used, with idempotent shutdown. Task polling and Web Push routes are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Compared the shorter session descriptions with the send, interrupt, wait and linked PR watch callers. Request keys, cursor handling, timing bounds, cancellation and verified Session authority are unchanged.","inputs":["src-server/tools/station-control-session-tools.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"The compact descriptions preserve grants and human confirmation. Checked source variants, post-to-thread target restrictions, ordered steps and the permission boundary against proposal planning and operator routes.","inputs":["src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The compact descriptions preserve grants and human confirmation. Checked source variants, post-to-thread target restrictions, ordered steps and the permission boundary against proposal planning and operator routes.","inputs":["src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The compact descriptions preserve grants and human confirmation. Checked source variants, post-to-thread target restrictions, ordered steps and the permission boundary against proposal planning and operator routes.","inputs":["src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Checked sourceWatches against the Telltale event list and private AutomationStore. The card gives the operator a setup location and carries no secret. The confirmation route retains the existing human approval boundary.","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked sourceWatches against the Telltale event list and private AutomationStore. The card gives the operator a setup location and carries no secret. The confirmation route retains the existing human approval boundary.","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked sourceWatches against the Telltale event list and private AutomationStore. The card gives the operator a setup location and carries no secret. The confirmation route retains the existing human approval boundary.","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked session API links to authority checks, Session control and work discovery. The update covers webhook setup and proposed rule scope only. Those anchors and the command envelopes remain unchanged.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}
