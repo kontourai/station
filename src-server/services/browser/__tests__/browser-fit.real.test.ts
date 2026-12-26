@@ -101,6 +101,8 @@ describe('one page, a phone and a desktop, in a real Chromium', () => {
     const { browserSessionId: id } = await sessions.createSession({
       projectId: 'alpha',
       projectSlug: 'alpha',
+      // The agent's own chat: only its agents may use the page.
+      threadId: 'run-1',
       url: base + path,
       actor: { kind: 'operator' },
     });

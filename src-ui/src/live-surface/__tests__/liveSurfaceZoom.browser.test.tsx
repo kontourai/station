@@ -145,6 +145,8 @@ test.each([
     layoutStage(size);
     const h = canvasHarness();
     const { container } = await renderCanvas(h, {
+      // As in the Browser's pane, which has its own control line.
+      hostControls: true,
       pageAtTop: true,
       fullScreenButton: true,
     });
