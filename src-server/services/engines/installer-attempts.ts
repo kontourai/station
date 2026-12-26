@@ -25,7 +25,7 @@ const POLL_MS = 2_000;
 /** What a running installer has printed so far; null once it has ended. */
 export type InstallerProgress = { lastSeq: number; tail: string } | null;
 
-export interface InstallerAttempt {
+interface InstallerAttempt {
   terminalId: string;
   progress: () => Promise<InstallerProgress>;
   stop: () => Promise<void>;

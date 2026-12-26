@@ -46,7 +46,7 @@ function besideLauncher(launcher: string, relative: string): string | null {
   return win32.join(win32.dirname(launcher), relative);
 }
 
-export interface WindowsLauncherTarget {
+interface WindowsLauncherTarget {
   command: string;
   args: string[];
   /** The file that must be there for this to start. */
@@ -54,7 +54,7 @@ export interface WindowsLauncherTarget {
 }
 
 /** The newest of Cursor's versions, as its own script chooses it. */
-export function newestCursorVersion(names: readonly string[]): string | null {
+function newestCursorVersion(names: readonly string[]): string | null {
   const dated = names.flatMap((name) => {
     const [, year, month, day, time] = name.match(CURSOR_VERSION) ?? [];
     return year && month && day
