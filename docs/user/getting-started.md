@@ -2173,12 +2173,12 @@ shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
 When an Agent reports a plan, a full-size local Session row on Home shows
-**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
+the step it is on (**Step 4 of 5**) and a thin bar. A running Task also shows progress on its
 board card and Project task row. Home refreshes the plan every few seconds
 while the Session is running or needs you. **Earlier turn** means the latest
 available plan predates the current turn.
 
-**Canceled** or **Failed** follows the count when a turn ends with steps open.
+**Canceled** or **Failed** follows the step when a turn ends with steps open.
 **Needs you** appears when the Session is waiting for input or approval.
 Home skips Drafts, one-line **Earlier** rows and rows from another Station.
 Without a plan there is no bar. The count comes from the Agent and never

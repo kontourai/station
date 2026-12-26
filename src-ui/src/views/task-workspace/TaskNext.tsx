@@ -232,6 +232,7 @@ function AgentRun({
         </Button>
         {working && mine && scope && (
           <ConversationStopControl
+            variant="secondary"
             onCancel={() =>
               createRecordConversationTransport({
                 apiBase: scope.apiBase,

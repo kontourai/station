@@ -6,6 +6,7 @@ import {
   type TaskPlanProgress,
   taskPlanHaltWord,
   taskPlanProgressLabel,
+  taskPlanStepWords,
 } from '../utils/taskPlanProgress';
 import type { WorkStatus } from '../views/home/work-status';
 import './TaskPlanProgress.css';
@@ -60,7 +61,7 @@ export function useTaskPlanProgress(
 }
 
 /**
- * One fixed-height line: "Agent plan 3/5" and a thin bar. The fraction and
+ * One fixed-height line: "Step 4 of 5" and a thin bar. The numbers and
  * any halt word carry the meaning in text; the bar's tone only repeats it.
  */
 export function TaskPlanProgressLine({
@@ -100,7 +101,7 @@ export function TaskPlanProgressLine({
         <span className="sr-only">{`, ${taskPlanProgressLabel(progress)}`}</span>
       )}
       <span className="task-plan-progress__text" aria-hidden="true">
-        Agent plan {progress.done}/{progress.total}
+        {taskPlanStepWords(progress)}
         {haltWord ? ` · ${haltWord}` : ''}
         {progress.stale ? ' · Earlier turn' : ''}
       </span>

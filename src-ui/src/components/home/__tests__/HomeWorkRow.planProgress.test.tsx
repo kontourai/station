@@ -121,7 +121,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     const line = screen.getByRole('img', {
       name: 'Agent-reported plan: 2 of 4 steps done',
     });
-    expect(line.textContent).toBe('Agent plan 2/4');
+    expect(line.textContent).toBe('Step 3 of 4');
     // A sibling of the shared row, never a second control inside it.
     expect(line.closest('.inbox-row')).toBeNull();
     expect(container.querySelector('.home-work-row')?.contains(line)).toBe(
@@ -143,7 +143,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, Needs you',
       }).textContent,
-    ).toBe('Agent plan 1/2 · Needs you');
+    ).toBe('1 of 2 steps done · Needs you');
     cleanup();
 
     windows['thread-1'] = planWindow('running', ['completed', 'pending'], {
@@ -154,7 +154,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, from an earlier turn',
       }).textContent,
-    ).toBe('Agent plan 1/2 · Earlier turn');
+    ).toBe('1 of 2 steps done · Earlier turn');
   });
 
   test('an ended Session still shows how far its plan got, read once without refreshing', async () => {
@@ -166,7 +166,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, Failed',
       }).textContent,
-    ).toBe('Agent plan 1/2 · Failed');
+    ).toBe('Step 2 of 2 · Failed');
     expect(useOrchestrationSessionActivityQuery).toHaveBeenCalledWith(
       'thread-1',
       undefined,

@@ -57,6 +57,10 @@
   padding-block-end: 0;
   border-bottom: 0;
 }
+/* Wide enough for "Pull request", so every result starts at one line. */
+.task-next .task-room-result-kind {
+  min-width: 6rem;
+}
 .task-next .task-room-results .button--link {
   padding-inline: 0;
   text-align: start;
