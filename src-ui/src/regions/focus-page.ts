@@ -19,7 +19,11 @@ const messageBox = (place: HTMLElement | null) =>
  */
 export function focusPage(chatHadFocus?: boolean): void {
   const until = performance.now() + OPENING_MS;
+  const from = document.activeElement;
   const look = () => {
+    const now = document.activeElement;
+    // Somebody has gone on meanwhile.
+    if (now !== from && now !== document.body) return;
     const dock = document.getElementById('chat-dock');
     const open =
       chatHadFocus !== undefined &&

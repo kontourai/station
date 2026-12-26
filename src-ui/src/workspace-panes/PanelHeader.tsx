@@ -39,6 +39,10 @@ import {
 } from './workspacePaneHostIdentity';
 import './PanelHeader.css';
 
+// Where the keyboard goes when a panel closes: here before the first press, so
+// it cannot arrive late and take the cursor from what a person does next.
+void import('../regions/focus-page').catch(() => undefined);
+
 const NEEDS_YOU = 'Needs you';
 
 /** Through the chat, whose code it counts with. */
