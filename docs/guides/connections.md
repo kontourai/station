@@ -1978,9 +1978,12 @@ inside a folder in it (`~/.cache/...`) that is not on the hidden list, so
 do not rely on confinement to keep an agent from it on Linux either. The
 sandbox mounts back each entry of every folder it shadows (your home
 folder, `/run`, and the folders on the way to a hidden path such as
-`~/.config`, `~/.claude` and `~/.codex`); more than 1,000 entries across
-them refuses a confined start, naming the folder. Leftover files such as
-`~/.claude.json.tmp.*` count toward that limit. Under Seatbelt (macOS), in a linked worktree
+`~/.config`, `~/.claude` and `~/.codex`), up to 1,000 across them. Folders
+and links always come back, then single files, those in or behind a dot
+first. With more files than that, the rest can't be read in the session. Files
+inside a folder always can, so move what a session needs into one; the
+Project's own folder is not affected. Only more than 1,000 folders and links
+refuse a confined start, naming the folder. Under Seatbelt (macOS), in a linked worktree
 it can commit to its own branch, but `git stash`, `fetch` and `pull` are
 refused: they write shared refs (`refs/stash`, remote-tracking refs,
 `packed-refs`) that it may not change. In a folder whose `.git` is inside
