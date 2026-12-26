@@ -946,7 +946,10 @@ for (const viewport of [
     const detailForecast = page.getByText(/^Next:/);
     await expect(detailForecast).toHaveClass('schedule-read-back__next');
     const detailTimes =
-      (await detailForecast.textContent())?.split(' · ') ?? [];
+      // "9:00" and "AM" are kept on one line by a no-break space.
+      (await detailForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(detailTimes).toHaveLength(3);
     expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
     if (viewport.width === 390) {

@@ -302,7 +302,7 @@ test.describe('Schedule run history', () => {
       );
 
       // The name is a link to the automation's own page. It is reached by
-      // Tab, is at least 44px each way, and its centre hits the link itself.
+      // Tab, and a press anywhere in the 44px around its centre hits it.
       await waitForDockToSettle(page);
       const name = row.getByRole('link', { name: 'daily-report', exact: true });
       for (
@@ -319,18 +319,20 @@ test.describe('Schedule run history', () => {
       const box = await name.boundingBox();
       expect(box).not.toBeNull();
       if (!box) throw new Error('Automation name link has no box');
-      expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
+      // The row is not drawn that tall: a finger still gets 44px around it.
       expect(
         await name.evaluate((link) => {
           const bounds = link.getBoundingClientRect();
-          const hit = link.ownerDocument.elementFromPoint(
-            bounds.x + bounds.width / 2,
-            bounds.y + bounds.height / 2,
-          );
-          return hit === link || (hit !== null && link.contains(hit));
+          return [-21.5, 0, 21.5].map((y) => {
+            const hit = link.ownerDocument.elementFromPoint(
+              bounds.x + bounds.width / 2,
+              bounds.y + bounds.height / 2 + y,
+            );
+            return hit === link || (hit !== null && link.contains(hit));
+          });
         }),
-      ).toBe(true);
+      ).toEqual([true, true, true]);
       // Enter follows it to the automation's page…
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/automations\/daily-report$/);
