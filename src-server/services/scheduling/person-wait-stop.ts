@@ -1,5 +1,7 @@
 import type { InterruptTurnResult } from '@kontourai/station-contracts/orchestration';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
+import { AUTOMATION_PERSON_WAIT_CEILING_MS } from './person-wait.js';
 
 /**
  * The code of the `runtime.warning` a turn records just before Station stops
@@ -48,4 +50,60 @@ export async function stopForPersonWait(
     default:
       return 'pending';
   }
+}
+
+/** What `endedUnanswered` reads. */
+export const UNANSWERED_END_METHODS = [
+  'turn.started',
+  'request.opened',
+  'request.resolved',
+  'runtime.warning',
+  'session.stop-settled',
+] as const satisfies readonly CanonicalRuntimeEvent['method'][];
+
+/** A stop closes the open questions just before, or just after, the turn's end. */
+const CLOSED_BY_STOP_MS = 60_000;
+
+/**
+ * Whether a turn that was stopped at `endedAt` was stopped because nobody
+ * answered: Station had asked it to stop, no person stopped it, and a question
+ * of this turn had stayed unanswered for the whole time. Having asked is not
+ * enough: that stop can fail, a person can answer after all, and the turn can
+ * be stopped for another reason hours later.
+ *
+ * `events` are the Session's, oldest first.
+ */
+export function endedUnanswered(
+  events: readonly CanonicalRuntimeEvent[],
+  turnId: string,
+  endedAt: string,
+): boolean {
+  const end = Date.parse(endedAt);
+  const from = events.findIndex(
+    (event) => event.method === 'turn.started' && event.turnId === turnId,
+  );
+  if (from < 0) return false;
+  let asked = false;
+  const openedAt = new Map<string, number>();
+  for (const event of events.slice(from + 1)) {
+    if (event.turnId && event.turnId !== turnId) continue;
+    const at = Date.parse(event.createdAt);
+    if (event.method === 'runtime.warning')
+      asked ||= event.code === PERSON_WAIT_STOP_REQUESTED_CODE;
+    else if (event.method === 'session.stop-settled') {
+      if (event.byPerson) return false;
+    } else if (event.method === 'request.opened') {
+      if (event.blocking !== false) openedAt.set(event.requestId, at);
+    } else if (event.method === 'request.resolved') {
+      const answered = event.status === 'approved' || event.status === 'denied';
+      if (answered ? at <= end : at < end - CLOSED_BY_STOP_MS)
+        openedAt.delete(event.requestId);
+    }
+  }
+  return (
+    asked &&
+    [...openedAt.values()].some(
+      (at) => end - at >= AUTOMATION_PERSON_WAIT_CEILING_MS,
+    )
+  );
 }
