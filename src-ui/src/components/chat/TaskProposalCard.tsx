@@ -194,7 +194,7 @@ export function TaskProposalCard({
         >
           Open Task
         </Button>
-        {failure && <p role="alert">{failure}</p>}
+        {failure && <ErrorState variant="compact" title={failure} />}
       </section>
     );
   if (declined)
@@ -280,7 +280,7 @@ export function TaskProposalCard({
           </select>
         </label>
       )}
-      {failure && <p role="alert">{failure}</p>}
+      {failure && <ErrorState variant="compact" title={failure} />}
       <div className="task-proposal__actions">
         <span className="task-proposal__note">
           {projectId && projectId === selectedProject

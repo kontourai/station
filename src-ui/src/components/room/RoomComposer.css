@@ -234,7 +234,8 @@
 /* Chosen all the same: the reason stands out, and nothing moves. */
 .room-mention-picker .room-mention-picker__option[data-refused] {
   background: color-mix(in oklab, var(--st-warning) 12%, transparent);
-  box-shadow: inset 0 0 0 var(--k-border-thin) var(--st-warning-line);
+  outline: var(--k-border-thin) solid var(--st-warning-line);
+  outline-offset: calc(-1 * var(--k-border-thin));
   .room-mention-picker__description {
     color: var(--st-on-soft);
   }
