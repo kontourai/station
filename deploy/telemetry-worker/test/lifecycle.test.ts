@@ -85,6 +85,8 @@ test('a first start erases the coded addresses and the day key an earlier versio
   db.exec('CREATE TABLE lite_salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL)');
   db.exec(`INSERT INTO lite_salts VALUES ('2026-11-04', '${'c'.repeat(64)}')`);
   db.exec('DELETE FROM lite_open_days');
+  const before = JSON.stringify(everythingStored(receiver));
+  for (const old of ['a', 'b', 'c']) expect(before).toContain(old.repeat(64));
 
   receiver.restart();
   // The day stays open and its report is still counted when it closes.

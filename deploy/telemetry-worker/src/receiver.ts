@@ -19,7 +19,6 @@ import {
   addUtcDays,
   admitLiteObservation,
   brokerErrorStatus,
-  dailyClientKeys,
   exactLiteView,
   finalizationFailureCode,
   isoWeekStart,
@@ -27,7 +26,6 @@ import {
   LITE_PAGE_CELLS,
   LITE_PUBLISHER_CATALOG_LIMIT,
   LITE_SOURCE_LIMIT,
-  LiteDailyBudget,
   type LiteFinalizationFailure,
   parseLiteSource,
   parsePublicationCursor,
@@ -63,13 +61,22 @@ export interface ReceiverLimits {
   maxBytes: number;
   /** UTC days kept, including today. */
   retentionDays: number;
+  /** Reports taken in one UTC day, from everybody together. */
+  maxReportsPerDay: number;
+  /** Feedback taken in one UTC hour, from everybody together. */
+  maxFeedbackPerHour: number;
 }
 
 const DEFAULT_LIMITS: ReceiverLimits = {
   maxRows: 1_000_000,
   maxBytes: 1_073_741_824,
   retentionDays: 90,
+  maxReportsPerDay: 14_000,
+  maxFeedbackPerHour: 60,
 };
+
+/** Feedback is three fixed words; anything longer is something else. */
+const FEEDBACK_LIMIT_BYTES = 512;
 
 const SCHEMA_VERSION = 1;
 const SCHEMA = [
@@ -124,12 +131,6 @@ const integer = (value: unknown) => Number(value ?? 0);
 
 /** The receiver's logic over SQL, independent of the Durable Object runtime. */
 export class LiteReceiverStore {
-  private readonly budget = new LiteDailyBudget();
-  /**
-   * The key that codes a client address for the attempt budget. One a day, in
-   * memory only: it is gone with the object, and so is the budget.
-   */
-  private budgetKey = { day: '', salt: randomBytes(32) };
   private invalidClientIpHeaders = 0;
 
   constructor(
@@ -246,13 +247,27 @@ export class LiteReceiverStore {
     });
   }
 
-  private admitAttempt(day: string, address: string): boolean {
-    if (this.budgetKey.day !== day)
-      this.budgetKey = { day, salt: randomBytes(32) };
-    return this.budget.admit(
-      day,
-      dailyClientKeys(this.budgetKey.salt, address).rate,
+  /**
+   * Counts one more of `kind` in `window`, or says no. The limit is one for
+   * everybody: nothing here knows who sends. So one sender can use it up for
+   * the others, which is accepted; the numbers are not worth recognizing
+   * anybody for.
+   */
+  private take(kind: string, window: string, limit: number): boolean {
+    const key = `taken:${kind}`;
+    const [last, count] = text(
+      one(this.exec(`SELECT value FROM lite_meta WHERE key = ?`, key))?.value ??
+        '',
+    ).split(' ');
+    const taken = last === window ? integer(count) : 0;
+    if (taken >= limit) return false;
+    this.exec(
+      `INSERT INTO lite_meta VALUES (?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      key,
+      `${window} ${taken + 1}`,
     );
+    return true;
   }
 
   private addRows(delta: number): void {
@@ -265,14 +280,12 @@ export class LiteReceiverStore {
   }
 
   /**
-   * `POST /v1/lite/:source`. `address` is the transient client address. It
-   * bounds attempts, in memory. What a request stores is the same whatever
-   * address it came from.
+   * `POST /v1/lite/:source`. The Worker does not hand the client's address on,
+   * so nothing here can hold any form of it, not even in memory.
    */
   ingest(
     sourceId: string,
     body: unknown,
-    address: string,
     addressValid: boolean,
     now: number,
   ): { status: number; body: unknown; headers?: Record<string, string> } {
@@ -284,12 +297,20 @@ export class LiteReceiverStore {
     const day = utcDay(now);
     // Opening the day commits on its own: a refused body must not reopen it.
     this.openDay(day);
-    if (!this.admitAttempt(day, address))
-      return {
-        status: 429,
-        body: { error: 'lite_rate_limit' },
-        headers: { 'Retry-After': '86400' },
-      };
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'action' in body &&
+      Buffer.byteLength(JSON.stringify(body)) > FEEDBACK_LIMIT_BYTES
+    )
+      return { status: 413, body: { error: 'body_too_large' } };
+    const refused = (windowMs: number) => ({
+      status: 429,
+      body: { error: 'lite_rate_limit' },
+      headers: {
+        'Retry-After': String(Math.ceil((windowMs - (now % windowMs)) / 1000)),
+      },
+    });
     return this.storage.transactionSync(() => {
       this.assertStorageRoom();
       const source = one(
@@ -309,8 +330,9 @@ export class LiteReceiverStore {
           source.version_policy === 'semver' ? 'semver' : 'catalog',
       });
       if (observation.kind === 'feedback') {
-        // Each one counts: Station itself sends at most one a day, and the
-        // attempt budget bounds anybody else.
+        const hour = new Date(now).toISOString().slice(0, 13);
+        if (!this.take('feedback', hour, this.limits.maxFeedbackPerHour))
+          return refused(3_600_000);
         const { publisher, action, reason } = observation.feedback;
         this.addRows(1);
         this.exec(
@@ -335,6 +357,8 @@ export class LiteReceiverStore {
           throw new BrokerError('event_conflict');
         return { status: 202, body: { accepted: true } };
       }
+      if (!this.take('reports', day, this.limits.maxReportsPerDay))
+        return refused(86_400_000);
       this.addRows(1);
       this.exec(
         `INSERT INTO lite_pings VALUES (?, ?, ?, ?, NULL, ?)`,
@@ -816,7 +840,6 @@ export type ReceiverOperation =
       op: 'ingest';
       source: string;
       body: unknown;
-      address: string;
       addressValid: boolean;
     }
   | { op: 'createSource'; source: unknown }
@@ -849,6 +872,8 @@ export class LiteReceiver {
         | 'LITE_MAX_ROWS'
         | 'LITE_MAX_BYTES'
         | 'LITE_RETENTION_DAYS'
+        | 'LITE_MAX_REPORTS_PER_DAY'
+        | 'LITE_MAX_FEEDBACK_PER_HOUR'
         | 'DISTRIBUTION_HISTORY_ENABLED',
         string
       >
@@ -876,7 +901,6 @@ export class LiteReceiver {
           const result = this.store.ingest(
             String(operation.source),
             operation.body,
-            String(operation.address),
             operation.addressValid === true,
             now,
           );
@@ -970,7 +994,14 @@ export class LiteReceiver {
 
 function limitsFrom(
   env?: Partial<
-    Record<'LITE_MAX_ROWS' | 'LITE_MAX_BYTES' | 'LITE_RETENTION_DAYS', string>
+    Record<
+      | 'LITE_MAX_ROWS'
+      | 'LITE_MAX_BYTES'
+      | 'LITE_RETENTION_DAYS'
+      | 'LITE_MAX_REPORTS_PER_DAY'
+      | 'LITE_MAX_FEEDBACK_PER_HOUR',
+      string
+    >
   >,
 ): ReceiverLimits {
   const read = (
@@ -998,6 +1029,18 @@ function limitsFrom(
       DEFAULT_LIMITS.retentionDays,
       1,
       90,
+    ),
+    maxReportsPerDay: read(
+      env?.LITE_MAX_REPORTS_PER_DAY,
+      DEFAULT_LIMITS.maxReportsPerDay,
+      1,
+      10_000_000,
+    ),
+    maxFeedbackPerHour: read(
+      env?.LITE_MAX_FEEDBACK_PER_HOUR,
+      DEFAULT_LIMITS.maxFeedbackPerHour,
+      1,
+      100_000,
     ),
   };
 }

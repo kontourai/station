@@ -185,26 +185,68 @@ test('the global edge limit refuses too', async () => {
   ]);
 });
 
-test('each network gets 60 receiver attempts per UTC day', async () => {
+test('the receiver is never told where a request came from', async () => {
   const receiver = fakeReceiver();
+  const bodies: string[] = [];
+  const fetch = receiver.object.fetch.bind(receiver.object);
+  receiver.object.fetch = async (request: Request) => {
+    bodies.push(
+      JSON.stringify([...request.headers]) + (await request.clone().text()),
+    );
+    return fetch(request);
+  };
   const env = testEnv(receiver);
   await provision(env);
-  for (let i = 0; i < 60; i++)
-    expect(
-      (await post(env, LITE, ping(), { ip: '2001:db8:9:9::1' })).status,
-    ).toBe(202);
-  const refused = await post(env, LITE, ping(), { ip: '2001:db8:9:9::2' });
+  for (const body of [
+    ping(),
+    { publisher: 'kontour', action: 'tier-lowered', reason: 'privacy' },
+  ])
+    expect((await post(env, LITE, body, { ip: '192.0.2.44' })).status).toBe(
+      202,
+    );
+  expect(bodies.length).toBeGreaterThanOrEqual(2);
+  expect(bodies.join()).not.toContain('192.0.2');
+  expect(bodies.join()).not.toContain('address"');
+});
+
+test('reports have one limit a day for everybody, and replays do not use it up', async () => {
+  const receiver = fakeReceiver({ LITE_MAX_REPORTS_PER_DAY: '2' });
+  const env = testEnv(receiver);
+  await provision(env);
+  const first = ping();
+  for (const body of [first, first, ping()])
+    expect((await post(env, LITE, body)).status).toBe(202);
+  const refused = await post(env, LITE, ping(), { ip: '198.51.100.7' });
   expect(refused.status).toBe(429);
   expect(await refused.json()).toEqual({ error: 'lite_rate_limit' });
-  expect(refused.headers.get('retry-after')).toBe('86400');
-  // An adjacent /64 is independent; the next UTC day starts a new budget.
-  expect(
-    (await post(env, LITE, ping(), { ip: '2001:db8:9:a::1' })).status,
-  ).toBe(202);
+  // It is noon: the day has twelve hours left.
+  expect(refused.headers.get('retry-after')).toBe('43200');
+  expect((await post(env, LITE, first)).status).toBe(202);
   vi.setSystemTime(new Date('2026-11-05T00:00:01Z'));
-  expect(
-    (await post(env, LITE, ping(), { ip: '2001:db8:9:9::1' })).status,
-  ).toBe(202);
+  expect((await post(env, LITE, ping())).status).toBe(202);
+});
+
+test('feedback has one limit an hour for everybody and a short length, and outlasts a restart', async () => {
+  const receiver = fakeReceiver({ LITE_MAX_FEEDBACK_PER_HOUR: '2' });
+  const env = testEnv(receiver);
+  await provision(env);
+  const feedback = {
+    publisher: 'kontour',
+    action: 'tier-lowered',
+    reason: 'privacy',
+  };
+  const long = await post(env, LITE, { ...feedback, note: 'x'.repeat(600) });
+  expect(long.status).toBe(413);
+  expect((await post(env, LITE, feedback)).status).toBe(202);
+  expect((await post(env, LITE, feedback)).status).toBe(202);
+  receiver.restart();
+  const refused = await post(env, LITE, feedback, { ip: '198.51.100.7' });
+  expect(refused.status).toBe(429);
+  expect(refused.headers.get('retry-after')).toBe('3600');
+  // Reports do not wait for it, and the next hour is open again.
+  expect((await post(env, LITE, ping())).status).toBe(202);
+  vi.setSystemTime(new Date('2026-11-04T13:00:00Z'));
+  expect((await post(env, LITE, feedback)).status).toBe(202);
 });
 
 test('storage ceilings refuse with 507', async () => {

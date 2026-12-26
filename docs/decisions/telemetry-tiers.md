@@ -189,10 +189,12 @@ receiver is a Cloudflare Worker. Its first version kept the open day's salt and
 contributor hashes in Durable Object storage; the next decision ends that.
 
 Owner decision (2026-12-26): **Kontour's Worker keeps no form of the client
-address**, coded or not, and no key. It uses the address in memory to bound
-attempts and forgets it with the object. The price is accepted: it counts daily
-reports instead of distinct daily networks, for the private and the public view,
-and a forger can add up to 60 a day per network instead of one. What follows
+address**, coded or not, and no key. The address is only the key of Cloudflare's own rate
+limiters, for a minute; the receiver object is never told it. Limits on reports a
+day and feedback an hour are one for everybody together. The price is accepted: it
+counts daily reports instead of distinct daily networks, for the private and the
+public view, invented reports are easier, and somebody can use up the shared limit
+for the others. What follows
 about network keys, contributor-days and network-days describes the Node
 receiver. The decision takes effect when the Worker is deployed; coded addresses
 an earlier version stored stay in the platform's storage history for 30 more

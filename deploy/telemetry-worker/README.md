@@ -28,7 +28,6 @@ The [Node receiver](../../packages/telemetry-broker/README.md#lite-observations)
 - validation through the shared `parseStationDailyPing` and
   `parseTelemetryFeedback`, and the source channel and publisher checks;
 - ping normalization and marginal values, both driven by `STATION_DAILY_FIELDS`;
-- the per-network attempt budget;
 - source provisioning rules;
 - the fixed public domain, noise and publication cells;
 - signed publication cursors;
@@ -45,7 +44,7 @@ Public routes:
 
 | Route | Answers |
 | --- | --- |
-| `POST /v1/lite/<source>` | 202 `{ "accepted": true }` for a new ping, a retained replay and any feedback; 400 `invalid_daily_ping`; 401 `source_unauthorized`; 409 `event_conflict` for a changed payload under a retained event UUID; 422 `day_closed` when the receiver's arrival day is already closed (a receiver clock fault, not a client error); 413 `body_too_large` over 16 KiB; 429 `receiver_rate_limit` (edge limit, `Retry-After: 60`) or `lite_rate_limit` (60 attempts per network per UTC day, `Retry-After: 86400`); 507 `storage_limit` |
+| `POST /v1/lite/<source>` | 202 `{ "accepted": true }` for a new ping, a retained replay and any feedback; 400 `invalid_daily_ping`; 401 `source_unauthorized`; 409 `event_conflict` for a changed payload under a retained event UUID; 422 `day_closed` when the receiver's arrival day is already closed (a receiver clock fault, not a client error); 413 `body_too_large` over 16 KiB, or over 512 bytes for feedback; 429 `receiver_rate_limit` (edge limit, `Retry-After: 60`) or `lite_rate_limit` (the day's reports or the hour's feedback are used up, `Retry-After` until the next one); 507 `storage_limit` |
 | `GET /v1/public/aggregates[?cursor=]` | Kontour's noisy weekly marginals, at most 200 cells per page. Unknown or repeated parameters and forged cursors return 400 `invalid_cursor` |
 | `GET /public/`, `/public/dashboard.js` | The public weekly aggregates page |
 | `GET /insights`, `/insights/insights.js` | The owner dashboard page and script |
@@ -77,25 +76,29 @@ It is a single writer, so it gives the same guarantees the Node receiver gets
 from running one process. Each request runs its SQL inside one
 `transactionSync`, so a refused write leaves nothing behind.
 
-- **Client address.** The Worker reads `CF-Connecting-IP`. Anything that is not
-  one bare address keys as `unavailable` and is counted in diagnostics. The
-  address, or the IPv6 /64 it belongs to, bounds how often one network may ask:
-  at the edge through Cloudflare's rate limiters and in the object through the
-  attempt budget. The budget codes it with a random key that exists only in
-  memory. **What a request stores is the same whatever address it came from:**
-  no address, no coded form of one and no key. A test compares two whole
-  databases to hold that.
+- **Client address.** The Worker reads `CF-Connecting-IP` for one purpose: it,
+  or the IPv6 /64 it belongs to, is the key of Cloudflare's own rate limiters,
+  which count for 60 seconds. The Worker does not hand it to the receiver
+  object. **So the receiver holds nothing that comes from it, coded or not, not
+  even in memory.** One test reads every request the object gets, another
+  compares two whole databases filled from different addresses. Anything that is
+  not one bare address keys as `unavailable` and is counted in diagnostics.
+- **Limits for everybody together.** Nothing here knows who sends, so the limits
+  are shared: 14,000 reports in a UTC day (`LITE_MAX_REPORTS_PER_DAY`) and 60
+  feedbacks in a UTC hour (`LITE_MAX_FEEDBACK_PER_HOUR`). Replays do not count.
+  Somebody could therefore use up the hour's feedback, or with more effort the
+  day's reports, and others would be refused until the next hour or day. That is
+  accepted: the alternative is to recognize senders.
 - **What the counts mean without it.** A report counts once. An installation
   sends at most one report per publisher and UTC day, so a day's number is the
   number of installations that reported.
   - Before, the receiver counted distinct daily networks (IPv4 address or IPv6
     /48). Two computers behind one address counted once then and count twice
     now, so numbers go up where homes or offices run several.
-  - Nothing recognizes a sender any more. One IPv4 address or IPv6 /64 could
-    add up to 60 invented reports a day, the attempt budget, where it could add
-    one before, and more if the object restarts in between. The edge limits
-    bound the total at 1,200 requests a minute per location. The same holds
-    for feedback.
+  - Nothing recognizes a sender any more, so invented reports are easier. One
+    IPv4 address or IPv6 /64 could add one to a day's count before. Now only the
+    edge limit (60 requests a minute) and the day's 14,000 reports bound it.
+    Read a sudden jump as a reason to look, not as growth.
   - Weeks published before the change stay as they were, so the series has a
     step at that point.
   - The Node receiver still counts networks and stores a coded address for the
@@ -155,8 +158,8 @@ from running one process. Each request runs its SQL inside one
 
 Differences from the Node receiver:
 
-- The attempt budget lives in object memory and resets if the object is
-  evicted. The Node receiver's budget resets on restart.
+- The Node receiver still bounds attempts per network, with a coded address in
+  memory. This one has shared limits only.
 - Raw-ping retention is counted in UTC days instead of a rolling 90 × 24 hours.
 - Finalization diagnostics persist from the latest pass instead of living in
   process memory.
@@ -167,6 +170,15 @@ Differences from the Node receiver:
   addresses an earlier one stored.
 - Public aggregate pages are cached in Cloudflare's cache for at most 60
   seconds and never past UTC midnight.
+
+## Going back to the version before
+
+`wrangler.jsonc` declares no new Durable Object migration, so Cloudflare can
+return to the version before under Deployments. That version creates its key
+table again and stores coded addresses again from its first request, so the
+privacy pages would have to say so on the same day. Reports of a day that was
+still open under this version are kept, but the version before does not count
+them.
 
 ## Rate limits
 
@@ -192,10 +204,11 @@ on the same account; the push gateway uses 4101–4110.
 ## Cost on the Workers Free plan (estimate)
 
 Each accepted ping is one Worker request and one Durable Object request. It
-writes the ping row and its index entry and increments the capacity counter.
-Erasure and retention later write it twice more. That is roughly six rows
-written per ping over its life. Workers Free allows 100,000 Durable Object rows
-written per day, which suggests roughly 15,000 accepted pings per day. **This is
+writes the ping row and its index entry and increments the capacity counter and
+the day's count. Erasure and retention later write it twice more. That is roughly
+seven rows written per ping over its life. Workers Free allows 100,000 Durable
+Object rows written per day, which suggests roughly 14,000 accepted pings per day,
+the default limit. **This is
 arithmetic, not measured billing.** Before relying on a plan, check Cloudflare's
 current allowances and the account's usage graphs. Dashboard loads read about
 one row per stored marginal in their window plus today's pings.
