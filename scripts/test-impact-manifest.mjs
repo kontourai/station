@@ -1114,6 +1114,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // #5899: walks src-ui/src for raw <kbd> elements and keycap height overrides;
   // a new keyboard hint has no import edge to this suite.
   'src-ui/src/components/__tests__/Keycap.test.tsx',
+  // Walks src-ui/src for every place that can call a paired Station; a new one
+  // has no import edge to this suite.
+  'src-ui/src/connections/__tests__/relayed-calls.test.ts',
 ]);
 
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([
