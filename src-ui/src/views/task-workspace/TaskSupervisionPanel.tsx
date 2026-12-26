@@ -228,7 +228,7 @@ function SupervisionControls({
       className="task-supervision-panel"
     >
       <h3>Project supervision</h3>
-      {!query.data?.away && (
+      {(!query.data?.away || (intent && !intent.away)) && (
         <p>Wake the coordinator when an actionable Task checkpoint changes.</p>
       )}
       {query.isLoading && <SkeletonBlock />}
