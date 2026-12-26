@@ -216,11 +216,10 @@ const DEFAULT_POLL_MS = 1_000;
 const WAITING_POLL_MS = 15_000;
 
 /**
- * The longest a targeted run can take: queued until its limit, working until
- * its limit, and waiting for a person in between.
+ * Longer than any run takes. Working time is limited, and each question ends
+ * by itself, but a run may ask again after every answer.
  */
-export const TARGETED_RUN_MAX_MS =
-  2 * AUTOMATION_RUN_POLICY.turnDeadlineMs + AUTOMATION_PERSON_WAIT_CEILING_MS;
+export const TARGETED_RUN_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What a skipped run records; the page has its own words for each kind. */
 const SKIPPED_ERRORS = {
@@ -542,12 +541,14 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       let waited = await this.wait(input.signal, deadline);
       if (waited === 'deadline') {
         const { waitedMs, waitingSince } = this.ports.personWait(sessionId);
-        const allowance = Math.min(
-          waitedMs - waitedBefore,
-          AUTOMATION_PERSON_WAIT_CEILING_MS,
-        );
-        const rest = limit + allowance - this.now();
-        if (rest > 0) {
+        const rest = limit + waitedMs - waitedBefore - this.now();
+        // Station ends a question nobody answers; this is only for one whose
+        // end never arrived.
+        const abandoned =
+          waitingSince !== undefined &&
+          this.now() - waitingSince >
+            AUTOMATION_PERSON_WAIT_CEILING_MS + this.deadlineMs();
+        if (rest > 0 && !abandoned) {
           deadline =
             this.now() +
             (waitingSince === undefined

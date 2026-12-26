@@ -104,7 +104,7 @@ that proposed it, so an approved job runs on that chat's own engine.
   fenced; a possibly invoked attempt is recorded indeterminate, not replayed.
 - **Settlement.** The run waits for its turn's terminal event while the turn
   may work, up to 30 minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). Time it
-  waits for a person's answer doesn't count, up to 12 hours in total, so the
+  waits for a person's answer doesn't count, so the
   schedule goes on saying "Waiting for you" and starts no further run of its
   own meanwhile. A completed turn is a
   success; an aborted or cancelled one, or one that ended in an engine error

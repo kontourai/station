@@ -138,6 +138,23 @@ test('a question in an earlier turn gives this run no more time', async () => {
   );
 });
 
+test('a second question starts afresh', async () => {
+  const c = chat();
+  c.place();
+  for (const id of ['one', 'two', 'three']) {
+    c.asks(id);
+    await pass(11 * HOUR);
+    c.answered(id);
+    await pass(5 * MINUTE);
+  }
+  expect(c.result).not.toHaveBeenCalled();
+  c.end({ kind: 'completed' });
+  await pass(2_000);
+  expect(c.result).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'completed' }),
+  );
+});
+
 test('a run doesn’t wait for a person without an end', async () => {
   const c = chat();
   c.place();
