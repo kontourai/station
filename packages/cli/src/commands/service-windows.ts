@@ -191,12 +191,15 @@ export function renderWindowsServiceCommand(
  */
 export function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
   const user = xml(sid);
+  // Without /s and the second pair of quotes cmd.exe drops the only one when
+  // the path has an `&` in it, and ends the command there.
+  const invocation = `/d /s /c "${quoteWindowsArgument(wrapperPath)}"`;
   return [
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     `<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${user}</UserId></LogonTrigger></Triggers>`,
     `<Principals><Principal id="Author"><UserId>${user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>`,
-    `<Actions Context="Author"><Exec><Command>${xml(commandInterpreter())}</Command><Arguments>/d /c ${xml(quoteWindowsArgument(wrapperPath))}</Arguments></Exec></Actions>`,
+    `<Actions Context="Author"><Exec><Command>${xml(commandInterpreter())}</Command><Arguments>${xml(invocation)}</Arguments></Exec></Actions>`,
     '</Task>',
   ].join('\r\n');
 }

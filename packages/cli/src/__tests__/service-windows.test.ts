@@ -397,7 +397,7 @@ describe('Windows Task Scheduler service backend', () => {
     expect(definition).toContain('<LogonType>InteractiveToken</LogonType>');
     expect(definition).toContain('<RunLevel>LeastPrivilege</RunLevel>');
     expect(definition).toContain(
-      `<Arguments>/d /c &quot;${registration.unitPath}&quot;</Arguments>`,
+      `<Arguments>/d /s /c &quot;&quot;${registration.unitPath}&quot;&quot;</Arguments>`,
     );
     // The file that carried it does not stay behind.
     expect(fs.existsSync(definitions[0]?.path as string)).toBe(false);
