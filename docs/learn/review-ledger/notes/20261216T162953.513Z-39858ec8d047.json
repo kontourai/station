@@ -1,0 +1,7 @@
+{
+  "revision": "7e650bf7a1410dd5d3648770b597e70b2687a78b",
+
+  "notes": [
+    {"path":"docs/design/README.md","note":"Checked regenerated docs-index entry for docs/design/multi-station-workspace.md via npm run docs:index.","inputs":["docs/design/README.md"]}
+  ]
+}

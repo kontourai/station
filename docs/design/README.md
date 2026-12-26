@@ -86,6 +86,7 @@ category.
 - [mobile-credential-authority.md](mobile-credential-authority.md) — Mobile credential authority boundary
 - [modality-ladder.md](modality-ladder.md) — The modality ladder
 - [motion.md](motion.md) — Motion grammar
+- [multi-station-workspace.md](multi-station-workspace.md) — Design: Unified multi-Station workspace
 - [native-capabilities.md](native-capabilities.md) — Native platform capabilities
 - [native-relay-enrollment.md](native-relay-enrollment.md) — Native relay enrollment
 - [notification-delivery.md](notification-delivery.md) — Notification delivery on native shells

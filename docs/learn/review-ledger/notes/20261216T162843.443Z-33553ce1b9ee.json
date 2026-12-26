@@ -1,0 +1,7 @@
+{
+  "revision": "7e650bf7a1410dd5d3648770b597e70b2687a78b",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked added docs/design/multi-station-workspace.md entry against the agreed design record and tracking epic #6551.","inputs":["docs/README.md"]}
+  ]
+}

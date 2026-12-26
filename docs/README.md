@@ -102,6 +102,7 @@ clearly mark the stale document.
 - **[Settings deep links](reference/settings-deep-links.md)** — the `?view=&highlight=` URL shape, the registry endpoint that enumerates every control, and the rule for answering with one.
 - **[Architecture](architecture/)** — current module boundaries and ownership.
 - **[Station connections](design/station-connection.md)** — dock connection and relay contract, retained delivery state, shared surface migrations and evidence limits.
+- **[Unified multi-Station workspace](design/multi-station-workspace.md)** — agreed design direction for independent Device-owned Station sessions, spanning work surfaces, explicit execution placement, and phased delivery (#6551).
 - **[Cloud move](design/cloud-move.md)** — setup preview, AWS preparation, and
   the staged path to verified execution handoff.
 - **[Personal transfer controller](guides/home-transfer-controller.md)** — pair personal Stations, [mirror a Project room](guides/home-transfer-controller.md#mirror-a-project-room) or copy sealed Task history.
