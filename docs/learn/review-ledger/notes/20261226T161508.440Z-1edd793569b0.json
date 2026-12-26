@@ -1,0 +1,7 @@
+{
+  "revision": "6c34cba9cb92a642ceacd86b97964e790de12abb",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The weekly run got the left panel's browser test; the page now names the left panel among the journeys it checks. The other journeys match the workflow's steps.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml"]}
+  ]
+}
