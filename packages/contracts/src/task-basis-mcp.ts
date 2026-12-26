@@ -59,8 +59,7 @@ export interface StationTaskBasisMcpUnavailablePage {
 }
 
 export type StationTaskBasisMcpPageResult =
-  | StationTaskBasisMcpPage
-  | StationTaskBasisMcpUnavailablePage;
+  StationTaskBasisMcpPage | StationTaskBasisMcpUnavailablePage;
 
 /**
  * Parses an untrusted page without evaluating accessors. Every answer is

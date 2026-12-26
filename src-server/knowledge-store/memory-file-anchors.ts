@@ -36,8 +36,7 @@ export function isMemoryAnchorPath(path: string): boolean {
 }
 
 type FileFingerprint =
-  | { kind: 'present'; hash: string }
-  | { kind: 'missing' | 'unavailable' };
+  { kind: 'present'; hash: string } | { kind: 'missing' | 'unavailable' };
 
 export async function memoryFileFingerprint(
   workspace: string | undefined,

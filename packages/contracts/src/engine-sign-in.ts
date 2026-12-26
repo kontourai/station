@@ -29,11 +29,7 @@ export type EngineSignInState = 'authenticated' | 'unauthenticated' | 'unknown';
  * - `none`: nothing has been observed (`unknown`).
  */
 export type EngineSignInSource =
-  | 'status-command'
-  | 'refusal'
-  | 'sign-in'
-  | 'station-vault'
-  | 'none';
+  'status-command' | 'refusal' | 'sign-in' | 'station-vault' | 'none';
 
 export interface EngineSignInStatus {
   state: EngineSignInState;
@@ -73,11 +69,7 @@ export interface EngineCredentialField {
 }
 
 export type EngineSignInAttemptState =
-  | 'running'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled'
-  | 'timed-out';
+  'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed-out';
 
 export interface EngineSignInAttempt {
   id: string;

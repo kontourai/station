@@ -171,13 +171,11 @@ export interface TurnProvenanceReferencedSlot<TRef> {
 
 /** A fact Station can hold directly, or admit it does not hold. */
 export type TurnProvenanceSlot<TValue> =
-  | TurnProvenanceObservedSlot<TValue>
-  | TurnProvenanceUnavailableSlot;
+  TurnProvenanceObservedSlot<TValue> | TurnProvenanceUnavailableSlot;
 
 /** A fact that lives in another store, or an admitted gap. */
 export type TurnProvenanceRefSlot<TRef> =
-  | TurnProvenanceReferencedSlot<TRef>
-  | TurnProvenanceUnavailableSlot;
+  TurnProvenanceReferencedSlot<TRef> | TurnProvenanceUnavailableSlot;
 
 /**
  * The engine that executed the turn, as the canonical event stream names it
@@ -409,9 +407,7 @@ export interface TurnProvenanceEnvelope {
 
 /** Every slot on the envelope that points at an artifact in another store. */
 export type TurnProvenanceRefSlotName =
-  | 'routingReceipt'
-  | 'sources'
-  | 'trustReport';
+  'routingReceipt' | 'sources' | 'trustReport';
 
 /**
  * Whether Station can actually PRODUCE each reference slot, as data.

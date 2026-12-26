@@ -22,10 +22,7 @@ const MAX_NAME_LENGTH = 160;
 const ID_PATTERN = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/;
 
 export type WorkspaceCompositionPaneRole =
-  | 'navigation'
-  | 'content'
-  | 'auxiliary'
-  | 'inspector';
+  'navigation' | 'content' | 'auxiliary' | 'inspector';
 
 const ROLES: readonly WorkspaceCompositionPaneRole[] = [
   'navigation',

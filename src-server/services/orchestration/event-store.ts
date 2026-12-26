@@ -822,10 +822,7 @@ export type SessionInventoryEventPageCursor = {
   eventId: string;
 };
 export type SessionInventoryEventGroup =
-  | 'inputs'
-  | 'execution'
-  | 'decisions'
-  | 'resources';
+  'inputs' | 'execution' | 'decisions' | 'resources';
 
 export type SessionInventoryEventDescriptor =
   | {
@@ -1122,9 +1119,7 @@ const TURN_DIGEST_FILES_READ = 50;
 const TURN_DIGEST_PULL_REQUESTS_READ = 50;
 
 type TurnDigestTerminalMethod =
-  | 'turn.completed'
-  | 'turn.aborted'
-  | 'runtime.error';
+  'turn.completed' | 'turn.aborted' | 'runtime.error';
 
 /** The recorded facts of one turn; see `EventStore.readTurnDigestFacts`. */
 export interface TurnDigestFacts {
@@ -2629,10 +2624,7 @@ export interface ConversationHistoryRecord {
  * name read from `orchestration_conversation_names`.
  */
 export type ConversationHistoryTitleSource =
-  | 'user'
-  | 'prompt'
-  | 'provider'
-  | 'generated';
+  'user' | 'prompt' | 'provider' | 'generated';
 
 /** A NULL source is a pre-#4266 prompt- or start-derived title. */
 function isReplaceableTitleSource(value: unknown): boolean {

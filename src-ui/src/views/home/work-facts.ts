@@ -65,12 +65,7 @@ import {
  * (`WorkFacts.unconfirmedDelivery`), never a status of its own (#5398).
  */
 export type WorkAttentionKind =
-  | 'approval'
-  | 'answer'
-  | 'interrupted'
-  | 'blocked'
-  | 'queued'
-  | 'waiting';
+  'approval' | 'answer' | 'interrupted' | 'blocked' | 'queued' | 'waiting';
 
 /**
  * What the server's `ConversationTurnActivity` says is in flight. Copied,

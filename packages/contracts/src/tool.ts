@@ -645,11 +645,7 @@ export type ConnectionCapability =
   | 'steering';
 
 export type ConnectionStatus =
-  | 'ready'
-  | 'degraded'
-  | 'missing_prerequisites'
-  | 'disabled'
-  | 'error';
+  'ready' | 'degraded' | 'missing_prerequisites' | 'disabled' | 'error';
 
 /**
  * Optional, provider-reported controls and traits for one concrete model.
@@ -737,10 +733,7 @@ export interface RuntimeCatalogStatus {
 }
 
 export type ConnectionEvidenceLevel =
-  | 'discovered'
-  | 'prerequisite-ready'
-  | 'catalog-ready'
-  | 'smoke-passed';
+  'discovered' | 'prerequisite-ready' | 'catalog-ready' | 'smoke-passed';
 
 export type ConnectionSmokeStatus = 'not-tested' | 'passed' | 'failed';
 
@@ -868,9 +861,7 @@ export interface ConnectionCheckEvidence {
  * Anthropic Messages (Claude Code). Station never translates between them.
  */
 export type ProviderApiFormat =
-  | 'openai-chat'
-  | 'openai-responses'
-  | 'anthropic-messages';
+  'openai-chat' | 'openai-responses' | 'anthropic-messages';
 
 /**
  * What a format check saw of one format. `unknown` is a check that could not

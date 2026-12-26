@@ -16,8 +16,7 @@ import {
  * ever stop a code for a definite answer about the address.
  */
 export type PairingEndpointCheckOutcome =
-  | StationEndpointCheckResult
-  | 'unchecked';
+  StationEndpointCheckResult | 'unchecked';
 
 export async function checkPairingEndpoint(
   fetcher: (path: string, init?: RequestInit) => Promise<Response>,

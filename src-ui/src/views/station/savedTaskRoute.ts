@@ -7,9 +7,7 @@ import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { selectedAccessIsDirectHttp } from '../../lib/saved-connections';
 
 type SenderScope =
-  | (ApiRequestScope & { isCurrent(): boolean })
-  | null
-  | undefined;
+  (ApiRequestScope & { isCurrent(): boolean }) | null | undefined;
 
 interface Sender {
   activeConnection: SavedConnection | null | undefined;

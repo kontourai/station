@@ -25,10 +25,7 @@ const NOTICE_SOURCE = 'pull-request-feedback';
 export const PULL_REQUEST_FEEDBACK_NOTIFICATION_SOURCE = NOTICE_SOURCE;
 
 type NoticeReason =
-  | 'round-limit'
-  | 'repeated-failure'
-  | 'fix-budget'
-  | 'agent-stopped';
+  'round-limit' | 'repeated-failure' | 'fix-budget' | 'agent-stopped';
 
 /** What delivery reports once when feedback starts needing a person. */
 export interface PullRequestFeedbackNotice {

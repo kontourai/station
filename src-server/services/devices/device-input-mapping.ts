@@ -43,10 +43,7 @@ export const IOS_MSG_HINGE_CONTROL = 0x10;
 export const IOS_TAG_HINGE_REPLY = 0x90;
 
 export type IosHelperOrientation =
-  | 'portrait'
-  | 'landscape_left'
-  | 'portrait_upside_down'
-  | 'landscape_right';
+  'portrait' | 'landscape_left' | 'portrait_upside_down' | 'landscape_right';
 
 const TO_IOS_ORIENTATION: Record<LiveSurfaceOrientation, IosHelperOrientation> =
   {

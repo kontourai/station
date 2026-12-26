@@ -12,13 +12,9 @@ export type LocalAccountAdministrationView =
   | { kind: 'external'; provider: string }
   | { kind: 'none' };
 export type LocalAccountAction =
-  | 'disable'
-  | 'enable'
-  | 'revoke-sessions'
-  | 'create-recovery';
+  'disable' | 'enable' | 'revoke-sessions' | 'create-recovery';
 export type LocalAccountActionResult =
-  | { changed: true }
-  | { recoveryUrl: string };
+  { changed: true } | { recoveryUrl: string };
 
 /**
  * #4305: the operator's choice to run Project sharing with built-in local
@@ -26,8 +22,7 @@ export type LocalAccountActionResult =
  * module is process configuration only.
  */
 export type AccountSharingChoice =
-  | { enabled: false }
-  | { enabled: true; publicOrigin: string };
+  { enabled: false } | { enabled: true; publicOrigin: string };
 export interface AccountSharingLastApply {
   /** `withdrawn`: the restart never started, so the change was not tried. */
   outcome: 'applied' | 'rolled-back' | 'withdrawn';
@@ -37,10 +32,7 @@ export interface AccountSharingLastApply {
 }
 /** Where an offered sign-in origin came from. */
 export type AccountSharingOriginSource =
-  | 'allowed-origin'
-  | 'station-loopback'
-  | 'bound-host'
-  | 'tailscale-serve';
+  'allowed-origin' | 'station-loopback' | 'bound-host' | 'tailscale-serve';
 export interface AccountSharingOriginOption {
   origin: string;
   sources: readonly AccountSharingOriginSource[];

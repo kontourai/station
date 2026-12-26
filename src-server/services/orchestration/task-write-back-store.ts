@@ -22,11 +22,7 @@ export interface TaskWriteBackAdmission extends TaskWriteBackScope {
   readonly beforeCommit: () => boolean;
 }
 export type TaskWriteBackRefusal =
-  | 'invalid'
-  | 'stale'
-  | 'limit'
-  | 'retry-not-failed'
-  | 'not-pending';
+  'invalid' | 'stale' | 'limit' | 'retry-not-failed' | 'not-pending';
 export type TaskWriteBackResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly code: TaskWriteBackRefusal };

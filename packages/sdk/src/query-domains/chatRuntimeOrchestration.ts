@@ -146,9 +146,7 @@ export type {
 export type DelegationOptionsInput = DiscoverDelegationOptionsInput;
 
 export type AdoptSessionFailureClass =
-  | 'certain-response'
-  | 'certain-not-sent'
-  | 'uncertain-no-response';
+  'certain-response' | 'certain-not-sent' | 'uncertain-no-response';
 
 /** A classified adoption failure so callers can make an honest retry decision. */
 export class AdoptSessionError extends Error {
@@ -533,8 +531,7 @@ export async function delegateOrchestrationTask(
  * (#480) use the explicit per-invocation envelope instead.
  */
 export type DelegateOrchestrationTaskMutationVariables =
-  | DelegateTaskInput
-  | DelegateOrchestrationTaskInvocation;
+  DelegateTaskInput | DelegateOrchestrationTaskInvocation;
 
 function isDelegateOrchestrationTaskInvocation(
   variables: DelegateOrchestrationTaskMutationVariables,

@@ -90,11 +90,7 @@ export type WorkStatusRung =
  * something worth a look that is not owed to the user, so it never pulses.
  */
 export type WorkStatusTone =
-  | 'attention'
-  | 'caution'
-  | 'active'
-  | 'broken'
-  | 'neutral';
+  'attention' | 'caution' | 'active' | 'broken' | 'neutral';
 
 export interface WorkStatus {
   rung: WorkStatusRung;

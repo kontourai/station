@@ -1,13 +1,9 @@
 export type EngineAccountAuthState =
-  | 'authenticated'
-  | 'unauthenticated'
-  | 'unknown';
+  'authenticated' | 'unauthenticated' | 'unknown';
 /** The engines with credential-profile accounts (an app-home channel). */
 export type EngineAccountEngine = 'claude' | 'codex' | 'muse';
 export type EngineAccountSignInUnavailable =
-  | 'own-folder'
-  | 'connect-through'
-  | 'connection-key';
+  'own-folder' | 'connect-through' | 'connection-key';
 export const PROVIDER_ALLOWANCE_NOTICE_REVISION = '1';
 export interface ProviderAllowanceChoice {
   accountKey: string;

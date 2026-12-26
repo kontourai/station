@@ -40,12 +40,7 @@ export type UnifiedSearchCurrentness =
   | { state: 'external-live'; observedAt: string };
 
 export type UnifiedSearchMatchedField =
-  | 'id'
-  | 'title'
-  | 'description'
-  | 'snippet'
-  | 'label'
-  | 'path';
+  'id' | 'title' | 'description' | 'snippet' | 'label' | 'path';
 
 /** Host-resolved intent. Cached search data never grants open authority. */
 export type UnifiedSearchOpenIntent =
@@ -175,11 +170,7 @@ export interface UnifiedSearchSourceState {
 }
 
 export type UnifiedSearchResponseState =
-  | 'complete'
-  | 'partial'
-  | 'restricted'
-  | 'unavailable'
-  | 'stale';
+  'complete' | 'partial' | 'restricted' | 'unavailable' | 'stale';
 
 export interface UnifiedSearchResponse {
   version: typeof UNIFIED_SEARCH_V1;

@@ -19,8 +19,7 @@
  */
 
 export type TerminalCapability =
-  | { state: 'available' }
-  | { state: 'unavailable'; reason: string };
+  { state: 'available' } | { state: 'unavailable'; reason: string };
 
 /**
  * What is lost and how to get it back. Kept free of any dynamic content so

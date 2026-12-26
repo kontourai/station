@@ -206,8 +206,7 @@ export interface RelatedTerminalOpenRequest {
 
 /** Anything a plugin may ask its host to open as a related pane. */
 export type RelatedPaneOpenTarget =
-  | RelatedPaneOpenRequest
-  | RelatedTerminalOpenRequest;
+  RelatedPaneOpenRequest | RelatedTerminalOpenRequest;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BINDING = /^(?:project|thread:[A-Za-z0-9_.:-]{1,200})$/;
@@ -339,8 +338,7 @@ export type RelatedPaneRevealOutcome =
   | RelatedPaneUnavailable;
 
 export type RelatedPaneCloseOutcome =
-  | { status: 'closed' }
-  | RelatedPaneUnavailable;
+  { status: 'closed' } | RelatedPaneUnavailable;
 
 /** The target a related pane was opened for, as that pane reads it. */
 export interface RelatedPaneTarget {

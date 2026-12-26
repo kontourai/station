@@ -35,13 +35,7 @@ export const UNSAVED_TOOL_SERVER_SECURE_FIELD =
   'Save the secure environment fields before checking the tool server.';
 
 export type ToolServerArgumentRule =
-  | 'R1'
-  | 'R2'
-  | 'R3'
-  | 'R4'
-  | 'R5'
-  | 'R6'
-  | 'R7';
+  'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
 export type ToolServerArgumentRefusal = {
   rule: ToolServerArgumentRule | 'definition';
   /** Zero-based value argument, or -1 for the command. */
@@ -435,11 +429,7 @@ export function hideRefusedArguments(
 }
 
 type SuggestionKind =
-  | 'flag'
-  | 'positional'
-  | 'header'
-  | 'opaque'
-  | 'unbacked-reference';
+  'flag' | 'positional' | 'header' | 'opaque' | 'unbacked-reference';
 
 export function toolServerArgumentSuggestions(
   args: readonly unknown[],
@@ -539,10 +529,7 @@ export function toolServerLaunchReadFields(def: ToolDef) {
 }
 
 export type ToolServerConfigIssue =
-  | 'headers'
-  | 'arguments'
-  | 'address'
-  | 'definition';
+  'headers' | 'arguments' | 'address' | 'definition';
 
 function addressContainsTokenMarker(value: string): boolean {
   return /(?:^|[=:/])(?:ghp_|github_pat_|sk-|xox[baprs]-|AKIA)[a-z0-9_-]{8,}/i.test(

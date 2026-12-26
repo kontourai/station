@@ -126,10 +126,7 @@ export interface OpenInRegionOptions {
  * A refusal changes no state and navigates nowhere.
  */
 export type OpenInRegionRefusal =
-  | 'no-surface'
-  | 'unsupported-placement'
-  | 'region-unavailable'
-  | 'refused';
+  'no-surface' | 'unsupported-placement' | 'region-unavailable' | 'refused';
 
 /** What `replacePane` would commit: one decision for the run and its preview. */
 function planReplacePane(

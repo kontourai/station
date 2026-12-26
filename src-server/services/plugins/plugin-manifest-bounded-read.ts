@@ -41,9 +41,7 @@ import { parsePluginManifestDocumentWithFormat } from './plugin-manifest-loader.
 export const PLUGIN_MANIFEST_MAX_BYTES = 1024 * 1024;
 
 export type PluginManifestReadRefusalCode =
-  | 'manifest-missing'
-  | 'manifest-not-regular-file'
-  | 'manifest-too-large';
+  'manifest-missing' | 'manifest-not-regular-file' | 'manifest-too-large';
 
 export type BoundedPluginManifestRead =
   | { ok: true; raw: string }

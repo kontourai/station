@@ -245,10 +245,7 @@ export type SelfUpdateUnavailableCode = 'service-managed' | 'supervised';
 
 /** Where a launcher-run update transaction is while it is unfinished. */
 export type ServiceUpdatePhase =
-  | 'stopping'
-  | 'backing-up'
-  | 'trial'
-  | 'restoring';
+  'stopping' | 'backing-up' | 'trial' | 'restoring';
 
 /**
  * What a service-update request asks the service to do (#3851 slice 4):
@@ -540,9 +537,7 @@ export interface WorkloadBudgetStatus {
  * `other` for anything else.
  */
 export type WorkloadScopeCleanupErrorKind =
-  | 'bus_unavailable'
-  | 'command_failed'
-  | 'other';
+  'bus_unavailable' | 'command_failed' | 'other';
 
 /** One scope whose cleanup has failed at least once and not settled. */
 export interface WorkloadScopeCleanupFailure {
@@ -604,9 +599,7 @@ export interface WorkloadScopePressure {
 }
 
 export type WorkloadHolderUnplacedReason =
-  | 'holder-unavailable'
-  | 'not-in-scope'
-  | 'holder-gone';
+  'holder-unavailable' | 'not-in-scope' | 'holder-gone';
 
 export interface StorageReportStore {
   path: string;

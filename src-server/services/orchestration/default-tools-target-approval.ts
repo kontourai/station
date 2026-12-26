@@ -58,10 +58,7 @@ export interface DefaultToolsTargetAsk {
  * - `unavailable`: Station could not put the question on the chat.
  */
 export type DefaultToolsTargetOutcome =
-  | 'approved'
-  | 'declined'
-  | 'waiting'
-  | 'unavailable';
+  'approved' | 'declined' | 'waiting' | 'unavailable';
 
 interface PendingQuestion {
   readonly threadId: string;

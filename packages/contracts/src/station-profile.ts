@@ -11,16 +11,10 @@ import { isObjectRecord } from './record-guard.js';
 export const STATION_PROFILE_SCHEMA_VERSION = 1 as const;
 
 export type StationProfileSetupSource =
-  | 'local'
-  | 'existing'
-  | 'hosted'
-  | 'paired'
-  | 'manual';
+  'local' | 'existing' | 'hosted' | 'paired' | 'manual';
 
 export type StationProfileConfigurationState =
-  | 'configured'
-  | 'requires-auth'
-  | 'unconfigured';
+  'configured' | 'requires-auth' | 'unconfigured';
 
 /** Opaque locator for a credential held by the operating-system keyring. */
 export interface StationProfileCredentialRef {

@@ -490,6 +490,18 @@ export function createSchedulerRoutes(
       const stopKeepAlive = sseKeepalive(stream, undefined, {
         onWriteError: (e) => logger.error('SSE ping failed', { error: e }),
       });
+      const release = () => {
+        stopKeepAlive();
+        unsub();
+      };
+      // Hono 5 answers HEAD with `new Response(null, getResponse)` and does
+      // not cancel that body, so `onAbort` never runs and this subscription
+      // would stay open (GHSA-mw99-gmf7-9h45). The request method is still
+      // HEAD; only the route lookup was rewritten to GET.
+      if (c.req.method === 'HEAD' || stream.aborted) {
+        release();
+        return;
+      }
       // Wait until client disconnects
       try {
         await new Promise((_, reject) => {
@@ -499,8 +511,7 @@ export function createSchedulerRoutes(
         logger.debug('SSE client disconnected', { error: e });
         /* client disconnected */
       }
-      stopKeepAlive();
-      unsub();
+      release();
     });
   });
 

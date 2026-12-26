@@ -13,12 +13,7 @@ function safeInvoke<T>(
 }
 
 export type SshLaunchPhase =
-  | 'probing'
-  | 'cloning'
-  | 'installing'
-  | 'starting'
-  | 'ready'
-  | 'failed';
+  'probing' | 'cloning' | 'installing' | 'starting' | 'ready' | 'failed';
 
 export interface SshProbeResult {
   nodeVersion: string;

@@ -6,10 +6,7 @@ import { join } from 'node:path';
  * must hold only `dir`.
  */
 export type GitFault =
-  | 'missing'
-  | 'no developer tools'
-  | 'slow'
-  | 'other owner';
+  'missing' | 'no developer tools' | 'slow' | 'other owner';
 
 const SCRIPTS: Record<Exclude<GitFault, 'missing'>, string> = {
   // A new Mac: /usr/bin/git exists and only offers to install the real one.

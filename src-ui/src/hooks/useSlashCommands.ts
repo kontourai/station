@@ -36,8 +36,7 @@ export interface SlashCommand {
 }
 
 export type SlashCommandAvailability =
-  | { available: true }
-  | { available: false; reason: string };
+  { available: true } | { available: false; reason: string };
 
 export interface CatalogSlashCommand extends SlashCommand {
   availability: SlashCommandAvailability;

@@ -70,8 +70,7 @@ interface DeclarePullRequestRoutesDeps {
 }
 
 type ParsedDeclaration =
-  | { identity: PullRequestLinkIdentity; label?: string }
-  | { error: string };
+  { identity: PullRequestLinkIdentity; label?: string } | { error: string };
 
 /**
  * The body, as the link routes would read it: the link identity schema, the

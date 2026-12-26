@@ -37,8 +37,7 @@ export type TransferStoreResult<T> =
   | { kind: 'stored'; value: T }
   | { kind: 'conflict' | 'not-found' | 'unavailable' | 'denied' };
 type TransferCommitResult =
-  | TransferStoreResult<PlannedHomeTransfer>
-  | { kind: 'admission-pending' };
+  TransferStoreResult<PlannedHomeTransfer> | { kind: 'admission-pending' };
 export interface HomeTransferDurableDatabase {
   exec(sql: string): void;
   prepare(sql: string): {

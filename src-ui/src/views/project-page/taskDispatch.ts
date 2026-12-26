@@ -10,10 +10,7 @@ import type { TaskRecord } from '@kontourai/station-sdk';
  * another actor holds. `pending` is not a reason to explain, only to wait.
  */
 type TaskDispatchBlock =
-  | 'no-agent'
-  | 'finished'
-  | 'claimed-by-other'
-  | 'pending';
+  'no-agent' | 'finished' | 'claimed-by-other' | 'pending';
 
 export interface TaskDispatchClaim {
   state: string;

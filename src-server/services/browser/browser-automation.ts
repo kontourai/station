@@ -130,8 +130,7 @@ export interface BrowserToolRefusal {
 }
 
 export type BrowserToolResult<T extends object> =
-  | ({ ok: true } & T)
-  | BrowserToolRefusal;
+  ({ ok: true } & T) | BrowserToolRefusal;
 
 /**
  * Marks every result that carries text from the page (N1): a page can write
@@ -233,9 +232,7 @@ function compareNewestCreated(a: StatusCursor, b: StatusCursor): number {
 
 /** Where an action lands: an element ref, a locator, or a viewport point. */
 export type BrowserActionTarget =
-  | { ref: string }
-  | { locator: string }
-  | { x: number; y: number };
+  { ref: string } | { locator: string } | { x: number; y: number };
 
 const SNAPSHOT_MAX_LINES = 600;
 const SNAPSHOT_MAX_CHARS = 48_000;

@@ -31,8 +31,7 @@ export function environmentId(value: string): EnvironmentId {
 
 /** The Environment on which the target Agent must be resolved. */
 export type EnvironmentRef =
-  | { kind: 'current' }
-  | { kind: 'saved'; id: EnvironmentId };
+  { kind: 'current' } | { kind: 'saved'; id: EnvironmentId };
 
 /**
  * A workspace address interpreted by the target Environment.

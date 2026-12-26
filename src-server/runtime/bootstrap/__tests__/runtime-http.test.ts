@@ -781,10 +781,19 @@ describe('resolveRuntimeCorsOrigin', () => {
     });
     expect(JSON.stringify(body)).not.toContain('provider');
     expect(JSON.stringify(body)).not.toContain('secret-value');
+    // Hono 5 wraps a non-Error throw inside dispatch, before this boundary
+    // sees it. The wrapper message is empty and the log must not carry the
+    // thrown object's fields or run its primitive conversion.
     expect(logger.error).toHaveBeenCalledWith(
-      'Unhandled runtime HTTP non-Error throw',
-      { correlationId: body.error.correlationId },
+      'Unhandled runtime HTTP error',
+      expect.objectContaining({
+        correlationId: body.error.correlationId,
+      }),
     );
+    const logged = JSON.stringify(vi.mocked(logger.error).mock.calls);
+    expect(logged).not.toContain('provider');
+    expect(logged).not.toContain('secret-value');
+    expect(logged).not.toContain('must not coerce');
   });
 });
 

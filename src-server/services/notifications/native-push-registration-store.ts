@@ -188,8 +188,7 @@ export interface NativePushIosRegistration
 }
 
 export type NativePushRegistration =
-  | NativePushAndroidRegistration
-  | NativePushIosRegistration;
+  NativePushAndroidRegistration | NativePushIosRegistration;
 
 /** The registration store is present but unreadable; nothing is guessed. */
 export class NativePushRegistrationStoreError extends Error {

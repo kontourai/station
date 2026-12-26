@@ -17,10 +17,7 @@ export const MAX_OPERATIONAL_EVENT_SCOPES = 8;
 
 export type OperationalEventPrivacyClass = 'public' | 'private' | 'sensitive';
 export type OperationalEventDeliveryClass =
-  | 'ephemeral'
-  | 'durable'
-  | 'projection'
-  | 'evidence-eligible';
+  'ephemeral' | 'durable' | 'projection' | 'evidence-eligible';
 export type OperationalEventTypeStatus = 'active' | 'deprecated';
 export type OperationalEventCompatibility = 'exact' | 'additive';
 export type OperationalEventOwner = 'station' | 'plugin' | 'kit';

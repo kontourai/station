@@ -49,9 +49,7 @@ export function isManagedModelCandidate(
 
 /** Where a resolved binding came from, for callers that explain themselves. */
 export type ManagedModelBindingSource =
-  | 'explicit'
-  | 'app-default'
-  | 'only-candidate';
+  'explicit' | 'app-default' | 'only-candidate';
 
 /**
  * `ambiguous` and `invalid` are NOT "no opinion": in both, the agent resolves

@@ -678,9 +678,7 @@ type AuthorityBearingForegroundMessageInput = ForegroundMessageInput & {
  * "recorded before this branch" and nothing else.
  */
 export type DelegationProjectSlugJoin =
-  | 'local'
-  | 'directory-corroborated'
-  | 'unverified-cross-machine';
+  'local' | 'directory-corroborated' | 'unverified-cross-machine';
 
 interface ResolvedDelegationProject {
   slug?: string;

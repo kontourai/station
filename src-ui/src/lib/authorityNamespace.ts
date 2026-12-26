@@ -99,6 +99,4 @@ export function authorityPersistenceKey(namespace: string): string {
  *    ephemeral so first-pairing repair stays usable.
  */
 export type AuthorityPersistenceStatus =
-  | 'verified'
-  | 'unverified'
-  | 'unavailable';
+  'verified' | 'unverified' | 'unavailable';

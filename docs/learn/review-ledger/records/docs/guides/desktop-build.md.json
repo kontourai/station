@@ -296,8 +296,6 @@
 
     "src-ui/src/views/settings/ServerUpdateStageApply.tsx",
 
-    "pnpm-lock.yaml#/packages/koffi@3.5.0",
-
     "src-ui/src/components/updates/UpdateAll.tsx",
 
     "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
@@ -306,7 +304,9 @@
 
     "src-ui/src/views/settings/settings-pages.ts",
 
-    "scripts/verify-windows-updater-install.ps1"
+    "scripts/verify-windows-updater-install.ps1",
+
+    "pnpm-lock.yaml#/packages/koffi@3.5.1"
   ],
 
   "checks": [

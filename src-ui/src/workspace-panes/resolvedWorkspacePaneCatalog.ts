@@ -50,9 +50,7 @@ type WorkspacePaneCatalogSnapshot = {
 };
 
 export type ClientWorkspacePaneRendererPresence =
-  | 'present'
-  | 'missing'
-  | 'unknown';
+  'present' | 'missing' | 'unknown';
 
 export interface ResolvedWorkspacePaneCatalogEntry
   extends WorkspacePaneAvailabilityCatalogEntry {

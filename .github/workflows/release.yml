@@ -547,7 +547,7 @@ jobs:
           node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.version.conf.json"
           node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-public-key-file "$RUNNER_TEMP/station-updater.pub" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
       - name: Build Linux deb and rpm packages
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           STATION_AUTHOR_TELEMETRY_ENDPOINT: ${{ github.repository == 'kontourai/station' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.STATION_AUTHOR_TELEMETRY_ENDPOINT || '' }}
           STATION_CHANNEL: ${{ needs.preflight.outputs.channel }}
@@ -555,7 +555,7 @@ jobs:
         with:
           args: --target x86_64-unknown-linux-gnu --bundles deb,rpm --config ${{ runner.temp }}/tauri.version.conf.json
       - name: Build signed AppImage with the contained runtime overlay
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           STATION_AUTHOR_TELEMETRY_ENDPOINT: ${{ github.repository == 'kontourai/station' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.STATION_AUTHOR_TELEMETRY_ENDPOINT || '' }}
           STATION_CHANNEL: ${{ needs.preflight.outputs.channel }}
@@ -752,7 +752,7 @@ jobs:
         run: node scripts/write-android-build-manifest.mjs
       - name: Authenticate to Google Cloud with GitHub OIDC
         id: google_auth
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_PLAY_SERVICE_ACCOUNT }}
@@ -865,7 +865,7 @@ jobs:
       - name: Authenticate for Play bundle observation
         id: play_observation_auth
         if: needs.preflight.outputs.release_kind == 'rc'
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_PLAY_SERVICE_ACCOUNT }}

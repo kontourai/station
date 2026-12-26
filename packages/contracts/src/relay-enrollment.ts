@@ -112,8 +112,7 @@ export interface RelayEnrollmentDeliveredResponse {
 }
 
 export type RelayEnrollmentFinalizeResponse =
-  | RelayEnrollmentAwaitingApprovalResponse
-  | RelayEnrollmentDeliveredResponse;
+  RelayEnrollmentAwaitingApprovalResponse | RelayEnrollmentDeliveredResponse;
 
 export interface RelayEnrollmentActivateRequest {
   readonly enrollmentId: string;

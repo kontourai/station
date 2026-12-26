@@ -43,9 +43,7 @@ export class TrustBundleNotFoundError extends Error {
 // ── Public shapes ─────────────────────────────────────────────────────────
 
 export type TrustBundleSource =
-  | 'workspace'
-  | 'station-home'
-  | 'veritas-evidence';
+  'workspace' | 'station-home' | 'veritas-evidence';
 
 export interface TrustBundleLocations {
   /** Project working directory; bundles live under `.station/trust-bundles/`. */

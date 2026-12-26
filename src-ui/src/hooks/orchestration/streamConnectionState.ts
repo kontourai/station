@@ -1,9 +1,5 @@
 export type StreamConnectionPhase =
-  | 'unknown'
-  | 'receiving'
-  | 'caught-up'
-  | 'interrupted'
-  | 'closed';
+  'unknown' | 'receiving' | 'caught-up' | 'interrupted' | 'closed';
 export interface StreamConnectionState {
   phase: StreamConnectionPhase;
   since: number;

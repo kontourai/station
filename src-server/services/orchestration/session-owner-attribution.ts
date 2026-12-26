@@ -40,8 +40,7 @@ export function sessionOwnerAttributionMetadata(
  * keep an acting principal; see {@link effectiveOwnerAttribution}.
  */
 export type StartOwnerAttribution =
-  | typeof UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION
-  | 'verified-bound';
+  typeof UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION | 'verified-bound';
 
 /**
  * Station #90 lane D (S1): fail closed from a server fact. A start whose

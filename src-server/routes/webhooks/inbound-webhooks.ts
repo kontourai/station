@@ -164,9 +164,7 @@ type InboundWebhookDecision =
     };
 
 type RoutineWake =
-  | { outcome: 'started'; runId: string }
-  | { outcome: 'busy' }
-  | undefined;
+  { outcome: 'started'; runId: string } | { outcome: 'busy' } | undefined;
 
 /** Thrown from `emit` so Telltale releases the replay reservation. */
 class InboundWebhookStationRefusal extends Error {

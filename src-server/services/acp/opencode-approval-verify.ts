@@ -47,8 +47,7 @@ export type OpenCodeAgentReader = (
 ) => Promise<OpenCodeResolvedAgent>;
 
 export type OpenCodeFloorVerification =
-  | { ok: true }
-  | { ok: false; reason: string };
+  { ok: true } | { ok: false; reason: string };
 
 /** OpenCode's wildcard (`util/wildcard.ts`): `*` any run, `?` one char. */
 function wildcard(input: string, pattern: string): boolean {

@@ -1,8 +1,5 @@
 export type InsightsScanIssue =
-  | 'history-missing'
-  | 'malformed-row'
-  | 'invalid-timestamp'
-  | 'unreadable-file';
+  'history-missing' | 'malformed-row' | 'invalid-timestamp' | 'unreadable-file';
 
 /** Completeness describes the retained scan, not every operation ever executed. */
 export interface InsightsScanCoverage {

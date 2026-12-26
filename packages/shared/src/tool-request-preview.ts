@@ -274,12 +274,7 @@ const MCP_TOOL_NAME = /^mcp__(.+?)__(.+)$/;
  *   (`bypassPermissions`).
  */
 export type ToolRequestSessionGrant =
-  | 'matching'
-  | 'tool'
-  | 'edit-mode'
-  | 'read-folder'
-  | 'folder'
-  | 'none';
+  'matching' | 'tool' | 'edit-mode' | 'read-folder' | 'folder' | 'none';
 
 /** The request fields a session grant depends on (Claude's `canUseTool`). */
 export type ToolRequestGrantInput = {

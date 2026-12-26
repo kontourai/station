@@ -214,12 +214,7 @@ export type SharedWorkCapability =
         | 'confinement';
     };
 export type SharedWorkState =
-  | 'waiting'
-  | 'placing'
-  | 'placed'
-  | 'refused'
-  | 'withdrawn'
-  | 'unconfirmed';
+  'waiting' | 'placing' | 'placed' | 'refused' | 'withdrawn' | 'unconfirmed';
 export interface SharedWorkRecord extends SharedTaskIdentity {
   version: typeof TASK_ROOM_SHARED_WORK_VERSION;
   operationId: string;

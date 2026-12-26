@@ -37,9 +37,7 @@ import {
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 
 export type StationControlPullRequestDeclarationOutcome =
-  | 'declared'
-  | 'already-declared'
-  | 'no-active-turn';
+  'declared' | 'already-declared' | 'no-active-turn';
 
 /** Why a declaration was refused; the route answers each with fixed copy. */
 export type StationControlPullRequestUnavailableReason =

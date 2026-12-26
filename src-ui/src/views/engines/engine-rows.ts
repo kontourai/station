@@ -33,12 +33,7 @@ import {
 import type { ProviderConnection } from '../provider-settings/types';
 
 export type EngineGroupId =
-  | 'running'
-  | 'attention'
-  | 'unchecked'
-  | 'setup'
-  | 'off'
-  | 'found';
+  'running' | 'attention' | 'unchecked' | 'setup' | 'off' | 'found';
 
 /** The groups in the order the page lists them. */
 export const ENGINE_GROUP_ORDER: readonly EngineGroupId[] = [

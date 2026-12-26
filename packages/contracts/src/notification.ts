@@ -164,9 +164,7 @@ export const NOTIFICATION_LINK_MAX = 512;
 
 /** Assurance of the verified station-control caller that sent the notification. */
 export type NotificationAgentAssurance =
-  | 'bound'
-  | 'delegated-custody'
-  | 'bearer-exposed';
+  'bound' | 'delegated-custody' | 'bearer-exposed';
 
 export type NotificationSource =
   | {

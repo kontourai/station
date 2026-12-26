@@ -120,11 +120,7 @@ export function isProjectKnowledgeRoot(
 // ── Record envelope (store-contract.md §1, §4, Addendum A.2/A.3, B.1) ──────
 
 export type KitRecordType =
-  | 'raw'
-  | 'compiled'
-  | 'concept'
-  | 'snapshot'
-  | 'person';
+  'raw' | 'compiled' | 'concept' | 'snapshot' | 'person';
 
 /** Lifecycle status (Addendum B.1). Records without a `status` are treated as `active`. */
 export type KitRecordStatus = 'active' | 'implemented' | 'retired';

@@ -197,9 +197,7 @@ const MUSE_TODO_STATUS: Readonly<Record<string, PlanEntryStatus>> = {
 };
 
 export type MuseServeApprovalModeWire =
-  | 'allowAll'
-  | 'promptUnmatched'
-  | 'onRequest';
+  'allowAll' | 'promptUnmatched' | 'onRequest';
 
 export interface MuseServeApprovalPlan {
   museMode: MuseServeApprovalModeWire;

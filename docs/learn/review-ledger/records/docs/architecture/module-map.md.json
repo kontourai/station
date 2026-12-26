@@ -1860,9 +1860,9 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
 
-    "patches/modelcontextprotocol-client-2.5.0.patch",
+    "tests/helpers/layout-shift-summary.ts",
 
-    "tests/helpers/layout-shift-summary.ts"
+    "patches/modelcontextprotocol-client-2.6.0.patch"
   ],
 
   "checks": [

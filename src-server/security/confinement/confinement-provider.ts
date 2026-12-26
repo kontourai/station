@@ -98,8 +98,7 @@ export interface ConfinedSpawn<Evidence> {
 }
 
 export type ConfinementAvailability =
-  | { available: true; reason: string }
-  | { available: false; reason: string };
+  { available: true; reason: string } | { available: false; reason: string };
 
 export interface ConfinementProvider<Evidence = unknown> {
   readonly level: Exclude<ConfinementLevel, 'host'>;

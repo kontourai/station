@@ -67,9 +67,246 @@ installNodeHttpCompatibility();
  * already; the ones that did not would become slower, not wrong, and the
  * corpus has none (grep'd at the time of writing).
  */
+const patchedMatchMedia = new WeakSet<object>();
+const pointerCaptureByElement = new WeakMap<Element, Set<number>>();
+
+// Vitest deletes every window key it copied, in strict mode. A test that
+// defines `matchMedia` without `configurable: true` leaves a property that
+// delete cannot remove, and the worker exits after the tests have passed.
+installDeletableMatchMediaDefines();
+
 if (typeof document !== 'undefined') {
   const { configure } = await import('@testing-library/dom');
   configure({ asyncUtilTimeout: 10_000 });
+  installJsdom31TestDefaults();
+}
+
+/**
+ * jsdom 31.1 added `matchMedia` and pointer capture. The suite was written
+ * against 31.0, where neither existed:
+ *
+ * - The device stated no color-scheme preference, so System rendered dark
+ *   (`systemPrefersLight` is false when the light query does not match).
+ *   jsdom now answers `(prefers-color-scheme: light)` with `matches: true`.
+ *   That default lives on the window prototype so a test can replace
+ *   `window.matchMedia` and a later `delete` restores dark, not light.
+ * - `setPointerCapture` throws `NotFoundError` for every pointer id except
+ *   the mouse (1). Pinch and drag handlers call it for touch ids and used
+ *   to no-op. Capture is recorded here so `hasPointerCapture` agrees with
+ *   the call; jsdom still does not retarget events.
+ * - `(prefers-reduced-motion: reduce)` now answers `matches: false`. The
+ *   transcript jump treated a missing answer as instant while
+ *   `prefersReducedMotion()` stayed false. A list with `media: 'not all'`
+ *   and `matches: false` keeps both.
+ */
+function installJsdom31TestDefaults(): void {
+  installDarkColorSchemeDefault();
+  installBestEffortPointerCapture();
+  installFakeTimerFrameBridge();
+}
+
+function jsdomWindow(): Window | undefined {
+  const holder = globalThis as { jsdom?: { window?: Window } };
+  return holder.jsdom?.window;
+}
+
+/**
+ * jsdom 31 drives animation frames from one `setTimeout`. `vi.useFakeTimers`
+ * replaces that timer, and restoring real timers drops it while the scheduler
+ * still believes a frame is queued, so later frames never run. Tests also fake
+ * `setTimeout` and then await a real frame. Drive frames from the timers
+ * captured here, which fake timers do not replace.
+ */
+function installFakeTimerFrameBridge(): void {
+  const win = jsdomWindow() as
+    | (Window & {
+        _document?: {
+          _getInclusiveDescendantDocuments?: () => RenderingDocument[];
+        };
+        _renderingScheduler?: unknown;
+      })
+    | undefined;
+  const root = win?._document;
+  if (!win || !root) return;
+
+  const nativeSetTimeout = globalThis.setTimeout;
+  const nativeClearTimeout = globalThis.clearTimeout;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pendingFrame = false;
+  let stylePending = false;
+
+  const documents = (): RenderingDocument[] =>
+    root._getInclusiveDescendantDocuments?.() ?? [root as RenderingDocument];
+
+  const update = () => {
+    timer = null;
+    const now = performance.now();
+    const docs = documents();
+    if (stylePending) {
+      stylePending = false;
+      for (const doc of docs) doc._runResizeSteps?.();
+      for (const doc of docs) doc._evaluateMediaQueriesAndReportChanges?.();
+    }
+    if (pendingFrame) {
+      pendingFrame = false;
+      for (const doc of docs) doc._defaultView?._finishRenderingUpdate?.(now);
+    }
+  };
+
+  const schedule = () => {
+    if (timer === null) timer = nativeSetTimeout(update, 1000 / 60);
+  };
+
+  win._renderingScheduler = {
+    requestFrame() {
+      pendingFrame = true;
+      schedule();
+    },
+    cancelFrame() {
+      pendingFrame = false;
+      if (!stylePending && timer !== null) {
+        nativeClearTimeout(timer);
+        timer = null;
+      }
+    },
+    requestStyleUpdate() {
+      stylePending = true;
+      schedule();
+    },
+  };
+}
+
+type RenderingDocument = {
+  _defaultView?: { _finishRenderingUpdate?: (now: number) => void };
+  _runResizeSteps?: () => void;
+  _evaluateMediaQueriesAndReportChanges?: () => void;
+};
+
+/**
+ * Vitest's jsdom environment copies `matchMedia` onto the worker global and
+ * deletes that copy during teardown. Tests replace it with
+ * `Object.defineProperty`, whose descriptor defaults to non-configurable, and
+ * the teardown `delete` then throws. Keep every later definition deletable.
+ */
+function installDeletableMatchMediaDefines(): void {
+  const nativeDefine = Object.defineProperty;
+  Object.defineProperty = (target, property, descriptor) => {
+    if (
+      property === 'matchMedia' &&
+      descriptor &&
+      typeof descriptor === 'object' &&
+      descriptor.configurable !== true
+    ) {
+      descriptor = { ...descriptor, configurable: true };
+    }
+    return nativeDefine(target, property, descriptor);
+  };
+}
+
+function installDarkColorSchemeDefault(): void {
+  const owner = jsdomWindow() ?? window;
+  const native = owner.matchMedia;
+  if (typeof native !== 'function' || patchedMatchMedia.has(native)) return;
+
+  function matchMedia(this: Window, query: string): MediaQueryList {
+    const normalized = String(query).toLowerCase().replace(/\s+/g, '');
+    if (
+      normalized === '(prefers-color-scheme:light)' ||
+      normalized === 'prefers-color-scheme:light'
+    ) {
+      return staticMediaQueryList(query, false);
+    }
+    if (
+      normalized === '(prefers-color-scheme:dark)' ||
+      normalized === 'prefers-color-scheme:dark'
+    ) {
+      return staticMediaQueryList(query, true);
+    }
+    if (
+      normalized === '(prefers-reduced-motion:reduce)' ||
+      normalized === 'prefers-reduced-motion:reduce'
+    ) {
+      return staticMediaQueryList('not all', false);
+    }
+    // `this` is Vitest's worker global, not the jsdom Window. jsdom rejects
+    // the call unless it receives its own window.
+    return native.call(jsdomWindow() ?? this, query);
+  }
+
+  patchedMatchMedia.add(matchMedia);
+  Reflect.deleteProperty(window, 'matchMedia');
+  const prototype = Object.getPrototypeOf(window);
+  Object.defineProperty(
+    prototype && prototype !== Object.prototype ? prototype : window,
+    'matchMedia',
+    {
+      configurable: true,
+      writable: true,
+      value: matchMedia,
+    },
+  );
+}
+
+function staticMediaQueryList(media: string, matches: boolean): MediaQueryList {
+  return {
+    media,
+    matches,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {
+      return false;
+    },
+  } as MediaQueryList;
+}
+
+function installBestEffortPointerCapture(): void {
+  const proto = globalThis.Element?.prototype;
+  if (!proto?.setPointerCapture) return;
+  if (pointerCaptureByElement.has(proto)) return;
+  pointerCaptureByElement.set(proto, new Set());
+
+  const nativeSet = proto.setPointerCapture;
+  const nativeRelease = proto.releasePointerCapture;
+
+  proto.setPointerCapture = function setPointerCapture(pointerId: number) {
+    try {
+      nativeSet.call(this, pointerId);
+    } catch (error) {
+      if (!isMissingPointer(error)) throw error;
+    }
+    pointersFor(this).add(pointerId);
+  };
+
+  proto.releasePointerCapture = function releasePointerCapture(
+    pointerId: number,
+  ) {
+    pointersFor(this).delete(pointerId);
+    try {
+      nativeRelease.call(this, pointerId);
+    } catch (error) {
+      if (!isMissingPointer(error)) throw error;
+    }
+  };
+
+  proto.hasPointerCapture = function hasPointerCapture(pointerId: number) {
+    return pointersFor(this).has(pointerId);
+  };
+}
+
+function pointersFor(element: Element): Set<number> {
+  let ids = pointerCaptureByElement.get(element);
+  if (!ids) {
+    ids = new Set();
+    pointerCaptureByElement.set(element, ids);
+  }
+  return ids;
+}
+
+function isMissingPointer(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotFoundError';
 }
 
 /**

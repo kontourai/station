@@ -22,11 +22,7 @@ export type ActionOperationPhaseCode =
   (typeof ACTION_OPERATION_PHASE_CODES)[number];
 
 export type ActionOperationStatus =
-  | 'accepted'
-  | 'running'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled';
+  'accepted' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export type ActionOperationProgress =
   | { readonly kind: 'indeterminate' }

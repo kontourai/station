@@ -71,9 +71,7 @@ export interface EnrolmentCommand {
 }
 
 export type EnrolmentAuthState =
-  | 'authenticated'
-  | 'unauthenticated'
-  | 'unknown';
+  'authenticated' | 'unauthenticated' | 'unknown';
 
 interface EnrolmentVerification {
   state: EnrolmentAuthState;

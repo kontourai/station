@@ -258,11 +258,7 @@ export function parseTaskDeviceRecordingJob(
 }
 
 export type TaskReviewArtifactKind =
-  | 'plan'
-  | 'summary'
-  | 'output'
-  | 'answer'
-  | 'capture';
+  'plan' | 'summary' | 'output' | 'answer' | 'capture';
 
 export type TaskReviewRevision = string | number;
 
@@ -312,10 +308,7 @@ export type TaskReviewAnchor =
 
 export type TaskReviewAuthor = TaskMemoryAuthor;
 export type TaskReviewBaseThreadState =
-  | 'open'
-  | 'sent'
-  | 'agent-replied'
-  | 'resolved';
+  'open' | 'sent' | 'agent-replied' | 'resolved';
 /** Outdated is a read-time overlay; it is never an event or stored state. */
 export type TaskReviewThreadState = TaskReviewBaseThreadState | 'outdated';
 export type TaskReviewOutdated = boolean | 'unknown';
@@ -613,8 +606,7 @@ export interface TaskReviewFailure {
   readonly error: string;
 }
 export type TaskReviewResponse<T> =
-  | { readonly success: true; readonly data: T }
-  | TaskReviewFailure;
+  { readonly success: true; readonly data: T } | TaskReviewFailure;
 
 /** GET /api/tasks/:taskId/review. Open includes sent/agent-replied, excludes outdated/resolved. */
 export interface TaskReviewListRequest {

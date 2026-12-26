@@ -9,13 +9,7 @@ import type {
 
 /** Provider-neutral pull-request contract. Native ids and URLs stay opaque. */
 export type PullRequestCapability =
-  | 'list'
-  | 'detail'
-  | 'open'
-  | 'comment'
-  | 'approve'
-  | 'merge'
-  | 'autoMerge';
+  'list' | 'detail' | 'open' | 'comment' | 'approve' | 'merge' | 'autoMerge';
 export type PullRequestMergeMethod = 'merge' | 'squash' | 'rebase';
 export type PullRequestMergeMethodsSource = 'provider-default' | 'repository';
 export interface PullRequestCapabilities {
@@ -322,12 +316,7 @@ export interface PullRequestReviewSnapshot {
   reviewComments?: PullRequestReviewCommentsObservation;
 }
 export type PullRequestCheckState =
-  | 'success'
-  | 'failure'
-  | 'pending'
-  | 'neutral'
-  | 'skipped'
-  | 'cancelled';
+  'success' | 'failure' | 'pending' | 'neutral' | 'skipped' | 'cancelled';
 export interface PullRequestCheck {
   /** Available for an Actions check whose job the server can verify. */
   jobId?: string;

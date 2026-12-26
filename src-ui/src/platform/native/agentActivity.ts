@@ -85,8 +85,7 @@ export interface AgentActivityIosRegistrationRecord
 }
 
 export type AgentActivityRegistrationRecord =
-  | AgentActivityAndroidRegistrationRecord
-  | AgentActivityIosRegistrationRecord;
+  AgentActivityAndroidRegistrationRecord | AgentActivityIosRegistrationRecord;
 
 /**
  * What the phone registers as, from the plugin's own answers. The Station
@@ -164,11 +163,7 @@ export type AgentActivityEnableOutcome =
   | { status: 'live-activities-disabled' };
 
 export type AgentActivityRefreshOutcome =
-  | 'off'
-  | 'current'
-  | 'refreshed'
-  | 'unconfigured'
-  | 'unsupported';
+  'off' | 'current' | 'refreshed' | 'unconfigured' | 'unsupported';
 
 /** A step failed; `message` is safe to show. */
 class AgentActivityError extends Error {

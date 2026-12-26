@@ -10,10 +10,7 @@ import {
 } from '@kontourai/surface/basis';
 
 export type AnswerBasisStandingFixture =
-  | 'execution-only'
-  | 'policy-met'
-  | 'assessed-with-gaps'
-  | 'unresolved';
+  'execution-only' | 'policy-met' | 'assessed-with-gaps' | 'unresolved';
 
 const observedAt = '2026-10-19T16:10:00.000Z';
 

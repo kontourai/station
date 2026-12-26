@@ -1,7 +1,5 @@
 export type ConversationPullRequestLinkSource =
-  | 'explicit'
-  | 'branch-derived'
-  | 'task-declared';
+  'explicit' | 'branch-derived' | 'task-declared';
 
 export interface PullRequestLinkIdentity {
   provider: string;
@@ -80,10 +78,7 @@ export interface ConversationPullRequestLinksProjection {
 }
 
 export type LinkedPullRequestFilter =
-  | 'failing'
-  | 'awaiting-review'
-  | 'ready'
-  | 'merged';
+  'failing' | 'awaiting-review' | 'ready' | 'merged';
 
 export function linkedPullRequestMatches(
   snapshot: LinkedPullRequestSnapshot,
@@ -126,11 +121,7 @@ export {
 } from './linked-pull-request-search.js';
 
 export type LinkedPullRequestVisualState =
-  | 'open'
-  | 'draft'
-  | 'merged'
-  | 'closed'
-  | 'unknown';
+  'open' | 'draft' | 'merged' | 'closed' | 'unknown';
 
 export function linkedPullRequestVisualState(
   link: ConversationPullRequestLinkObservation,

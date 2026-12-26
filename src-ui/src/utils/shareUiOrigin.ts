@@ -1,8 +1,7 @@
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 
 type ShareUiOriginDecision =
-  | { verified: true; origin: string }
-  | { verified: false; explanation: string };
+  { verified: true; origin: string } | { verified: false; explanation: string };
 
 const UNSHAREABLE_ORIGIN_EXPLANATION =
   'Sharing is unavailable from this app address. Open Station from a reachable HTTP(S) address before sharing.';

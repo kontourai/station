@@ -139,8 +139,7 @@ const LISTING_MAX_CHARS = 120_000;
  * outcome: the read threw or timed out.
  */
 export type TaskBriefObservation =
-  | WorkItemObservationResult
-  | { status: 'not-read'; reason: string };
+  WorkItemObservationResult | { status: 'not-read'; reason: string };
 
 /**
  * One Session of the Task, from recorded facts only: the status word

@@ -10,9 +10,7 @@ type CredentialApplicationState =
   | 'indeterminate';
 
 type CredentialApplicationTransition =
-  | { kind: 'applied' }
-  | { kind: 'stale' }
-  | { kind: 'unavailable' };
+  { kind: 'applied' } | { kind: 'stale' } | { kind: 'unavailable' };
 
 interface CredentialApplication {
   readonly connectionId: string;

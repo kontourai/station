@@ -678,12 +678,7 @@ export const MessageContent = memo(function MessageContentWithApps(
  * `trust-all` / `deny`).
  */
 type ApprovalAction =
-  | 'once'
-  | 'trust'
-  | 'trust-server'
-  | 'trust-rule'
-  | 'trust-all'
-  | 'deny';
+  'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny';
 
 function approvalActionForOption(
   option: InputRequestDecisionOption,

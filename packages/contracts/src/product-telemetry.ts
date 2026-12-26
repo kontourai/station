@@ -14,9 +14,7 @@ export const FULL_DISCLOSURE_WORDING_REVISION = 2;
 export const TELEMETRY_TIERS = ['off', 'lite', 'full'] as const;
 export type TelemetryTier = (typeof TELEMETRY_TIERS)[number];
 export type TelemetryPublisherId =
-  | 'kontour'
-  | 'operator'
-  | `publisher:${string}`;
+  'kontour' | 'operator' | `publisher:${string}`;
 export function isTelemetryPublisherId(
   value: unknown,
 ): value is TelemetryPublisherId {

@@ -117,8 +117,7 @@ export async function fetchProjectRoomMembers(
 
 /** Frames also report the connection itself to each room. */
 export type ProjectRoomLiveEvent =
-  | ProjectRoomLiveFrame
-  | { kind: 'disconnected'; key: string };
+  ProjectRoomLiveFrame | { kind: 'disconnected'; key: string };
 
 /**
  * One live connection for a Project's rooms (#4798). Every hook that watches

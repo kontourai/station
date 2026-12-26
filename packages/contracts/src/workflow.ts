@@ -292,9 +292,7 @@ export function resolveWorkflowTaskMatch<
 
 /** Status of the joined run's `runtime_session` identity, never inferred. */
 export type BuilderRunIdentityStatus =
-  | 'present'
-  | 'unavailable'
-  | 'unsupported';
+  'present' | 'unavailable' | 'unsupported';
 
 /**
  * HOW the join was made — reported alongside `identityStatus` because the two
@@ -303,9 +301,7 @@ export type BuilderRunIdentityStatus =
  * join was made at all; the row then exists only to disclose that.
  */
 export type BuilderRunMatchKind =
-  | 'started-by-station'
-  | 'correlation-matched'
-  | 'none';
+  'started-by-station' | 'correlation-matched' | 'none';
 
 /**
  * The Builder run joined to one session. Carries the sidecar's `flow_run`

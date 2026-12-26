@@ -31,10 +31,7 @@ export type AcpSteerChannel =
 
 /** Channels that call an extension method. */
 type AcpSteerMethodChannel =
-  | 'session-steer'
-  | 'session-steering'
-  | 'interject'
-  | 'run-steer';
+  'session-steer' | 'session-steering' | 'interject' | 'run-steer';
 
 /**
  * Where an engine names its running prompt: `_meta.<namespace>.<key>` on a

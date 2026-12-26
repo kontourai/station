@@ -1003,9 +1003,12 @@ describe('iOS builds native inputs before landing and the rest of the UI after',
     );
     // Every relative or aliased import resolves (`./x.js` to `x.ts` as the
     // bundler does, `@shared/...` to src-shared); a dropped edge fails here.
-    // The one listed match is not an import: it is text inside the template
-    // literal plugin-scaffold.ts writes into a NEW plugin's source file.
+    // These matches are not imports. plugin-scaffold.ts writes `./pane.css`
+    // into a new plugin's source file. The generated basis bundles quote the
+    // ext-apps schema sentence "from `hostContext.displayMode`".
     expect(unresolved).toEqual([
+      'packages/basis-pane/src/session-inventory-mcp-app.generated.ts -> hostContext.displayMode',
+      'packages/basis-pane/src/task-basis-mcp-app.generated.ts -> hostContext.displayMode',
       'packages/shared/src/plugin-scaffold.ts -> ./pane.css',
     ]);
     expect(packageDirs).toEqual(

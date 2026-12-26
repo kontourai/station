@@ -48,11 +48,7 @@ const HANDLED_LIMIT = 500;
 type TerminalKind = 'completed' | 'aborted' | 'error';
 
 export type TurnAttentionOutcome =
-  | 'finished'
-  | 'replied'
-  | 'failed'
-  | 'reply-failed'
-  | 'stopped';
+  'finished' | 'replied' | 'failed' | 'reply-failed' | 'stopped';
 
 const handledTurns = new Set<string>();
 const userStoppedTurns = new Set<string>();

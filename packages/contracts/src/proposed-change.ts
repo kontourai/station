@@ -1,8 +1,5 @@
 export type ProposedChangeStatus =
-  | 'pending'
-  | 'approved'
-  | 'rejected'
-  | 'superseded';
+  'pending' | 'approved' | 'rejected' | 'superseded';
 
 export type ProposedChangeDecisionStatus = Exclude<
   ProposedChangeStatus,
@@ -12,11 +9,7 @@ export type ProposedChangeDecisionStatus = Exclude<
 export type ProposedChangeType = 'create' | 'modify' | 'delete' | 'rename';
 
 export type ProposedChangeContentKind =
-  | 'code'
-  | 'markdown'
-  | 'text'
-  | 'json'
-  | 'unknown';
+  'code' | 'markdown' | 'text' | 'json' | 'unknown';
 
 export type ProposedChangeActorType = 'human' | 'agent' | 'system';
 

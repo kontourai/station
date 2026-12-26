@@ -46,12 +46,7 @@ import {
 } from '../infra/pinned-artifact.js';
 
 export type ChromeForTestingPlatform =
-  | 'mac-arm64'
-  | 'mac-x64'
-  | 'linux64'
-  | 'linux-arm64'
-  | 'win64'
-  | 'win32';
+  'mac-arm64' | 'mac-x64' | 'linux64' | 'linux-arm64' | 'win64' | 'win32';
 
 export interface PinnedBuild {
   /** Exact archive length in bytes (x-goog-stored-content-length). */

@@ -469,12 +469,7 @@ export interface PreparedStarterScheduledRun {
 }
 
 export type StarterScheduledCheckPrepareCode =
-  | 'busy'
-  | 'capacity'
-  | 'collision'
-  | 'corrupt'
-  | 'invalid'
-  | 'unavailable';
+  'busy' | 'capacity' | 'collision' | 'corrupt' | 'invalid' | 'unavailable';
 
 export class StarterScheduledCheckPrepareError extends Error {
   constructor(

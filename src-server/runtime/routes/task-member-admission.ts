@@ -11,10 +11,7 @@ import {
 } from '../../services/projects/task-room-shared-agent.js';
 
 export type TaskRoomAdmissionCapability =
-  | 'discover'
-  | 'history-read'
-  | 'message-write'
-  | 'edit-plan';
+  'discover' | 'history-read' | 'message-write' | 'edit-plan';
 
 export function taskRoomMemberAction(
   capability: TaskRoomAdmissionCapability | 'shared-work' | 'other',

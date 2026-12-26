@@ -204,8 +204,7 @@ type Source = {
   path: string;
 };
 type SourceScan =
-  | { state: 'found'; sources: Source[] }
-  | { state: 'unavailable' };
+  { state: 'found'; sources: Source[] } | { state: 'unavailable' };
 type DirectoryEntries =
   | { state: 'missing'; entries: [] }
   | {

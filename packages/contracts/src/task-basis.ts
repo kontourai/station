@@ -147,8 +147,7 @@ export interface StationTaskBasisCollectionAnswer {
 
 /** Surface v2 adds the owner-authenticated reviewed-source arm. */
 export type StationBasisProjection =
-  | BasisProjection
-  | ReturnType<typeof composeBasisProjectionV2>;
+  BasisProjection | ReturnType<typeof composeBasisProjectionV2>;
 
 /** Surface remains the parser authority for both closed Basis wires. */
 export function parseStationBasisProjection(

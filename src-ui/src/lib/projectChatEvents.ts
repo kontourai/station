@@ -25,9 +25,7 @@ export const OPEN_PROJECT_CHATS_EVENT = 'station:open-project-chats';
  * entry here rather than being mislabelled as this one.
  */
 type ProjectChatEntrySource =
-  | 'project-page-cta'
-  | 'new-plugin'
-  | 'personal-board';
+  'project-page-cta' | 'new-plugin' | 'personal-board';
 
 /**
  * Text offered for the NEW chat's composer. The dock shows it in the New

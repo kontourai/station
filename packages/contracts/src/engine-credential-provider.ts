@@ -16,16 +16,14 @@
 
 /** A credential kind Station can issue. Each names a vendor and a token family. */
 export type EngineCredentialKind =
-  | 'kiro.oidc-access-token'
-  | 'openai.chatgpt-auth-tokens';
+  'kiro.oidc-access-token' | 'openai.chatgpt-auth-tokens';
 
 export const ENGINE_CREDENTIAL_KINDS: readonly EngineCredentialKind[] =
   Object.freeze(['kiro.oidc-access-token', 'openai.chatgpt-auth-tokens']);
 
 /** The id of a reviewed credential binding. */
 export type EngineCredentialBindingId =
-  | 'kiro.get-access-token'
-  | 'codex.chatgpt-auth-tokens-refresh';
+  'kiro.get-access-token' | 'codex.chatgpt-auth-tokens-refresh';
 
 /**
  * Where the engine asks. `scope: 'connection'`: the request names no session
@@ -148,10 +146,7 @@ export function argvDelegatesTo(
 export type EngineHostAuthOwner = 'station' | 'engine';
 
 export type EngineHostAuthState =
-  | 'signed-in'
-  | 'signed-out'
-  | 'refresh-rejected'
-  | 'unknown';
+  'signed-in' | 'signed-out' | 'refresh-rejected' | 'unknown';
 
 export interface EngineHostAuthIdentity {
   readonly kind: 'builder-id' | 'identity-center' | 'external-idp' | 'social';

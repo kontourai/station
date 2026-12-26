@@ -40,11 +40,7 @@ export function isRemoteTaskVendorId(
  * and reports `usd` only where the vendor itself reports USD.
  */
 export type RemoteTaskUsageUnit =
-  | 'acu'
-  | 'usd'
-  | 'ai-credits'
-  | 'premium-requests'
-  | 'tokens';
+  'acu' | 'usd' | 'ai-credits' | 'premium-requests' | 'tokens';
 
 /**
  * What one binding can do. Every flag is a declaration of a documented vendor

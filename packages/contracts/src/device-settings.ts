@@ -223,10 +223,7 @@ export const DEFAULT_FIRST_RUN_PROGRESS: FirstRunProgress = {
  * pins the two in lockstep (`region-arrangement-record.test.ts`).
  */
 export type RegionArrangementRecordRegionId =
-  | 'main'
-  | 'left'
-  | 'right'
-  | 'bottom';
+  'main' | 'left' | 'right' | 'bottom';
 
 /**
  * What a region holds. `kind` is the extension point: a region holding one

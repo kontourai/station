@@ -655,6 +655,9 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
 
     // Otherwise, stream live events via SSE
     return streamSSE(c, async (stream) => {
+      // Hono 5 does not cancel the GET body it discards for HEAD, so a
+      // listener registered below would stay attached (GHSA-mw99-gmf7-9h45).
+      if (c.req.method === 'HEAD') return;
       const now = Date.now();
       const connectedEvent: MonitoringEvent = {
         timestamp: new Date(now).toISOString(),

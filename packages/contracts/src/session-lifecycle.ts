@@ -18,9 +18,7 @@ export const SESSION_LIFECYCLE_STATES = [
 export type SessionLifecycleState = (typeof SESSION_LIFECYCLE_STATES)[number];
 
 export type SessionTransitionSource =
-  | 'runtime'
-  | 'user_action'
-  | 'system_recovery';
+  'runtime' | 'user_action' | 'system_recovery';
 
 export type SessionTransitionReason =
   | 'session_started'

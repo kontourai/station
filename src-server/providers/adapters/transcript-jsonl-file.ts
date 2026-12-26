@@ -26,8 +26,7 @@ const TRANSCRIPT_LINE_MAX_BYTES = 4 * 1024 * 1024;
 const READ_CHUNK_BYTES = 64 * 1024;
 
 export type TranscriptJsonlRecord =
-  | { tooLarge: true }
-  | ({ tooLarge?: undefined } & Record<string, unknown>);
+  { tooLarge: true } | ({ tooLarge?: undefined } & Record<string, unknown>);
 
 /** `value` as a plain record, or `undefined` for anything else (arrays too). */
 export function asRecord(value: unknown): Record<string, unknown> | undefined {

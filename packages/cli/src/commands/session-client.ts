@@ -160,8 +160,7 @@ export type RuntimeSessionTarget = {
 };
 
 type ResolvedSessionTarget =
-  | { kind: 'managed'; agentSlug: AgentId }
-  | RuntimeSessionTarget;
+  { kind: 'managed'; agentSlug: AgentId } | RuntimeSessionTarget;
 
 /**
  * station#977: resolves the full `RuntimeSessionTarget` for a known

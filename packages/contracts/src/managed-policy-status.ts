@@ -136,10 +136,7 @@ export type ManagedPolicySummaryLimits = Omit<
  * test-only override.
  */
 export type ManagedPolicySourceKind =
-  | 'file'
-  | 'macos-profile'
-  | 'windows-registry'
-  | 'test-override';
+  'file' | 'macos-profile' | 'windows-registry' | 'test-override';
 
 export const MANAGED_POLICY_SOURCE_KINDS: readonly ManagedPolicySourceKind[] = [
   'file',

@@ -224,8 +224,7 @@ export interface StarterReceiptReference {
 /** The launch result is total after Task creation: it never conceals a remote
  * start uncertainty behind a generic HTTP error. */
 export type StartTaskStarterLaunchResult =
-  | StartTaskStarterNotStartedResult
-  | StartTaskStarterStartedResult;
+  StartTaskStarterNotStartedResult | StartTaskStarterStartedResult;
 
 /** Readiness is a total, recoverable outcome. No Task or dispatch is claimed. */
 export interface StartTaskStarterNotStartedResult {

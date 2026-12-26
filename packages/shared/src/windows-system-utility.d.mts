@@ -1,9 +1,5 @@
 export type WindowsSystemUtility =
-  | 'cmd'
-  | 'powershell'
-  | 'schtasks'
-  | 'taskkill'
-  | 'whoami';
+  'cmd' | 'powershell' | 'schtasks' | 'taskkill' | 'whoami';
 export function windowsSystemUtilityPath(
   utility: WindowsSystemUtility,
   env?: NodeJS.ProcessEnv,

@@ -86,8 +86,7 @@ export interface RelayEnrollmentTombstone {
 }
 
 export type RelayEnrollmentEntry =
-  | RelayEnrollmentRecord
-  | RelayEnrollmentTombstone;
+  RelayEnrollmentRecord | RelayEnrollmentTombstone;
 type MutableRelayEnrollmentField = Exclude<
   keyof RelayEnrollmentRecord,
   | 'version'

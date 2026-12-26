@@ -116,8 +116,7 @@ function collectRefs(value: unknown, into: Set<string>): void {
 }
 
 export type OpenCodeServeProjection =
-  | { ok: true; projection: Json }
-  | { ok: false; reason: string };
+  { ok: true; projection: Json } | { ok: false; reason: string };
 
 /** The part of the document the native transport depends on. */
 export function projectOpenCodeServeSchema(

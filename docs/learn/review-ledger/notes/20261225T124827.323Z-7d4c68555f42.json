@@ -1,0 +1,9 @@
+{
+  "revision": "3ec598507e0d7cd606d456930cd37bb8666cc3bc",
+
+  "notes": [
+    {"path":"docs/reference/cedar-policy.md","note":"The version sentence names @cedar-policy/cedar-wasm 4.16.0. package.json and pnpm-lock.yaml pin that version, and the installed package reports 4.16.0. I did not rerun the packaged probe.","inputs":["docs/reference/cedar-policy.md"]},
+
+    {"path":"packaging/licenses/cedar/README.md","note":"The heading and upstream tree URL name Cedar v4.16.0, matching the package pin. SHA-256 of the vendored LICENSE (09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b) and NOTICE (03844ca1749f2008269484548dd96557d19998145eba62c6e2f1a9e5dfa9e0a4) match cedar-policy/cedar v4.16.0. Those bytes are the same as v4.15.0.","inputs":["packaging/licenses/cedar/README.md"]}
+  ]
+}

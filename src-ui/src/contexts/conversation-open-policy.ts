@@ -29,11 +29,7 @@ interface ConversationOpenPolicyState {
  * slow host look like a broken chat.
  */
 type ConversationOpenPhase =
-  | 'resolving'
-  | 'busy'
-  | 'writable'
-  | 'read-only'
-  | 'unverified';
+  'resolving' | 'busy' | 'writable' | 'read-only' | 'unverified';
 
 export function conversationOpenPhase(
   state: ConversationOpenPolicyState,

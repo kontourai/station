@@ -176,8 +176,7 @@ export function usePluginRegistryPreviewMutation() {
  * completes. The plain string form is unchanged for every existing caller.
  */
 export type PluginLifecycleTarget =
-  | string
-  | { name: string; proposalId?: string };
+  string | { name: string; proposalId?: string };
 
 export function pluginLifecycleTargetName(
   target: PluginLifecycleTarget,

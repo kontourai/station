@@ -18,12 +18,7 @@ type ObservationTarget = Pick<
 const INBOX = Symbol('inbox');
 type Scope = string | typeof INBOX;
 type Source =
-  | 'history'
-  | 'older-history'
-  | 'open'
-  | 'stream'
-  | 'inventory'
-  | 'sessions';
+  'history' | 'older-history' | 'open' | 'stream' | 'inventory' | 'sessions';
 
 class WorkObservation {
   private revision = 0;

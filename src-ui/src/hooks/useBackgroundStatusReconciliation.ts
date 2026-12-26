@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type BackgroundStatusOutcome =
-  | 'settled'
-  | 'pending'
-  | boolean
-  | undefined;
+  'settled' | 'pending' | boolean | undefined;
 
 export interface BackgroundStatusReconciliationOptions {
   /** Only schedule timers and listen for recovery events while active. */

@@ -29,9 +29,7 @@ export function mapCodexApprovalReviewer(
  */
 type CodexApprovalPolicy = 'untrusted' | 'on-request' | 'never';
 export type CodexSandboxMode =
-  | 'read-only'
-  | 'workspace-write'
-  | 'danger-full-access';
+  'read-only' | 'workspace-write' | 'danger-full-access';
 
 interface CodexApprovalKnobs {
   approvalPolicy: CodexApprovalPolicy;

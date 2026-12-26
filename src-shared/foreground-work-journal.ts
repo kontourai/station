@@ -15,16 +15,9 @@ export {
 } from './foreground-work-journal-schema.mjs';
 
 export type ForegroundWorkPhase =
-  | 'input'
-  | 'authoritative-apply'
-  | 'layout'
-  | 'render'
-  | 'pane-restoration';
+  'input' | 'authoritative-apply' | 'layout' | 'render' | 'pane-restoration';
 export type ForegroundWorkInteraction =
-  | 'task-editor'
-  | 'workspace-pane'
-  | 'collaboration'
-  | 'navigation';
+  'task-editor' | 'workspace-pane' | 'collaboration' | 'navigation';
 export type ForegroundWorkAction =
   | 'local-input'
   | 'remote-apply'
@@ -32,10 +25,7 @@ export type ForegroundWorkAction =
   | 'pane-restore'
   | 'presence-update';
 export type ForegroundWorkPane =
-  | 'task-editor'
-  | 'file-preview'
-  | 'diff-panel'
-  | 'workspace-host';
+  'task-editor' | 'file-preview' | 'diff-panel' | 'workspace-host';
 export interface ForegroundWorkAttribution {
   readonly phase: ForegroundWorkPhase;
   readonly interaction: ForegroundWorkInteraction;

@@ -180,8 +180,7 @@ export async function readVerifiedWorktrees(
 }
 
 type LeadBack =
-  | { state: 'leads-back' | 'unreadable'; path: string }
-  | { state: 'not' };
+  { state: 'leads-back' | 'unreadable'; path: string } | { state: 'not' };
 
 /**
  * `path` is whatever the repository's writers registered, so its `.git` is

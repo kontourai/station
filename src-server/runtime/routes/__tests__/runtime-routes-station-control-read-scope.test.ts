@@ -1007,8 +1007,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   );
 
   type Caller =
-    | { session: string; channel: StationControlMcpTokenChannel }
-    | 'raw-token';
+    { session: string; channel: StationControlMcpTokenChannel } | 'raw-token';
 
   /** A request exactly as a station-control tool makes it. */
   async function asTool(

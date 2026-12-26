@@ -128,7 +128,7 @@
 
     "src-ui/src/components/attention/ExactRequestInline.tsx",
 
-    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346"
+    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.357"
   ],
 
   "checks": [

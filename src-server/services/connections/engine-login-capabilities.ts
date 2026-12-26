@@ -39,9 +39,7 @@ import {
  * a literal token in the CLI's own output establishes.
  */
 export type EngineLoginMechanism =
-  | 'device-code'
-  | 'api-key-stdin'
-  | 'browser-code';
+  'device-code' | 'api-key-stdin' | 'browser-code';
 
 export interface EngineLoginMechanismEvidence {
   readonly mechanism: EngineLoginMechanism;

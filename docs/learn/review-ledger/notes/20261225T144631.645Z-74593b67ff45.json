@@ -1,0 +1,11 @@
+{
+  "revision": "ef14579111dc46f41d83f5f1ed5f4c28334ad096",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-read the worker-environment paragraphs against vitest.setup.ts. The setup still scrubs event-scoped GITHUB_* variables and keeps GITHUB_ACTIONS, keeps those removed variables for the JOB_ENV freshness exception, sets STATION_PUBLIC_AGENT_REGISTRY=off, and sets STATION_LOG_REPEAT_LIMIT=0. The jsdom environment-selection rule is about which suites CI runs when the jsdom package version changes. The scheduler added in vitest.setup.ts only changes how animation frames are timed when a test fakes setTimeout: frames stay on the timers captured at setup. I did not re-read the rest of this guide.","inputs":["docs/guides/testing.md","vitest.setup.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Compared the generated report with the root lockfile importer. @kontourai/conduit is 0.9.0, @strands-agents/sdk is 1.29.0, and @voltagent/core is 2.11.0. The matrix moved station-strands from adapter 0.8.0 / host 1.28.0 to adapter 0.9.0 / host 1.29.0, and station-voltagent from adapter 0.8.0 to 0.9.0 with the host still 2.11.0. Capability cells, installEvidence inert, and the install-io limitation are unchanged. The probes do not connect a model provider. The sentence about Conduit 0.8 names the factory that introduced the inert install path; it does not say the installed pin is still 0.8. I did not invoke a live model.","inputs":["docs/design/conduit-runtime-integration.md","docs/conformance/station-runtime-conformance.json"]},
+
+    {"path":"docs/conformance/station-runtime-conformance.md","note":"Compared the generated matrix with docs/conformance/station-runtime-conformance.json and the root lockfile. station-strands is adapter 0.9.0 and host 1.29.0. station-voltagent is adapter 0.9.0 and host 2.11.0. The lifecycle cells match the JSON and are unchanged from the previous matrix. The page says it is generated and not to edit by hand. I did not edit it by hand and I did not invoke a live model.","inputs":["docs/conformance/station-runtime-conformance.md","docs/conformance/station-runtime-conformance.json"]}
+  ]
+}

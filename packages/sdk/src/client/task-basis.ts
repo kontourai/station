@@ -20,8 +20,7 @@ import { rethrowDeadline } from './request-deadline';
 export type { StationTaskBasisCollection };
 export { STATION_TASK_BASIS_COLLECTION_VERSION };
 export type StationBasisResult =
-  | StationBasisProjection
-  | StationTaskBasisCollection;
+  StationBasisProjection | StationTaskBasisCollection;
 
 export class TaskBasisRequestError extends Error {
   readonly status: number;

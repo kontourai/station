@@ -46,11 +46,20 @@ const SCROLL_TO_BOTTOM_JUMP_VIEWPORTS = 1.5;
 
 /**
  * Motion is opt-in by capability: an environment that cannot answer the
- * reduced-motion query (no `matchMedia`) gets the instant jump.
+ * reduced-motion query gets the instant jump. That is no `matchMedia`, a
+ * throw, or a list whose `media` is `not all` (the feature was not
+ * evaluated). `matches` stays false in that last case, so
+ * `prefersReducedMotion()` still reads "no preference".
  */
 export function prefersInstantScroll(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function')
     return true;
+  try {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (query.media === 'not all') return true;
+  } catch {
+    return true;
+  }
   return prefersReducedMotion();
 }
 

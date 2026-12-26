@@ -144,11 +144,7 @@ export class OperatorPasskeyEnrollmentError extends Error {
 }
 
 export type EnrollmentRequestState =
-  | 'pending'
-  | 'confirmed'
-  | 'denied'
-  | 'consumed'
-  | 'expired';
+  'pending' | 'confirmed' | 'denied' | 'consumed' | 'expired';
 
 interface EnrollmentRequest {
   readonly origin: string;

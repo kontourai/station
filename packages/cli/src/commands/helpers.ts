@@ -84,11 +84,7 @@ export const LIFECYCLE_CODE_ROOT: LifecycleCodeRoot =
 export const INVOKED_CWD = resolve(process.env.STATION_INVOKED_CWD || CWD);
 
 export type LifecycleHomeSource =
-  | 'env'
-  | '--home'
-  | '--base'
-  | '--temp-home'
-  | 'default';
+  'env' | '--home' | '--base' | '--temp-home' | 'default';
 
 export interface LifecycleHomeTarget {
   projectHome: string;

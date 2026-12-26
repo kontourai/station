@@ -49,8 +49,7 @@ export interface StationFailure extends ChatErrorTranslation {
  * refused ("refused to create the board") or, without a phrase, the change.
  */
 type StationFailureAction =
-  | { kind: 'read' }
-  | { kind: 'write'; refusal?: string };
+  { kind: 'read' } | { kind: 'write'; refusal?: string };
 
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(

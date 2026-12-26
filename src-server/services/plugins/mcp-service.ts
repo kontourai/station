@@ -264,8 +264,7 @@ export class StoredEnvMigrationError extends StationOwnedToolServerError {
 }
 
 export type MCPUIToolCatalogResult =
-  | { available: true; tools: unknown[] }
-  | { available: false };
+  { available: true; tools: unknown[] } | { available: false };
 
 export class MCPService {
   /**

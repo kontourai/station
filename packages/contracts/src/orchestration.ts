@@ -112,8 +112,7 @@ export interface ReceiptProtectedSteerCommand {
  *   folder, the filesystem root, and the like).
  */
 export type AdoptSessionTarget =
-  | { kind: 'project'; projectSlug: string }
-  | { kind: 'own-folder' };
+  { kind: 'project'; projectSlug: string } | { kind: 'own-folder' };
 
 /**
  * Whether the external harness that wrote an attached session is still
@@ -189,8 +188,7 @@ export interface ExternalSessionHistorySettingsUpdate {
  * named (or would read) a provider without consent.
  */
 export type ExternalSessionHistoryRefusalReason =
-  | 'history_off'
-  | 'provider_not_consented';
+  'history_off' | 'provider_not_consented';
 
 /** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
 export const SIDE_CHATS_PREVIEW = 'side-chats';
@@ -1018,8 +1016,7 @@ export type OrchestrationInputOrigin = {
  * producer. Do not mint further terms here without an arm that computes one.
  */
 export type RequestAnswerabilityQualification =
-  | 'past_resume'
-  | 'provider_absent';
+  'past_resume' | 'provider_absent';
 
 /**
  * Whether anything in the SERVING process could still answer an open request
@@ -2003,8 +2000,7 @@ export const CONVERSATION_HANDOFF_RESET_FIELDS = Object.freeze([
 ] as const);
 
 export type ConversationHandoffCarriedField =
-  | (typeof CONVERSATION_HANDOFF_CARRIED_FIELDS)[number]
-  | 'nativeSession';
+  (typeof CONVERSATION_HANDOFF_CARRIED_FIELDS)[number] | 'nativeSession';
 export type ConversationHandoffResetField =
   (typeof CONVERSATION_HANDOFF_RESET_FIELDS)[number];
 
@@ -2051,11 +2047,7 @@ export interface ConversationHandoffProjection {
 }
 
 export type ConversationHandoffEffectStatus =
-  | 'reserved'
-  | 'accepted'
-  | 'completed'
-  | 'failed'
-  | 'indeterminate';
+  'reserved' | 'accepted' | 'completed' | 'failed' | 'indeterminate';
 
 /** Authorized durable effect truth; never re-resolves mutable Agent setup. */
 export interface ConversationContextSeedReceipt {
@@ -2210,12 +2202,7 @@ export type TurnDeliveryOutcome = TurnDeliveryInspection['outcome'];
  * - `cancelled`: withdrawn before it was sent, or dismissed.
  */
 export type ConversationInboxEntryState =
-  | 'queued'
-  | 'sending'
-  | 'sent'
-  | 'unconfirmed'
-  | 'refused'
-  | 'cancelled';
+  'queued' | 'sending' | 'sent' | 'unconfirmed' | 'refused' | 'cancelled';
 
 export interface ConversationInboxEntry {
   conversationId: string;

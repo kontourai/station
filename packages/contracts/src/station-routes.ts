@@ -194,11 +194,7 @@ export type StationReachabilityCode =
 
 /** Why Tailscale is unusable, when the code is `no-tailscale` or `magicdns-off`. */
 export type StationReachabilityDetail =
-  | 'not-installed'
-  | 'signed-out'
-  | 'stopped'
-  | 'magicdns-off'
-  | 'https-off';
+  'not-installed' | 'signed-out' | 'stopped' | 'magicdns-off' | 'https-off';
 
 export interface StationReachability {
   code: StationReachabilityCode;
@@ -446,9 +442,7 @@ export function isLoopbackOrUnspecifiedUrl(value: string): boolean {
  *   was not a Station's (wrong status, not JSON, a certificate error).
  */
 export type StationEndpointCheckResult =
-  | 'same-station'
-  | 'different-station'
-  | 'unreachable';
+  'same-station' | 'different-station' | 'unreachable';
 
 export interface StationEndpointCheck {
   /** The HTTPS origin that was checked. */

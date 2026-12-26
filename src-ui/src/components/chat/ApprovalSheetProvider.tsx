@@ -48,12 +48,7 @@ import { type ToolApprovalOutcome, ToolCallDisplay } from './ToolCallDisplay';
 import './ApprovalReviewActions.css';
 
 type SheetAction =
-  | 'once'
-  | 'trust'
-  | 'trust-server'
-  | 'trust-rule'
-  | 'trust-all'
-  | 'deny';
+  'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny';
 
 const MAX_REMEMBERED = 256;
 const remember = (set: Set<string>, key: string) => {

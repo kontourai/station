@@ -210,8 +210,7 @@ const CANONICAL_VIEWS = [
   { type: 'personal-board', boardSlug: 'daily brief' },
 ] as const satisfies readonly NavigationView[];
 type EnumeratedViewType =
-  | (typeof CANONICAL_VIEWS)[number]['type']
-  | 'not-found';
+  (typeof CANONICAL_VIEWS)[number]['type'] | 'not-found';
 true satisfies NavigationView['type'] extends EnumeratedViewType ? true : false;
 
 describe('app-shell routing', () => {

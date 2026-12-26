@@ -48,10 +48,7 @@ const REASON_CHARS = 300;
  */
 export type FollowUpActorClass = 'member' | 'bot' | 'other' | 'ci';
 export type FollowUpKind =
-  | 'comment'
-  | 'review'
-  | 'review_comment'
-  | 'check_run';
+  'comment' | 'review' | 'review_comment' | 'check_run';
 
 export interface FollowUpItem {
   kind: FollowUpKind;

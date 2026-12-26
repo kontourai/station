@@ -72,8 +72,7 @@ const BASE_PRESETS: ReadonlyArray<{
 export const COLLABORATOR_MANAGEMENT_CHOICE =
   'collaborator-management' as const;
 export type ScopeBaseChoice =
-  | PairingScopePreset
-  | typeof COLLABORATOR_MANAGEMENT_CHOICE;
+  PairingScopePreset | typeof COLLABORATOR_MANAGEMENT_CHOICE;
 const COLLABORATOR_MANAGEMENT_OPTION = {
   choice: COLLABORATOR_MANAGEMENT_CHOICE,
   label: DEVICE_ACCESS_LEVELS['collaborator-management'].label,

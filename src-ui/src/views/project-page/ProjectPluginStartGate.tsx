@@ -12,8 +12,7 @@ import { pluginScaffoldEligibilityKey } from './pluginScaffoldEligibilityKey';
  */
 
 type PluginScaffoldEligibility =
-  | { eligible: true }
-  | { eligible: false; reason: string };
+  { eligible: true } | { eligible: false; reason: string };
 
 /**
  * `GET /api/projects/:slug/plugin-scaffold`: whether a plugin could be

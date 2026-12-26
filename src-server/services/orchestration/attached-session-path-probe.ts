@@ -100,8 +100,7 @@ interface ProbeRequest {
 }
 
 type ProbeAnswer =
-  | { ready: true }
-  | { id: number; value: string | RepositoryLocation | null };
+  { ready: true } | { id: number; value: string | RepositoryLocation | null };
 
 /** The reads the child performs, injectable so a test child can make one hang. */
 export interface AttachedPathReads {

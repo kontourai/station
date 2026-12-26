@@ -71,10 +71,7 @@ import { chooseSentTurnKey, rememberSentTurnKey } from './sent-turn-key';
 import { isStationAnswer } from './station-envelope';
 
 export type ApprovalDecision =
-  | 'accept'
-  | 'acceptForSession'
-  | 'decline'
-  | 'cancel';
+  'accept' | 'acceptForSession' | 'decline' | 'cancel';
 
 export interface RespondToRequestInput {
   expectedSkillExperience?: {

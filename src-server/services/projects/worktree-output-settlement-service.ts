@@ -94,9 +94,7 @@ type ReplacedFolderInspection = Extract<
   { kind: 'folder-not-worktree' }
 >;
 type DiscardInspection =
-  | PresentInspection
-  | MissingFolderInspection
-  | ReplacedFolderInspection;
+  PresentInspection | MissingFolderInspection | ReplacedFolderInspection;
 
 const logger = createLogger({ name: 'worktree-output-settlement' });
 

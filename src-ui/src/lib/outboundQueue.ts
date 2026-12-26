@@ -38,11 +38,7 @@ import { registerAcceptedTurnSettler } from './outboundAcceptedTurnObservations'
 import { requestPersistentStorage } from './persistentStorage';
 
 export type OutboundDispatchStatus =
-  | 'pending'
-  | 'invoking'
-  | 'accepted'
-  | 'failed'
-  | 'may-have-started';
+  'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
 
 export interface QueuedOutboundTurn {
   /** Imported evidence cannot dispatch until the canonical chat write commits. */
@@ -212,10 +208,7 @@ export interface OutboundDispatchClaim {
 }
 
 export type OutboundSettlement =
-  | 'applied'
-  | 'already-applied'
-  | 'stale'
-  | 'unavailable';
+  'applied' | 'already-applied' | 'stale' | 'unavailable';
 
 /**
  * The transport Adapter must make its invocation fact explicit. `not-invoked`
@@ -926,8 +919,7 @@ export function readForeground(error: unknown):
  *   basis for telling the user they are offline.
  */
 export type UndeliverableSendCause =
-  | 'send-unconfirmed'
-  | 'browser-reports-offline';
+  'send-unconfirmed' | 'browser-reports-offline';
 
 /**
  * archive#3686: this used to be `isOffline`, returning one boolean, and the

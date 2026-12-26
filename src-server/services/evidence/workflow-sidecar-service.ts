@@ -76,10 +76,7 @@ const REFERENCED_SCHEMA_FILES = ['run-correlation-envelope.schema.json'];
 const TASK_SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export type WorkflowTransitionTrigger =
-  | 'session-start'
-  | 'gate-verdict'
-  | 'completion'
-  | 'manual';
+  'session-start' | 'gate-verdict' | 'completion' | 'manual';
 
 export class WorkflowSidecarNotFoundError extends Error {
   constructor(message: string) {

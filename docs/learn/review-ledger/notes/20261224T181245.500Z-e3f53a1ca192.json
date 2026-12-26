@@ -1,0 +1,15 @@
+{
+  "revision": "666e14d755dc33e67b7c213a8da981221f5a64ec",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The cited page's current-state sentences now name the lockfile's resolved Agent SDK 0.3.357 instead of 0.3.346. The root specifier is ^0.3.353. Historical version observations on that page stay as history. This edit does not change the page's line count.","inputs":["docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked this diff against main. Biome 2.6.12 collapsed leading-pipe unions onto one line. The behavior the citing pages describe is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked this diff against main. Biome 2.6.12 collapsed leading-pipe unions onto one line. The behavior the citing pages describe is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Checked this diff against main. Biome 2.6.12 collapsed leading-pipe unions onto one line. The behavior the citing pages describe is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked this diff against main. Biome 2.6.12 collapsed leading-pipe unions onto one line. The behavior the citing pages describe is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]}
+  ]
+}

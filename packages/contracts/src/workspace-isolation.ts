@@ -36,13 +36,10 @@ export function resolveWorkspaceIsolationMode(
 export type WorktreeCleanupPolicy = 'cleanup' | 'preserve';
 
 export type WorktreeCleanupPreservedReason =
-  | 'submodules'
-  | 'unsafe-config'
-  | 'status-unavailable';
+  'submodules' | 'unsafe-config' | 'status-unavailable';
 
 export type WorktreeBranchOperation =
-  | 'rebase-in-progress'
-  | 'bisect-in-progress';
+  'rebase-in-progress' | 'bisect-in-progress';
 
 export interface WorktreeIsolationPolicy {
   branchPrefix?: string;
@@ -84,8 +81,7 @@ export interface WorktreeSessionMetadata {
 }
 
 export type WorkspaceIsolationMetadata =
-  | { mode: 'shared' }
-  | WorktreeSessionMetadata;
+  { mode: 'shared' } | WorktreeSessionMetadata;
 
 /**
  * #4771: what became of a worktree Session's output, recorded at most once.
@@ -106,10 +102,7 @@ export type WorkspaceIsolationMetadata =
  *   worktree and no decision had been recorded.
  */
 export type WorktreeOutputOutcome =
-  | 'discarded'
-  | 'kept'
-  | 'released'
-  | 'cleaned-up-without-decision';
+  'discarded' | 'kept' | 'released' | 'cleaned-up-without-decision';
 
 /**
  * Who settled it, derived by Station from the request's authenticated

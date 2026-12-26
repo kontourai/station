@@ -17,10 +17,7 @@ export type EngineSecretStorageBindingId = 'kiro.mcp-grant-storage';
 
 /** The kind suffix of a key; only `persistedKinds` outlive the engine process. */
 export type EngineSecretKeyKind =
-  | 'client'
-  | 'tokens'
-  | 'verifier'
-  | 'discovery';
+  'client' | 'tokens' | 'verifier' | 'discovery';
 
 export interface EngineSecretStorageBinding {
   readonly id: EngineSecretStorageBindingId;
@@ -53,14 +50,10 @@ export type EngineSecretRequest =
  * `-32602` whose message never echoes the value.
  */
 export type EngineSecretAnswer =
-  | { readonly value: string }
-  | Record<string, never>;
+  { readonly value: string } | Record<string, never>;
 
 export type EngineSecretRefusal =
-  | 'unknown-method'
-  | 'malformed'
-  | 'key-refused'
-  | 'value-too-long';
+  'unknown-method' | 'malformed' | 'key-refused' | 'value-too-long';
 
 /**
  * Read one request against a binding. Returns the refusal reason rather than

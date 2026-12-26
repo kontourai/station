@@ -266,8 +266,7 @@ export type NativeRelayEnrollmentInactiveStatus =
     };
 
 export type NativeRelayEnrollmentStatus =
-  | NativeRelayEnrollmentActivated
-  | NativeRelayEnrollmentInactiveStatus;
+  NativeRelayEnrollmentActivated | NativeRelayEnrollmentInactiveStatus;
 
 export type NativeRelayEnrollmentRequestPath =
   | typeof NATIVE_RELAY_ENROLLMENT_BEGIN_PATH

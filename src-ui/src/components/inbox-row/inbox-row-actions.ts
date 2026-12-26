@@ -33,9 +33,7 @@ interface InboxRowDiscardAction extends ActionLabel {
 }
 
 export type InboxRowAction =
-  | InboxRowCommand
-  | InboxRowSnoozeAction
-  | InboxRowDiscardAction;
+  InboxRowCommand | InboxRowSnoozeAction | InboxRowDiscardAction;
 
 /**
  * The row menu, in its one order: Open chat, Mark done (Reopen once done),

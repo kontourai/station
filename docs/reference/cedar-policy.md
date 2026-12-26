@@ -1,7 +1,7 @@
 # Cedar policy foundation
 
 Station's server-local [adapter](../../src-server/services/policy/cedar-evaluator.ts)
-uses official `@cedar-policy/cedar-wasm` **4.15.0** (Apache-2.0).
+uses official `@cedar-policy/cedar-wasm` **4.16.0** (Apache-2.0).
 This foundation has no live authorization callers. Existing authentication,
 membership, device scope, grants, approvals, revocation, and transaction checks
 remain authoritative. Shadow comparison, activation/storage and enforcement

@@ -107,10 +107,7 @@ function prefetchStylesheet(
 }
 
 export type PluginRegistryLoadState =
-  | 'loading'
-  | 'ready'
-  | 'degraded'
-  | 'paused';
+  'loading' | 'ready' | 'degraded' | 'paused';
 export type PluginRegistrySettledLoadState = Exclude<
   PluginRegistryLoadState,
   'loading'
@@ -121,9 +118,7 @@ export const PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE =
   'Station could not read the installed plugin inventory.';
 
 export type PluginRegistryFailure =
-  | 'remote-isolation'
-  | 'registry-unavailable'
-  | 'bundle-load-failure';
+  'remote-isolation' | 'registry-unavailable' | 'bundle-load-failure';
 
 export interface PluginRegistryLoadStatus {
   readonly state: PluginRegistryLoadState;

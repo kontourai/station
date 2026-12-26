@@ -67,12 +67,7 @@ const INTERNAL: RuntimeAuthenticatedRequestPrincipal = {
 };
 
 type Who =
-  | 'operator'
-  | 'own-device'
-  | 'other-device'
-  | 'internal'
-  | 'agent'
-  | 'nobody';
+  'operator' | 'own-device' | 'other-device' | 'internal' | 'agent' | 'nobody';
 const PRINCIPALS: Record<
   Exclude<Who, 'nobody'>,
   RuntimeAuthenticatedRequestPrincipal

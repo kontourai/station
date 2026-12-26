@@ -19,11 +19,7 @@ import { writeJsonDurably } from '@kontourai/station-shared/durable-json-file';
 import { isSshDeviceTarget } from './ssh-device-target.js';
 
 export type DeviceHostRefusal =
-  | 'invalid-label'
-  | 'invalid-target'
-  | 'duplicate'
-  | 'not-found'
-  | 'too-many';
+  'invalid-label' | 'invalid-target' | 'duplicate' | 'not-found' | 'too-many';
 
 export class DeviceHostStoreError extends Error {
   constructor(readonly code: DeviceHostRefusal) {

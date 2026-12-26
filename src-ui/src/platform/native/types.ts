@@ -11,10 +11,7 @@ import type { SharedImageFile } from './share-image';
 export type NativePlatform = 'web' | 'tauri';
 
 export type NativeCapabilityState =
-  | 'enabled'
-  | 'disabled'
-  | 'unsupported'
-  | 'permission-required';
+  'enabled' | 'disabled' | 'unsupported' | 'permission-required';
 
 export type NativeCapabilityId =
   | 'capability-report'
@@ -41,12 +38,7 @@ export interface NativeCapabilityStatus {
 }
 
 export type NativeCompileTarget =
-  | 'android'
-  | 'ios'
-  | 'linux'
-  | 'macos'
-  | 'windows'
-  | 'unknown';
+  'android' | 'ios' | 'linux' | 'macos' | 'windows' | 'unknown';
 
 export interface NativeCapabilityReport {
   platform: NativeCompileTarget;
@@ -138,8 +130,7 @@ export type NativeApnsEnvironment = 'production' | 'sandbox';
 
 /** Either plugin's status; `platform === 'ios'` tells them apart. */
 export type NativeAgentActivityPhoneStatus =
-  | NativeAgentActivityStatus
-  | NativeIosAgentActivityStatus;
+  NativeAgentActivityStatus | NativeIosAgentActivityStatus;
 
 /**
  * The phone's push token (FCM on Android; the ActivityKit push-to-start
@@ -206,11 +197,7 @@ export interface NativeBrowserPreviewGrant {
 }
 
 export type NativeBrowserPreviewReachability =
-  | 'reachable'
-  | 'refused'
-  | 'dns-failed'
-  | 'unreachable'
-  | 'not-observed';
+  'reachable' | 'refused' | 'dns-failed' | 'unreachable' | 'not-observed';
 
 export type NativeBrowserPreviewTlsStatus = 'not-applicable' | 'not-observed';
 
@@ -314,16 +301,11 @@ export type NativeBrowserPreviewGrantResult =
     };
 
 export type NativeBrowserPreviewHostResult =
-  | NativeBrowserPreviewGrantResult
-  | NativeBrowserPreviewWindowResult;
+  NativeBrowserPreviewGrantResult | NativeBrowserPreviewWindowResult;
 
 /** Discrete haptic kinds the native host accepts (archive#1954). */
 export type HapticFeedbackKind =
-  | 'selection'
-  | 'light'
-  | 'medium'
-  | 'success'
-  | 'error';
+  'selection' | 'light' | 'medium' | 'success' | 'error';
 
 export type NativeCommandResult<T> =
   | { status: 'ok'; value: T }
@@ -332,12 +314,7 @@ export type NativeCommandResult<T> =
 
 /** Lifecycle phase reported for the desktop-selected Station sidecar or service. */
 export type BundledServerPhase =
-  | 'starting'
-  | 'running'
-  | 'restarting'
-  | 'failed'
-  | 'stopped'
-  | 'stopping';
+  'starting' | 'running' | 'restarting' | 'failed' | 'stopped' | 'stopping';
 
 /** The selected local owner for this desktop home. */
 export type BundledServerOwnership = 'sidecar' | 'service' | 'none';

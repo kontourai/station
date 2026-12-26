@@ -238,11 +238,7 @@ function normalizeBrand(input: ProviderCatalogInput): string {
  * The action that satisfies an unmet prerequisite.
  */
 type PrerequisiteRemedy =
-  | 'install'
-  | 'sign-in'
-  | 'api-key'
-  | 'credentials'
-  | 'setup';
+  'install' | 'sign-in' | 'api-key' | 'credentials' | 'setup';
 
 /**
  * Matched against `id` and `name` only, never `description`. Descriptions are

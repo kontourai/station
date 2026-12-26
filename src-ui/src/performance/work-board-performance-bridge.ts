@@ -9,8 +9,7 @@
 import type { WorkReference } from '@kontourai/station-contracts';
 
 export type WorkBoardPerformanceFixtureId =
-  | 'work-board-200-pins-v1'
-  | 'work-board-one-hour-v1';
+  'work-board-200-pins-v1' | 'work-board-one-hour-v1';
 
 /** One-shot, data-free synchronization between lazy pane and adapter bridge. */
 export const WORK_BOARD_DRIVER_READY_EVENT =

@@ -21,11 +21,7 @@ const OUTPUT_TAIL_LENGTH = 8_000;
 const MAX_STARTUP_ATTEMPTS = 5;
 
 type ProbeOutcome =
-  | 'reachable'
-  | 'refused'
-  | 'timeout'
-  | 'unreachable'
-  | 'error';
+  'reachable' | 'refused' | 'timeout' | 'unreachable' | 'error';
 type ProbeResult = { address: string; outcome: ProbeOutcome };
 type ProbePreflight = {
   controlPort: number;

@@ -63,9 +63,7 @@ const filesMatching = (pattern: RegExp) =>
     .sort();
 
 type Classification =
-  | 'marks-person-composer-only'
-  | 'forwards-existing-mark'
-  | 'never-person';
+  'marks-person-composer-only' | 'forwards-existing-mark' | 'never-person';
 
 /**
  * Every turn-producing source file and what it may mean for authorship.

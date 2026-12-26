@@ -30,11 +30,7 @@
  * not move any existing category's rank or TTL.
  */
 export type NotificationOutcome =
-  | 'needs-input'
-  | 'failed'
-  | 'running'
-  | 'done'
-  | 'info';
+  'needs-input' | 'failed' | 'running' | 'done' | 'info';
 
 /** Higher number = more important — leads a composed push or summary. */
 export const NOTIFICATION_OUTCOME_PRIORITY: Record<

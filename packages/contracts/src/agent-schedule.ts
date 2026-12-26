@@ -49,11 +49,7 @@ export const AGENT_JOB_PROPOSAL_MAX_CREATED_PER_WINDOW = 10;
  * - `pending`: armed; it is sent when due.
  */
 export type AgentWakeUpState =
-  | 'needs_approval'
-  | 'pending'
-  | 'sent'
-  | 'canceled'
-  | 'failed';
+  'needs_approval' | 'pending' | 'sent' | 'canceled' | 'failed';
 
 /** States that still count toward the per-conversation cap. */
 export const AGENT_WAKE_UP_OPEN_STATES: readonly AgentWakeUpState[] = [

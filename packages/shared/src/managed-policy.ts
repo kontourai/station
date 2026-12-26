@@ -139,8 +139,7 @@ export class ManagedPolicyInvalidError extends Error {
  * string) or a value a native reader already decoded (a profile's plist).
  */
 export type ManagedPolicyRawInput =
-  | { kind: 'text'; text: string }
-  | { kind: 'value'; value: unknown };
+  { kind: 'text'; text: string } | { kind: 'value'; value: unknown };
 
 export interface ManagedPolicySource {
   readonly descriptor: ManagedPolicySourceDescriptor;

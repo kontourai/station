@@ -18,8 +18,7 @@ export interface AttemptLocalSelfProvisionDeps {
  * an actionable failure, such as a replacement credential write refusal.
  */
 export type LocalSelfProvisionAttempt =
-  | { provisioned: true }
-  | { provisioned: false; error?: unknown };
+  { provisioned: true } | { provisioned: false; error?: unknown };
 
 /**
  * Returns false on native failure so the caller can retain ordinary pairing.

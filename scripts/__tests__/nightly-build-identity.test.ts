@@ -832,7 +832,7 @@ describe('the nightly workflow keeps its promises', () => {
   it('uses keyless GitHub OIDC for Play without a service-account key', () => {
     expect(workflow).toContain('id-token: write');
     expect(workflow).toContain(
-      'google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093',
+      'google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77',
     );
     expect(workflow).toContain(
       'google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262',

@@ -199,10 +199,7 @@ export interface SDKHostContext {
 
 /** Host-owned context keys a plugin shortcut's `when` may read. */
 export type SDKShortcutHostContextKey =
-  | 'composerFocused'
-  | 'terminalFocused'
-  | 'dialogOpen'
-  | 'dockFocused';
+  'composerFocused' | 'terminalFocused' | 'dialogOpen' | 'dockFocused';
 
 /**
  * When a shortcut may fire. A string is a host context key above or the name

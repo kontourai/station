@@ -23,8 +23,7 @@ const require = createRequire(import.meta.url);
 /** Source labels for package-contributed skills (extends the skill config
  * `source` vocabulary in config-loader-storage). */
 export type CanonicalSkillSourceLabel =
-  | 'flow-agents'
-  | `agent-plugin:${string}`;
+  'flow-agents' | `agent-plugin:${string}`;
 
 /** A read-only directory of SKILL.md skill folders contributed by a package. */
 export interface CanonicalSkillSource {

@@ -55,8 +55,7 @@ export type OpenCodeListingFailure =
   | 'oversized';
 
 export type OpenCodeListingResult =
-  | { ok: true; stdout: string }
-  | { ok: false; reason: OpenCodeListingFailure };
+  { ok: true; stdout: string } | { ok: false; reason: OpenCodeListingFailure };
 
 export interface OpenCodeListingOptions {
   timeoutMs?: number;

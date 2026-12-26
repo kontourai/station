@@ -35,8 +35,7 @@ export function describeProviderDefaultFailure(text: string, code?: string) {
 }
 
 export type ProviderRecoveryTarget =
-  | 'active-station'
-  | { environmentId?: string | null };
+  'active-station' | { environmentId?: string | null };
 
 interface ProviderAmbiguityRecoveryProps {
   target: ProviderRecoveryTarget;

@@ -7,9 +7,7 @@ import {
 // ── Surface trust bundles (project-scoped) ────────────────────────────────
 
 export type TrustBundleSourceVM =
-  | 'workspace'
-  | 'station-home'
-  | 'veritas-evidence';
+  'workspace' | 'station-home' | 'veritas-evidence';
 
 export interface TrustBundleSummaryVM {
   id: string;

@@ -86,8 +86,7 @@ export interface TurnDedupReleaseCommand {
   readonly now: number;
 }
 export type TurnDedupSettleResult =
-  | { readonly kind: 'applied' }
-  | { readonly kind: 'stale' };
+  { readonly kind: 'applied' } | { readonly kind: 'stale' };
 
 export interface TurnDedupReadCommand {
   readonly type: 'turnDedup.read';
@@ -124,8 +123,7 @@ export interface TurnBoundaryCreateCommand {
   readonly now: string;
 }
 export type TurnBoundaryCreateResult =
-  | { readonly kind: 'applied' }
-  | { readonly kind: 'busy' };
+  { readonly kind: 'applied' } | { readonly kind: 'busy' };
 
 export interface TurnBoundaryPrepareCommand {
   readonly type: 'turnBoundary.prepare';
@@ -151,8 +149,7 @@ export interface TurnBoundaryBeginInvocationCommand {
 }
 /** An applied retry acknowledges the same begin; it never authorizes a second effect. */
 export type TurnBoundaryBeginInvocationResult =
-  | { readonly kind: 'applied' }
-  | { readonly kind: 'refused' };
+  { readonly kind: 'applied' } | { readonly kind: 'refused' };
 
 export interface TurnBoundaryResumePreparedCommand {
   readonly type: 'turnBoundary.resumePrepared';
@@ -169,8 +166,7 @@ export interface TurnBoundaryResumePreparedCommand {
   readonly now: string;
 }
 export type TurnBoundaryResumePreparedResult =
-  | { readonly kind: 'applied' }
-  | { readonly kind: 'refused' };
+  { readonly kind: 'applied' } | { readonly kind: 'refused' };
 
 export interface PreparedSettlementInput {
   readonly boundaryId: string;
@@ -194,8 +190,7 @@ export interface TurnBoundaryRecordDefinitiveRefusalCommand
 }
 
 export type PreparedSettlementResult =
-  | { readonly kind: 'applied' }
-  | { readonly kind: 'refused' };
+  { readonly kind: 'applied' } | { readonly kind: 'refused' };
 
 /** Latched owned acceptance; neither acknowledgement authorizes another effect. */
 export interface TurnBoundaryAcceptInvocationCommand {
@@ -373,8 +368,7 @@ export interface RequestKeyCompleteCommand {
   readonly result: string;
 }
 export type RequestKeyWriteResult =
-  | { readonly kind: 'applied' }
-  | { readonly kind: 'missing' };
+  { readonly kind: 'applied' } | { readonly kind: 'missing' };
 
 export interface RequestKeyReleaseCommand {
   readonly type: 'requestKeys.release';

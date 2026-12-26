@@ -27,8 +27,7 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 export type NotificationPreferencesReadStatus = 'ok' | 'unavailable' | 'failed';
 
 export type NotificationMuteTarget =
-  | { kind: 'agent'; agent: string }
-  | { kind: 'project'; projectId: string };
+  { kind: 'agent'; agent: string } | { kind: 'project'; projectId: string };
 
 export type NotificationMuteResult = 'muted' | 'unavailable' | 'failed';
 

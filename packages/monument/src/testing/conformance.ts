@@ -27,11 +27,7 @@ import {
  */
 /** The machines a case drives. A host that keeps only some runs only those. */
 export type KernelConformanceArea =
-  | 'turnDedup'
-  | 'turnBoundary'
-  | 'requestKeys'
-  | 'steerReceipts'
-  | 'inbox';
+  'turnDedup' | 'turnBoundary' | 'requestKeys' | 'steerReceipts' | 'inbox';
 
 export interface KernelConformanceCase {
   readonly name: string;

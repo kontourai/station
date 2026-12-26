@@ -320,10 +320,7 @@ export type SessionWorktreeDiscard =
 
 /** Git refused before removing anything, could not finish, or was interrupted. */
 export type WorktreeRemovalFailure =
-  | 'locked'
-  | 'refused'
-  | 'incomplete'
-  | 'signaled';
+  'locked' | 'refused' | 'incomplete' | 'signaled';
 
 /** `git worktree remove` did not remove the worktree. */
 export class WorktreeRemovalError extends Error {

@@ -155,6 +155,11 @@ describe('animateScrollToBottom', () => {
     expect(prefersInstantScroll()).toBe(false);
     vi.stubGlobal(
       'matchMedia',
+      vi.fn(() => ({ matches: false, media: 'not all' })),
+    );
+    expect(prefersInstantScroll()).toBe(true);
+    vi.stubGlobal(
+      'matchMedia',
       vi.fn((query: string) => ({
         matches: query === '(prefers-reduced-motion: reduce)',
         media: query,

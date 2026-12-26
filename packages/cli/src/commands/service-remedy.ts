@@ -46,8 +46,7 @@ export function shellArgument(value: string): string {
 }
 
 export type ServiceInstallRemedy =
-  | { command: string; reason?: undefined }
-  | { command: null; reason: string };
+  { command: string; reason?: undefined } | { command: null; reason: string };
 
 /**
  * The command a remedy runs: `launcher`, which exports `stationRoot` as
