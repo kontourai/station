@@ -133,7 +133,8 @@
 /* Its words start where the label's do. The focus ring keeps all four sides,
    with the label far enough above it. */
 .empty.empty--compact.empty--glyph > .empty__action .button--link {
-  margin-block-start: var(--k-space-1);
+  justify-content: flex-start;
+  margin-block-start: var(--k-space-2);
   padding-inline: 0;
   border-width: 0;
 }
