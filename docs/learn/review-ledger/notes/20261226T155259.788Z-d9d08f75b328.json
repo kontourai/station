@@ -1,0 +1,27 @@
+{
+  "revision": "11251d6aae05f44f9661a2934c0b78f121d5d36e",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the sharing route, pending flags, Settings query intervals and tests. The guide now distinguishes the 30-second save and one-minute restart checks from subsequent 15-second reads. A new review first checks active and pending state. No extra approval or restart is sent by the timer.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the browser and app controls through confirmation to the status chip. Still checking now keeps reading automatically. Removed the instruction to press Check again. This review covers source and copy only.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the sharing row, approval error copy and automatic status reads against the sharing and consent sections. Only the read interval and feedback change after a delay. The host still owns native approval, the browser uses the separate review page, and only the operator can request a change.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the sharing row, approval error copy and automatic status reads against the sharing and consent sections. Only the read interval and feedback change after a delay. The host still owns native approval, the browser uses the separate review page, and only the operator can request a change.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the sharing row, approval error copy and automatic status reads against the sharing and consent sections. Only the read interval and feedback change after a delay. The host still owns native approval, the browser uses the separate review page, and only the operator can request a change.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the sharing row, approval error copy and automatic status reads against the sharing and consent sections. Only the read interval and feedback change after a delay. The host still owns native approval, the browser uses the separate review page, and only the operator can request a change.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the sharing row, approval error copy and automatic status reads against the sharing and consent sections. Only the read interval and feedback change after a delay. The host still owns native approval, the browser uses the separate review page, and only the operator can request a change.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Inspected the tests for late save, lost reply, rollback, offline recovery, browser expiry and guarding a second submission. They exercise the Settings caller using a simulated host. They do not qualify native dialogs or devices.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Inspected the tests for late save, lost reply, rollback, offline recovery, browser expiry and guarding a second submission. They exercise the Settings caller using a simulated host. They do not qualify native dialogs or devices.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected the tests for late save, lost reply, rollback, offline recovery, browser expiry and guarding a second submission. They exercise the Settings caller using a simulated host. They do not qualify native dialogs or devices.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Inspected the tests for late save, lost reply, rollback, offline recovery, browser expiry and guarding a second submission. They exercise the Settings caller using a simulated host. They do not qualify native dialogs or devices.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}
