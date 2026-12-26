@@ -16,6 +16,7 @@ import { EventEmitter } from 'node:events';
 import { isRecord } from './ndjson.ts';
 import {
   BOOT_STEP_LIMIT_MAX_MS,
+  CORE_PORT_TAKEN_EXIT_CODE,
   CORE_STARTUP_REFUSED_EXIT_CODE,
   type GenerationState,
   type GenerationStatus,
@@ -1065,11 +1066,15 @@ export class GenerationManager {
       this.options.onFailedStart?.({
         reason: refused
           ? 'refused'
-          : endedItself
-            ? 'exited'
-            : parked === 'ok'
-              ? 'stood-still'
-              : 'never-loaded',
+          : gen.exitCode === CORE_PORT_TAKEN_EXIT_CODE
+            ? 'port-taken'
+            : endedItself
+              ? 'exited'
+              : parked === 'ok'
+                ? 'stood-still'
+                : 'never-loaded',
+        // An end by a signal, such as for want of memory, is not its own.
+        ...(endedItself && gen.exitCode ? { code: gen.exitCode } : {}),
         ...gen.boot,
       });
     if (refused) {

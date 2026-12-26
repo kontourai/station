@@ -3224,7 +3224,11 @@ root (for example `browser` pointing at another volume) is kept as that link,
 and what it points to is neither snapshotted nor rolled back. The trial has 240 seconds to prove its
 identity; if it does, the update commits and `current` follows it. If it does
 not, the launcher restores the backup, including `.station-home-schema.json`,
-and restarts the previous version. A trial gets at most two attempts, and a
+and restarts the previous version. A new version that crashes at every start
+goes back after the third time, without waiting for the 240 seconds; one that
+finds its port taken is tried for the whole time. What its last start came to
+is kept as `lastStart` with the update in `service-state.json` and in
+`GET /core-update/service-update`. A trial gets at most two attempts, and a
 launcher that is killed at any point finishes the same update when it starts
 again. A restore that fails is retried up to three times (each failure
 restarts the unit). After that the update needs a decision: the launcher keeps

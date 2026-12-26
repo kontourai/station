@@ -5,6 +5,7 @@ import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.t
 import { supervisorRunDir } from '../protocol.ts';
 import {
   clearStartRecord,
+  crashesAtEveryStart,
   pauseBeforeStart,
   readStartRecord,
   recordFailedStart,
@@ -56,6 +57,33 @@ describe('what failed starts leave beside the start lock', () => {
     );
     clearStartRecord(runDir, 'container');
     expect(readStartRecord(runDir, 'container')).toBeUndefined();
+  });
+
+  it('counts the crashes up to the last failure, which something else ends', () => {
+    const runDir = makeTempDir('start-record-');
+    const crash = { reason: 'exited', code: 3 } as const;
+    const after = (...ends: Parameters<typeof recordFailedStart>[2][]) => {
+      clearStartRecord(runDir, 't');
+      for (const end of ends) recordFailedStart(runDir, 't', end, 1);
+      return crashesAtEveryStart(readStartRecord(runDir, 't')!);
+    };
+    expect(after(crash, crash)).toBe(false);
+    expect(after(crash, crash, crash)).toBe(true);
+    for (const other of [
+      { reason: 'port-taken', code: 75 },
+      { reason: 'stood-still' },
+      { reason: 'never-loaded' },
+      { reason: 'could-not-begin' },
+      // Ended by a signal, such as for want of memory.
+      { reason: 'exited' },
+    ] as const) {
+      expect(after(crash, crash, other, crash)).toBe(false);
+      expect(after(other, other, other)).toBe(false);
+    }
+    after({ reason: 'port-taken', code: 75 });
+    expect(readStartRecord(runDir, 't')!.says).toBe(
+      'Station has not started once: the last start found that another program uses its port.',
+    );
   });
 
   it('a damaged record is none, and the next failure starts one anew', () => {

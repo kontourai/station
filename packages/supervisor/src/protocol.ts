@@ -28,6 +28,8 @@ import { posix, win32 } from 'node:path';
 
 /** A core cannot start until an operator repairs its home or machine policy. */
 export const CORE_STARTUP_REFUSED_EXIT_CODE = 78;
+/** Another program has a port that the core needs. It may let go of it. */
+export const CORE_PORT_TAKEN_EXIT_CODE = 75;
 
 export const SUPERVISOR_PROTOCOL = Object.freeze({ major: 1, minor: 5 });
 

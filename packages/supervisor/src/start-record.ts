@@ -20,6 +20,7 @@ const REASONS = [
   'stood-still',
   'exited',
   'refused',
+  'port-taken',
   'never-loaded',
   // It failed before there was a server to start, such as in a build.
   'could-not-begin',
@@ -28,6 +29,8 @@ const REASONS = [
 /** Why a start did not come to serve, and how far it had come. */
 export interface FailedStart {
   readonly reason: (typeof REASONS)[number];
+  /** With what its program ended, when it ended by itself with an error. */
+  readonly code?: number;
   readonly step?: string;
   readonly done?: number;
   readonly total?: number;
@@ -37,6 +40,8 @@ export interface StartRecord extends FailedStart {
   readonly version: 1;
   /** Failed starts in a row, across restarts of the supervisor. */
   readonly failures: number;
+  /** How many of them, up to the last one, ended by themselves with an error. */
+  readonly crashes?: number;
   readonly firstAt: number;
   readonly lastAt: number;
   /** Which version failed, as {@link startedVersion} names it. */
@@ -63,6 +68,7 @@ function parse(raw: string): StartRecord | undefined {
       whole(value.failures) &&
       whole(value.firstAt) &&
       whole(value.lastAt) &&
+      (value.crashes === undefined || whole(value.crashes)) &&
       typeof value.says === 'string' &&
       REASONS.some((reason) => reason === value.reason) &&
       (value.of === undefined || typeof value.of === 'string') &&
@@ -112,9 +118,11 @@ export function recordFailedStart(
 ): StartRecord {
   const before = readStartRecord(runDir, instance);
   const failures = (before?.failures ?? 0) + 1;
+  const crashed = failed.reason === 'exited' && failed.code !== undefined;
   const record: StartRecord = {
     version: 1,
     failures,
+    ...(crashed ? { crashes: (before?.crashes ?? 0) + 1 } : {}),
     firstAt: before?.firstAt ?? now,
     lastAt: now,
     ...(of ? { of } : {}),
@@ -206,6 +214,7 @@ function describe(record: FailedStart & { failures: number }): string {
     'stood-still': `stood still ${place}`,
     exited: `ended by itself ${place}`,
     refused: 'refused to run on this data',
+    'port-taken': 'found that another program uses its port',
     'never-loaded': 'could not load its program',
     'could-not-begin': 'could not begin',
   }[reason];
@@ -226,6 +235,16 @@ export function pauseBeforeStart(
     15 * 60_000,
   );
   return Math.max(0, Math.min(pause, record.lastAt + pause - now));
+}
+
+/**
+ * Whether a new version that is on trial has shown that it doesn't start: more
+ * time doesn't help one that crashes at every start. A port that another
+ * program has, a start that stands still and one that something else ended say
+ * nothing about it, and break the row.
+ */
+export function crashesAtEveryStart(record: StartRecord): boolean {
+  return (record.crashes ?? 0) >= TELL_AFTER_FAILED_STARTS;
 }
 
 /** Whether more time could have helped a start that failed like this. */

@@ -402,6 +402,43 @@ describe('service supervisor', () => {
     },
   );
 
+  test('a trial tells its launcher what its start came to, and ends without a pause', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const baseDir = makeTempDir('service-run-trial-');
+    const exit = vi.fn();
+    const onFailedStart = vi.fn();
+    const setTimer = vi.fn((callback: () => void, _ms: number) => {
+      callback();
+      return 1 as never;
+    });
+    const start = vi.fn().mockRejectedValue(new Error('did not start'));
+    await superviseService(
+      { ...lifecycle, baseDir },
+      {
+        exit,
+        launcherLink: {
+          context: { role: 'trial' },
+          onFailedStart,
+          onReady: vi.fn(),
+          tick: vi.fn(),
+        } as never,
+        onSignal: vi.fn(),
+        publishServiceLiveness: vi.fn(),
+        claimServiceHost: () => ({ won: true, published: false }),
+        serviceHostIsOwned: () => true,
+        setTimer,
+        start,
+        stop: vi.fn(),
+      },
+    );
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ onTrial: true });
+    expect(onFailedStart).toHaveBeenCalledWith(
+      'Station has not started once: the last start could not begin.',
+    );
+    expect(setTimer.mock.calls[0]?.[1]).toBeLessThan(1_000);
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
   test('waits for an in-flight start to publish before SIGTERM cleanup exits', async () => {
     let finishStart: (() => void) | undefined;
     const start = vi.fn(

@@ -291,6 +291,9 @@ export type ServiceStagePhase = 'downloading' | 'verifying' | 'installing';
  * - `rolled-back` / `failed`: the launcher kept (or returned to)
  *   `fromVersion`; `reason` is the launcher's code (e.g. `prepared-timeout`,
  *   `candidate-exited:1`, `backup-failed`).
+ * - `lastStart`, in these and in `updating`: what the new version's last
+ *   failed start came to, in one sentence without paths; absent when none
+ *   failed, and from launchers before it was kept.
  * - `needs-operator`: the launcher could not restore the home to roll the
  *   update back, `restoreAttempts` times; it keeps the backup, runs no
  *   version, and retries once each time the service is stopped and started.
@@ -325,6 +328,7 @@ export type ServiceUpdateProgress =
       phase: ServiceUpdatePhase;
       fromVersion: string;
       targetVersion: string;
+      lastStart?: string;
       attempts: number;
     }
   | {
@@ -339,6 +343,7 @@ export type ServiceUpdateProgress =
       requestId: string | null;
       fromVersion: string;
       targetVersion: string;
+      lastStart?: string;
       reason: string;
       finishedAt: string;
     }
@@ -347,6 +352,7 @@ export type ServiceUpdateProgress =
       requestId: string | null;
       fromVersion: string;
       targetVersion: string;
+      lastStart?: string;
       reason: string;
       restoreAttempts: number;
       finishedAt: string;

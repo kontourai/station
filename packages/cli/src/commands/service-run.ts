@@ -116,6 +116,8 @@ function defaultOwnBirth(): string | null {
 const CHECK_INTERVAL_MS = 5_000;
 /** After a failed start, before the service manager starts this again. */
 const SHORTEST_PAUSE_MS = 5_000;
+/** For the last message to the launcher to leave this process. */
+const TELL_LAUNCHER_MS = 250;
 const HOME_LOCK_POLL_MS = 1_000;
 
 /**
@@ -533,6 +535,8 @@ export async function superviseService(
             generation = spawned;
           },
           onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
+          onTrial: launcherLink?.context.role === 'trial',
+          onFailedStart: (failed) => launcherLink?.onFailedStart?.(failed.says),
           allowedOrigins: lifecycle.allowedOrigins,
           baseDir: lifecycle.baseDir,
           build: buildIfStale,
@@ -559,11 +563,14 @@ export async function superviseService(
           continue;
         }
         // The service manager or the container starts this again at once, so
-        // what keeps failing is paused for here.
-        const delay = Math.max(
-          SHORTEST_PAUSE_MS,
-          pauseBeforeStart(recordOfThisStart(), now()),
-        );
+        // what keeps failing is paused for here. After a trial the launcher
+        // goes back instead, and the version before should serve soon.
+        const record = recordOfThisStart();
+        const onTrial = launcherLink?.context.role === 'trial';
+        if (onTrial) launcherLink?.onFailedStart?.(record.says);
+        const delay = onTrial
+          ? TELL_LAUNCHER_MS
+          : Math.max(SHORTEST_PAUSE_MS, pauseBeforeStart(record, now()));
         console.error(
           `Station service start failed; exiting after ${delay}ms:`,
           error,

@@ -1318,6 +1318,23 @@ class Launcher {
     if (message.type === 'prepared')
       await this.onPrepared(managed, message.updateId);
     if (message.type === 'progress') this.onProgress(managed, message);
+    if (message.type === 'start-failed') this.onStartFailed(managed, message);
+  }
+
+  /** Kept with the update, so that its end can say what the last start did. */
+  onStartFailed(managed, { updateId, says }) {
+    const update = this.state.update;
+    if (
+      managed.role !== 'trial' ||
+      update?.status !== 'pending' ||
+      update.id !== updateId ||
+      typeof says !== 'string'
+    )
+      return;
+    this.persist({
+      ...this.state,
+      update: { ...update, lastStart: says.slice(0, 300) },
+    });
   }
 
   /**
@@ -1552,6 +1569,7 @@ class Launcher {
         ? 'failed'
         : 'rolled-back',
       reason,
+      ...(update.lastStart ? { lastStart: update.lastStart } : {}),
       attempts: update.attempts,
       finishedAt: new Date().toISOString(),
     };
@@ -1561,7 +1579,9 @@ class Launcher {
     );
     rmSync(backupDir, { recursive: true, force: true });
     pointCurrentAt(this.installRoot, update.fromVersion);
-    log(`update to ${update.targetVersion} ${finished.status}: ${reason}`);
+    log(
+      `update to ${update.targetVersion} ${finished.status}: ${reason}${update.lastStart ? ` (${update.lastStart})` : ''}`,
+    );
     this.startChild(update.fromVersion, 'active');
   }
 
@@ -1581,6 +1601,7 @@ class Launcher {
       ...(update.requestId ? { requestId: update.requestId } : {}),
       status: 'needs-operator',
       reason,
+      ...(update.lastStart ? { lastStart: update.lastStart } : {}),
       attempts: update.attempts,
       restoreAttempts,
       finishedAt: new Date().toISOString(),

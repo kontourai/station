@@ -439,6 +439,18 @@ describe('GenerationManager', () => {
       expect(served()).toBe(1);
     });
 
+    it.each([
+      [3, null, { reason: 'exited', code: 3 }],
+      [75, null, { reason: 'port-taken', code: 75 }],
+      [null, 'SIGKILL', { reason: 'exited' }],
+    ] as const)('tells what ended it: %s %s', async (code, signal, end) => {
+      const { generations, failed } = slow();
+      await vi.advanceTimersByTimeAsync(10);
+      generations[0]!.exit(code, signal);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(failed).toEqual([end]);
+    });
+
     it('a service never gives up, and pauses as long as it is told', async () => {
       let pause = 0;
       const { generations, giveUps, launchTimes } = slow({

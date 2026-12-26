@@ -438,6 +438,8 @@ export interface ServiceLauncherLink {
   onReady(): void;
   /** A trial's first start moved on: it isn't standing still. */
   onProgress?(limitMs: number | undefined): void;
+  /** A start of a trial's server failed; it says why for a person. */
+  onFailedStart?(says: string): void;
   /** One supervisor check: picks up a queued update request. */
   tick(): void;
 }
@@ -583,6 +585,10 @@ export function createServiceLauncherLink(
           updateId: context.updateId,
           ...(limitMs === undefined ? {} : { limitMs }),
         });
+    },
+    onFailedStart(says) {
+      if (role === 'trial' && context.updateId)
+        send({ type: 'start-failed', updateId: context.updateId, says });
     },
     tick() {
       if (role !== 'active' || busy || !existsSync(paths.request)) return;

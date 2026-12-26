@@ -454,6 +454,10 @@ function launcherUpdateProgress(
     requestId,
     fromVersion: update.fromVersion,
     targetVersion: update.targetVersion,
+    // Only an update with a start that failed carries it.
+    ...(typeof update.lastStart === 'string' && update.status !== 'committed'
+      ? { lastStart: update.lastStart }
+      : {}),
   };
   if (update.status === 'pending') {
     if (!PHASES.includes(update.phase as ServiceUpdatePhase)) return null;

@@ -3947,15 +3947,16 @@ describe('lifecycle instance state', () => {
   describe('a supervised start: the supervisor judges, the command passes it on', () => {
     const url = 'http://localhost:3246/api/system/identity';
     const says = 'the last start stood still at “tasks” (40 of 125).';
-    const record = (failures: number, lastAt: number) => ({
+    const record = (failures: number, lastAt: number, crashes?: number) => ({
       version: 1 as const,
       failures,
+      ...(crashes === undefined ? {} : { crashes }),
       firstAt: 1,
       lastAt,
       reason: 'stood-still' as const,
       says: `Failed ${failures}: ${says}`,
     });
-    const waitFor = async (keepTrying: boolean) => {
+    const waitFor = async (keepTrying: boolean | 'on-trial') => {
       vi.useFakeTimers();
       let answering = false;
       let alive = true;
@@ -4007,8 +4008,8 @@ describe('lifecycle instance state', () => {
         die: () => {
           alive = false;
         },
-        fail: (failures: number) => {
-          failed = record(failures, failures * 10);
+        fail: (failures: number, crashes?: number) => {
+          failed = record(failures, failures * 10, crashes);
         },
         pass: (ms: number) => vi.advanceTimersByTimeAsync(ms),
       };
@@ -4058,6 +4059,34 @@ describe('lifecycle instance state', () => {
       start.answer();
       await start.pass(1_000);
       expect(start.settled()).toBe('ok');
+    });
+
+    it('a new version on trial gives up when it crashes at every start, and for nothing else', async () => {
+      const start = await waitFor('on-trial');
+      // Standing still, and a port that somebody has: no word on the version.
+      for (const failures of [8, 9, 10, 11]) {
+        start.fail(failures);
+        await start.pass(60_000);
+      }
+      start.fail(12, 1);
+      await start.pass(1_000);
+      start.fail(13, 2);
+      await start.pass(1_000);
+      expect(start.settled()).toBeNull();
+      start.fail(14, 3);
+      await start.pass(1_000);
+      expect(String(start.settled())).toContain(`Failed 14: ${says}`);
+    });
+
+    it('a service that is no trial goes on after any number of crashes', async () => {
+      const start = await waitFor(true);
+      for (const crashes of [1, 2, 3, 4]) {
+        start.fail(8 + crashes, crashes);
+        await start.pass(60_000);
+      }
+      expect(start.settled()).toBeNull();
+      start.die();
+      await start.pass(60_000);
     });
 
     it('a supervisor that is gone ends the wait at once', async () => {

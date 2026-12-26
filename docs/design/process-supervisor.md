@@ -879,6 +879,14 @@ stops trying. The wait for a start is judged only here: `station start` waits
 for as long as the supervisor lets a start go on, and stops after three
 failures of its own; under `station service run` it does not stop.
 
+A version that an update has on trial is the exception. When it ends by itself
+with an error three times in a row (`crashes`), `service run` ends too and the
+launcher goes back, after seconds rather than the whole time of the trial.
+Three ends say nothing about the version, and break the row: a start that
+stood still, one that a signal ended, and one that found its port taken. For
+the last a supervised core exits with the reserved code `75`, which is retried
+like any other end.
+
 ## Bounded setup commands (protocol 1.4)
 
 A reviewed engine installer is a server-owned terminal workload with a finite

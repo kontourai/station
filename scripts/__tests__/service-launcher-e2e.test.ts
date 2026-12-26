@@ -278,6 +278,12 @@ describe('a service updates itself across two real archives (#2675 D)', {
     expect(update).toMatchObject({
       status: 'rolled-back',
       reason: 'candidate-exited:3',
+      lastStart: 'The last start ended by itself.',
+    });
+    // The page can say it once the version before serves again.
+    expect(readServiceUpdateProgress(install.installRoot)).toMatchObject({
+      state: 'rolled-back',
+      lastStart: 'The last start ended by itself.',
     });
     expect(fixtureLog(install)).toContain('1.1.0 schema 3');
     await waitFor(

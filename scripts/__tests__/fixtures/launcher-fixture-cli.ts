@@ -140,6 +140,8 @@ async function serviceRun(): Promise<void> {
     }
     writeFileSync(join(home, 'config', 'trial-wrote.json'), `"${version}"\n`);
     if (fixture.trial === 'exit') {
+      link.onFailedStart?.('The last start ended by itself.');
+      await new Promise((resolve) => setTimeout(resolve, 250));
       log('trial-exit');
       process.exit(3);
     }

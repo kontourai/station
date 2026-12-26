@@ -154,6 +154,7 @@ import {
   WORKLOAD_HOST_BUNDLE_NAME,
 } from '@kontourai/station-supervisor/protocol';
 import {
+  crashesAtEveryStart,
   readStartRecord,
   START_FAILED_ADVICE,
   type StartRecord,
@@ -1722,6 +1723,10 @@ interface InstanceSelector {
 export interface StartOptions extends InstanceSelector {
   /** The server said that its start moved on (`service run` only). */
   onStartProgress?: (limitMs: number | undefined) => void;
+  /** A new version that an update tries: it may show that it doesn't start. */
+  onTrial?: boolean;
+  /** Told of each start of the server that failed (`service run` only). */
+  onFailedStart?: (failed: StartRecord) => void;
   safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
@@ -4007,8 +4012,14 @@ export interface IdentityWaitOptions {
    * on the port. It says each failed try once, and stops after a few.
    */
   failedStarts?: () => StartRecord | undefined;
-  /** A service: it waits on, and the page says why, instead of stopping. */
-  keepTrying?: boolean;
+  /**
+   * A service: it waits on, and the page says why, instead of stopping. A
+   * version `on-trial` stops when it crashes at every start, so that an update
+   * goes back at once.
+   */
+  keepTrying?: boolean | 'on-trial';
+  /** Told of each start that failed since this wait began. */
+  onFailedStart?: (failed: StartRecord) => void;
   extensionMs?: number;
   maxExtensions?: number;
   log?: (line: string) => void;
@@ -4127,9 +4138,12 @@ export async function waitForIdentity(
     const failed = options?.failedStarts?.();
     if (failed && failed.lastAt !== told) {
       told = failed.lastAt;
+      options?.onFailedStart?.(failed);
       if (
-        !options?.keepTrying &&
-        failed.failures - (before?.failures ?? 0) >= TELL_AFTER_FAILED_STARTS
+        options?.keepTrying
+          ? options.keepTrying === 'on-trial' && crashesAtEveryStart(failed)
+          : failed.failures - (before?.failures ?? 0) >=
+            TELL_AFTER_FAILED_STARTS
       )
         throw new Error(`${failed.says} ${START_FAILED_ADVICE}`);
       log(`${failed.says} Trying again.`);
@@ -5483,7 +5497,12 @@ export async function start(requested: StartOptions = {}): Promise<void> {
             signal,
             ...(launch.supervised
               ? {
-                  keepTrying: opts.supervisorPid !== undefined,
+                  keepTrying:
+                    opts.supervisorPid !== undefined &&
+                    (opts.onTrial ? 'on-trial' : true),
+                  ...(opts.onFailedStart
+                    ? { onFailedStart: opts.onFailedStart }
+                    : {}),
                   failedStarts: () =>
                     readStartRecord(
                       supervisorRunDir(generation.baseDir),
