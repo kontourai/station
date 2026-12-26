@@ -110,7 +110,8 @@ Sites that require a redirect to another origin for sign-in may not work.
 ## Browser activity in a conversation
 
 On a phone-sized conversation, **Open browser** opens the latest live tab
-bound to that conversation in a child pane. **Back to Chat** returns to the
+bound to that conversation in a child pane. It isn't offered while that tab is
+already on the screen. **Back to Chat** returns to the
 conversation and leaves the tab running. If the full pane cannot open, the
 chat offers a compact browser view. In the pane's **Sessions** list, toggle
 **From this chat** to find tabs associated with the active chat.
