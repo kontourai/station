@@ -24,7 +24,15 @@ export function workRequestIds(item: HomeWorkItem, facts?: TaskRun): string[] {
   ].filter((id): id is string => Boolean(id));
 }
 
-/** How many open requests one row has. 0 means it doesn't need the reader. */
+/**
+ * How many open requests one row has. 0 means it doesn't need the reader.
+ *
+ * Where a Task and its chat both have a row, one request can match both. Every
+ * page then puts it in the same place: a request from a run stands at the
+ * chat, because it is answered there, and a question left on a Task
+ * (`task-question`) stands at the Task. The Task's row shows its run's request
+ * only where the chat has no row of its own.
+ */
 export function workRequests(
   needs: Pick<NeedsYou, 'requestsOf'>,
   item: HomeWorkItem,

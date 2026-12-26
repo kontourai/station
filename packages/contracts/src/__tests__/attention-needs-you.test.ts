@@ -80,6 +80,28 @@ test('requests, chats and one chat are answered from the same open requests', ()
   expect(needs.requestsOf(['third'])).toBe(0);
 });
 
+test('a heading counts the chats of its own rows as the total does', () => {
+  const needs = needsYou({
+    items: [
+      ...items,
+      question('q', {
+        kind: 'task-question',
+        sessionId: 'run',
+        source: { taskId: 'task', key: 'tier', version: 1 },
+      }),
+      question('approval', { sessionId: 'run' }),
+    ],
+  });
+
+  // A Task and its own chat are one. Two chats folded into a row stay two.
+  expect(needs.chatsOf(['task', 'run'])).toBe(1);
+  expect(needs.chatsOf(['first', 'second'])).toBe(2);
+  expect(needs.chatsOf(['first', 'third'])).toBe(1);
+  expect(needs.chatsOf(['first', 'later', 'second', 'task', 'run'])).toBe(
+    needs.chats,
+  );
+});
+
 test('a chat without a known id is never given the requests that have no chat', () => {
   expect(needsYou({ items }).requestsOf([undefined])).toBe(0);
   expect(needsYou({ items }).requestsOf([])).toBe(0);

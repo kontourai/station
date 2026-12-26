@@ -980,6 +980,13 @@ export interface NeedsYou {
    * it doesn't need the reader.
    */
   requestsOf(ids: Iterable<string | undefined>): number;
+  /**
+   * `chats`, among these chats and Tasks only: for the heading of a list that
+   * a filter narrows. For a list of everything the two are the same number. A
+   * Task and its own chat are one, a chat and its subagent's chat are two,
+   * whether or not a list folds them into one row.
+   */
+  chatsOf(ids: Iterable<string | undefined>): number;
 }
 
 /**
@@ -999,8 +1006,26 @@ export function isRequestOf(
   return false;
 }
 
+/** What a request counts as in `chats`. Undefined when it has no chat or Task. */
+function requestChat(request: AttentionItem): string | undefined {
+  return (
+    request.conversationId ??
+    request.sessionId ??
+    (request.kind === 'task-question' ? request.source.taskId : undefined)
+  );
+}
+
+function countChats(requests: readonly AttentionItem[]): number {
+  return new Set(requests.flatMap((request) => requestChat(request) ?? []))
+    .size;
+}
+
 export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
   const open = (read?.items ?? []).filter(isNeedsYouAttentionItem);
+  const of = (ids: Iterable<string | undefined>) => {
+    const names = [...ids];
+    return open.filter((request) => isRequestOf(request, names));
+  };
   return {
     known: read !== undefined,
     // The Station's own numbers win: older Stations don't send them.
@@ -1008,18 +1033,9 @@ export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
     requestsByProject: read?.needsYouCountByProject
       ? new Map(Object.entries(read.needsYouCountByProject))
       : attentionProjectCounts(open),
-    chats: new Set(
-      open.flatMap(
-        (item) =>
-          item.conversationId ??
-          item.sessionId ??
-          (item.kind === 'task-question' ? item.source.taskId : []),
-      ),
-    ).size,
-    requestsOf(ids) {
-      const names = [...ids];
-      return open.filter((item) => isRequestOf(item, names)).length;
-    },
+    chats: countChats(open),
+    requestsOf: (ids) => of(ids).length,
+    chatsOf: (ids) => countChats(of(ids)),
   };
 }
 
