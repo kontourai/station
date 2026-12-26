@@ -10,9 +10,9 @@ import {
   type ProjectIdentityView,
   type ProjectPortableIdentity,
   type ProjectRepoResource,
-  type ProjectSetupObstacle,
   selectPrimaryResource,
 } from '@kontourai/station-contracts/project-identity';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
 import {
   FileStorageAlreadyExistsError,
   FileStorageConflictError,

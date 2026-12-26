@@ -4,7 +4,6 @@ import {
   isPrincipalRef,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
-import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-identity';
 import {
   GRANTABLE_PROJECT_ROLES,
   PROJECT_MEMBER_ROLES,
@@ -16,6 +15,7 @@ import {
   type ProjectMembershipScope,
   type ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
 import { z } from 'zod/v3';
 import {
   eraseRows,

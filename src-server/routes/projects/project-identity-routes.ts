@@ -1,9 +1,9 @@
 import {
-  PROJECT_SETUP_OBSTACLES,
   PROJECT_SETUP_UNFINISHED_CODE,
   type ProjectAttachResult,
   type ProjectIdentityView,
 } from '@kontourai/station-contracts/project-identity';
+import { PROJECT_SETUP_OBSTACLES } from '@kontourai/station-contracts/project-setup';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
