@@ -6216,6 +6216,26 @@ model/pricing attribution stays unknown or unpriced. The window records
 observations, not a billing statement or precise consumption dates. See
 [Profile measurement scopes](../guides/monitoring.md#profile-usage-and-paired-people).
 
+### Local usage before and after a pull request opens
+
+`GET /api/analytics/landing-tax` requires owner standing on a personal Station,
+`access:manage` and the Pull request agent feedback preview. It accepts the
+same 7, 14 or 30 day UTC windows as the usage rollup and an optional
+`projectSlug`. It reads local authorized aggregate receipts and cached
+observations for readable Task-kept declarations. It makes no forge request.
+
+The response includes `window`, `coverage`, counts of attributed, unmatched,
+unsupported and after-close receipts, and observed merged and closed-unmerged PR
+counts. Only a single distinct PR per Task with known opening time and known
+state qualifies. A closed or merged PR also needs its end time. Only per-turn
+reports with both input and output count. Cumulative session totals are excluded.
+
+With attributable reports, `prePrOpenTokens` and `postPrOpenTokens` split
+input plus output at PR creation. `closedUnmergedTokens` overlaps those totals.
+`landingTaxRatio` is the post-open share of measured tokens and is absent
+when their sum is zero. The bounded sample can be partial. Review and useful
+follow-up work count too. This ratio cannot establish waste or savings.
+
 ### Export Retained Canonical Usage Observations
 
 `GET /api/analytics/usage-export` returns

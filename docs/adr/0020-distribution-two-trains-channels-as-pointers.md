@@ -183,6 +183,10 @@ signature and per-artifact SHA-256 checks are unchanged, and an unsigned or
 mismatched archive is refused. The authenticated `gh` path and its
 source-release branch are removed (#2960).
 
+There is no maximum age on a manifest. A Stable release is often months old and
+still the newest one, so a limit would need the release key in a scheduled job,
+and installs would stop when that job does.
+
 Manifest URLs derive from one `BASE_URL` constant shared by the installer and
 the docs. It points at GitHub release assets now; a later `kontourai.io`
 redirect is a repoint, not a rework. Installers already published stay frozen

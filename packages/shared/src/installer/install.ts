@@ -52,10 +52,16 @@ import {
   hardenWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from '../windows-path-trust.js';
-import { DownloadTooLarge, downloadCapped } from './download.js';
+import {
+  DownloadConnectionFailed,
+  DownloadRefused,
+  DownloadTooLarge,
+  downloadCapped,
+} from './download.js';
 import {
   ManifestRefusal,
   manifestFailureSummary,
+  RELEASES_PAGE,
   verifyInstallManifest,
 } from './manifest.js';
 import { compareReleaseTags } from './release-order.js';
@@ -757,8 +763,52 @@ export type StageRequest = {
   allowTest: boolean;
   testKeyUrl: string;
   testTarget: string;
+  /** `latest`, or the exact tag asked for. */
   version: string;
+  /** Where the manifest is read; `manifestUrl` stays the recorded one. */
+  fetchUrl: string;
 };
+
+/**
+ * The release tag an exact version installs: a candidate vX.Y.Z-rc.N holds
+ * the bytes of vX.Y.Z, and its manifest names that version.
+ */
+function requestedReleaseTag(env: InstallerEnv): string {
+  return (env.STATION_VERSION || 'latest').replace(/-rc\.[0-9]+$/, '');
+}
+
+/**
+ * The manifest an exact version's own release carries: the same file name
+ * as the rolling one, under that version's tag of the same release tree.
+ */
+function pinnedManifestUrl(
+  manifestUrl: string,
+  ring: string,
+  version: string,
+): string {
+  const rolling = `/portable-${ring}/station-portable-${ring}-manifest.json`;
+  if (version === 'latest' || !manifestUrl.endsWith(rolling))
+    return manifestUrl;
+  return `${manifestUrl.slice(0, -rolling.length)}/${version}/station-portable-${ring}-manifest.json`;
+}
+
+/**
+ * Ends the install after a failed download with one sentence that says why
+ * and what to do; install.sh's fail_download says the same.
+ */
+function failDownload(what: string, error: unknown): never {
+  if (error instanceof DownloadConnectionFailed)
+    fail(
+      `${what} could not be downloaded because the connection failed; check your internet connection and run this command again`,
+    );
+  const detail =
+    error instanceof DownloadRefused
+      ? `HTTP status ${error.status}`
+      : (error as Error).message;
+  fail(
+    `${what} could not be downloaded (${detail}); wait a few minutes and run this command again`,
+  );
+}
 
 /** The requested runtime channel and the ring it installs, validated. */
 export function readChannel(env: InstallerEnv): {
@@ -811,12 +861,12 @@ export function readStageRequest(
   const version = env.STATION_VERSION || 'latest';
   if (version !== 'latest') {
     const match =
-      /^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-([a-z]+)\.[1-9][0-9]*)?$/.exec(
+      /^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-([a-z]+)\.([1-9][0-9]*))?$/.exec(
         version,
       );
     const versionRing = !match
       ? undefined
-      : match[1] === undefined
+      : match[1] === undefined || (match[1] === 'rc' && Number(match[2]) <= 98)
         ? Object.keys(RINGS).find((name) => !RINGS[name].prerelease)
         : PRERELEASE_RINGS.has(match[1])
           ? match[1]
@@ -835,6 +885,7 @@ export function readStageRequest(
     testKeyUrl,
     testTarget,
     version,
+    fetchUrl: pinnedManifestUrl(manifestUrl, ring, version),
   };
 }
 
@@ -849,21 +900,40 @@ async function fetchVerifiedRelease(
   io: InstallerIo,
   tmp: string,
 ): Promise<VerifiedRelease> {
-  const { ring, manifestUrl, allowTest, testKeyUrl, testTarget, version } =
-    request;
+  const {
+    requested,
+    ring,
+    manifestUrl,
+    fetchUrl,
+    allowTest,
+    testKeyUrl,
+    testTarget,
+    version,
+  } = request;
   // Trust comes from the pinned keys plus the sha256 the signed payload
   // carries; see install.sh for what a signature does and does not prove.
   const manifestFile = join(tmp, 'station-ecosystem-manifest.json');
   try {
-    await downloadCapped(manifestUrl, manifestFile, {
+    await downloadCapped(fetchUrl, manifestFile, {
       maxBytes: MANIFEST_MAX_BYTES,
       allowTestUrls: allowTest,
     });
   } catch (error) {
     if (error instanceof DownloadTooLarge)
       fail('the public ecosystem manifest is larger than 1 MiB');
-    io.err(`${(error as Error).message}`);
-    fail('could not download public ecosystem manifest');
+    // Never another channel instead: what is missing is said, and stays so.
+    if (error instanceof DownloadRefused && error.status === 404) {
+      if (fetchUrl !== manifestUrl)
+        fail(
+          `there is no signed Station release ${version}; look up the version at ${RELEASES_PAGE} and run this command again`,
+        );
+      fail(
+        requested === 'stable'
+          ? `there is no Stable release of Station yet, so nothing was installed; watch ${RELEASES_PAGE} and run this command again once it is out`
+          : `there is no signed Station release for STATION_CHANNEL=${requested} right now; look at ${RELEASES_PAGE} and run this command again later`,
+      );
+    }
+    failDownload("Station's signed release manifest", error);
   }
   let testKeyPem: string | undefined;
   if (testKeyUrl) {
@@ -914,9 +984,12 @@ async function fetchVerifiedRelease(
   } catch (error) {
     if (!(error instanceof ManifestRefusal)) throw error;
     io.err(`Station manifest verification: ${error.message}`);
-    fail(manifestFailureSummary(error.code, hostTarget));
+    fail(manifestFailureSummary(error.code, hostTarget, requested));
   }
-  if (version !== 'latest' && version !== payload.releaseTag)
+  if (
+    version !== 'latest' &&
+    version.replace(/-rc\.[0-9]+$/, '') !== payload.releaseTag
+  )
     fail('requested version does not match public ecosystem manifest');
   if (findPortableServerTarget(artifact.os, artifact.arch)?.format !== 'zip')
     fail(
@@ -932,7 +1005,6 @@ async function fetchVerifiedRelease(
 async function downloadVerifiedArchive(
   artifact: VerifiedRelease['artifact'],
   allowTest: boolean,
-  io: InstallerIo,
   tmp: string,
 ): Promise<{ archive: string; actualChecksum: string }> {
   // The signed size bounds the download itself; the exact size and the
@@ -948,8 +1020,7 @@ async function downloadVerifiedArchive(
       fail(
         `${artifact.name} is larger than the ${artifact.size} bytes the signed manifest says`,
       );
-    io.err(`${(error as Error).message}`);
-    fail(`could not download ${artifact.name}`);
+    failDownload(`Station (${artifact.name})`, error);
   }
   const downloaded = statSync(archive).size;
   if (downloaded > artifact.size)
@@ -962,7 +1033,9 @@ async function downloadVerifiedArchive(
     );
   const actualChecksum = sha256File(archive);
   if (actualChecksum !== artifact.sha256)
-    fail('release checksum did not match');
+    fail(
+      'the download does not match the signed release, so nothing was installed; run this command again, and on another network if it repeats',
+    );
   return { archive, actualChecksum };
 }
 
@@ -1005,7 +1078,6 @@ export async function prepareRelease(
   const { archive, actualChecksum } = await downloadVerifiedArchive(
     artifact,
     request.allowTest,
-    io,
     tmp,
   );
 
@@ -1245,7 +1317,7 @@ function checkAgainstAccepted(
 ): void {
   const explicit =
     env.STATION_INSTALL_ALLOW_ROLLBACK === '1' &&
-    (env.STATION_VERSION || 'latest') === payload.releaseTag;
+    requestedReleaseTag(env) === payload.releaseTag;
   const { action, message } = decideAgainstAcceptedRelease(
     paths.installRoot,
     paths.ring,
@@ -1276,7 +1348,7 @@ function checkAgainstInstalled(
   const tag = payload.releaseTag;
   const explicit =
     env.STATION_INSTALL_ALLOW_ROLLBACK === '1' &&
-    (env.STATION_VERSION || 'latest') === tag;
+    requestedReleaseTag(env) === tag;
   let installedTag: unknown;
   try {
     const installed = validatePackagedReleaseManifest(

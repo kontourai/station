@@ -250,7 +250,7 @@ $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontoura
 The installer is not otherwise part of the signed release. Each versioned
 release also carries the `install.sh` and `install.ps1` of its source SHA,
 which the publish job reads back byte for byte. See the
-[archive install contract](release-channel-ports.md#prebuilt-archives-and-source-releases).
+[archive install contract](release-channel-ports.md#prebuilt-archives).
 
 The `publish` job is the only one with `contents: write` and the only one that
 reads the Nightly signing secret. Planning uses the run's read-only GitHub
