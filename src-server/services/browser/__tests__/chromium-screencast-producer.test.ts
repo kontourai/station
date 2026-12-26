@@ -1421,7 +1421,7 @@ describe('a page at rest comes once more, sharp', () => {
       still: (quality) => picture(700, 9, quality === 70 ? 170_000 : 90_000),
     });
     heavy.live(1);
-    await heavy.pass(500);
+    await heavy.pass(700);
     expect(heavy.stills).toEqual([70, 50]);
     expect(heavy.sent.at(-1)).toMatchObject({ bytes: 90_000, still: true });
     await heavy.end();

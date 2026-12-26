@@ -938,15 +938,23 @@ describe('the sharp still of a page at rest', () => {
         sharp,
       );
     };
+    /** Its open question for the next record, which a later call goes on with. */
+    const asked = new Map<
+      LiveSurfaceViewer,
+      ReturnType<LiveSurfaceViewer['next']>
+    >();
     /** Everything `viewer` gets now, by its tag; it asks for the next each time. */
     const received = async (viewer: LiveSurfaceViewer) => {
       const tags: number[] = [];
       for (;;) {
+        const next = asked.get(viewer) ?? viewer.next();
+        asked.set(viewer, next);
         const record = await Promise.race([
-          viewer.next(),
+          next,
           vi.advanceTimersByTimeAsync(1).then(() => 'nothing' as const),
         ]);
         if (record === 'nothing') return tags;
+        asked.delete(viewer);
         if (record?.kind === 'frame') tags.push(record.body[0]);
       }
     };
