@@ -54,6 +54,8 @@ export interface RuntimeAttentionRouteDependencies {
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
   /** Read under the automations' own rules. Absent on a hosted Station. */
   stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
+  /** Read under the Task room's own rules. Absent on a hosted Station. */
+  taskQuestions?: AttentionRouteOptions['viewerTaskQuestions'];
 }
 
 /**
@@ -80,6 +82,13 @@ export function runtimeAttentionRouteOptions(
     readAuthorityForRequest: deps.readAuthorityForRequest,
     ...(deps.stoppedAutomations
       ? { viewerStoppedAutomations: deps.stoppedAutomations }
+      : {}),
+    // A question waits for a person: an agent or another Station gets none.
+    ...(deps.taskQuestions
+      ? {
+          viewerTaskQuestions: async (c) =>
+            isNonPersonCaller(c.req.raw) ? [] : deps.taskQuestions!(c),
+        }
       : {}),
     // The operator reads every Project; anybody else the ones their membership
     // names. A caller that is neither, such as another Station, reads none.

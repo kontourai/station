@@ -1,9 +1,6 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { ownedWorkUnknownReasons } from '@kontourai/station-contracts/session-attention';
-import {
-  type TaskMemoryRecord,
-  taskAwaitsAnswer,
-} from '@kontourai/station-contracts/task-memory';
+import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -81,13 +78,6 @@ export interface WorkActivity {
   turnStartedAt?: string;
   toolName?: string;
   childWorkCount?: number;
-}
-
-export function taskQuestionTarget(
-  createdAt: string,
-  record: TaskMemoryRecord,
-) {
-  return JSON.stringify([createdAt, record.key, record.version]);
 }
 
 export interface WorkFacts {

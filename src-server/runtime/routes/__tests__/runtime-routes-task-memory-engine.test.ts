@@ -817,6 +817,37 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     expect((await listed())?.openQuestionCount).toBeUndefined();
   });
 
+  test("an agent's question rings the bell of the person who may answer, until they do", async () => {
+    const e = await setup();
+    const { taskId, sessionId } = await e.dispatchedTask();
+    const bell = async () =>
+      (await e.asOperator('GET', '/api/attention')).json.data;
+    expect((await bell()).needsYouCount).toBe(0);
+    const call = await e.connect(sessionId);
+    await call('task_record', {
+      kind: 'question',
+      key: 'scope',
+      text: 'CLI too?',
+    });
+    expect(await bell()).toMatchObject({
+      needsYouCount: 1,
+      items: [
+        {
+          kind: 'task-question',
+          body: 'CLI too?',
+          source: { taskId, key: 'scope', version: 1 },
+        },
+      ],
+    });
+    const answered = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      { kind: 'question', key: 'scope', action: 'answer', text: 'No.' },
+    );
+    expect(answered.status, JSON.stringify(answered.json)).toBe(200);
+    expect(await bell()).toMatchObject({ needsYouCount: 0, items: [] });
+  });
+
   test("the production composition wakes the lead's conversation inbox with a person's answer, once", async () => {
     const e = await setup();
     const { taskId, sessionId } = await e.dispatchedTask();

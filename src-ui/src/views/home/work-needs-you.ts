@@ -21,6 +21,7 @@ export function workRequests(
     item.orchestrationThreadId,
     ...(item.orchestrationThreadIds ?? []),
     item.taskSessionId,
+    ...(item.kind === 'task' ? [item.id] : []),
     facts?.taskRunSessionId,
   ]);
 }

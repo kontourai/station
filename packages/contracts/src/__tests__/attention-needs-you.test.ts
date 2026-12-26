@@ -22,6 +22,7 @@ const classified = {
   review_pending: true,
   'session-failed': false,
   'setup-incomplete': false,
+  'task-question': true,
   'tool-request': true,
 } satisfies Record<AttentionItem['kind'], boolean>;
 
@@ -93,6 +94,25 @@ test('the Station’s own numbers win over a recount of the rows it sent', () =>
 
   expect(needs.requests).toBe(9);
   expect([...needs.requestsByProject]).toEqual([['harbour', 4]]);
+});
+
+test('a question left on a Task belongs to the Task, and is one chat with its run', () => {
+  const onTask = question('q', {
+    kind: 'task-question',
+    sessionId: 'run',
+    source: { taskId: 'task', key: 'tier', version: 1 },
+  });
+  const needs = needsYou({ items: [onTask] });
+
+  expect(needs).toMatchObject({ requests: 1, chats: 1 });
+  expect(needs.requestsOf(['task'])).toBe(1);
+  expect(needs.requestsOf(['run'])).toBe(0);
+  expect(
+    needsYou({ items: [onTask, question('a', { sessionId: 'run' })] }),
+  ).toMatchObject({ requests: 2, chats: 1 });
+  expect(needsYou({ items: [{ ...onTask, sessionId: undefined }] }).chats).toBe(
+    1,
+  );
 });
 
 test('before the first read nothing is known, which is not the same as nothing', () => {

@@ -19,6 +19,7 @@ import {
   parseAttentionSnoozeUntil,
   type SessionFailedAttentionItem,
   type SetupIncompleteAttentionItem,
+  type TaskQuestionAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import {
   eventRequestInstance,
@@ -55,6 +56,11 @@ import {
   activityDeepLink,
   INBOX_PATH,
 } from '@kontourai/station-contracts/surface-deep-link';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import {
+  type TaskMemoryRecord,
+  taskQuestionTarget,
+} from '@kontourai/station-contracts/task-memory';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -216,6 +222,19 @@ async function readableStoppedAutomations(
   }
 }
 
+/** None while Task memory can't be read, for the same reason. */
+async function readableTaskQuestions(
+  read: (() => Promise<readonly OpenTaskQuestion[]>) | undefined,
+): Promise<readonly OpenTaskQuestion[]> {
+  if (!read) return [];
+  try {
+    return await read();
+  } catch (error) {
+    logger.warn('Task questions could not be read for Needs you', { error });
+    return [];
+  }
+}
+
 function stoppedAutomationItem(
   stopped: StoppedAutomation,
 ): AutomationStoppedAttentionItem {
@@ -231,6 +250,33 @@ function stoppedAutomationItem(
       ...(stopped.jobId ? { jobId: stopped.jobId } : {}),
     },
     openHref: `/automations?job=${encodeURIComponent(stopped.jobName)}&run=${encodeURIComponent(stopped.runId)}`,
+  };
+}
+
+/** A question an agent left open on a Task, for a person who may answer it. */
+export interface OpenTaskQuestion {
+  task: Pick<TaskRecord, 'id' | 'title' | 'createdAt' | 'sessionId'>;
+  projectSlug?: string;
+  record: Pick<TaskMemoryRecord, 'key' | 'version' | 'text' | 'createdAt'>;
+}
+
+function taskQuestionItem({
+  task,
+  projectSlug,
+  record,
+}: OpenTaskQuestion): TaskQuestionAttentionItem {
+  const target = taskQuestionTarget(task.createdAt, record);
+  return {
+    id: `task-question:${task.id}:${target}`,
+    kind: 'task-question',
+    title: task.title,
+    body: record.text,
+    createdAt: record.createdAt,
+    updatedAt: record.createdAt,
+    ...(projectSlug ? { projectSlug } : {}),
+    ...(task.sessionId ? { sessionId: task.sessionId } : {}),
+    source: { taskId: task.id, key: record.key, version: record.version },
+    openHref: `/tasks/${encodeURIComponent(task.id)}?taskView=plan&taskQuestion=${encodeURIComponent(target)}`,
   };
 }
 
@@ -537,6 +583,7 @@ export class AttentionProjectionService {
        * none.
        */
       stoppedAutomations?: () => Promise<readonly StoppedAutomation[]>;
+      taskQuestions?: () => Promise<readonly OpenTaskQuestion[]>;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -689,6 +736,9 @@ export class AttentionProjectionService {
       ...pullRequestFeedbackItems,
       ...(await readableStoppedAutomations(viewer?.stoppedAutomations)).map(
         stoppedAutomationItem,
+      ),
+      ...(await readableTaskQuestions(viewer?.taskQuestions)).map(
+        taskQuestionItem,
       ),
       ...setupItems,
     ];

@@ -33,6 +33,8 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'tool-request': 'Needs approval',
   // Each of its runs stops until its owner moves or changes it.
   'automation-stopped': 'Needs a decision',
+  // An agent left a question on a Task.
+  'task-question': 'Question',
   // The attention kind and the notification category for the same fact:
   // pull request feedback paused, or its chat's agent stopped with it
   // waiting.

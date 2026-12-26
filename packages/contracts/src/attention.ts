@@ -747,7 +747,20 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/**
+ * A question an agent left open on a Task, sent only to a person who may
+ * answer it. Read from the Task's memory on every read, so answering or
+ * retiring it anywhere takes it away. The id names one asking: a question
+ * asked again is a new item, which an earlier snooze doesn't hide.
+ */
+export interface TaskQuestionAttentionItem extends AttentionItemBase {
+  kind: 'task-question';
+  source: { taskId: string; key: string; version: number };
+  openHref: string;
+}
+
 export type AttentionItem =
+  | TaskQuestionAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
@@ -821,6 +834,8 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'tool-request',
   // Resolved at the automation: moved, changed or paused.
   'automation-stopped',
+  // Resolved by its answer.
+  'task-question',
 ]);
 
 /**
@@ -889,6 +904,7 @@ const NEEDS_YOU_BY_KIND = {
   approval: true,
   'tool-request': true,
   'automation-stopped': true,
+  'task-question': true,
   needs_input: true,
   'device-pairing': true,
   'proposed-change': true,
@@ -961,7 +977,9 @@ export interface NeedsYou {
   chats: number;
   /**
    * Open requests of one chat or Task, named by its conversation and every
-   * Session it has run in. 0 means it doesn't need the reader.
+   * Session it has run in, and a Task also by its own id. A question left on a
+   * Task belongs to the Task and not to its chat. 0 means it doesn't need the
+   * reader.
    */
   requestsOf(ids: Iterable<string | undefined>): number;
 }
@@ -977,15 +995,19 @@ export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
       : attentionProjectCounts(open),
     chats: new Set(
       open.flatMap(
-        ({ conversationId, sessionId }) => conversationId ?? sessionId ?? [],
+        (item) =>
+          item.conversationId ??
+          item.sessionId ??
+          (item.kind === 'task-question' ? item.source.taskId : []),
       ),
     ).size,
     requestsOf(ids) {
       const wanted = new Set(ids);
       wanted.delete(undefined);
-      return open.filter(
-        ({ conversationId, sessionId }) =>
-          wanted.has(conversationId) || wanted.has(sessionId),
+      return open.filter((item) =>
+        item.kind === 'task-question'
+          ? wanted.has(item.source.taskId)
+          : wanted.has(item.conversationId) || wanted.has(item.sessionId),
       ).length;
     },
   };

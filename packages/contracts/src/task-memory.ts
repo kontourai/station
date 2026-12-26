@@ -246,6 +246,17 @@ export function taskAwaitsAnswer(
   );
 }
 
+/**
+ * Names one asking of one question in a link to its Task. A later version, or
+ * another Task under the same id, is a different target.
+ */
+export function taskQuestionTarget(
+  taskCreatedAt: string,
+  record: Pick<TaskMemoryRecord, 'key' | 'version'>,
+): string {
+  return JSON.stringify([taskCreatedAt, record.key, record.version]);
+}
+
 export type TaskMemoryRefusal =
   | { readonly kind: 'summary-empty' }
   | {
