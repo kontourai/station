@@ -1,4 +1,7 @@
-import { isRetiredFlowDefinition } from '@kontourai/station-contracts';
+import {
+  FLOW_EXCEPTION_CHECK_WINDOW_MS,
+  isRetiredFlowDefinition,
+} from '@kontourai/station-contracts';
 import type { GateExceptionAttentionItem } from '@kontourai/station-contracts/attention';
 import { gateExceptionInstance } from '@kontourai/station-contracts/attention-request-instance';
 import { errorMessage } from '../../utils/error-message.js';
@@ -130,7 +133,12 @@ export async function listStoppedFlowRuns(
       try {
         const runs = await flowRuns.listRuns(workingDirectory);
         for (const { run_id: runId } of runs.filter(
-          ({ status }) => status === 'accepted_by_exception',
+          // A run changes with its acceptance at the latest, so one untouched
+          // for longer has no exception Station still checks.
+          ({ status, updated_at: changed }) =>
+            status === 'accepted_by_exception' &&
+            Date.now() - Date.parse(changed ?? '') <
+              FLOW_EXCEPTION_CHECK_WINDOW_MS,
         ))
           await flowRuns
             .settleAcceptedException(workingDirectory, runId)

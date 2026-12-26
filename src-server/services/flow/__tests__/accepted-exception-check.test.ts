@@ -100,8 +100,9 @@ describe('a run whose exception was accepted', () => {
     expect(await standing()).toEqual(GOES_ON);
   });
 
-  test('is not brought back to life days later', async () => {
-    const { cwd, standing, readInbox } = await stoppedRun();
+  test('is not brought back to life days later, nor read again', async () => {
+    const { cwd, flow, standing, readInbox } = await stoppedRun();
+    const settle = vi.spyOn(flow, 'settleAcceptedException');
     await acceptException('run-1', {
       cwd,
       ...decision(FLOW_EXCEPTION_ACCEPTED_BY),
@@ -111,6 +112,8 @@ describe('a run whose exception was accepted', () => {
       now: Date.now() + 2 * 24 * 60 * 60 * 1000,
     });
     await readInbox();
+    expect(settle).not.toHaveBeenCalled();
+    await flow.settleAcceptedException(cwd, 'run-1');
     expect(await standing()).toEqual(ACCEPTED);
   });
 

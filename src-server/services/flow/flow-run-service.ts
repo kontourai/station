@@ -47,14 +47,14 @@ import {
   projectFlowGateDiagnostics,
 } from './flow-gate-diagnostics.js';
 
+const logger = createLogger({ name: 'flow-run-service' });
+
 /**
  * Stable Flow error codes Station branches on. Flow 3 attaches a `code` to its
  * run-location errors; the human message is not a contract and has already
  * changed once ("run already exists" → the collision code below), silently
  * breaking a load-bearing resume. Match the code, never the message.
  */
-const logger = createLogger({ name: 'flow-run-service' });
-
 export const FLOW_RUN_LOCATION_NOT_FOUND = 'flow.run_location.not_found';
 export const FLOW_RUN_LOCATION_ALLOCATION_COLLISION =
   'flow.run_location.allocation_collision';

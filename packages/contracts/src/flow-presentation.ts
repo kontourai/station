@@ -22,7 +22,8 @@ export function flowRunDisplayIdentity(
  */
 export const FLOW_EXCEPTION_ACCEPTED_BY = 'the owner';
 
-const EXCEPTION_CHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** How long Station tries again to let an accepted exception count. */
+export const FLOW_EXCEPTION_CHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Whether Station still checks a run by itself for an exception that has not
@@ -35,6 +36,7 @@ export function stationChecksException(
 ): boolean {
   return (
     exception.authority === FLOW_EXCEPTION_ACCEPTED_BY &&
-    now - Date.parse(exception.accepted_at ?? '') < EXCEPTION_CHECK_WINDOW_MS
+    now - Date.parse(exception.accepted_at ?? '') <
+      FLOW_EXCEPTION_CHECK_WINDOW_MS
   );
 }
