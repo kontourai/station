@@ -189,6 +189,7 @@ function SharingControls({
     previousApplyAt: string | null | undefined;
     until: number;
     delayed?: boolean;
+    cancelledAfterRead?: number;
     replyLost?: boolean;
   }>();
   const restarting = watch?.delayed ? undefined : watch;
@@ -248,6 +249,8 @@ function SharingControls({
       };
     },
   });
+  const [checkingDraft, setCheckingDraft] = useState(false);
+  const submitting = checkingDraft || mutation.isPending;
   const [draft, setDraft] = useState<AccountSharingChoice>();
   const [error, setError] = useState<SharingError>();
   const [uncertain, setUncertain] = useState(false);
@@ -321,6 +324,16 @@ function SharingControls({
         setError(undefined);
         return;
       }
+      // Cancel discards the draft, but a restart may still be in flight.
+      if (
+        watch.cancelledAfterRead !== undefined &&
+        query.dataUpdatedAt !== watch.cancelledAfterRead &&
+        !view.storedUnreadable &&
+        !view.pending?.ready
+      ) {
+        setWatch(undefined);
+        return;
+      }
       // Compare Station's own times. A pending change has no outcome yet.
       if (
         !view.pending &&
@@ -344,7 +357,7 @@ function SharingControls({
       Math.max(0, watch.until - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [watch, view, query.isSuccess]);
+  }, [watch, view, query.isSuccess, query.dataUpdatedAt]);
 
   async function apply() {
     if (!draft) return;
@@ -352,6 +365,7 @@ function SharingControls({
     let previousApplyAt = lastOutcomeAt(view);
     try {
       if (watch?.delayed) {
+        setCheckingDraft(true);
         const checked = await query.refetch();
         if (!checked.isSuccess) return;
         previousApplyAt = lastOutcomeAt(checked.data);
@@ -359,7 +373,6 @@ function SharingControls({
         if (checked.data.storedUnreadable || checked.data.pending?.ready)
           return;
         setWatch(undefined);
-        setError(undefined);
         if (applied) {
           setDraft(undefined);
           return;
@@ -413,17 +426,15 @@ function SharingControls({
       });
       await client.invalidateQueries({ queryKey: key });
     } finally {
+      setCheckingDraft(false);
       mutation.reset();
     }
   }
 
   async function recheck() {
-    const shown = error;
-    const { isSuccess, data } = await query.refetch();
-    // An armed change can still take effect, so its warning stays.
-    if (!isSuccess || data.storedUnreadable || data.pending?.ready) return;
-    setWatch((current) => (current === watch ? undefined : current));
-    setError((current) => (current === shown ? undefined : current));
+    const { isSuccess } = await query.refetch();
+    if (!isSuccess) return;
+    setError((current) => (current === error ? undefined : current));
   }
 
   async function reviewConfirmation() {
@@ -505,7 +516,7 @@ function SharingControls({
     error ||
     draft ||
     confirmation ||
-    mutation.isPending
+    submitting
   );
   if (query.isError && !restarting && !(view && working && unreachable)) {
     const status =
@@ -544,11 +555,7 @@ function SharingControls({
   const active = activeChoice(view);
   const choice = confirmation?.choice ?? restarting?.choice ?? draft ?? active;
   const busy =
-    !!confirmation ||
-    !!restarting ||
-    committing ||
-    reviewing ||
-    mutation.isPending;
+    !!confirmation || !!restarting || committing || reviewing || submitting;
   const selectable = view.origins.filter((option) => !option.unavailable);
   // Turning it on again preselects the last stored address, if still offered.
   const storedOrigin = view.stored?.enabled
@@ -679,11 +686,17 @@ function SharingControls({
               overflowLabel="Sign-in setup actions"
               secondary={
                 <Button
-                  disabled={mutation.isPending}
+                  disabled={submitting}
                   onClick={() => {
                     setDraft(undefined);
-                    if (watch?.delayed) void recheck();
-                    else setError(undefined);
+                    setError(undefined);
+                    if (watch?.delayed) {
+                      setWatch({
+                        ...watch,
+                        cancelledAfterRead: query.dataUpdatedAt,
+                      });
+                      void query.refetch();
+                    }
                   }}
                 >
                   Cancel
@@ -697,7 +710,7 @@ function SharingControls({
                     query.isFetching ||
                     reviewing ||
                     view.pending?.ready === true ||
-                    mutation.isPending ||
+                    submitting ||
                     (choice.enabled &&
                       !selectable.some(
                         ({ origin }) => origin === choice.publicOrigin,

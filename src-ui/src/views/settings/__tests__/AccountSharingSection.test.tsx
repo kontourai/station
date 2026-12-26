@@ -941,6 +941,31 @@ test.each([
   },
 );
 
+test('Cancel while offline stops checking when a fresh read rules out a pending restart', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockRejectedValue(new Error('lost reply'));
+  let offline = false;
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (offline) throw new TypeError('Failed to fetch');
+    return init?.method === 'PUT' ? confirmationReply() : reply(off);
+  });
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  await beginNativeReview();
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  offline = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText('Still checking')).toBeTruthy();
+  offline = false;
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(screen.getByText('Off')).toBeTruthy();
+  const count = fetch.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(fetch).toHaveBeenCalledTimes(count);
+});
+
 test.each(['automatic check', 'Review change'])(
   'an unconfirmed change keeps its warning when %s cannot read Station',
   async (button) => {
@@ -1032,7 +1057,11 @@ test('a fresh review rechecks server state and does not resubmit a late success'
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
   review.show.mockRejectedValue(new Error('lost reply'));
-  let current = off;
+  let checking = false;
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
   let writes = 0;
   vi.stubGlobal(
     'fetch',
@@ -1041,15 +1070,25 @@ test('a fresh review rechecks server state and does not resubmit a late success'
         writes++;
         return confirmationReply();
       }
-      return reply(current);
+      return checking ? pending : reply(off);
     }),
   );
   mount();
   await beginNativeReview();
   await act(() => vi.advanceTimersByTimeAsync(60_000));
   expect(screen.getByText('Still checking')).toBeTruthy();
-  current = on;
+  checking = true;
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
+  expect(
+    screen.getByRole('radio', { name: /localhost:3000/ }).matches(':disabled'),
+  ).toBe(true);
+  finish(reply(on));
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(screen.getByText('On')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
