@@ -3195,7 +3195,12 @@ describe('BrowserAutomation: the page’s size between a person and an agent', (
       const h = await setUp({ viewport: big });
       const authority =
         how === 'run'
-          ? await authorityFor(caller({ sessionId: 'agent-session-2' }))
+          ? await authorityFor(
+              caller({
+                sessionId: 'agent-session-2',
+                conversationId: 'agent-session-1',
+              }),
+            )
           : h.authority;
       const automation = how === 'restart' ? h.again() : h.automation;
       // Doing something that shows no size does not count as having seen it.
@@ -3215,11 +3220,14 @@ describe('BrowserAutomation: the page’s size between a person and an agent', (
       });
       // An agent that has looked first is not stopped at all.
       const third = await authorityFor(
-        caller({ sessionId: 'agent-session-3' }),
+        caller({
+          sessionId: 'agent-session-3',
+          conversationId: 'agent-session-1',
+        }),
       );
       await automation.status(third);
-      expect(await automation.click(third, h.id, at)).not.toMatchObject({
-        code: 'page-resized',
+      expect(await automation.click(third, h.id, at)).toMatchObject({
+        ok: true,
       });
     },
   );
