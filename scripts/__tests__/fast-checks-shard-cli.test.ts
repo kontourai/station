@@ -869,6 +869,7 @@ describe('fast-checks shard runner (in process)', () => {
                   failed: 0,
                   infrastructureErrors: 0,
                 },
+                executions: [{ resourceGroup: 'ordinary', exitCode: 0 }],
               });
             signal.addEventListener('abort', completed);
             setTimeout(completed, 16 * 60_000);
@@ -1033,6 +1034,133 @@ describe('fast-checks shard execution verdicts', () => {
       },
     );
     expect(result.status).toBe(expected);
+  });
+
+  describe('a slice of three resource groups', () => {
+    const heavy = 'scripts/__tests__/fast-checks-shard-cli.test.ts';
+    const matrix =
+      'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-0.test.ts';
+    const groups = [
+      ...slice.groups,
+      { resourceGroup: 'process-heavy', files: [heavy] },
+      { resourceGroup: 'dogfood-reconcile', files: [matrix] },
+    ];
+    const reportFor = (file: string, failed: number) =>
+      JSON.stringify({
+        numTotalTestSuites: 1,
+        numTotalTests: 2,
+        numPassedTests: 2 - failed,
+        numFailedTests: failed,
+        testResults: [{ name: resolve(root, file), assertionResults: [] }],
+      });
+
+    /** `children` answers for each group's Vitest child by the file it is given. */
+    async function runGroups(
+      children: Record<string, { failed: number; signal?: string }>,
+    ) {
+      const { directory, head } = repository();
+      writeFileSync(
+        join(directory, 'plan.json'),
+        JSON.stringify({
+          ...planFor(head, [...slice.files, heavy, matrix]),
+          shardCount: 1,
+          groups,
+        }),
+      );
+      const started: string[] = [];
+      const run = vi.fn(async (_command: string, args: string[]) => {
+        const file = Object.keys(children).find((candidate) =>
+          args.includes(`./${candidate}`),
+        )!;
+        started.push(file);
+        const { failed, signal } = children[file];
+        if (signal) return { status: null, signal, launch: { started: true } };
+        const output = args.find((arg) => arg.startsWith('--outputFile='))!;
+        writeFileSync(
+          output.slice('--outputFile='.length),
+          reportFor(file, failed),
+        );
+        return { status: failed ? 1 : 0, launch: { started: true } };
+      });
+      const lines: string[] = [];
+      const status = await runFastChecksShardCli(
+        ['run', '--plan=plan.json', '--shard=1/1', '--receipt=receipt.json'],
+        {
+          cwd: directory,
+          report: (line) => lines.push(String(line)),
+          env: {
+            GITHUB_RUN_ID: '4242',
+            GITHUB_RUN_ATTEMPT: '1',
+            npm_execpath: '/npm/bin/npm-cli.js',
+          },
+          runShard: (selected, group, options) =>
+            runChangedVerificationShard(selected, group, {
+              ...options,
+              root,
+              run,
+              vitestPath: 'vitest.mjs',
+              prepareExecution: boundExecution,
+            }),
+        },
+      );
+      return {
+        status,
+        started,
+        summary: lines.find((line) => line.includes('test(s) executed')),
+        receipt: JSON.parse(
+          readFileSync(join(directory, 'receipt.json'), 'utf8'),
+        ),
+      };
+    }
+
+    test('a test failure does not keep the groups after it from running', async () => {
+      const result = await runGroups({
+        [slice.files[0]]: { failed: 1 },
+        [heavy]: { failed: 2 },
+        [matrix]: { failed: 0 },
+      });
+      expect(result.status).toBe(1);
+      expect(result.started).toEqual([slice.files[0], heavy, matrix]);
+      expect(result.receipt).toMatchObject({
+        status: 'failed',
+        filesRun: 3,
+        groupsNotRun: [],
+        counts: { executed: 6, passed: 3, failed: 3 },
+      });
+      expect(result.summary).toBe(
+        '[fast-checks] shard 1/1: failed; 3 file(s), 6 test(s) executed, 3 failed\n',
+      );
+    });
+
+    test('a killed child ends the slice, and the summary and receipt name what has no result', async () => {
+      const result = await runGroups({
+        [slice.files[0]]: { failed: 1 },
+        [heavy]: { failed: 0, signal: 'SIGKILL' },
+        [matrix]: { failed: 0 },
+      });
+      expect(result.status).toBe(1);
+      expect(result.started).toEqual([slice.files[0], heavy]);
+      expect(result.receipt).toMatchObject({
+        status: 'infrastructure_error',
+        files: [slice.files[0], heavy, matrix],
+        filesRun: 1,
+        groupsNotRun: [
+          {
+            resourceGroup: 'process-heavy',
+            files: 1,
+            reason: 'no complete result',
+          },
+          {
+            resourceGroup: 'dogfood-reconcile',
+            files: 1,
+            reason: 'not started',
+          },
+        ],
+      });
+      expect(result.summary).toContain(
+        'infrastructure_error; 1 of 3 file(s) (not run: process-heavy, 1 file(s), no complete result; dogfood-reconcile, 1 file(s), not started), 2 test(s) executed, 1 failed',
+      );
+    });
   });
 
   test('a skipped group after a passing group leaves a failing receipt even on a deferred plan', async () => {

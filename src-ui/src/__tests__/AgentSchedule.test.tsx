@@ -610,7 +610,11 @@ describe('an Automation proposal waits for the person (#4830)', () => {
           rule: {
             ...ruleProposal.rule,
             action: {
-              ...ruleProposal.rule.action,
+              kind: 'dispatch-task',
+              projectId: ruleProposal.rule.action.projectId,
+              agentId: ruleProposal.rule.action.agentId,
+              instructions: ruleProposal.rule.action.instructions,
+              budget: ruleProposal.rule.action.budget,
               steps: [
                 {
                   id: 'look',

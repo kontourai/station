@@ -643,7 +643,7 @@ function applyRuntimeAuthenticationFailure<
   const readinessReason =
     typeof runtime.config.proxyConnectionId === 'string'
       ? 'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.'
-      : `${providerLabel} rejected a real runtime request. Sign in again, then run Check connection on this engine to prove recovery.`;
+      : `${providerLabel}'s sign-in has expired. Sign in again to use it.`;
   return {
     ...runtime,
     status: 'missing_prerequisites',
@@ -652,6 +652,9 @@ function applyRuntimeAuthenticationFailure<
       ...runtime.config,
       readinessState: 'missing_prerequisites',
       readinessReason,
+      ...(typeof runtime.config.proxyConnectionId === 'string'
+        ? {}
+        : { signInRefused: true }),
     },
     prerequisites: [
       ...runtime.prerequisites.filter(
@@ -1002,7 +1005,16 @@ export class ConnectionService {
       RuntimeAuthHealthMonitor,
       'getFailure'
     > &
-      Partial<Pick<RuntimeAuthHealthMonitor, 'dispose'>>,
+      Partial<
+        Pick<
+          RuntimeAuthHealthMonitor,
+          | 'chatSignInWorkingSince'
+          | 'dispose'
+          | 'knows'
+          | 'noteSignedInAgain'
+          | 'signInWorkingSince'
+        >
+      >,
     private readonly smokeEvidenceStore: ConnectionSmokeEvidenceStore = new MemoryConnectionSmokeEvidenceStore(),
     private readonly launchabilityRevisionSources: LaunchabilityRevisionSource[] = [],
     private readonly mutateAppConfig?: (
@@ -1060,6 +1072,48 @@ export class ConnectionService {
     // Runtime bootstrap constructs this monitor for this service; retain its
     // subscription/timers only for this ConnectionService lifetime.
     this.runtimeAuthHealth?.dispose?.();
+  }
+
+  /**
+   * The engine refused a message on this account for its sign-in, and nobody
+   * signed in through Station since. Its own status can't tell: Claude Code
+   * says "signed in" with a login that has expired.
+   */
+  signInRefusal(engine: EngineId, accountRef?: string | null) {
+    const failure = this.runtimeAuthHealth?.getFailure(engine, accountRef);
+    return failure && !failure.signedInAgainAt ? failure : null;
+  }
+
+  /** Which saved account an engine runs on; read only where it matters here. */
+  private async accountsInUse(
+    runtimes: readonly { id: string; config: Record<string, unknown> }[],
+  ): Promise<ReadonlyMap<string, string | undefined>> {
+    const known = runtimes.filter(
+      ({ config }) =>
+        typeof config.provider === 'string' &&
+        this.runtimeAuthHealth?.knows?.(config.provider),
+    );
+    return new Map(
+      await Promise.all(
+        known.map(
+          async ({ id }) =>
+            [
+              id,
+              (await this.readCredentialRecoveryState(id)).activeProfileRef,
+            ] as const,
+        ),
+      ),
+    );
+  }
+
+  /** Since when the sign-in a chat runs on works again after a refusal. */
+  chatSignInWorkingSince(chat: { provider: EngineId; threadId: string }) {
+    return this.runtimeAuthHealth?.chatSignInWorkingSince?.(chat);
+  }
+
+  /** A sign-in Station ran for this account ended well. */
+  noteSignedInAgain(engine: EngineId, accountRef?: string | null): void {
+    this.runtimeAuthHealth?.noteSignedInAgain?.(engine, accountRef);
   }
 
   setSmokeRunner(runner: ConnectionSmokeRunner): void {
@@ -1947,6 +2001,7 @@ export class ConnectionService {
         )
         .map(({ id }) => String(id)),
     );
+    const activeAccounts = await this.accountsInUse(runtimes);
     const projected = runtimes.map((runtime) => {
       const engineRuntime =
         runtime.config.provider === 'station-agent'
@@ -1977,8 +2032,17 @@ export class ConnectionService {
       const provider = engineRuntime.config.provider;
       const failure =
         typeof provider === 'string'
-          ? this.runtimeAuthHealth?.getFailure(provider)
+          ? this.signInRefusal(provider, activeAccounts.get(runtime.id))
           : null;
+      const signInWorkingSince =
+        typeof provider === 'string'
+          ? this.runtimeAuthHealth?.signInWorkingSince?.(
+              provider,
+              activeAccounts.get(runtime.id),
+            )
+          : undefined;
+      if (signInWorkingSince)
+        engineRuntime.config = { ...engineRuntime.config, signInWorkingSince };
       let proxyRoute: EngineProxyRoute | undefined;
       try {
         proxyRoute = resolveEngineProxy(

@@ -31,7 +31,7 @@ publisher identity or execution qualification.
   of `manifest.json` so the two cannot drift apart.
 
 The [Kontour AI snapshot](kontour.json) ships alongside the six local examples
-in `default.json`. Its six illustrated listings point at versioned external
+in `default.json`. Its seven illustrated listings point at versioned external
 packages. Browse them without downloading code. Use **Show examples** in
 **Apps → Discover** to include the local tutorials, or select **Station** to
 see them alone. A configured `registryUrl` replaces both catalogs.

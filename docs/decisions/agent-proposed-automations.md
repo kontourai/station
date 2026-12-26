@@ -69,13 +69,14 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
 - **Never more than the proposing chat holds.** Each Project/Agent pair a
   proposal names must pass the dispatch scope rule for the proposing chat,
   as its recorded owner. That is the same check that would let the chat start
-  work there itself. A proposal may name only `dispatch-task`, never
-  `isolated-repair` or `publish-branch`. A rule cannot pin `auto` approval: an
-  agent cannot loosen its own approvals, so it cannot ask for a rule that
-  would. A body carrying `fullAccessGrant`, a credential binding, a secret,
-  `enabled` or `mode` is refused as an escalation. Only credential-free
-  `github-poll` sources can be proposed. A webhook source needs a secret
-  that only a person may hold.
+  work there itself. A proposal may name only `dispatch-task` or
+  `post-to-thread`, never `isolated-repair` or `publish-branch`. A rule cannot
+  pin `auto` approval: an agent cannot loosen its own approvals, so it cannot
+  ask for a rule that would. A body carrying `fullAccessGrant`, a credential
+  binding, a secret, `enabled` or `mode` is refused as an escalation.
+  Credential-free `github-poll` and secret-free `github-webhook` sources can be
+  proposed; Station generates the webhook HMAC secret only when the operator
+  confirms and returns it once to the operator.
 - **Confirm decides it again.** Confirm reruns the dispatch scope rule for
   the proposing chat's recorded caller, now. It requires each Agent to be the
   one named: the same slug, Project, definition digest and incarnation.

@@ -174,6 +174,7 @@ export interface PullRequest {
     LinkedPullRequestSnapshot,
     | 'checks'
     | 'updatedAt'
+    | 'createdAt'
     | 'mergedAt'
     | 'closedAt'
     | 'additions'

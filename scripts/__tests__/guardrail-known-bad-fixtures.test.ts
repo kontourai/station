@@ -1553,12 +1553,14 @@ describe('typecheck:scripts refuses a scripts/ tree it does not fully account fo
   const SCRIPT = 'scripts-typecheck-coverage.mjs';
 
   // The scratch compiles are real `tsc` runs through `scripts/tsc-slot.mjs`.
-  // A private slot directory keeps them from queueing behind (or counting
-  // against) whatever else is typechecking on this host.
+  // Private slot directories keep them from queueing behind (or counting
+  // against) whatever else is running on this host: a wait for a shared slot
+  // is longer than these tests' own limit on a busy computer.
   let slotDir = '';
   beforeEach(() => {
     slotDir = mkdtempSync(join(tmpdir(), 'station-typecheck-slots-scratch-'));
-    vi.stubEnv('STATION_TYPECHECK_SLOT_DIR', slotDir);
+    vi.stubEnv('STATION_TYPECHECK_SLOT_DIR', join(slotDir, 'typecheck'));
+    vi.stubEnv('STATION_HEAVY_CHECK_SLOT_DIR', join(slotDir, 'heavy'));
   });
   afterEach(() => {
     vi.unstubAllEnvs();

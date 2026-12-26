@@ -75,8 +75,9 @@ describe('handleRuntimeErrorEvent — station#1827 terminal engine session', () 
       ?.filter((part: any) => part.type === 'text')
       .map((part: any) => part.content)
       .join('\n');
-    expect(text).toContain('**Sign in to this engine**');
-    expect(text).toContain('Kiro CLI needs you to sign in');
+    // It stays in the chat's past; the card says what to do now.
+    expect(text).toContain('**Kiro CLI needed a sign-in**');
+    expect(chat.streamingMessage?.contentParts?.at(-1)?.failureText).toBe(true);
     expect(chat.messages?.[0].content).toBe(
       `[SYSTEM_EVENT] [CHAT_ERROR:engine-sign-in-required] ${raw}`,
     );

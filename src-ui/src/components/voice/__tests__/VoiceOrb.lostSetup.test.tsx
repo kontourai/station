@@ -58,18 +58,7 @@ function press() {
   fireEvent.click(screen.getByRole('button'));
 }
 
-test('a press whose setup did not arrive is answered in its window, which then fills by itself', async () => {
-  press();
-  expect(
-    await screen.findByText("Couldn't load this. Trying again."),
-  ).toBeTruthy();
-  expect(screen.getByRole('dialog', { name: 'Set up dictation' })).toBeTruthy();
-  file.here = true;
-  await act(() => vi.advanceTimersByTimeAsync(RECOVERY_WAITS_MS[0] + 500));
-  expect(await screen.findByText('Transcribe with')).toBeTruthy();
-  expect(screen.queryByText("Couldn't load this. Trying again.")).toBeNull();
-});
-
+// First: once the file has arrived, the module stays for the tests after it.
 test('closing the window ends the wait: setup does not open for somebody who has gone on', async () => {
   press();
   await screen.findByText("Couldn't load this. Trying again.");
@@ -80,4 +69,16 @@ test('closing the window ends the wait: setup does not open for somebody who has
   await act(() => vi.advanceTimersByTimeAsync(RECOVERY_WAITS_MS[0] + 500));
   expect(screen.queryByText('Transcribe with')).toBeNull();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a press whose setup did not arrive is answered in its window, which then fills by itself', async () => {
+  press();
+  expect(
+    await screen.findByText("Couldn't load this. Trying again."),
+  ).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Set up dictation' })).toBeTruthy();
+  file.here = true;
+  await act(() => vi.advanceTimersByTimeAsync(RECOVERY_WAITS_MS[0] + 500));
+  expect(await screen.findByText('Transcribe with')).toBeTruthy();
+  expect(screen.queryByText("Couldn't load this. Trying again.")).toBeNull();
 });

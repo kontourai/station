@@ -305,36 +305,33 @@ exits with an error and leaves the service alone.
 
 ## Native installation
 
-For an available signed portable release ring, this macOS/Linux path installs
-that exact release and starts Station without a manual clone. Check the
+On macOS and Linux this installs the newest signed Stable release and starts
+Station, with no GitHub account and no build. Check the
 [release list](https://github.com/kontourai/station/releases) and
 [release-ring guide](../guides/release-rings.md) for availability; desktop
 channel tags and npm package tags are separate distribution surfaces:
 
 ```bash
-sh -c 'set -eu; file=$(mktemp "${TMPDIR:-/tmp}/station-install.XXXXXX"); trap '\''rm -f "$file"'\'' EXIT HUP INT TERM; token=$(gh auth token); GH_TOKEN="$token" gh api repos/kontourai/station/contents/install.sh -H "Accept: application/vnd.github.raw+json" >"$file"; chmod 600 "$file"; GH_TOKEN="$token" sh "$file"'
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | sh
 ```
 
-The authenticated one-liner uses an existing GitHub CLI login for release
-verification. It verifies the
-stable-ring manifest,
-checksum, and archive attestations before parsing or using them; there is no
-anonymous or unsigned fallback. Beta and `preview` are retired and refused.
-For an accepted candidate, pin `STATION_VERSION=vX.Y.Z-rc.N`; it uses Stable
-identity and the base product version. See [release rings](../guides/release-rings.md)
-for candidate acceptance, recovery and revocation guidance.
+It verifies the release's signed manifest against keys pinned in the script,
+then the archive's signed size and SHA-256. There is no unsigned path, and a
+missing Stable release never becomes a Nightly install. Beta and `preview` are
+retired and refused. For an accepted candidate, pin `STATION_VERSION=vX.Y.Z-rc.N`;
+it uses Stable identity and the base product version. See
+[release rings](../guides/release-rings.md) for candidate acceptance, recovery
+and revocation guidance.
 
-The checksum-addressed releases live under `~/.station/installs/stable/releases`,
+The releases live under `~/.station/installs/stable/versions/<version>`,
 `current` points atomically to the active release, and `~/.local/bin/station`
 is the stable launcher. Runtime data remains isolated under
 `~/.station/instances/stable` and survives an ordinary uninstall.
 
-The separate `STATION_INSTALL_PUBLIC_MANIFEST_URL` path also accepts
-platform-v2 archives on macOS/Linux. Those install under
-`installs/<channel>/versions/<version>` and use bundled Node.js without a host
-build. Verification can download a pinned Node.js when neither the host nor
-an installed archive supplies one. See the
-[archive install contract](../guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
+Each version brings its own Node.js. Verification can download a pinned
+Node.js when neither the host nor an installed version supplies one.
+`STATION_INSTALL_PUBLIC_MANIFEST_URL` names another signed manifest. See the
+[archive install contract](../guides/release-channel-ports.md#prebuilt-archives)
 for prerequisites, retention and service limits. On Windows, `install.ps1`
 installs the `station-server-win32-x64.zip` archive from a signed public
 manifest the same way, with a `current` junction and a `station.cmd`
@@ -343,8 +340,7 @@ launcher; see
 
 ```bash
 # Pin a release; rerun the ordinary command later to upgrade.
-STATION_VERSION=v0.2.0 \
-  sh -c 'set -eu; file=$(mktemp "${TMPDIR:-/tmp}/station-install.XXXXXX"); trap '\''rm -f "$file"'\'' EXIT HUP INT TERM; token=$(gh auth token); GH_TOKEN="$token" gh api repos/kontourai/station/contents/install.sh -H "Accept: application/vnd.github.raw+json" >"$file"; chmod 600 "$file"; GH_TOKEN="$token" sh "$file"'
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | STATION_VERSION=v0.2.0 sh
 
 # Remove program files and stop the installed instance, preserving data.
 STATION_CHANNEL=stable "${STATION_ROOT:-$HOME/.station}/installs/stable/current/install.sh" uninstall
@@ -377,6 +373,14 @@ resolves in this order — first match wins:
 | 5 | Explicit default Station | selected by `station setup` or `station stations use` |
 | 6 | Active local Station | owner-safe local service record |
 | 7 | Loopback default target | the selected channel's runtime-resolver server port (or `STATION_PORT`) |
+
+`--home`, `--base` and `--instance` belong to the commands that run a Station,
+such as `start`, `stop`, `open` and `service`. A command that talks to a
+Station refuses them and names the options above, so it never asks another
+Station than the one you meant. The commands that work on a Station's files
+(`export`, `config --offline`, `doctor`, `environment show`, `environment
+credential` and `environment reset`) refuse them too: set
+`STATION_HOME=<directory>` for those.
 
 Saved Stations live in the versioned, secret-free
 `~/.station/config/profiles.json` store shared with native Desktop. The file
@@ -1074,6 +1078,30 @@ station export --format=agents-md
 station export --format=claude-desktop --output=~/claude_desktop_config.json
 ```
 
+### `secret-bindings create`, `replace` and `revoke`
+
+A secret binding says where to find a secret; Station never takes, stores or
+prints the secret itself. Send the fields as JSON with `--data=<json>`,
+`--file=<path>` or piped stdin. `expectedRevision` is the `revision` that
+`station secret-bindings get <binding-id>` prints.
+
+| Action | Fields |
+| --- | --- |
+| `create` | `{"id","name","authRef"}` |
+| `replace <binding-id>` | `{"name","authRef","expectedRevision"}` |
+| `revoke <binding-id>` | `{"expectedRevision"}`. It can't be undone, and the id can't be used again |
+
+`authRef` is one of `{"env":"VARIABLE_NAME"}`,
+`{"keychain":{"service":"…","account":"…"}}` and
+`{"op":"op://vault/item/field"}`. A field Station doesn't know is refused, so a
+secret sent by mistake never looks stored; replace that secret all the same,
+because it is in your shell's history.
+
+```bash
+station secret-bindings create --data='{"id":"github-token","name":"GitHub token","authRef":{"env":"GITHUB_TOKEN"}}'
+station secret-bindings bind github-token --data='{"integrationId":"github","envName":"GITHUB_TOKEN","expectedRevision":1}'
+```
+
 ### `secret-bindings migrate-stored-env`
 
 Migrate stored legacy credentials for one saved MCP integration only after its
@@ -1083,7 +1111,8 @@ id**, never a binding id. New clients use
 previous unqualified route remains a compatibility alias.
 
 ```bash
-station secret-bindings migrate-stored-env github --data='{"bindings":{"GITHUB_TOKEN":{"bindingId":"github-token","expectedRevision":2}}}'
+station integrations get github # prints executionReview
+station secret-bindings migrate-stored-env github --data='{"executionReview":"<from the line above>","bindings":{"GITHUB_TOKEN":{"bindingId":"github-token","expectedRevision":2}}}'
 ```
 
 ### `secret-bindings unbind`

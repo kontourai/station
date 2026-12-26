@@ -1731,6 +1731,8 @@ describe('TaskWorkspaceView', () => {
       '2026-07-19T00:00:00.000Z',
       'alpha',
       taskWorkspaceAuthorityScope,
+      // What ends this one sending.
+      expect.any(Function),
     );
     expect(roomAgentSend.mock.calls[0][0]).toMatchObject({
       agentId: 'researcher',

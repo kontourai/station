@@ -1,0 +1,7 @@
+{
+  "revision": "031de3f964a23f67b3d100fa81adea5281130fd9",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the regenerated 150-topic bundle against the expanded signed webhook and automation guidance. The credential-free reader and topic inventory are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -148,44 +148,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  src-ui-sweep:
-    name: Full src-ui Vitest sweep
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: "0"
-    # test:changed follows import-graph impact from changed importers, so it
-    # cannot find an untouched consumer broken by a component's new context
-    # requirement. This scheduled sweep exists for that broader harness check;
-    # making the selector context-aware remains a separate design question.
-    #
-    # Geometry tests require the same Chromium prerequisite as the browser journeys.
-    if: github.event_name != 'pull_request'
-    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
-    timeout-minutes: 45
-    steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-        with:
-          persist-credentials: false
-
-      - name: Setup pinned pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: { install: false }
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc }
-
-      - run: npm run dependencies:ci
-
-      - name: Install Chromium for UI geometry checks
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: "0"
-        run: npm run install:playwright:ci
-
-      - name: Run full src-ui Vitest sweep
-        run: npm run sweep:src-ui
-
   usability-feedback:
     name: Unified usability feedback
-    needs: [walkthrough, core-loop-journeys, src-ui-sweep]
+    needs: [walkthrough, core-loop-journeys]
     if: always() && github.event_name != 'pull_request'
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 45
@@ -212,6 +177,16 @@ jobs:
         with:
           name: core-loop-journeys-${{ github.run_id }}
           path: test-results/core-loop-journeys
+      - name: Read main's latest full test runs
+        # The interface tests run there (main-qualification.yml), so this
+        # workflow does not repeat them. A failed read is reported as such.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p test-results
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/main-qualification.yml/runs?branch=main&status=completed&per_page=50" \
+            > test-results/main-full-runs.json
       - name: Review screenshots and reconcile coverage
         id: feedback
         continue-on-error: true
@@ -222,7 +197,6 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.CODEX_REVIEW_API_KEY || secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.CODEX_REVIEW_BASE_URL || 'https://api.openai.com/v1' }}
           UI_REVIEW_MODEL: ${{ vars.UI_REVIEW_MODEL || 'gpt-5.6-sol' }}
-          UI_SWEEP_RESULT: ${{ needs.src-ui-sweep.result }}
         run: node scripts/usability-feedback.mjs
       - name: Publish consolidated report
         if: always()

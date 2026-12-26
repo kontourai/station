@@ -14,6 +14,7 @@ import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   projectRuntimeEventsToMessages,
+  SIGNED_IN_AGAIN_CONTINUE_PROMPT,
   TURN_ENGINE_ENDED_CONTINUE_PROMPT,
   TURN_INTERRUPTED_CONTINUE_PROMPT,
 } from '@kontourai/station-shared/runtime-event-projection';
@@ -156,6 +157,19 @@ describe('the prompt Continue sends, in the transcript', () => {
     );
     expect(screen.getByText('Continued after the agent exited')).toBeTruthy();
     expect(screen.queryByText('Continued after restart')).toBeNull();
+  });
+
+  test('the prompt after signing in again is a marker as well', () => {
+    const view = renderRow(
+      userRow(
+        startEvent('operator', {
+          prompt: SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+          clientTurnId: 'continue-signed-in:t1',
+        }),
+      ),
+    );
+    expect(screen.getByText('Continued after signing in')).toBeTruthy();
+    expect(view.container.querySelector('.message')).toBeNull();
   });
 
   test('a message the person typed is still their bubble, and the hook is the bubble', () => {

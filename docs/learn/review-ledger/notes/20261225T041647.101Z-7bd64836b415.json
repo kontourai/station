@@ -1,0 +1,7 @@
+{
+  "revision": "0b9cf443ef8216d5c658a7a2ea7cd5adaed73cf4",
+
+  "notes": [
+    {"path":"tests/AGENTS.md","note":"The page names pairBrowser in station-instance.mjs, which is unchanged. RELEASE_PREVIEWS is no longer exported; only enablePreviews in the same file uses it.","inputs":["tests/AGENTS.md","tests/live/helpers/station-instance.mjs"]}
+  ]
+}

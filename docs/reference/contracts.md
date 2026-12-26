@@ -106,15 +106,36 @@ or a new item rule's conditions, reach outside `GITHUB_TRUSTED_AUTHOR_ASSOCIATIO
 (`OWNER`, `MEMBER`, `COLLABORATOR`), and `sourceGrantsRuleAction` whether a
 source authorizes a rule's action now.
 
-`AUTOMATION_EVENT_TYPES` includes the poll-only `github.issue.opened` and
-`github.pull_request.opened` types. The GitHub webhook allow-list still covers
-only completed workflow runs. `GITHUB_NEW_ITEM_EVENTS` describes each
-poll-only type: its stream, its required association field, its link path and
-its optional fields; `githubNewItemRequiredFields` gives the rest. The two
-types require an `author_association` condition, accept a `github-poll`
-source, and use one episode per delivery. An explicit episode policy is refused. If an association
-other than `OWNER`, `MEMBER` or `COLLABORATOR` is allowed, the action requires
-`approvalMode: "ask"` or an omitted approval mode.
+`AUTOMATION_EVENT_TYPES` includes `github.workflow_run.completed`,
+`github.check_suite.completed`, `github.issue.opened`, and
+`github.pull_request.{opened,synchronize,closed,reopened,ready_for_review}`.
+`GITHUB_AUTOMATION_EVENT_ALLOWLIST` covers the matching signed GitHub webhook
+deliveries normalized through `@kontourai/telltale` 0.1.4;
+`GITHUB_WEBHOOK_ONLY_EVENT_TYPES` require a `github-webhook` source, while
+`SANITIZED_TELEMETRY_EVENT_TYPES` (`github.workflow_run.completed`,
+`github.check_suite.completed`) mark closed-schema telemetry where actor free
+text is stripped so human-owned or human-promoted threads may lift
+`automation_chat_held` while untrusted external-author triggers stay held.
+`AUTOMATION_ACTION_KINDS` includes `post-to-thread` (posting alerts and
+optional `closeOn` recovery notices into an existing persistent thread).
+`GITHUB_NEW_ITEM_EVENTS` describes `github.issue.opened` and
+`github.pull_request.opened`: their stream, required association field, link
+path and optional fields; `githubNewItemRequiredFields` gives the rest. The two
+types require an `author_association` condition, accept a `github-poll` or
+`github-webhook` source, and use one episode per delivery. An explicit episode
+policy is refused. If an association other than `OWNER`, `MEMBER` or
+`COLLABORATOR` is allowed, the action requires `approvalMode: "ask"` or an
+omitted approval mode.
+
+`@kontourai/station-contracts/pull-request-watch` also publishes reactive
+event-driven watch shapes (`ReactiveWatchRecord`,
+`ReactivePullRequestWatchFilter`, `ReactiveWorkflowRunWatchFilter`,
+`REACTIVE_WATCH_KINDS`, `REACTIVE_PR_WATCH_UNTIL`). The GitHub automation
+actions preview controls registration and delivery. A checks watch uses a
+fresh provider observation for the matching head. Pending checks, an empty
+required set or a truncated read cannot prove success. Station retains a wake
+until the conversation inbox accepts its delivery key. An inbox at capacity
+keeps the wake pending across restarts.
 
 Both new events carry `repository` and the resource-prefixed fields `id`,
 `number`, `html_url`, `author_association` and `created_at`. Pull requests
@@ -2033,7 +2054,14 @@ An engine that answers `session/new` (or `session/load`) with ACP's
 required", as the ACP SDK builds it) is refused the same way, carrying
 `ENGINE_SIGN_IN_REQUIRED_CODE` (`engine-sign-in-required`, kind `auth`, from
 `provider`); the same error on a prompt is that turn's `runtime.error` with the
-same code, and chat renders both as a prompt to sign in to the engine.
+same code, and chat renders both as a prompt to sign in to the engine. Claude
+Code (`authentication_failed`, but not a 403) and Codex (`unauthorized`) end a
+turn with it when they can no longer use a login, whatever their status says.
+Until a message is answered or the person signs in, the engine's connection
+carries `config.signInRefused`, and its account and Agents carry
+`signInExpired`. The Agent stays available: `connectionMayTryAgain` (from
+`tool`) is true when that refusal is all there is against a connection, and
+nothing that sends a message may stop at it.
 A start that asks for a credential profile other than `default` on a
 connection whose engine sign-in Station owns is refused before launch with
 `ENGINE_CREDENTIAL_PROFILE_UNSUPPORTED_CODE`
@@ -2488,7 +2516,7 @@ it does not discover every provider's quota policy.
 native-ref identities for Conversation links. Explicit links, branch-derived
 associations, and Task-kept declarations retain distinct `source` values.
 A current observation can include a timed `LinkedPullRequestSnapshot` with
-draft, checks, review decision, mergeability, updated, closed and merged
+draft, checks, review decision, mergeability, created, updated, closed and merged
 times, diff counts and landing state. Checks can be passing, failing,
 pending or awaiting approval. Queue entries can include a position and
 removals have a forge event ID, a timestamp and an optional reason. A
@@ -2496,7 +2524,9 @@ removal matches the failing filter for up to 15 minutes unless checks pass.
 A forge can explicitly report that review requirements are satisfied even
 when it omits a review decision. GitLab has no merge queue status here.
 A missing fact is unknown. Unsupported and unavailable observations carry a
-reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
+reason. The optional `createdAt` on a snapshot or `PullRequest` records
+the forge opening time independently of when Station linked it.
+`PullRequest.headSha` and `baseSha` carry exact revisions when the
 provider supplies them. `pullRequestWording` names a link's number by
 provider: a GitLab merge request reads `!42`, any other pull request `#42`.
 
@@ -3246,7 +3276,8 @@ message and permanently fences v2/v3 writers. The private request journal advanc
 to `station.task-room-work-store/v4` when a request carries attachments; new readers
 retain support for previous versions, while older binaries refuse the upgraded
 journal. Reserving a shared request advances it to
-`station.task-room-work-store/v5` and preserves the personal records.
+`station.task-room-work-store/v5`. Personal records have moved to a file per Task
+(`station.task-room-work-task/v1`).
 Older readers refuse v5. See the [private reservation](../design/task-room-agent-requests.md#private-shared-reservation)
 for the combined journal limits.
 

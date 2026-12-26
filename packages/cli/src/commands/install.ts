@@ -14,7 +14,11 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import type { ParsedCoreArgs, ResolvedApiBase } from './core-api.js';
-import { configureApiCredential, resolveApiBaseDetailed } from './core-api.js';
+import {
+  configureApiCredential,
+  describeApiError,
+  resolveApiBaseDetailed,
+} from './core-api.js';
 import { INVOKED_CWD, isGitUrl } from './helpers.js';
 import { showOrSaveRegistry } from './install-registry.js';
 import { promptYN } from './platform.js';
@@ -162,7 +166,7 @@ async function pluginRequest<T>(
 
   const payload = (await response.json()) as T & {
     success?: boolean;
-    error?: string;
+    error?: unknown;
   };
   if (
     accept
@@ -170,7 +174,10 @@ async function pluginRequest<T>(
       : !response.ok || payload.success === false
   ) {
     throw new Error(
-      payload.error || `Plugin request failed with HTTP ${response.status}`,
+      describeApiError(
+        payload.error,
+        `Plugin request failed with HTTP ${response.status}`,
+      ),
     );
   }
   return payload;
@@ -250,7 +257,8 @@ async function requestPluginPreview(
     },
     target,
   );
-  if (!result.valid) throw new Error(result.error || 'Plugin is not valid');
+  if (!result.valid)
+    throw new Error(describeApiError(result.error, 'Plugin is not valid'));
   return result;
 }
 

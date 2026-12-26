@@ -1,0 +1,19 @@
+{
+  "revision": "295050a69887597664650c0899f9bd734c2e2ae7",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Compared the shipped snapshot to the published catalog at beca5cd. Only CI Guardian was added. Checked the 1.2.0 release tag against its plugin tree and exercised the installed pane with real GitHub runs, incident search, a skipped check and session restoration in an isolated Station. Discover shows the same package and requires consent.","inputs":["docs/guides/plugins.md","examples/registry/kontour.json","src-server/providers/registries/__tests__/register-manifest-registry.test.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Counted seven external entries and six starter plugins. Checked the new item is a Git release, appears under Kontour AI and disappears with the disabled source. Offline package selection remains Project Board only.","inputs":["examples/registry/README.md","examples/registry/kontour.json"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Examined RegistrySourceManager and its manifest registration test. The extra assertion covers the separate source, tag, showcase and disable behavior. Registration and installation authority are unchanged.","inputs":["docs/architecture/modules/plugins.md","src-server/providers/registries/__tests__/register-manifest-registry.test.ts"]},
+
+    {"path":"README.md","note":"Checked the plugin guide links and its installation and recovery entry points. The new listing uses existing review and installation paths and needs no new root setup instructions.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the workspace pane, distribution, consent and plugin SDK claims. Guardian uses the existing published SDK and catalog review. This change adds no signing guarantees, new host APIs or default grants.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the workspace extension routing and required proof for a new plugin. The added catalog entry uses existing installation permissions and leaves channel and connected account contracts intact.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked first-run navigation, plugin discovery and connection instructions. Guardian is optional and starts offline. The extra Discover entry changes no onboarding step or default connection.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

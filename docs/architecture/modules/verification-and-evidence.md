@@ -9,6 +9,73 @@
 | [ReviewEvidenceModule](#reviewevidencemodule) | Run independent read-only reviewers over one exact revision range and retain attributable findings without minting a verdict. | `src-server/services/evidence/review-evidence-module.ts` |
 | [VerificationCoordinator](#verificationcoordinator) | Coordinate one provenance-bound verification request through admission, execution, and receipt publication. | `scripts/lib/verification-coordinator.mjs` |
 
+## Evidence, reviews and gates
+
+Execution records feed reviews, configured gates and repository readiness, and
+each keeps its own owner. Ordinary chat is not automatically a gated Flow run.
+The [glossary](../../glossary.md#evidence-reviews-and-gates) defines the words.
+
+**Veritas** owns repository standards and readiness. **Surface** owns trust
+bundle semantics. **Survey** owns its review chains. **Flow Agents** supplies
+process state, skills, and policies through published contracts. Station
+composes these products; it must not copy their private implementations or
+claim their state from a UI label.
+
+- A Flow run evaluates gates against evidence and writes reports.
+- Veritas produces merge readiness records; Station maps those records into readiness evidence.
+- Surface owns trust bundle and trust report semantics; Station renders them.
+- Flow Agents policy classes shape process discipline before, during, and after agent work.
+- Veritas shadow is the working-tree governance readiness check for Station itself.
+
+**Where each part lives.**
+
+- [Flow policy](../../../src-server/services/orchestration/flow-policy-sidecar.ts)
+  attempts a Session binding only for an explicitly selected, non-retired
+  `metadata.flowDefinition`; a workspace definition alone is insufficient.
+  [Session attachment](../../../src-server/services/flow/orchestration-flow-gate.ts)
+  resumes a saved run only when its Session ID, subject and definition ID
+  match. A conflict emits a warning and leaves the saved run and its exceptions
+  untouched. The Session can still start. Completion evaluates gates only for
+  a binding recorded in Session history.
+- [Readiness bridge](../../../src-server/services/flow/flow-readiness-bridge.ts)
+  attaches the Veritas record as [readiness evidence](../../glossary.md#evidence-reviews-and-gates).
+- [Readiness service](../../../src-server/services/evidence/veritas-readiness-service.ts)
+  shares a cached or running result only for the same workspace and check.
+  A request for one check cannot supply full merge readiness to Flow.
+  Refresh joins a matching run or starts a new one. Different checks run
+  in sequence within a workspace. Full readiness requires a readable
+  evidence record whose run ID matches the CLI summary. If the record is
+  missing or mismatched, automatic attachment leaves the gate's missing
+  evidence verdict in place and reports the error.
+- [Merge readiness](../../../src-ui/src/components/readiness/ReadinessPanel.tsx)
+  marks a previous Project's result during a switch and disables setup and
+  refresh on that result. After a failed refresh, retry before relying on a
+  verdict. [Trust bundles](../../../src-ui/src/components/trust/TrustPanel.tsx)
+  show claims for a selected artifact. A verified claim alone does not
+  authorize an action or satisfy a gate.
+- The [Flow console](../../../src-ui/src/components/flow/FlowRunConsole.tsx)
+  separates the original gate verdict from its current standing. Keeping
+  an evaluation in a Task retains that specific run, gate and evaluation.
+  Changing the Project, evaluation or authority closes an open Task picker.
+- [Independent review](../../../src-server/services/evidence/review-evidence-module.ts)
+  validates finding structure and exact Git locations. Reviewer confidence and
+  reproduction labels remain declarations unless separate execution evidence
+  supports them; a readable receipt is not an independent proof of the defect.
+- [Exception recording](../../../src-server/services/flow/flow-run-service.ts)
+  forwards the gate, reason and authority to Flow. Its route and configured
+  policy own access; the displayed authority label is not an identity attestation.
+- [Command evidence](../../../src-server/services/flow/flow-command-evidence-bridge.ts)
+  and [review attachment](../../../src-server/services/evidence/flow-review-evidence-attachment.ts)
+  have separate input and attribution rules.
+
+The [gate card](../../../src-ui/src/components/flow/FlowGateVerdictCard.tsx)
+lists missing expectations reported with a wait, block or route-back. A
+retained Task evaluation shows the original decision and any recorded
+exception. Only a Session block that explicitly requires an exception
+prompts for one.
+
+Read the actual receipt and its source revision before interpreting a summary badge.
+
 ## RevisionEvidenceModule
 
 **Purpose.** [RevisionEvidenceModule](../../../src-server/domain/revision-bound-evidence.ts)
@@ -65,8 +132,9 @@ file alone grants no trust. Returned records, exports and projections are cloned
 It preflights count/text/byte limits before 32-row restore pages. A validated
 ledger digest is rechecked under `BEGIN IMMEDIATE` before batch persistence;
 a stale witness/response-loss path gets one bounded retry. SQLite
-write batches use a temporary zero busy timeout so a room worker awaiting
-main-thread approval cannot stall that thread. A contended freeze retains its
+write batches use a temporary zero busy timeout. A room worker that saves a
+document edit or moves a Task keeps the lock for up to 100 ms while the main
+thread answers, and must not stall that thread. A contended freeze retains its
 publication outbox; a later person or agent save drains and retries once on
 `revision-publication-pending`, with current authority rechecked.
 Proposal seeding also rechecks its empty-document precondition inside the worker

@@ -22,6 +22,12 @@ import {
 } from '../../domain/shared-working-state.js';
 import { TASK_ROOM_INSERT_RESERVE_BYTES } from '../../domain/task-room-document-capacity.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
+import {
+  answeredWhileLocked,
+  isUnansweredCommit,
+  ROOM_LOCK_WAIT_MS,
+  retryUnanswered,
+} from './locked-commit-question.js';
 import { projectTaskRoomRevisionPublicationId } from './project-task-room-document-id.js';
 import {
   initializeProjectTaskRoomSourceSeals,
@@ -238,12 +244,21 @@ let dataVersion = Number(
 );
 let watchTimer: ReturnType<typeof setTimeout> | undefined;
 let watchDelay = 250;
+let questions = 0;
 const beforeCommit = new Map<number, (allowed: boolean) => void>();
-function requestBeforeCommit(id: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    beforeCommit.set(id, resolve);
-    parentPort?.postMessage({ type: 'before-commit', id });
-  });
+/** Asked inside the write transaction, so the wait for the answer is short. */
+async function requestBeforeCommit(id: number): Promise<boolean> {
+  const question = ++questions;
+  try {
+    return await answeredWhileLocked(
+      new Promise<boolean>((resolve) => {
+        beforeCommit.set(question, resolve);
+        parentPort?.postMessage({ type: 'before-commit', id, question });
+      }),
+    );
+  } finally {
+    beforeCommit.delete(question);
+  }
 }
 function updateWatch() {
   if (watchCount > 0 && !watchTimer) {
@@ -531,12 +546,6 @@ function canResume(scope: any, after: string, revision: string) {
 }
 async function handle(message: any) {
   const { id, value } = message ?? {};
-  if (message?.type === 'before-commit-result' && Number.isSafeInteger(id)) {
-    const resolve = beforeCommit.get(id);
-    beforeCommit.delete(id);
-    resolve?.(message.allowed === true);
-    return;
-  }
   if (!value || typeof value.type !== 'string') return;
   if (value.type === 'watch') {
     watchCount += 1;
@@ -720,10 +729,11 @@ async function handle(message: any) {
         }
         db.exec('COMMIT');
         return send(id, { kind: 'requested' });
-      } catch {
+      } catch (error) {
         try {
           db.exec('ROLLBACK');
         } catch {}
+        if (isUnansweredCommit(error)) throw error;
         return send(id, { kind: 'unavailable' });
       }
     }
@@ -1230,14 +1240,16 @@ async function handle(message: any) {
           db.prepare('PRAGMA data_version').get()?.data_version ?? dataVersion,
         );
         return send(id, { kind: 'committed', ...projection });
-      } catch {
+      } catch (error) {
         try {
           db.exec('ROLLBACK');
         } catch {}
+        if (isUnansweredCommit(error)) throw error;
         return send(id, { kind: 'unavailable' });
       }
     }
-  } catch {
+  } catch (error) {
+    if (isUnansweredCommit(error)) throw error;
     send(id, { kind: 'unavailable' });
   }
 }
@@ -1247,16 +1259,24 @@ async function handle(message: any) {
 // rail a read/second settlement could run in that yield (while the parent is
 // deciding the pre-commit fence).  The fence reply itself deliberately bypasses
 // the rail: it is the one message the active settlement is waiting for.
+// Preparing the tables above may wait longer; one request may not.
+db.exec(`PRAGMA busy_timeout = ${ROOM_LOCK_WAIT_MS}`);
 let ordinaryRequests = Promise.resolve();
 parentPort?.on('message', (message: any) => {
-  const id = message?.id;
-  if (message?.type === 'before-commit-result' && Number.isSafeInteger(id)) {
-    const resolve = beforeCommit.get(id);
-    beforeCommit.delete(id);
-    resolve?.(message.allowed === true);
+  if (message?.type === 'before-commit-result') {
+    beforeCommit.get(message.question)?.(message.allowed === true);
     return;
   }
   ordinaryRequests = ordinaryRequests
-    .then(() => handle(message))
+    .then(async () => {
+      // A watch has no number and no deadline.
+      if (Number.isSafeInteger(message?.id))
+        parentPort?.postMessage({ type: 'begun', id: message.id });
+      const handled = await retryUnanswered(async () => {
+        await handle(message);
+        return true;
+      });
+      if (!handled) send(message.id, { kind: 'unavailable' });
+    })
     .catch(() => undefined);
 });

@@ -648,6 +648,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists src-ui/public/color-themes, its own generated output, to refuse a sheet the catalog no longer renders; the color-theme edges in scripts/test-impact-manifest.mjs select it',
   'packages/contracts/src/__tests__/channel-fixture-corpus.test.ts':
     'walks its own fixture directory',
+  'scripts/__tests__/e2e-public-failures.test.ts':
+    'lists the output folder its own trackTempDirs fixture made, reached through the fixture object',
   'src-server/providers/__tests__/opencode-serve-fixtures.test.ts':
     'lists its own fixtures/ directory for the opencode serve 2.3.0 captures, to check each is scrubbed of host paths and secrets',
   // The heavy-check slot queue lives under a makeTempDir root reached through
@@ -666,6 +668,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists .github/workflows; the .github/workflows/** edge selects it',
   'scripts/__tests__/ci-workflow-contract.test.ts':
     'lists .github/workflows to find every pinned Playwright image; the .github/workflows/** edge selects it',
+  'scripts/__tests__/publish-package-releases.test.ts':
+    'lists .github/workflows and the shell scripts beside it for `gh release` commands; the .github/workflows/** edge selects it',
   'scripts/__tests__/promotion-full-regression-workflow.test.ts':
     'lists .github/workflows; the .github/workflows/** edge selects it',
   'scripts/__tests__/test-impact-incidents.test.ts':
@@ -765,6 +769,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'src-server/services/plugins/__tests__/example-manifest-fields.test.ts':
     'walks examples/; its examples/** edge selects it',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':
+    TEMP_VIA_FIXTURE,
+  // Its one readdir lists the request files beside f.workFile, which
+  // fixture() puts into its own makeTempDir root.
+  'src-server/services/projects/__tests__/task-room-conversation-module.test.ts':
     TEMP_VIA_FIXTURE,
   // The sole ls-files call is f.git(...): fixture() passes a tracked temp
   // directory to codingDiffFixture, whose git closure fixes cwd to that root.

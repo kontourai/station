@@ -528,8 +528,9 @@ changes and full qualification, rather than every readiness invocation.
 Dependency/runtime changes retain full-test escalation. This removes repeated
 framework testing without treating stale repository documentation as valid.
 
-Title and body edits run only `PR title status publisher` in `PR: CI`.
-It publishes the mutable commit-status context `PR title policy`, first pending,
+On open PRs, title and body edits run only `PR title status publisher` in `PR: CI`.
+Edits after closure skip the publisher and leave the title status unchanged.
+The publisher sets the `PR title policy` commit status to pending,
 then success or failure after live validation. Trusted workflow code validates
 all open main-target PRs sharing that exact head; a truncated inventory fails.
 Publishers serialize by SHA and never wait for source jobs or install dependencies. Source pushes and base retargets still run the
@@ -739,9 +740,53 @@ Qualification`, whose repair episode and health trackers report it. An
 allowlist entry for a workflow that is gone or no longer scheduled fails the
 test.
 
+### Main: Guardian (`PR: CI` push failures)
+
+[`.github/workflows/main-guardian.yml`](../../.github/workflows/main-guardian.yml)
+(**Main: Guardian**) watches completed canonical `push`-to-`main` runs of
+**PR: CI** (`workflow_run`, filtered to `branches: [main]`, plus manual
+`workflow_dispatch` with `run_id`) with least-privilege `contents: read`,
+`actions: read`, and `issues: write` under concurrency group
+`main-guardian-main` (`cancel-in-progress: false`).
+
+- On `failure` or `timed_out`, [`scripts/main-guardian-incident.mjs`](../../scripts/main-guardian-incident.mjs)
+  (`record-failure`) consumes `@kontourai/plumb/incident` (`collectGitHubCiIncident`,
+  `formatCiIncidentMarker`) and `@kontourai/plumb/lease` (`GitHubIssueLeaseStore`,
+  `escalateCiIncident`) to collect a bounded `ci-incident/v1` packet (failed
+  jobs and steps, token-redacted log tails, last green `main` SHA, suspect
+  commits and PR numbers), upload it as a 14-day workflow artifact, and
+  maintain the issue under Plumb's default `plumb:ci-incident` label.
+  Station also applies `ci:red`, `bug`, and `P1`. Manual dispatch checks the
+  source run's identity, repository, event, branch and conclusion before
+  publishing evidence. The intake waits for the issue to appear in GitHub's
+  label index before releasing its lease. A failed readback fails the workflow.
+- On `success`, `record-green` looks for matching open episodes. It requires
+  the current main tip, a verified Nightly source receipt for that exact SHA,
+  non-provisional fast checks, a successful job for each failed job name
+  across the episode (including Plumb's `recoveryJobNames`) and proof that
+  the failed commit is an ancestor. Incomplete recovery evidence blocks
+  closure. Guardian checks Plumb's trusted issue number against a direct
+  read, compares the issue body and rechecks the main tip before writing.
+  Plumb requires a closed tracker and a verifier comment from
+  `github-actions[bot]`. This identity is shared across workflows that use the
+  repository token. Limit issue write permissions to trusted workflows.
+  If someone closes an unverified tracker, reopen that issue before
+  retrying intake. Creating a replacement would lose prior job requirements
+  and active leases. Reconcile duplicate trackers before resuming.
+  GitHub offers no atomic check-and-close operation. Skipped, unrelated or older
+  successes leave the issue open. A changed job name or inconclusive proof
+  requires operator review. A matching job name alone cannot prove that an
+  individual failing test ran again.
+
+The [Guardian decision](../decisions/ci-guardian.md) describes the
+observation period and the evidence required before changing the queue.
+The [official plugin](https://github.com/kontourai/station-plugins/tree/main/plugins/ci-guardian)
+starts offline. Configure its private GitHub CLI connection and allow the
+repository to discover the issue. The workflow records
+evidence and recovery. A person still owns remediation.
+
 The sidebar names below describe the primary trigger or delivery family.
-`PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs after main
-pushes, every six hours, or by manual dispatch. `Repo:` identifies housekeeping even when scheduled
+`PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs every six hours or by manual dispatch. `Repo:` identifies housekeeping even when scheduled
 or driven by PR events. `Tool:` identifies dispatch-only diagnostics and
 maintenance. Manual publication retains `Release:`; `Nightly` keeps its name.
 Schedules below are cron expressions in UTC; path filters and job admission
@@ -786,8 +831,9 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
+| [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
-| [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
+| [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
 | [`nightly-fleet-staging.yml`](../../.github/workflows/nightly-fleet-staging.yml) | Nightly fleet staging | **Nightly: Fleet staging** | reused by `Nightly`. |
@@ -810,7 +856,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
-| [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
+| [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events and merge queue (dependency review; CodeQL reported skipped); main pushes (coalesced CodeQL); UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
 | [`testflight-delivery.yml`](../../.github/workflows/testflight-delivery.yml) | Deliver iOS TestFlight channel | **Release: TestFlight delivery** | reused by `Nightly: Native cohort`, `Nightly: Native staging`, `Release: Stage`, `Release: Internal TestFlight cohort`. |
@@ -1422,27 +1468,27 @@ they are not a total repository or organization capacity reservation.
 
 The reusable hosted workflow `.github/workflows/full-regression.yml` owns the
 exact-source full qualification receipt. Scheduled main qualification and tagged Stable RC/final
-use it, along with main pushes. Every canonical phase and the Android viewport
-suite must succeed, with bounded exact-source reuse. Pushes limited to the
-generated deploy ledger and What's new page are ignored. UI-only pushes
-qualify their own SHA, including the Android viewport job. Qualification
-completion triggers
-Main: Qualification health, whose result is watched by Main: Health.
+use it, along with manual dispatch (including `Main: Qualify landed repair`). Every canonical phase and the Android viewport suite must succeed, with
+bounded exact-source reuse. Qualification completion triggers Main:
+Qualification health, whose result is watched by Main: Health.
 A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape hatch.
 
 Nightly runs independently. Its hourly decision checks the default six-hour
 minimum publication interval before running lint, all typecheck lanes, native
 boundary checks and deterministic browser smoke against one exact source SHA.
-Those checks are a subset of `fast-checks statics`, which the merge queue runs
-on the exact commit it then fast-forwards `main` to. The gate first looks for
-that receipt ([`nightly-source-gate-receipt.mjs`](../../scripts/nightly-source-gate-receipt.mjs)):
-exactly one successful `merge_group` run of `ci.yml` from a
-`gh-readonly-queue/main/` branch at the Nightly source SHA, whose statics job
-passed with its `ci:fast` and browser-journey steps executed. It then records
+Those checks are a subset of `fast-checks statics`, which `ci.yml` runs on the
+exact commit in a `merge_group` run or on a heavy `push` to `main`. The gate
+first looks for that receipt ([`nightly-source-gate-receipt.mjs`](../../scripts/nightly-source-gate-receipt.mjs)):
+either exactly one successful `merge_group` run of `ci.yml` from a
+`gh-readonly-queue/main/` branch at the Nightly source SHA, or—when no
+`merge_group` run exists—exactly one successful `push` run of `ci.yml` on
+`main` at that exact SHA, whose `fast-checks statics` job passed with its
+`ci:fast` and browser-journey steps executed. It then records
 that run in a notice and the job summary and skips its own checks; the job,
 its name and its `source_sha` output are unchanged for everything downstream.
-Anything else, including a deploy-ledger commit (a pass on a ledger-equivalent
-ancestor never counts, because tests read the ledger), several runs, an API
+Anything else, including a deploy-ledger or docs-only commit (where
+`fast-checks statics` is skipped, and a pass on a ledger-equivalent ancestor
+never counts because tests read the ledger), several runs, an API
 error or a failure of the lookup itself, runs the checks as before.
 Installation and the Chromium cache steps run either way.
 Signing, staged inventory, provenance, provider admission and readback remain
@@ -1511,10 +1557,19 @@ npm run screenshot:baseline       # write tests/screenshots.baseline.json from a
 npm run screenshot:diff           # compare a completed gallery run against the committed baseline
 npm run verify:e2e:full           # public coordinated E2E escalation across all buckets plus Android
 npm run sync:e2e:latest            # install newest compatible Tool: CI extended E2E projection locally
-npm run test:e2e:product -- --spec=tests/foo.spec.ts          # focused spec with the canonical lifecycle
-npm run test:e2e:product -- --spec=tests/foo.spec.ts --grep='delegated work'  # focused test name
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts  # focused spec with the canonical lifecycle
+npm run test:e2e:product -- --spec=tests/new-chat-provider-managed.spec.ts --grep='Escape or Back'  # focused test name
 npm run test:connected-agents         # focused connected-agents server suite
 ```
+
+A browser spec in a suite is not yet a spec that runs. Every spec needs a
+workflow that starts by itself; one started only by hand does not count.
+`e2e-runner-callers.scan.test.ts` refuses any other spec unless
+[`e2e-not-run-by-a-workflow.json`](../../tests/e2e-not-run-by-a-workflow.json)
+lists it with a reason and an owner. Its `before` list holds the specs nothing
+ran when the check was added and may only become shorter. The runner refuses an
+argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
+`--spec=` runs nothing.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -1945,9 +2000,15 @@ Missing credentials, missing artifacts, invalid output, incomplete responses,
 and unexercised journeys are `NOT_VERIFIED`. Exit 0 means all reported checks
 passed; 1 means a failure or candidate visual finding; 2 means incomplete
 coverage. `DISABLED` is the one exception to exit 2 (next section): it is
-listed, never counted as a pass, and does not move the exit code. Local
-callers must provide `UI_SWEEP_RESULT=success` only after actually running the
-UI sweep.
+listed, never counted as a pass, and does not move the exit code.
+
+This suite does not run the interface tests again: main's full test run
+(`main-qualification.yml`) runs every one of them. The report names its newest
+finished run, with commit and age, from `main-full-runs.json` in the input
+folder, which the workflow downloads. A run older than a day, or none, is
+`NOT_VERIFIED`. The walkthrough switches on the previews that are part of the
+coming release (`RELEASE_PREVIEWS` in `tests/live/helpers/station-instance.mjs`),
+so it opens the pages people will get.
 
 #### Engines installed on the computer that runs a suite
 
@@ -2413,6 +2474,17 @@ and browser on the same revision. Missing, skipped, duplicated, retried or
 expected-failing cases cannot qualify. Add a new critical outcome to the
 journey list with its spec path and exact title. Use the full command to
 verify selection and execution.
+
+Every check of the weekly workflow runs even when an earlier one is red; any red
+one still fails its job. The screenshots and traces of failed specs are kept for
+14 days as `daily-driver-failures-*` and `ui-journeys-failures-*`. Those artifacts
+are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
+leaves out specs about connections, sign-in, devices, approvals and similar areas
+and says only that they are red.
+[`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
+log: a check that may include such a spec prints counts and names, not its output.
+Reproduce such a failure locally and take it to
+the area's owner, not to an issue.
 
 To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
@@ -3560,22 +3632,18 @@ deferred selection is not reported as a completed test corpus. The source
 policy's provisional marker remains visible.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs the
-exhaustive corpus after pushes to main, every six hours, or manually. Its
-qualification caller coalesces only pushes: it preserves the admitted push
-and keeps one pending push, replaced by a later arriving push. Scheduled/manual
-requests use distinct admission groups, so a push cannot discard their delivery
-or explicit force request. This coalesces intervening
-main revisions without cancelling the running corpus or claiming that skipped
-revisions passed. GitHub arrival order is not a commit-recency guarantee; the
-schedule also qualifies its current main event SHA. Exact-source successful
-reuse remains available. Release qualification uses its separate class and
-still requires the full exact-source receipt.
+exhaustive corpus every six hours (`17 */6 * * *`) or by manual dispatch
+(including `Main: Qualify landed repair`). Scheduled and manual requests each
+retain their own admission group, while `full-regression.yml` serializes
+background compute without cancelling an in-flight corpus. Exact-source
+successful reuse remains available. Release qualification uses its separate
+class and still requires the full exact-source receipt.
 
-Push-triggered qualification does not start packaging/delivery families. The
-scheduled/manual run does so only after successful source qualification.
-Nightly retains its separate usability gate and cadence. A real full-corpus
-failure remains red and updates the existing bounded qualification repair
-episode; it does not become integration success or a release receipt. See
+Successful source qualification in `Main: Qualification` runs
+`delivery-validation.yml`. Nightly retains its separate usability gate and
+cadence. A real full-corpus failure remains red and updates the existing
+bounded qualification repair episode; it does not become integration success or
+a release receipt. See
 [qualification and repair](releasing.md#one-repair-sweep-per-failure-episode).
 The manual merge-integration workflow remains available for explicit corpus
 diagnosis. Hosted scheduling, cost reductions and throughput require live
@@ -4307,7 +4375,12 @@ Without that handshake, a new planner retains four shards for the old base
 workflow. Older candidates that emit no adaptive outputs also retain four shards.
 Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
-receipt); `fast-checks-statics` runs `ci:fast` with
+receipt). A failing test does not end the slice: the resource groups after it
+still run, so one run names every failure. A killed or unstarted Vitest child
+and the budget do end it. The receipt's `files` is the plan; `filesRun` counts
+the files of groups with a complete result, and `groupsNotRun` and the summary
+line name the others. (`npm run test:changed` on a developer's machine still
+stops at the first failing group.) Meanwhile, `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
 entry CSS budget, enforced by the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures

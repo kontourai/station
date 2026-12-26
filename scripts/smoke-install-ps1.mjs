@@ -1366,14 +1366,14 @@ try {
     {
       name: 'bytes that differ from the signed sha256',
       manifest: publish('tampered', first, { bytes: tampered }),
-      message: 'release checksum did not match',
+      message: 'the download does not match the signed release',
     },
     {
       name: 'a manifest signed by another key',
       manifest: publish('rogue', first, {
         privateKey: generateKeyPairSync('ed25519').privateKey,
       }),
-      message: 'public ecosystem manifest signature did not verify',
+      message: "the release's signature is not valid",
     },
   ];
   // A copy of install.ps1 whose pinned Node.js digest is wrong: the

@@ -89,6 +89,10 @@ needs approval, review it on the Task’s **Overview** or in **Inbox**. Return t
 **Chat** to read the answer or reply in the same thread. **Linked chats** on
 **Overview** lists the conversations attached to the Task.
 
+Agents asked in Tasks share the Project's folder, so only one of them works in
+it at a time. If another agent is busy there, Station names its Task, sends
+nothing and keeps your text. Send again when that agent has finished.
+
 ### 6. Answer from your phone
 
 Open the Station menu (the Station name at the top of the computer’s window)
@@ -467,9 +471,8 @@ the signed portable release rings used by the installer below.
 | Nightly server install | macOS, Linux, Windows (x64) | You want the newest signed `main` build as a local server you open in a browser. Use the one-line [Nightly install](#install-nightly). |
 | Nightly desktop build | macOS (Apple silicon), Windows (x64), Linux (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
 
-When a signed Stable portable release is available,
-[Install Or Upgrade](#install-or-upgrade) is the macOS/Linux installer path.
-The remaining sections cover that install and the first-run UI.
+From the first Stable release on, [Install Or Upgrade](#install-or-upgrade) is
+the one-command install for macOS, Linux and Windows. The remaining sections cover that install and the first-run UI.
 
 ## Install Nightly
 
@@ -566,52 +569,78 @@ are verified with Station's updater signing key.
 
 ## Before You Install
 
-You need:
+The installer needs `curl` and `tar` on macOS and Linux, and nothing beyond
+Windows itself on Windows. Station brings its own Node.js 24.x. You need no GitHub
+account, no developer tools and no build.
 
-- Node.js 24.x
-- npm 10 or newer
-- git, curl, and tar
-- [GitHub CLI](https://cli.github.com/) authenticated with `gh auth login`
-
-Authentication is used for GitHub release metadata and attestation checks.
-There is no unsigned fallback.
-
-Optional, Linux only: a C++ toolchain (`g++`, `make`, `python3`) to compile
-the `node-pty` native module that powers interactive terminal panes. macOS
-and Windows use shipped prebuilds. Without a toolchain on Linux, Station
-still installs and runs, but terminal panes are unavailable and `station
-doctor` reports the degraded terminal capability with the remediation
-(`npm run dependencies:install` after installing the toolchain, then
-restart — that runs the reviewed lifecycle path, unlike a direct
-`npm rebuild`).
-Agent execution does not use `node-pty` and works either way.
+Station runs on macOS and Linux (x64 and arm64) and on Windows (x64). On Linux
+it needs glibc, so Alpine is not supported.
 
 ## Install Or Upgrade
 
+On macOS or Linux:
+
 ```bash
-sh -c 'set -eu; file=$(mktemp "${TMPDIR:-/tmp}/station-install.XXXXXX"); trap '\''rm -f "$file"'\'' EXIT HUP INT TERM; curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh >"$file"; chmod 600 "$file"; GH_TOKEN=$(gh auth token) sh "$file"'
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | sh
 ```
 
-For an available signed release, the installer verifies its GitHub OIDC attestation and SHA-256
-receipt before it builds and starts Station. The stable channel installs under
-`~/.station/installs/stable`, writes runtime data to
-`~/.station/instances/stable`, and owns the
-`station` launcher in `~/.local/bin`. Open `http://localhost:18000` after the
-command completes.
+On Windows, in PowerShell:
 
-Stable and Nightly are the supported distribution channels. The installer
-refuses the retired `STATION_CHANNEL=beta` and `STATION_CHANNEL=preview` values.
-An operator accepting a release candidate can pin `STATION_VERSION=vX.Y.Z-rc.N`;
-it installs with Stable identity and the base product version. Follow the
+```powershell
+irm https://raw.githubusercontent.com/kontourai/station/main/install.ps1 | iex
+```
+
+This installs the newest Stable release and starts it. The installer reads the
+release's signed manifest, checks its signature against the keys inside the
+script, and checks the size and SHA-256 of the download. Nothing unsigned is
+installed. Until the first Stable release is published, it says so and installs
+nothing; it never installs Nightly instead. [Nightly](#install-nightly) is a
+separate choice.
+
+If something is missing, such as the network or a download for your computer,
+the installer ends with one sentence that says what to do.
+
+Stable installs under `~/.station/installs/stable`, keeps its data in
+`~/.station/instances/stable`, and owns the `station` launcher in
+`~/.local/bin` (`station.cmd` on Windows). Open `http://localhost:18000` after
+the command completes. Run the same command again, or `station upgrade`, to get
+the next release.
+
+To install an exact version, put it in front of `sh`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | STATION_VERSION=v0.2.0 sh
+```
+
+A later upgrade moves on to newer releases from there. Going back to an older
+version also needs `STATION_INSTALL_ALLOW_ROLLBACK=1`.
+
+Stable and Nightly are the supported channels. The installer refuses the
+retired `STATION_CHANNEL=beta` and `STATION_CHANNEL=preview` values. To try a
+release candidate, use `STATION_VERSION=vX.Y.Z-rc.N`; it installs as Stable with
+the base version. See the
 [release-candidate procedure](https://github.com/kontourai/station/blob/main/docs/guides/release-rings.md#publish-a-release-candidate)
-for acceptance and manual candidate replacement.
+and the [archive install guide](https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives)
+for upgrades and service limits.
 
-An operator can instead supply `STATION_INSTALL_PUBLIC_MANIFEST_URL` for a
-signed platform-v2 prebuilt archive. That macOS/Linux path uses bundled
-Node.js without building Station on the host; it may download a pinned Node.js
-to verify the first install. It requires a published manifest for the requested
-channel. See the [archive install guide](https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
-for this separate path and its upgrade and service limits.
+### Stable desktop downloads
+
+From the first Stable release on, these links always serve the newest one:
+
+- macOS, Apple silicon:
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-macos-aarch64.dmg`
+- macOS, Intel:
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-macos-x86_64.dmg`
+- Windows (x64):
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-windows-x86_64.msi`
+- Ubuntu or Debian (x64):
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.deb`
+- Fedora and other RPM distributions (x64):
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.rpm`
+- Other Linux (x64), AppImage:
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.AppImage`
+
+`SHA256SUMS` on the same release lists all of them.
 
 ## Choose A Provider Or Engine
 
