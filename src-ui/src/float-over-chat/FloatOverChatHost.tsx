@@ -637,6 +637,9 @@ function MobileBrowserHandoff({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paneError, setPaneError] = useState<string | null>(null);
   const openBrowser = useOpenBrowserSessionInRegion();
+  const shown = useSourceShown(
+    browserShownSourceKey(candidate.browserSessionId, apiBase, authorityKey),
+  );
   const selected = sessions.find(
     (session) => session.browserSessionId === selectedId,
   );
@@ -666,6 +669,8 @@ function MobileBrowserHandoff({
     else setPaneError(describeOpenInRegionRefusal(outcome.reason));
   };
 
+  // It is on the screen above the chat already: nothing to open.
+  if (shown && !selectedId) return null;
   return (
     <div className="float-over-chat__browser-handoff">
       <Button

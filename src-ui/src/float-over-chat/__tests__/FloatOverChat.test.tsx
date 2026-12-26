@@ -378,6 +378,15 @@ test('phone chat opens the conversation’s live browser before any agent input'
       browserSessionId: SESSION,
     });
     expect(screen.queryByRole('dialog', { name: 'Browser' })).toBeNull();
+    // Opened above the chat it is on the screen: there is nothing to open.
+    let release = () => {};
+    act(() => {
+      release = announceShownSource(browserFloatSourceKey(SESSION));
+    });
+    released.push(release);
+    expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
+    act(() => release());
+    expect(screen.getByRole('button', { name: 'Open browser' })).toBeTruthy();
   } finally {
     vi.unstubAllGlobals();
   }
