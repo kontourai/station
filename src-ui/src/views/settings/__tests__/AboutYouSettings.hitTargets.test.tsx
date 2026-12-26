@@ -49,7 +49,7 @@ vi.mock('../../../contexts/ApiBaseContext', async () => {
 
 import {
   SHARING_LABELS,
-  UsageSharingChoices,
+  SharingChoice,
 } from '../../../components/UsageSharingChoices';
 import { AboutYouSettings } from '../AboutYouSettings';
 import { resetAboutYouWritesForTests } from '../about-you-writes';
@@ -86,9 +86,8 @@ async function choicesMarkup(): Promise<string> {
         <AboutYouSettings />
       </div>
       <section data-testid="usage-sharing-card-choices">
-        <UsageSharingChoices
-          firstRun
-          card
+        <SharingChoice
+          label="What Kontour gets"
           value="lite"
           onChange={() => {}}
           detailedAvailable

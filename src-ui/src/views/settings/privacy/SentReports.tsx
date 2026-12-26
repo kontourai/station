@@ -54,7 +54,7 @@ export function SentReports({ receiver }: { receiver: UsageReceiver }) {
   });
   const entries = query.data
     ?.filter((entry) => entry.publisher === receiver)
-    .toReversed();
+    .reverse();
   const last = entries?.find(isSent);
   const showReports = !last
     ? 'Show why'

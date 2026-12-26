@@ -18,6 +18,8 @@ type Disclosure = SharingDisclosure & {
   acknowledged: boolean;
   inventoryRevision: string;
   endpointConfigured?: boolean;
+  /** Where Detailed goes; Kontour's own answer names it. */
+  destination?: string;
   authorDisclosure?: SharingDisclosure & {
     destination: string;
     inventoryRevision: string;

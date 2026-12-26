@@ -749,7 +749,6 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'offline-reading',
     title: 'Read chats without a connection',
     section: 'telemetry',
-    scope: 'device',
     help: 'Keeps a copy of recent chats on this device for 24 hours.',
     keywords: ['offline', 'saved copies'],
   },
@@ -1400,7 +1399,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'reset-device-defaults': 'device',
   // #2144 slice 6 item D: a derived status line with no writer, inside a
   // section whose other rows are all Station-scope writes.
-  'telemetry-destination': 'informational',
+  'offline-reading': 'device',
   'usage-disclosure': 'informational',
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',

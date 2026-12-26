@@ -18,7 +18,6 @@ export function TelemetryKeyRow({
   const scope = useHostRequestAuthorityScope();
   const keys = useTelemetrySecretBindingsQuery(scope?.apiBase ?? '', {
     requestScope: scope ?? undefined,
-    enabled: Boolean(scope),
   });
   const transport =
     definition.key === 'otelTelemetryKeyRef' ? 'otel' : 'product';

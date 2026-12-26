@@ -236,7 +236,7 @@ afterEach(() => {
 function Choices() {
   const sharing = useUsageSharing();
   const status = useTelemetryStatus();
-  const [config, setConfig] = useState(bridge.config);
+  const [config, setConfig] = useState<Partial<AppConfig>>(bridge.config);
   if (!sharing.settled || !status.data) return null;
   const common = {
     status: status.data,

@@ -201,11 +201,6 @@ afterEach(async () => {
   connections = undefined;
 });
 
-const _configEnvelope = (telemetryEnabled: boolean) => ({
-  success: true,
-  data: { telemetryEnabled },
-});
-
 describe('recovery request authority (real SDK guards)', () => {
   it('a deferred old body resolving after rotation is never committed and schedules no redispatch', async () => {
     // Proven by fault-injection to rest on cancellation + key partition,

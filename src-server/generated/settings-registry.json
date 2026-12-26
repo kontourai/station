@@ -472,7 +472,7 @@
       "id": "offline-reading",
       "label": "Read chats without a connection",
       "help": "Keeps a copy of recent chats on this device for 24 hours.",
-      "scope": "station",
+      "scope": "device",
       "section": "telemetry",
       "route": "/settings?view=telemetry&highlight=offline-reading"
     },
