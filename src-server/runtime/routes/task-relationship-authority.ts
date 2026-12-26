@@ -81,7 +81,8 @@ export function createTaskRelationshipAuthority(deps: {
       if (conversationId) candidates.add(conversationId);
       else if (
         request.method === 'GET' &&
-        new URL(request.url).pathname.endsWith('/work-chats')
+        // The history names a linked chat where this list would open it.
+        /\/(?:work-chats|history)$/.test(new URL(request.url).pathname)
       ) {
         // Discovery only: collect stored targets without authorizing any of them.
         deps.graph.listTaskWorkChats(
