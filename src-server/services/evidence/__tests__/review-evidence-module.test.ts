@@ -789,10 +789,12 @@ describe('ReviewEvidenceModule', () => {
   });
 
   it('loads only the bounded newest aggregate receipts after cheap reference selection', async () => {
+    const sample = await harness();
+    const { receipt } = await runCompleted(sample.module, request);
     const read = vi.fn(async (receiptId: string, projectSlug: string) => ({
+      ...receipt,
       receiptId,
-      target: { projectSlug },
-      completedAt: receiptId,
+      target: { ...receipt.target, projectSlug },
     }));
     const references = vi.fn(async (projectSlug: string) =>
       Array.from({ length: 256 }, (_, index) => ({
@@ -809,7 +811,7 @@ describe('ReviewEvidenceModule', () => {
       },
       receipts: {
         write: vi.fn(async () => Promise.reject(new Error('unused'))),
-        read: read as never,
+        read,
         list: vi.fn(async () => []),
         references,
       },

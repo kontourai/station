@@ -5,6 +5,7 @@ import {
   type IndependentReviewRequestStatus,
   type IndependentReviewRunResult,
   parseIndependentReviewRequest,
+  parseRequirementObservations,
   parseReviewerOutput,
   parseReviewGitTarget,
   parseReviewRoutingBinding,
@@ -17,12 +18,15 @@ import {
   type ReviewFindingLocation,
   type ReviewGitTarget,
   type ReviewGitTargetInput,
+  type ReviewRequirementCheck,
   type ReviewReviewerDeclaration,
   type ReviewRoutingBinding,
 } from '@kontourai/station-contracts/review-evidence';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
 import { reviewEvidenceId } from './review-evidence-identity.js';
+import { reviewPrompt } from './review-prompt.js';
+import { isRequirementReceipt } from './task-acceptance.js';
 
 export interface ReviewTaskBinding {
   projectId: string;
@@ -158,6 +162,7 @@ export interface ReviewReceiptReadOptions {
 }
 
 interface ReviewExecutionContext extends ReviewWriteGuard {
+  check?: ReviewRequirementCheck;
   requestedBy: { actorId: string; displayName?: string };
   userId?: string;
   /** See `SessionOwnerStamp`: an unverified agent's review acts for no one. */
@@ -430,14 +435,20 @@ export class ReviewEvidenceModule {
   async status(
     requestId: string,
     projectSlug: string,
-    includeTaskReviews = true,
+    includeTaskReviews: boolean | 'bound-task' = true,
   ): Promise<IndependentReviewRequestStatus | null> {
     const status = await this.#submissions.status(
       requestId,
       projectSlug,
       this.#inflight.has(`${projectSlug}\0${requestId}`),
-      includeTaskReviews,
+      includeTaskReviews !== false,
     );
+    if (
+      includeTaskReviews !== 'bound-task' &&
+      status?.result &&
+      isRequirementReceipt(status.result.receipt)
+    )
+      return null;
     return status;
   }
 
@@ -551,7 +562,11 @@ export class ReviewEvidenceModule {
         (outcome) => outcome.workspaceRelease === 'retain',
       );
       reviewerSettlementConfirmed = true;
-      const executions = reviewerOutcomes.map((outcome) => outcome.record);
+      const executions = reviewerOutcomes.map(({ record }) =>
+        context.check && record.status !== 'completed'
+          ? { ...record, check: context.check }
+          : record,
+      );
       const completedAt = this.#now().toISOString();
       context.assertCurrent?.();
       const receipt = await this.#receipts.write(
@@ -741,18 +756,18 @@ export class ReviewEvidenceModule {
     projectSlug: string,
     includeTaskReviews = true,
   ): Promise<IndependentReviewReceipt | null> {
-    return (
-      (await this.#receipts.read(receiptId, projectSlug, {
-        includeTaskReviews,
-      })) ?? null
-    );
+    const receipt = await this.#receipts.read(receiptId, projectSlug, {
+      includeTaskReviews,
+    });
+    return receipt && !isRequirementReceipt(receipt) ? receipt : null;
   }
 
   async list(
     projectSlug: string,
     includeTaskReviews = true,
   ): Promise<IndependentReviewReceipt[]> {
-    return this.#receipts.list(projectSlug, includeTaskReviews);
+    const receipts = await this.#receipts.list(projectSlug, includeTaskReviews);
+    return receipts.filter((receipt) => !isRequirementReceipt(receipt));
   }
 
   /**
@@ -824,7 +839,7 @@ export class ReviewEvidenceModule {
         if (!receipt) {
           throw new Error('Review receipt index references missing evidence.');
         }
-        receipts.push(receipt);
+        if (!isRequirementReceipt(receipt)) receipts.push(receipt);
       } catch (error) {
         // A workspace that vanishes from the resolver between the reference
         // read and this read is the same NORMAL missing-workspace state, not
@@ -1049,7 +1064,16 @@ export class ReviewEvidenceModule {
         };
       }
       try {
-        const parsed = parseReviewerOutput(outcome.output);
+        const check =
+          input.context.check &&
+          parseRequirementObservations(
+            outcome.output,
+            input.context.check,
+            input.workspace.target.headSha,
+          );
+        const parsed = check
+          ? { findings: [], deltaAssessments: [] }
+          : parseReviewerOutput(outcome.output);
         this.#assertDeltaCoverage(input.request, parsed.deltaAssessments);
         const findings: ReviewFinding[] = [];
         for (const candidate of parsed.findings) {
@@ -1074,6 +1098,7 @@ export class ReviewEvidenceModule {
             actor: input.reviewer.actor,
             lens: input.reviewer.lens,
             status: 'completed',
+            ...(check ? { check } : {}),
             startedAt,
             completedAt,
             findings,
@@ -1284,34 +1309,4 @@ function stableFailureReason(
     default:
       return 'The reviewer could not complete this review.';
   }
-}
-
-function reviewPrompt(input: {
-  request: IndependentReviewRequest;
-  reviewer: ResolvedReviewReviewer;
-  workspace: ReadOnlyReviewWorkspace;
-  prior: IndependentReviewReceipt | undefined;
-}): string {
-  const priorFindings = input.request.delta
-    ? input.prior?.findings.filter((finding) =>
-        input.request.delta?.claimedFindingIds.includes(finding.findingId),
-      )
-    : undefined;
-  return [
-    'Independently review the exact Git range below.',
-    `Base SHA: ${input.workspace.target.baseSha}`,
-    `Head SHA: ${input.workspace.target.headSha}`,
-    `Diff SHA-256: ${input.workspace.target.diffSha256}`,
-    `Lens (${input.reviewer.lens.id}): ${input.reviewer.lens.instructions}`,
-    'The workspace is read-only. Do not propose edits or make a merge decision.',
-    'Report only concrete defects. Every finding must name a repository-relative file, a one-based line in the head revision, a specific triggering state/input, and the externally wrong outcome.',
-    'Return one JSON object and no surrounding prose with this exact shape:',
-    '{"findings":[{"location":{"file":"src/file.ts","line":1},"scenario":{"stateOrInput":"specific state","wrongOutcome":"specific wrong result"},"severity":"critical|high|medium|low","confidence":"high|medium|low","basis":"reproduced|reasoned-from-code","summary":"bounded summary"}],"deltaAssessments":[{"priorFindingId":"id","outcome":"closed|still-present|regressed|not-verified","explanation":"bounded explanation"}]}',
-    ...(priorFindings
-      ? [
-          'Delta review must assess every prior finding below exactly once. It may also report newly introduced findings.',
-          JSON.stringify(priorFindings),
-        ]
-      : ['This is an initial review; deltaAssessments must be empty.']),
-  ].join('\n\n');
 }

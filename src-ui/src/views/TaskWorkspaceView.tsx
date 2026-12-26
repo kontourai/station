@@ -1074,7 +1074,7 @@ function TaskWorkspaceContent({
             visible={tab === 'Details'}
           />
         )}
-        {requestScope && (
+        {tab === 'Details' && requestScope && (
           <TaskSupervisionPanel
             projectSlug={projectSlug}
             taskId={graph.task.id}

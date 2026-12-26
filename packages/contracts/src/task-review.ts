@@ -7,6 +7,8 @@ import type { TaskMemoryAuthor } from './task-memory.js';
 import { findTwoMatches, matchesAt } from './task-review-matcher.js';
 import type { SharedResultRef } from './task-room-work.js';
 
+export { taskPlan } from './task-plan.js';
+
 export const TASK_REVIEW_VERSION = 'station.task-review/v1' as const;
 
 /** Every bound is a refusal, never truncation or eviction. Text uses UTF-16 code units. */
@@ -1700,10 +1702,13 @@ export function countThreads(
 import type {
   IndependentReviewRequestStatus,
   ReviewFinding,
+  ReviewRequirementCheck,
 } from './review-evidence.js';
 
 /** Personal-host code review, separate from anchored feedback and gate verdicts. */
 export interface TaskCodeReviewRequest {
+  /** Omit for a general code review. Lines are one-based in the saved plan. */
+  check?: { revision: string; lines: number[] };
   requestId: string;
   projectId: string;
   projectCreatedAt: string;
@@ -1726,6 +1731,7 @@ export interface TaskCodeReviewWorkspace {
 }
 
 export interface TaskCodeReviewEntry {
+  check?: ReviewRequirementCheck;
   requestId: string;
   state: IndependentReviewRequestStatus['state'];
   startedAt: string;
@@ -1742,6 +1748,8 @@ export interface TaskCodeReviewEntry {
 }
 
 export interface TaskCodeReviewView {
+  requirements?: ReviewRequirementCheck;
+  requirementsUnavailable?: string;
   version: 'station.task-code-review/v1';
   projectId: string;
   projectCreatedAt: string;

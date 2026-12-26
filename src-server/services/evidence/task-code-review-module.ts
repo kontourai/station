@@ -19,11 +19,13 @@ import type { SessionOwnerStamp } from '../orchestration/session-owner-attributi
 import { readProjectRepository } from '../projects/git-read-repository.js';
 import { listVerifiedWorktrees } from '../projects/verified-worktrees.js';
 import { readReviewRepositoryIdentity } from './git-review-workspace-source.js';
+import { reviewEvidenceId } from './review-evidence-identity.js';
 import type {
   ReviewEvidenceModule,
   ReviewTaskBinding,
 } from './review-evidence-module.js';
 import type { FileReviewReceiptStore } from './review-receipt-store.js';
+import { reviewRequirements, selectRequirements } from './task-acceptance.js';
 
 export interface TaskCodeReviewScope {
   task: TaskRecord;
@@ -35,7 +37,8 @@ export interface TaskCodeReviewScope {
     path: string,
   ): Promise<NonNullable<TaskCodeReviewWorkspace['writers']>>;
   readRequirements?(): Promise<
-    { plan: string; records: readonly TaskMemoryRecord[] } | undefined
+    | { text: string; revision: string; records: readonly TaskMemoryRecord[] }
+    | undefined
   >;
 }
 
@@ -80,9 +83,7 @@ export class TaskCodeReviewModule {
     };
   }
 
-  private async requirementsDigest(
-    scope: TaskCodeReviewScope,
-  ): Promise<string | undefined> {
+  private async readRequirements(scope: TaskCodeReviewScope) {
     const sources = await scope.readRequirements?.().catch((error: unknown) => {
       this.deps.reportError(error);
       return undefined;
@@ -101,16 +102,21 @@ export class TaskCodeReviewModule {
         JSON.stringify([kind, key, text, answer ?? null]),
       )
       .sort();
-    return createHash('sha256')
+    const digest = createHash('sha256')
       .update(
         JSON.stringify([
           scope.task.title,
           scope.task.description ?? '',
-          sources.plan,
+          sources.text,
           decisions,
         ]),
       )
       .digest('hex');
+    const plan = sources.text || scope.task.description || '';
+    const revision = sources.text
+      ? sources.revision
+      : `description-${reviewEvidenceId([sources.revision, plan])}`;
+    return { digest, revision, ...reviewRequirements(plan, revision) };
   }
 
   async read(scope: TaskCodeReviewScope): Promise<TaskCodeReviewView> {
@@ -120,6 +126,7 @@ export class TaskCodeReviewModule {
       scope.project,
       scope.task.agentId,
     );
+    const current = await this.readRequirements(scope);
     let requestsUnavailable = false;
     let omittedRequests = 0;
     const requests: TaskCodeReviewEntry[] = [];
@@ -129,15 +136,26 @@ export class TaskCodeReviewModule {
         this.binding(scope),
       );
       omittedRequests = ids.omitted;
-      const currentRequirements = ids.requests.length
-        ? await this.requirementsDigest(scope)
-        : undefined;
       for (const { requestId: id, requirementsDigest } of ids.requests) {
         scope.assertCurrent();
-        const status = await this.deps.reviews.status(id, scope.project.slug);
+        const status = await this.deps.reviews.status(
+          id,
+          scope.project.slug,
+          'bound-task',
+        );
         if (!status) throw new Error('Task review submission is unavailable.');
         const receipt = status.result?.receipt;
+        const execution = receipt?.executions[0];
+        const check = execution?.check;
         requests.push({
+          ...(check
+            ? {
+                check,
+                ...(execution.failureReason
+                  ? { failureReason: execution.failureReason }
+                  : {}),
+              }
+            : {}),
           requestId: id,
           state: status.state,
           startedAt: status.startedAt,
@@ -160,9 +178,10 @@ export class TaskCodeReviewModule {
                 ? 'same-revision'
                 : 'different-revision',
           requirementsFreshness:
-            !requirementsDigest || !currentRequirements
+            !requirementsDigest || !current
               ? 'unavailable'
-              : requirementsDigest === currentRequirements
+              : requirementsDigest === current.digest &&
+                  (!check || check.revision === current.revision)
                 ? 'unchanged'
                 : 'changed',
           findings: receipt?.findings.slice(0, 8) ?? [],
@@ -197,6 +216,13 @@ export class TaskCodeReviewModule {
     }
     return {
       version: 'station.task-code-review/v1',
+      ...(current?.requirements && current.revision
+        ? { requirements: current.requirements }
+        : {
+            requirementsUnavailable:
+              current?.requirementsUnavailable ??
+              'Refresh to load the saved plan and Task decisions.',
+          }),
       projectId: scope.project.id,
       projectCreatedAt: scope.project.createdAt,
       taskCreatedAt: scope.task.createdAt,
@@ -265,13 +291,23 @@ export class TaskCodeReviewModule {
       scope.assertMayExecute();
       if (
         workspace.state !== 'available' ||
-        workspace.headSha !== input.headSha
+        workspace.headSha !== input.headSha ||
+        (input.check && workspace.dirty !== false)
       )
         throw new TaskCodeReviewError(
           'invalid-request',
           'The Task checkout changed or is unavailable. Refresh before requesting review.',
         );
     }
+    const current =
+      !existing || input.check ? await this.readRequirements(scope) : undefined;
+    const check =
+      input.check && selectRequirements(current?.requirements, input.check);
+    if (input.check && !check)
+      throw new TaskCodeReviewError(
+        'invalid-request',
+        'The plan changed or the selected requirements are unavailable.',
+      );
     // The submitted SHAs remain frozen across retries, even if the branch advances.
     const status = await this.deps.reviews.run(
       {
@@ -288,11 +324,16 @@ export class TaskCodeReviewModule {
           {
             reviewerId: 'task-code-review',
             executorAgentSlug: input.reviewerAgentSlug,
-            lens: {
-              id: 'correctness',
-              instructions:
-                'Review the exact committed change for correctness, security and data integrity. Report only actionable findings with a concrete failure scenario. Do not edit files. Uncommitted changes are outside this review.',
-            },
+            lens: check
+              ? {
+                  id: 'task-acceptance',
+                  instructions: `Exercise saved Task requirements ${reviewEvidenceId(check)}`,
+                }
+              : {
+                  id: 'correctness',
+                  instructions:
+                    'Review the exact committed change for correctness, security and data integrity. Report only actionable findings with a concrete failure scenario. Do not edit files. Uncommitted changes are outside this review.',
+                },
           },
         ],
       },
@@ -303,9 +344,8 @@ export class TaskCodeReviewModule {
           ? { ownerAttribution: scope.owner.ownerAttribution }
           : {}),
         taskBinding: this.binding(scope),
-        requirementsDigest: existing
-          ? undefined
-          : await this.requirementsDigest(scope),
+        requirementsDigest: current?.digest,
+        check,
         assertCurrent: () => {
           scope.assertCurrent();
           scope.assertMayExecute();

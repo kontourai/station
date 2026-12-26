@@ -23,6 +23,7 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { errorText } from '../../utils/errorText';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { TaskAcceptance } from './TaskAcceptance';
 import './TaskCodeReviewPanel.css';
 
 const stateLabels = {
@@ -167,12 +168,17 @@ export function TaskCodeReviewPanel({
         : view.workspace.state !== 'available' || !view.workspace.headSha
           ? 'The Task checkout must be available to request review.'
           : undefined;
-  async function requestReview() {
+  const invalidReview =
+    selectedBase.trim().toLowerCase() === view.workspace.headSha ||
+    !/^[a-f0-9]{40}$/i.test(selectedBase.trim()) ||
+    !view.reviewers.some((agent) => agent.slug === selectedReviewer);
+  async function requestReview(check?: TaskCodeReviewRequest['check']) {
     if (sending.current || !view?.workspace.headSha) return;
     const request: TaskCodeReviewRequest =
       uncertain && operation
         ? operation
         : {
+            ...(check ? { check } : {}),
             requestId: randomCorrelationId(),
             projectId,
             projectCreatedAt: view.projectCreatedAt,
@@ -354,15 +360,7 @@ export function TaskCodeReviewPanel({
                   onClick={() => void requestReview()}
                   pending={mutation.isPending}
                   pendingLabel="Requesting review…"
-                  disabled={
-                    !uncertain &&
-                    (selectedBase.trim().toLowerCase() ===
-                      view.workspace.headSha ||
-                      !/^[a-f0-9]{40}$/i.test(selectedBase.trim()) ||
-                      !view.reviewers.some(
-                        (agent) => agent.slug === selectedReviewer,
-                      ))
-                  }
+                  disabled={!uncertain && invalidReview}
                 >
                   {uncertain ? 'Retry request' : 'Request review'}
                 </Button>
@@ -372,6 +370,16 @@ export function TaskCodeReviewPanel({
           <p className="task-code-review__note">
             Runs the selected agent and may incur provider charges.
           </p>
+          <TaskAcceptance
+            key={JSON.stringify([
+              view.requirements?.revision,
+              view.workspace.headSha,
+              selectedReviewer,
+            ])}
+            view={view}
+            disabled={invalidReview || mutation.isPending || uncertain}
+            onRun={(check) => void requestReview(check)}
+          />
           {(!selectedBase ||
             selectedBase.trim().toLowerCase() === view.workspace.headSha) && (
             <p>Choose an earlier base commit in Checkout and comparison.</p>

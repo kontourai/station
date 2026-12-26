@@ -22,6 +22,8 @@ const reads: Record<string, string> = {
     "export const useHostRequestAuthorityScope=()=>({apiBase:location.origin,authorityKey:'local',isCurrent:()=>true})",
   useSurfaceVisibilityFlags:
     "export const useSurfaceVisibilityFlags=()=>new Set(['draft-references','start-workspace-choice'])",
+  PublishedHtmlReply:
+    'export const PublishedHtmlReply=()=> "Sample booking page"',
   'station-sdk': `
     export const useTaskMemoryQuery=()=>({data:{taskId:'abc',records:[
       {kind:'decision',state:'active',key:'booking-time-zone',version:2,author:{kind:'person'},text:'Show times in the customer’s time zone.'},
@@ -29,10 +31,14 @@ const reads: Record<string, string> = {
     ]}});
     export const useWriteTaskRecordMutation=()=>({});
   `,
-  'task-outputs': `export const useTaskOutputsQuery=()=>({data:[{
+  'task-outputs': `const data=[{
     id:'calendar', taskId:'abc', title:'Calendar', createdAt:'2026-12-12',
     source:{kind:'workspace-file',relativePath:'calendar.pdf'},materialization:{digest:'sha256:abc',contentAvailable:true}
-  }]})`,
+  },{
+    id:'design',taskId:'abc',title:'Booking prototype',createdAt:'2026-12-12',
+    source:{kind:'html-reply',reference:{sessionId:'sample',pageId:'booking',version:1}},
+    materialization:{digest:'sha256:design',contentAvailable:true}
+  }]; export const useTaskOutputsQuery=()=>({data,refetch:async()=>({data})})`,
 };
 
 const taskReads: Plugin = {
@@ -41,7 +47,7 @@ const taskReads: Plugin = {
     builder.onResolve(
       {
         filter:
-          /\/(project-task-rooms|ProjectTaskRoomContext|ApiBaseContext|useSurfaceVisibilityFlags|station-sdk|task-outputs)$/,
+          /\/(project-task-rooms|ProjectTaskRoomContext|ApiBaseContext|useSurfaceVisibilityFlags|station-sdk|task-outputs|PublishedHtmlReply)$/,
       },
       ({ path, importer }) => {
         if (
@@ -186,6 +192,20 @@ test.each([390, 1440])(
         await capture('verify');
         await page.keyboard.press('Escape');
         await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await trigger.click();
+        await page.getByRole('menuitem', { name: 'Compare pages' }).click();
+        await page.getByRole('checkbox', { name: /Booking prototype/ }).click();
+        await page.getByLabel('Use Booking prototype').check();
+        await page.getByLabel('Build from this page').selectOption('1');
+        await capture('prototype');
+        await page.getByRole('button', { name: 'Draft build' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        const request = await message.inputValue();
+        expect(request).toContain('Keep the calendar.');
+        expect(request).toContain('Rescheduling keeps the original time');
+        expect(request).toContain('Booking prototype · design');
+        expect(request).not.toContain('calendar.pdf');
+        expect(await send.isEnabled()).toBe(true);
         expect(box.height).toBeLessThanOrEqual(width === 390 ? 108 : 84);
         const center = async (locator: typeof send) =>
           locator.evaluate((el) => {

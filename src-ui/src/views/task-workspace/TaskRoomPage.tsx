@@ -13,6 +13,7 @@ import {
   type TaskBoardDerivation,
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
+import { taskPlan } from '@kontourai/station-contracts/task-review';
 import {
   getJson,
   mutateJson,
@@ -55,7 +56,6 @@ import { TaskPullRequestChip } from '../project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
 import { TaskOutputRow } from './TaskOutputsSection';
-import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 

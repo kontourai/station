@@ -63,6 +63,7 @@ const outputs = ['Calendar', 'Agenda', 'Report'].map((title, index) => ({
 }));
 const writes: unknown[] = [];
 let memoryTaskId: string;
+let currentOutputs = outputs;
 beforeEach(() => {
   _setApiBase('http://station.test');
   setClientCredentialResolver(async () => ({
@@ -75,6 +76,7 @@ beforeEach(() => {
     },
   }));
   writes.length = 0;
+  currentOutputs = outputs;
   memoryTaskId = 'task';
   flags.add('start-workspace-choice');
   vi.stubGlobal(
@@ -105,7 +107,7 @@ beforeEach(() => {
           },
         });
       if (path === '/api/tasks/task/outputs')
-        return Response.json({ success: true, data: outputs });
+        return Response.json({ success: true, data: currentOutputs });
       if (path.startsWith('/api/html-replies/')) {
         const sessionId = path.split('/')[3];
         return Response.json({
@@ -127,7 +129,7 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount() {
+function mount(text: string = context.text, draft = 'My existing message') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -139,8 +141,8 @@ function mount() {
         taskId="task"
         taskCreatedAt="2026-12-12"
         projectSlug="calendar"
-        context={brief}
-        draft="My existing message"
+        context={{ ...brief, text }}
+        draft={draft}
         onAdd={onAdd}
         onDiscard={() => {
           throw Error('Unexpected discard');
@@ -293,4 +295,57 @@ test('a memory response for another Task offers no context and can be retried', 
   memoryTaskId = 'task';
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByLabelText(/Do not cache/)).toBeTruthy();
+});
+
+async function choosePrototype() {
+  await open('Compare pages');
+  fireEvent.click(await screen.findByLabelText(/Calendar/));
+  fireEvent.click(screen.getByLabelText(/Agenda/));
+  fireEvent.click(screen.getByLabelText('Use Agenda'));
+  await screen.findAllByTitle('Visual reply');
+}
+
+test('draft a correction for one version and the second identical criterion without sending either page', async () => {
+  const { onAdd } = mount(`${context.text}\n- [ ] No double bookings`);
+  await choosePrototype();
+  change('Build from this page', '1');
+  change(
+    'Compare with',
+    screen.getByRole<HTMLOptionElement>('option', { name: /Report/ }).value,
+  );
+  fireEvent.click(screen.getByText('Draft correction'));
+  await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
+  const request = onAdd.mock.calls[0][0];
+  expect(request).not.toContain('Calendar');
+  expect(JSON.parse(request.slice(request.indexOf('{')))).toMatchObject({
+    taskId: 'task',
+    taskCreatedAt: '2026-12-12',
+    planDigest: context.digest,
+    planRevision: 'rev-3',
+    requirement: { number: 2, text: 'No double bookings' },
+    prototype: expect.stringContaining('Agenda · item-1'),
+    currentResult: expect.stringContaining('Report · item-2'),
+  });
+  expect(writes).toHaveLength(0);
+});
+test('a build draft cannot be added across a plan change or past the composer limit', async () => {
+  const { onAdd, changePlan } = mount(context.text, 'x'.repeat(11999));
+  await choosePrototype();
+  change('Build from this page', '0');
+  expect(screen.getByText(/draft exceeds/)).toBeTruthy();
+  expect(screen.getByText('Draft build').matches(':disabled')).toBe(true);
+  changePlan();
+  expect(screen.getByText(/Selections changed/)).toBeTruthy();
+  expect(screen.getByText('Draft build').matches(':disabled')).toBe(true);
+  expect(onAdd).not.toHaveBeenCalled();
+});
+
+test('a removed prototype is refused during the final read before adding a build draft', async () => {
+  const { onAdd } = mount();
+  await choosePrototype();
+  change('Build from this page', '0');
+  currentOutputs = outputs.filter((item) => item.title !== 'Agenda');
+  fireEvent.click(screen.getByText('Draft build'));
+  await screen.findByText(/Selections changed|Could not confirm/);
+  expect(onAdd).not.toHaveBeenCalled();
 });

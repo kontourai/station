@@ -1,6 +1,6 @@
+import { taskPlan } from '@kontourai/station-contracts/task-review';
 import type { TaskRoomContextSnapshot } from '@kontourai/station-contracts/task-room-work';
 import { lazy, Suspense, useRef, useState } from 'react';
-import { taskPlan } from '../../views/task-workspace/task-plan';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { IconButton } from '../IconButton';
 import {

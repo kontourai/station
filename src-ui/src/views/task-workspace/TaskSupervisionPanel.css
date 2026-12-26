@@ -22,3 +22,24 @@
 .task-supervision-panel :is(p, dd, li) {
   overflow-wrap: anywhere;
 }
+.task-supervision-panel fieldset label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+.task-supervision-panel fieldset ul {
+  padding-inline-start: var(--k-space-5);
+}
+.task-supervision-panel fieldset .task-supervision-actions {
+  justify-content: flex-end;
+}
+.task-supervision-panel fieldset select {
+  min-width: 7em;
+  min-height: 44px;
+  font-size: max(16px, var(--k-text-sm));
+}
+.task-supervision-panel fieldset :is(strong, summary) {
+  overflow-wrap: anywhere;
+}

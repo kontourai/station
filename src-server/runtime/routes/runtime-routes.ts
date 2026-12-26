@@ -10016,6 +10016,8 @@ export function configureRuntimeRoutes(
     currentRequest: isRequestPrincipalCurrent,
     questionWake: () => durableTaskQuestionWake,
     taskRequestMayRead: canonicalTaskSourceMayRead,
+    readPlan: (taskId, request) =>
+      projectTaskRoomRuntime?.readPlanForReview(taskId, request),
     taskBrief: (sessionId) => taskBriefSource.forSession(sessionId),
     keepAnswersInBrief,
     sessionTaskAccess: (sessionId) =>
@@ -15409,7 +15411,7 @@ export function configureRuntimeRoutes(
               ]);
               assertCurrent();
               return plan.kind === 'available' && memory.kind === 'available'
-                ? { plan: plan.text, records: memory.records }
+                ? { ...plan, records: memory.records }
                 : undefined;
             },
           };

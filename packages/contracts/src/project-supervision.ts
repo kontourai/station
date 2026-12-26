@@ -20,6 +20,7 @@ export interface ProjectSupervisionIntent {
   generation: number;
   sourceBinding?: string;
   sourceGrant?: string;
+  away?: TaskAwayPlan & { startedAt: number; generation: number };
   state: 'active' | 'paused' | 'cancelled';
   policy: {
     maxWakes: number;
@@ -62,7 +63,25 @@ export interface ProjectSupervisionWake {
 }
 export interface ProjectSupervisionView {
   intent: ProjectSupervisionIntent | null;
+  away?: TaskAwayView;
   coordinatorConversationId?: string;
   serverNow: number;
   wakes: ProjectSupervisionWake[];
+}
+
+/** The plan the owner reviewed, retained with the supervision generation. */
+export interface TaskAwayPlan {
+  revision: string;
+  goal: string;
+  requirements: string[];
+  lead: string;
+  coordinator: string;
+}
+export interface TaskAwayView {
+  plan?: TaskAwayPlan;
+  blocked?: string;
+  questions: string[];
+  decisions: string[];
+  summary?: string;
+  working: boolean;
 }

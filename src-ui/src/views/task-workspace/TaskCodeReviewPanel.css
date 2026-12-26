@@ -58,3 +58,17 @@
 .task-code-review .disclosure-toggle {
   min-height: calc(var(--k-space-6) + var(--k-space-3));
 }
+
+.task-code-review__requirement,
+.task-code-review__request .task-code-review__run {
+  min-height: var(--st-touch);
+  overflow-wrap: anywhere;
+}
+
+.task-code-review__requirement {
+  min-width: 0;
+}
+
+.verification-proof-strip .task-requirements li + li {
+  margin-top: var(--k-space-3);
+}

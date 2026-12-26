@@ -244,3 +244,91 @@ test('supervision is not offered while the coordinator-session preview is off', 
   expect(screen.queryByRole('button', { name: /supervision/i })).toBeNull();
   expect(api.get).not.toHaveBeenCalled();
 });
+
+test('Finish while away needs answered questions, confirms explicit limits and retains the report after Stop', async () => {
+  const plan = {
+    goal: 'Fix checkout',
+    requirements: ['Recover when the bank provides no reason.'],
+    lead: 'Checkout fix',
+    coordinator: 'Release checks',
+    revision: 'a'.repeat(64),
+  };
+  const away = {
+    plan,
+    decisions: ['Keep the cart.'],
+    working: true,
+    questions: [],
+  };
+  const view = {
+    serverNow: Date.now(),
+    intent: null,
+    wakes: [],
+    coordinatorConversationId: 'coordinator',
+    away,
+  };
+  const running = {
+    generation: 1,
+    state: 'active',
+    coordinatorConversationId: 'coordinator',
+    policy: { maxWakes: 2, stopAt: view.serverNow + 3600_000 },
+    away: { ...plan, generation: 1, startedAt: view.serverNow },
+  };
+  api.get
+    .mockResolvedValueOnce(
+      response({
+        ...view,
+        away: {
+          ...away,
+          questions: ['Keep failed orders?'],
+          blocked: 'Answer the open questions in Plan first.',
+        },
+      }),
+    )
+    .mockResolvedValueOnce(response(view))
+    .mockResolvedValueOnce(response({ ...view, intent: running }))
+    .mockResolvedValueOnce(
+      response({
+        ...view,
+        intent: { ...running, state: 'cancelled', generation: 2 },
+      }),
+    );
+  api.mutate.mockImplementation(async () => response({}));
+  mount(
+    <TaskSupervisionPanel
+      projectSlug="alpha"
+      taskId="task"
+      taskCreatedAt="created"
+      projectId="project"
+      authority={{ apiBase: 'http://host', authorityKey: 'current' }}
+    />,
+  );
+  expect(await screen.findByText('Keep failed orders?')).toBeTruthy();
+  const start = screen.getByRole('button', { name: 'Start handoff' });
+  expect(start).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh plan' }));
+  await waitFor(() => expect(start).toHaveProperty('disabled', false));
+  fireEvent.change(screen.getByLabelText('Follow up for'), {
+    target: { value: '1' },
+  });
+  fireEvent.change(screen.getByLabelText('Maximum follow-ups'), {
+    target: { value: '2' },
+  });
+  expect(api.mutate).not.toHaveBeenCalled();
+  fireEvent.click(start);
+  const stop = await screen.findByRole('button', { name: 'Stop follow-ups' });
+  expect(api.mutate.mock.calls[0][3]).toEqual({
+    action: 'start-away',
+    revision: plan.revision,
+    expectedGeneration: 0,
+    hours: 1,
+    maxWakes: 2,
+  });
+  expect(screen.getByText(/Verification unconfirmed/)).toBeTruthy();
+  fireEvent.click(stop);
+  expect(await screen.findByText('Follow-ups ended')).toBeTruthy();
+  expect(screen.getByText('The lead is still working.')).toBeTruthy();
+  expect(api.mutate.mock.calls[1][3]).toEqual({
+    action: 'stop-away',
+    expectedGeneration: 1,
+  });
+});
