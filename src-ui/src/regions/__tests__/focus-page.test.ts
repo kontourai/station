@@ -29,13 +29,13 @@ const press = (name: string) =>
   document.querySelector<HTMLElement>(`[aria-label="${name}"]`)?.focus();
 
 test('a closed panel gives the keyboard to the page’s message box', async () => {
-  focusPage();
+  focusPage(document.activeElement);
   await frame();
   expect(named()).toBe('page box');
 });
 
 test('it never takes the cursor from somebody who has gone on', async () => {
-  focusPage();
+  focusPage(document.activeElement);
   press('elsewhere');
   await frame();
   expect(named()).toBe('elsewhere');
@@ -44,7 +44,7 @@ test('it never takes the cursor from somebody who has gone on', async () => {
 test('the chat’s shortcut waits for the message box of a chat that opens', async () => {
   const box = document.querySelector<HTMLElement>('.chat-input')!;
   box.hidden = true;
-  focusPage(false);
+  focusPage(document.activeElement, false);
   await frame();
   expect(named()).toBeNull();
   box.hidden = false;
@@ -54,10 +54,10 @@ test('the chat’s shortcut waits for the message box of a chat that opens', asy
 
 test('hidden again it gives the keyboard back only if the chat had it', async () => {
   document.getElementById('chat-dock')?.classList.add('is-collapsed');
-  focusPage(false);
+  focusPage(document.activeElement, false);
   await frame();
   expect(named()).toBeNull();
-  focusPage(true);
+  focusPage(document.activeElement, true);
   await frame();
   expect(named()).toBe('page box');
 });

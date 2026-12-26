@@ -47,3 +47,14 @@ test('a page without a message box takes it itself', async () => {
   await settled();
   expect(document.activeElement?.id).toBe('station-main');
 });
+
+test('code that arrives late never takes the cursor from a menu opened meanwhile', async () => {
+  shell('<div class="start-composer"><textarea id="box"></textarea></div>');
+  document.getElementById('tool')?.focus();
+  focusPage();
+  // Before the code is here, a menu opens and has the keyboard.
+  document.body.insertAdjacentHTML('beforeend', '<button id="row"></button>');
+  document.getElementById('row')?.focus();
+  await settled();
+  expect(document.activeElement?.id).toBe('row');
+});

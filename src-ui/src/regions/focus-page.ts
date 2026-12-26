@@ -15,11 +15,10 @@ const messageBox = (place: HTMLElement | null) =>
  *
  * `chatHadFocus` is there after the chat's own shortcut. A chat it showed is
  * ready to type in once its box is there; one it hid gives the keyboard back
- * only if it had it.
+ * only if it had it. `from` is where the cursor was at the press.
  */
-export function focusPage(chatHadFocus?: boolean): void {
+export function focusPage(from: Element | null, chatHadFocus?: boolean): void {
   const until = performance.now() + OPENING_MS;
-  const from = document.activeElement;
   const look = () => {
     const now = document.activeElement;
     // Somebody has gone on meanwhile.
