@@ -148,6 +148,8 @@ class HubViewer implements LiveSurfaceViewer {
   closed = false;
   /** The viewer asked for fold state and display-tagged frames. */
   fold = false;
+  /** The viewer shows sharp stills; a recording needs pictures of one size. */
+  stills = false;
   /** True between handing out a record and the next `next()` call. */
   busy = false;
   consecutiveSlowOverwrites = 0;
@@ -400,6 +402,8 @@ export class LiveSurfaceHub {
        * the records are the ones an earlier client validates.
        */
       fold?: boolean;
+      /** A picture may have more pixels than its header says: a sharp still. */
+      stills?: boolean;
     },
   ): LiveSurfaceViewer {
     if (this.disposed) throw new Error('live surface hub is disposed');
@@ -417,6 +421,7 @@ export class LiveSurfaceHub {
     );
     if (options?.freshOnly) viewer.skipFrame = this.pending;
     viewer.fold = options?.fold === true;
+    viewer.stills = options?.stills === true;
     if (
       codec === 'image' &&
       !options?.freshOnly &&
@@ -890,6 +895,7 @@ export class LiveSurfaceHub {
 
   private takesStill(viewer: HubViewer): boolean {
     return (
+      viewer.stills &&
       viewer.codec === 'image' &&
       viewer.requested.quality > LIVE_SURFACE_SAVING_QUALITY &&
       viewer.requested.maxWidth > (this.lastPublished?.header.width ?? 0) &&

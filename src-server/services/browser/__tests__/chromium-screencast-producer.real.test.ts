@@ -534,6 +534,7 @@ describe('Browser live surface against a real installed Chromium', () => {
     const viewer = surface.hub.attach(
       { maxFps: 10, quality: 70, maxWidth: 960, maxHeight: 960 },
       { principal: HUMAN.principal, device: HUMAN.device },
+      { stills: true },
     );
     /** Each picture of the next `ms`: its header's width, and its real one. */
     const during = async (ms: number) => {

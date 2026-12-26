@@ -904,7 +904,7 @@ describe('the sharp still of a page at rest', () => {
   /** A producer the test speaks for: pictures and stills as it says. */
   async function still(
     viewers: Partial<LiveSurfaceStreamParams>[] = [{}],
-    options: { codec?: 'h264' } = {},
+    options: { stills?: boolean } = { stills: true },
   ) {
     let publish!: Parameters<SyntheticLiveSurfaceProducer['start']>[1] &
       ((
@@ -974,6 +974,16 @@ describe('the sharp still of a page at rest', () => {
     expect(await received(attached[1])).toEqual([2]);
   });
 
+  test('a recording gets pictures of one size only', async () => {
+    const { hub, attached, send, received } = await still([{}], {});
+    send(1);
+    expect(await received(attached[0])).toEqual([1]);
+    send(2, true);
+    expect(await received(attached[0])).toEqual([]);
+    // Nor one that starts while the page rests.
+    expect(await received(hub.attach(PARAMS))).toEqual([1]);
+  });
+
   test('a viewer still busy with the picture before is not made to wait', async () => {
     const { attached, send } = await still();
     const [viewer] = attached;
@@ -990,17 +1000,17 @@ describe('the sharp still of a page at rest', () => {
 
   test('whoever comes later sees it at once, and never once something moved', async () => {
     const { hub, attached, send, received } = await still();
+    const later = (params: Partial<LiveSurfaceStreamParams> = {}) =>
+      hub.attach({ ...PARAMS, ...params }, undefined, { stills: true });
     send(1);
     await received(attached[0]);
     send(2, true);
-    expect(await received(hub.attach(PARAMS))).toEqual([2]);
+    expect(await received(later())).toEqual([2]);
     // Fewer pixels: the live picture is enough.
-    expect(await received(hub.attach({ ...PARAMS, maxWidth: 320 }))).toEqual([
-      1,
-    ]);
+    expect(await received(later({ maxWidth: 320 }))).toEqual([1]);
     nextInterval();
     send(3);
-    expect(await received(hub.attach(PARAMS))).toEqual([3]);
+    expect(await received(later())).toEqual([3]);
   });
 
   test('is dropped when a newer picture already waits its turn', async () => {
