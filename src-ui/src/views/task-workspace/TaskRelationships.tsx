@@ -388,6 +388,7 @@ function WorkChats({
   });
   const [notice, setNotice] = useState('');
   const [preparing, setPreparing] = useState(false);
+  const [linking, setLinking] = useState(false);
   const inventoryKey = [
     'task-work-chat-candidates',
     scope.apiBase,
@@ -510,8 +511,21 @@ function WorkChats({
       currentSessions.get(a.conversationId)?.updatedAt ?? '',
     ),
   );
+  const linkButton = !linking && !request && (
+    <Button variant="link" onClick={() => setLinking(true)}>
+      Link a chat
+    </Button>
+  );
+  if (
+    chatsReadable &&
+    !rows.length &&
+    linkButton &&
+    !notice &&
+    !retained.notice
+  )
+    return <div className="task-relationships">{linkButton}</div>;
   return (
-    <PageSection className="task-relationships" title="Linked chats" region>
+    <PageSection className="task-relationships" title="Chats" region>
       {chats.isLoading && <SkeletonList count={2} label="Loading work chats" />}
       {chats.error && (
         <p role="alert">
@@ -563,40 +577,41 @@ function WorkChats({
           );
         })}
       </ul>
-      {chatsReadable && rows.length === 0 && <Empty label="No chats yet." />}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void link();
-        }}
-      >
-        <Field htmlFor={chatId} label="Link a chat">
-          <SearchableChoice
-            id={chatId}
-            label="Link a chat"
-            noun="chats"
-            value={selected}
-            placeholder={
-              readsReady && !candidates.length
-                ? 'No other recent chats'
-                : 'Choose a chat'
-            }
-            disabled={!candidates.length || !!request || preparing}
-            options={candidates.map((item) => ({
-              id: item.id,
-              label: item.title || 'Untitled chat',
-            }))}
-            onChange={setSelected}
-          />
-        </Field>
-        <Button
-          disabled={!canLink}
-          variant={canLink ? 'primary' : 'secondary'}
-          type="submit"
+      {linkButton || (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void link();
+          }}
         >
-          Link chat
-        </Button>
-      </form>
+          <Field htmlFor={chatId} label="Link a chat">
+            <SearchableChoice
+              id={chatId}
+              label="Link a chat"
+              noun="chats"
+              value={selected}
+              placeholder={
+                readsReady && !candidates.length
+                  ? 'No other recent chats'
+                  : 'Choose a chat'
+              }
+              disabled={!candidates.length || !!request || preparing}
+              options={candidates.map((item) => ({
+                id: item.id,
+                label: item.title || 'Untitled chat',
+              }))}
+              onChange={setSelected}
+            />
+          </Field>
+          <Button
+            disabled={!canLink}
+            variant={canLink ? 'primary' : 'secondary'}
+            type="submit"
+          >
+            Link chat
+          </Button>
+        </form>
+      )}
       {inventory.error && (
         <p role="alert">
           Chat selection unavailable.{' '}

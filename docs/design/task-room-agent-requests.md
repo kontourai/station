@@ -786,8 +786,8 @@ real-provider, native-device, public-sharing or installed-release behavior.
 
 ## Room action hierarchy and draft ownership
 
-Overview is the default Task view. It shows kept work in Activity and separately
-authorized conversations in Linked chats. Chat holds the shared discussion,
+Overview is the default Task view. It shows kept work as what came of the Task
+and separately authorized conversations in Chats. Chat holds the shared discussion,
 Plan holds the shared document, and Details holds identity and execution
 inspection. Opening an
 agent thread replaces its navigation button with answer-local Keep and run

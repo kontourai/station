@@ -119,6 +119,7 @@ beforeEach(() => {
 });
 /** The list opens once both reads have settled. */
 async function chooseChat(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Link a chat' }));
   const field = screen.getByLabelText<HTMLButtonElement>('Link a chat');
   await waitFor(() => expect(field.disabled).toBe(false));
   fireEvent.click(field);
@@ -586,4 +587,15 @@ test('an asked agent\u2019s chat is listed by itself, says what came of it, and 
   expect(screen.queryByText(/other-chat/)).toBeNull();
   fireEvent.click(screen.getByText('About asked-chat'));
   await waitFor(() => expect(state.open.mock.calls[0]?.[0]).toBe('asked-chat'));
+});
+
+test('no chats yet is one quiet link, not an empty box', async () => {
+  state.linked = false;
+  render(view('work-chats'));
+  const link = await screen.findByRole('button', { name: 'Link a chat' });
+  expect(screen.queryByRole('heading', { name: 'Chats' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Link chat' })).toBeNull();
+  fireEvent.click(link);
+  expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Link chat' })).toBeTruthy();
 });

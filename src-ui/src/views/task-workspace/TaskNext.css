@@ -1,0 +1,51 @@
+/* The one thing that is next. Its edge says whose turn it is; the words say it,
+   too. */
+.task-next {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.task-next[data-look] {
+  border-color: var(--next-ink);
+  background: color-mix(in oklab, var(--next-ink) 10%, var(--k-panel));
+}
+.task-next[data-look="active"] {
+  --next-ink: var(--k-active);
+}
+.task-next[data-look="attention"] {
+  --next-ink: var(--k-caution);
+}
+.task-next > h2 {
+  margin: 0;
+  font-size: var(--k-text-md);
+}
+.task-next > .button {
+  justify-self: start;
+}
+.task-next__agent {
+  --room-avatar-size: 30px;
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+.task-next__agent > p {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.task-next__agent span:not(.task-room-avatar) {
+  color: var(--text-muted);
+  font-size: var(--st-meta);
+}
+.task-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.task-next__failed {
+  margin: 0;
+}

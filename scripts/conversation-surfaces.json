@@ -84,6 +84,11 @@
       "reason": "Shared transcript approval answering."
     },
     {
+      "file": "src-ui/src/views/task-workspace/TaskNext.tsx",
+      "requires": ["stop"],
+      "reason": "The Task page's next step shows the working agent and stops its turn through the shared control."
+    },
+    {
       "file": "src-ui/src/views/task-workspace/TaskPendingApproval.tsx",
       "requires": ["approval"],
       "reason": "The operator Task page answers requests on its current execution through the shared chat handler."

@@ -69,6 +69,7 @@ import {
 } from '../contexts/NavigationContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { clientOriginDetail } from '../utils/clientOrigin';
 import { errorText } from '../utils/errorText';
@@ -89,11 +90,8 @@ import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRu
 import { PublishedLessons } from './learning-review/PublishedLessons';
 import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
-import { currentExecution } from './project-page/task-run-session';
 import { useTaskBoardModel } from './project-page/useTaskBoardModel';
 import { automationApprovalWords } from './settings/automationReasons';
-import { TaskActivityList } from './task-workspace/TaskActivityList';
-import { TaskPendingApproval } from './task-workspace/TaskPendingApproval';
 import './project-page/ProjectFrame.css';
 import {
   observeTaskExperienceAvailability,
@@ -106,6 +104,7 @@ import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
+import { TaskNext, taskNextIsActive } from './task-workspace/TaskNext';
 import {
   type TaskOutputPromotion,
   TaskOutputsSection,
@@ -120,8 +119,8 @@ import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
   TaskRoomRail,
-  TaskRoomResults,
   unconfirmedPlanChat,
+  useTaskRoomResults,
 } from './task-workspace/TaskRoomPage';
 import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
@@ -781,9 +780,26 @@ function TaskWorkspaceContent({
     live: true,
   });
   const derivation = model.derivations.get(taskId);
-  const execution = effectiveTask.sessionId
-    ? currentExecution(model.sessionsById, effectiveTask.sessionId)
-    : undefined;
+  const phone = useIsMobile();
+  const [workMapShown, setWorkMapShown] = useState(false);
+  const results = useTaskRoomResults(
+    task,
+    projectId,
+    derivation?.evidence.pullRequests,
+  );
+  const nextIsActive = taskNextIsActive(task, derivation);
+  const next = tab === 'Overview' && (
+    <TaskNext
+      task={task}
+      derivation={derivation}
+      detail={model.presentations.get(taskId)?.detail}
+      sessions={model.sessionsById}
+      agents={agents}
+      scope={requestScope ?? undefined}
+      results={results}
+      onAsk={() => setTab('Chat')}
+    />
+  );
   const linkedChats = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (linkedChatAddress && tab === 'Overview')
@@ -827,6 +843,17 @@ function TaskWorkspaceContent({
         projectId={projectId}
         presentation={model.presentations.get(taskId)}
         onDetails={() => setTab('Details')}
+        workMap={
+          flags.has('work-follow-up')
+            ? {
+                shown: workMapShown,
+                toggle: () => {
+                  setWorkMapShown(tab !== 'Overview' || !workMapShown);
+                  setTab('Overview');
+                },
+              }
+            : undefined
+        }
       />
       <div
         className="task-room-tabs page__tabs project-frame__tabs"
@@ -988,13 +1015,8 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
+        {phone && nextIsActive && next}
         <div className="page-columns__main">
-          {tab === 'Overview' && execution && execution !== 'unreadable' && (
-            <TaskPendingApproval
-              session={execution}
-              scope={requestScope ?? undefined}
-            />
-          )}
           {/* #5869: a Needs you row opens here, so a stepped automation's
               open question is answerable first. */}
           {graph.task.automation?.steps?.question ? (
@@ -1035,33 +1057,7 @@ function TaskWorkspaceContent({
               }}
             />
           )}
-          <TaskActivityList
-            graph={graph}
-            sessions={model.sessionsById}
-            agents={agents}
-            askedChats={workChats}
-          />
-          {tab === 'Overview' && (
-            <div id="task-deliverables">
-              <TaskRoomResults
-                task={task}
-                projectId={projectId}
-                pullRequests={derivation?.evidence.pullRequests}
-              />
-              {flags.has('work-follow-up') && (
-                <LazyWorkMap task={{ taskId, taskCreatedAt: task.createdAt }} />
-              )}
-            </div>
-          )}
           {tab === 'Overview' && <TaskRemoteDelegationSection task={task} />}
-          <div ref={linkedChats}>
-            <TaskRelationships
-              kind="work-chats"
-              askedChats={workChats}
-              sessions={model.sessionsById}
-              agents={agents}
-            />
-          </div>
           {tab === 'Overview' && (
             <TaskRelationships kind="children" existingOnly />
           )}
@@ -1069,6 +1065,14 @@ function TaskWorkspaceContent({
             <TaskPullRequestWatchPanel task={task} />
           ) : null}
           <TaskResumeSection task={task} />
+          {workMapShown &&
+            tab === 'Overview' &&
+            flags.has('work-follow-up') && (
+              <LazyWorkMap
+                task={{ taskId, taskCreatedAt: task.createdAt }}
+                shown
+              />
+            )}
           {reviewEnabled && (
             <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
               <LazyTaskOverviewTimeline
@@ -1086,6 +1090,17 @@ function TaskWorkspaceContent({
               />
             </Suspense>
           )}
+        </div>
+        <div className="page-columns__aside">
+          {!(phone && nextIsActive) && next}
+          <div ref={linkedChats}>
+            <TaskRelationships
+              kind="work-chats"
+              askedChats={workChats}
+              sessions={model.sessionsById}
+              agents={agents}
+            />
+          </div>
         </div>
       </div>
       <div

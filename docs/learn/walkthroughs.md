@@ -33,7 +33,7 @@ candidate. A [revision reference](../design/revision-bound-evidence.md#freeze-an
 requests an immutable receipt.
 
 The current Task workspace opens on **Overview**. **Chat** opens the
-discussion and **Plan** opens the plan. **Linked chats** on Overview lists
+discussion and **Plan** opens the plan. **Chats** on Overview lists
 separately authorized Agent conversations. **Details › Task identity and workspace**
 holds technical identity and the **Local workspace** section.
 See [Getting started](../user/getting-started.md) for current controls.

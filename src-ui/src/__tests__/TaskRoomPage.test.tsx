@@ -74,8 +74,8 @@ vi.mock('../components/chat/LazyMarkdown', () => ({
 import {
   TaskRoomHeader,
   TaskRoomRail,
-  TaskRoomResults,
   unconfirmedPlanChat,
+  useTaskRoomResults,
 } from '../views/task-workspace/TaskRoomPage';
 
 const task: TaskRecord = {
@@ -462,6 +462,10 @@ test('a heading-only document does not substitute the description or later secti
   expect(goal.textContent).not.toContain('Not the goal');
 });
 
+function Results() {
+  return useTaskRoomResults(task, task.projectId);
+}
+
 test('Results retries a failed read in place and preserves the kept content', async () => {
   mocks.get
     .mockReset()
@@ -478,7 +482,7 @@ test('Results retries a failed read in place and preserves the kept content', as
       answer: { content: 'Kept investigation' },
     },
   ];
-  mount(<TaskRoomResults task={task} projectId={task.projectId} />);
+  mount(<Results />);
   await screen.findByText(/Couldn't load some results/);
   expect(
     screen.getByRole('button', { name: 'Kept investigation' }),
@@ -575,7 +579,7 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   expect(screen.getByRole('alert').textContent).toContain(
     "The plan wasn't saved.",
   );
-  expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
+  expect(screen.queryByText('Add a checklist')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith('chat-1');
   unmount();

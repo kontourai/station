@@ -86,7 +86,7 @@ Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
 needs approval, review it on the Task’s **Overview** or in **Inbox**. Return to
-**Chat** to read the answer or reply in the same thread. **Linked chats** on
+**Chat** to read the answer or reply in the same thread. **Chats** on
 **Overview** lists the conversations attached to the Task.
 
 Agents asked in Tasks share the Project's folder, so only one of them works in
@@ -868,8 +868,8 @@ On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
 open **Work map** and select a Task to see its subtasks. Choose **Open room**
 for the conversation or **Plan** for the goal and decisions. On narrow screens use
-**Back to list** to return to the same filters. A Task's Overview also offers
-the map with that Task selected.
+**Back to list** to return to the same filters. On a Task, choose
+**⋯ › Work map** to open the map with that Task selected.
 
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
@@ -914,8 +914,16 @@ window.
 
 Open a Task to see its current status and the Agent’s activity. The status menu
 offers the moves available from that status. Marking a Task done or canceling it
-asks for confirmation. **Overview** puts a pending execution approval first and
-shows the plan’s goal, checklist, recent Activity and Linked chats. **Chat**
+asks for confirmation. **Overview** shows the plan’s
+goal and checklist, and beside them the one thing that is next:
+
+- **Ask an agent**, while nobody is working on the Task.
+- The agent at work, what it is doing, **Open chat** and **Stop**.
+- Its question or approval request, to answer in place.
+- What came of it: answers, files and pull requests.
+
+On a phone this comes first as soon as an agent is on the Task. **Chats** lists
+the Task's conversations; choose **Link a chat** to add one. **Chat**
 opens the Task discussion. Use **Edit plan** to change the shared Plan and
 **Details** to see workspace and run information. On the operator page, select
 **Share** to see how to share the Task or what setup is needed.
@@ -2155,7 +2163,7 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
+Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Ready for you to look at**. Open
 **Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. For the plan, one line covers half an hour of one person's changes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.

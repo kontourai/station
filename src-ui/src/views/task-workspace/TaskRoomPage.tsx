@@ -34,10 +34,9 @@ import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
 import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
-import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import { SkeletonBlock, SkeletonList } from '../../components/state';
 import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -88,6 +87,7 @@ export function TaskRoomHeader({
   collaborationEnabled,
   presentation,
   onDetails,
+  workMap,
 }: {
   task: TaskRecord;
   projectSlug: string;
@@ -95,6 +95,8 @@ export function TaskRoomHeader({
   collaborationEnabled?: boolean;
   presentation?: TaskStatusPresentation;
   onDetails(): void;
+  /** Only where the Work map can be shown. */
+  workMap?: { shown: boolean; toggle(): void };
 }) {
   const scope = useHostRequestAuthorityScope();
   const cache = useQueryClient();
@@ -240,6 +242,17 @@ export function TaskRoomHeader({
             label="Task actions"
             actions={[
               { key: 'details', label: 'Task details', onSelect: onDetails },
+              ...(workMap
+                ? [
+                    {
+                      key: 'work-map',
+                      label: 'Work map',
+                      toggle: true,
+                      checked: workMap.shown,
+                      onSelect: workMap.toggle,
+                    },
+                  ]
+                : []),
               {
                 key: 'copy',
                 label: 'Copy link',
@@ -427,16 +440,16 @@ function useResults(task: TaskRecord) {
   };
 }
 
-export function TaskRoomResults({
-  task,
-  projectId,
-  pullRequests = [],
-}: {
-  task: TaskRecord;
-  projectId: string;
+/**
+ * What was kept on a Task: `null` when nothing was, `undefined` until that is
+ * known.
+ */
+export function useTaskRoomResults(
+  task: TaskRecord,
+  projectId: string,
   /** What their provider last said about the Task's pull requests. */
-  pullRequests?: TaskBoardDerivation['evidence']['pullRequests'];
-}) {
+  pullRequests: TaskBoardDerivation['evidence']['pullRequests'] = [],
+): ReactNode {
   const openPr = useTaskPullRequestOpen(projectId);
   const { answers, outputs, prs, unavailable } = useResults(task);
   const [selected, setSelected] = useState<string>();
@@ -448,9 +461,15 @@ export function TaskRoomResults({
         'This run could not be opened. Try again when the chat dock is ready.',
       );
   };
+  const loading = answers.isLoading || outputs.isLoading || prs.isLoading;
+  if (
+    !unavailable &&
+    !pullRequests.length &&
+    !(answers.data?.length || outputs.data?.length || prs.data?.length)
+  )
+    return loading ? undefined : null;
   return (
     <section aria-label="Task results" className="task-room-results">
-      <h2>Ready to review</h2>
       <TaskPullRequestChip
         facts={pullRequests}
         onOpen={(fact) => openPr(fact, fact.url)}
@@ -475,9 +494,7 @@ export function TaskRoomResults({
           </Button>
         </p>
       )}
-      {(answers.isLoading || outputs.isLoading || prs.isLoading) && (
-        <SkeletonList count={2} label="Loading results" />
-      )}
+      {loading && <SkeletonList count={2} label="Loading results" />}
       <ul aria-label="Kept results">
         {answers.data?.map((answer, index) =>
           answer.state === 'available' ? (
@@ -533,13 +550,6 @@ export function TaskRoomResults({
           </li>
         ))}
       </ul>
-      {!unavailable &&
-        !answers.isLoading &&
-        !outputs.isLoading &&
-        !prs.isLoading &&
-        !(answers.data?.length || outputs.data?.length || prs.data?.length) && (
-          <Empty label="Nothing kept yet" />
-        )}
     </section>
   );
 }
@@ -667,18 +677,12 @@ export function TaskRoomRail({
       }
     }
   }
+  const done = checklist.filter((item) => item.done).length;
+  const ticks = checklist.filter((item) => item.done !== null).length;
   return (
-    <PageSection
-      className="task-room-rail-content"
-      bodyClassName="task-room-rail-content__body"
-      title="Goal"
-      actions={
-        <Button onClick={onBrief} size="sm">
-          Edit plan
-        </Button>
-      }
-    >
+    <div className="task-room-rail-content">
       <section>
+        <h2 className="sr-only">Goal</h2>
         {goal ? (
           <div className="task-room-goal">
             <PlanMarkdown
@@ -693,39 +697,61 @@ export function TaskRoomRail({
           <p>Add the goal to the plan.</p>
         )}
       </section>
-      <section data-phone={phone || undefined}>
-        <h3>Done when</h3>
-        {checklist.length ? (
-          <ul className="task-room-checklist">
-            {checklist.map((item) => (
-              <li key={item.index}>
-                {item.done === null ? (
-                  <PlanMarkdown>{item.text}</PlanMarkdown>
-                ) : (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      disabled={!scope || !planDocument || editingChecklist}
-                      aria-label={item.text}
-                      onChange={() => void toggle(item)}
-                    />
+      {(checklist.length > 0 || !!doneSection?.lines.length) && (
+        <section data-phone={phone || undefined}>
+          <h3>
+            Done when
+            {ticks > 0 && (
+              <span>
+                {done} of {ticks}
+              </span>
+            )}
+          </h3>
+          {ticks > 0 && (
+            <div className="task-room-done" aria-hidden="true">
+              <span style={{ inlineSize: `${(100 * done) / ticks}%` }} />
+            </div>
+          )}
+          {checklist.length ? (
+            <ul className="task-room-checklist">
+              {checklist.map((item) => (
+                <li key={item.index}>
+                  {item.done === null ? (
                     <PlanMarkdown>{item.text}</PlanMarkdown>
-                  </label>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : doneSection?.lines.length ? (
-          <PlanMarkdown
-            loadingProjection={<SkeletonBlock label="Loading plan" />}
-          >
-            {doneSection.lines.join('\n')}
-          </PlanMarkdown>
-        ) : shownPlan === undefined || unsavedPlanChat ? null : (
-          <p>Add a checklist in the plan.</p>
+                  ) : (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={item.done}
+                        disabled={!scope || !planDocument || editingChecklist}
+                        aria-label={item.text}
+                        onChange={() => void toggle(item)}
+                      />
+                      <PlanMarkdown>{item.text}</PlanMarkdown>
+                    </label>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <PlanMarkdown
+              loadingProjection={<SkeletonBlock label="Loading plan" />}
+            >
+              {doneSection?.lines.join('\n') ?? ''}
+            </PlanMarkdown>
+          )}
+        </section>
+      )}
+      <p className="task-room-plan-links">
+        <Button variant="link" onClick={onBrief}>
+          Edit plan
+        </Button>
+        {shownPlan !== undefined && !unsavedPlanChat && !checklist.length && (
+          <Button variant="link" onClick={onBrief}>
+            Add a checklist
+          </Button>
         )}
-      </section>
+      </p>
       {(['Decisions', 'Blockers'] as const).map((name) => {
         const text = section(name);
         return text ? (
@@ -781,6 +807,6 @@ export function TaskRoomRail({
           }
         />
       ) : null}
-    </PageSection>
+    </div>
   );
 }

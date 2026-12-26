@@ -1,25 +1,15 @@
 .task-room-panel.task-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--k-space-5);
-  align-content: start;
+  align-content: flex-start;
   padding-inline: var(--k-space-4);
   scroll-padding-block: var(--k-space-4);
-}
-.task-overview .task-room-results > .empty {
-  padding: 0;
-  margin-block: var(--k-space-2);
-}
-.task-overview .task-room-results > h2 {
-  font-size: var(--k-text-md);
 }
 .task-overview[hidden] {
   display: none;
 }
-.task-overview .task-room-rail-content__body {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--k-space-5);
+/* On a phone, what is happening stands above both columns. */
+.task-overview > .task-next {
+  flex: 1 1 100%;
+  min-inline-size: 0;
 }
 .task-relationships .page-section__body {
   display: grid;
@@ -123,28 +113,45 @@
   min-width: calc(var(--k-space-6) * 2);
 }
 
-/* The plan's notice hangs past the card's lower edge, which cards clip. */
-.page-section.task-room-rail-content {
-  overflow: visible;
-}
+/* What the Task is for, on the page itself: the boxes are for what happens. */
 .task-room-rail-content {
   position: relative;
-  font-size: var(--k-text-sm);
+  display: grid;
+  gap: var(--k-space-5);
+  max-inline-size: 48rem;
   overflow-wrap: anywhere;
 }
-
-.task-room-rail-content__body > section:first-child {
-  grid-column: 1 / -1;
-}
-.task-room-rail-content__body > section > h3 {
-  font-size: var(--k-text-md);
+.task-room-rail-content > section > h3 {
+  margin: 0 0 var(--k-space-2);
+  font-size: var(--k-text-sm);
   font-weight: var(--st-w-strong);
-  margin: 0 0 var(--k-space-1);
+}
+.task-room-rail-content > section > h3 > span {
+  margin-inline-start: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-weight: 400;
 }
 .task-room-rail-content p {
   margin: 0;
   line-height: var(--k-leading-normal);
 }
-.task-room-rail-content__body > section > p {
+.task-room-rail-content > section > p {
   color: var(--k-text-muted);
+}
+.task-room-done {
+  block-size: 4px;
+  margin-block-end: var(--k-space-3);
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--k-line);
+}
+.task-room-done > span {
+  display: block;
+  block-size: 100%;
+  background: var(--st-accent);
+}
+.task-room-plan-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-4);
 }

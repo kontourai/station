@@ -960,8 +960,10 @@ per second. Hiding the tab or leaving the room cancels the pending mark.
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
 mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
-Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables. The Linked chats section on Overview checks access to
+Overview shows the goal, completion criteria, decisions, blockers, subtasks and,
+in [TaskNext](../../../src-ui/src/views/task-workspace/TaskNext.tsx), what is
+next: an agent to ask, its run, its question or the kept deliverables. The
+Chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
 
