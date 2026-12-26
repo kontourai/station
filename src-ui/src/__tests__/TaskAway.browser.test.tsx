@@ -8,7 +8,7 @@ test.each(
     ['light', 'dark'].map((theme) => ({ width, theme })),
   ),
 )(
-  'review and start a bounded Task handoff at $width px in $theme',
+  'start a bounded Task handoff and refresh its report at $width px in $theme',
   async ({ width, theme }) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       `
@@ -23,11 +23,18 @@ test.each(
       questions:[],decisions:['Keep the cart.'],working:true,
       plan:{goal:'Fix checkout',requirements:['Reject invalid payments'],lead:'Checkout fix',coordinator:'a'.repeat(80),revision:'first'}
     }};
-    createRoot(document.getElementById('root')).render(
+    const root = createRoot(document.getElementById('root'));
+    const render = intent => root.render(
       <main className="task-supervision-panel" style={{maxWidth:640,margin:'auto'}}>
-        <TaskAway view={view} busy={false} stale={false} review refresh={()=>{}} submit={cmd=>window.submitted=cmd}/>
+        <TaskAway view={{...view,intent}} busy={false} stale={false} review
+          refresh={()=>window.refreshed=true} submit={cmd=>{
+            window.submitted=cmd;
+            render({state:'active',policy:{maxWakes:cmd.maxWakes,stopAt:view.serverNow+cmd.hours*3600000},
+              away:{...view.away.plan,startedAt:view.serverNow,generation:1}});
+          }}/>
       </main>
     );
+    render(null);
   `,
       [],
       {
@@ -79,6 +86,35 @@ test.each(
         hours: 8,
         maxWakes: 2,
       });
+      const refresh = page.getByRole('button', { name: 'Refresh report' });
+      await refresh.waitFor();
+      for (const button of [
+        refresh,
+        page.getByRole('button', { name: 'Open review' }),
+        page.getByRole('button', { name: 'Stop follow-ups' }),
+      ]) {
+        const target = await button.boundingBox();
+        expect(target!.x).toBeGreaterThanOrEqual(0);
+        expect(target!.x + target!.width).toBeLessThanOrEqual(width);
+        if (width < 400) {
+          expect(target!.width).toBeGreaterThanOrEqual(44);
+          expect(target!.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      if (width < 400) await refresh.tap();
+      else await refresh.press('Enter');
+      expect(await page.evaluate(() => Reflect.get(window, 'refreshed'))).toBe(
+        true,
+      );
+      if (process.env.STATION_GUIDE_SCREENSHOTS)
+        await page.screenshot({
+          path: resolve(
+            process.env.STATION_GUIDE_SCREENSHOTS,
+            `report-${width}-${theme}.png`,
+          ),
+          animations: 'disabled',
+          fullPage: true,
+        });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

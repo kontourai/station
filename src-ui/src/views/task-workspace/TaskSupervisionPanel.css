@@ -26,11 +26,12 @@
   padding-inline-start: var(--k-space-5);
 }
 .task-supervision-panel fieldset .task-supervision-actions {
+  --icon-button-size: var(--touch-target-min, var(--st-control-h));
   justify-content: flex-end;
 }
 .task-supervision-panel fieldset .choice-menu {
   min-height: 44px;
-  font-size: max(16px, var(--k-text-sm));
+  font-size: max(var(--st-field-floor), var(--st-body));
 }
 .task-supervision-panel fieldset :is(strong, summary) {
   overflow-wrap: anywhere;

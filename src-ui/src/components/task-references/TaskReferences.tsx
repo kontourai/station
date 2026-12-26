@@ -531,8 +531,8 @@ export default function TaskReferences({
                 )}
                 {build && (
                   <p>
-                    Review the draft before sending. The Agent needs access to
-                    the references.
+                    Before sending, review the draft and check that your agent
+                    can open the references.
                   </p>
                 )}
               </div>

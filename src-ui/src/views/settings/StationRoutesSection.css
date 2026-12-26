@@ -232,8 +232,6 @@
   border-top: 1px solid currentColor;
 }
 
-@media (pointer: coarse) {
-  .station-routes .station-routes__check {
-    min-height: 44px;
-  }
+.station-routes .station-routes__check {
+  min-height: var(--touch-target-min, var(--st-control-h));
 }

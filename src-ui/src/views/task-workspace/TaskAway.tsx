@@ -6,6 +6,8 @@ import type {
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
+import { IconButton } from '../../components/IconButton';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { navigationStore } from '../../contexts/navigation-store';
 import { absoluteTime } from '../../utils/relativeTime';
 
@@ -57,7 +59,7 @@ function OpenWork({ away }: { away: TaskAwayView }) {
         <Button
           onClick={() => navigationStore.updateParams({ taskView: 'plan' })}
         >
-          {away.questions.length ? 'Answer in Plan' : 'Open plan'}
+          {away.questions.length ? 'Answer questions' : 'Open plan'}
         </Button>
         <Button
           onClick={() =>
@@ -153,9 +155,13 @@ export function TaskAway({
                 Open review
               </Button>
             )}
-            <Button disabled={busy} onClick={refresh}>
-              Refresh report
-            </Button>
+            <IconButton
+              aria-label="Refresh report"
+              disabled={busy}
+              onClick={refresh}
+            >
+              <RefreshGlyph />
+            </IconButton>
             {active && (
               <Button
                 disabled={busy}
@@ -197,8 +203,8 @@ export function TaskAway({
             onChange={(value) => setMaxWakes(Number(value))}
           />
           <p>
-            Each follow-up can spend credits under existing permissions. Limits
-            apply to coordinator messages only. Running work may continue.
+            Each follow-up can spend credits. The limits apply only to
+            coordinator messages, so running work can continue.
           </p>
           <div className="task-supervision-actions">
             <Button disabled={busy} onClick={refresh}>
