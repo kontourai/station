@@ -1180,7 +1180,7 @@ test.describe('Settings discovery and preferences', () => {
         });
         for (const width of [320, 390, 1440]) {
           await page.setViewportSize({ width, height: 844 });
-          const look = target.getByRole('button', { name: 'Look' });
+          const look = target.getByRole('button', { name: 'See the list' });
           await look.scrollIntoViewIfNeeded();
           if (width <= 390) {
             await expect

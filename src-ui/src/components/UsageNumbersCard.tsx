@@ -112,12 +112,6 @@ export function UsageNumbersCard({
       onDismiss={close}
       below={
         <>
-          {showContents && counts && (
-            <div className="usage-numbers-card__contents">
-              <DailyReportContents counts={counts} />
-              {question.includes('kontour') && <KontourAddressNote />}
-            </div>
-          )}
           {choose.isError && (
             <ErrorState
               variant="compact"
@@ -152,6 +146,13 @@ export function UsageNumbersCard({
               ))}
             </div>
           </div>
+          {/* Below the answers, so that nothing moves under the finger. */}
+          {showContents && counts && (
+            <div className="usage-numbers-card__contents">
+              <DailyReportContents counts={counts} />
+              {question.includes('kontour') && <KontourAddressNote />}
+            </div>
+          )}
         </>
       }
     >

@@ -173,7 +173,7 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
               aria-expanded={showContents}
               onClick={() => setShowContents((open) => !open)}
             >
-              {showContents ? 'Close' : 'Look'}
+              {showContents ? 'Close' : 'See the list'}
             </Button>
           ) : undefined
         }

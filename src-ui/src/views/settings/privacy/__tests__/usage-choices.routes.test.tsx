@@ -467,7 +467,9 @@ test('the record shows what was sent word for word, never what was not, and only
     </QueryClientProvider>,
   );
   try {
-    fireEvent.click(await screen.findByRole('button', { name: 'Look' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'See the reports' }),
+    );
     expect(screen.getAllByRole('listitem')).toHaveLength(50);
     expect(screen.getByText(/Didn’t arrive/)).toBeTruthy();
     expect(screen.getByText(/sent-54/)).toBeTruthy();
