@@ -384,8 +384,9 @@ always offered:
     repository with its branches and pull requests. If the Project works in a folder without a repository, the
     folder and its files stay. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
-    Their files, plan, screenshots and recordings stay stored, but the app
-    shows them only while the Project exists; without it, only title and status.
+    Their files, plan, screenshots, recordings and requests to agents stay
+    stored, but the app shows them only while the Project exists; without it,
+    only title and status. A request that was on its way starts no agent.
     - A chat that began when an agent was asked in a channel keeps what was
       said there. Every chat also keeps what it started with: the Project's
       instructions and the titles of its memory notes at that time.
