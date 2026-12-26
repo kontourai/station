@@ -1530,6 +1530,43 @@ describe('supervised service liveness (station#3064)', () => {
     expect(entry.env).toEqual({ ALLOWED_ORIGINS: 'https://paired.example' });
   });
 
+  test('waits for an older Station that holds no lock, then starts', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'station-svc-older-'));
+    upsertInstance(
+      'default',
+      {
+        port: 3242,
+        type: 'inline',
+        status: 'running',
+        pid: process.ppid,
+        birth: lookupProcessBirthFingerprint(process.ppid)!,
+      },
+      home,
+    );
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let looks = 0;
+    let looksAtStart: number | undefined;
+    await superviseService(serviceLifecycle(home), {
+      collect: readyCollect() as never,
+      exit: vi.fn(),
+      onSignal: vi.fn(),
+      processIsAlive: () => true,
+      setTimer: (callback) => {
+        if (looksAtStart === undefined) {
+          looks += 1;
+          if (looks === 3) removeInstance('default', home);
+          queueMicrotask(callback);
+        }
+        return 1 as never;
+      },
+      start: vi.fn(async () => {
+        looksAtStart = looks;
+      }),
+      stop: vi.fn(),
+    });
+    expect(looksAtStart).toBe(3);
+  });
+
   test('retracts liveness on shutdown without disturbing policy', async () => {
     const home = mkdtempSync(join(tmpdir(), 'station-svc-live-'));
     upsertInstance(

@@ -301,7 +301,12 @@ export async function superviseService(
     dependencies.homeIsLocked ??
     (() =>
       homeIsLocked(lifecycle.baseDir) ||
-      stationRunningOn(lifecycle.baseDir) !== undefined);
+      // A service or Desktop is the claim's to judge: it may be the very
+      // reservation that the installer made for this one.
+      stationRunningOn(
+        lifecycle.baseDir,
+        ({ type }) => type !== 'service' && type !== 'sidecar',
+      ) !== undefined);
   const handOffServiceLiveness =
     dependencies.handOffServiceLiveness ??
     ((launcherPid: number) =>

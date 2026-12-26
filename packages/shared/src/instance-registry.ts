@@ -496,13 +496,18 @@ export function entryOwnedByLiveProcess(
 /**
  * The Station that runs on this home, by the registry's word and the proof of
  * its process. One from before `station.lock` holds no lock: only this says
- * that it's there. The caller's own process doesn't count.
+ * that it's there. The caller's own process doesn't count, nor what `counts`
+ * leaves out.
  */
-export function stationRunningOn(home: string): InstanceConfig | undefined {
+export function stationRunningOn(
+  home: string,
+  counts: (entry: InstanceConfig) => boolean = () => true,
+): InstanceConfig | undefined {
   try {
     return Object.values(readInstanceRegistry(home).instances).find(
       (entry) =>
         entry.status !== 'stopped' &&
+        counts(entry) &&
         entryOwnedByLiveProcess(entry, process.pid),
     );
   } catch {
