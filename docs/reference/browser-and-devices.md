@@ -96,7 +96,7 @@ Every live surface (a Browser session or a device) uses one viewer,
 in the Browser pane, the Device pane and the chat floater.
 
 - **Sharpness (Browser).** While a page moves, its picture has one pixel for
-  each of the page's CSS pixels, so it stays quick. Half a second after the last
+  each of the page's CSS pixels, so it stays quick. Less than a second after the last
   change or input it comes once more as fine as the page's screen, in a JPEG of
   at most 160 KB. A page that never rests, such as one with a blinking cursor,
   stays at the first. So does one on a data-saving connection or a viewer that

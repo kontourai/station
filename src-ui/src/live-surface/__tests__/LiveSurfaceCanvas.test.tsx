@@ -39,6 +39,18 @@ import {
 import { liveSurfaceH264Declines } from '../useLiveSurface';
 import { inputSourceFixture } from './fixtures/inputSourceFixture';
 
+const asked = vi.hoisted(() => ({ onDrawn: vi.fn() }));
+// Only what Ask is told by the view; its own dialog has its own tests.
+vi.mock('../../components/visual-assistance/LiveConversation', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: ({ subscribe }: { subscribe(fn: () => void): () => void }) => {
+      useEffect(() => subscribe(asked.onDrawn), [subscribe]);
+      return <p>Asking</p>;
+    },
+  };
+});
+
 const SURFACE = 'browser:session-1';
 const API = 'http://127.0.0.1:3999';
 const FRAMES_URL = `${API}/api/live-surfaces/${encodeURIComponent(SURFACE)}/frames`;
@@ -3041,6 +3053,24 @@ describe('a page at rest comes once more, sharp (as fine as the screen)', () => 
     await decoded.last();
     expect(pixels()).toEqual([1280, 800]);
     expect(drawImage).toHaveBeenCalledTimes(3);
+  });
+
+  test('Ask isn’t told that the page changed', async () => {
+    pictures(1280, 1280, 2560, 1280, 1280);
+    asked.onDrawn.mockReset();
+    const h = harness();
+    const stream = await renderLive(h, lease(0), undefined, {
+      projectSlug: 'test',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Visual assistance' }));
+    await screen.findByText('Asking');
+    await stream.push(frameRecord(2, 0));
+    expect(asked.onDrawn).toHaveBeenCalledTimes(1);
+    await stream.push(frameRecord(3, 0));
+    expect(drawImage).toHaveBeenCalledTimes(3);
+    expect(asked.onDrawn).toHaveBeenCalledTimes(1);
+    await stream.push(frameRecord(4, 0));
+    expect(asked.onDrawn).toHaveBeenCalledTimes(2);
   });
 
   test('a device’s view keeps the header’s size', async () => {

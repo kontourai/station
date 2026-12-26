@@ -136,8 +136,12 @@ export interface ChromiumScreencastProducerOptions {
 
 type OnFrame = Parameters<LiveSurfaceProducer['start']>[1];
 
-/** How long nothing moves before the page is drawn once more, sharp. */
-const STILL_AFTER_MS = 500;
+/**
+ * How long nothing moves before the page is drawn once more, sharp. Chromium
+ * fades the scrollbar out about 575 ms after scrolling: a still before that
+ * would turn soft again at once.
+ */
+const STILL_AFTER_MS = 700;
 /** A page that keeps moving by itself is left alone for up to this long. */
 const STILL_AFTER_MAX_MS = 30_000;
 /** Over this a still is taken again in lower quality, or not sent at all. */
@@ -1022,17 +1026,20 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     // shows it.
     const { shown } = this;
     const pageWidth = event.metadata?.deviceWidth;
+    const samePage = shown?.pageWidth === pageWidth;
     if (
       shown &&
-      (pageWidth !== shown.pageWidth
-        ? this.now() < this.echoUntil &&
-          pageWidth ===
+      ((this.now() < this.echoUntil &&
+        (samePage
+          ? size.width > shown.header.width
+          : pageWidth ===
             Math.round(
               (shown.pageWidth ?? 0) * (this.options.pixelRatio?.() ?? 1),
-            )
-        : (shown.sharp || this.untouched) &&
+            ))) ||
+        (samePage &&
+          (shown.sharp || this.untouched) &&
           shown.header.width === size.width &&
-          Buffer.compare(shown.body, body) === 0)
+          Buffer.compare(shown.body, body) === 0))
     ) {
       this.cdp
         .send(

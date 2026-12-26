@@ -1221,8 +1221,11 @@ describe('a page at rest comes once more, sharp', () => {
       live: (mark: number) =>
         fake.emit('Page.screencastFrame', frameEvent(picture(350, mark), 350)),
       /** What Chromium sends of itself around a still, seen on Chrome 158. */
-      echo: (width = 700) =>
-        fake.emit('Page.screencastFrame', frameEvent(picture(width, 5), 700)),
+      echo: (width = 700, pageWidth = 700) =>
+        fake.emit(
+          'Page.screencastFrame',
+          frameEvent(picture(width, 5), pageWidth),
+        ),
       resized: (width: number) =>
         fake.emit('Page.screencastFrame', frameEvent(picture(width, 5), width)),
       answer: async (image: Uint8Array) => {
@@ -1241,10 +1244,10 @@ describe('a page at rest comes once more, sharp', () => {
   }
   const sharp = () => picture(700, 9, 5000);
 
-  test('once, half a second after the last picture, in the same box', async () => {
+  test('once, a moment after the last picture, in the same box', async () => {
     const page = await watch({ still: sharp });
     page.live(1);
-    await page.pass(499);
+    await page.pass(699);
     expect(page.stills).toEqual([]);
     await page.pass(1);
     // The header stays the live picture's: 350 wide, whatever the image has.
@@ -1266,7 +1269,7 @@ describe('a page at rest comes once more, sharp', () => {
     expect(page.stills).toHaveLength(1);
     expect(page.sent).toHaveLength(2);
     page.live(2);
-    await page.pass(500);
+    await page.pass(700);
     expect(page.sent.map(({ still }) => still)).toEqual([
       false,
       true,
@@ -1279,14 +1282,16 @@ describe('a page at rest comes once more, sharp', () => {
   test('a live picture with the still’s own pixels is Chromium’s echo, not a change', async () => {
     const page = await watch();
     page.live(1);
-    await page.pass(500);
+    await page.pass(700);
     // While the still is taken, and right after it.
     page.echo();
     await page.answer(sharp());
     // A high page is fitted: the echo then has no more pixels than before.
     page.echo(350);
+    // Seldom it still names the page's own width.
+    page.echo(700, 350);
     page.live(1);
-    expect(page.acks()).toBe(3);
+    expect(page.acks()).toBe(4);
     await page.pass(60_000);
     expect(page.sent.map(({ width, still }) => [width, still])).toEqual([
       [350, false],
@@ -1302,7 +1307,7 @@ describe('a page at rest comes once more, sharp', () => {
   test('the page moved while the still was taken: the echo goes, the change comes', async () => {
     const page = await watch();
     page.live(1);
-    await page.pass(500);
+    await page.pass(700);
     page.echo();
     page.live(2);
     await page.answer(sharp());
@@ -1316,7 +1321,7 @@ describe('a page at rest comes once more, sharp', () => {
   test('a page that becomes wider is shown at once, also right after a still', async () => {
     const page = await watch({ still: sharp });
     page.live(1);
-    await page.pass(500);
+    await page.pass(700);
     page.resized(360);
     expect(page.sent.at(-1)).toMatchObject({ width: 360, still: false });
     await page.end();
@@ -1325,7 +1330,7 @@ describe('a page at rest comes once more, sharp', () => {
   test('the soft picture that comes before the still is no movement either', async () => {
     const page = await watch();
     page.live(1);
-    await page.pass(500);
+    await page.pass(700);
     page.live(1);
     await page.answer(sharp());
     expect(page.sent.map(({ still }) => still)).toEqual([false, true]);
@@ -1349,17 +1354,17 @@ describe('a page at rest comes once more, sharp', () => {
   ])('%s drops a still that is on its way', async (_name, move, sent) => {
     const page = await watch();
     page.live(1);
-    await page.pass(500);
+    await page.pass(700);
     await move(page);
     await page.answer(sharp());
     expect(page.sent.map(({ still }) => still)).toEqual(sent);
     await page.end();
   });
 
-  test('scrolling starts the half second anew', async () => {
+  test('scrolling starts the wait anew', async () => {
     const page = await watch({ still: sharp });
     page.live(1);
-    await page.pass(400);
+    await page.pass(600);
     await page.p.dispatch({
       kind: 'pointer',
       type: 'wheel',
@@ -1367,7 +1372,7 @@ describe('a page at rest comes once more, sharp', () => {
       y: 1,
       deltaY: 40,
     });
-    await page.pass(400);
+    await page.pass(600);
     expect(page.stills).toEqual([]);
     await page.pass(100);
     expect(page.stills).toHaveLength(1);
@@ -1385,7 +1390,7 @@ describe('a page at rest comes once more, sharp', () => {
     // Somebody touches it: from now on it is a page they work with.
     await page.p.dispatch({ kind: 'text', text: 'a' });
     page.live(251);
-    await page.pass(500);
+    await page.pass(700);
     expect(page.stills.length).toBeLessThanOrEqual(3);
     expect(page.sent.at(-1)?.still).toBe(true);
     await page.end();

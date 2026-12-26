@@ -252,7 +252,7 @@ export interface LiveSurfaceProjection {
 export interface LiveSurfaceProjectionSource {
   canvas: HTMLCanvasElement | null;
   shown: { width: number; height: number };
-  /** Called after every frame is drawn; returns an unsubscribe. */
+  /** Called after every frame is drawn, not for a sharp still; returns an unsubscribe. */
   subscribe(onDrawn: () => void): () => void;
 }
 
@@ -595,7 +595,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
         }
         context.drawImage(picture, 0, 0, width, height);
         setPaintedSurface(surfaceKey);
-        for (const onDrawn of drawnListenersRef.current) onDrawn();
+        // Sharper, and nothing on the page changed: Ask keeps what it points at.
+        if (!finer) for (const onDrawn of drawnListenersRef.current) onDrawn();
         return;
       }
       // Turn the drawing clockwise about the canvas origin, then shift it
