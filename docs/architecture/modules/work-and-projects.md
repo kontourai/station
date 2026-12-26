@@ -722,7 +722,7 @@ the selected state filter.
 Answer reads are bounded to four at a time and an exact item/mutation selector.
 
 [TaskReviewModule](../../../src-server/services/projects/task-review-module.ts)
-lists metadata and counts for the plan, Task summary (Brief), kept outputs,
+lists metadata and counts for the plan, Task summary, kept outputs,
 linked answers and captures. List threads are summaries with state, anchor,
 event count, opening-comment preview and latest delivery event alongside the
 last event; a separate thread-detail GET supplies full history. Summary event

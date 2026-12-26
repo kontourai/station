@@ -86,6 +86,15 @@ export function createTaskHistoryRoutes(deps: {
       return c.json({ success: false, error: 'Invalid history request' }, 400);
     const opened = await open(c, input.data.taskCreatedAt);
     if (!opened?.access.canMutateTask(opened.task)) return unavailable(c);
+    // The Plan has a reading rule of its own: nobody removes what they cannot see.
+    if (
+      deps.store
+        .texts(c.req.param('changeId'))
+        .some(({ field }) => field === 'plan') &&
+      !(await deps.canReadPlan(c.req.raw, opened.task.id))
+    )
+      return unavailable(c);
+    if (!deps.access.isCurrent(c.req.raw)) return unavailable(c);
     const removed = deps.store.removeTexts(
       c.req.param('changeId'),
       opened.task,

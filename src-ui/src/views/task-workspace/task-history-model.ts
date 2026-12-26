@@ -183,7 +183,14 @@ export function historyLine(
     if (text('description')) say('changed the description', 'text');
     const plan = text('plan');
     if (plan)
-      say(plan.before === '' ? 'wrote the plan' : 'changed the plan', 'text');
+      say(
+        plan.before === ''
+          ? 'wrote the plan'
+          : plan.before !== undefined && plan.before === plan.after
+            ? 'changed the plan and put it back'
+            : 'changed the plan',
+        'text',
+      );
     if (status && !handedOver)
       say(
         movedTo(status.after, back),

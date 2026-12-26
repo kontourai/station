@@ -136,6 +136,11 @@ export interface RecordedChangesStore {
    * the save of the Plan itself: neither can exist without the other.
    */
   planChanged(stationId: string, change: PlanChange): void;
+  /**
+   * An agent was given the Plan as it stands. The line of the last change ends
+   * here, so what the agent read cannot disappear from it.
+   */
+  planGiven(task: ChangedTask): void;
   settle(stationId: string, marks: readonly TaskChangeMark[]): void;
   /**
    * Oldest first, in the order they arrived: the last `limit` entries, or
@@ -531,6 +536,11 @@ export function createSqliteRecordedChangesStore(
         last.author_kind === 'person' &&
         author.kind === 'person' &&
         last.person === numberOfPerson(author.person) &&
+        !db
+          .prepare(
+            'SELECT 1 FROM recorded_plans_given WHERE chain = ? AND through_seq >= ?',
+          )
+          .get(taskChain(task), last.seq) &&
         at - Date.parse(String(last.at)) < PLAN_LINE_MS
       ) {
         // Too long once, and the text before it is gone: it stays that way.
@@ -549,6 +559,13 @@ export function createSqliteRecordedChangesStore(
         author,
         texts: [{ field: 'plan', ...(tooLong ? {} : { before, after }) }],
       });
+    },
+    planGiven(task) {
+      db.prepare(
+        `INSERT INTO recorded_plans_given (chain, through_seq)
+         SELECT chain, MAX(seq) FROM recorded_changes WHERE chain = ? GROUP BY chain
+         ON CONFLICT (chain) DO UPDATE SET through_seq = excluded.through_seq`,
+      ).run(taskChain(task));
     },
     settle(stationId, marks) {
       const byChain = new Map(
@@ -706,6 +723,9 @@ export function createSqliteRecordedChangesStore(
             `DELETE FROM recorded_change_names WHERE change_id IN (${going})
                AND change_id NOT IN (${kept})`,
           ).run(chain, chain);
+          db.prepare('DELETE FROM recorded_plans_given WHERE chain = ?').run(
+            chain,
+          );
           db.prepare(
             'INSERT INTO recorded_histories_going (chain) VALUES (?)',
           ).run(chain);
@@ -743,9 +763,10 @@ export function createSqliteRecordedChangesStore(
     planKeptForReview: (task) =>
       db
         .prepare(
-          'SELECT 1 FROM project_task_room_revision_evidence_heads WHERE task_id = ? LIMIT 1',
+          // An id can be used again: an older version is another Task's.
+          'SELECT 1 FROM project_task_room_revision_evidence_heads WHERE task_id = ? AND updated_at >= ? LIMIT 1',
         )
-        .get(task.id) !== undefined,
+        .get(task.id, task.createdAt) !== undefined,
     names: (id) =>
       Object.fromEntries(
         (

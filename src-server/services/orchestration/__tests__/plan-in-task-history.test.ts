@@ -115,6 +115,19 @@ describe('the lines of a changed Plan', () => {
     ]);
   });
 
+  test('what an agent was given stays: the next change is a line of its own', () => {
+    save(MAYA, 'By length', 'Pay the skippers twice');
+    store.planGiven(task);
+    save(MAYA, 'Pay the skippers twice', 'By length');
+    expect(lines()).toEqual([
+      ['Maya', 'By length', 'Pay the skippers twice'],
+      ['Maya', 'Pay the skippers twice', 'By length'],
+    ]);
+    // Only that line ended; the half hour of the new one begins.
+    save(MAYA, 'By length', 'By draught');
+    expect(lines()).toHaveLength(2);
+  });
+
   test('a removed text does not come back with the next save', () => {
     save(MAYA, 'a', 'a secret');
     const [{ id }] = store.chain({ task });

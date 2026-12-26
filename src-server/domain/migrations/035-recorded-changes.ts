@@ -106,6 +106,12 @@ CREATE TABLE IF NOT EXISTS recorded_change_texts (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS idx_recorded_change_texts_change
   ON recorded_change_texts(change_id);
+-- Up to which entry an agent has been given the Plan. What it read stays in the
+-- history: a change after that is a line of its own.
+CREATE TABLE IF NOT EXISTS recorded_plans_given (
+  chain TEXT PRIMARY KEY,
+  through_seq INTEGER NOT NULL
+) STRICT;
 CREATE TABLE IF NOT EXISTS recorded_change_names (
   change_id TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('person', 'agent', 'owner', 'acting_for', 'automation', 'about')),

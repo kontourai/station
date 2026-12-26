@@ -1005,7 +1005,7 @@ brings the warnings back. To bring one back sooner, use
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →
 Feature previews**, then open a Task and choose the **Review** tab.
-Choose its plan, Brief, output or answer, select text and comment. Expand a
+Choose its plan, summary, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.

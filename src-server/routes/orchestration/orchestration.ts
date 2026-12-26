@@ -2468,6 +2468,8 @@ export function createOrchestrationRoutes(
       }): Promise<ChatAttachmentInput[] | undefined>;
       holdPublication?(taskId: string): () => void;
       beforeInvocation?(taskId: string): Promise<void>;
+      /** An agent is given the Task's Plan as it stands. */
+      planGiven?(taskId: string): void;
       continued?(taskId: string): Promise<void>;
       admitReply?(
         input: {
@@ -6049,6 +6051,8 @@ export function createOrchestrationRoutes(
           releaseRoomRequestPublication ??=
             deps.taskRoomWork?.holdPublication?.(roomRequest.taskId);
           await deps.taskRoomWork?.beforeInvocation?.(roomRequest.taskId);
+          if (contextSnapshot)
+            deps.taskRoomWork?.planGiven?.(roomRequest.taskId);
         }
         sessionGroupAdmission?.assertCurrent();
         return delegate({
@@ -7425,6 +7429,7 @@ export function createOrchestrationRoutes(
               },
               409,
             );
+          deps.taskRoomWork?.planGiven?.(roomReply.taskId);
           continuationMessage = formatTaskRoomPrompt(
             continuationMessage,
             context,

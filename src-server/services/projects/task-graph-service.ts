@@ -2587,6 +2587,16 @@ export class TaskGraphService {
       : undefined;
   }
 
+  /** An agent was given this Task's Plan: its history keeps what it read. */
+  planGiven(taskId: string): void {
+    const task = this.recordedChanges && this.readTaskView(taskId);
+    if (task)
+      this.recordedChanges!.store.planGiven({
+        id: task.id,
+        createdAt: task.createdAt,
+      });
+  }
+
   private recordedProjectId(identity: string): string {
     return this.localProjectIdFor?.(identity) ?? identity;
   }

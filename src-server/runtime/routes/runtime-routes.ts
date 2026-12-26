@@ -9684,6 +9684,7 @@ export function configureRuntimeRoutes(
         if (!principal) return;
         return resolveTaskRoomContext(taskId, request, principal);
       },
+      planGiven: (taskId) => context.taskGraphService.planGiven(taskId),
     });
   }
   // Automations that target a conversation run there as a framed Station
@@ -10377,6 +10378,7 @@ export function configureRuntimeRoutes(
           roomConversation.reply(input, request, principal),
         authorize: authorizeTaskRoomWork,
         resolveContext: resolveTaskRoomContext,
+        planGiven: (taskId) => context.taskGraphService.planGiven(taskId),
       },
       // #485: the receiver's durable attempt-claim owner, threaded through
       // the route seam into the tool's receiver-local path.

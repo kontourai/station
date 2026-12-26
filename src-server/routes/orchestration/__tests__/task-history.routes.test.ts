@@ -218,4 +218,11 @@ test('shows the changed Plan only to somebody who may read the Plan', async () =
   const { data, text } = await read();
   expect(data?.entries[0]?.texts).toEqual([{ field: 'plan', link: 'added' }]);
   expect(text).not.toMatch(/length|draught/);
+  // Nobody removes what they cannot see, though they may edit the Task.
+  const [{ id }] = store.chain({ task }).slice(-1);
+  expect((await removeTexts(id)).status).toBe(404);
+  expect(store.texts(id)).toMatchObject([{ after: 'By draught' }]);
+  may.plan = true;
+  expect((await removeTexts(id)).status).toBe(200);
+  expect(store.texts(id)).toEqual([{ field: 'plan', removed: true }]);
 });

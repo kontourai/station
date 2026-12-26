@@ -673,9 +673,11 @@ export function composeTaskBriefSource(input: {
       input.taskGraph.listTaskDispatchSessions(taskId),
     readDocument: async (taskId) => {
       const runtime = input.roomRuntime();
-      return runtime
-        ? runtime.readTaskDocumentForBrief(taskId)
-        : { kind: 'unavailable', reason: 'the Task room is not running' };
+      if (!runtime)
+        return { kind: 'unavailable', reason: 'the Task room is not running' };
+      const document = await runtime.readTaskDocumentForBrief(taskId);
+      if (document.kind === 'available') input.taskGraph.planGiven(taskId);
+      return document;
     },
     ...(store ? { memory: store.taskMemoryStore() } : {}),
     localProjectIdFor: input.localProjectIdFor,

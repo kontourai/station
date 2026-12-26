@@ -363,6 +363,11 @@ describe('the section', () => {
   test.each([
     [{ before: '', after: 'By draught' }, 'wrote the plan', true],
     [{ before: 'By length', after: 'By draught' }, 'changed the plan', true],
+    [
+      { before: 'Same', after: 'Same' },
+      'changed the plan and put it back',
+      false,
+    ],
     // This reader may not read the Plan.
     [{ link: 'added' as const }, 'changed the plan', false],
   ])('a Plan with %j says "%s"', (text, did, shown) => {
