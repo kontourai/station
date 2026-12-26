@@ -3180,7 +3180,7 @@ describe('lifecycle instance state', () => {
     killSpy.mockRestore();
   });
 
-  it('INJECTION (station#3677 review MED 4): a foreign process answering the consent port cannot produce a green consent line — readiness derives from the runtime self-report', async () => {
+  async function startWithConsentReport(report: () => Promise<Response>) {
     ensureDir(TEST_CWD);
     ensureBuildOutputs('squatted-consent');
     ensureDir(TEST_ALT_HOME);
@@ -3191,26 +3191,13 @@ describe('lifecycle instance state', () => {
     const killSpy = vi
       .spyOn(process, 'kill')
       .mockImplementation((() => true) as typeof process.kill);
-    // The runtime reports its OWN consent listener failed to bind…
-    const fetchMock = vi.fn((url: string | URL | Request) => {
-      const parsed = new URL(String(url));
-      if (parsed.pathname === '/api/system/instance') {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              component: 'command-station',
-              consent: { status: 'unavailable' },
-            }),
-            { status: 200 },
-          ),
-        );
-      }
-      return readyLifecycleFetch(url);
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    // …while an UNRELATED process happily accepts every TCP connection,
-    // including on the consent port. Pre-fix, that socket accept alone
-    // printed "✓ Consent" for a Station whose approvals had failed closed.
+    vi.stubGlobal('fetch', (url: string | URL | Request) =>
+      new URL(String(url)).pathname === '/api/system/instance'
+        ? report()
+        : readyLifecycleFetch(url),
+    );
+    // A foreign process accepts every TCP connection, including on the
+    // consent port. Only the runtime's own report can confirm readiness.
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
     const { lifecycle } = await loadLifecycleModule({
       childProcessMock: { execSync: vi.fn(), spawn },
@@ -3225,17 +3212,45 @@ describe('lifecycle instance state', () => {
         serverPort: 3262,
         uiPort: 5294,
       });
-      const lines = consoleLog.mock.calls.map((call) => String(call[0]));
-      expect(
-        lines.some((line) =>
-          line.includes('Consent listener unavailable (expected port 3265)'),
-        ),
-      ).toBe(true);
-      expect(lines.some((line) => line.includes('✓ Consent'))).toBe(false);
+      return consoleLog.mock.calls
+        .map(([line]) => String(line).trim())
+        .filter((line) => /approvals/i.test(line));
     } finally {
       consoleLog.mockRestore();
       killSpy.mockRestore();
     }
+  }
+
+  it('reports approvals after the first status request times out', async () => {
+    const report = vi
+      .fn<() => Promise<Response>>()
+      .mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'))
+      .mockImplementation(async () =>
+        Response.json({ consent: { status: 'listening', port: 3265 } }),
+      );
+    const output = await startWithConsentReport(report);
+    expect(output).toEqual(['✓ Approvals: http://localhost:3265']);
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('distinguishes a missing approval status from a closed port', async () => {
+    const report = vi.fn(async () => Response.json({}));
+    const output = await startWithConsentReport(report);
+    expect(output).toEqual([
+      "Station hasn't reported whether approvals are available.",
+    ]);
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('a foreign listener cannot turn a reported approvals failure into success', async () => {
+    const report = vi.fn(async () =>
+      Response.json({ consent: { status: 'unavailable' } }),
+    );
+    const output = await startWithConsentReport(report);
+    expect(output).toEqual([
+      "✗ Approvals aren't available. Station could not open port 3265. Close any program using it, then restart Station.",
+    ]);
+    expect(report).toHaveBeenCalledTimes(2);
   });
 
   it('starts a hosted instance by probing both identities through the UI authority', async () => {

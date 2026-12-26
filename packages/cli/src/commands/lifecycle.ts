@@ -4782,35 +4782,41 @@ export async function collectInstanceStatus(
   };
 }
 
-/**
- * The runtime's own consent-listener availability, from the server's
- * `/api/system/instance` self-report (station#3677 review MED 4). Returns
- * the unavailable shape on any transport/parse failure — the consent line
- * must FAIL CLOSED, never read green off an unverifiable answer.
- */
+// Only Station's own report can confirm approvals. Another process can
+// answer on the same port, and a slow reply says nothing about the listener.
 async function fetchConsentAvailability(
   instanceUrl: string,
   headers: Record<string, string>,
-): Promise<{ status: 'listening'; port: number } | { status: 'unavailable' }> {
-  try {
-    const response = await fetch(instanceUrl, {
-      headers: { ...headers, Accept: 'application/json' },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return { status: 'unavailable' };
-    const body = (await response.json()) as {
-      consent?: { status?: unknown; port?: unknown };
-    };
-    if (
-      body.consent?.status === 'listening' &&
-      typeof body.consent.port === 'number'
-    ) {
-      return { status: 'listening', port: body.consent.port };
+): Promise<
+  { status: 'listening'; port: number } | { status: 'unavailable' | 'unknown' }
+> {
+  let status: 'unavailable' | 'unknown' = 'unknown';
+  for (const [attempt, timeout] of [5_000, 2_000].entries()) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 250));
+    try {
+      const response = await fetch(instanceUrl, {
+        headers: { ...headers, Accept: 'application/json' },
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (!response.ok) continue;
+      const { consent } = (await response.json()) as {
+        consent?: { status?: unknown; port?: unknown };
+      };
+      if (
+        consent?.status === 'listening' &&
+        typeof consent.port === 'number' &&
+        Number.isInteger(consent.port) &&
+        consent.port > 0 &&
+        consent.port <= 65_535
+      ) {
+        return { status: 'listening', port: consent.port };
+      }
+      if (consent?.status === 'unavailable') status = 'unavailable';
+    } catch {
+      // Keep any explicit answer if the follow-up read fails.
     }
-    return { status: 'unavailable' };
-  } catch {
-    return { status: 'unavailable' };
   }
+  return { status };
 }
 
 /** Why the started server has no voice, or null when it has, or cannot say. */
@@ -5729,14 +5735,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     console.log(
       `            (single-use sign-in link; \`station open --print${openHome} --instance=${instanceId}\` makes a new one)`,
     );
-    // station#3677 (owner decision 3): the consent listener fails CLOSED but
-    // never fails the START. Review MED 4: the report derives from the
-    // RUNTIME'S OWN availability state (`/api/system/instance`, served by
-    // the identity-verified server above) — a TCP probe of the consent port
-    // proves only that SOMETHING accepted a socket, so an unrelated process
-    // squatting the port read as a healthy consent surface while Station had
-    // actually failed closed. The hosted-tenant runtime intentionally never
-    // binds the listener, so it is not queried there.
+    // Hosted runtimes do not bind a separate approvals port.
     const consentState = hostedProbeAuthority
       ? null
       : await fetchConsentAvailability(
@@ -5744,12 +5743,15 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           readinessHeaders,
         );
     if (consentState?.status === 'listening') {
-      console.log(`  ✓ Consent: http://${healthHost}:${consentState.port}`);
-    } else {
-      // Truthful, never degrade-open: Station is up, approvals are not.
+      console.log(`  ✓ Approvals: http://${healthHost}:${consentState.port}`);
+    } else if (consentState?.status === 'unknown') {
+      console.log("  Station hasn't reported whether approvals are available.");
+    } else if (consentState) {
       console.log(
-        `  ✗ Consent listener unavailable (expected port ${consentPort}) — approvals are unavailable until it binds.`,
+        `  ✗ Approvals aren't available. Station could not open port ${consentPort}. Close any program using it, then restart Station.`,
       );
+    } else {
+      console.log("  ✗ Approvals aren't available on this hosted Station.");
     }
     // From the server's own answer, as above: whatever has the port may accept
     // a connection too.
