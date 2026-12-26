@@ -1,0 +1,45 @@
+{
+  "revision": "f41750d650dc39d685c8402a7a2d4361e4fa7980",
+
+  "notes": [
+    {"path":"README.md","note":"Confirmed that the Task Details receipt still shows plan lines and reviewer observations. Exact commits now open in Commands and revisions.","inputs":["README.md","docs/user/task-acceptance.md","src-ui/src/views/task-workspace/TaskRoomVerification.tsx"]},
+
+    {"path":"docs/README.md","note":"Checked the two Task guides still open and describe the same previews and owner actions.","inputs":["docs/README.md","docs/user/away.md","docs/user/task-acceptance.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Task workspace heading reset now respects headings owned by a detail panel. No new workspace boundary or runtime module.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Inspected reviewer selection, request controls and refresh. The shared heading and compact checkout status change no admission, commit or receipt behavior.","inputs":["docs/architecture/modules/verification-and-evidence.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The workspace style change excludes detail headings from its text reset. The connection and request authority paths did not change.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-routes.md","note":"The checked time moves beside the verified route. Local checks still warn about remote access. A failed or in-progress check drops the timestamp. Route selection and identity checks remain with the coordinator.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/StationRoutesSection.css","src-ui/src/views/settings/StationRoutesSection.tsx","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the composer change against recipient and brief selection. At 320 pixels the toolbar wraps to keep Send in bounds. No recipient identity or request payload changes.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/workspace-panes/TaskRoomComposer.css"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked that the linked away guide describes Set limits, the explicit start and the deadline. Ordinary supervision retains the separate checkpoint option.","inputs":["docs/guides/agent-efficiency.md","docs/user/away.md"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the route check in the device panel. It changes no published origin, pairing trust or approval workflow.","inputs":["docs/guides/deployment.md","src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only headings in the new detail layout escape the default Task heading size. The starter launch path and starter actions are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the workspace heading change against the walkthrough entry points. The Plan tab and shared document use the existing styles.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that the shared heading, metadata and control classes are used by real panels and use the Station type, spacing and touch tokens.","inputs":["docs/patterns/frontend.md","src-ui/src/components/detail-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The title reset change applies to detail headings. It does not change collaboration tabs, sign-in, permissions or the acceptance paths.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/user/away.md","note":"Checked plan identities, the separate limits step, Back, explicit start and the fraction of queued follow-ups. The clock, plan, work chats and disclosure actions match the guide.","inputs":["docs/user/away.md","src-ui/src/__tests__/ContextEfficiencyControls.test.tsx","src-ui/src/__tests__/TaskAway.browser.test.tsx","src-ui/src/views/task-workspace/TaskAway.tsx","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the independent review panel and its failure states. The icon refreshes the same query. Access changes, request recovery and retry advice are unchanged.","inputs":["docs/user/concepts.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Compared single and paired page selection, wrapped requirement and output pickers, and the unsent build and correction actions. Saved references retain the original output identity.","inputs":["docs/user/html-replies.md","src-ui/src/components/task-references/TaskReferences.tsx","src-ui/src/components/task-references/__tests__/TaskReferences.browser.test.tsx","src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the short access reminder and searchable Task choices. Model shortcuts still use the same four kinds, preview and saved model scope. The route check still reports the answering route and time.","inputs":["docs/user/settings.md","docs/user/away.md","docs/user/task-acceptance.md","src-ui/src/__tests__/StationRoutes.browser.test.tsx","src-ui/src/components/chat-start/WorkModelDefaults.tsx","src-ui/src/components/task-references/TaskReferences.tsx","src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx","src-ui/src/views/settings/StationRoutesSection.tsx","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx","src-ui/src/views/task-workspace/TaskRoomVerification.tsx"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Verified visible outcome rows and the Commands and revisions disclosure for plan and commit details. The check remains advisory and selections are limited to eight lines.","inputs":["docs/user/task-acceptance.md","src-server/services/evidence/__tests__/task-acceptance.browser.test.ts","src-ui/src/views/task-workspace/TaskAcceptance.tsx","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx","src-ui/src/views/task-workspace/TaskRoomVerification.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the shared document capture. It shows Plan and Task memory. Neither uses the new detail heading selector.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Inspected the ordinary supervision capture showing the unresolved wake, pause and stop controls. The checkpoint explanation and controls remain for that state. The capture makes no claim about a fixed-plan handoff.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]}
+  ]
+}
