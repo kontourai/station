@@ -427,6 +427,10 @@ stand above the composer and hold the page's heading, so the composer has none
 of its own (no heading, no lede, no Agent or model choice). Its Start is disabled
 and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
+The dock's New chat, open beside those cards, does not ask a second time: it
+leaves out its setup card and says "Choose an engine on Home to start". Where the
+dock covers Home (a phone, full screen), or an Agent was picked in it, it keeps
+the card.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
 work loads, then stays that size on established Home. While Home cannot yet
@@ -574,7 +578,8 @@ runtime can offer Standard, Fast, Ultrafast or another supported tier.
 Reviewed canonical model identities still own grouping across provider routes;
 similar names do not establish equivalence.
 
-Agent choices are grouped as **Station**, **Coding apps**, and **My agents**;
+Agent choices are grouped as **Station**, **Coding apps** (with “Work on code in a
+folder” once beside that heading), and **My agents**;
 recent use orders rows inside their group. Bundled engine and model marks identify
 known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
@@ -1122,8 +1127,10 @@ explicit replacement. Only an Agent that can start is remembered or chosen by
 default: a remembered, recent or configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
-first Agent in the fixed order (Claude Code, Codex, other engines by id,
-Station's own) that can start; a default that cannot start or is not offered
+only engine that is ready; with several ready, none is chosen and **Start** opens
+the Agent menu instead, keeping the message. In a Project the remembered Agent is the
+one Station recorded for that person there, after the Project's default, so it is the
+same on every device. A default that cannot start or is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote
@@ -1879,7 +1886,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### 3.1 Provider and model picker
 
-- In replies, the **Agent & model** chip shows the Agent and engine marks, model
+- In replies, the **Agent & model** chip shows the Agent and engine marks (one
+  mark when both are the same picture), model
   and reported effort. Its accessible description names the active binding
   and any refusal. Full access and pending or refused approval changes add a
   warning mark to the chip. Open the picker to browse agents and provider

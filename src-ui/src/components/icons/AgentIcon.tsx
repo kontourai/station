@@ -1,5 +1,6 @@
 import {
   type EngineId,
+  isStationAgentIdentity,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import { BrandIcon } from './BrandIcon';
@@ -30,9 +31,14 @@ interface AgentIconProps {
 
 const SIZE_MAP = { small: 24, medium: 32, large: 48 };
 
+/** Station Assistant keeps Station's mark, whichever engine it runs on. */
+const isStationAssistant = (agent: AgentIconProps['agent']): boolean =>
+  isStationAgentIdentity(agent.slug ?? agent.id ?? '');
+
 export function agentIconEngineId(
   agent: AgentIconProps['agent'],
 ): EngineId | undefined {
+  if (isStationAssistant(agent)) return parseEngineId('station');
   const connectionId = agent.execution?.agentConnectionId;
   const detectedEngineId = agent.provenance?.engineId;
   if ((!agent.engineId || agent.engineId === 'acp') && connectionId) {
@@ -58,7 +64,12 @@ export function AgentIcon({
     <BrandIcon
       name={agent.name}
       id={agent.slug ?? agent.id}
-      icon={agent.icon ?? (agent.iconUrl ? undefined : agent.engineIcon)}
+      icon={
+        agent.icon ??
+        (agent.iconUrl || isStationAssistant(agent)
+          ? undefined
+          : agent.engineIcon)
+      }
       iconUrl={agent.iconUrl}
       engineId={agentIconEngineId(agent)}
       allowSafeImageIcon

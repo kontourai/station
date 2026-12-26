@@ -14520,6 +14520,17 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /** The engine connection this thread's Session was started on. */
+  readSessionConnectionId(threadId: string): string | undefined {
+    const row = this.cachedStatement(
+      `SELECT json_extract(payload, '$.metadata.connectionId') AS id
+         FROM orchestration_events
+        WHERE thread_id = ? AND method = 'session.configured'
+        ORDER BY rowid DESC LIMIT 1`,
+    ).get(threadId) as { id?: unknown } | undefined;
+    return typeof row?.id === 'string' ? row.id : undefined;
+  }
+
   /** The account key the engine session of this thread was started with. */
   readSessionAccountKey(threadId: string): string | undefined {
     const row = this.cachedStatement(

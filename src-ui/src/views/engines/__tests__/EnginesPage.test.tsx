@@ -43,6 +43,7 @@ const addEngine = vi.fn();
 
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ navigate }),
 }));
 const operatorScope = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
@@ -98,6 +99,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     isError: false,
   }),
+  useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
   useConnectAndMaterializeEngineMutation: () => ({
     mutate: (id: string, options?: { onError?: (error: Error) => void }) => {
       addEngine(id);
@@ -105,7 +107,13 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     },
   }),
 }));
+vi.mock('../../../components/engine-sign-in/ChatSignIn', () => ({
+  ChatSignIn: ({ engineId }: { engineId: string }) => (
+    <div role="dialog" aria-label={`Signing in to ${engineId}`} />
+  ),
+}));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  EngineAccountRequestError: class extends Error {},
   useEngineAccountsQuery: (id: string) => ({
     data: state.accounts[id],
     isError: state.failedRead === 'accounts',
@@ -399,20 +407,51 @@ describe('EnginesPage', () => {
     expect(screen.getByText(/Kiro CLI couldn't be added\./)).toBeTruthy();
   });
 
+  const CODEX_LOGIN = {
+    id: 'codex-auth',
+    name: 'codex-auth',
+    description: 'Codex login',
+    category: 'required' as const,
+  };
+
+  test.each([
+    ['never signed in', 'missing' as const, {}],
+    ['a refused sign-in', 'installed' as const, { signInRefused: true }],
+  ])('%s: the row signs in, and offers no check', async (_, status, config) => {
+    state.engines = [
+      CLAUDE,
+      engine('codex', 'Codex', {
+        status: 'error',
+        prerequisites: [{ ...CODEX_LOGIN, status }],
+        config,
+      }),
+    ];
+    render(<EnginesPage />);
+    expect(screen.queryByRole('button', { name: /Retry check/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+    await screen.findByRole('dialog', { name: 'Signing in to codex' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('a person who may not sign the engine in gets no Sign in', () => {
+    state.accounts = { codex: { allowed: { signIn: false } } };
+    state.engines = [
+      engine('codex', 'Codex', {
+        status: 'error',
+        prerequisites: [{ ...CODEX_LOGIN, status: 'missing' }],
+      }),
+    ];
+    render(<EnginesPage />);
+    expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'See why, Codex' })).toBeTruthy();
+  });
+
   test('an engine that needs attention gives its reason, Retry check and See why', () => {
     state.engines = [
       CLAUDE,
       engine('codex', 'Codex', {
         status: 'error',
-        prerequisites: [
-          {
-            id: 'codex-auth',
-            name: 'codex-auth',
-            description: 'Codex login',
-            status: 'missing',
-            category: 'required',
-          },
-        ],
+        prerequisites: [{ ...CODEX_LOGIN, status: 'error' }],
       }),
     ];
     render(<EnginesPage />);

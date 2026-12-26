@@ -792,7 +792,7 @@ describe('Home with nothing installed', () => {
     expect(screen.queryByText(/couldn’t check this install/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(
-      screen.getByText('irm https://claude.ai/install.ps1 | iex'),
+      await screen.findByText('irm https://claude.ai/install.ps1 | iex'),
     ).toBeTruthy();
   });
 

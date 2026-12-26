@@ -109,7 +109,7 @@ import {
   LoginRefusedError,
   loginAttempts,
   readAttemptId,
-  type SignInAgain,
+  type SignInOutcome,
 } from '../../services/connections/login-attempts.js';
 import { appHomeCleared, appHomeImport } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
@@ -526,6 +526,8 @@ export function createAppHomeRoutes(deps?: {
     engine: EnrolmentEngine,
   ) => Promise<EngineLoginCapabilities>;
   deviceCodeLogins?: DeviceCodeLoginManager;
+  /** Station adds a signed-in engine and its Agent; the sign-in waits for it. */
+  engineSignedIn?: (engine: LoginPin['engine']) => Promise<void>;
   /** Which sign-in attempts were cancelled by id; the runtime's shared one by default. */
   loginAttempts?: LoginAttemptRegistry;
   /**
@@ -1437,15 +1439,19 @@ export function createAppHomeRoutes(deps?: {
           !attempts().isCancelled(attemptId, nsKey);
         // The engine refused this account, whatever its status says: signing
         // in replaces nothing that works.
-        const again: SignInAgain | undefined = target.service.signInRefusal?.(
-          pin.engine,
-          pin.accountRef,
-        )
-          ? {
-              onSignedIn: () =>
-                target.service.noteSignedInAgain?.(pin.engine, pin.accountRef),
-            }
-          : undefined;
+        const refused = Boolean(
+          target.service.signInRefusal?.(pin.engine, pin.accountRef),
+        );
+        const outcome: SignInOutcome = {
+          refused,
+          onSignedIn: async () => {
+            if (refused)
+              target.service.noteSignedInAgain?.(pin.engine, pin.accountRef);
+            // Whoever waits for this sign-in can start a chat when it is done.
+            if (pin.accountRef === null && pin.connectionId === pin.engine)
+              await deps?.engineSignedIn?.(pin.engine);
+          },
+        };
         if (pin.engine === 'claude') {
           const login = await browserCodeLoginManager().start(
             pin.dir,
@@ -1453,7 +1459,7 @@ export function createAppHomeRoutes(deps?: {
             pin.homeEnv,
             attemptId,
             pin,
-            again,
+            outcome,
           );
           if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
           const owned = attemptId
@@ -1480,7 +1486,7 @@ export function createAppHomeRoutes(deps?: {
           pin.homeEnv,
           attemptId,
           pin,
-          again,
+          outcome,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
         if (result.kind === 'started' || result.kind === 'existing') {

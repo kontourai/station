@@ -50,6 +50,19 @@ export function resolveBrandKey(engineId: EngineId): BrandKey | undefined {
 }
 
 /**
+ * Whether two engine ids draw the same picture: Station's own engine answers to
+ * several (`station`, `station-agent`). Drawn side by side, one says nothing.
+ */
+export function sameEngineMark(
+  one: EngineId | undefined,
+  other: EngineId | undefined,
+): boolean {
+  if (!one || !other) return false;
+  const mark = resolveBrandKey(one);
+  return one === other || (!!mark && mark === resolveBrandKey(other));
+}
+
+/**
  * Whether this build ships a mark for the engine. Lets a caller choose an
  * engine as a stand-in only when the stand-in draws something more specific
  * than initials (#3355); `'acp'` and plugin engines answer `false`.

@@ -2474,6 +2474,9 @@ function telemetryConsentScreens(): Screen[] {
               async (route) => {
                 const body = structuredClone(statusSnapshot);
                 body.data.publishers = publishers;
+                // Where Kontour's destination points, as in an official build.
+                // Without any address Home has nothing to ask.
+                body.data.authorEndpoint = 'https://usage.example.test/events';
                 body.data.liteConfirmations = dialogVisible
                   ? {}
                   : Object.fromEntries(
