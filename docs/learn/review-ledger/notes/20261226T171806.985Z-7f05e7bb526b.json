@@ -1,0 +1,7 @@
+{
+  "revision": "f25d47ad25cf67bdfaae8a9f928f6fcbd35b985b",
+
+  "notes": [
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Superseded record. Two tests of accepting an exception in the cited file now expect the gate to count at once; the producer pin tests it is cited for are unchanged.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","src-server/services/flow/__tests__/flow-run-service.test.ts"]}
+  ]
+}
