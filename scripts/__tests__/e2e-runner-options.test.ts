@@ -59,6 +59,43 @@ describe('resolveE2ERunnerSelection', () => {
     ).toThrow(/--screens may be provided only once/);
   });
 
+  it('names --spec for a bare spec file instead of running the whole suite', () => {
+    for (const bare of [
+      'tests/screenshots.spec.ts',
+      './tests/screenshots.spec.ts',
+    ])
+      expect(() =>
+        resolveE2ERunnerSelection([bare], suite, suiteSpecs),
+      ).toThrow(
+        `'${bare}' is not an option. To run one spec, use --spec=tests/screenshots.spec.ts.`,
+      );
+  });
+
+  it('refuses an argument it does not know, and says which ones it does', () => {
+    for (const unknown of [
+      '--specs=tests/screenshots.spec.ts',
+      '--screen=home',
+      '-g',
+      '--headed',
+      'home',
+    ])
+      expect(() =>
+        resolveE2ERunnerSelection([unknown], suite, suiteSpecs),
+      ).toThrow(
+        `Unknown argument '${unknown}'. Use --suite=, --spec=, --grep=, --screens=, --list or --dry-run.`,
+      );
+  });
+
+  it('refuses a second suite, which would be ignored', () => {
+    expect(() =>
+      resolveE2ERunnerSelection(
+        ['--suite=screenshot', '--suite=product'],
+        suite,
+        suiteSpecs,
+      ),
+    ).toThrow('--suite may be provided only once.');
+  });
+
   it('never reads STATION_E2E_SCREENS from the environment — argv is the only source', () => {
     process.env.STATION_E2E_SCREENS = 'zzz-ambient-leak';
     const { screens } = resolveE2ERunnerSelection([], suite, suiteSpecs);

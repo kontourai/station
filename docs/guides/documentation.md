@@ -18,7 +18,7 @@ topic before creating another one. Update that owner with the behavior change.
 | Runnable example | `examples/` | Buildable extension with explicit prerequisites |
 
 Use lowercase, hyphen-separated names for new prose files. Keep established
-entry-point names such as `README.md`, `AGENTS.md`, and `CONTEXT.md`, and the
+entry-point names such as `README.md`, `AGENTS.md`, and `CONTEXT-MAP.md`, and the
 existing numbered ADR filenames. Prefer topic names over `new`, `final`, or bare issue
 numbers. Link each new guide or user page directly from the documentation
 map and add its [review record](documentation-review-ledger.md#keep-reviews-fresh).

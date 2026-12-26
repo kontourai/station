@@ -1,0 +1,7 @@
+{
+  "revision": "33374bf2422c255fcde701903844c7680b9aeda1",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Houston belongs to Execution and orchestration, as the maintainer decided on 2026-12-24; its wakes and the coordinator session are owned by the orchestration services. The line about unplaced previews is gone.","inputs":["CONTEXT-MAP.md"]}
+  ]
+}

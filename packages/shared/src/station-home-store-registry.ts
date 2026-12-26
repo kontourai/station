@@ -317,6 +317,7 @@ export const STATION_HOME_SQLITE_STORES: readonly (readonly string[])[] =
     ['data', 'agent-runtime', 'steps.sqlite'],
     ['scheduler', 'scheduler.sqlite'],
     ['automation', 'automation.sqlite'],
+    ['automation', 'reactive-watches.sqlite'],
     // #4508: Task tracker follow-ups. Created at the first poll with the
     // preview on.
     ['task-follow-ups', 'task-follow-ups.sqlite'],

@@ -21,6 +21,7 @@ import {
   execFileSyncBounded,
   spawnSyncBounded,
 } from '../lib/bounded-capture.mjs';
+import { assertBundledCatalog } from '../lib/bundled-registry.mjs';
 import { stageDesktopNodeRuntime } from '../lib/desktop-node-runtime.mjs';
 import {
   archiveTool,
@@ -546,6 +547,51 @@ it('the archive smoke refuses a missing required companion before launching the 
   expect(result.stderr).toContain(
     'archive is missing its required telemetry companion payload',
   );
+});
+
+describe('portable Kontour AI catalog', () => {
+  const listing = (id: string) => ({
+    id,
+    version: '1.2.0',
+    source: `https://github.com/kontourai/station-plugins.git#${id}-v1.2.0`,
+    showcase: { cover: `${id}-cover` },
+  });
+  const listings = ['board', 'guardian', 'notes'].map(listing);
+  const pins = [{ id: 'board' }];
+  const [board, guardian, notes] = listings.map(({ id, ...item }) => ({
+    ...item,
+    catalog: { itemId: id },
+  }));
+  const local = { ...board, source: '/archive/packages/board' };
+
+  it('accepts reordered listings and local pins as the reviewed catalog grows', () => {
+    assertBundledCatalog([notes, local, guardian], listings, pins);
+    assertBundledCatalog([local, guardian], listings.slice(0, 2), pins);
+  });
+
+  it('reports a missing or substituted app even with the same total count', () => {
+    expect(() => assertBundledCatalog([local, notes], listings, pins)).toThrow(
+      'Missing Kontour AI listings: guardian',
+    );
+    expect(() =>
+      assertBundledCatalog([local, notes, notes], listings, pins),
+    ).toThrow('Unexpected or duplicate Kontour AI listing: notes');
+  });
+
+  it('rejects a wrong tag, version or cover for the same listing', () => {
+    const check = (change: Partial<typeof guardian>) =>
+      assertBundledCatalog(
+        [local, { ...guardian, ...change }, notes],
+        listings,
+        pins,
+      );
+    expect(() => check({ source: notes.source })).toThrow(/source.*guardian/);
+    expect(() => check({ version: '1.1.0' })).toThrow(/version.*guardian/);
+    expect(() => check({ showcase: notes.showcase })).toThrow(
+      /cover.*guardian/,
+    );
+    expect(() => check({ showcase: undefined })).toThrow(/cover.*guardian/);
+  });
 });
 
 describe('portable archive workflow paths filter', () => {
