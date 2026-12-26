@@ -556,6 +556,10 @@
 .start-menu__list .new-chat-modal__compat-warning {
   padding-inline: var(--start-menu-inset);
 }
+/* A sentence beside the heading, not part of it. */
+.new-chat-modal__group-note {
+  font-weight: 400;
+}
 .start-menu__list .new-chat-modal__dropdown-item {
   padding-inline: var(--start-menu-inset);
 }

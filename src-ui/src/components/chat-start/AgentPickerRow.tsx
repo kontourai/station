@@ -287,6 +287,8 @@ function AgentPickerRow({
 
 interface AgentPickerGroup {
   label: string;
+  /** What everything under this heading has in common, for a first-time reader. */
+  note?: string;
   icon?: string;
   glyph?: 'engine' | 'code' | 'globe' | 'plug' | 'time';
   agents: AgentData[];
@@ -343,7 +345,11 @@ export function AgentPickerGroups({
               gi > 0 ? 'new-chat-modal__group-label--divided' : ''
             }`.trim()}
           >
-            {group.icon || contextGlyph(group.glyph)} {group.label}
+            {group.icon || contextGlyph(group.glyph)}{' '}
+            <span className="new-chat-modal__group-name">{group.label}</span>
+            {group.note && (
+              <span className="new-chat-modal__group-note">{group.note}</span>
+            )}
           </div>
           {group.agents.map((agent) => {
             const idx = flatList.indexOf(agent);

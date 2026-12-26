@@ -6895,9 +6895,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   padding: 10px 20px 4px;
   font-size: var(--k-text-sm);
   font-weight: 700;
+  color: var(--text-tertiary);
+}
+
+.new-chat-modal__group-name {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-tertiary);
 }
 
 /* The hairline between groups, extending the full width of the list so it
