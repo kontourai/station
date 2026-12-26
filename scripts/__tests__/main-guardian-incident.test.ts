@@ -55,6 +55,8 @@ interface FakeIssue {
 }
 
 interface FakeComment {
+  user: { login: string; type: string };
+  author_association: string;
   id: number;
   body: string;
 }
@@ -363,6 +365,8 @@ function createFakeGitHubApi(options: {
       };
       const comment: FakeComment = {
         ...trustedAuthor,
+        user: { login: 'github-actions[bot]', type: 'Bot' },
+        author_association: 'NONE',
         id: nextCommentId,
         body: payload.body,
       };

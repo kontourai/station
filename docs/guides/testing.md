@@ -766,6 +766,9 @@ test.
   the failed commit is an ancestor. Incomplete recovery evidence blocks
   closure. Guardian checks Plumb's trusted issue number against a direct
   read, compares the issue body and rechecks the main tip before writing.
+  Plumb requires a closed tracker and a verifier comment from
+  `github-actions[bot]`. This identity is shared across workflows that use the
+  repository token. Limit issue write permissions to trusted workflows.
   GitHub offers no atomic check-and-close operation. Skipped, unrelated or older
   successes leave the issue open. A changed job name or inconclusive proof
   requires operator review. A matching job name alone cannot prove that an
