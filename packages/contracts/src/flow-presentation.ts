@@ -15,3 +15,9 @@ export function flowRunDisplayIdentity(
   if (isRetiredFlowDefinition(definitionId)) return 'Legacy delivery checks';
   return runId ? `${definitionId} · ${runId}` : definitionId;
 }
+
+/**
+ * Who accepted an exception in Station. Flow keeps this text with the run, in
+ * the Project's folder, which can end up in a repository.
+ */
+export const FLOW_EXCEPTION_ACCEPTED_BY = 'the owner';

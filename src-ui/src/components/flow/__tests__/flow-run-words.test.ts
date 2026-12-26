@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import {
+  exceptionOutcome,
+  exceptionOutcomeWords,
   flowNames,
   gateStandingWords,
   runStatusWords,
@@ -90,5 +92,58 @@ describe('the words of a Flow run', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('what came of an accepted exception', () => {
+  const names = flowNames('release-checks', undefined);
+  const said = (
+    status: string,
+    step: string | null,
+    { moved = ['tests-gate'], missing = [] as string[], by = 'the owner' } = {},
+  ) => {
+    const outcome = exceptionOutcome({
+      run: { status },
+      current_step: step,
+      exceptions: [{ gate_id: 'tests-gate', authority: by }],
+      transitions: moved.map((gate_id) => ({ gate_id })),
+      gates: [{ id: 'next-gate', step_id: 'publish', missing }],
+    } as never);
+    return outcome && exceptionOutcomeWords(outcome, names);
+  };
+
+  test('says that the run goes on, and with what', () => {
+    expect(said('active', 'publish')).toBe(
+      'An exception was accepted. The run goes on with “Publish”.',
+    );
+  });
+
+  test('says when something else is missing', () => {
+    expect(said('active', 'publish', { missing: ['approval'] })).toBe(
+      'An exception was accepted. The run goes on with “Publish”, which still needs what is listed below.',
+    );
+  });
+
+  test('says when it is finished, or still being checked', () => {
+    expect(said('completed', null)).toBe(
+      'An exception was accepted, and the run is finished.',
+    );
+    expect(said('accepted_by_exception', 'tests')).toBe(
+      'An exception was accepted. Station is checking the run.',
+    );
+  });
+
+  test('promises no check for an exception another tool accepted', () => {
+    expect(said('accepted_by_exception', 'tests', { by: 'release-bot' })).toBe(
+      'An exception was accepted. The run goes on the next time it is checked.',
+    );
+  });
+
+  test('says nothing once the run has moved on, or stopped again', () => {
+    expect(said('active', 'publish', { moved: ['tests-gate', 'other'] })).toBe(
+      null,
+    );
+    expect(said('blocked', 'publish')).toBe(null);
+    expect(said('active', 'publish', { moved: [] })).toBe(null);
   });
 });

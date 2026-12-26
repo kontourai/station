@@ -31,7 +31,10 @@ export interface StoppedFlowRun {
   startedAt: string;
 }
 
-type FlowRuns = Pick<FlowRunService, 'listRuns' | 'getRunConsole'>;
+type FlowRuns = Pick<
+  FlowRunService,
+  'listRuns' | 'getRunConsole' | 'settleAcceptedException'
+>;
 type FlowConsole = Awaited<ReturnType<FlowRunService['getRunConsole']>>;
 type FlowGate = FlowConsole['gates'][number];
 
@@ -113,6 +116,8 @@ function stoppedGates(
  *
  * A folder two Projects share is read once per Project, because each has its
  * own readers. One unreadable Project or run never hides the others.
+ *
+ * A run whose accepted exception does not count yet is checked on the way.
  */
 export async function listStoppedFlowRuns(
   flowRuns: FlowRuns,
@@ -123,7 +128,20 @@ export async function listStoppedFlowRuns(
     projects.map(async ({ slug, workingDirectory }) => {
       if (!workingDirectory) return [];
       try {
-        const blocked = (await flowRuns.listRuns(workingDirectory))
+        const runs = await flowRuns.listRuns(workingDirectory);
+        for (const { run_id: runId } of runs.filter(
+          ({ status }) => status === 'accepted_by_exception',
+        ))
+          await flowRuns
+            .settleAcceptedException(workingDirectory, runId)
+            .catch((error) =>
+              logger?.warn('Could not read an excepted Flow run', {
+                projectSlug: slug,
+                runId,
+                error: errorMessage(error),
+              }),
+            );
+        const blocked = runs
           .filter(
             (run) =>
               run.status === 'blocked' &&

@@ -174,6 +174,8 @@ export interface FlowRunConsoleVM {
   evidence: FlowConsoleEvidenceVM[];
   exceptions: FlowConsoleExceptionVM[];
   route_backs: FlowConsoleRouteBackVM[];
+  /** Every move of the run, oldest first; absent from an older Station. */
+  transitions?: ReadonlyArray<{ gate_id?: string | null }>;
   next_action: string | null;
   report: { path: string | null } | null;
 }
