@@ -743,7 +743,7 @@ function untrustedPart(
 
 function sourceWatches(source: AutomationSourceProposalInput): string {
   if (source.kind === 'github-webhook') {
-    return `Station receives signed GitHub push webhooks (X-Hub-Signature-256) for ${source.repository}. When you confirm, Station generates a local signing secret once so you can configure GitHub; no secret is ever shown to the agent.`;
+    return `Station accepts signed GitHub workflow run, check suite, pull request and issue events for ${source.repository} (X-Hub-Signature-256). After confirmation, the operator configures GitHub with the source ID and signing secret from the Station home’s private security/automations.json. Keep the secret out of chat.`;
   }
   const interval =
     source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;

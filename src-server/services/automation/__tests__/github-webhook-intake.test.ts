@@ -351,6 +351,11 @@ describe('GitHubWebhookIntake (Telltale 0.1.4)', () => {
       expect(valid.source.kind).toBe('github-webhook');
       expect(valid.description.title).toContain('kontourai/station');
       expect(valid.description.watches).toContain('X-Hub-Signature-256');
+      expect(valid.description.watches).toContain(
+        'workflow run, check suite, pull request and issue',
+      );
+      expect(valid.description.watches).toContain('security/automations.json');
+      expect(valid.source).not.toHaveProperty('secret');
     }
 
     // Secret in proposal body is refused as an authority escalation
