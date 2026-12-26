@@ -468,6 +468,19 @@ fetch_release_file() {
   done
 }
 
+# Whether GitHub shows that no Stable release has come out: its latest release
+# is one of Station (v1.2.3) from the first Stable on, and a package before.
+# The channel's file can be missing for a moment while it is replaced, and an
+# answer that does not come proves nothing.
+stable_never_released() {
+  sn_latest="$(curl -sIL --retry 3 --retry-connrefused --connect-timeout 10 -o /dev/null -w '%{http_code} %{url_effective}' -- "$RELEASES_PAGE/latest")" || return 1
+  case "$sn_latest" in
+    "200 "*/releases/tag/v[0-9]*) return 1 ;;
+    "200 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Ends the install after a failed download of <what>, given curl's exit
 # status: one sentence with the reason and what to do. A mirror's address is
 # not named, since it may carry a path token.
@@ -653,7 +666,9 @@ download_signed_manifest() {
         fail "there is no signed Station release $version; look up the version at $RELEASES_PAGE and run this command again"
       fi
       if [ "$requested_runtime_channel" = stable ]; then
-        fail "there is no Stable release of Station yet, so nothing was installed; watch $RELEASES_PAGE and run this command again once it is out"
+        stable_never_released || \
+          fail "the Stable release of Station could not be reached right now, so nothing was installed; wait a few minutes and run this command again"
+        fail "there is no Stable release of Station yet, so nothing was installed; watch $RELEASES_PAGE for it, or install the Nightly now with: curl -fsSL https://raw.githubusercontent.com/$REPOSITORY/main/install.sh | STATION_CHANNEL=nightly sh"
       fi
       fail "there is no signed Station release for STATION_CHANNEL=$requested_runtime_channel right now; look at $RELEASES_PAGE and run this command again later"
     fi
