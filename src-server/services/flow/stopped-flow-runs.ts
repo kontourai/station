@@ -133,8 +133,8 @@ export async function listStoppedFlowRuns(
       try {
         const runs = await flowRuns.listRuns(workingDirectory);
         for (const { run_id: runId } of runs.filter(
-          // A run changes with its acceptance at the latest, so one untouched
-          // for longer has no exception Station still checks.
+          // Accepting changes the run, so one that has not changed for longer
+          // than this has no exception Station still checks.
           ({ status, updated_at: changed }) =>
             status === 'accepted_by_exception' &&
             Date.now() - Date.parse(changed ?? '') <
