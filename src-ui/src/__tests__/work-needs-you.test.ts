@@ -86,9 +86,13 @@ test('a question an agent left on a Task belongs to the Task’s row and not to 
   const asked = needsYou({
     items: [
       {
-        ...question('run-1'),
         id: 'task-question:task',
         kind: 'task-question',
+        title: 'Ferry times',
+        createdAt: at,
+        updatedAt: at,
+        sessionId: 'run-1',
+        openHref: '/',
         source: { taskId: 'task', key: 'pier', version: 1 },
       },
     ],
