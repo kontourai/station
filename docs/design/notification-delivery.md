@@ -34,7 +34,8 @@ the earlier ones. A chat that was just started has one notice: when its turn
 ends, that notice takes the place of **Started**, and **Started** does not appear
 once the turn has ended. The [turn notice](../../src-ui/src/hooks/orchestration/turnAttentionNotifications.ts)
 names the chat by the same [title rule](../../src-ui/src/utils/derive-session-title.ts)
-as the chat list. Reading time pauses while a card is hovered, focused, expanded,
+as the chat list. A chat on screen gets no such notice, and one that is showing goes
+away when its chat is opened. Reading time pauses while a card is hovered, focused, expanded,
 queued, or the app is hidden. Visibility uses viewport intersection and document
 visibility; it does not detect an overlapping dialog or another occluding surface.
 Actions that transfer from Station details close that dialog before reporting their
