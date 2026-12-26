@@ -884,7 +884,15 @@
 
     "src-ui/src/components/scheduler/RunOutputDialog.tsx",
 
-    "src-server/analytics/landing-tax.ts"
+    "src-server/analytics/landing-tax.ts",
+
+    "src-server/runtime/context-efficiency-runtime.ts",
+
+    "src-server/services/orchestration/task-away.ts",
+
+    "src-server/services/evidence/task-acceptance.ts",
+
+    "packages/contracts/src/review-requirements.ts"
   ],
 
   "checks": [

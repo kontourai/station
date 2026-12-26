@@ -424,7 +424,19 @@
 
     "src-ui/src/views/settings/SystemSection.tsx",
 
-    "src-ui/src/views/project-settings/WorkspaceSection.tsx"
+    "src-ui/src/views/project-settings/WorkspaceSection.tsx",
+
+    "src-ui/src/components/chat-start/WorkModelDefaults.tsx",
+
+    "src-ui/src/hooks/useStartSelection.ts",
+
+    "src-ui/src/__tests__/agent-model-picker.browser.test.tsx",
+
+    "src-ui/src/__tests__/StationRoutes.browser.test.tsx",
+
+    "docs/user/away.md",
+
+    "docs/user/task-acceptance.md"
   ],
 
   "checks": [

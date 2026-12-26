@@ -42,7 +42,9 @@
 
     "packages/contracts/src/__tests__/html-reply.test.ts",
 
-    "src-server/services/__tests__/html-reply-preview-policy.test.ts"
+    "src-server/services/__tests__/html-reply-preview-policy.test.ts",
+
+    "src-ui/src/components/task-references/__tests__/TaskReferences.browser.test.tsx"
   ],
 
   "checks": [

@@ -52,7 +52,11 @@
 
     "docs/reference/verification-receipts.md",
 
-    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx"
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
+
+    "src-ui/src/views/TaskWorkspaceView.tsx",
+
+    "docs/user/task-acceptance.md"
   ],
 
   "checks": [

@@ -78,7 +78,13 @@
 
     "src-server/runtime/frameworks/station-agent-prompt.ts",
 
-    "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx"
+    "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx",
+
+    "src-server/routes/orchestration/__tests__/conversation-continuation-matrix.qualification.test.ts",
+
+    "src-server/services/orchestration/project-supervision.ts",
+
+    "docs/user/away.md"
   ],
 
   "checks": [
