@@ -35,7 +35,8 @@ const removeInput = z.object({ taskCreatedAt: z.string().datetime() }).strict();
 /**
  * Who changed a Task, for whoever may read it: the same check as the Task's
  * own relationships, and no right of its own. Removing a text takes the right
- * to edit the Task. No station-control tool names either route.
+ * to edit the Task, and a person in Station's own window: an agent could wipe
+ * what it changed. No station-control tool names either route.
  */
 export function createTaskHistoryRoutes(deps: {
   graph: Pick<
@@ -50,6 +51,8 @@ export function createTaskHistoryRoutes(deps: {
   readerId(request: Request): string;
   operatorId: string;
   authorOf(request: Request): ChangeAuthor;
+  /** A person in one of Station's own clients, and nothing an agent may send. */
+  isPersonInClient(request: Request): boolean;
 }) {
   const app = new Hono();
   const unavailable = (c: Context) =>
@@ -135,7 +138,9 @@ export function createTaskHistoryRoutes(deps: {
         operatorId: deps.operatorId,
         limit: input.data.limit,
         before: input.data.before,
-        canRemoveTexts: opened.access.canMutateTask(opened.task),
+        canRemoveTexts:
+          opened.access.canMutateTask(opened.task) &&
+          deps.isPersonInClient(c.req.raw),
       }),
     });
   });
@@ -146,6 +151,14 @@ export function createTaskHistoryRoutes(deps: {
       return c.json({ success: false, error: 'Invalid history request' }, 400);
     const opened = await open(c, input.data.taskCreatedAt);
     if (!opened?.access.canMutateTask(opened.task)) return unavailable(c);
+    if (!deps.isPersonInClient(c.req.raw))
+      return c.json(
+        {
+          success: false,
+          error: 'Only a person can remove a text, in the Station window.',
+        },
+        403,
+      );
     const removed = deps.store.removeTexts(
       c.req.param('changeId'),
       opened.task,
