@@ -48,9 +48,14 @@ interface HeldBatch {
   release(): void;
 }
 
+/** Holds the first request; every later one goes through. Settle the held
+ * route before taking the handler away: `unroute` lets it through. */
 async function installBatchHold(page: Page, pattern: string) {
   const held = deferred<HeldBatch>();
+  let holding = false;
   await page.route(pattern, async (route, request) => {
+    if (holding) return route.continue();
+    holding = true;
     const release = deferred<void>();
     held.resolve({
       route,
@@ -887,7 +892,6 @@ test.describe
         await expect(peerDocument).toHaveValue(converged);
         // The held response never arrives, so the editor repeats the same
         // edit without being asked. Listen before the first one ends.
-        await owner.unroute(batchPattern);
         const duplicateRequest = owner.waitForRequest(
           (request) =>
             request.method() === 'POST' &&
