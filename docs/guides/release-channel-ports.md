@@ -69,19 +69,23 @@ shared manifest verifier). `npm run install-script:check` fails when either
 installer is stale, and `node scripts/install-script-generated.mjs --sync`
 rewrites them.
 
-`STATION_CHANNEL=nightly` installs only from a signed public manifest
-whose envelope names the pinned nightly key; the authenticated GitHub-release
-path serves Stable only. With no
+Every channel installs only from a signed public manifest whose envelope names
+a key pinned for that channel. With no
 `STATION_INSTALL_PUBLIC_MANIFEST_URL` (unset or empty), both installers use
-the rolling
-`https://github.com/kontourai/station/releases/download/portable-nightly/station-portable-nightly-manifest.json`,
+the channel's rolling manifest,
+`https://github.com/kontourai/station/releases/download/portable-<channel>/station-portable-<channel>-manifest.json`,
 and the install state records that URL for upgrades. An explicit URL
-overrides it; verification is the same either way. Stable has no
-such default yet (#2960). It also accepts a signed public manifest through
-the same variable. Final publication can move `portable-stable` when enabled;
-RC publication signs only its versioned manifest and moves no rolling pointer; see
+overrides it; verification is the same either way. A missing manifest ends the
+install: neither installer tries another channel or address.
+
+`STATION_VERSION` reads the manifest that version's own release carries:
+the same file name under `<version>/` instead of `portable-<channel>/`. This
+applies to every manifest URL of that shape, a mirror's included. The recorded
+URL stays the rolling one, so a later upgrade moves forward. A candidate
+`vX.Y.Z-rc.N` carries a manifest for `vX.Y.Z`. Final publication moves
+`portable-stable`; RC publication signs only its versioned manifest; see
 [signed host-stream manifests](release-rings.md#signed-host-stream-manifests).
-The default Stable path is still the authenticated one. Nightly has no
+Nightly has no
 public/runtime name split: the ring, the runtime, and the provenance channel
 are all `nightly`, and portable versions use `X.Y.Z-nightly.YYYYMMDDNN`: the
 UTC date followed by a two-digit build index. The allocation remains bound
@@ -99,7 +103,7 @@ nightly install over a port that is already in use. The Stable desktop app
 shares its channel's defaults in the same way; the installer does not
 yet apply those additional Nightly admission guards to Stable.
 
-## Prebuilt archives and source releases
+## Prebuilt archives
 
 The rolling manifest stays on schema 2. New installers also recognize
 the [schema 3 companion](releasing.md#desktop-compatibility-for-host-releases)
@@ -132,15 +136,12 @@ version and the one it replaced, and removes the rest. With
 Verifying the manifest still needs a Node.js at install time. `install.sh`
 uses a Node.js 20 or newer from `PATH`. If there is none, it uses the Node.js
 inside the channel's installed archive, so `station upgrade` and uninstall
-need no host Node.js. Otherwise, for uninstall and on the public-manifest
-path, it downloads the official Node.js distribution pinned by sha256 in
+need no host Node.js. Otherwise it downloads the official Node.js distribution pinned by sha256 in
 `config/portable-server-node-runtime.json` (a generated block in
 `install.sh`), and uses it only to verify and extract.
 
 The install state (`.station-release-state.json`) is schema 4 and records
-the manifest URL when the install came from a public manifest. The
-authenticated GitHub-release path records no URL and keeps writing schema 3,
-which released installers and CLIs read. A packaged `station upgrade` re-runs the installed version's
+the manifest URL. A packaged `station upgrade` re-runs the installed version's
 `install.sh` with that URL, so it needs no environment variable. An explicit
 `STATION_INSTALL_PUBLIC_MANIFEST_URL` still wins, unless a
 [managed policy](managed-policy.md#update-control) names a mirror.
@@ -161,46 +162,30 @@ installed ports; an explicitly named different port refuses the upgrade. An
 unfinished or operator-blocked launcher update refuses the upgrade until the
 service has finished or restored it.
 Installing a service from an inactive `versions/<version>` directory is
-refused. Any other installed service, including one on a source release, still
+refused. Any other installed service still
 blocks `station upgrade`. See the [CLI reference](../reference/cli.md) for
 the service details.
 
-Source releases are still supported and are built on the host. They come from
-the authenticated Stable GitHub-release path, including an exact RC pin,
-and from a schema 1 public manifest (`station-portable.tar.gz`). A source
-release lives in `installs/<channel>/releases/<sha256>/`, needs Node.js 24
-and npm on the host, and uses the v1 launcher. An install can move from a
-source release to an archive: the installer recognises either launcher as its
-own and keeps the source release as the rollback target. Uninstall removes
-both layouts.
+Nothing is built on the host. The source archive (`station-portable.tar.gz`)
+is still published with a release as its source, but no installer reads it.
 
-The installer checks a schema 1 manifest with the signer's rules, so its
-source SHA and sha256 must be lowercase hex, as the signer writes them. (It
-accepted uppercase before.) Downloads are capped with curl's
+Downloads are capped with curl's
 `--max-filesize`: the manifest at 1 MiB, an archive at its signed size. curl
 8.4.0 and newer stop any transfer at the cap; older curl (Ubuntu 22.04,
 Debian 12) enforces it only on a declared Content-Length, so a chunked
 response can exceed it there. The size and sha256 checks refuse it after the
 download either way.
 
-Moving between layouts at the same version needs no rollback flag. A replayed
-old signed manifest can therefore swap a source vX for a previously published
-archive vX (or back); both are legitimately signed vX, so this is accepted.
-
 Known limits until later #2675 slices:
 
-- An `install.sh` from before prebuilt archives (for example the copy inside
-  an old source release) cannot remove a read-only version directory left in
-  the install root. Uninstall with a current `install.sh`.
 - Uninstall refuses while a service runs the archive install; remove the
-  service first. A source release cannot replace an archive a service runs.
+  service first.
 
 
 ### Windows archive installs
 
 `install.ps1` installs the `station-server-win32-x64.zip` archive from a
-signed public manifest only (`STATION_INSTALL_PUBLIC_MANIFEST_URL`; there is
-no authenticated GitHub-release path on Windows). It runs on Windows
+signed public manifest, by the same rules as `install.sh`. It runs on Windows
 PowerShell 5.1 and PowerShell 7, either as
 `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1` or through
 `irm <url> | iex` (configuration comes only from the environment, so the

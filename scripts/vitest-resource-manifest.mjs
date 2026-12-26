@@ -848,8 +848,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/heavy-check-slots.test.ts',
   // Drives verification CLI admission without launching compilers.
   'scripts/__tests__/live-service-verification.process.test.ts',
-  // Real loopback file-server CLI with owned child cleanup and artifact replacement.
-  'scripts/__tests__/install-smoke-file-server.test.ts',
+  // Runs the package-release script as a real child against a stand-in `gh`
+  // on PATH, to see the exact commands it gives it. Single-shot children.
+  'scripts/__tests__/publish-package-releases.test.ts',
   // Asks git (`check-ignore`, `ls-files`) whether the generated Basis MCP app
   // bundles are ignored and untracked, because .gitignore's text cannot say
   // whether a rule still matches or a file was force-added. Two single-shot

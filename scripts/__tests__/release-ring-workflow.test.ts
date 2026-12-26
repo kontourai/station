@@ -49,62 +49,22 @@ describe('portable release-ring workflow', () => {
       jobs: Record<
         string,
         {
-          strategy?: { matrix: { os: string[] } };
+          strategy?: { matrix: { include: Array<{ target: string }> } };
           steps: Array<{ run?: string; env?: Record<string, string> }>;
         }
       >;
     };
-    const sourceJob = document.jobs['install-without-clone'];
-    expect(sourceJob.strategy?.matrix.os).toEqual([
-      'ubuntu-latest',
-      'macos-latest',
-    ]);
-    const installs = sourceJob.steps.filter(
-      (step) => step.run === 'bash scripts/smoke-install-source.sh',
-    );
+    // Stable installs only from prebuilt archives, tried on Linux, macOS and
+    // Windows with no Node.js on PATH.
+    expect(document.jobs).not.toHaveProperty('install-without-clone');
     expect(
-      installs.map((step) => [
-        step.env?.RELEASE_CHANNEL,
-        step.env?.RUNTIME_CHANNEL,
-      ]),
-    ).toEqual([['stable', 'stable']]);
-    // The Beta source-release leg is gone with the preview ring: the portable
-    // packager refuses -preview.N tags (#4929).
-    const sourceSmoke = readFileSync(
-      resolve(repoRoot, 'scripts/smoke-install-source.sh'),
-      'utf8',
-    );
-    expect(sourceSmoke).toContain('launcher_name=station');
-    expect(sourceSmoke).toContain('"$launcher" upgrade');
-    expect(sourceSmoke).toContain('installs/$runtime_channel');
-    expect(sourceSmoke).toContain('instances/$runtime_channel');
-    expect(sourceSmoke).toContain('Expected failed candidate start');
-    expect(sourceSmoke).toContain('previous_current');
-    expect(sourceSmoke).toContain('STATION_INSTALL_PUBLIC_MANIFEST_URL=');
-    expect(sourceSmoke).toContain('STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL=');
-    expect(sourceSmoke).toContain('STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1');
-    expect(sourceSmoke).toContain('scripts/ecosystem-manifest.mjs');
-    // The smoke installs through the unauthenticated public-manifest path, so
-    // its fixture must not fake gh either.
-    expect(sourceSmoke).toContain(
-      'gh must not run in the public installer path',
-    );
-    // The bad-release leg must swap the served fixture the packaged upgrade
-    // verifies against, not just a local directory the installer never reads.
-    expect(sourceSmoke).toContain(
-      'cp "$bad_release/station-portable.tar.gz" "$serve_dir/station-portable.tar.gz"',
-    );
-    const initialInstallIndex = sourceSmoke.indexOf(
-      'STATION_INSTALL_PUBLIC_MANIFEST_URL=http://127.0.0.1:${MANIFEST_PORT}/',
-    );
-    const captureCurrentIndex = sourceSmoke.indexOf(
-      'previous_current=$(readlink',
-    );
-    const packagedUpgradeIndex = sourceSmoke.indexOf('"$launcher" upgrade');
-    expect(initialInstallIndex).toBeGreaterThan(-1);
-    expect(captureCurrentIndex).toBeGreaterThan(initialInstallIndex);
-    expect(packagedUpgradeIndex).toBeGreaterThan(captureCurrentIndex);
+      document.jobs['install-prebuilt-archive'].strategy?.matrix.include.map(
+        (leg) => leg.target,
+      ),
+    ).toEqual(['linux-x64', 'linux-x64', 'darwin-arm64']);
+    expect(document.jobs).toHaveProperty('install-ps1-windows');
   });
+
   it('keeps all native proofs on one runner without turning a failed proof into success', () => {
     const native = load(
       readFileSync(

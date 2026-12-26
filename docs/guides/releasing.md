@@ -610,6 +610,11 @@ publication retains the workflow credential for GitHub operations and npm's
 existing OIDC authentication. Checkout credentials remain non-persistent;
 trigger admission is not check success or publication proof.
 
+Each published package gets its GitHub release from
+[`publish-package-releases.mjs`](../../scripts/publish-package-releases.mjs),
+never as the repository's latest release. Only a Stable release of Station
+becomes that.
+
 1. Choose an unused release-train product base from current repository and
    provider state, then freeze a reviewed main SHA. The private root owns the
    product number (`0.2.0` for the first planned full-release train); published

@@ -146,12 +146,6 @@ type Vector = {
   expected: Outcome;
   /** The shared verifier's outcome where it deliberately differs. */
   sharedExpected?: Outcome;
-  /**
-   * install.sh's outcome where it differs from the shared verifier's. It
-   * keeps schema 1 as the source-release fallback for Stable (the
-   * shared API is schema 2 only), and validates it as the signer does.
-   */
-  installExpected?: Outcome;
 };
 
 const VECTORS: Vector[] = [
@@ -360,14 +354,12 @@ const VECTORS: Vector[] = [
     envelope: () => release({ ...platformPayload(STABLE), schemaVersion: 1 }),
     expected: 'manifest payload has an unexpected shape',
     sharedExpected: 'unsupported manifest schema',
-    installExpected: 'manifest payload has an unexpected shape',
   },
   {
     name: 'a valid schema 1 envelope',
     envelope: () => release(V1_PAYLOAD),
     expected: 'accept',
     sharedExpected: 'unsupported manifest schema',
-    installExpected: 'accept',
   },
   {
     name: 'a signed client manifest with its minimum protocol',
@@ -592,13 +584,7 @@ function coreOutcome(
 describe('release manifest golden vectors (#2675)', () => {
   it.each(VECTORS)(
     '$name',
-    ({
-      envelope,
-      keys = () => KEYS,
-      expected,
-      sharedExpected,
-      installExpected,
-    }) => {
+    ({ envelope, keys = () => KEYS, expected, sharedExpected }) => {
       const dir = makeTempDir('station-release-manifest-vectors-');
       const keyTable = keys();
       const keysPath = join(dir, 'keys.json');
@@ -623,7 +609,7 @@ describe('release manifest golden vectors (#2675)', () => {
       }
       expect(sharedOutcome(value, keyTable)).toBe(sharedExpected ?? expected);
       expect(installOutcome(dir, value, keyTable)).toBe(
-        installExpected ?? sharedExpected ?? expected,
+        sharedExpected ?? expected,
       );
       expect(coreOutcome(value, keyTable)).toBe(sharedExpected ?? expected);
     },

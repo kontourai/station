@@ -172,20 +172,15 @@ function nodeRuntimePinsBlock() {
 }
 
 /**
- * The release rings whose installs default to the ring's signed rolling
- * manifest when STATION_INSTALL_PUBLIC_MANIFEST_URL is unset. Only nightly:
- * it has no other install path, so naming the channel is enough. Stable and
- * beta keep the authenticated GitHub-release path until #2960 removes it.
+ * [runtime channel, rolling manifest URL] for every installable ring: what
+ * an install reads when STATION_INSTALL_PUBLIC_MANIFEST_URL is unset. There
+ * is no other install path (#2960), so a ring without a pointer throws.
  */
-const DEFAULT_MANIFEST_RINGS = ['nightly'];
-
-/** [runtime channel, rolling manifest URL] for each defaulted ring. */
 function publicManifestDefaults() {
-  return DEFAULT_MANIFEST_RINGS.map((ring) => {
-    const entry = RELEASE_RINGS[ring];
-    if (!entry) throw new Error(`${ring} is not an installable release ring`);
-    return [entry.runtimeChannel, rollingManifestUrl(ring)];
-  });
+  return Object.entries(RELEASE_RINGS).map(([ring, entry]) => [
+    entry.runtimeChannel,
+    rollingManifestUrl(ring),
+  ]);
 }
 
 function publicManifestDefaultsBlock() {
@@ -194,7 +189,7 @@ function publicManifestDefaultsBlock() {
     '# scripts/lib/public-release-locations.mjs. Do not edit by hand.',
     '# Prints the signed rolling manifest a runtime channel installs from when',
     '# STATION_INSTALL_PUBLIC_MANIFEST_URL is unset; fails for a channel with',
-    '# none (it keeps the authenticated GitHub-release path).',
+    '# none.',
     'default_public_manifest_url() {',
     '  case "$1" in',
   ];
