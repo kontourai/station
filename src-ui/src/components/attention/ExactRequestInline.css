@@ -90,7 +90,7 @@
   white-space: pre-wrap;
 }
 
-.exact-request__command--clamped {
+.exact-request__command-text--clamped {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

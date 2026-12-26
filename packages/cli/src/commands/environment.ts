@@ -1573,7 +1573,7 @@ export async function pairSavedStation(
     [
       `Asked ${origin} for access as ${JSON.stringify(terminalSafeText(access.deviceName ?? deviceName))}.`,
       `Your number: ${formatMatchNumber(matchNumber).visual}`,
-      `${pairingApprovalCopy.numberNote} On that Station, open Notifications or`,
+      `${pairingApprovalCopy.numberNote} On that Station, open the Inbox or`,
       'Station › Devices with access, or run there:',
       // On loopback the command names this Station, so a host with another
       // saved default cannot answer instead; off loopback the port is unknown.

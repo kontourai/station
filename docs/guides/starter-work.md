@@ -187,7 +187,7 @@ continuation; retry after that read recovers instead of guessing an owner path.
 
 Home no longer offers first-task, approval inspection, review inspection, or
 scheduled readiness cards. Create Tasks from a Project, inspect approvals in
-Notifications, inspect review evidence in the Project's Review layout, and
+the Inbox, inspect review evidence in the Project's Review layout, and
 manage scheduled jobs in Automations. Task creation remains available even if
 its one-time starter correlation is already bound.
 
@@ -215,7 +215,7 @@ receipt for that evidence.
 
 ## Inspect Approval And Review Evidence
 
-Open approvals in Notifications and review receipts in the Project's Review
+Open approvals in the Inbox and review receipts in the Project's Review
 layout. These replace the retired Home inspection cards. Opening a record does
 not decide an approval or establish that a gate passed. Existing exact-target
 starter bindings remain readable. Exact review links use

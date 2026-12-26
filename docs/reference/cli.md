@@ -4010,7 +4010,7 @@ station environment peers remove <environment-id>
   carries an explicit `--api-base` of that address, so a host whose saved
   default is another Station cannot answer it; for any other origin (a proxied
   https address whose port is not the Station's own) it names no port, and
-  the host's Notifications or Station › Devices with access approve it too.
+  the host's Inbox or Station › Devices with access approve it too.
   While waiting, a host that answers `429 rate_limited` is
   not a refusal: the CLI waits as long as the host's `Retry-After` says, or
   backs off (4 s, 8 s, 16 s, then 30 s) when it sent none, says when it will

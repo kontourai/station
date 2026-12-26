@@ -76,6 +76,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   setClientCredentialResolver(undefined);
 });
@@ -163,6 +164,93 @@ test('a session grant from the "Allow for this session" menu answers the exact r
     decision: 'acceptForSession',
     sessionGrantScope: 'all',
   });
+});
+
+test('a clipped command holds back every allow, and says why, until Show all', async () => {
+  // jsdom lays nothing out: this is a command taller than its preview.
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80);
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+    init?.method === 'POST'
+      ? ok(null, {
+          receipt: {
+            commandId: 'receipt-a',
+            status: 'accepted',
+            threadId: reference.threadId,
+            commandType: 'respondToRequest',
+          },
+        })
+      : ok({
+          ...open,
+          allowedDecisions: approvalDecisions({
+            allGrantLabel: 'Allow everything for this session',
+          }),
+        }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  wrap(<ExactRequestInline reference={reference} />);
+
+  const deny = await screen.findByRole('button', { name: 'Deny' });
+  await waitFor(() => expect((deny as HTMLButtonElement).disabled).toBe(false));
+  const once = screen.getByRole('button', { name: 'Allow once' });
+  expect((once as HTMLButtonElement).disabled).toBe(true);
+  const openGrants = async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Allow for this session' }),
+    );
+    return screen.findByRole('menuitem', {
+      name: 'Allow everything for this session',
+    });
+  };
+  const held = await openGrants();
+  expect(held.getAttribute('aria-disabled')).toBe('true');
+  expect(screen.getByText('Show all of the request first.').id).toBe(
+    held.getAttribute('aria-describedby'),
+  );
+  fireEvent.click(held);
+  expect(
+    fetch.mock.calls.filter((call) => call[1]?.method === 'POST'),
+  ).toHaveLength(0);
+  fireEvent.keyDown(held, { key: 'Escape' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+  expect((once as HTMLButtonElement).disabled).toBe(false);
+  const ready = await openGrants();
+  expect(ready.getAttribute('aria-disabled')).toBeNull();
+  fireEvent.click(ready);
+  expect(await screen.findByText(/Allowed for this session\./)).toBeTruthy();
+});
+
+test('an allow that cannot load the full request says where to answer it, and Deny still works', async () => {
+  const fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
+    if (init?.method === 'POST')
+      return ok(null, {
+        receipt: {
+          commandId: 'receipt-a',
+          status: 'accepted',
+          threadId: reference.threadId,
+          commandType: 'respondToRequest',
+        },
+      });
+    return String(url).endsWith('/content-binding')
+      ? new Response(JSON.stringify({ success: false, error: 'Unavailable' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      : ok({ ...open, approvalContentDigest: `sha256-${'a'.repeat(64)}` });
+  });
+  vi.stubGlobal('fetch', fetch);
+  wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
+
+  expect(
+    await screen.findByText('Open the chat to load the full request.'),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+  expect(await screen.findByText(/Denied/)).toBeTruthy();
 });
 
 test('a conversation row folds the request to one line until Review unfolds its decision', async () => {

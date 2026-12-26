@@ -514,6 +514,13 @@ function ExactDecisionActions({
   );
 }
 
+/** Why an allow waits on the full request's content. */
+export function approvalContentNote(unavailable: boolean): string {
+  return unavailable
+    ? 'Open the chat to load the full request.'
+    : 'Loading the full request…';
+}
+
 export function RequestInspectionDialog({
   reference,
   authority,
@@ -607,11 +614,7 @@ export function RequestInspectionDialog({
                 <pre>{contentPreview}</pre>
               </section>
             ) : result.approvalContentDigest && !canApprove ? (
-              <p role="status">
-                {contentUnavailable
-                  ? 'Open the chat to load the full request.'
-                  : 'Loading the full request…'}
-              </p>
+              <p role="status">{approvalContentNote(contentUnavailable)}</p>
             ) : null}
             <details className="editor-disclosure">
               <summary>Request identity</summary>

@@ -71,6 +71,28 @@ function pausedFeedback(viewerMayChange: boolean): AttentionItem {
   };
 }
 
+/**
+ * How far the clipping edge around `text` cuts through a line of it: 0 when
+ * every line is either wholly shown or wholly hidden.
+ */
+function cutLineDepth(text: Locator): Promise<number> {
+  return text.evaluate((element) => {
+    let clip: Element = element.querySelector('*') ?? element;
+    while (clip !== element && getComputedStyle(clip).overflowY !== 'hidden')
+      clip = clip.parentElement!;
+    const edge = clip.getBoundingClientRect().bottom;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return Math.max(
+      0,
+      ...[...range.getClientRects()]
+        .filter((line) => line.height > 0 && line.width > 0)
+        .filter((line) => line.height < 40)
+        .map((line) => Math.min(edge - line.top, line.bottom - edge)),
+    );
+  });
+}
+
 async function fixture(
   page: Page,
   options: {
@@ -742,7 +764,24 @@ for (const width of [1440, 390]) {
       test('captures the clamped command on the page and in the bell', async ({
         page,
       }, testInfo) => {
-        await fixture(page, { command: longCommand });
+        const { decisions } = await fixture(page, { command: longCommand });
+        const checkPreview = async (surface: Locator) => {
+          expect(
+            await cutLineDepth(surface.locator('.exact-request__command')),
+          ).toBeLessThanOrEqual(1);
+          // A session grant waits for the whole request, as Allow once does.
+          await surface
+            .getByRole('button', { name: 'Allow for this session' })
+            .click();
+          const grant = page
+            .getByRole('menu', { name: 'Allow for this session' })
+            .getByRole('menuitem')
+            .first();
+          await expect(grant).toBeDisabled();
+          await expect(grant).toHaveAccessibleDescription(
+            'Show all of the request first.',
+          );
+        };
         await page.goto('/inbox');
         const inbox = page.locator('.notifications-page');
         await expect(
@@ -752,6 +791,9 @@ for (const width of [1440, 390]) {
           inbox.getByRole('button', { name: 'Allow once' }),
         ).toBeDisabled();
         await capture(page, testInfo, `inbox-clamped-${width}-${theme}`);
+        await checkPreview(inbox);
+        await capture(page, testInfo, `inbox-grants-held-${width}-${theme}`);
+        await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
         const bell = page.locator('.notification-history');
         await expect(
@@ -761,6 +803,9 @@ for (const width of [1440, 390]) {
           bell.getByRole('button', { name: 'Allow once' }),
         ).toBeDisabled();
         await capture(page, testInfo, `bell-clamped-${width}-${theme}`);
+        await checkPreview(bell);
+        await capture(page, testInfo, `bell-grants-held-${width}-${theme}`);
+        expect(decisions).toEqual([]);
       });
 
       test('captures the paused feedback writer action and menu', async ({
