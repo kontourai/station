@@ -43,6 +43,7 @@ import {
 import { registerProjectActivityTools } from './station-control-project-activity-tools.js';
 import { registerProjectLibraryTools } from './station-control-project-library-tools.js';
 import { registerProjectMemoryTools } from './station-control-project-memory-tools.js';
+import { registerReactiveWatchTools } from './station-control-reactive-watch-tools.js';
 import { registerReviewGuideTools } from './station-control-review-guide-tools.js';
 import { registerScheduleTools } from './station-control-schedule-tools.js';
 import { registerSessionInventoryTools } from './station-control-session-inventory-tools.js';
@@ -473,6 +474,7 @@ export function createSelectedStationControlMcpServer(
   registerTroubleshootTools(registry);
   registerStorageTools(registry);
   registerDeclarePullRequestTools(registry);
+  registerReactiveWatchTools(registry);
   // Epic #4003: the caller's own Task brief.
   registerTaskBriefTools(registry);
   // #5067: the caller's own Project Library.

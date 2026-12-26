@@ -16,6 +16,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -35,6 +36,12 @@ import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { registerPullRequestProvider } from '../../../providers/registries/registry.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { automationConfigurationFingerprint } from '../../../services/automation/automation-intent.js';
+import {
+  createAutomationLedger,
+  SharedAutomationLedger,
+} from '../../../services/automation/automation-ledger.js';
+import { AutomationStore } from '../../../services/automation/automation-store.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
@@ -73,6 +80,7 @@ const FINALIZED = { timeout: 15_000, interval: 50 };
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
+  closeWatches: undefined as (() => void) | undefined,
   /**
    * What the runtime hands the scheduler to run on its minute tick. The
    * scheduler is a stand-in here, so a test that needs a tick calls it.
@@ -82,16 +90,41 @@ const support = vi.hoisted(() => ({
     | undefined,
 }));
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async () => {
+  const { configureGitHubWatches } = await import(
+    '../github-watch-composition.js'
+  );
+
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
     configureRuntimeSupportServices: (
-      _context: unknown,
+      context: Parameters<typeof configureGitHubWatches>[0],
       _flowRuns: unknown,
-      options: { pullRequestFeedback?: typeof support.pullRequestFeedback },
+      options: Parameters<typeof configureGitHubWatches>[1],
     ) => {
       support.pullRequestFeedback = options.pullRequestFeedback;
+      const home = context.configLoader.getProjectHomeDir();
+      const automationStore = new AutomationStore(home);
+      const automationLedger = new SharedAutomationLedger(
+        () => createAutomationLedger({ directory: join(home, 'automation') }),
+        () => true,
+      );
+      const watches = configureGitHubWatches(
+        context,
+        options,
+        automationStore,
+        automationLedger,
+      );
+      support.closeWatches = () => {
+        watches.unsubscribeReactiveWatchFlush?.();
+        watches.githubWebhookIntake?.close();
+        watches.reactiveWatches?.close();
+        automationLedger.close();
+      };
       return {
+        ...watches,
+        automationLedger,
+        automationStore,
         schedulerService: stub,
         notificationService: support.notificationService,
         attentionProjection: stub,
@@ -205,6 +238,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   const closers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
+    support.closeWatches?.();
+    support.closeWatches = undefined;
     __resetStationControlMcpTokensForTests();
     const failures: unknown[] = [];
     for (const close of closers.splice(0)) {
@@ -690,6 +725,85 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   };
 
   const OTHER_PR = { ...PR, ref: '8' };
+
+  test('a verified MCP watch receives one matching signed webhook through the listening runtime', async () => {
+    const e = await setup();
+    const repo = 'kontourai/station';
+    const args = { repository: repo, runId: '9103', oneShot: true };
+    const disabled = await e.tool('watch_workflow_run', args);
+    expect(disabled.isError, disabled.text).toBe(true);
+    await e.featurePreviews.setEnabled('github-automation-observations', true);
+    await e.featurePreviews.setEnabled('github-automation-actions', true);
+    const store = new AutomationStore(e.homeDir);
+    const { source, secret } = await store.createSource({
+      kind: 'github-webhook',
+      name: 'Station webhook',
+      repository: repo,
+    });
+    await store.setEnabled({
+      kind: 'source',
+      id: source.id,
+      expectedFingerprint: automationConfigurationFingerprint(store.read()),
+      enabled: true,
+    });
+    const registration = await e.tool('watch_workflow_run', args);
+    expect(registration.isError, registration.text).toBe(false);
+    expect(registration.text).toContain('armed');
+    const deliver = async (id: number, valid = true) => {
+      const body = JSON.stringify({
+        action: 'completed',
+        repository: { id: 101, full_name: repo },
+        workflow_run: {
+          id,
+          run_attempt: 1,
+          status: 'completed',
+          conclusion: 'failure',
+          path: '.github/workflows/ci.yml',
+          event: 'push',
+          head_sha: 'c'.repeat(40),
+          head_branch: 'main',
+          html_url: `https://github.com/${repo}/actions/runs/${id}`,
+          updated_at: new Date().toISOString(),
+          repository: { id: 101, full_name: repo },
+          head_repository: { id: 101, full_name: repo },
+        },
+      });
+      const response = await fetch(
+        `${e.base}/api/webhooks/github/${source.id}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-github-event': 'workflow_run',
+            'x-github-delivery': randomUUID(),
+            'x-hub-signature-256':
+              'sha256=' +
+              createHmac('sha256', valid ? secret! : 'wrong')
+                .update(body)
+                .digest('hex'),
+          },
+          body,
+        },
+      );
+      return { status: response.status, text: await response.text() };
+    };
+    const wakes = () =>
+      e.store
+        .threadInboxStore()
+        .list(THREAD)
+        .filter((entry) => entry.key.startsWith('reactive-watch:'));
+    const invalid = await deliver(9103, false);
+    expect([401, 403], invalid.text).toContain(invalid.status);
+    const other = await deliver(9102);
+    expect(other.status, other.text).toBe(202);
+    expect(wakes()).toHaveLength(0);
+    const accepted = await deliver(9103);
+    expect(accepted.status, accepted.text).toBe(202);
+    expect(wakes()).toHaveLength(1);
+    const duplicate = await deliver(9103);
+    expect(duplicate.status, duplicate.text).toBe(202);
+    expect(wakes()).toHaveLength(1);
+  });
 
   test('Search finds an explicitly linked chat before status is observed, only with feedback enabled', async () => {
     const e = await setup({ search: true, agent: 'codex' });

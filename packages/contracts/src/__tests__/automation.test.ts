@@ -21,14 +21,28 @@ describe('@kontourai/station-contracts/automation', () => {
     expect(subpath.AUTOMATION_SCHEMA_VERSION).toBe(1);
   });
 
-  it('publishes item poll events while keeping the GitHub webhook allow-list workflow-only', () => {
+  it('publishes item poll events while publishing the signed GitHub webhook allow-list (Telltale 0.1.4)', () => {
     const eventTypes = [
       'github.workflow_run.completed',
+      'github.check_suite.completed',
       'github.issue.opened',
       'github.pull_request.opened',
+      'github.pull_request.synchronize',
+      'github.pull_request.closed',
+      'github.pull_request.reopened',
+      'github.pull_request.ready_for_review',
     ] as const;
     expect(subpath.GITHUB_AUTOMATION_EVENT_ALLOWLIST).toEqual({
       workflow_run: ['completed'],
+      check_suite: ['completed'],
+      pull_request: [
+        'opened',
+        'synchronize',
+        'closed',
+        'reopened',
+        'ready_for_review',
+      ],
+      issues: ['opened'],
     });
     expect(subpath.AUTOMATION_EVENT_TYPES).toEqual(eventTypes);
     expect(Object.keys(subpath.AUTOMATION_EVENT_FIELDS)).toEqual(eventTypes);
@@ -126,11 +140,12 @@ describe('@kontourai/station-contracts/automation', () => {
   it('names no notify action: it was validated but never executed (#4513)', () => {
     expect(subpath.AUTOMATION_ACTION_KINDS).toEqual([
       'dispatch-task',
+      'post-to-thread',
       'isolated-repair',
       'publish-branch',
     ]);
     expectTypeOf<AutomationAction['kind']>().toEqualTypeOf<
-      'dispatch-task' | 'isolated-repair'
+      'dispatch-task' | 'post-to-thread' | 'isolated-repair'
     >();
   });
 

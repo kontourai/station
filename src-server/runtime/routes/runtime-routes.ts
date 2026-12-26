@@ -173,7 +173,10 @@ import {
 } from '../../security/ui-bootstrap-capabilities.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
-import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
+import {
+  bindGitHubAutomationObservationsPreview,
+  bindGitHubNewItemsPreview,
+} from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -714,6 +717,7 @@ import {
 } from '../../routes/orchestration/orchestration.js';
 import { createProjectMemoryToolRoutes } from '../../routes/orchestration/project-memory-tool-routes.js';
 import { createProjectTaskRoomRoutes } from '../../routes/orchestration/project-task-rooms.js';
+import { createReactiveWatchRoutes } from '../../routes/orchestration/reactive-watches.js';
 import { createRunRoutes } from '../../routes/orchestration/runs.js';
 import {
   createSessionAgentControlRoutes,
@@ -1351,6 +1355,7 @@ import {
 } from '../agents/request-delegation.js';
 import {
   bindAutomationStepsPreview,
+  bindGitHubAutomationActionsPreview,
   type createAutomationActionsRuntime,
 } from '../automation-actions-runtime.js';
 import {
@@ -2213,6 +2218,14 @@ export function configureRuntimeRoutes(
     context.configLoader.getProjectHomeDir(),
     undefined,
     securityAuditLog,
+  );
+  const automationObservationsPreview = bindGitHubAutomationObservationsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
+  const automationActionsPreview = bindGitHubAutomationActionsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
   );
   const automationNewItemsPreview = bindGitHubNewItemsPreview(
     context.featurePreviews,
@@ -4190,6 +4203,12 @@ export function configureRuntimeRoutes(
       resolveRecord: resolveStationControlCallerRecord,
     }),
   );
+  let reactiveWatches:
+    | ReturnType<typeof configureRuntimeSupportServices>['reactiveWatches']
+    | undefined;
+  let githubWebhookIntake:
+    | ReturnType<typeof configureRuntimeSupportServices>['githubWebhookIntake']
+    | undefined;
   // #3161 `declare_pull_request`'s REST side: its own leaf, the verified
   // caller's own session, the one dispatch scope rule.
   context.app.route(
@@ -4199,6 +4218,17 @@ export function configureRuntimeRoutes(
       scope: stationControlDispatchScope,
       declare: (input) =>
         context.orchestrationService.declareStationControlPullRequest(input),
+    }),
+  );
+  context.app.route(
+    '/api/orchestration',
+    createReactiveWatchRoutes({
+      isInternalRequest: isStationInternalRequest,
+      scope: stationControlDispatchScope,
+      preview: automationActionsPreview,
+      get watches() {
+        return reactiveWatches;
+      },
     }),
   );
   // #4003: one tracker reader for this route composition: Start Task, the
@@ -8956,6 +8986,17 @@ export function configureRuntimeRoutes(
           remoteStations,
         }),
       ),
+      githubWebhookIntake: {
+        receive: (sourceId, request) =>
+          githubWebhookIntake
+            ? githubWebhookIntake.receive(sourceId, request)
+            : Promise.resolve({
+                accepted: false as const,
+                status: 404 as const,
+                reason: 'not_found',
+                retryable: false,
+              }),
+      },
     }),
   );
 
@@ -9106,6 +9147,7 @@ export function configureRuntimeRoutes(
           clientTurnId: input.clientTurnId,
           userId: input.payload.actor.userId,
         }) ??
+        reactiveWatches?.placementRefusal(input) ??
         pullRequestFeedback?.placementRefusal(input),
       hasPossibleEffect: (threadId) =>
         eventStore.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
@@ -9785,7 +9827,13 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            observationsPreview: automationObservationsPreview,
+            actionsPreview: automationActionsPreview,
             newItemsPreview: automationNewItemsPreview,
+            conversationSessionIds: (conversationId: string) =>
+              context.orchestrationEventStore
+                ?.conversationSessions(conversationId)
+                .map((session) => session.sessionId) ?? [],
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -17148,6 +17196,8 @@ export function configureRuntimeRoutes(
     automationStore,
     automationPreview,
     automationActions: runtimeAutomationActions,
+    reactiveWatches: runtimeReactiveWatches,
+    githubWebhookIntake: runtimeGithubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,
@@ -17169,7 +17219,11 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
+    automationObservationsPreview,
+    automationActionsPreview,
     automationNewItemsPreview,
+    pullRequestProviders: () =>
+      listProviders('pullRequest').map((entry) => entry.provider),
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -17198,10 +17252,15 @@ export function configureRuntimeRoutes(
   projectScheduler = schedulerService;
   projectAutomations = automationStore;
   automationActions = runtimeAutomationActions;
+  reactiveWatches = runtimeReactiveWatches;
+  githubWebhookIntake = runtimeGithubWebhookIntake;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
   durableTaskFollowUpWake = taskFollowUpWake;
   threadInbox?.start();
+  void reactiveWatches?.flushPendingWakes().catch(() => {
+    context.logger.warn('Reactive watch startup wake flush failed');
+  });
   sharedAgentHost?.bridge();
   contextEfficiency?.start();
   const nativeInvocationRunReader =
