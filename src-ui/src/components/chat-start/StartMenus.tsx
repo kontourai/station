@@ -616,6 +616,7 @@ function StartModelPickerSurface(
       anchorRef={anchorRef}
       entries={[
         {
+          ...props.profile,
           slug,
           name: props.profile?.name ?? 'This agent',
           models: props.models,

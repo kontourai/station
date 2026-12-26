@@ -258,10 +258,10 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
     expect(view.result.current.modelFor(profile).id).toBe('configured-default');
   });
 
-  test('only authored profiles offer cross-engine routes and refuse known capability loss', () => {
+  test('a custom agent named Codex keeps its engine choices and capability checks while coding apps stay bound', () => {
     const profile: AgentData = {
       slug: agentId('reviewer'),
-      name: 'Reviewer',
+      name: 'Codex',
       available: true,
       profileCapabilities: ['instructions', 'toolSelection'],
       execution: { agentConnectionId: engineConnectionId('claude') },

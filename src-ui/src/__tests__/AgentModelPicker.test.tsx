@@ -2,6 +2,7 @@
 
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -147,6 +148,109 @@ test('puts coding agents ahead of Station Assistant and keeps override routes in
   expect(modelChoiceKey(main)).not.toEqual(modelChoiceKey(remote));
 });
 
+test('distinguishes similar agent names by their own initials even on the same engine', () => {
+  mount({
+    entries: [
+      { ...entries[1]!, engineId: 'codex' },
+      {
+        slug: 'notes',
+        name: 'Release notes · Desktop',
+        engineId: 'codex',
+        models: [main],
+      },
+      {
+        slug: 'ready',
+        name: 'Release readiness · Desktop',
+        engineId: 'codex',
+        models: [main],
+      },
+    ],
+  });
+  const agents = within(screen.getByRole('navigation', { name: 'Agents' }));
+  for (const [name, initials] of [
+    ['Release notes · Desktop', 'RN'],
+    ['Release readiness · Desktop', 'RR'],
+  ] as const) {
+    const row = within(agents.getByRole('button', { name }));
+    expect(row.getByText(name)).toBeTruthy();
+    expect(row.getByText(initials)).toBeTruthy();
+  }
+});
+
+test('an engine without its own mark keeps its name without a substitute badge', () => {
+  mount({
+    entries: [
+      {
+        slug: 'notes',
+        name: 'Release notes',
+        engineId: 'acp',
+        engineDisplayName: 'Local engine',
+        models: [],
+      },
+      {
+        slug: 'writer',
+        name: 'Release writer',
+        engineId: 'codex',
+        engineDisplayName: 'Codex',
+        models: [],
+      },
+    ],
+    agentSlug: 'notes',
+  });
+  const notes = screen.getByRole('button', { name: 'Release notes' });
+  expect(notes.getAttribute('aria-description')).toBe('Local engine');
+  expect(notes.querySelector('.agent-model-picker__badge')).toBeNull();
+  expect(
+    screen
+      .getByRole('button', { name: 'Release writer' })
+      .querySelector('.agent-model-picker__badge[data-brand-key="codex"]'),
+  ).toBeTruthy();
+});
+
+test('a phone resize keeps both names under a tap until the short sheet needs room for search', () => {
+  let resize: (height: number) => void;
+  class PickerObserver {
+    constructor(
+      private callback: (
+        entries: { contentRect: { width: number; height: number } }[],
+      ) => void,
+    ) {}
+    observe(target: Element) {
+      if (!target.hasAttribute('data-agent-model-picker')) return;
+      resize = (height) =>
+        this.callback([{ contentRect: { width: 390, height } }]);
+    }
+    disconnect() {}
+    unobserve() {}
+  }
+  vi.stubGlobal('ResizeObserver', PickerObserver);
+  mount({ entries: entries.slice(0, 2) });
+  const agents = within(screen.getByRole('navigation', { name: 'Agents' }));
+  const station = () =>
+    agents.queryByRole('button', { name: 'Station Assistant' });
+  act(() => resize(320));
+  expect(station()).toBeNull();
+  act(() => resize(560));
+  expect(station()).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Main model' })).toBeTruthy();
+  const target = station()!;
+  act(() => target.focus());
+  fireEvent.pointerDown(target);
+  act(() => resize(320));
+  expect(station()).toBe(target);
+  fireEvent.pointerUp(target);
+  fireEvent.click(target);
+  expect(screen.getByRole('button', { name: 'Remote model' })).toBeTruthy();
+  fireEvent.click(agents.getByRole('button', { name: 'Codex' }));
+  act(() => screen.getByRole('searchbox').focus());
+  expect(station()).toBeNull();
+  const selected = agents.getByRole('button', { name: 'Codex' });
+  expect(selected.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(selected);
+  fireEvent.click(agents.getByRole('button', { name: 'Station Assistant' }));
+  expect(screen.getByRole('button', { name: 'Remote model' })).toBeTruthy();
+});
+
 test('a provider section reads as its connection name, not its id', () => {
   const codex = entries[1]!;
   expect(
@@ -263,6 +367,69 @@ test('a coding app keeps favorites, recent models and keyboard search on that ap
     ctrlKey: !/MAC/i.test(navigator.platform),
   });
   expect(onSelect).not.toHaveBeenCalled();
+});
+
+test('browsing another agent leaves the checks on the agent and model in use', () => {
+  const { onSelect } = mount();
+  const current = screen.getByRole('button', { name: 'Codex' });
+  const other = screen.getByRole('button', { name: 'Station Assistant' });
+  const check = '.agent-model-picker__check';
+  const mainRow = () => screen.getByRole('button', { name: 'Main model' });
+  expect(current.getAttribute('aria-current')).toBe('true');
+  expect(current.querySelector(check)).toBeTruthy();
+  expect(mainRow().querySelector(check)).toBeTruthy();
+  fireEvent.click(other);
+  expect(other.getAttribute('aria-pressed')).toBe('true');
+  expect(other.getAttribute('aria-current')).toBe('false');
+  expect(other.querySelector(check)).toBeNull();
+  expect(current.getAttribute('aria-pressed')).toBe('false');
+  expect(current.getAttribute('aria-current')).toBe('true');
+  expect(current.querySelector(check)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Remote model' }).querySelector(check),
+  ).toBeNull();
+  fireEvent.click(current);
+  expect(mainRow().querySelector(check)).toBeTruthy();
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+test('a search can open the matching app without selecting its model or changing the chat', () => {
+  const { onSelect } = mount({
+    entries: [
+      ...entries,
+      {
+        slug: 'claude',
+        name: 'Claude Code',
+        engineDefault: true,
+        models: [
+          { id: 'sonnet', name: 'Sonnet' },
+          { id: 'opus', name: 'Opus' },
+        ],
+      },
+    ],
+    engineNote: { engine: 'Current engine: Codex' },
+  });
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'Absent' } });
+  expect(screen.queryByRole('button', { name: /Found in/ })).toBeNull();
+  fireEvent.change(search, { target: { value: 'Sonnet' } });
+  expect(screen.queryByRole('button', { name: 'Sonnet' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Found in Claude Code' }));
+  expect(screen.getByRole('button', { name: 'Sonnet' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Opus' })).toBeNull();
+  expect(screen.queryByText('Current engine: Codex')).toBeNull();
+  expect(document.activeElement).toBe(search);
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+test('the options name the default model and show which effort is active', () => {
+  const { onRuntimeOptionChange } = mount({ defaultForNewChats: 'main' });
+  expect(screen.getByText('Default for new chats · Main model')).toBeTruthy();
+  expect(
+    screen.getByRole('radio', { name: 'Default', checked: true }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+  expect(onRuntimeOptionChange).toHaveBeenCalledWith('effort', 'high');
 });
 
 test('an engine that only needs enabling is described plainly in the picker', () => {

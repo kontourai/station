@@ -199,6 +199,7 @@ export interface AgentModelEntry {
   name: string;
   engineId?: string;
   icon?: string;
+  iconUrl?: string;
   engineDefault?: boolean;
   provenance?: AgentData['provenance'];
   available?: boolean;

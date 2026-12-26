@@ -412,12 +412,12 @@ describe('ChatInputArea', () => {
     expect(picker.getByRole('status').textContent).toContain('switch agents');
   });
 
-  test('agent-bound effort offers all five reported levels', async () => {
+  test('agent-bound effort offers the default and all five reported levels', async () => {
     const picker = await openPreviewPicker('Coder');
     const effort = within(picker.getByRole('group', { name: 'Effort' }));
     expect(
       effort.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
-    ).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    ).toEqual(['', 'low', 'medium', 'high', 'xhigh', 'max']);
   });
 
   test('agent-bound speed appears only when the selected model reports multiple tiers', async () => {
@@ -3619,6 +3619,32 @@ test('an unnamed selection uses the Agent and model label', () => {
   });
   expect(screen.getByRole('button', { name: 'Agent & model' })).toBeTruthy();
 });
+
+test.each(['ask', 'never'] as const)(
+  'a reply on an unmarked engine keeps the agent and describes %s without a bolt',
+  (mode) => {
+    renderChatInputArea({
+      executionMode: 'external',
+      agentConnectionId: 'codex',
+      executionEngineId: 'acp',
+      executionEngineLabel: 'Local engine',
+      agentLabel: 'Release notes',
+      agentIcon: <span>Agent mark</span>,
+      lastAppliedApprovalMode: mode,
+      onApprovalModeChange: vi.fn(),
+    });
+    const trigger = screen.getByRole('button', { name: /^Agent & model/ });
+    const marks = trigger.querySelector('.agent-model-trigger__marks')!;
+    expect(marks.textContent).toContain('Agent mark');
+    expect(marks.querySelector('.brand-icon')).toBeNull();
+    expect(trigger.getAttribute('aria-description')).toContain('Local engine');
+    expect(Boolean(marks.querySelector('.agent-model-trigger__safety'))).toBe(
+      mode === 'never',
+    );
+    if (mode === 'never')
+      expect(trigger.getAttribute('aria-description')).toContain('Full access');
+  },
+);
 
 test.each([undefined, 'claude'])(
   'reply setup uses provider identity %s without connection initials',

@@ -1,3 +1,4 @@
+import { isCodingApp } from '@kontourai/station-contracts/agent-identity';
 import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
 import type { SelectableModel } from '../../utils/modelCapabilities';
 
@@ -35,6 +36,6 @@ export function orderAgentModelEntries(
     (a, b) =>
       Number(b.slug === defaultAgentSlug) -
         Number(a.slug === defaultAgentSlug) ||
-      Number(b.engineDefault === true) - Number(a.engineDefault === true),
+      Number(isCodingApp(b)) - Number(isCodingApp(a)),
   );
 }
