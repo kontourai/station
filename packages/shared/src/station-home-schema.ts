@@ -201,15 +201,17 @@ export function canonicalStationHome(homeDir: string): string {
     reset(requested);
   const canonicalHome = join(canonicalParent, basename(requested));
   if (!existsSync(canonicalHome)) return canonicalHome;
-  let homeStats: Stats;
   try {
-    homeStats = lstatSync(canonicalHome);
-  } catch {
-    reset(canonicalHome);
+    const homeStats = lstatSync(canonicalHome);
+    if (!homeStats.isDirectory() || homeStats.isSymbolicLink())
+      reset(canonicalHome);
+    if (realpathSync(canonicalHome) !== canonicalHome) reset(canonicalHome);
+  } catch (error) {
+    // Gone since the look above: a newer Station is swapping its migrated copy
+    // in. That is no broken home; whoever needs it waits for the lock.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+      reset(canonicalHome);
   }
-  if (!homeStats.isDirectory() || homeStats.isSymbolicLink())
-    reset(canonicalHome);
-  if (realpathSync(canonicalHome) !== canonicalHome) reset(canonicalHome);
   return canonicalHome;
 }
 
