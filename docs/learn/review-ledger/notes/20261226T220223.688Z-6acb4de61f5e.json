@@ -1,7 +1,0 @@
-{
-  "revision": "7abd2feec5f3290a1c606a5fa5a07d7c3838cb45",
-
-  "notes": [
-    {"path":"docs/guides/e2e-coverage-matrix.md","note":"schedule.spec.ts now finds the way back to the list in the top bar, where a computer shows it. What the matrix says it covers (add, edit, duplicate, run, pause, resume and delete, from the row menu) is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]}
-  ]
-}
