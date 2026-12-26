@@ -13,6 +13,7 @@ test.each(
     const { browser, page, errors } = await scrollBrowserFixture(
       `
     import './src-ui/src/components/control-surfaces.css';
+    import './src-ui/src/views/TaskWorkspaceView.css';
     import './src-ui/src/views/task-workspace/TaskSupervisionPanel.css';
     import {applyTextSize} from './src-ui/src/lib/font-preferences';
     import {createRoot} from 'react-dom/client';
@@ -25,13 +26,15 @@ test.each(
     }};
     const root = createRoot(document.getElementById('root'));
     const render = intent => root.render(
-      <main className="task-supervision-panel" style={{maxWidth:640,margin:'auto'}}>
+      <main className="task-workspace__body" style={{width:'100%',maxWidth:720,marginInline:'auto',overflow:'visible'}}>
+        <section className="task-workspace__section task-supervision-panel detail-controls">
         <TaskAway view={{...view,intent,wakes:intent?[{generation:1,state:'queued'}]:[]}} busy={false} stale={false} review
           refresh={()=>window.refreshed=true} submit={cmd=>{
             window.submitted=cmd;
             render({state:'active',policy:{maxWakes:cmd.maxWakes,stopAt:view.serverNow+cmd.hours*3600000},
               away:{...view.away.plan,startedAt:view.serverNow,generation:1}});
           }}/>
+        </section>
       </main>
     );
     render(null);
@@ -59,11 +62,46 @@ test.each(
       expect(
         await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
+      const origin = await panel.boundingBox();
+      const title = (await panel.getByRole('heading').boundingBox())!;
+      const refreshPlan = (await panel
+        .getByRole('button', { name: 'Refresh plan' })
+        .boundingBox())!;
+      expect(
+        Math.abs(
+          title.y + title.height / 2 - refreshPlan.y - refreshPlan.height / 2,
+        ),
+      ).toBeLessThan(1);
+      const name = panel.getByText('a'.repeat(80));
+      expect(
+        await name.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true);
       expect(await start.count()).toBe(0);
       await next.click();
       expect(
         await page.evaluate(() => document.activeElement?.textContent),
       ).toBe('Follow-up limits');
+      expect(await panel.boundingBox()).toMatchObject({
+        x: origin!.x,
+        y: origin!.y,
+        width: origin!.width,
+      });
+      for (const choice of [/Follow up for/, /Maximum follow-ups/]) {
+        const button = page.getByRole('button', { name: choice });
+        const target = await button.boundingBox();
+        expect(target!.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await button.locator('.choice-menu__value').evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          }),
+        ).toBe(1);
+      }
       await page.getByRole('button', { name: 'Back' }).click();
       await next.click();
       await page.getByRole('button', { name: /Follow up for/ }).click();
@@ -101,6 +139,11 @@ test.each(
       });
       const refresh = page.getByRole('button', { name: 'Refresh report' });
       await refresh.waitFor();
+      expect(
+        await page
+          .getByRole('region', { name: 'While you were away' })
+          .boundingBox(),
+      ).toMatchObject({ x: origin!.x, y: origin!.y, width: origin!.width });
       const meter = page.getByRole('meter', { name: 'Queued follow-ups' });
       expect(await meter.getAttribute('value')).toBe('1');
       expect(await meter.getAttribute('max')).toBe('2');

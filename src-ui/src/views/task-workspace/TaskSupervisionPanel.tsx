@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -26,6 +27,7 @@ import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime } from '../../utils/relativeTime';
 import { type AwayAction, TaskAway } from './TaskAway';
+import '../../components/detail-layout.css';
 import './TaskSupervisionPanel.css';
 
 const wakeDeliveryMessage: Record<TurnDeliveryInspection['outcome'], string> = {
@@ -164,6 +166,8 @@ function SupervisionControls({
   const [maxWakes, setMaxWakes] = useState(3);
   const [chatUnavailable, setChatUnavailable] = useState(false);
   const id = useId();
+  const [showCheckpoints, setShowCheckpoints] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const mutate = useMutation({
     retry: false,
     mutationFn: async (
@@ -217,6 +221,9 @@ function SupervisionControls({
     },
   });
   const intent = query.data?.intent;
+  const showHandoff =
+    query.data?.away &&
+    (!intent || intent.away || intent.state === 'cancelled');
   const latestAttention = query.data?.wakes.find(
     (wake) =>
       wake.state === 'attention' &&
@@ -225,11 +232,17 @@ function SupervisionControls({
   return (
     <section
       aria-label="Project supervision"
-      className="task-supervision-panel"
+      className="task-supervision-panel task-workspace__section detail-controls"
     >
-      <h3>Project supervision</h3>
-      {(!query.data?.away || (intent && !intent.away)) && (
-        <p>Wake the coordinator when an actionable Task checkpoint changes.</p>
+      {!showHandoff && (
+        <>
+          <div className="detail-heading">
+            <h3>Project supervision</h3>
+          </div>
+          <p>
+            Wake the coordinator when an actionable Task checkpoint changes.
+          </p>
+        </>
       )}
       {query.isLoading && <SkeletonBlock />}
       {query.isError && (
@@ -297,39 +310,52 @@ function SupervisionControls({
               )}
             </div>
           )}
-          <details open={query.data.away ? undefined : true}>
-            <summary>Supervise checkpoints without a handoff</summary>
-            <p>
-              Follow the current plan as it changes. Each follow-up can spend
-              credits under existing permissions.
-            </p>
-            <label htmlFor={id}>Maximum coordinator wakes</label>
-            <input
-              id={id}
-              type="number"
-              min={1}
-              max={12}
-              value={maxWakes}
-              onChange={(event) => setMaxWakes(Number(event.target.value))}
-            />
-            <p>
-              Stops after one day, completion, cancellation or two wakes without
-              a new substantive checkpoint.
-            </p>
-            <Button
-              variant="primary"
-              disabled={
-                mutate.isPending ||
-                !query.data.coordinatorConversationId ||
-                !Number.isInteger(maxWakes) ||
-                maxWakes < 1 ||
-                maxWakes > 12
-              }
-              onClick={() => mutate.mutate('active')}
+          {query.data.away && (
+            <DisclosureToggle
+              expanded={showCheckpoints}
+              onToggle={() => setShowCheckpoints(!showCheckpoints)}
+              controls={`${id}-checkpoints`}
             >
-              Enable supervision
-            </Button>
-          </details>
+              Checkpoint supervision
+            </DisclosureToggle>
+          )}
+          {(!query.data.away || showCheckpoints) && (
+            <div
+              className="task-supervision-panel__details"
+              id={`${id}-checkpoints`}
+            >
+              <p>
+                Follow the current plan as it changes. Each follow-up can spend
+                credits under existing permissions.
+              </p>
+              <label htmlFor={id}>Maximum coordinator wakes</label>
+              <input
+                id={id}
+                type="number"
+                min={1}
+                max={12}
+                value={maxWakes}
+                onChange={(event) => setMaxWakes(Number(event.target.value))}
+              />
+              <p>
+                Stops after one day, completion, cancellation or two wakes
+                without a new substantive checkpoint.
+              </p>
+              <Button
+                variant="primary"
+                disabled={
+                  mutate.isPending ||
+                  !query.data.coordinatorConversationId ||
+                  !Number.isInteger(maxWakes) ||
+                  maxWakes < 1 ||
+                  maxWakes > 12
+                }
+                onClick={() => mutate.mutate('active')}
+              >
+                Enable supervision
+              </Button>
+            </div>
+          )}
         </>
       )}
       {intent && (
@@ -345,7 +371,7 @@ function SupervisionControls({
               <dt>Next eligible action</dt>
               <dd>
                 {intent.observation?.nextEligibleAt
-                  ? new Date(intent.observation.nextEligibleAt).toISOString()
+                  ? absoluteTime(intent.observation.nextEligibleAt)
                   : 'No eligible action observed'}
               </dd>
               <dt>Last substantive checkpoint</dt>
@@ -389,25 +415,36 @@ function SupervisionControls({
               Stop supervision
             </Button>
           )}
-          <details>
-            <summary>Wake limits and recent outcomes (up to 20)</summary>
-            <p>
-              {intent.policy.maxWakes} wakes; stop at{' '}
-              {new Date(intent.policy.stopAt).toISOString()}.
-            </p>
-            <ul>
-              {query.data?.wakes.map((wake) => (
-                <li key={wake.id}>
-                  {wake.state}
-                  {wake.reason ? `: ${wake.reason}` : ''}
-                  {wake.state === 'attention' &&
-                    wake.id !== latestAttention?.id && (
-                      <WakeDelivery wake={wake} authority={authority} />
-                    )}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <DisclosureToggle
+            expanded={showHistory}
+            onToggle={() => setShowHistory(!showHistory)}
+            controls={`${id}-history`}
+          >
+            Limits and activity
+          </DisclosureToggle>
+          {showHistory && (
+            <div
+              id={`${id}-history`}
+              className="task-supervision-panel__details"
+            >
+              <p>
+                Up to {intent.policy.maxWakes} wakes · Ends{' '}
+                {absoluteTime(intent.policy.stopAt)}
+              </p>
+              <ul>
+                {query.data?.wakes.map((wake) => (
+                  <li key={wake.id}>
+                    {wake.state}
+                    {wake.reason ? `: ${wake.reason}` : ''}
+                    {wake.state === 'attention' &&
+                      wake.id !== latestAttention?.id && (
+                        <WakeDelivery wake={wake} authority={authority} />
+                      )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
       {mutate.isError && (

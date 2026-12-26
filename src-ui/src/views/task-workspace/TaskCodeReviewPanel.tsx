@@ -11,19 +11,25 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Input, Select } from '@kontourai/ui/react';
+import { Field, Input } from '@kontourai/ui/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { IconButton } from '../../components/IconButton';
-import { RefreshGlyph } from '../../components/icons/Glyph';
+import {
+  AgentGlyph,
+  BranchGlyph,
+  RefreshGlyph,
+} from '../../components/icons/Glyph';
 import { reviewRequirementsMessage } from '../../components/review/reviewEvidenceCopy';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { errorText } from '../../utils/errorText';
+import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { TaskAcceptance } from './TaskAcceptance';
 import '../../components/detail-layout.css';
@@ -233,27 +239,31 @@ export function TaskCodeReviewPanel({
           <RefreshGlyph />
         </IconButton>
       </div>
-      <StatusSummary
-        compact
-        title={
-          view.workspace.kind === 'task-worktree'
-            ? 'Task worktree'
-            : view.workspace.kind === 'project-checkout'
-              ? 'Project checkout'
-              : 'Checkout unknown'
-        }
-        badge={
-          view.workspace.state === 'unavailable'
-            ? { label: 'Unavailable', tone: 'caution' }
-            : null
-        }
-        current={
-          view.workspace.branch === 'HEAD'
-            ? 'Detached head'
-            : view.workspace.branch
-        }
-        checkedAt={query.dataUpdatedAt}
-      />
+      <DisclosureToggle
+        aria-label="Checkout and comparison"
+        expanded={details}
+        onToggle={() => setDetails(!details)}
+        controls={`${id}-details`}
+      >
+        <span className="task-code-review__checkout">
+          <span>
+            {view.workspace.kind === 'task-worktree'
+              ? 'Task worktree'
+              : view.workspace.kind === 'project-checkout'
+                ? 'Project checkout'
+                : 'Checkout unknown'}
+          </span>
+          {view.workspace.branch && (
+            <span className="detail-meta">
+              <BranchGlyph />
+              {view.workspace.branch === 'HEAD'
+                ? 'Detached head'
+                : view.workspace.branch}
+            </span>
+          )}
+        </span>
+      </DisclosureToggle>
+      {view.workspace.state === 'unavailable' && <p>Checkout unavailable</p>}
       {Boolean(view.workspace.writers?.length) && (
         <div>
           <p>
@@ -285,16 +295,15 @@ export function TaskCodeReviewPanel({
           Uncommitted changes are outside this review.
         </p>
       )}
-      <DisclosureToggle
-        expanded={details}
-        onToggle={() => setDetails(!details)}
-        controls={`${id}-details`}
-      >
-        Checkout and comparison
-      </DisclosureToggle>
       {details && (
         <div id={`${id}-details`} className="task-code-review__details">
           <dl>
+            <div>
+              <dt>Checked</dt>
+              <dd title={absoluteTime(query.dataUpdatedAt)}>
+                {messageTime(query.dataUpdatedAt, Date.now())}
+              </dd>
+            </div>
             <div>
               <dt>Path</dt>
               <dd>{view.workspace.path ?? 'Unavailable'}</dd>
@@ -338,29 +347,22 @@ export function TaskCodeReviewPanel({
       ) : (
         <div className="task-code-review__request">
           <div className="task-code-review__controls">
-            <Field
-              className="task-code-review__reviewer"
+            <ChoiceMenu
               label="Independent reviewer"
-              htmlFor={`${id}-reviewer`}
-            >
-              <Select
-                id={`${id}-reviewer`}
-                value={selectedReviewer}
-                onChange={(event) => setReviewer(event.target.value)}
-                disabled={uncertain || mutation.isPending}
-              >
-                {view.reviewers.map((agent) => (
-                  <option key={agent.slug} value={agent.slug}>
-                    {agent.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+              icon={<AgentGlyph />}
+              fieldId={`${id}-reviewer`}
+              value={selectedReviewer}
+              onChange={setReviewer}
+              disabled={uncertain || mutation.isPending}
+              options={view.reviewers.map((agent) => ({
+                id: agent.slug,
+                label: agent.name,
+              }))}
+            />
             <ActionRow
               overflowLabel="More review request actions"
               primary={
                 <Button
-                  variant="primary"
                   onClick={() => void requestReview()}
                   pending={mutation.isPending}
                   pendingLabel="Requesting review…"
@@ -386,7 +388,7 @@ export function TaskCodeReviewPanel({
           />
           {(!selectedBase ||
             selectedBase.trim().toLowerCase() === view.workspace.headSha) && (
-            <p>Choose an earlier base commit in Checkout and comparison.</p>
+            <p>Expand the checkout to choose an earlier base commit.</p>
           )}
         </div>
       )}
@@ -435,13 +437,6 @@ export function TaskCodeReviewPanel({
             <ReviewEntry key={entry.requestId} entry={entry} />
           ))}
         </div>
-      )}
-      {!view.requests.length && !view.requestsUnavailable && !blocked && (
-        <Empty
-          variant="compact"
-          label="Nothing here yet"
-          description="Request a review of the committed changes in this checkout."
-        />
       )}
       {view.omittedRequests > 0 && (
         <p className="task-code-review__note">

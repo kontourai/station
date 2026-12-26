@@ -1055,7 +1055,7 @@ Turning the preview off hides Review and Timeline; a
 On personal hosts, open the Task's **Details** tab for **Code review**. Its checkout label,
 branch and commit describe the Task's recorded working directory; they do not
 establish where every linked conversation runs or whether dependencies are
-prepared. Expand **Checkout and comparison** to inspect the path and base
+prepared. Expand the checkout row beside the branch icon to inspect the path and base
 commit. When Station observes active writers with that same working directory, the panel links
 up to five chats you can read so you can coordinate edits. Assign a lead Agent and configure a different Codex Agent in the Project
 to request a read-only review. Requesting review can spend provider credits.

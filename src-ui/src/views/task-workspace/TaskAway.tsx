@@ -16,6 +16,7 @@ import {
   InfoGlyph,
   MessageGlyph,
   PlayGlyph,
+  PlusGlyph,
   RefreshGlyph,
   SendGlyph,
 } from '../../components/icons/Glyph';
@@ -134,23 +135,36 @@ export function TaskAway({
   review: boolean;
 }) {
   const [reviewed, setReviewed] = useState<string>();
+  const [replacing, setReplacing] = useState<number>();
   const [showPlan, setShowPlan] = useState(false);
   const planId = useId();
   const [hours, setHours] = useState(4);
   const [maxWakes, setMaxWakes] = useState(3);
   const { away, intent } = view;
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const snapshot = intent?.away;
+  const cancelled = intent?.state === 'cancelled';
+  const report = !!snapshot && (!cancelled || replacing !== intent.generation);
+  const setup = !report && (!intent || cancelled);
   const showLimits =
-    !!away?.plan && reviewed === away.plan.revision && !away.blocked && !stale;
-  const previousStep = useRef(showLimits);
+    setup &&
+    !!away?.plan &&
+    reviewed === away.plan.revision &&
+    !away.blocked &&
+    !stale;
+  const step = report ? 'report' : showLimits ? 'limits' : 'plan';
+  const previousStep = useRef(step);
   useLayoutEffect(() => {
-    if (showLimits !== previousStep.current) stepHeading.current?.focus();
-    previousStep.current = showLimits;
-  }, [showLimits]);
+    if (step !== previousStep.current) {
+      stepHeading.current?.focus({ preventScroll: true });
+      stepHeading.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+    previousStep.current = step;
+  }, [step]);
   if (!away) return null;
-  const heading = (title: string, label: string, setup = false) => (
+  const heading = (title: string, label: string) => (
     <div className="detail-heading">
-      <h4 ref={setup ? stepHeading : undefined} tabIndex={-1}>
+      <h4 ref={stepHeading} tabIndex={-1}>
         {title}
       </h4>
       <IconButton aria-label={label} disabled={busy} onClick={refresh}>
@@ -159,7 +173,6 @@ export function TaskAway({
     </div>
   );
   const canStart = !busy && !stale && !away.blocked && !!away.plan;
-  const snapshot = intent?.away;
   const active = intent?.state === 'active';
   const wakes = view.wakes.filter(
     (wake) => wake.generation === snapshot?.generation,
@@ -182,11 +195,8 @@ export function TaskAway({
               : 'Waiting for progress'));
   return (
     <>
-      {snapshot && intent && (
-        <section
-          aria-label="While you were away"
-          className="task-away detail-controls"
-        >
+      {report && snapshot && intent && (
+        <section aria-label="While you were away" className="task-away">
           {heading('While you were away', 'Refresh report')}
           <div className="task-away__report">
             <div className="task-away__dial">
@@ -263,6 +273,17 @@ export function TaskAway({
                 Open review
               </Button>
             )}
+            {cancelled && (
+              <Button
+                disabled={busy || stale}
+                onClick={() => {
+                  setReviewed(undefined);
+                  setReplacing(intent.generation);
+                }}
+              >
+                <PlusGlyph /> New handoff
+              </Button>
+            )}
             {active && (
               <Button
                 disabled={busy}
@@ -274,15 +295,11 @@ export function TaskAway({
           </div>
         </section>
       )}
-      {(!intent || intent.state === 'cancelled') && (
-        <section
-          aria-label="Finish while I’m away"
-          className="task-away detail-controls"
-        >
+      {setup && (
+        <section aria-label="Finish while I’m away" className="task-away">
           {heading(
             showLimits ? 'Follow-up limits' : 'Finish while I’m away',
             'Refresh plan',
-            true,
           )}
           {!showLimits ? (
             <>
@@ -293,13 +310,20 @@ export function TaskAway({
               )}
               {away.blocked && <p>{away.blocked}</p>}
               <OpenWork away={away} />
-              <Button
-                variant="primary"
-                disabled={!canStart}
-                onClick={() => setReviewed(away.plan?.revision)}
-              >
-                Set limits <ArrowRightGlyph />
-              </Button>
+              <div className="task-supervision-actions">
+                {snapshot && (
+                  <Button onClick={() => setReplacing(undefined)}>
+                    Back to report
+                  </Button>
+                )}
+                <Button
+                  variant="primary"
+                  disabled={!canStart}
+                  onClick={() => setReviewed(away.plan?.revision)}
+                >
+                  Set limits <ArrowRightGlyph />
+                </Button>
+              </div>
             </>
           ) : (
             <>
@@ -343,7 +367,6 @@ export function TaskAway({
                   disabled={!canStart}
                   onClick={() => {
                     if (!away.plan) return;
-                    setReviewed(undefined);
                     submit({
                       action: 'start-away',
                       revision: away.plan.revision,

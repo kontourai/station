@@ -88,7 +88,7 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     const graph={task:{id:'task-1',createdAt:'2026-01-02T00:00:00Z',workspaceBinding:{repoRoot:'fixture'}},links:[]};
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={new QueryClient()}><NavigationProvider>
-        <main className="task-workspace__body" style={{maxWidth:720,marginInline:'auto',overflow:'visible'}}><TaskRoomVerification graph={graph} authority={authority} projectId="project-1" projectSlug="project" visible/></main>
+        <main className="task-workspace__body" style={{width:'100%',maxWidth:720,marginInline:'auto',overflow:'visible'}}><TaskRoomVerification graph={graph} authority={authority} projectId="project-1" projectSlug="project" visible/></main>
       </NavigationProvider></QueryClientProvider>);
   `,
     [],
@@ -177,6 +177,26 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
             "document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth",
           ),
         ).toBe(true);
+        const reviewer = page.getByRole('button', {
+          name: 'Independent reviewer, Reviewer',
+        });
+        expect(
+          await reviewer.locator('.choice-menu__value').evaluate((el) => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            return text.getClientRects().length;
+          }),
+        ).toBe(1);
+        const picker = (await reviewer.boundingBox())!;
+        const request = (await page
+          .getByRole('button', { name: 'Request review', exact: true })
+          .boundingBox())!;
+        expect(picker.height).toBeGreaterThanOrEqual(44);
+        expect(request.height).toBeGreaterThanOrEqual(44);
+        if (picker.y !== request.y) {
+          expect(request.x).toBe(picker.x);
+          expect(request.width).toBe(picker.width);
+        }
         if (process.env.STATION_GUIDE_SCREENSHOTS)
           await page.screenshot({
             path: resolve(

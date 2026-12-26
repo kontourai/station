@@ -1,6 +1,17 @@
-.task-supervision-panel {
+.task-supervision-panel,
+.task-supervision-panel__details {
   display: grid;
-  gap: var(--k-space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--st-space-label);
+  font-size: var(--st-body);
+}
+.task-supervision-panel > .disclosure-toggle {
+  border-block-start: 1px solid var(--st-line);
+  border-radius: 0;
+  color: var(--st-text-muted);
+}
+.task-supervision-panel :is(p, dl) {
+  margin: 0;
 }
 .task-supervision-actions {
   display: flex;
@@ -18,25 +29,23 @@
 .task-away {
   display: grid;
   gap: var(--st-space-label);
-  padding: var(--st-card-pad);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
+  grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
-.task-away__plan,
-.task-away__limits {
+.task-away__plan {
   display: grid;
   gap: var(--st-space-label);
   min-inline-size: 0;
 }
 .task-away__limits {
-  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-label);
   padding-block-start: var(--st-row-y);
   border-top: 1px solid var(--k-line);
 }
 .task-away__limits .choice-menu {
-  padding-inline: var(--k-space-2);
-  gap: var(--k-space-1);
+  flex: 1 0 max-content;
 }
 .task-away ul {
   margin: 0;
@@ -124,6 +133,6 @@
   margin-inline-start: auto;
   gap: var(--k-space-1);
 }
-.task-away .task-supervision-actions {
-  justify-content: flex-end;
+.task-away .task-supervision-actions > .button {
+  flex: 1 0 auto;
 }

@@ -4,19 +4,23 @@
 .task-code-review p {
   margin: 0;
 }
-.task-code-review .disclosure-toggle {
-  font-size: var(--k-text-md);
+.task-code-review__checkout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--st-space-label);
+  overflow-wrap: anywhere;
 }
 .task-code-review__controls {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: var(--k-space-3);
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--st-space-label);
 }
-.task-code-review__reviewer {
-  flex: 1 1 11rem;
-  min-width: 0;
+.task-code-review__controls > .action-row {
+  align-items: stretch;
+}
+.task-code-review__controls .action-row .button {
+  flex: 1;
 }
 .task-code-review__note {
   color: var(--k-text-muted);

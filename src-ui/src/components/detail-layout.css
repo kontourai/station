@@ -7,12 +7,29 @@
 .detail-controls :is(.button, .disclosure-toggle) {
   min-block-size: var(--touch-target-min, var(--st-control-h));
 }
+.detail-controls .disclosure-toggle__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.detail-controls .disclosure-toggle {
+  font-size: var(--st-body);
+}
 .detail-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--st-space-label);
   min-inline-size: 0;
+}
+/* Let the touch target extend into the panel inset without pushing the title down. */
+.task-workspace__section .detail-heading > .icon-button {
+  margin-block: max(
+    calc(-1 * var(--st-space-label)),
+    calc(
+      (var(--st-heading) * var(--st-leading-tight) - var(--icon-button-size)) /
+      2
+    )
+  );
 }
 .detail-heading > :is(h3, h4) {
   margin: 0;

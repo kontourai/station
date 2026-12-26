@@ -12,7 +12,7 @@ running. Each follow-up can spend model credits.
    a chat whose agent can read Station Tasks.
 2. Open a Task you are working on. In **Plan**, save the goal and a
    **Done when** or **Checklist** list. Answer any open Task questions.
-3. In **Details → Project supervision → Finish while I’m away**, review
+3. In **Details → Finish while I’m away**, review
    the goal, requirements, lead chat, coordinator and standing decisions.
    If supervision is already on, stop it before starting a new handoff.
 4. Choose **Set limits**. Use the clock to choose 1, 4, 8 or 24 hours. Next to it, choose a limit
@@ -60,6 +60,9 @@ handoff itself never verifies requirements or closes the Task.
 The deadline and follow-up limits also apply only to those messages.
 They place no cap on spending. Stop any running work in its own chat.
 The last handoff stays visible after a reload and after Stop until you
-replace it. Turning either required preview off hides the controls and
+replace it. Choose **New handoff** to review the current plan. **Back to report**
+returns to the saved handoff without sending anything.
+
+Turning either required preview off hides the controls and
 blocks delivery while it is off. Stop before disabling the previews if
 you want the handoff to remain stopped when you re-enable them.

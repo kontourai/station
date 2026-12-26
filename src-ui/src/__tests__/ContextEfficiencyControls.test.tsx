@@ -332,4 +332,11 @@ test('Finish while away needs answered questions, confirms explicit limits and r
     action: 'stop-away',
     expectedGeneration: 1,
   });
+  expect(screen.queryByRole('button', { name: 'Set limits' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'New handoff' }));
+  expect(screen.queryByRole('button', { name: 'Refresh report' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Set limits' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to report' }));
+  expect(screen.getByText('Follow-ups ended')).toBeTruthy();
+  expect(api.mutate).toHaveBeenCalledTimes(2);
 });
