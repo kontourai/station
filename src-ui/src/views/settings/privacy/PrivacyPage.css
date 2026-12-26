@@ -85,6 +85,18 @@
   display: grid;
   gap: var(--k-space-3);
 }
+/* Below the line, not beside the switch: a phone has no room for both. */
+.offline-copies {
+  display: flex;
+  align-items: center;
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.offline-copies > .button--link {
+  min-height: inherit;
+  padding-inline: 0;
+}
 /* An address is long: its field gets the room. */
 .privacy-fields .editor-input {
   inline-size: 22rem;

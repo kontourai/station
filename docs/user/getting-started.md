@@ -435,7 +435,7 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-Turning the switch off removes the local text; **Clear** beside it removes the
+Turning the switch off removes the local text; **Clear** below it removes the
 copies and leaves the switch on. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it

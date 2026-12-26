@@ -16,6 +16,7 @@ import {
 } from '../../lib/offlineReading';
 import { requestPersistentStorage } from '../../lib/persistentStorage';
 import { settingsRow } from './settings-catalog';
+import './privacy/PrivacyPage.css';
 
 /** Keeps recent chats readable on this device while Station can't be reached. */
 export function OfflineReadingRow() {
@@ -34,6 +35,7 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
   const binding = offlineReadingBinding(captureCredentialEvidence());
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cleared, setCleared] = useState(false);
   const saved = useQuery({
     queryKey: ['offline-reading', namespace],
     queryFn: () => readOfflineReading(namespace),
@@ -44,11 +46,14 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
   const refetch = saved.refetch;
   useEffect(() => subscribeOfflineReading(() => void refetch()), [refetch]);
   const ready = Boolean(scope && binding) && !busy;
+  const copies = saved.data?.copies.length ?? 0;
   /** Turning it off clears the copies; clearing alone leaves it on. */
   const change = async (...steps: boolean[]) => {
     if (!scope || !binding) return;
     setBusy(true);
     setFailed(false);
+    // Before the copies go, so that their place is never empty in between.
+    if (copies > 0) setCleared(true);
     // Asked from the person's own opt-in: some browsers prompt for it.
     if (steps.at(-1)) void requestPersistentStorage();
     try {
@@ -63,7 +68,6 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
       setBusy(false);
     }
   };
-  const copies = saved.data?.copies.length ?? 0;
   return (
     <PageRow
       {...settingsRow('offline-reading')}
@@ -75,8 +79,18 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
         </>
       }
       control={
-        <>
-          {(copies > 0 || saved.isError) && (
+        <Toggle
+          label="Read chats without a connection"
+          checked={saved.data?.enabled ?? false}
+          disabled={!ready || saved.isPending || saved.isError}
+          onChange={(enabled) => void change(enabled)}
+        />
+      }
+    >
+      {/* What happened takes the button's place, so the switch stays put. */}
+      {(copies > 0 || saved.isError || cleared) && (
+        <div className="offline-copies" aria-live="polite">
+          {copies > 0 || saved.isError ? (
             <Button
               variant="ghost"
               tone="link"
@@ -87,16 +101,11 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
             >
               {copies > 1 ? `Clear ${copies} copies` : 'Clear the copy'}
             </Button>
+          ) : (
+            'Copies cleared'
           )}
-          <Toggle
-            label="Read chats without a connection"
-            checked={saved.data?.enabled ?? false}
-            disabled={!ready || saved.isPending || saved.isError}
-            onChange={(enabled) => void change(enabled)}
-          />
-        </>
-      }
-    >
+        </div>
+      )}
       {(saved.isError || failed) && (
         <ErrorState
           variant="compact"
