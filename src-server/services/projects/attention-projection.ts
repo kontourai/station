@@ -20,6 +20,7 @@ import {
   type SessionFailedAttentionItem,
   type SetupIncompleteAttentionItem,
   type TaskQuestionAttentionItem,
+  taskWorkKey,
 } from '@kontourai/station-contracts/attention';
 import {
   eventRequestInstance,
@@ -2115,8 +2116,8 @@ const CHAT_STATE_KINDS: ReadonlySet<AttentionItem['kind']> = new Set([
 ]);
 
 /**
- * An entry about a chat is put off with the chat, as Home and the chat list do
- * it. A chat that asks or failed has waited since it came to do so, not since
+ * An entry about a chat, or a Task without one, is put off with it, as Home
+ * and the chat list do it. A chat that asks or failed has waited since it came to do so, not since
  * it last changed. Every other entry has a time of its own: a chat that only
  * finished an answer must not end the snooze.
  */
@@ -2128,7 +2129,14 @@ function snoozeSubject(
     item.sessionId ??
     ('threadId' in item.source ? item.source.threadId : undefined);
   if (!threadId)
-    return { id: item.id, key: entrySnoozeKey(item.id), since: item.updatedAt };
+    return {
+      id: item.id,
+      key:
+        item.kind === 'task-question'
+          ? taskWorkKey(item.source.taskId)
+          : entrySnoozeKey(item.id),
+      since: item.updatedAt,
+    };
   const session = sessionsById.get(threadId);
   return {
     id: item.id,

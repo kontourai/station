@@ -106,7 +106,7 @@ describe('a conversation that needs someone reopens for everyone who settled it'
     publish(event);
     expect(store.readSnoozes(OWNER)).toEqual({
       'conversation-1': { until: null, revision: 2 },
-      'conversation-2': { until, revision: 1 },
+      'conversation-2': { until, revision: 1, at: expect.any(Number) },
     });
     expect(store.readSnoozes(CAROL)['thread-1']).toEqual({
       until: null,
