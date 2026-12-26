@@ -112,6 +112,16 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
       ? reasonText(health.reason, host)
       : null;
 
+  const activeRoute =
+    health.status === 'connected'
+      ? routes.find((endpoint) => results.get(endpoint.id)?.state === 'in-use')
+      : undefined;
+  const kind = activeRoute && connectionRouteKind(activeRoute);
+  const lastCheck =
+    kind && health.checkedAt && connection.environmentId
+      ? `${CONNECTION_ROUTE_LABELS[kind]} last checked successfully on this device at ${new Date(health.checkedAt).toLocaleString()}.`
+      : null;
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -183,6 +193,29 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             {failure}
           </p>
         )}
+        <div className="station-routes__row">
+          <div className="station-routes__body">
+            <strong>Before you leave</strong>
+            <span className="station-routes__meta">
+              On your paired phone, switch from Wi-Fi to cellular and check
+              again there. Keep the host awake.
+            </span>
+            {!health.checking && !failure && (
+              <span className="station-routes__meta">
+                {lastCheck ?? 'No verified check on this device yet.'}
+                {(kind === 'lan' || kind === 'local') &&
+                  ' Remote access is unconfirmed.'}
+              </span>
+            )}
+          </div>
+          <Button
+            className="station-routes__check"
+            disabled={health.checking}
+            onClick={() => health.recheck()}
+          >
+            {health.checking ? 'Checking…' : 'Check now'}
+          </Button>
+        </div>
         <ul className="station-routes__list">
           {routes.map((endpoint) => {
             const result = results.get(endpoint.id);
@@ -198,7 +231,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 <div className="station-routes__body">
                   <span className="station-routes__name">
                     {label}
-                    {result?.state === 'in-use' && (
+                    {endpoint === activeRoute && (
                       <StatusChip tone="positive">In use</StatusChip>
                     )}
                   </span>

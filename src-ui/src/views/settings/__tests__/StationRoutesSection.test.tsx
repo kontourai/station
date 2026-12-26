@@ -206,6 +206,55 @@ describe('StationRoutesSection', () => {
     expect(within(inUse!).getByText('Tailscale HTTPS')).toBeTruthy();
   });
 
+  it('checks this device again and drops the last success when the session is rejected', async () => {
+    state.health = {
+      ...state.health,
+      status: 'connected',
+      reason: null,
+      checkedAt: Date.now(),
+      routes: [{ endpointId: lan.id, state: 'in-use' }],
+    };
+    const view = renderPanel(station());
+    expect(
+      screen.getByText(
+        /Local network last checked successfully.*Remote access is unconfirmed/,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(recheck).toHaveBeenCalledOnce();
+    const client = new QueryClient();
+    const refresh = () =>
+      view.rerender(
+        <QueryClientProvider client={client}>
+          <StationRoutesSection />
+        </QueryClientProvider>,
+      );
+    state.health = { ...state.health, checking: true };
+    refresh();
+    expect(screen.queryByText(/last checked successfully/)).toBeNull();
+    state.health = {
+      ...state.health,
+      checking: false,
+      routes: [{ endpointId: https.id, state: 'in-use' }],
+    };
+    refresh();
+    expect(
+      screen.getByText(/Tailscale HTTPS last checked successfully/),
+    ).toBeTruthy();
+    state.health = {
+      ...state.health,
+      status: 'error',
+      reason: 'authentication-failed',
+      blocked: true,
+    };
+    refresh();
+    expect(screen.queryByText(/last checked successfully/)).toBeNull();
+    expect(screen.queryByText('In use')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
+    );
+  });
+
   it('offers remove only for routes the user added, after Edit', () => {
     renderPanel(station());
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
