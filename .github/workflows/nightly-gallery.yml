@@ -75,7 +75,12 @@ jobs:
       # built and booted successfully). A container job's PID 1 is GitHub's
       # keepalive, which does not reap; tini does.
       options: --ipc=host --init
-    timeout-minutes: 60
+    # A whole capture took 42, 45 and 47 minutes on 2026-12-25 (runs
+    # 51703580022, 51753148440 and 51763565824). In the afternoon it took 55
+    # minutes on two days (51363075422 and 51803362699), and on the second the
+    # diff that follows began 42 seconds before the hour ran out. The budget
+    # covers a slow capture and leaves the diff and the upload their minutes.
+    timeout-minutes: 90
     defaults:
       run:
         # A CONTAINER job's default shell is `sh`, not the `bash` a job on the
