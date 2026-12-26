@@ -26,6 +26,8 @@ const reads = vi.hoisted(() => ({
   attentionError: null as Error | null,
   sessions: vi.fn(),
   inventory: vi.fn(),
+  previews: [] as { id: string; enabled: boolean }[],
+  snoozeAttention: vi.fn(),
 }));
 const scope = vi.hoisted(() => ({
   apiBase: 'http://station.test',
@@ -37,6 +39,7 @@ vi.mock('../../../../contexts/ApiBaseContext', async (importOriginal) => ({
     typeof import('../../../../contexts/ApiBaseContext')
   >()),
   useHostRequestAuthorityScope: () => scope,
+  useApiBase: () => ({ apiBase: scope.apiBase }),
 }));
 const signIn = vi.hoisted(() => ({ href: undefined as string | undefined }));
 vi.mock('../../../../hooks/useEngineSignInHref', () => ({
@@ -80,6 +83,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useConversationInventoryQuery: () =>
       useQuery({ queryKey: ['inventory'], queryFn: () => reads.inventory() }),
     useNotificationsQuery: () => ({ data: reads.notices }),
+    useFeaturePreviewsQuery: () => ({ data: reads.previews }),
+    useSnoozeAttentionItemMutation: () => ({ mutate: reads.snoozeAttention }),
   };
 });
 const navigate = vi.hoisted(() => vi.fn());
@@ -250,6 +255,7 @@ beforeEach(() => {
   reads.attentionError = null;
   signIn.href = undefined;
   reads.notices = [];
+  reads.previews = [];
   reads.jobs.mockResolvedValue([]);
   reads.tasks.mockResolvedValue([]);
   reads.sessions.mockResolvedValue([]);
@@ -303,6 +309,28 @@ describe('Needs you', () => {
       needs.getByRole('button', { name: 'Answer: Which region?' }),
     );
     expect(continueWork).toHaveBeenCalledWith(chat);
+  });
+
+  test("putting a chat off puts off the bell's item too, and only where that is offered", () => {
+    const chat = work('Which region?', { lifecycleLabel: 'Needs attention' });
+    reads.attention = { items: [asks('Which region?')] };
+    const snooze = vi.fn();
+    const later = () => {
+      const row = part('Needs you 1').getByText('Which region?');
+      fireEvent.contextMenu(row.closest('button') as HTMLElement);
+      return screen.queryByRole('menuitem', { name: /in 1 hour/i });
+    };
+    const view = mount({ needsYou: [chat], snooze });
+    expect(later()).toBeNull();
+    view.unmount();
+
+    reads.previews = [{ id: 'attention-snooze', enabled: true }];
+    mount({ needsYou: [chat], snooze });
+    fireEvent.click(later() as HTMLElement);
+    expect(snooze).toHaveBeenCalledWith(chat.id, expect.any(Number));
+    expect(reads.snoozeAttention.mock.calls[0]?.[0]).toMatchObject({
+      itemId: 'needs_input:Which region?',
+    });
   });
 
   test('"Nothing needs you" waits for the bell', () => {

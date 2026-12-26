@@ -33,6 +33,7 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
     typeof import('../../../contexts/ApiBaseContext')
   >()),
   useHostRequestAuthorityScope: () => null,
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 vi.mock('../../../hooks/useGitLocationByThreadId', () => ({
   useGitLocationByThreadId: () => new Map(),
@@ -107,6 +108,10 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useTasksQuery: () => ({ data: [] }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   useConversationInventoryQuery: () => ({ data: [] }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+  useSnoozeAttentionItemMutation: () => ({ mutate: vi.fn() }),
+  useUnsnoozeAttentionItemMutation: () => ({ mutate: vi.fn() }),
+  useSnoozeNotificationMutation: () => ({ mutate: vi.fn() }),
 }));
 vi.mock('../../../hooks/useScopedAttention', () => ({
   useScopedAttention: () => ({ attention: { items: [] }, query: {} }),

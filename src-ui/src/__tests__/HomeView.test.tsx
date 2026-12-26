@@ -293,6 +293,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   // Home's start composer reads Feature Previews (the visual-skills ⋯).
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  // "Needs you" can put off what the bell lists; the preview above is off.
+  useSnoozeAttentionItemMutation: () => ({ mutate: vi.fn() }),
+  useUnsnoozeAttentionItemMutation: () => ({ mutate: vi.fn() }),
+  useSnoozeNotificationMutation: () => ({ mutate: vi.fn() }),
   // The start composer's Enable (a server create); no test here enables.
   useMaterializeEngineAgentMutation: () => ({ mutateAsync: vi.fn() }),
   // The composer's "Runs on" control reads where this caller may run work;

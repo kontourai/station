@@ -19,7 +19,7 @@ import {
 } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import { useProjectSearch } from '../../views/project-page/project-room-navigation';
+import { useInProjectRoom } from '../../views/project-page/project-room-navigation';
 import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
@@ -86,7 +86,7 @@ export function ProjectSidebarRow({
   // instead meant depending on a whole-store subscription to refresh it.
   const pathname = useNavigation((state) => state.pathname);
   // The channels are the Project's page with another section.
-  const inRoom = useProjectSearch().includes('section=room');
+  const inRoom = useInProjectRoom();
   // Which page the path names comes from the route parser, never from the
   // path's text: a project whose slug is `session-board` has its own page at
   // `/projects/session-board`, and that is not the Session Board.
