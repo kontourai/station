@@ -470,7 +470,7 @@ test('a heading-only document does not substitute the description or later secti
 });
 
 function Results() {
-  return useTaskRoomResults(task, task.projectId);
+  return useTaskRoomResults(task, task.projectId).results;
 }
 
 test('Results retries a failed read in place and preserves the kept content', async () => {

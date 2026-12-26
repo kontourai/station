@@ -782,12 +782,24 @@ function TaskWorkspaceContent({
   const derivation = model.derivations.get(taskId);
   const phone = useIsMobile();
   const [workMapShown, setWorkMapShown] = useState(false);
-  const results = useTaskRoomResults(
+  const { results, read: resultsRead } = useTaskRoomResults(
     task,
     projectId,
     derivation?.evidence.pullRequests,
   );
   const nextIsActive = taskNextIsActive(task, derivation);
+  // On a phone a finished Task's result stands first, and how tall it is shows
+  // only once it is read: what follows it waits, so that nothing moves. Once
+  // shown it stays, whatever is read again.
+  const opened = `${task.id}:${task.createdAt}`;
+  const [restShown, setRestShown] = useState<string>();
+  const resultFirst =
+    restShown !== opened &&
+    phone &&
+    task.status === 'done' &&
+    !resultsRead &&
+    !linkedChatAddress;
+  if (!resultFirst && restShown !== opened) setRestShown(opened);
   const next = tab === 'Overview' && (
     <TaskNext
       task={task}
@@ -1019,7 +1031,10 @@ function TaskWorkspaceContent({
         aria-labelledby="task-tab-Overview"
       >
         {phone && nextIsActive && next}
-        <div className="page-columns__main">
+        {resultFirst && results === undefined && (
+          <SkeletonBlock count={2} label="Loading the Task" />
+        )}
+        <div className="page-columns__main" hidden={resultFirst}>
           {/* #5869: a Needs you row opens here, so a stepped automation's
               open question is answerable first. */}
           {graph.task.automation?.steps?.question ? (
@@ -1094,7 +1109,7 @@ function TaskWorkspaceContent({
             </Suspense>
           )}
         </div>
-        <div className="page-columns__aside">
+        <div className="page-columns__aside" hidden={resultFirst}>
           {!(phone && nextIsActive) && next}
           <div ref={linkedChats}>
             <TaskRelationships

@@ -448,6 +448,8 @@ function useResults(task: TaskRecord) {
     outputs,
     prs,
     unavailable: !!(answers.error || outputs.error || prs.error),
+    // Without a connection two of them have not even been asked for.
+    loading: !scope || answers.isLoading || outputs.isLoading || prs.isLoading,
   };
 }
 
@@ -462,16 +464,16 @@ const samePullRequest = (
 
 /**
  * What was kept on a Task: `null` when nothing was, `undefined` until that is
- * known.
+ * known. `read` once all of it was read, or a part of it could not be.
  */
 export function useTaskRoomResults(
   task: TaskRecord,
   projectId: string,
   /** What their provider last said about the Task's pull requests. */
   pullRequests: TaskBoardDerivation['evidence']['pullRequests'] = [],
-): ReactNode {
+): { results: ReactNode; read: boolean } {
   const openPr = useTaskPullRequestOpen(projectId);
-  const { answers, outputs, prs, unavailable } = useResults(task);
+  const { answers, outputs, prs, unavailable, loading } = useResults(task);
   const [selected, setSelected] = useState<string>();
   const [runNotice, setRunNotice] = useState('');
   const openRun = async (sessionId: string) => {
@@ -481,14 +483,14 @@ export function useTaskRoomResults(
         'This run could not be opened. Try again when the chat dock is ready.',
       );
   };
-  const loading = answers.isLoading || outputs.isLoading || prs.isLoading;
+  const read = unavailable || !loading;
   if (
     !unavailable &&
     !pullRequests.length &&
     !(answers.data?.length || outputs.data?.length || prs.data?.length)
   )
-    return loading ? undefined : null;
-  return (
+    return { results: loading ? undefined : null, read };
+  const results = (
     <section aria-label="Task results" className="task-room-results">
       {runNotice && <p role="alert">{runNotice}</p>}
       {unavailable && (
@@ -607,6 +609,7 @@ export function useTaskRoomResults(
       </ul>
     </section>
   );
+  return { results, read };
 }
 
 /**

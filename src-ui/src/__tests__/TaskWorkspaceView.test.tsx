@@ -3665,13 +3665,54 @@ describe('TaskWorkspaceView', () => {
         openDetails: false,
       });
       const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+      const goal = within(overview).getByText('Goal').closest('[hidden]');
       expect(overview.firstElementChild?.getAttribute('aria-busy')).toBe(
         'true',
       );
+      expect(goal).not.toBeNull();
       const said = kept
         ? await screen.findByRole('region', { name: 'What came of it' })
         : await screen.findByText('Nothing was kept from this Task.');
       expect(overview.firstElementChild).toBe(said);
+      await waitFor(() => expect(goal?.hasAttribute('hidden')).toBe(false));
+    },
+  );
+
+  test.each([
+    ['cannot be read', { error: new Error('offline') }],
+    ['is read again later', { isLoading: false }],
+  ])(
+    'on a phone, a finished Task shows its goal when its result %s',
+    async (_, then) => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === MOBILE_MEDIA_QUERY,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      onTestFinished(() => {
+        window.matchMedia = matchMedia;
+      });
+      queryResult.data = graph({ status: 'done' });
+      turnReferencesResult.data = undefined;
+      turnReferencesResult.isLoading = true;
+      const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+        openDetails: false,
+      });
+      const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+      const goal = within(overview).getByText('Goal');
+      expect(goal.closest('[hidden]')).not.toBeNull();
+      Object.assign(turnReferencesResult, { isLoading: false, ...then });
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      await waitFor(() => expect(goal.closest('[hidden]')).toBeNull());
+      // Every later read asks again who may see an answer.
+      Object.assign(turnReferencesResult, {
+        isLoading: true,
+        error: undefined,
+      });
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(goal.closest('[hidden]')).toBeNull();
     },
   );
 

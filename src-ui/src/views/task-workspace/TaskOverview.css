@@ -7,9 +7,13 @@
   display: none;
 }
 /* On a phone, what is happening stands above both columns. */
-.task-overview > .task-next {
+.task-overview > :is(.task-next, .skeleton-block) {
   flex: 1 1 100%;
   min-inline-size: 0;
+}
+/* Read already, shown once what stands above it is there. */
+.task-overview > [hidden] {
+  display: none;
 }
 .task-relationships .page-section__body {
   display: grid;
