@@ -437,7 +437,7 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
     });
     await page.goto(origin);
     await page
-      .getByRole('switch', { name: 'Save offline reading copies' })
+      .getByRole('switch', { name: 'Read chats without a connection' })
       .waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);

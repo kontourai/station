@@ -19,7 +19,7 @@ export interface PrivacyLine {
   value?: string;
 }
 
-export const KONTOUR_DAILY_SENTENCE = 'To Kontour, each day you use it';
+export const KONTOUR_DAILY_SENTENCE = 'To Kontour, at most once a day';
 
 /** The answer in force for a receiver; undefined while nobody has given one. */
 export function sharingAnswer(

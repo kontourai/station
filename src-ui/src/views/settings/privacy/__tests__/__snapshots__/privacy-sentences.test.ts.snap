@@ -1,0 +1,77 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Detailed adds exactly the events its sentence was written for > envelope 1`] = `
+{
+  "batch": {
+    "distinct_id": "SHA-256 of a separate random installation UUID concatenated with the publisher ID and UTC YYYY-MM; rotates monthly and is not a person identity.",
+    "events": "One through twenty inventory observations.",
+    "inventory_revision": "SHA-256 of the disclosed envelope and event inventory.",
+    "schema_version": "Protocol version 1.",
+  },
+  "build": {
+    "arch": "CPU architecture from the startup inventory.",
+    "channel": "Optional stable, preview, nightly, dev or source-checkout.",
+    "dirty": "Optional boolean supplied by the immutable build stamp.",
+    "platform": "Operating-system platform from the startup inventory.",
+    "sha": "Optional full 40 or 64 hex Git hash, paired with sha_source.",
+    "sha_source": "Optional build-stamp or checkout; checkout does not identify served bundle bytes.",
+    "version": "SemVer application version, present on every event.",
+  },
+  "observation": {
+    "build": "Allowlisted immutable process build metadata; missing facts stay absent.",
+    "event": "One name from the classified event inventory.",
+    "event_id": "Random UUID assigned once at observation; unchanged on retry.",
+    "observed_at": "Canonical UTC producer wall-clock time at buffer admission, rounded down to the minute.",
+    "occurred_at": "Canonical UTC producer wall-clock time when track was called, rounded down to the minute.",
+    "properties": "Only the event-specific classified properties below.",
+  },
+}
+`;
+
+exports[`Detailed adds exactly the events its sentence was written for > events 1`] = `
+{
+  "client_connected": [
+    "device_class",
+    "surface",
+    "version",
+  ],
+  "engine_connect_failed": [
+    "engine",
+  ],
+  "engine_turn": [
+    "engine",
+    "outcome",
+  ],
+  "pane_opened": [
+    "pane",
+  ],
+  "plugin_disabled_after_crash": [
+    "plugin",
+  ],
+  "plugin_installed": [
+    "plugin",
+  ],
+  "plugin_removed": [
+    "plugin",
+  ],
+  "safe_mode_entered": [
+    "reason",
+  ],
+  "session_recovery": [
+    "decision",
+    "failure_kind",
+    "outcome",
+  ],
+  "setting_category_changed": [
+    "category",
+  ],
+  "setup_abandoned": [
+    "step",
+  ],
+  "station_started": [
+    "arch",
+    "platform",
+    "version",
+  ],
+}
+`;
