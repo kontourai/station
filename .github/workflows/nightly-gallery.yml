@@ -122,7 +122,10 @@ jobs:
       # built and booted successfully). A container job's PID 1 is GitHub's
       # keepalive, which does not reap; tini does.
       options: --ipc=host --init
-    timeout-minutes: 60
+    # A cap, not the expected time, and the same as the PR check's. One shard
+    # photographed for 26 minutes (run 51225001416); a whole capture took 42 to
+    # 55 minutes in one job on 2026-12-25 (runs 51703580022 and 51803362699).
+    timeout-minutes: 90
     defaults:
       run:
         # A CONTAINER job's default shell is `sh`, not the `bash` a job on the
@@ -254,7 +257,7 @@ jobs:
       - id: capture
         name: Capture screenshot bucket
         continue-on-error: true
-        timeout-minutes: 50
+        timeout-minutes: 80
         env:
           SCREENS: ${{ matrix.screens }}
         run: npm run test:e2e:screenshot -- --screens="$SCREENS"

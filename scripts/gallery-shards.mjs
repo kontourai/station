@@ -34,8 +34,8 @@ import { invokedDirectly } from './lib/module-entry.mjs';
  * runners, which the nightly must fit whichever runner it is given. On
  * 2026-12-22 the five full captures that finished 628 screens there took 3093
  * to 3448 s, at most 5.5 s a screen with the build and boot; setup added about
- * 3 minutes. So 400 screens is about 40 minutes of the job's 60 (50 for the
- * capture itself). Raising this spends that headroom to save a runner.
+ * 3 minutes. So 400 screens is about 40 minutes of the job's 90 (80 for the
+ * capture itself). Raising this makes every run longer to save a runner.
  */
 export const SCREENS_PER_SHARD = 400;
 
