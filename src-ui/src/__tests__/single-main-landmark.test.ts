@@ -28,6 +28,8 @@ const SRC = join(import.meta.dirname, '..');
 const PRE_SHELL_MAIN_OWNERS = new Set([
   // The whole-window access gate, rendered instead of `<App>`.
   'components/LocalUiSessionGate.tsx',
+  // Rendered by that gate while the Station behind the page is starting.
+  'components/StationStarting.tsx',
   // Replaces the shell with its reader while the shell subtree is hidden.
   'components/OfflineReadingBoundary.tsx',
   // Rendered by that gate, in place of the shell.
