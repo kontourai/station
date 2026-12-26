@@ -1,0 +1,9 @@
+{
+  "revision": "319d1afb9d2a5b1b938fef2114111d2ab32cf798",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The small text of a choice has a class of its own; words and choices are unchanged.","inputs":["src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"A narrower selector for the same muted look.","inputs":["src-ui/src/components/UsageSharing.css"]}
+  ]
+}
