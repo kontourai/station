@@ -1,0 +1,49 @@
+{
+  "revision": "d335d7d7b075294cea2c2bfb1bb5561fc99200f2",
+
+  "notes": [
+    {"path":"README.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/design/cli-product.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/android-build.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/nightly.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/reference/cli.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"packaging/manifest/README.md","note":"Only the end of an install that finds no Stable file changed: it names the Nightly command before the first Stable, and says that Stable could not be reached otherwise. Channels, manifests, signatures, paths and what is installed are as the pages say; no page quotes the sentence.","inputs":["install.sh"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"The same change as in install.sh, inside the generated installer core. What it checks, installs and refuses is as described.","inputs":["install.ps1"]},
+
+    {"path":"docs/user/getting-started.md","note":"The same change as in install.sh, inside the generated installer core. What it checks, installs and refuses is as described.","inputs":["install.ps1"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"One new question to GitHub's latest release after a missing Stable file. The byte limits and retries of downloads are unchanged.","inputs":["packages/shared/src/installer/download.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Only the words after a missing Stable file changed; the plan's steps are unchanged.","inputs":["packages/shared/src/installer/install.ts"]}
+  ]
+}
