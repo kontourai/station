@@ -357,6 +357,7 @@ function ProjectOperatorPage({
               <ProjectRoom
                 slug={slug}
                 projectId={project.id}
+                folder={project.workingDirectory}
                 requestScope={requestScope}
                 variant="full"
                 onOpenRoom={openRoom}

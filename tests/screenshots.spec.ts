@@ -6704,8 +6704,12 @@ function channelNavigationScreens(): Screen[] {
                 const projectRow = sidebar
                   .locator('.sidebar__project-row')
                   .filter({ has: project });
+                // The narrow panel shows a dot, not the count, in the badges
+                // beside the Project's button.
                 await expect(
-                  projectRow.getByText('1', { exact: true }),
+                  projectRow.locator(
+                    '.sidebar__rail-project-badges .nav-row__dot',
+                  ),
                 ).toBeVisible();
                 await project.click();
                 const views = page.getByRole('dialog', {

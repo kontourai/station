@@ -1797,6 +1797,10 @@ which kiro-cli
 
 If the binary is installed but not on the server's PATH, use an absolute path in `command`.
 
+On Windows npm installs a program as a `.cmd`. Station reads which program is
+behind it and starts that one, never a shell. It knows npm's launchers and
+Cursor's; for any other it says so, and `command` needs the program itself.
+
 ### Probe does not establish availability
 
 The reason shown in Station (`lastError.message`) is written for people: it names the engine, says a time-out as the wait that ran out ("didn't answer within a minute"), and says a command that cannot be found or run, including one with its arguments typed into the command, in words. The raw error is in the server log. An engine whose built-in entry sets a `minimumVersion` and whose installed version is older says so instead (`lastError.code` `engine-update-required`), with the update step. Check server logs for `[ACPProcess]` entries and `ACPProbe failed` warnings. Common causes:

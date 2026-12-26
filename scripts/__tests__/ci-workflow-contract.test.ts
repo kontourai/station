@@ -1112,8 +1112,6 @@ describe('CI verification workflow contracts', () => {
     // Reason strings are the contract. "Publishes" means there is nothing to
     // verify before merge; "reduced PR lane" names where the PR signal lives.
     const declared: Record<string, string> = {
-      '.github/workflows/main-qualification.yml':
-        'coalesced exhaustive qualification of merged main; bounded affected tests and browser/static integration run in PR CI',
       '.github/workflows/pages.yml':
         'publishes GitHub Pages from merged main; nothing to pre-verify',
       '.github/workflows/publish-packages.yml':
@@ -4902,19 +4900,14 @@ describe('hosted qualification workflow covers the full regression', () => {
       expect(text).not.toContain('--exclude-quarantined');
   });
 
-  it('qualifies UI-only main pushes and reconciles health after qualification and Nightly', () => {
+  it('runs main qualification on schedule and manual dispatch and reconciles health after qualification and Nightly', () => {
     const qualification = load(workflow('main-qualification.yml')) as {
       name: string;
-      on: { push: unknown };
+      on: { push?: unknown; schedule?: unknown; workflow_dispatch?: unknown };
     };
-    expect(qualification.on.push).toEqual({
-      branches: ['main'],
-      'paths-ignore': [
-        'docs/reference/deploy-ledger.json',
-        'docs/reference/deploy-ledger.md',
-        'docs/user/whats-new.md',
-      ],
-    });
+    expect(qualification.on.push).toBeUndefined();
+    expect(qualification.on.schedule).toEqual([{ cron: '17 */6 * * *' }]);
+    expect(qualification.on.workflow_dispatch).toBeDefined();
     expect(qualification).toMatchObject({
       jobs: {
         qualification: {

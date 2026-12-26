@@ -1408,13 +1408,42 @@ If you have dashboards, alerts, saved queries, or cardinality groupings keyed on
 
 It remains a stable **pseudonymous** installation identifier: consistent within your collector, so per-install grouping still works. It is not "anonymous" in a sense implying unlinkability inside a store that also holds other data about that install.
 
-This is not the complete SDK resource inventory. The pinned Node SDK defaults
-to environment, process, and host detectors unless its detector configuration
-is overridden. Those can add host name/ID, process owner, executable and command
-arguments. A random installation ID does not remove those other fields.
-Inspect the effective SDK configuration and emitted resource before making a
-claim about identity linkage. This audit inspected the pinned implementation;
-it did not read real detector values or send them to a collector.
+Besides these two, a payload's resource carries `service.name` (from
+`OTEL_SERVICE_NAME`), the SDK's own `telemetry.sdk.language`,
+`telemetry.sdk.name` and `telemetry.sdk.version`, and whatever you name yourself
+in `OTEL_RESOURCE_ATTRIBUTES`. Station does not add the computer's name, the
+login name or the command line. It names its resource detectors itself, so
+`OTEL_NODE_RESOURCE_DETECTORS` has no effect; to add a field, put it in
+`OTEL_RESOURCE_ATTRIBUTES`. The
+[resource field test](../../src-server/__tests__/telemetry-resource-fields.test.ts)
+reads the complete list from what the real SDK sends to a loopback collector.
+Collectors and dashboards that group by `host.name` or a `process.*` field no
+longer receive it from Station.
+
+### What a request record says
+
+A trace is made of request records. Each says which kind of request it was, how
+it ended and how long it took, and nothing else about it. Station builds this
+list itself before a record leaves, so every collector gets the same:
+
+| Record | What it carries |
+| --- | --- |
+| A request to Station | Method, status and the route pattern, such as `GET /api/projects/:slug/files`. An address Station does not have carries the method only. |
+| A request Station sends | Method, status, and the host and port it went to. For an AWS call, the service and operation names. |
+| A chat turn | The Agent's name, the names of the tools it called, and token counts. |
+| An error | Its kind, such as `TypeError`, not its text. |
+
+The path as it was called, its query, the caller's address, the name Station was
+called by and the browser's name are not sent. Agent and tool names are names you
+or a plugin chose, so choose them knowing they are sent. The
+[request record test](../../src-server/__tests__/telemetry-span-privacy.test.ts)
+sends requests with made-up private values and reads what arrives;
+[the list itself](../../src-server/telemetry-request-records.ts) names what is
+kept.
+
+Measurements are separate. They carry the labels their call sites give them, and
+some of those are names: Agent, tool, tool server, skill, plugin and model. They
+count what is used. A Project's name is not among them.
 
 ## Local Event History and Retention
 
@@ -1555,7 +1584,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.cost.estimated` | Positive primary-chat estimates with supported pricing; not total provider spending | `agent`, `plugin` |
 | <a id="plugins"></a>`station.plugin.installs`, `station.plugin.uninstalls`, `station.plugin.updates`, `station.plugin.settings_updates` | Their plugin lifecycle/settings operations | `plugin` |
 | <a id="crud-operations"></a>`station.agent.operations` | Agent route and service operations | `op` or `operation`, sometimes `agent` |
-| `station.project.operations` | Project route and service operations | `op` or `operation`, sometimes `project`, `outcome`, `source` |
+| `station.project.operations` | Project route and service operations | `op` or `operation`, sometimes `outcome`, `source` |
 | `station.tool.definitions.operations` | Tool-definition management, separate from tool execution | `op` |
 | <a id="providers--infrastructure"></a>`station.provider.operations` | Provider management and adapter outcomes | `op` or `operation`, plus `type`, `provider`, `reason`, `model_options`, `outcome`, `status` where supplied |
 | `station.notification.operations` | Notification service/route operations | `op` |
@@ -1581,7 +1610,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.auth.operations` | Auth status, renewal and user search operations | `operation` |
 | `station.filetree.operations` | Filesystem route and file-tree/preview service operations | `op` or `operation`, sometimes `outcome` |
 | `station.registry.operations` | Registry operations | `operation`, with `outcome`, `source`, `item` where supplied |
-| <a id="skills"></a>`station.skill.discoveries` | Discovery passes; the discovered count is an attribute | `count`, `projectSlug` |
+| <a id="skills"></a>`station.skill.discoveries` | Discovery passes; the discovered count is an attribute | `count`, `scope` (`project` or `global`) |
 | `station.skill.activations` | `activate_skill` tool calls, including failed reads; not proof an Agent executed a skill | `skill` |
 | <a id="other"></a>`station.analytics.operations` | Analytics route operations | `op` |
 | `station.bedrock.operations` | Model catalog and Bedrock operations | `op` |
@@ -1746,7 +1775,7 @@ That call neither forces it to be a root span nor makes it the active context.
 exist and an active span is available; the code does not establish that every
 such event belongs to the new chat span. Other engines have their own paths.
 The stream owner settles its span once after finalization. A thrown stream or
-finalization error is recorded as ERROR, with the exception on the source
+finalization error is recorded as ERROR, with the kind of error on the source
 span. A terminal stream reason of `error` is also ERROR. A normally drained
 invocation is OK. Confirmed client cancellation and
 requests that never enter the agent remain unset. The Collector's trace
@@ -1757,7 +1786,6 @@ The conditional event write looks like this:
 ```ts
 trace.getActiveSpan()?.addEvent('tool-call', {
   ...(chunk.toolName ? { 'tool.name': chunk.toolName } : {}),
-  'tool.call_id': chunk.toolCallId,
 });
 ```
 

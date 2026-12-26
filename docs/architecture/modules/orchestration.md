@@ -2121,7 +2121,7 @@ receives owner/member/guest history projections and paging ports without changin
 their publication or redaction rules. [useInboxPanelController](../../../src-ui/src/components/chat-dock/useInboxPanelController.ts)
 owns activation, scope, status filtering, snooze, dismissal and undo for the Inbox.
 [ChatWorkspaceLists](../../../src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx)
-uses that controller for the sidebar and chat palette. The activation stays
+uses that controller for the chat palette. The activation stays
 current while a stored conversation opens and the palette closes on success.
 
 The owning connection also scopes the managed approval-policy summary; remote

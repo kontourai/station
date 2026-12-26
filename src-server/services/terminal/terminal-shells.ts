@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+
 export interface ShellCandidate {
   shell: string;
   args?: string[];
@@ -7,6 +10,23 @@ interface TerminalShellResolutionInput {
   configuredShell?: string;
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;
+}
+
+/**
+ * Whether this host has `shell`. Asked before a start because on Linux a
+ * terminal with a missing program "starts" and ends at once, so nothing would
+ * move on to the next shell. Windows reports a missing program itself.
+ */
+export function terminalShellInstalled(
+  shell: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform === 'win32') return true;
+  if (shell.includes('/')) return existsSync(shell);
+  return (env.PATH ?? '/usr/bin:/bin')
+    .split(delimiter)
+    .some((directory) => existsSync(join(directory || '.', shell)));
 }
 
 export function resolveTerminalShellCandidates({
@@ -48,18 +68,19 @@ export function resolveTerminalShellCandidates({
  * so the two cannot disagree.
  *
  * Deliberately "tries first", not "uses": a spawn falls through to the next
- * candidate when one fails to start, and nothing here launches a process to
- * find out. `source` says whether the environment supplied it, so a caller can
+ * candidate when one is not installed. `source` says whether the environment supplied it, so a caller can
  * attribute the value rather than assert an origin it did not compute.
  */
 export function defaultTerminalShell(input: {
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;
+  installed?: (shell: string) => boolean;
 }): { shell: string; source: 'env' | 'platform-fallback' } | undefined {
+  const { installed = () => true } = input;
   const first = resolveTerminalShellCandidates({
     platform: input.platform,
     env: input.env,
-  })[0];
+  }).find((candidate) => installed(candidate.shell));
   if (!first) return undefined;
   const fromEnv =
     first.shell === input.env.SHELL ||

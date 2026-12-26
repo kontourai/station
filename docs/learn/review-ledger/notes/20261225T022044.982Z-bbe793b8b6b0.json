@@ -1,0 +1,61 @@
+{
+  "revision": "4f7b083e569124378b0b2de24d763bc49d8b9aaa",
+
+  "notes": [
+    {"path":"README.md","note":"Checked: cli.md changed only in the prepare-identity paragraph; the commands this page names are unchanged.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked: cli.md changed only in the prepare-identity paragraph; the commands this page names are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Project rows: the same modules own identity, membership and routes.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","src-server/routes/projects/project-identity-routes.ts","src-server/routes/projects/projects.ts","src-server/services/projects/project-identity-service.ts","src-server/services/projects/project-membership-service.ts","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Updated: the manifest store owns the check for a start, identity/prepare and sharing. Compared with completeProjectManifest and its callers.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/project-identity-routes.ts","src-server/routes/projects/projects.ts","src-server/services/projects/__tests__/project-identity-service.test.ts","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked: cli.md changed only in the prepare-identity paragraph; the commands this page names are unchanged.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Updated the prepare paragraph with its refusal. The rest (attach, sidecar, decision that nothing is written on doubt) still matches the store.","inputs":["docs/design/portable-project-identity.md","packages/contracts/src/project-identity.ts","src-server/services/projects/project-identity-service.ts","src-ui/src/views/project-settings/TaskConnectionsSection.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Updated: enabling sharing can answer 409 project_setup_unfinished. Authority and disclosure rules are unchanged.","inputs":["docs/design/project-membership.md","src-server/routes/projects/project-membership-routes.ts","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked: the contract gained one refusal code and its sentences; the identity shape this page uses is unchanged.","inputs":["docs/design/remote-execution-preparation.md","packages/contracts/src/project-identity.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked: api.md changed only in Durable Project creation, which this page does not rely on.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked: api.md changed only in Durable Project creation, which this page does not rely on.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the paragraph about Projects without an identity: the read still answers project_identity_not_prepared, and the tiles are unchanged.","inputs":["docs/guides/connections.md","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked: authority, roles and disclosure are unchanged. Turning on sharing now refuses with a reason where the Project identity would be guessed; this page does not describe that step.","inputs":["docs/guides/deployment-authentication.md","src-server/services/projects/project-membership-service.ts","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked: projects.ts changed only in a comment about repository anchors.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: api.md changed only in Durable Project creation, which this page does not rely on.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked: authority, roles and disclosure are unchanged. Turning on sharing now refuses with a reason where the Project identity would be guessed; this page does not describe that step.","inputs":["docs/guides/local-collaboration-lab.md","src-server/services/projects/project-membership-service.ts","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked: authority, roles and disclosure are unchanged. Turning on sharing now refuses with a reason where the Project identity would be guessed; this page does not describe that step.","inputs":["docs/guides/machine-relationships.md","src-server/services/projects/project-membership-service.ts","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked: projects.ts changed only in a comment about repository anchors.","inputs":["docs/guides/workspace-packages.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked: authority, roles and disclosure are unchanged. Turning on sharing now refuses with a reason where the Project identity would be guessed; this page does not describe that step.","inputs":["docs/plans/multiplayer-access-control.md","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Updated Durable Project creation with the refusal and a table of obstacles. Compared with the route and the contract.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Updated prepare-identity: it refuses and writes nothing where the identity would be guessed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Updated prepareProjectIdentity with the 409 code and details.obstacle; the example and the other identity clients are unchanged.","inputs":["docs/reference/sdk.md","src-server/routes/projects/project-identity-routes.ts","src-server/routes/projects/project-membership-routes.ts","src-server/services/projects/project-identity-service.ts","src-server/services/projects/project-membership-service.ts","src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The generated bundle was rebuilt after the docs change; this page describes how it is built, which is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked: authority, roles and disclosure are unchanged. Turning on sharing now refuses with a reason where the Project identity would be guessed; this page does not describe that step.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/projects/project-membership-service.ts","src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Checked: projects.ts changed only in a comment about repository anchors.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Updated the unfinished-setup row: the page says what is in the way under the button, with Open settings.","inputs":["docs/user/concepts.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the New project recovery steps: Finish setup there resumes a saved request, which is unchanged.","inputs":["docs/user/getting-started.md","src-server/services/projects/project-service.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked: projects.ts changed only in a comment about repository anchors.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked: cli.md changed only in the prepare-identity paragraph; the commands this page names are unchanged.","inputs":["packages/cli/README.md","docs/reference/cli.md"]}
+  ]
+}

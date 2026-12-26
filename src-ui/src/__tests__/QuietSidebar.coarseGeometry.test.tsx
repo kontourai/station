@@ -88,6 +88,13 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('../contexts/RegionModelContext', () => ({
   useRegionModelOptional: () => null,
 }));
+// The place rows read these to say which page is current and which rows show.
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurfacePage: () => () => {},
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { name: 'Ada Lovelace' } }),
 }));
@@ -115,12 +122,14 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
 
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import PinnedRows from '../components/project-sidebar/PinnedRows';
+import { ProjectSidebarNav } from '../components/project-sidebar/ProjectSidebarNav';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/NavRow.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
   '../components/project-sidebar/PinnedRows.css',
@@ -163,7 +172,12 @@ async function drawerMarkup(): Promise<string> {
   const { container, unmount } = render(
     <QueryClientProvider client={queryClient}>
       <div className="sidebar__body">
-        <QuietSidebarPart part="places" {...props} />
+        <ProjectSidebarNav
+          {...props}
+          onOpenDockChats={() => {}}
+          dockChats="list in the dock"
+          chatsNeedYou={0}
+        />
         <AccountPreferencesContext.Provider value={PINS_ACCOUNT}>
           <PinnedRows {...props} />
         </AccountPreferencesContext.Provider>

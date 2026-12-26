@@ -1102,8 +1102,10 @@ Station's pinned workspace dependencies.
 
 The required `PR title policy` commit status applies the same grammar to live
 squash titles using trusted workflow code. It validates all open main-target
-PRs sharing a head, so correcting one cannot hide another invalid title. Title/body edits rerun that small check,
-not source CI. A title correction cannot clear an actual source-check failure.
+PRs sharing a head, so correcting one cannot hide another invalid title.
+On open PRs, title and body edits rerun only that check. Edits after closure
+leave the title status unchanged. A title correction cannot clear a source-check
+failure.
 
 Commit subjects follow the Conventional Commits grammar enforced by the
 repository hooks:
