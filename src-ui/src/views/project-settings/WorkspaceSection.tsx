@@ -1,10 +1,10 @@
 import type { PullRequestClientContext } from '@kontourai/station-contracts/pull-request-provider';
 import '@kontourai/station-sdk/choice-tile.css';
 import { EnvironmentPicker } from '../../components/EnvironmentPicker';
+import { NO_COPIES_WITH_JJ } from '../../components/modals/new-chat-modal-utils';
 import { PageSection } from '../../components/PageSection';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { useConfig } from '../../contexts/ConfigContext';
-import { NO_COPIES_WITH_JJ } from '../../hooks/startContext';
 import { useGitStatus } from '../../hooks/useGitStatus';
 import {
   stationWorkspaceModeLabel,

@@ -2,15 +2,11 @@ import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/proje
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { RefetchOptions } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { resolveNewChatInitialContext } from '../components/modals/new-chat-modal-utils';
+import {
+  NO_COPIES_WITH_JJ,
+  resolveNewChatInitialContext,
+} from '../components/modals/new-chat-modal-utils';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
-
-/**
- * Said wherever a separate copy could be chosen in a jj repository. It lives
- * here because the start page loads this file anyway: from a file of its own it
- * would cost one more request there.
- */
-export const NO_COPIES_WITH_JJ = 'Separate copies don’t work with jj yet.';
 
 /**
  * The context a start opens in, from the project the start defaults to: a
