@@ -192,15 +192,30 @@ const COMES_FIRST = new Set([
 ]);
 /** Every job is queued for some seconds; this long means it waits. */
 const WAITS_AFTER_MS = 60_000;
+/** Hosted machines this account may use at one time, of all kinds together. */
+const PLACES = 20;
+const labelled = (job, pattern) =>
+  (job.labels ?? []).some((label) => pattern.test(label));
 
-/** Jobs that have waited for a machine, not for another job or a turn. */
-export const waitingJobs = (jobs, now = Date.now()) =>
-  jobs.filter(
-    ({ status, created_at: created }) =>
-      status === 'queued' && now - Date.parse(created) > WAITS_AFTER_MS,
+/**
+ * Jobs that wait for a machine this run would take: Linux ones, and every
+ * kind once all places are taken. A job that waits for a Mac or for Windows
+ * while places are free waits for nothing we hold. `first` are the jobs of
+ * pull requests and the merge queue, `all` those of every run.
+ */
+export function waitingJobs(first, all, now = Date.now()) {
+  const taken = all.filter(
+    (job) => job.status === 'in_progress' && !labelled(job, /^self-hosted$/),
   ).length;
+  return first.filter(
+    (job) =>
+      job.status === 'queued' &&
+      now - Date.parse(job.created_at) > WAITS_AFTER_MS &&
+      (taken >= PLACES || labelled(job, /^ubuntu-/)),
+  ).length;
+}
 
-/** `true` as soon as no pull request or merge group waits for a machine. */
+/** `true` as soon as no pull request or merge group waits for our machines. */
 async function machinesAreFree(minutes) {
   const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
   const read = async (path) => {
@@ -213,14 +228,16 @@ async function machinesAreFree(minutes) {
   };
   const end = Date.now() + minutes * 60_000;
   for (;;) {
-    let waiting = 0;
+    const first = [];
+    const all = [];
     for (const status of ['queued', 'in_progress'])
       for (const run of (await read(`?status=${status}&per_page=100`))
-        .workflow_runs)
-        if (COMES_FIRST.has(run.event))
-          waiting += waitingJobs(
-            (await read(`/${run.id}/jobs?per_page=100`)).jobs,
-          );
+        .workflow_runs) {
+        const { jobs } = await read(`/${run.id}/jobs?per_page=100`);
+        all.push(...jobs);
+        if (COMES_FIRST.has(run.event)) first.push(...jobs);
+      }
+    const waiting = waitingJobs(first, all);
     if (waiting === 0) return true;
     console.log(`${waiting} job(s) of others wait for a machine.`);
     if (Date.now() >= end) return false;

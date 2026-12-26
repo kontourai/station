@@ -1587,7 +1587,8 @@ Without `specs` it runs every spec that may run there, in parts of about ten
 minutes, three at a time. The branch must be in this repository. The result is one
 line for each file: passed, failed with the first failure, skipped or not finished;
 pictures and traces of the failures are its artifacts. It waits while pull requests
-or the merge queue wait for a machine. If they still do after 20 minutes, the
+or the merge queue wait for a Linux machine, or for any once all 20 places are
+taken. If they still do after 20 minutes, the
 result begins with **Not run, others needed the machines**, and is red so that it
 never looks like a pass: use **Re-run failed jobs** later. One run goes at a time,
 and a part ends after 35 minutes at most. Whoever started a run watches it; anybody

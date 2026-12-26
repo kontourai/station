@@ -194,20 +194,39 @@ describe('the result', () => {
   });
 });
 
-it('gives way to jobs that wait for a machine, not to those just created', () => {
+describe('giving way', () => {
   const now = Date.parse('2026-12-26T12:00:00Z');
-  const job = (status: string, created_at: string) => ({ status, created_at });
-  expect(
-    waitingJobs(
-      [
-        job('queued', '2026-12-26T11:58:00Z'),
-        job('queued', '2026-12-26T11:59:50Z'),
-        job('pending', '2026-12-26T11:00:00Z'),
-        job('in_progress', '2026-12-26T11:00:00Z'),
-      ],
-      now,
-    ),
-  ).toBe(1);
+  const job = (
+    status: string,
+    label = 'ubuntu-24.04',
+    created_at = '2026-12-26T11:30:00Z',
+  ) => ({ status, labels: [label], created_at });
+  const running = (count: number, label?: string) =>
+    Array.from({ length: count }, () => job('in_progress', label));
+
+  it('counts jobs that wait for a Linux machine, not those just created', () => {
+    const first = [
+      job('queued'),
+      job('queued', 'ubuntu-22.04'),
+      job('queued', 'ubuntu-24.04', '2026-12-26T11:59:50Z'),
+      job('pending'),
+      ...running(1),
+    ];
+    expect(waitingJobs(first, first, now)).toBe(2);
+  });
+
+  it('goes ahead while a job waits for a Mac and places are free', () => {
+    const first = [job('queued', 'macos-26'), job('queued', 'windows-2025')];
+    expect(waitingJobs(first, [...first, ...running(19)], now)).toBe(0);
+    // Our own machines take none of the hosted places.
+    const own = running(5, 'self-hosted');
+    expect(waitingJobs(first, [...first, ...running(19), ...own], now)).toBe(0);
+  });
+
+  it('gives way to every kind of machine once all places are taken', () => {
+    const first = [job('queued', 'macos-26')];
+    expect(waitingJobs(first, [...first, ...running(20)], now)).toBe(1);
+  });
 });
 
 it('gives the branch no secret, no write access and no cache', () => {
