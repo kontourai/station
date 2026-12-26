@@ -1,0 +1,13 @@
+{
+  "revision": "8386e0cff9fa1cfe728f7142049713b09df73ed6",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"After merging main: this branch connects only the Browser's page size in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"After merging main: this branch connects only the Browser's page size in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"After merging main: this branch connects only the Browser's page size in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"After merging main: this branch connects only the Browser's page size in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
