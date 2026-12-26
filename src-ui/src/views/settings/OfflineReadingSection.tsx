@@ -3,6 +3,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { PageRow } from '../../components/PageRow';
 import { ErrorState } from '../../components/state/ErrorState';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -14,7 +15,6 @@ import {
   subscribeOfflineReading,
 } from '../../lib/offlineReading';
 import { requestPersistentStorage } from '../../lib/persistentStorage';
-import { PrivacyRow } from './privacy/PrivacyRow';
 import { settingsRow } from './settings-catalog';
 
 /** Keeps recent chats readable on this device while Station can't be reached. */
@@ -65,9 +65,9 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
   };
   const copies = saved.data?.copies.length ?? 0;
   return (
-    <PrivacyRow
+    <PageRow
       {...settingsRow('offline-reading')}
-      mark="none"
+      className="page-row--control-inline"
       description={
         <>
           Anyone using {currentDeviceNoun().noun} can read them, pasted
@@ -109,6 +109,6 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
           retrying={saved.isFetching}
         />
       )}
-    </PrivacyRow>
+    </PageRow>
   );
 }

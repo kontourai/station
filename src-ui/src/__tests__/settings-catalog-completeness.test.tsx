@@ -406,7 +406,7 @@ vi.mock('@kontourai/station-sdk', async () => {
       dataUpdatedAt: projectReadAt,
     }),
     useUpdateProjectMutation: () => ({ mutateAsync: updateProjectAsync }),
-    // Settings mounts `UsageTelemetryDisclosure`, and #1608 made its decision
+    // Settings mounts the usage choice, and #1608 made its decision
     // hook read the shared `['config']` query and its write path so the offered
     // choice cannot contradict a setting changed since the inventory was
     // fetched. Both are reached before the disclosure's own early return, so

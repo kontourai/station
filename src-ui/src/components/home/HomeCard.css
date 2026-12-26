@@ -90,7 +90,9 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
+/* The list starts under the question, not under its icon. */
 .usage-numbers-card__contents {
   max-height: min(40vh, 24rem);
+  margin-inline-start: calc(1rem + var(--k-space-3));
   overflow-y: auto;
 }
