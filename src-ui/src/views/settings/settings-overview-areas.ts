@@ -30,7 +30,11 @@ const AREAS: readonly {
     openPage: true,
   },
   { setting: 'default-workspace-isolation', title: 'Workspaces and terminals' },
-  { setting: 'usage-telemetry', title: 'Privacy & sharing' },
+  {
+    setting: 'offline-reading',
+    title: 'Privacy & sharing',
+    openPage: true,
+  },
   { setting: 'knowledge-conversation-history', title: 'Memory' },
   { setting: 'core-app-updates', title: 'Updates and backup' },
 ];

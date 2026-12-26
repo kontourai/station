@@ -6,7 +6,6 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
-import { PageRow } from '../../components/PageRow';
 import { ErrorState } from '../../components/state/ErrorState';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -22,15 +21,16 @@ import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
+import { PrivacyRow } from './privacy/PrivacyRow';
+import { settingsRow } from './settings-catalog';
 
-export function OfflineReadingSection() {
+/** Keeps recent chats readable on this device while Station can't be reached. */
+export function OfflineReadingRow() {
   const { namespace } = useAuthorityPersistence();
-  return namespace ? (
-    <VerifiedOfflineReadingSection namespace={namespace} />
-  ) : null;
+  return namespace ? <VerifiedOfflineReadingRow namespace={namespace} /> : null;
 }
 
-function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
+function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
   const scope = useHostRequestAuthorityScope();
   const { captureCredentialEvidence } = useConnections();
   const evidence = captureCredentialEvidence();
@@ -71,26 +71,25 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
       );
       await saved.refetch();
     } catch {
-      setError('Offline storage is unavailable. Your change was not saved.');
+      setError('This device can’t keep copies. Nothing was changed.');
     } finally {
       setBusy(false);
     }
   };
   return (
     <div className="content-stack">
-      <PageRow
-        title={<h3>Offline reading on this device</h3>}
+      <PrivacyRow
+        {...settingsRow('offline-reading')}
+        mark="none"
         description={
           <>
-            Anyone using {currentDeviceNoun().noun} can read unencrypted chat
-            text and pasted secrets for 24 hours. Turning this off clears
-            copies.
+            Keeps a copy here for 24 hours. Anyone using{' '}
+            {currentDeviceNoun().noun} can read it, pasted passwords too.
           </>
         }
         control={
           <Toggle
-            label="Save offline reading copies"
-            showStateLabel
+            label="Read chats without a connection"
             checked={saved.data?.enabled ?? false}
             disabled={
               !namespace ||
@@ -107,22 +106,22 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
       {saved.isError ? (
         <ErrorState
           variant="compact"
-          title="Offline storage is unavailable."
+          title="This device can’t keep copies"
           onRetry={() => void refetch()}
           retrying={saved.isFetching}
         />
       ) : (
         error && <p role="alert">{error}</p>
       )}
-      <Button
-        variant="secondary"
-        disabled={
-          !scope || !binding || busy || (!saved.isError && !saved.data?.enabled)
-        }
-        onClick={() => void change(false)}
-      >
-        Clear copies and stop saving
-      </Button>
+      {saved.isError && (
+        <Button
+          variant="secondary"
+          disabled={!scope || !binding || busy}
+          onClick={() => void change(false)}
+        >
+          Clear the copies here
+        </Button>
+      )}
       <details className="editor-disclosure">
         <summary>Details</summary>
         <ul>

@@ -52,7 +52,7 @@ beforeAll(async () => {
     import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
     import {useMobileVisualViewport} from '${ROOT}/src-ui/src/hooks/useMobileVisualViewport';
-    import {OfflineReadingSection} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
+    import {OfflineReadingRow} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
     window.reading=reading;
     window.openWarm=()=>import('./warm-surface');
@@ -75,7 +75,7 @@ beforeAll(async () => {
       window.openDock=setDock;
       return dock ? <Dock size={dock}/> : <main className="app" style={{padding:'var(--k-space-4)'}}>
         <h1>Live app</h1>
-        <OfflineReadingSection/>
+        <OfflineReadingRow/>
         <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
       </main>;
     }

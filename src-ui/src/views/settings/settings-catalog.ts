@@ -26,7 +26,10 @@ export type SettingsSectionId =
   | 'device-hosts'
   | 'host-runtime'
   | 'sources'
+  // Privacy: one row for each receiver, and the pages behind those rows.
   | 'telemetry'
+  | 'usage-numbers'
+  | 'own-monitoring'
   | 'permissions'
   | 'diagnostics'
   // #2182: renamed from 'agent-defaults'. "Defaults" named a precedence
@@ -137,7 +140,7 @@ export const SETTINGS_SECTIONS = [
   },
   {
     id: 'answer-shares',
-    title: 'Shared answers',
+    title: 'Links to your answers',
     group: 'this-station',
     synonyms: ['published replies', 'public links'],
   },
@@ -204,6 +207,18 @@ export const SETTINGS_SECTIONS = [
     title: 'Privacy & sharing',
     group: 'this-station',
     synonyms: ['analytics', 'data collection', 'privacy'],
+  },
+  {
+    id: 'usage-numbers',
+    title: 'Usage numbers',
+    group: 'this-station',
+    synonyms: ['usage sharing', 'telemetry', 'daily report'],
+  },
+  {
+    id: 'own-monitoring',
+    title: 'Your own monitoring',
+    group: 'this-station',
+    synonyms: ['collector', 'otel', 'metrics and traces'],
   },
   {
     id: 'diagnostics',
@@ -549,9 +564,9 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'shared-answers',
-    title: 'Shared answers',
+    title: 'Links to your answers',
     section: 'answer-shares',
-    keywords: ['permalink revoke expire'],
+    keywords: ['permalink revoke expire', 'shared answers'],
   },
   {
     id: 'github-automations',
@@ -728,19 +743,28 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'sources',
     configKeys: ['distributionProfile'],
   },
-  // ── Usage telemetry (#2182) ─────────────────────────────────────────────
-  // Whether anything is sent, and whether there is anywhere to send it.
+  // ── Privacy ─────────────────────────────────────────────────────────────
+  // Whether anything leaves this computer, to whom, and what it holds.
+  {
+    id: 'offline-reading',
+    title: 'Read chats without a connection',
+    section: 'telemetry',
+    scope: 'device',
+    help: 'Keeps a copy of recent chats on this device for 24 hours.',
+    keywords: ['offline', 'saved copies'],
+  },
   {
     id: 'usage-telemetry',
-    title: 'Usage sharing',
-    section: 'telemetry',
+    title: 'Usage numbers',
+    section: 'usage-numbers',
     configKeys: ['telemetryTier'],
+    keywords: ['usage sharing', 'telemetry', 'privacy', 'kontour'],
   },
   {
     id: 'usage-disclosure',
-    title: 'What usage sharing includes',
-    section: 'telemetry',
-    help: 'Review the fields this Station reports for each usage sharing choice.',
+    title: 'Everything a report can hold',
+    section: 'usage-numbers',
+    help: 'The list of what a daily report can hold.',
     keywords: [
       'usage disclosure',
       'telemetry disclosure',
@@ -750,56 +774,44 @@ const SETTINGS_CATALOG_SOURCE = [
     ],
   },
   {
-    id: 'telemetry-destination',
-    title: 'Telemetry destination',
-    section: 'telemetry',
-    keywords: ['endpoint', 'where telemetry goes', 'otel'],
+    id: 'otel-delivery',
+    title: 'Request times and results',
+    section: 'own-monitoring',
+    keywords: ['collector', 'otel', 'export', 'metrics', 'traces'],
   },
   {
-    id: 'product-telemetry-delivery',
-    title: 'Product delivery',
-    section: 'telemetry',
-    keywords: [
-      'receiver',
-      'acknowledgement',
-      'queue',
-      'dropped',
-      'connection check',
-    ],
+    id: 'otelTelemetryEndpoint',
+    title: 'Address',
+    section: 'own-monitoring',
+    configKeys: ['otelTelemetryEndpoint'],
+    keywords: ['collector address', 'OTLP', 'destination', 'restart'],
+  },
+  {
+    id: 'otelTelemetryKeyRef',
+    title: 'Key',
+    section: 'own-monitoring',
+    configKeys: ['otelTelemetryKeyRef'],
+    keywords: ['collector key', 'secret binding', 'credential', 'restart'],
+  },
+  {
+    id: 'own-usage-numbers',
+    title: 'Usage numbers to your own receiver',
+    section: 'own-monitoring',
+    keywords: ['product receiver', 'telemetry destination', 'delivery'],
   },
   {
     id: 'productTelemetryEndpoint',
-    title: 'Product receiver address',
-    section: 'telemetry',
+    title: 'Address of your own receiver',
+    section: 'own-monitoring',
     configKeys: ['productTelemetryEndpoint'],
     keywords: ['product', 'receiver', 'destination', 'endpoint'],
   },
   {
     id: 'productTelemetryKeyRef',
-    title: 'Product receiver key reference',
-    section: 'telemetry',
+    title: 'Key of your own receiver',
+    section: 'own-monitoring',
     configKeys: ['productTelemetryKeyRef'],
     keywords: ['receiver', 'secret binding', 'credential', 'key'],
-  },
-  {
-    id: 'otel-delivery',
-    title: 'Metrics and traces',
-    section: 'telemetry',
-    keywords: ['collector', 'otel', 'export', 'connection check'],
-  },
-  {
-    id: 'otelTelemetryEndpoint',
-    title: 'Collector address',
-    section: 'telemetry',
-    configKeys: ['otelTelemetryEndpoint'],
-    keywords: ['collector', 'OTLP', 'destination', 'restart'],
-  },
-  {
-    id: 'otelTelemetryKeyRef',
-    title: 'Collector key reference',
-    section: 'telemetry',
-    configKeys: ['otelTelemetryKeyRef'],
-    keywords: ['collector', 'secret binding', 'credential', 'restart'],
   },
   {
     id: 'diagnostics-bundle',

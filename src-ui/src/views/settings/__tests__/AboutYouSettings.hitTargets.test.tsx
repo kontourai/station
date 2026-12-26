@@ -59,7 +59,7 @@ const css = [
   '../../../index.css',
   '../AboutYouSettings.css',
   '../../../../../packages/sdk/src/components/ChoiceTile.css',
-  '../../../components/UsageTelemetryDisclosure.css',
+  '../../../components/UsageSharing.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');

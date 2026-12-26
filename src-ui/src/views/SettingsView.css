@@ -1546,3 +1546,12 @@
   justify-items: start;
   gap: var(--k-space-1);
 }
+
+/* The way back from a page that is one click behind another. */
+.settings__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  align-self: flex-start;
+  min-height: 44px;
+}

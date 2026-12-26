@@ -51,9 +51,6 @@ vi.mock('../../hooks/useRecoveryConfig', () => ({
   useRecoveryConfig: () => ({ data: undefined }),
   recoveryConfigKey: (...parts: unknown[]) => parts,
 }));
-vi.mock('../../components/UsageTelemetryDisclosure', () => ({
-  UsageTelemetryDisclosure: () => null,
-}));
 vi.mock('../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }));

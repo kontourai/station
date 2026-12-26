@@ -1,0 +1,71 @@
+/* The mark says at a glance whether something leaves this computer. */
+.privacy-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 50%;
+  color: var(--k-text-muted);
+}
+.privacy-mark > svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+.privacy-mark--out {
+  background: color-mix(in srgb, var(--k-brand) 14%, var(--k-panel));
+  color: var(--k-brand);
+}
+.privacy-mark--none {
+  border: var(--k-border-thin) dashed var(--k-line);
+}
+.privacy-mark--trouble {
+  background: color-mix(in srgb, var(--k-caution) 18%, var(--k-panel));
+  color: var(--k-caution);
+}
+
+.privacy-note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.privacy-counts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--k-space-1) var(--k-space-4);
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+.privacy-counts dt {
+  color: var(--k-text-muted);
+}
+.privacy-counts dd {
+  margin: 0;
+}
+.privacy-group {
+  margin: var(--k-space-4) 0 0;
+  font-size: var(--k-text-md);
+}
+.sent-reports {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.sent-reports summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.sent-reports summary:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+.sent-reports pre {
+  max-height: 24rem;
+  margin: 0;
+  overflow: auto;
+  padding: var(--k-space-3);
+  background: var(--k-bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

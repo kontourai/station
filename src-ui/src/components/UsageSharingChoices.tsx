@@ -1,20 +1,20 @@
 import type {
+  STATION_DAILY_FIELDS,
   TelemetryChoiceCapabilities,
   TelemetryPublisherId,
   TelemetryPublisherStatus,
   TelemetryTier,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
-import { type Ref, useId } from 'react';
+import { useId } from 'react';
 import { Button } from './Button';
 import '@kontourai/station-sdk/choice-tile.css';
-import { PageCallout } from './PageCallout';
-import './UsageTelemetryDisclosure.css';
+import './UsageSharing.css';
 
 export const SHARING_LABELS: Record<TelemetryTier, string> = {
-  off: "Don't share",
-  lite: 'Anonymous usage counts',
-  full: 'Detailed usage to help improve Station',
+  off: 'Send nothing',
+  lite: 'Daily report',
+  full: 'Detailed',
 };
 
 const TIER_RANK = { off: 0, lite: 1, full: 2 } as const;
@@ -28,7 +28,7 @@ export function kontourReceivesOnlyLite(
 /**
  * What the server has said this caller may do with the usage-sharing choice.
  * `'loading'`: not known yet, so nothing is offered. `'error'`: the read
- * failed; only Don't share is offered, because withdrawing must stay possible
+ * failed; only Send nothing is offered, because withdrawing must stay possible
  * (the server still enforces whether this caller may write). `undefined`: an
  * older host that settled without capabilities, ungated as before.
  */
@@ -84,15 +84,6 @@ export function canChooseTelemetryTier(
   );
 }
 
-/** How a Detailed explanation may end for this caller. */
-export function detailedConfirmation(
-  authority: TelemetryChoiceAuthority,
-): 'save' | 'host' | 'none' {
-  if (authority === undefined) return 'save';
-  if (authority === 'loading' || authority === 'error') return 'none';
-  return authority.acknowledge ? 'save' : 'host';
-}
-
 /** One line saying why some choices are unavailable, or nothing. */
 export function TelemetryChoiceLimit({
   authority,
@@ -105,11 +96,10 @@ export function TelemetryChoiceLimit({
   if (authority === 'error')
     return (
       <p data-testid="usage-sharing-limit">
-        Couldn't load the sharing options. You can try turning sharing off, or
-        try again.{' '}
+        Couldn’t load the choices. You can still choose to send nothing.{' '}
         {onRetry && (
           <Button variant="secondary" onClick={onRetry}>
-            Retry loading
+            Try again
           </Button>
         )}
       </p>
@@ -118,8 +108,8 @@ export function TelemetryChoiceLimit({
   return (
     <p data-testid="usage-sharing-limit">
       {authority.lower
-        ? 'This device can keep or reduce sharing. More sharing is chosen on the host computer.'
-        : 'Usage sharing is chosen on the host computer.'}
+        ? 'This device can keep the choice or send less. Sending more is chosen on the computer Station runs on.'
+        : 'This is chosen on the computer Station runs on.'}
     </p>
   );
 }
@@ -163,277 +153,198 @@ function readableSharingFields(text: string): string {
     .replace(/\binventory\b/gi, 'included fields')
     .replace(/\breceipt\b/gi, 'confirmation')
     .replace(/\bFull\b/g, 'Detailed usage')
-    .replace(/\bLite\b/g, 'Anonymous usage counts')
+    .replace(/\bLite\b/g, 'The daily report')
     .replaceAll('_', ' ');
 }
 
-/** One readable view of the server-owned definitions, for both sharing choices. */
-export function UsageSharingIncluded(
-  props: (
-    | {
-        data: SharingDisclosure;
-        saveLabel?: string;
-        dnt?: boolean;
-        /** `host`: this caller cannot confirm Detailed; `none`: not known yet. */
-        confirmation?: 'save' | 'host' | 'none';
-      }
-    | { counts: SharingCounts }
-  ) & {
-    heading?: string;
-    /** Without its own heading, where the control that opened it names it. */
-    bare?: boolean;
-  },
-) {
-  const daily = 'counts' in props;
-  const heading = props.heading ?? "What's included";
+/**
+ * What each field of the daily report says, in plain words. The type holds one
+ * entry for every field, so a new field does not compile until somebody has
+ * written what it says; read the sentences below and in
+ * `privacy-sentences.test.ts` when that happens.
+ */
+export const DAILY_REPORT_WORDS: Record<
+  keyof typeof STATION_DAILY_FIELDS,
+  string
+> = {
+  event: 'That this is a daily report',
+  event_id: 'A random number, new in every report, so that doubles are dropped',
+  version: 'Station’s version',
+  channel: 'Its release channel, such as Stable or Nightly',
+  platform: 'The operating system',
+  arch: 'The kind of processor',
+  surfaces_today:
+    'Where you used Station: desktop, browser, phone or command line',
+  first_active_this_week:
+    'Whether it was your first day with Station that week',
+  first_active_this_month:
+    'Whether it was your first day with Station that month',
+  install_age_bucket: 'How long Station has been installed, as a range',
+  paired_devices_bucket: 'How many devices are paired, as a range',
+  engines_used_today: 'Which kinds of engine you used',
+  distribution: 'Which public edition of Station it is, or “custom”',
+  public_plugins_enabled: 'The ids of public apps that are on',
+  private_plugins_bucket: 'How many apps are installed, as a range',
+  branding_overridden:
+    'Whether the name, logo, colors or welcome text were changed',
+  home_replaced: 'Whether Home was replaced',
+  layouts_customized: 'Whether layouts were changed',
+  setup_abandoned_step: 'The step at which setup was left, if it was',
+  engine_tokens_today:
+    'Tokens for each kind of engine, as a range. Only chats in Station count',
+  engine_connect_failures:
+    'Which kinds of engine could not connect, and how often, as a range',
+  safe_mode_entered: 'How often Station was started in safe mode',
+  plugin_disabled_after_crash: 'How often an app was turned off after a crash',
+};
+
+/** Everything a daily report can hold, from the host's own list of fields. */
+export function DailyReportContents({ counts }: { counts: SharingCounts }) {
   return (
-    <section
-      aria-label={heading}
-      className="usage-telemetry-disclosure__included-content"
-    >
-      {!props.bare && <h3>{heading}</h3>}
-      {!daily && props.data.authorDisclosure && (
-        <p className="usage-telemetry-disclosure__destination">
-          Kontour destination:{' '}
-          {new URL(props.data.authorDisclosure.destination).host}
-        </p>
-      )}
-      {daily ? (
-        <p>
-          App and device categories, feature use, customization, setup and
-          connection trouble, plus coarse tokens per engine from conversations
-          run in Station (outside CLI use is excluded). No identity, account or
-          content.
-        </p>
-      ) : (
-        <>
-          <ul>
-            <li>
-              App build and device information, feature use, setup or connection
-              outcomes, and the anonymous daily counts.
-            </li>
-            <li>
-              A random installation code changes monthly and is different for
-              each destination.
-            </li>
-            <li>
-              Never account identity, conversation content, file paths,
-              repository names, hostnames or branches.
-            </li>
-          </ul>
-          {props.confirmation !== 'none' && (
-            <p>
-              {props.dnt
-                ? `Select ${props.saveLabel ?? 'Save'} to keep this choice for when Do Not Track is off.`
-                : props.confirmation === 'host'
-                  ? 'Detailed sharing is confirmed on the host computer.'
-                  : `Review what's included, then select ${props.saveLabel ?? 'Save'} to confirm detailed sharing.`}
-            </p>
-          )}
-        </>
-      )}
-      <details className="usage-telemetry-disclosure__technical">
+    <section aria-label="What’s in a report" className="usage-sharing-contents">
+      <ul>
+        {Object.keys(counts).map((field) => (
+          <li key={field}>
+            {(DAILY_REPORT_WORDS as Record<string, string>)[field] ??
+              field.replaceAll('_', ' ')}
+          </li>
+        ))}
+      </ul>
+      <details>
         <summary>Technical details</summary>
-        {daily ? (
-          <ul>
-            {Object.entries(props.counts).map(([field, detail]) => (
-              <li key={field}>
-                <strong>
-                  {field === 'event_id'
-                    ? 'retry code'
-                    : field.replaceAll('_', ' ')}
-                </strong>
-                :{' '}
-                {Array.isArray(detail.domain)
-                  ? detail.domain.join(', ')
-                  : detail.domain}
-                {detail.arrayMax !== undefined &&
-                  `; at most ${detail.arrayMax} entries`}
-                {detail.maxLength !== undefined &&
-                  `; at most ${detail.maxLength} characters`}
-                {detail.max !== undefined && `; at most ${detail.max}`}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <>
-            <p>
-              Each event includes a random retry code, times rounded to the
-              minute, and app build information: version, platform, CPU type,
-              release channel, source revision and whether the build has local
-              changes.
-            </p>
-            {props.data.envelope && (
-              <ul>
-                {props.data.envelope.split('\n\n').map((block) => (
-                  <li key={block}>{readableSharingFields(block)}</li>
-                ))}
-              </ul>
-            )}
-            <ul>
-              {Object.entries(props.data.events).map(([event, definition]) => (
-                <li key={event}>
-                  {definition.description}
-                  <ul>
-                    {Object.entries(definition.properties).map(
-                      ([property, detail]) => (
-                        <li key={property}>
-                          {property.replaceAll('_', ' ')}:{' '}
-                          {Array.isArray(detail.domain)
-                            ? detail.domain.join(', ')
-                            : detail.domain}
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <ul>
+          {Object.entries(counts).map(([field, detail]) => (
+            <li key={field}>
+              <code>{field}</code>:{' '}
+              {Array.isArray(detail.domain)
+                ? detail.domain.join(', ')
+                : detail.domain}
+              {detail.arrayMax !== undefined &&
+                `; at most ${detail.arrayMax} entries`}
+              {detail.maxLength !== undefined &&
+                `; at most ${detail.maxLength} characters`}
+              {detail.max !== undefined && `; at most ${detail.max}`}
+            </li>
+          ))}
+        </ul>
       </details>
     </section>
   );
 }
 
-export function UsageSharingChoices({
+/** Everything the detailed events can hold, from the host's own list. */
+export function DetailedContents({ data }: { data: SharingDisclosure }) {
+  return (
+    <section aria-label="What detailed adds" className="usage-sharing-contents">
+      <p>
+        Detailed adds these events, each with its time to the minute, and
+        Station’s build.
+      </p>
+      <ul>
+        {Object.entries(data.events).map(([event, definition]) => (
+          <li key={event}>{definition.description}</li>
+        ))}
+      </ul>
+      <details>
+        <summary>Technical details</summary>
+        {data.envelope && (
+          <ul>
+            {data.envelope.split('\n\n').map((block) => (
+              <li key={block}>{readableSharingFields(block)}</li>
+            ))}
+          </ul>
+        )}
+        <ul>
+          {Object.entries(data.events).map(([event, definition]) => (
+            <li key={event}>
+              <code>{event}</code>
+              <ul>
+                {Object.entries(definition.properties).map(
+                  ([property, detail]) => (
+                    <li key={property}>
+                      <code>{property}</code>:{' '}
+                      {Array.isArray(detail.domain)
+                        ? detail.domain.join(', ')
+                        : detail.domain}
+                    </li>
+                  ),
+                )}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+/**
+ * What Kontour's receiver keeps of the network address. True for the receiver
+ * that runs today. When the one that keeps nothing of it is deployed, the
+ * second sentence goes, together with the same sentence in the privacy policy.
+ */
+export function KontourAddressNote() {
+  return (
+    <p className="usage-sharing-note">
+      Like every website, Kontour’s receiver sees your network address when a
+      report arrives. It keeps a coded form of it for that day; backups can hold
+      it for up to 30 days.
+    </p>
+  );
+}
+
+const CHOICE_WORDS: Record<TelemetryTier, string> = {
+  off: 'No usage numbers are sent there.',
+  lite: 'Station’s version, the kind of computer, which engines you used and roughly how much. No code links one day to the next.',
+  full: 'Also single events with their time, for example that a turn ended. One code links them for a month. You confirm it first.',
+};
+
+/** What is sent to one receiver. Nothing is marked while nobody has chosen. */
+export function SharingChoice({
+  label,
   value,
   onChange,
   disabled,
-  dnt,
-  host,
-  data,
-  detailedAvailable = true,
-  kontourLiteOnly = false,
-  counts,
-  onDetailedIntent,
-  firstRun = false,
-  card = false,
-  confirmPreselectedLite = false,
-  initialChoiceRef,
   selectable,
-  confirmation,
+  detailedAvailable,
 }: {
-  /**
-   * Home's card: the three choices side by side with the counts first, and
-   * no introduction of their own (the card's lede says it). What Anonymous
-   * sends is shown by the card's own "See exactly what is sent".
-   */
-  card?: boolean;
-  /** See `UsageSharingIncluded`. */
-  confirmation?: 'save' | 'host' | 'none';
-  /** Tiers this caller may choose; see `canChooseTelemetryTier`. */
-  selectable?: (tier: TelemetryTier) => boolean;
-  initialChoiceRef?: Ref<HTMLInputElement>;
+  /** Names the group for assistive technology. */
+  label: string;
   value: TelemetryTier | undefined;
   onChange: (tier: TelemetryTier) => void;
   disabled?: boolean;
-  dnt?: boolean;
-  host?: string;
-  data?: SharingDisclosure;
-  counts?: SharingCounts;
-  onDetailedIntent?: () => void;
-  detailedAvailable?: boolean;
-  kontourLiteOnly?: boolean;
-  firstRun?: boolean;
-  confirmPreselectedLite?: boolean;
+  /** Tiers this caller may choose; see `canChooseTelemetryTier`. */
+  selectable?: (tier: TelemetryTier) => boolean;
+  /** This receiver takes detailed events; a choice it can't take isn't shown. */
+  detailedAvailable: boolean;
 }) {
   const name = useId();
+  const tiers = (['off', 'lite', 'full'] as const).filter(
+    (tier) => tier !== 'full' || detailedAvailable || value === 'full',
+  );
   return (
-    <>
-      {!card && (
-        <p>
-          Choose what usage information to share with Kontour.
-          {firstRun && ' You can change this in Privacy & sharing.'}
-        </p>
-      )}
-      {!firstRun && <p>Changes wait until you select Save.</p>}
-      {host && (
-        <p className="usage-telemetry-disclosure__destination">
-          Additional destination: {host}
-        </p>
-      )}
-      {dnt && !card && (
-        <PageCallout
-          calloutId="usage-sharing-dnt"
-          ariaLabel="Do Not Track"
-          tone="info"
-        >
-          Do Not Track is on, so nothing is shared. The choice below applies if
-          you turn it off.
-        </PageCallout>
-      )}
-      <fieldset
-        className={`usage-telemetry-disclosure__choices${card ? ' usage-telemetry-disclosure__choices--cards' : ''}`}
-        disabled={disabled}
-      >
-        <legend className={card ? 'sr-only' : undefined}>Usage sharing</legend>
-        {(card
-          ? (['lite', 'off', 'full'] as const)
-          : (['off', 'lite', 'full'] as const)
-        ).map((tier) => (
-          <label key={tier} className="choice-tile">
-            <input
-              ref={tier === (value ?? 'off') ? initialChoiceRef : undefined}
-              type="radio"
-              name={name}
-              aria-label={SHARING_LABELS[tier]}
-              aria-describedby={`${name}-${tier}-description`}
-              checked={value === tier}
-              disabled={
-                (tier === 'full' && (!detailedAvailable || kontourLiteOnly)) ||
-                (selectable !== undefined && !selectable(tier))
-              }
-              onClick={() => {
-                if (tier === 'full') onDetailedIntent?.();
-                if (
-                  tier === 'lite' &&
-                  value === 'lite' &&
-                  confirmPreselectedLite
-                )
-                  onChange('lite');
-              }}
-              onChange={() => onChange(tier)}
-            />
-            <span>
-              {SHARING_LABELS[tier]}
-              <small
-                className="usage-telemetry-disclosure__choice-note"
-                id={`${name}-${tier}-description`}
-              >
-                {tier === 'off'
-                  ? 'No automatic usage sharing.'
-                  : tier === 'lite'
-                    ? 'Daily counts, plus coarse tokens per engine from conversations run in Station. No ID, account or content.'
-                    : kontourLiteOnly
-                      ? 'Available for an additional receiver in Advanced settings.'
-                      : 'Feature use. Monthly code. No account or content.'}
-              </small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      {value === 'lite' &&
-        counts &&
-        !card &&
-        (firstRun ? (
-          <UsageSharingIncluded counts={counts} />
-        ) : (
-          <details className="usage-telemetry-disclosure__included">
-            <summary>What's included</summary>
-            <UsageSharingIncluded counts={counts} />
-          </details>
-        ))}
-      {value === 'full' && data?.events && (
-        <UsageSharingIncluded
-          data={data}
-          saveLabel={
-            card ? 'Save choice' : firstRun ? 'Share detailed usage' : 'Save'
-          }
-          dnt={dnt}
-          confirmation={confirmation}
-        />
-      )}
-    </>
+    <fieldset className="usage-sharing-choices" disabled={disabled}>
+      <legend className="sr-only">{label}</legend>
+      {tiers.map((tier) => (
+        <label key={tier} className="choice-tile">
+          <input
+            type="radio"
+            name={name}
+            aria-label={SHARING_LABELS[tier]}
+            aria-describedby={`${name}-${tier}`}
+            checked={value === tier}
+            disabled={
+              (tier === 'full' && !detailedAvailable) ||
+              (selectable !== undefined && !selectable(tier))
+            }
+            onChange={() => onChange(tier)}
+          />
+          <span>
+            {SHARING_LABELS[tier]}
+            <small id={`${name}-${tier}`}>{CHOICE_WORDS[tier]}</small>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

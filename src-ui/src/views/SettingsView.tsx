@@ -1,5 +1,4 @@
 import type {
-  TelemetryFeedbackReason,
   TelemetryPublisherId,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
@@ -62,6 +61,8 @@ import {
 import { Button } from '../components/Button';
 import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
+import { InlineLink } from '../components/InlineLink';
+import { ArrowLeftGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
@@ -74,11 +75,6 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { Toggle } from '../components/Toggle';
-import {
-  telemetryDestinationHint,
-  usageSharingChoiceAuthority,
-  useUsageTelemetryDisclosureState,
-} from '../components/UsageTelemetryDisclosure';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useConfigActions, useConfigSnapshot } from '../contexts/ConfigContext';
@@ -95,6 +91,11 @@ import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import {
+  type UsageReceiver,
+  usageSharingChoiceAuthority,
+  useUsageSharing,
+} from '../hooks/useUsageSharing';
 import { useLocale } from '../i18n/LocaleContext';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
@@ -125,11 +126,16 @@ import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
 import { MessageContextSettings } from './settings/MessageContextSettings';
 import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow';
-import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
 import { PairingSection } from './settings/PairingSection';
 import { PermissionsSettings } from './settings/PermissionsSettings';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
+import { OwnMonitoringSection } from './settings/privacy/OwnMonitoringSection';
+import { PrivacySection } from './settings/privacy/PrivacySection';
+import {
+  type UsageChoiceProps,
+  UsageNumbersSection,
+} from './settings/privacy/UsageNumbersSection';
 import {
   buildProjectOverrideUpdate,
   effectiveOverrideValue,
@@ -165,11 +171,11 @@ import {
 } from './settings/settings-catalog';
 import {
   SETTINGS_PAGES,
+  settingsPageBehind,
   settingsPageForSection,
   settingsSectionsForView,
 } from './settings/settings-pages';
 import { buildStationResetPlan } from './settings/station-reset';
-import { TelemetryDelivery } from './settings/TelemetryDelivery';
 import { TerminalHistoryUsage } from './settings/TerminalHistoryUsage';
 import {
   buildSettingsExportPayload,
@@ -420,19 +426,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
   // #2144 slice 6 item D. The same query the disclosure card reads; React
   // Query dedupes on its key so there is one request, not two answers.
-  const telemetryDisclosure = useUsageTelemetryDisclosureState();
+  const telemetryDisclosure = useUsageSharing();
   const telemetryStatus = useTelemetryStatus();
   const [telemetryConsentRevision, setTelemetryConsentRevision] = useState<
     string | null
   >(null);
   const [telemetryConsentPublishers, setTelemetryConsentPublishers] = useState<
-    ('kontour' | 'operator')[]
+    UsageReceiver[]
   >([]);
   const [telemetryConsentAuthor, setTelemetryConsentAuthor] =
     useState<string>();
-  const [telemetryFeedback, setTelemetryFeedback] = useState<
-    Partial<Record<TelemetryPublisherId, TelemetryFeedbackReason>>
-  >({});
   const { locale } = useLocale();
 
   const [config, setConfig] = useState<AppConfig>(
@@ -492,7 +495,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const selectProject = (slug: string | null) => {
     guard(() => {
       setConfig(savedConfig);
-      setTelemetryFeedback({});
       setTelemetryConsentRevision(null);
       setOverrideDraft({});
       setSelectedProjectSlug(slug);
@@ -877,7 +879,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     try {
       const { serverConfig, droppedDeviceKeys } =
         await parseImportedSettingsFile(file);
-      setTelemetryFeedback({});
       setTelemetryConsentRevision(null);
       setConfig({ ...config, ...serverConfig });
       // archive#settings-revamp: an invalid device
@@ -897,6 +898,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     }
   };
 
+  /** What the person has just read about Detailed is what Save confirms. */
+  const adoptDetailedShown = () => {
+    setTelemetryConsentRevision(
+      telemetryDisclosure.data?.inventoryRevision ?? null,
+    );
+    setTelemetryConsentAuthor(
+      telemetryDisclosure.data?.authorDisclosure?.destination,
+    );
+  };
   const saveConfig = async () => {
     if (stationReadOnly) return;
     if (!isValid || saveInFlightRef.current) return;
@@ -934,7 +944,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       }
     }
     const { logLevel, ...plainChanges } = changed;
-    const feedbackAtSave = telemetryFeedback;
     const dntAtSave = telemetryStatus.data?.publishers;
     const savedPlain: Partial<AppConfig> = {};
     const savedTiers: TelemetryTierChoices = {};
@@ -955,8 +964,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 if (
                   !data ||
                   data.inventoryRevision !== telemetryConsentRevision
-                )
+                ) {
+                  adoptDetailedShown();
                   throw new SharingDetailsChangedError();
+                }
                 const author = data.authorDisclosure;
                 if (
                   telemetryConsentPublishers.includes('kontour') &&
@@ -967,8 +978,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     author.inventoryRevision !== telemetryConsentRevision ||
                     author.destination !== telemetryConsentAuthor ||
                     author.destination !== telemetryStatus.data.authorEndpoint)
-                )
+                ) {
+                  adoptDetailedShown();
                   throw new SharingDetailsChangedError();
+                }
                 for (const publisher of ['kontour', 'operator'] as const) {
                   if (
                     !telemetryConsentPublishers.includes(publisher) ||
@@ -999,25 +1012,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   if (!response.ok) {
                     void invalidate(['usage-telemetry-disclosure']);
                     throw new Error(
-                      'Your sharing choice could not be saved. Review the current details and try again.',
+                      'Your choice could not be saved. Read what Detailed sends again, then select Save.',
                     );
                   }
                 }
               }
               for (const [id, tier] of Object.entries(telemetryTier ?? {})) {
                 const publisher = id as TelemetryPublisherId;
-                const reason =
-                  dntAtSave?.[publisher]?.reason === 'DNT'
-                    ? undefined
-                    : feedbackAtSave[publisher];
-                // A reason is explicit action metadata, never a stored setting.
-                const write = {
+                const result = await updateConfig({
                   telemetryTier: { [publisher]: tier },
-                  ...(reason && reason !== 'skip'
-                    ? { telemetryFeedbackReason: reason }
-                    : {}),
-                };
-                const result = await updateConfig(write);
+                });
                 if (
                   result?.ignoredKeys?.some(
                     (entry) => entry.key === 'telemetryTier',
@@ -1034,11 +1038,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   ...savedTelemetryChoices,
                   ...savedTiers,
                 };
-                setTelemetryFeedback((current) => {
-                  const next = { ...current };
-                  delete next[publisher];
-                  return next;
-                });
               }
               if (Object.keys(other).length) {
                 await updateConfig(other);
@@ -1055,6 +1054,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             } finally {
               if (telemetryTier) {
                 void invalidate(['telemetry-status']);
+                void invalidate(['usage-telemetry-disclosure']);
                 void invalidate(['telemetry-outbox']);
               }
             }
@@ -1174,7 +1174,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               : 'Log Level could not be saved. Your change is kept here until you retry.'
             : plainFailed
               ? plainOutcome.reason instanceof SharingDetailsChangedError
-                ? 'Sharing details changed. Choose Detailed again to review and save. Your unsaved changes are kept here.'
+                ? 'What Detailed sends has changed. Read it again, then select Save. Your changes are kept here.'
                 : plainOutcome.reason instanceof StationReadOnlyError
                   ? hasSaved
                     ? 'Some settings were saved before Station became unreachable. Unsaved changes are kept here until you retry.'
@@ -1332,8 +1332,54 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       ),
     );
 
+  const usageChoice: UsageChoiceProps = {
+    status: telemetryStatus.data,
+    statusFailed: telemetryStatus.isError,
+    config,
+    savedConfig,
+    authority: usageSharingChoiceAuthority(telemetryDisclosure),
+    onAuthorityRetry: () => {
+      void invalidate(['usage-telemetry-disclosure']);
+      void invalidate(['telemetry-status']);
+    },
+    disclosure: telemetryDisclosure.data,
+    readOnly: stationReadOnly,
+    detailedReviewed:
+      telemetryConsentRevision === null ? [] : telemetryConsentPublishers,
+    onDetailedIntent: (receiver) => {
+      const revision = telemetryDisclosure.data?.inventoryRevision ?? null;
+      const author = telemetryDisclosure.data?.authorDisclosure?.destination;
+      setTelemetryConsentPublishers((current) =>
+        telemetryConsentRevision === revision &&
+        telemetryConsentAuthor === author
+          ? [...new Set([...current, receiver])]
+          : [receiver],
+      );
+      adoptDetailedShown();
+    },
+    onChange: (next) => {
+      if (
+        next.telemetryTier?.operator !== 'full' &&
+        next.telemetryTier?.kontour !== 'full'
+      )
+        setTelemetryConsentRevision(null);
+      setConfig(next);
+    },
+  };
+  const pageBehind = searchQuery.trim()
+    ? undefined
+    : settingsPageBehind(activeSection);
+
   return renderSettingsFrame(
     <>
+      {pageBehind && (
+        <InlineLink
+          to={hrefForSection(pageBehind.id)}
+          className="settings__back"
+        >
+          <ArrowLeftGlyph /> {pageBehind.title}
+        </InlineLink>
+      )}
       {stationSettingsHidden && (
         <StationSettingsFailure
           title="Unable to load settings"
@@ -1554,91 +1600,21 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         decoration. ⚙ is the dissolved card's own glyph, kept for
         Sources; ◉ and ◆ were already carried. */}
           {sectionVisible('telemetry') && (
-            <Section icon="◉" title="Privacy & sharing" id="section-telemetry">
-              <OfflineReadingSection />
-              <StationConfigSection
-                section="telemetry"
-                telemetryPublishers={telemetryStatus.data?.publishers}
-                telemetryDisclosure={telemetryDisclosure.data}
-                telemetryChoiceAuthority={usageSharingChoiceAuthority(
-                  telemetryDisclosure,
-                )}
-                onTelemetryChoiceRetry={() =>
-                  void invalidate(['usage-telemetry-disclosure'])
-                }
-                telemetryCounts={telemetryStatus.data?.liteInventory}
-                onTelemetryDetailedIntent={(publisher) => {
-                  setTelemetryConsentPublishers((current) =>
-                    publisher
-                      ? [
-                          ...new Set([
-                            ...(telemetryConsentRevision ===
-                              telemetryDisclosure.data?.inventoryRevision &&
-                            telemetryConsentAuthor ===
-                              telemetryDisclosure.data?.authorDisclosure
-                                ?.destination
-                              ? current
-                              : []),
-                            publisher,
-                          ]),
-                        ]
-                      : ['kontour', 'operator'],
-                  );
-                  setTelemetryConsentRevision(
-                    telemetryDisclosure.data?.inventoryRevision ?? null,
-                  );
-                  setTelemetryConsentAuthor(
-                    telemetryDisclosure.data?.authorDisclosure?.destination,
-                  );
-                }}
-                savedTelemetryChoices={savedConfig.telemetryTier}
-                telemetryStatusError={
-                  telemetryStatus.isError
-                    ? {
-                        retry: () =>
-                          void telemetryStatus.refetch({
-                            cancelRefetch: false,
-                          }),
-                        retrying: telemetryStatus.isFetching,
-                      }
-                    : undefined
-                }
-                telemetryAdvanced={
-                  <>
-                    <PageRow
-                      {...settingsRow('telemetry-destination')}
-                      description="Sharing uses configured destinations only."
-                      control={
-                        <span className="settings__field-hint">
-                          {telemetryDestinationHint(telemetryDisclosure)}
-                        </span>
-                      }
-                    />
-                    <TelemetryDelivery />
-                  </>
-                }
-                showTelemetryOutbox
-                onTelemetryFeedback={(publisher, reason) =>
-                  setTelemetryFeedback((current) => ({
-                    ...current,
-                    [publisher]: reason,
-                  }))
-                }
-                embedded
-                config={config}
-                provenance={provenance}
-                onChange={(next) => {
-                  if (
-                    next.telemetryTier?.operator !== 'full' &&
-                    next.telemetryTier?.kontour !== 'full'
-                  )
-                    setTelemetryConsentRevision(null);
-                  setConfig(next);
-                }}
-                containerScope="station"
-                projectOverride={projectOverride}
-              />
-            </Section>
+            <PrivacySection
+              status={telemetryStatus.data}
+              config={config}
+              savedConfig={savedConfig}
+              authority={usageSharingChoiceAuthority(telemetryDisclosure)}
+              readOnly={stationReadOnly}
+              hrefForSection={hrefForSection}
+              onChange={setConfig}
+            />
+          )}
+          {sectionVisible('usage-numbers') && (
+            <UsageNumbersSection {...usageChoice} />
+          )}
+          {sectionVisible('own-monitoring') && (
+            <OwnMonitoringSection {...usageChoice} provenance={provenance} />
           )}
 
           {sectionVisible('diagnostics') && (
@@ -2156,7 +2132,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             disabled={isSplitSaving}
             onClick={() => {
               setConfig(savedConfig);
-              setTelemetryFeedback({});
               setTelemetryConsentRevision(null);
               setOverrideDraft({});
             }}

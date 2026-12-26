@@ -555,68 +555,6 @@
     "personal-board-projects-unavailable-mobile": [
       "src-ui/src/views/PersonalBoardView.tsx"
     ],
-    "telemetry-dialog-default-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-default-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-mixed-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-mixed-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-dnt-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-dnt-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-endpoint-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-endpoint-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-detailed-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-detailed-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-light-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-light-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-settings-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-settings-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-settings-dnt-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-settings-dnt-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-outbox-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-outbox-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-feedback-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-feedback-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-settings-dnt-after-fix-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "telemetry-settings-detailed-expanded-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
     "mobile-http-consent-320": [
       "src-ui/src/views/SettingsView.tsx",
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
@@ -2520,6 +2458,34 @@
       "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
       "src-ui/src/views/project-page/ProjectLibrarySection.css",
       "src-ui/src/views/project-page/project-library-upload-plan.ts"
-    ]
+    ],
+    "privacy-monitoring-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-monitoring-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-numbers-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-numbers-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-numbers-detailed-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-numbers-detailed-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-numbers-dnt-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-numbers-dnt-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-page-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-page-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-question-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/UsageNumbersCard.tsx"
+    ],
+    "privacy-question-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/UsageNumbersCard.tsx"
+    ],
+    "privacy-question-again-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/UsageNumbersCard.tsx"
+    ],
+    "privacy-question-again-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/UsageNumbersCard.tsx"
+    ],
+    "privacy-trouble-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "privacy-trouble-mobile": ["src-ui/src/views/SettingsView.tsx"]
   }
 }

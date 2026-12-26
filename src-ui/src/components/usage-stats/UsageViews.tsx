@@ -318,8 +318,8 @@ function StationUsageViews({
       </div>
       <footer>
         What goes to Kontour is set in{' '}
-        <InlineLink to="/settings?view=telemetry&highlight=usage-telemetry">
-          Privacy &amp; sharing › Usage sharing
+        <InlineLink to="/settings?view=usage-numbers&highlight=usage-telemetry">
+          Privacy &amp; sharing › Usage numbers
         </InlineLink>
         .
       </footer>
