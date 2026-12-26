@@ -2938,6 +2938,13 @@ definition's own words, and `stoppedAt` says when the last attempt failed. A
 decision made through this Station shows on the next read, one made by another
 tool within ten seconds.
 
+After `POST /api/projects/:slug/flow/runs/:runId/exception`, Station checks that
+one gate, so that the exception counts and the run goes on. If the check fails,
+the exception stands, and for a day Station tries again whenever it reads the
+runs. It doesn't check a run for which another tool accepted the exception. Such
+a run, and an older one, goes on when it is next evaluated
+(`POST .../runs/:runId/evaluate`).
+
 `pendingDecisions` is counted by the review service. It is not
 `summary.unresolved`: an escalated or resolved item can still lack a decision
 and keep continuation blocked. The

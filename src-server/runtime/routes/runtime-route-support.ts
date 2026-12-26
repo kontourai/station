@@ -683,7 +683,7 @@ export function configureRuntimeSupportServices(
   context: ConfigureRuntimeRoutesContext,
   flowRunService: Pick<
     FlowRunService,
-    'decisionCount' | 'getRunConsole' | 'listRuns'
+    'decisionCount' | 'getRunConsole' | 'listRuns' | 'settleAcceptedException'
   >,
   options: {
     webPushEnabled?: boolean;
