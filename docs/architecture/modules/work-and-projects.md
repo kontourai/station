@@ -526,6 +526,10 @@ once. `GET /api/tasks/:taskId/history`
 returns them to whoever may read the Task, as names and "you", never as numbers
 or sign-ins. Whoever may edit the Task can remove the old and new text of a
 change; the line stays and says who did it. No agent tool names either route.
+The Plan is saved by the room's worker, which adds its line in the same save
+(`planChanged`): one for half an hour of one person's changes, until something
+else happens to the Task or an agent is given the Plan (`planGiven`). It is
+shown to whoever may read the Plan, and only they can remove its texts.
 Details › History draws them
 ([`TaskHistorySection`](../../../src-ui/src/views/task-workspace/TaskHistorySection.tsx)).
 
