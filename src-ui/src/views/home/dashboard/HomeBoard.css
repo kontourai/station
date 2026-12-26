@@ -295,8 +295,9 @@ span.home-projects__days {
 .home-projects__tasks [data-titled] {
   display: none;
 }
-/* Two lines of text are too close for two fingers: all above the last chat
-   opens the Project. In columns the count opens its Tasks. */
+/* Three lines of text are too close for three fingers: the upper half opens
+   the Project, the lower one its last chat, wherever the words stand. In
+   columns the count opens its Tasks. */
 @container home-board (inline-size < 46rem) {
   .home-projects__row {
     position: relative;
@@ -304,8 +305,15 @@ span.home-projects__days {
   .home-projects__name > a::before {
     position: absolute;
     inset: 0 0 auto;
-    block-size: 3.5rem;
+    block-size: 3rem;
     content: "";
+  }
+  .home-projects__row > :is(.home-projects__last, .home-projects__none) {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    block-size: 2.75rem;
   }
 }
 @container home-board (inline-size >= 46rem) {

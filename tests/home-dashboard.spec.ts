@@ -717,6 +717,47 @@ for (const width of [390, 1440]) {
   });
 }
 
+test("a Project's three lines start at one edge on a phone, half a row each to touch", async ({
+  page,
+}) => {
+  await openHome(page, { width: 390 });
+  const row = part(page, /^Your projects$/)
+    .getByRole('listitem')
+    .first();
+  await expect(row.locator('.home-projects__last')).toBeVisible();
+  const [edges, height, last] = await row.evaluate((node) => {
+    const words = (selector: string) => {
+      const range = document.createRange();
+      const text = document.createTreeWalker(
+        node.querySelector(selector) as Element,
+        NodeFilter.SHOW_TEXT,
+      );
+      let found = text.nextNode();
+      // Past the initials in the Project's icon.
+      while (
+        found?.parentElement?.closest('.home-projects__icon, [data-titled]')
+      )
+        found = text.nextNode();
+      range.selectNodeContents(found as Node);
+      return Math.round(range.getBoundingClientRect().left);
+    };
+    return [
+      [
+        words('.home-projects__name'),
+        words('.home-projects__tasks'),
+        words('.home-projects__last'),
+      ],
+      node.getBoundingClientRect().height,
+      (
+        node.querySelector('.home-projects__last') as Element
+      ).getBoundingClientRect().height,
+    ] as const;
+  });
+  expect(new Set(edges).size, edges.join(' ')).toBe(1);
+  expect(last).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(height).toBeLessThan(96);
+});
+
 for (const [width, path] of [
   [390, /^\/projects\/station(\/overview)?$/],
   [1440, /^\/projects\/station\/layouts\/tasks$/],
