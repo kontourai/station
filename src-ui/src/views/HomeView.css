@@ -187,7 +187,7 @@
   --need-row-height: var(--home-row);
   /* As many rows as it has, or one line; the frame counts the same way. */
   min-block-size: calc(
-    max(3.5rem, var(--home-rows, 0) * var(--home-row)) +
+    max(var(--home-least, 3.5rem), var(--home-rows, 0) * var(--home-row)) +
     var(--home-names, 0rem) +
     var(--home-more, 0) *
     2.75rem +
@@ -238,6 +238,10 @@
   .home-board
     > :is(.home-board__finished, .home-board__projects, .home-board__stats) {
     grid-column: 1 / -1;
+  }
+  /* Side by side, so one that is empty ends where one with a row does. */
+  .home-board > :is(.home-board__needs, .home-board__working) {
+    --home-least: 4.125rem;
   }
   .home-board__card[data-list="finished"] {
     min-block-size: calc(3.5rem + var(--home-line));

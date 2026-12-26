@@ -87,7 +87,7 @@
   .need-row > .need-row__time {
     display: none;
   }
-  .need-row__title:not(.need-row__title--counted) {
+  .need-row .need-row__title:not(.need-row__title--counted) {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;

@@ -43,6 +43,7 @@ import { outcomesSummary } from '../../schedule/automationRow';
 import { OutcomeCells, OutcomeLegend } from '../../schedule/OutcomeStrip';
 import {
   HOME_CHARTS,
+  HOME_LIST_ROWS,
   type HomeChart,
   writeCardSizes,
 } from '../home-card-sizes';
@@ -53,8 +54,6 @@ import {
 } from './home-dashboard-model';
 import './HomeStats.css';
 
-/** What fits the height a chart holds from the first paint. */
-const CHART_ROWS = 3;
 /** Fewer than the table's, so an automation's name keeps its room. */
 const CHART_RUNS = 8;
 /** Home stays open for hours; its figures need not follow every turn. */
@@ -176,17 +175,19 @@ export function HomeStats({
         <h2 id="home-stats-heading">{`The last ${DASHBOARD_DAYS} days`}</h2>
         {station && <p>on {station}</p>}
         <div className="home-board__heading-actions">
-          <Button
-            variant="ghost"
-            tone="link"
-            className="home-board__link"
-            aria-label={tables ? 'Show charts' : 'Show tables'}
-            aria-pressed={tables}
-            onClick={() => setTables(!tables)}
-          >
-            <span data-roomy>{tables ? 'Show charts' : 'Show tables'}</span>
-            <span data-tight>{tables ? 'Charts' : 'Tables'}</span>
-          </Button>
+          {full.length > 0 && (
+            <Button
+              variant="ghost"
+              tone="link"
+              className="home-board__link"
+              aria-label={tables ? 'Show charts' : 'Show tables'}
+              aria-pressed={tables}
+              onClick={() => setTables(!tables)}
+            >
+              <span data-roomy>{tables ? 'Show charts' : 'Show tables'}</span>
+              <span data-tight>{tables ? 'Charts' : 'Tables'}</span>
+            </Button>
+          )}
           <InlineLink to="/usage" className="home-board__link">
             Usage
           </InlineLink>
@@ -297,7 +298,7 @@ function AutomationsPane({
   const online = useOnline();
   const known = jobs.data ?? [];
   const run = automationsWithRuns(known);
-  const shown = tables ? run : run.slice(0, CHART_ROWS);
+  const shown = tables ? run : run.slice(0, HOME_LIST_ROWS);
   return (
     <Pane
       chart="automations"

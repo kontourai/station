@@ -901,6 +901,12 @@
     inline-size: 15rem;
   }
 }
+/* What the bar begins with starts where the message does: a picker and a tool
+   have that much room of their own. Start is as far from the side as from the
+   bottom. */
+.start-composer[data-open] .start-composer__bar {
+  margin-inline: calc(-1 * var(--k-space-2) - var(--k-border-thin)) 0;
+}
 /* Open or not, the first line of the field is in the same place. */
 .start-composer[data-open] .start-composer__input {
   --composer-input-padding-block: calc((44px - 1lh) / 2);
@@ -922,7 +928,7 @@
     }
     & .start-composer__bar {
       max-inline-size: none;
-      margin-inline-start: 0;
+      margin-inline: calc(-1 * var(--k-space-2) - var(--k-border-thin)) 0;
     }
     & .start-composer__run > .start-composer__chips {
       flex: 1 1 0;
