@@ -1,0 +1,5 @@
+---
+'@kontourai/station-contracts': minor
+---
+
+Add `needsYou` and `isTaskWaiting` to `@kontourai/station-contracts/attention`. `needsYou` answers from one attention read how many requests are open, how many chats have one, how many each Project has, and how many one chat or Task has. `isTaskWaiting` says whether a Task is blocked or ready for review with nothing asked. An attention item carries `conversationId` when its Session's conversation has a different id.

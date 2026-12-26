@@ -2854,6 +2854,12 @@ uses the same viewer-scoped items and includes only Projects with pending
 decisions. Clients connected to older Stations can apply
 `isNeedsYouAttentionItem` to their scoped items to get missing counts.
 
+An item with a `sessionId` also carries `conversationId` when that Session's
+conversation has a different id, so several Sessions of one chat count as one
+chat. Clients read all of these through `needsYou`
+(`@kontourai/station-contracts/attention`): open requests, chats with an open
+request, and the open requests of one chat or Task.
+
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
 kinds such as `proposed-change` and `gate-review` refuse acknowledgement.
