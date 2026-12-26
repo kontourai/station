@@ -12,22 +12,23 @@ const messageBox = (place: HTMLElement | null) =>
 /**
  * After a panel that had the keyboard is hidden: the page's message box takes
  * it, or the page itself, so the next key does not go to something unseen.
+ *
+ * `chatHadFocus` is there after the chat's own shortcut. A chat it showed is
+ * ready to type in once its box is there; one it hid gives the keyboard back
+ * only if it had it.
  */
-export function focusPage(): void {
-  requestAnimationFrame(() => {
-    const page = document.getElementById('station-main');
-    (messageBox(page) ?? page)?.focus({ preventScroll: true });
-  });
-}
-
-/** After the chat's own shortcut showed it: ready to type, once it is there. */
-export function focusChat(): void {
-  const from = document.activeElement;
+export function focusPage(chatHadFocus?: boolean): void {
   const until = performance.now() + OPENING_MS;
   const look = () => {
-    // Somebody went elsewhere meanwhile.
-    if (document.activeElement !== from && from?.isConnected) return;
-    const box = messageBox(document.getElementById('chat-dock'));
+    const dock = document.getElementById('chat-dock');
+    const open =
+      chatHadFocus !== undefined &&
+      dock &&
+      !dock.classList.contains('is-collapsed') &&
+      dock.getClientRects().length > 0;
+    if (!open && dock && chatHadFocus === false) return;
+    const page = document.getElementById('station-main');
+    const box = messageBox(open ? dock : page) ?? (open ? undefined : page);
     if (box) box.focus({ preventScroll: true });
     else if (performance.now() < until) requestAnimationFrame(look);
   };

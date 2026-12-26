@@ -12,7 +12,7 @@ import {
   useShortcutDisplayLookup,
 } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
-import { focusChat, focusPage, panelHasFocus } from '../../regions/leave-panel';
+import { focusPage, panelHasFocus } from '../../regions/leave-panel';
 import { usePanelChat, usePanelNotice } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { LazyBoundary } from '../LazyBoundary';
@@ -277,24 +277,15 @@ function ConnectedRegionToolbarControls() {
         surface={surface}
         shortcut={surface.shortcut}
         onToggle={() => {
-          if (centerOwnsChat && surface.id === 'chat') {
-            // Never the dock's toggle here, even in the moment before the
-            // workbench mounts to answer: toggling would persist a visible
-            // Chat region that renders nothing on this route.
-            requestCenterChatPage();
-            focusPage();
-            return;
-          }
-          // The press that shows the chat is a wish to write in it.
-          const dock = document.getElementById('chat-dock');
-          const writing = dock?.contains(document.activeElement);
-          const shown = dock
-            ?.querySelector('textarea')
-            ?.getClientRects().length;
-          toggleSurface(surface);
-          if (surface.id !== 'chat') return;
-          if (!shown) focusChat();
-          else if (writing) focusPage();
+          const chat = surface.id === 'chat';
+          const hadFocus =
+            document.activeElement?.closest('#chat-dock') != null;
+          // Never the dock's toggle where the page owns Chat, even in the
+          // moment before the workbench mounts to answer: toggling would
+          // persist a visible Chat region that renders nothing on this route.
+          if (centerOwnsChat && chat) requestCenterChatPage();
+          else toggleSurface(surface);
+          if (chat) focusPage(centerOwnsChat ? undefined : hadFocus);
         }}
       />
     ) : (

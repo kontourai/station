@@ -413,6 +413,72 @@ test.describe('Dock Mode Preference', () => {
     await expect(page).not.toHaveURL(/\/projects\/dev/);
   });
 
+  test.describe('on a phone', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('Files has rows a finger can hit, and its menu gives the focus back', async ({
+      page,
+    }) => {
+      await page.route('**/api/coding/files**', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [
+              { name: 'src', path: 'src', type: 'directory', children: [] },
+              { name: 'README.md', path: 'README.md', type: 'file' },
+            ],
+          },
+        }),
+      );
+      await page.route('**/api/projects', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [{ ...TEST_PROJECTS[0], workingDirectory: '/workspace/dev' }],
+          },
+        }),
+      );
+      await page.route('**/api/projects/dev', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: { ...DEV_CONFIG, workingDirectory: '/workspace/dev' },
+          },
+        }),
+      );
+      await page.route('**/api/projects/dev/layouts/code', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              ...CODING_LAYOUT,
+              config: { workingDirectory: '/workspace/dev' },
+            },
+          },
+        }),
+      );
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/files');
+      await page.getByRole('button', { name: 'Browse files' }).tap();
+      const rows = page.locator('button.file-tree-row');
+      await expect(rows).toHaveCount(2);
+      for (const row of await rows.all())
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      const readme = rows.filter({ hasText: 'README.md' });
+      await readme.focus();
+      await page.keyboard.press('Shift+F10');
+      await expect(page.getByRole('menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(readme).toBeFocused();
+    });
+  });
+
   // The current inbox toggle contract unmounts the panel when closed and
   // restores the same landmark when reopened from the tab bar.
   test('bottom-mode inbox collapses without widening and opens again', async ({
