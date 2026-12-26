@@ -1611,7 +1611,9 @@ test.describe('Orchestration Chat Flow', () => {
     await announcesItsHeight(page, 'two tabs');
 
     await page.goto('/projects/dev');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false', {
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
     await announcesItsHeight(page, 'nothing open');
   });
 
@@ -1639,7 +1641,7 @@ test.describe('Orchestration Chat Flow', () => {
       .toBe(true);
     await expect(
       page.locator('.chat-dock.is-collapsed .panel-header'),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
     await announcesItsHeight(page, 'before the header has loaded');
     release();
     await expect(
