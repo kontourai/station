@@ -37,6 +37,31 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* The title already says who; this line says at what. */
+.task-next__agent strong {
+  font-size: var(--k-text-sm);
+}
+.task-next .task-plan-progress {
+  max-width: none;
+}
+.task-next .task-room-results > ul {
+  gap: 0;
+  margin: 0;
+}
+.task-next .task-room-results > ul > li {
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-3);
+  padding-block: var(--k-space-2);
+}
+.task-next .task-room-results > ul > li:last-child {
+  padding-block-end: 0;
+  border-bottom: 0;
+}
+.task-next .task-room-results .button--link {
+  padding-inline: 0;
+  text-align: start;
+  white-space: normal;
+}
 .task-next__agent span:not(.task-room-avatar) {
   color: var(--text-muted);
   font-size: var(--st-meta);

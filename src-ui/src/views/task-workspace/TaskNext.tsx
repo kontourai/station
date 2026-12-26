@@ -201,7 +201,7 @@ function AgentRun({
       <div className="task-next__agent">
         <RoomAvatar name={agent} agent />
         <p>
-          <strong>{detail || agent}</strong>
+          <strong>{detail || run.displayTitle || agent}</strong>
           {began && <span>since {roomShortTime(began)}</span>}
         </p>
       </div>

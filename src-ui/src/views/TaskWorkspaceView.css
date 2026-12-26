@@ -2295,6 +2295,6 @@
 
 .task-room-checklist label {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--k-space-2);
 }

@@ -117,7 +117,7 @@
 .task-room-rail-content {
   position: relative;
   display: grid;
-  gap: var(--k-space-5);
+  gap: var(--k-space-4);
   max-inline-size: 48rem;
   overflow-wrap: anywhere;
 }
@@ -154,4 +154,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-4);
+}
+/* A link alone starts where the words above it start. */
+.task-room-plan-links > .button--link,
+.task-relationships > .button--link,
+.task-relationships .page-section__body > .button--link {
+  justify-self: start;
+  padding-inline: 0;
+}
+.task-room-checklist li:last-child {
+  margin-bottom: 0;
 }
