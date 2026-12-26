@@ -17,6 +17,7 @@ import {
   MessageGlyph,
   PlayGlyph,
   PlusGlyph,
+  QuestionGlyph,
   RefreshGlyph,
   SendGlyph,
 } from '../../components/icons/Glyph';
@@ -60,7 +61,13 @@ function ReviewedPlan({ plan }: { plan: TaskAwayPlan }) {
   );
 }
 
-function OpenWork({ away }: { away: TaskAwayView }) {
+function OpenWork({
+  away,
+  report = false,
+}: {
+  away: TaskAwayView;
+  report?: boolean;
+}) {
   const id = useId();
   const [open, setOpen] = useState(false);
   return (
@@ -83,21 +90,22 @@ function OpenWork({ away }: { away: TaskAwayView }) {
           </DisclosureToggle>
         )}
         <div className="task-away__jump">
-          {away.questions.length ? (
+          {report && away.questions.length > 0 ? (
             <Button
-              variant="link"
+              variant="ghost"
+              tone="link"
               onClick={() => navigationStore.updateParams({ taskView: 'plan' })}
             >
               Answer questions
             </Button>
-          ) : (
+          ) : !away.questions.length ? (
             <IconButton
               aria-label="Open plan"
               onClick={() => navigationStore.updateParams({ taskView: 'plan' })}
             >
               <ChecklistGlyph />
             </IconButton>
-          )}
+          ) : null}
           <IconButton
             aria-label="Work chats"
             onClick={() =>
@@ -149,6 +157,7 @@ export function TaskAway({
   const showLimits =
     setup &&
     !!away?.plan &&
+    !away.questions.length &&
     reviewed === away.plan.revision &&
     !away.blocked &&
     !stale;
@@ -256,7 +265,7 @@ export function TaskAway({
               )}
             </div>
           )}
-          <OpenWork away={away} />
+          <OpenWork away={away} report />
           <p className="task-away__note">
             <InfoGlyph />
             <span>
@@ -315,13 +324,24 @@ export function TaskAway({
                     Back to report
                   </Button>
                 )}
-                <Button
-                  variant="primary"
-                  disabled={!canStart}
-                  onClick={() => setReviewed(away.plan?.revision)}
-                >
-                  Set limits <ArrowRightGlyph />
-                </Button>
+                {away.questions.length ? (
+                  <Button
+                    variant="primary"
+                    onClick={() =>
+                      navigationStore.updateParams({ taskView: 'plan' })
+                    }
+                  >
+                    <QuestionGlyph /> Answer questions
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    disabled={!canStart}
+                    onClick={() => setReviewed(away.plan?.revision)}
+                  >
+                    Set limits <ArrowRightGlyph />
+                  </Button>
+                )}
               </div>
             </>
           ) : (

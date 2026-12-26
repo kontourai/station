@@ -11,7 +11,8 @@ running. Each follow-up can spend model credits.
    your coordinator](houston.md#set-up-houston) in a separate chat. Use
    a chat whose agent can read Station Tasks.
 2. Open a Task you are working on. In **Plan**, save the goal and a
-   **Done when** or **Checklist** list. Answer any open Task questions.
+   **Done when** or **Checklist** list. If a question blocks the handoff,
+   choose **Answer questions** to return to the plan.
 3. In **Details → Finish while I’m away**, review
    the goal, requirements, lead chat, coordinator and standing decisions.
    If supervision is already on, stop it before starting a new handoff.

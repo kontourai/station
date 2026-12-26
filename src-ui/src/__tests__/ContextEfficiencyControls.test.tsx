@@ -303,9 +303,12 @@ test('Finish while away needs answered questions, confirms explicit limits and r
     />,
   );
   expect(await screen.findByText('Keep failed orders?')).toBeTruthy();
-  const next = screen.getByRole('button', { name: 'Set limits' });
-  expect(next).toHaveProperty('disabled', true);
+  expect(screen.queryByRole('button', { name: 'Set limits' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Answer questions' }));
+  expect(window.location.search).toContain('taskView=plan');
+  expect(api.mutate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh plan' }));
+  const next = await screen.findByRole('button', { name: 'Set limits' });
   await waitFor(() => expect(next).toHaveProperty('disabled', false));
   fireEvent.click(next);
   const start = screen.getByRole('button', { name: 'Start handoff' });
