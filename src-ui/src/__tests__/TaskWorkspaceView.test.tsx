@@ -221,7 +221,9 @@ let roomRequests: TaskRoomWorkList | undefined;
 let taskSessionSummaries: OrchestrationSessionSummary[] | undefined = [];
 let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
 /** The latest turn of a run at work, as the Overview reads it. */
-let runActivity: { events: unknown[]; session: unknown } | undefined;
+let runActivity:
+  | { events: { sequence: number; event: object }[]; session: unknown }
+  | undefined;
 vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
   useSessionTranscriptEvents: () => ({
     events: taskExecutionEvents,
@@ -3594,9 +3596,12 @@ describe('TaskWorkspaceView', () => {
       runActivity = {
         events: [
           {
-            method: 'turn.started',
-            turnId: 'turn-now',
-            createdAt: '2026-07-19T00:03:00.000Z',
+            sequence: 1,
+            event: {
+              method: 'turn.started',
+              turnId: 'turn-now',
+              createdAt: '2026-07-19T00:03:00.000Z',
+            },
           },
         ],
         session: { lifecycleState: 'running' },

@@ -159,6 +159,9 @@ function briefAtEveryCap(documentText: string) {
         workItemProvenance: 'project-board',
         resumes: Array.from({ length: 3 }, (_, i) => ({
           resumeId: `resume-${i}`,
+          taskId: TASK.id,
+          taskCreatedAt: TASK.createdAt,
+          fromStatus: 'done' as const,
           resumedAt: '2026-10-22T00:00:00.000Z',
           resumedBy: 'P'.repeat(128),
           endedAt: '2026-10-21T00:00:00.000Z',

@@ -232,6 +232,7 @@ test('the history names each reader the linked chats they may open, and no other
       access: h.adapters,
       chatTitle: (id) => `Title of ${id}`,
       canReadSession: () => false,
+      canReadPlan: async () => false,
       readerId: () => 'owner',
       operatorId: 'human:local:operator',
       authorOf: () => TEST_AUTHOR,

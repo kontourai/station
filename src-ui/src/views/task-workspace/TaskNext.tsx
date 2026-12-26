@@ -191,10 +191,10 @@ function AgentRun({
   );
   const began = activity.data?.events
     .filter(
-      (event) =>
+      ({ event }) =>
         event.method === 'turn.started' && event.turnId === run.activeTurnId,
     )
-    .at(-1)?.createdAt;
+    .at(-1)?.event.createdAt;
   const approval = !working && sessionAttentionKind(run) === 'approval';
   return (
     <>
