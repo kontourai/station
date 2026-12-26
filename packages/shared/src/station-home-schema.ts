@@ -705,6 +705,42 @@ function prepareStationHomeSchemaGate(
   };
 }
 
+/**
+ * Whether the home already carries this Station's schema version and nobody is
+ * changing it, read without the lock. The lock costs two forced disk writes,
+ * and server requests ask this many times for one opened page.
+ *
+ * A finished version is safe to trust without the lock: a migration writes it
+ * last, into a copy beside the home, and swaps that copy in with one rename,
+ * and a new home gets its marker by rename. Everything else answers false and
+ * leaves the decision to the locked checks: a missing, unreadable or different
+ * version, a held lock, and a home, parent or marker replaced meanwhile.
+ *
+ * A held lock counts even though the version is right: while a newer Station
+ * migrates, the live home still shows the version an older one expects, and
+ * what that one wrote would be lost at the swap. The order closes the gap: the
+ * home is compared last, so a swap that ended before the lock was looked at is
+ * seen as well.
+ */
+function hasCurrentStationHomeSchema(
+  gate: StationHomeSchemaGate,
+  hooks: StationHomeSchemaGateHooks,
+): boolean {
+  const { homeDir, parentDir, parentIdentity, lockPath, targetVersion } = gate;
+  try {
+    const homeIdentity = identity(homeDir);
+    const markerPath = join(homeDir, STATION_HOME_SCHEMA_FILE);
+    return (
+      markerVersion(homeDir, markerPath, hooks) === targetVersion &&
+      lstatSync(lockPath, { throwIfNoEntry: false }) === undefined &&
+      sameIdentity(identity(homeDir), homeIdentity) &&
+      sameIdentity(identity(parentDir), parentIdentity)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The admission checks and marker work, run while the caller holds the lock. */
 function admitStationHomeSchemaLocked(
   gate: StationHomeSchemaGate,
@@ -739,7 +775,8 @@ function admitStationHomeSchemaLocked(
 /**
  * Checks only directory/marker metadata before any application-data read. The
  * sibling lock is outside the home so lock acquisition cannot make a dirty
- * markerless home appear bootstrap-safe.
+ * markerless home appear bootstrap-safe. A home that already carries the
+ * current version, with nobody holding the lock, is admitted without taking it.
  *
  * While another process holds the lock this waits with `Atomics.wait`, which
  * stops the whole event loop. Server request paths use
@@ -750,6 +787,7 @@ export function ensureStationHomeSchemaSync(
   hooks: StationHomeSchemaGateHooks = {},
 ): void {
   const gate = prepareStationHomeSchemaGate(requestedHomeDir, hooks);
+  if (hasCurrentStationHomeSchema(gate, hooks)) return;
   const release = (hooks.acquireMutationLock ?? acquireFileMutationLock)(
     gate.lockPath,
   );
@@ -782,6 +820,7 @@ export async function ensureStationHomeSchemaAsync(
   const { signal, hooks = {} } = options;
   signal?.throwIfAborted();
   const gate = prepareStationHomeSchemaGate(requestedHomeDir, hooks);
+  if (hasCurrentStationHomeSchema(gate, hooks)) return;
   const release = hooks.acquireMutationLock
     ? hooks.acquireMutationLock(gate.lockPath)
     : await acquireFileMutationLockAsync(gate.lockPath, { signal });
