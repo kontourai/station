@@ -1459,8 +1459,10 @@ preview** under Settings → Advanced → Developer tools to try pinning and
 copying IDs. Right-click a row or press Shift+F10 on a focused row to open
 its menu. You can pin it, see its details,
 copy its chat, session, or task ID, or close its open chat. The Pinned section
-stays at the top of Chats. Pins are saved on this browser, and pinning a snoozed
-row wakes it.
+stays at the top of Chats. With the Open and Settled inbox preview on, a pin is
+yours on all your devices; pins from this browser move over by themselves. Pins
+of third-party sessions and of work on another Station stay on this device.
+Pinning a snoozed row wakes it.
 
 On mobile, hold a row or choose **Select conversations** from **Actions for
 Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
@@ -1488,13 +1490,18 @@ Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
 To bring a chat back early, open **Recent work → Snoozed** on Home and
-choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
-inbox** on, the change follows your Station chat across devices. An approval,
-question, failure or stop also wakes the chat. If you lose connection, your
+choose **Wake**, or choose **Wake now** in Chats. There is one snooze: made on
+Home, in Chats or in the Inbox, it takes the chat or Task out of **Needs you**
+everywhere and on all your devices, and waking it anywhere brings it back. An
+approval, question, failure or stop also wakes the chat; a finished answer does
+not. Until then the chat sends nothing to your phone or computer and is off the
+phone's activity card. If you lose connection, your
 choice takes effect here and syncs when you reconnect. A newer choice on
 Station wins.
 
-Tasks, third-party sessions and chats from another Station stay local.
+Snoozes of third-party sessions and of work on another Station stay on this
+device. Their menu says **Snooze on this device until**. Without the Open and
+Settled inbox preview, every snooze stays on the device.
 Other tabs of this browser share local snoozes. If the browser cannot save a
 choice, it still holds for this page session.
 

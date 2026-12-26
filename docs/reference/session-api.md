@@ -2892,13 +2892,15 @@ Feature previews**:
 
 Every projected kind can be snoozed, including standing notices and pending
 human decisions. The service re-derives the item under the same request
-read authority as `/ack`; clients cannot supply its version. Snoozes live in
-`attention-snoozes.json`, separately from acknowledgements, scoped by user and
-item with the source `updatedAt` version and deadline. Writes prune expired
-entries. An active snooze decorates `snoozedUntil` only while the source version
-is no newer than the saved version and the deadline is strictly in the future.
-Expiry, a newer source version, or unsnooze restores pending status unless the
-item was acknowledged. No source decision or activity is deleted.
+read authority as `/ack`. There is one snooze per person and thing, whichever
+surface or device made it: it lives in `conversation-work-state.json`, the record
+Home and the chat list write through `PUT /api/conversations/:id/work-state`. An
+entry about a chat is kept under its conversation, and any other entry under its
+own id. An active snooze decorates `snoozedUntil` until its deadline, or until
+the chat asks something new or fails after it was made; that ends the snooze on
+every surface. A finished answer does not end it. Snoozes from `attention-snoozes.json`, which kept one per sign-in,
+are taken over when their entry is next read: the later time wins, and a snooze
+woken since is not put back. No source decision or activity is deleted.
 
 Both mutations use the same `orchestration:operate` pairing scope as `/ack`.
 Like `/ack`, they emit no event; SDK mutations invalidate the attention cache
@@ -2910,7 +2912,7 @@ This preview adds local file writes and no provider calls or background jobs.
 
 Implementation and evidence: [routes](../../src-server/routes/orchestration/attention.ts),
 [projection](../../src-server/services/projects/attention-projection.ts),
-[snooze store](../../src-server/services/projects/attention-snooze-store.ts),
+[snooze record](../../src-server/services/projects/personal-snoozes.ts),
 [HTTP tests](../../src-server/routes/orchestration/__tests__/attention.routes.test.ts),
 and [projection tests](../../src-server/services/projects/__tests__/attention-projection.test.ts).
 These tests exercise app requests and local persistence, not a deployed client

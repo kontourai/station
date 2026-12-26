@@ -384,6 +384,17 @@ The time must be in the future and within 30 days. A stale revision returns
 wakes the chat for everyone who snoozed it. Deleting the chat removes its
 snooze records.
 
+With `keepsTasks:true` in the GET, a Task the caller may read can be snoozed and
+pinned too, under the id `task:<taskId>`. A Task with a chat of its own shares
+that chat's snooze and revision, so changing either changes both.
+
+The GET returns `pins:{[id]:pinnedAt}` in epoch ms. To pin or unpin, PUT
+`{pinned:boolean,ago:number}` under the same admission checks, where `ago` is how
+many milliseconds ago the person chose it. Of two devices the later choice
+stands, and an earlier one is answered 200 without effect. A Task and its chat
+are pinned apart. A host without `pins` in its GET keeps none. Deleting the chat
+removes its pins.
+
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
 accepts exactly `{hidden:boolean}` for a Session thread id, under the same

@@ -222,11 +222,12 @@ export function createAttentionRoutes(
       throw error;
     }
   });
-  app.delete('/:id/snooze', (c) => {
+  app.delete('/:id/snooze', async (c) => {
     try {
-      attention.unsnooze(
+      await attention.unsnooze(
         param(c, 'id'),
         options.readAuthorityForRequest?.(c.req.raw),
+        viewerFor(c),
       );
       return c.json({ success: true });
     } catch (error) {

@@ -1475,6 +1475,7 @@ import {
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
 import { composeTaskBenchmarkReplayRouteDeps } from './runtime-task-benchmark-replay.js';
+import { tasksWithChats } from './runtime-tasks-with-chats.js';
 import { createSetupBundleRoutes } from './setup-bundle-routes.js';
 import {
   configureStationReachabilityRoutes,
@@ -10112,6 +10113,13 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
+  const personalTasks = tasksWithChats({
+    tasks: () => context.taskGraphService.listTasks(),
+    task: (taskId) => context.taskGraphService.readTask(taskId),
+    mayRead: canonicalTaskSourceMayRead,
+    conversationOf: (sessionId) =>
+      conversationIdForResolution(sessionId) ?? sessionId,
+  });
   const reopenSettledConversation = createSenderReopen<
     Parameters<typeof resolveOrchestrationRequestPrincipal>[0]
   >({
@@ -16927,6 +16935,7 @@ export function configureRuntimeRoutes(
     createConversationWorkStateRoutes({
       store: conversationWorkStateStore,
       preview: conversationResolutionPreview,
+      ...(isPersonalHost ? { tasks: personalTasks } : {}),
       authorityFor: conversationReadAuthorityForRequest,
       isOwnerDevice: ownerDevicePredicate(() =>
         context.environmentSecurityService.devicePairing.listDevices(),
@@ -17246,6 +17255,7 @@ export function configureRuntimeRoutes(
     taskFollowUpWake,
   } = configureRuntimeSupportServices(context, flowRunService, {
     threadInbox: () => threadInbox,
+    workState: conversationWorkStateStore,
     pullRequestFeedback,
     workFollowUp,
     coordinatorWakes: () => coordinatorPlacement,

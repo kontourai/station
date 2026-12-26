@@ -741,6 +741,9 @@ export interface AutomationStoppedAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/** What the Station keeps a Task's personal state under, beside the chats'. */
+export const taskWorkKey = (taskId: string) => `task:${taskId}`;
+
 export interface ToolRequestAttentionItem extends AttentionItemBase {
   kind: 'tool-request';
   source: { requestId: string };

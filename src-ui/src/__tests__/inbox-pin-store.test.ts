@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { readSnoozes, writeSnooze } from '../utils/activity-snooze-store';
 import {
   isInboxPinned,
   migrateInboxPins,
   pinInboxItem,
   readInboxPins,
   subscribeInboxPins,
-  toggleInboxPin,
+  unpinInboxItem,
 } from '../utils/inbox-pin-store';
 
 beforeEach(() => localStorage.clear());
@@ -56,7 +55,7 @@ it('keeps a pin and its migration available when storage reads and writes fail',
     chat: original,
   });
   expect(readInboxPins('different-authority')).toEqual({});
-  toggleInboxPin({ id: 'chat' }, 'fallback');
+  unpinInboxItem({ id: 'chat' }, 'fallback');
   expect(readInboxPins('fallback')).toEqual({ another: expect.anything() });
 });
 
@@ -79,11 +78,8 @@ it('notifies subscribers about another tab changing its stored pins', () => {
   }
 });
 
-it('clears an active snooze when pinning and preserves the pin timestamp on promotion', () => {
-  const now = Date.now();
-  writeSnooze('local-draft', now + 60_000, now, 'promotion');
+it('preserves the pin timestamp on promotion', () => {
   pinInboxItem({ id: 'local-draft' }, 'promotion');
-  expect(readSnoozes(now, 'promotion')).toEqual({});
   const pin = readInboxPins('promotion')['local-draft'];
   migrateInboxPins([['local-draft', 'chat-id']], 'promotion');
   expect(readInboxPins('promotion')).toEqual({ 'chat-id': pin });

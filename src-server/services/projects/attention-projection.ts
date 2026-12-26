@@ -113,7 +113,11 @@ import {
   pullRequestFeedbackNoticeTag,
 } from '../pull-requests/pull-request-feedback-attention.js';
 import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifications.js';
-import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
+import {
+  entrySnoozeKey,
+  type PersonalSnoozes,
+  type SnoozeSubject,
+} from './personal-snoozes.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
 
 const logger = createLogger({ name: 'attention-projection' });
@@ -421,7 +425,7 @@ export class AttentionProjectionService {
     > | null,
     private readonly toolLibrary?: Pick<ToolLibraryService, 'requests'>,
     private readonly snoozing?: {
-      store: FileAttentionSnoozeStore;
+      store: PersonalSnoozes;
       preview: FeaturePreviewSelector;
       now?: () => number;
     },
@@ -698,13 +702,14 @@ export class AttentionProjectionService {
       readAuthority,
       this.acknowledgementStore?.isOwnerDevice,
     );
+    const now = this.snoozing?.now?.() ?? Date.now();
     const snoozes = this.snoozeEnabled()
-      ? this.snoozing?.store.getMany(
-          readAuthority.userId,
-          undecorated.map((item) => item.id),
+      ? this.snoozing?.store.read(
+          readAuthority,
+          undecorated.map((item) => snoozeSubject(item, sessionsById)),
+          now,
         )
       : undefined;
-    const now = this.snoozing?.now?.() ?? Date.now();
     const acknowledgements = acknowledgementKey
       ? this.acknowledgementStore?.getMany(
           acknowledgementKey,
@@ -713,7 +718,7 @@ export class AttentionProjectionService {
       : undefined;
     const decorated = undecorated.map((item) => {
       const version = acknowledgements?.get(item.id);
-      const snooze = snoozes?.get(item.id);
+      const snoozedUntil = snoozes?.get(item.id);
       const conversationId = this.otherConversationId(item, sessionsById);
       return {
         ...item,
@@ -721,11 +726,7 @@ export class AttentionProjectionService {
         ...(version && version >= item.updatedAt
           ? { acknowledgedAt: version }
           : {}),
-        ...(snooze &&
-        snooze.version >= item.updatedAt &&
-        Date.parse(snooze.until) > now
-          ? { snoozedUntil: snooze.until }
-          : {}),
+        ...(snoozedUntil ? { snoozedUntil } : {}),
       };
     });
     const items = decorated.sort(compareAttentionItems);
@@ -794,28 +795,52 @@ export class AttentionProjectionService {
     const now = snoozing.now?.() ?? Date.now();
     const snoozedUntil = parseAttentionSnoozeUntil(until, now);
     const readAuthority = authority ?? this.defaultReadAuthority();
-    const { items } = await this.list(readAuthority, viewer);
-    const item = items.find((candidate) => candidate.id === itemId);
-    if (!item) return undefined;
-    this.requireSnoozing().store.set(
-      {
-        userId: readAuthority.userId,
-        itemId,
-        version: item.updatedAt,
-        until: snoozedUntil,
-      },
-      now,
-    );
-    return snoozedUntil;
+    const subject = await this.snoozeSubjectOf(itemId, readAuthority, viewer);
+    return subject &&
+      this.requireSnoozing().store.change(
+        readAuthority,
+        subject.key,
+        Date.parse(snoozedUntil),
+        now,
+      )
+      ? snoozedUntil
+      : undefined;
   }
 
-  unsnooze(itemId: string, authority?: SessionReadAuthority): void {
+  async unsnooze(
+    itemId: string,
+    authority?: SessionReadAuthority,
+    viewer?: Parameters<AttentionProjectionService['list']>[1],
+  ): Promise<void> {
     const snoozing = this.requireSnoozing();
     const readAuthority = authority ?? this.defaultReadAuthority();
-    snoozing.store.delete(
-      readAuthority.userId,
-      itemId,
-      snoozing.now?.() ?? Date.now(),
+    const subject = await this.snoozeSubjectOf(itemId, readAuthority, viewer);
+    // An entry that is gone has nothing left to wake.
+    if (subject)
+      snoozing.store.change(
+        readAuthority,
+        subject.key,
+        null,
+        snoozing.now?.() ?? Date.now(),
+      );
+  }
+
+  /** What the listed entry `itemId` is snoozed under, for this reader. */
+  private async snoozeSubjectOf(
+    itemId: string,
+    authority: SessionReadAuthority,
+    viewer: Parameters<AttentionProjectionService['list']>[1],
+  ): Promise<SnoozeSubject | undefined> {
+    const { items } = await this.list(authority, viewer);
+    const item = items.find((candidate) => candidate.id === itemId);
+    if (!item) return undefined;
+    const sessions = await this.orchestrationService.listSessionReadModel(
+      authority,
+      { purpose: 'attention' },
+    );
+    return snoozeSubject(
+      item,
+      new Map(sessions.map((session) => [session.threadId, session])),
     );
   }
 
@@ -2029,6 +2054,38 @@ function peerOpenRequestForPresentation(
     ...(request.allowedDecisions
       ? { allowedDecisions: request.allowedDecisions }
       : {}),
+  };
+}
+
+/** Entries that say what state a chat is in, not what else it holds. */
+const CHAT_STATE_KINDS: ReadonlySet<AttentionItem['kind']> = new Set([
+  'needs_input',
+  'review_pending',
+  'session-failed',
+]);
+
+/**
+ * An entry about a chat is put off with the chat, as Home and the chat list do
+ * it. A chat that asks or failed has waited since it came to do so, not since
+ * it last changed. Every other entry has a time of its own: a chat that only
+ * finished an answer must not end the snooze.
+ */
+function snoozeSubject(
+  item: AttentionItem,
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): SnoozeSubject {
+  const threadId =
+    item.sessionId ??
+    ('threadId' in item.source ? item.source.threadId : undefined);
+  if (!threadId)
+    return { id: item.id, key: entrySnoozeKey(item.id), since: item.updatedAt };
+  const session = sessionsById.get(threadId);
+  return {
+    id: item.id,
+    key: item.conversationId ?? session?.conversationId ?? threadId,
+    since:
+      (CHAT_STATE_KINDS.has(item.kind) && session?.lifecycleChangedAt) ||
+      item.updatedAt,
   };
 }
 
