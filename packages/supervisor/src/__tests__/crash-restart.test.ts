@@ -52,8 +52,10 @@ describe('supervisor crash restart (real processes)', () => {
         consecutiveFailures: 1,
         lastBackoffMs: 750,
       });
-      await vi.waitFor(() =>
-        expect(load.stats.bootIds.at(-1)).toBe(after.active?.bootId),
+      // The load client needs its turn too; the default is one second.
+      await vi.waitFor(
+        () => expect(load.stats.bootIds.at(-1)).toBe(after.active?.bootId),
+        { timeout: 20_000 },
       );
 
       const stats = await load.stop();
