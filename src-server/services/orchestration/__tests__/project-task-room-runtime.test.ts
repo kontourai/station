@@ -292,6 +292,8 @@ function runtimeComposition(
     >;
     /** What moving this Task's room answers, instead of moving it. */
     transferOutcome?: ReplicaOutcome;
+    /** Takes the watch's place: call it for "something wrote to the database". */
+    onWatch?: (wrote: () => void) => void;
   } = {},
 ) {
   const taskRecord = options.taskRecord ?? task;
@@ -318,6 +320,7 @@ function runtimeComposition(
           }
         : {}),
     },
+    roomMark: (scope) => store.projectTaskRoomMark(scope),
     projectForId: (id) =>
       id === task.projectId || (options.sharedTurns && id === 'project')
         ? { id, slug: 'project' }
@@ -383,9 +386,16 @@ function runtimeComposition(
       };
     },
     // Isolate explicit delivery from unrelated SQLite file-watch events.
-    working: options.sharedTurns
-      ? { ...working, watch: () => () => {} }
-      : working,
+    working:
+      options.sharedTurns || options.onWatch
+        ? {
+            ...working,
+            watch: (wrote) => {
+              options.onWatch?.(wrote);
+              return () => {};
+            },
+          }
+        : working,
     outputFeedbackTargets: options.outputFeedbackTargets,
     requestAuthority: options.requestAuthority ?? {
       resolve: async () => ({
@@ -656,6 +666,84 @@ describe('ProjectTaskRoomRuntime', () => {
       }
     },
   );
+
+  test('an open Task hears of its own changes, and nothing when others write to the database', async () => {
+    const store = new EventStore(
+      join(makeTempDir('station-room-watch-'), 'orchestration.sqlite'),
+    );
+    let wrote!: () => void;
+    let checks = 0;
+    const currentTask: TaskRecord = { ...task, createdBy: 'operator-1' };
+    const { runtime } = runtimeComposition(store, {
+      taskRecord: currentTask,
+      requestAuthority: {
+        resolve: async () => {
+          checks += 1;
+          return {
+            kind: 'granted',
+            operatorId: 'operator-1',
+            deviceId: 'device-1',
+            policyRevision: 'pairing-v1',
+          };
+        },
+      },
+      onWatch: (listener) => {
+        wrote = listener;
+      },
+    });
+    const request = new Request('http://station');
+    const heard: string[] = [];
+    try {
+      await runtime.discover({ taskId: task.id, request });
+      const opened = await runtime.subscribe({
+        taskId: task.id,
+        request,
+        emit: (event) => heard.push((event as { type: string }).type),
+      });
+      if (opened.kind !== 'subscribed') throw new Error('Expected a page');
+      opened.activate();
+      wrote();
+      // The first look tells the page where it stands.
+      await vi.waitFor(() => expect(heard).toEqual(['document', 'history']));
+
+      // Resolves once nothing happens any more.
+      const looked = async (times: number) => {
+        for (let n = 0; n < times; n += 1) wrote();
+        await vi.waitFor(async () => {
+          const before = checks;
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          expect(checks).toBe(before);
+        }, 5_000);
+      };
+      await looked(0);
+      // Agents at work in other chats: nobody's access is even looked at.
+      checks = 0;
+      await looked(20);
+      expect(checks).toBe(0);
+      expect(heard).toEqual(['document', 'history']);
+
+      // The page reads its Task again when the history arrives.
+      currentTask.status = 'done';
+      await looked(1);
+      expect(heard).toEqual(['document', 'history', 'history']);
+      await looked(1);
+      expect(heard).toHaveLength(3);
+
+      const sent = await runtime.message({
+        taskId: task.id,
+        request,
+        proposalId: 'message-1',
+        text: 'High water is at noon',
+      });
+      expect(sent.kind).toBe('committed');
+      await vi.waitFor(() => expect(heard).toHaveLength(4));
+      await looked(1);
+      expect(heard).toHaveLength(4);
+    } finally {
+      await runtime.close();
+      store.close();
+    }
+  });
 
   test('a human message bound to an earlier Task incarnation never appends to its replacement', async () => {
     const directory = makeTempDir('station-room-message-incarnation-');
@@ -1745,6 +1833,85 @@ describe('ProjectTaskRoomRuntime', () => {
     await runtime.close();
     store.close();
   }, 600_000);
+
+  test("an agent's edit and a person's older text are both in the brief", async () => {
+    const store = new EventStore(
+      join(makeTempDir('station-room-two-writers-'), 'orchestration.sqlite'),
+    );
+    const { runtime } = runtimeComposition(store, {
+      taskRecord: { ...task, agentId: 'agent-1', sessionId: 'session-1' },
+    });
+    const request = new Request('http://station');
+    const agentWrites = async (desiredText: string) =>
+      expect(
+        await runtime.publishAgentDocumentEdit({
+          taskId: task.id,
+          agentId: 'agent-1',
+          sessionId: 'session-1',
+          provider: 'task-dispatch',
+          desiredText,
+        }),
+      ).toMatchObject({ kind: 'committed', text: desiredText });
+    const plan = (baseText: string, desiredText: string) =>
+      runtime.editPlan({
+        taskId: task.id,
+        request,
+        intentId: `browser-${desiredText.length}`,
+        baseText,
+        desiredText,
+        selection: { anchor: 0, focus: 0 },
+      });
+    const save = async (planned: Awaited<ReturnType<typeof plan>>) => {
+      if (planned.kind !== 'planned') throw new Error(planned.kind);
+      return runtime.submitBatch({
+        taskId: task.id,
+        request,
+        intentId: planned.intentId,
+        intentDigest: planned.digest,
+      });
+    };
+    try {
+      await agentWrites('Goal: open at nine.');
+      // The person still has the first text; the agent has written on.
+      await agentWrites('Goal: open at nine. Checked the crane.');
+      expect(
+        await save(
+          await plan('Goal: open at nine.', 'Goal: open early at nine.'),
+        ),
+      ).toMatchObject({
+        kind: 'committed',
+        text: 'Goal: open early at nine. Checked the crane.',
+      });
+
+      // The agent is faster than the person's planned edit.
+      const planned = await plan(
+        'Goal: open early at nine. Checked the crane.',
+        'Goal: open early at nine. Checked the crane. Ask Kim.',
+      );
+      await agentWrites('Goal: open early at nine. Checked the crane twice.');
+      const settled = await save(planned);
+      expect(settled.kind).toBe('committed');
+      expect('text' in settled && settled.text).toContain('twice');
+      expect('text' in settled && settled.text).toContain('Ask Kim.');
+
+      // Deleting what the agent has just changed does not delete its change.
+      const document = await runtime.document({ taskId: task.id, request });
+      if (document.kind !== 'snapshot' || !document.text)
+        throw new Error(document.kind);
+      const { text } = document;
+      await agentWrites(text.replace('twice', 'three times'));
+      const deletion = await plan(
+        text,
+        text.replace(' Checked the crane twice', ''),
+      );
+      if (deletion.kind === 'planned') await save(deletion);
+      const after = await runtime.document({ taskId: task.id, request });
+      expect('text' in after && after.text).toContain('three times');
+    } finally {
+      await runtime.close();
+      store.close();
+    }
+  });
 
   test('settles an associated agent edit with exact operation attribution and projects its live identity', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'station-room-agent-edit-'));

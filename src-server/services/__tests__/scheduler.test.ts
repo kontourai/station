@@ -82,7 +82,7 @@ function createBuiltin(
 }
 
 function createSchedulerService() {
-  return new SchedulerService({
+  const scheduler = new SchedulerService({
     logger: mockLogger,
     builtin: {
       turnAdapter: {
@@ -99,6 +99,8 @@ function createSchedulerService() {
       },
     },
   });
+  scheduler.start();
+  return scheduler;
 }
 
 beforeEach(() => {
@@ -2877,6 +2879,7 @@ describe('Scheduler Routes', () => {
         turnAdapter: { invoke },
       },
     });
+    real.start();
     const routes = createSchedulerRoutes(real, mockLogger);
     const body = {
       name: 'paused-check',

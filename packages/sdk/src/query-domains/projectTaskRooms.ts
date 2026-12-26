@@ -46,6 +46,32 @@ export {
 
 let taskRoomConnectionSequence = 0;
 
+/**
+ * Reads again after an event, one reading at a time. Events during a reading
+ * share the next one: Station finishes every reading a page asks for, also
+ * those the page gave up, and one that began before an event can miss it.
+ */
+function oneReadingAtATime(read: () => Promise<unknown>): () => void {
+  let reading = false;
+  let again = false;
+  const refresh = () => {
+    if (reading) {
+      again = true;
+      return;
+    }
+    reading = true;
+    void read()
+      .catch(() => {})
+      .finally(() => {
+        reading = false;
+        if (!again) return;
+        again = false;
+        refresh();
+      });
+  };
+  return refresh;
+}
+
 export type { ProjectTaskRoomBrowserLiveSnapshot } from '@kontourai/station-contracts/project-task-room-browser';
 export {
   appendProjectTaskRoomHumanMessage,
@@ -174,8 +200,9 @@ function rereadWhileUnavailable({
 }: {
   state: { data?: { kind: string }; error: unknown };
 }): number | false {
-  const refused = error as { status?: number } | null | undefined;
-  return refused?.status === 503 || data?.kind === 'unavailable'
+  const status = (error as { status?: number } | null)?.status;
+  return (error && (status === undefined || status >= 500)) ||
+    data?.kind === 'unavailable'
     ? 10_000
     : false;
 }
@@ -240,6 +267,22 @@ export function useProjectTaskRoomHistoryQuery(
   return useInfiniteQuery({
     // Keep an admitted page visible and let the owner retry the failed page.
     retry: false,
+    // Without any page there is nothing to keep, and nobody has to ask again.
+    refetchInterval: ({
+      state: { data, error },
+    }: {
+      state: {
+        data?: {
+          pages: Awaited<ReturnType<typeof fetchProjectTaskRoomHistory>>[];
+        };
+        error: unknown;
+      };
+    }) => {
+      const last = data?.pages[data.pages.length - 1];
+      return last && last.kind !== 'unavailable'
+        ? false
+        : rereadWhileUnavailable({ state: { data: last, error } });
+    },
     queryKey: projectTaskRoomQueries.history(taskId).queryKey,
     enabled: taskId.length > 0 && config?.enabled !== false,
     initialPageParam: { cursor: undefined as string | undefined },
@@ -360,6 +403,7 @@ export function usePlanProjectTaskRoomEditMutation(taskId: string) {
     }: {
       intentId: string;
       desiredText: string;
+      baseText?: string;
       selection: { anchor: number; focus: number };
       requestScope?: ApiRequestScope;
     }) =>
@@ -510,9 +554,10 @@ export function useProjectTaskRoomStream(
       if (!isCurrentStream()) return;
       notifyProjectTaskRoomCallback(callback);
     };
-    const invalidateHistory = () => {
+    const invalidateHistory = oneReadingAtATime(async () => {
+      if (!isCurrentStream()) return;
       const queryKey = projectTaskRoomQueries.history(taskId).queryKey;
-      void client.invalidateQueries(
+      await client.invalidateQueries(
         {
           queryKey,
           // Presence snapshots must not silently retry a failed admitted page.
@@ -523,7 +568,11 @@ export function useProjectTaskRoomStream(
         },
         { cancelRefetch: false },
       );
-    };
+    });
+    const invalidateGraph = oneReadingAtATime(async () => {
+      if (!isCurrentStream()) return;
+      await client.invalidateQueries({ queryKey: ['task-graph', taskId] });
+    });
     const recoverDocument = (
       gap: { kind: 'gap'; floor: string } | { kind: 'unavailable' } = {
         kind: 'unavailable',
@@ -588,9 +637,7 @@ export function useProjectTaskRoomStream(
               notifyCurrent(() => callbackRef.current?.onRoom?.(live));
             else {
               invalidateHistory();
-              void client.invalidateQueries({
-                queryKey: ['task-graph', taskId],
-              });
+              invalidateGraph();
             }
           } else if (event.kind === 'snapshot') {
             const live = parseProjectTaskRoomBrowserLiveSnapshot(event.value);

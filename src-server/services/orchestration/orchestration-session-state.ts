@@ -2162,6 +2162,13 @@ export async function recoverOrchestrationSessions(options: {
     // config problem the SAME resumeCursor may work again once fixed), and
     // it must keep being retried on every boot exactly as it does today.
     if (session.status === 'closed' || session.status === 'dead') continue;
+    // Nothing can resume this one's engine conversation, and starting it again
+    // in place is refused each time. Closed, the next message goes on in a new
+    // Session that carries the chat's history.
+    if (options.eventStore?.nativeConversationLost(session.threadId)) {
+      options.eventStore.markSessionClosed(session.threadId, session.provider);
+      continue;
+    }
     // A provider whose adapter is not registered in this process (an
     // unloaded plugin) is still skipped entirely, exactly as before: its
     // rows have never entered the in-memory read model and this change is

@@ -882,6 +882,11 @@ export class EnvironmentSecurityService {
     return this.#devicePairingService;
   }
 
+  /** An orderly stop: writes device activity that only memory knows. */
+  saveDeviceActivity(): void {
+    this.#devicePairingService?.saveActivity();
+  }
+
   async getPublicHandshake(
     peerChatEnabled = false,
     sharedProjectRooms = false,

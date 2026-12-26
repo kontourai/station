@@ -6,6 +6,24 @@ import type { OrchestrationService } from '../../services/orchestration/orchestr
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import type { TaskRelationshipAuthority } from '../../services/projects/task-relationship-state.js';
 
+/**
+ * One reading for a stretch of work without a pause. Nothing else runs in it,
+ * so asking again would only cost time: a list of many Tasks asked hundreds of
+ * times. After every pause it is read anew.
+ */
+function untilThePause<T>(read: () => T): () => T {
+  let held: { value: T } | undefined;
+  return () => {
+    if (!held) {
+      held = { value: read() };
+      queueMicrotask(() => {
+        held = undefined;
+      });
+    }
+    return held.value;
+  };
+}
+
 /** Compose request-local preparation with owner reads repeated under the graph lock. */
 export function createTaskRelationshipAuthority(deps: {
   graph: TaskGraphService;
@@ -19,24 +37,34 @@ export function createTaskRelationshipAuthority(deps: {
   >;
   events?: Pick<
     EventStore,
-    'conversationSessions' | 'conversationForSession' | 'latestEventByMethods'
+    'conversationSessions' | 'conversationForSession' | 'listEventPayloads'
   >;
   readAuthority(request: Request): SessionReadAuthority;
   current(request: Request): boolean;
   mayRead(request: Request, taskId: string): boolean;
   mayEdit(request: Request, taskId: string): boolean;
 }): TaskRelationshipRouteAdapters {
+  const projects = untilThePause(deps.projects);
+  const signedIn = new WeakMap<Request, () => boolean>();
+  const stillSignedIn = (request: Request) => {
+    let read = signedIn.get(request);
+    if (!read) {
+      read = untilThePause(() => deps.current(request));
+      signedIn.set(request, read);
+    }
+    return read();
+  };
   const canonical = (identity: string) => {
-    const matches = deps
-      .projects()
-      .filter((p) => p.id === identity || p.slug === identity);
+    const matches = projects().filter(
+      (p) => p.id === identity || p.slug === identity,
+    );
     return matches.length === 1 ? matches[0] : undefined;
   };
   const requests = new WeakMap<Request, () => boolean>();
   return {
     isCurrent: (request) => requests.get(request)?.() === true,
     async authorityForRequest(request, conversationId, target) {
-      if (!deps.current(request)) return undefined;
+      if (!stillSignedIn(request)) return undefined;
       const path = new URL(request.url).pathname.match(
         /^\/api\/tasks\/([^/]+)\//,
       );
@@ -46,7 +74,7 @@ export function createTaskRelationshipAuthority(deps: {
       const project = task && canonical(task.projectId);
       if (!task || !project) return undefined;
       const current = () => {
-        if (request.signal.aborted || !deps.current(request)) return false;
+        if (request.signal.aborted || !stillSignedIn(request)) return false;
         const live = deps.graph.readTask(taskId);
         const owner = live && canonical(live.projectId);
         return (
@@ -73,10 +101,13 @@ export function createTaskRelationshipAuthority(deps: {
       // Capture each visible target's own admission before asynchronous reader
       // preparation. A shared parent never confers visibility on its children.
       access.canReadTask(task);
-      deps.graph.listTaskChildren(
-        { taskId, taskCreatedAt: task.createdAt },
-        access,
-      );
+      // A list asks for the chats of each Task by name; children are no part of
+      // it, and looking for them once per Task made long lists slow.
+      if (!target)
+        deps.graph.listTaskChildren(
+          { taskId, taskCreatedAt: task.createdAt },
+          access,
+        );
       const candidates = new Set<string>(target?.conversationIds);
       if (conversationId) candidates.add(conversationId);
       else if (
@@ -95,34 +126,53 @@ export function createTaskRelationshipAuthority(deps: {
           },
         );
       }
+      // Also finds them in the archive, without bringing the chat back.
+      const start = (sessionId: string) =>
+        deps
+          .events!.listEventPayloads(sessionId, [
+            'session.started',
+            'session.configured',
+          ])
+          .at(-1);
       for (const id of candidates) {
-        const opened = await deps.sessions.resolveConversationOpen(id, reader);
-        if (
-          opened?.status !== 'resolved' ||
-          opened.conversation.id !== id ||
-          opened.conversation.source !== 'runtime'
-        )
-          continue;
-        const conversationProject =
-          opened.conversation.projectSlug &&
-          canonical(opened.conversation.projectSlug);
-        if (
-          !conversationProject ||
-          conversationProject.id !== project.id ||
-          conversationProject.createdAt !== project.createdAt
-        )
-          continue;
+        // Opening a chat reads and folds all of it. A list asks for every chat
+        // of every Task, and needs none of that: who may read a chat and whose
+        // Project it is are checked below, for a list and for one chat alike.
+        let openedSession: string | undefined;
+        if (!target) {
+          const opened = await deps.sessions.resolveConversationOpen(
+            id,
+            reader,
+          );
+          if (
+            opened?.status !== 'resolved' ||
+            opened.conversation.id !== id ||
+            opened.conversation.source !== 'runtime'
+          )
+            continue;
+          const conversationProject =
+            opened.conversation.projectSlug &&
+            canonical(opened.conversation.projectSlug);
+          if (
+            !conversationProject ||
+            conversationProject.id !== project.id ||
+            conversationProject.createdAt !== project.createdAt
+          )
+            continue;
+          openedSession = opened.currentSessionId;
+        }
         const child = deps.sessions.currentConversationSessionId(id);
         if (!deps.events) continue;
         const links = deps.events.conversationSessions(id);
         const tail = links.at(-1);
+        const reserved =
+          tail?.sessionId === child ? tail.predecessorSessionId : undefined;
         // Conversation open may describe the authorized predecessor of an
         // unstarted continuation. Only that exact reserved tail lacks scope metadata.
-        const reservedChild =
-          opened.currentSessionId !== child &&
-          tail?.sessionId === child &&
-          tail.predecessorSessionId === opened.currentSessionId;
-        if (opened.currentSessionId !== child && !reservedChild) continue;
+        const reservedChild = target
+          ? reserved !== undefined && !start(child)
+          : openedSession !== child && reserved === openedSession;
+        if (!target && openedSession !== child && !reservedChild) continue;
         const lineage = JSON.stringify(links);
         const ownership = () => {
           if (
@@ -135,12 +185,8 @@ export function createTaskRelationshipAuthority(deps: {
             .map((link) => link.sessionId);
           if (!ids.length) ids.push(id);
           return ids.every((sessionId) => {
-            const event = deps.events!.latestEventByMethods(sessionId, [
-              'session.started',
-              'session.configured',
-            ]);
-            if (reservedChild && sessionId === child) return !event;
-            const payload = event?.payload;
+            const payload = start(sessionId);
+            if (reservedChild && sessionId === child) return !payload;
             if (
               !payload ||
               (payload.method !== 'session.started' &&

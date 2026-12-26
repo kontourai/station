@@ -5,7 +5,6 @@ import {
   emitRoomPresenceCommitPerformanceMark,
 } from '../performance/interactive-workspace-performance-hooks';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
-import { ProjectTaskRoomPresenceNotice } from './ProjectTaskRoomPresenceNotice';
 
 export function projectTaskRoomEditorPaneId(taskId: string): string {
   return `task-room-editor:${taskId}`;
@@ -75,9 +74,7 @@ export function ProjectTaskRoomPresence({
           </li>
         ))}
       </ul>
-      {/* Compact sits in a row of controls, whose owner places the notice. */}
-      {!compact && <ProjectTaskRoomPresenceNotice taskId={taskId} />}
-      {!compact && !room?.presenceError && !published?.length && (
+      {!compact && !published?.length && (
         <p role="status">
           {room?.stream === 'terminal'
             ? 'Presence unavailable. Reconnect to this Task.'

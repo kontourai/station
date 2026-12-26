@@ -1,0 +1,9 @@
+{
+  "revision": "ee0bf12155daf9b8d445316bcde7ea4d8b329704",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the way one SDK test holds back an answer changed; what the page says about sending and reading requests stays true.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the way one SDK test holds back an answer changed; the hook is as the page describes it, and settles without waiting for the lists.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx"]}
+  ]
+}

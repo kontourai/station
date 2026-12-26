@@ -56,6 +56,7 @@ import {
 import { runWithAuthorizedTurnCorrelation } from '../../../runtime/conversation/authorized-turn-correlation.js';
 import { createInboxStepPreparation } from '../../../runtime/conversation/inbox-model-step.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
+import { AgentCatalogRefreshingError } from '../../execution-target/execution-target-resolver.js';
 import { CoordinatorWakeDelivery } from '../coordinator-session.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -257,7 +258,8 @@ function boot(
       service.canSteerAtPostToolBoundary(threadId, turnId),
     ...ports,
   });
-  inbox.start();
+  // The runtime starts such an inbox itself, once Station answers.
+  if (!ports.waitsForStart) inbox.start();
   const world: World = {
     adapter,
     registry,
@@ -2301,6 +2303,49 @@ describe('thread inbox (#3568)', () => {
       ]);
     },
   );
+
+  test('while the Agents are being loaded a message waits, and is sent once after it', async () => {
+    let loading = true;
+    let world: World;
+    world = boot(path(), {
+      start: async ({ threadId, payload, clientTurnId }) => {
+        if (loading) throw new AgentCatalogRefreshingError();
+        const { turnId } = (await world.service.dispatch({
+          type: 'sendTurn',
+          input: { threadId, input: payload.message, clientTurnId },
+        })) as ProviderTurnStartResult;
+        return {
+          outcome: 'started',
+          conversationId: threadId,
+          sessionId: threadId,
+          turnId,
+        };
+      },
+    });
+    await startSession(world);
+    queueFollowUp(world);
+    await world.inbox.idle();
+    expect(world.inbox.list(THREAD)).toMatchObject([{ state: 'queued' }]);
+    loading = false;
+    await world.inbox.reconcile();
+    expect(followUpSends()).toHaveLength(1);
+    expect(world.inbox.list(THREAD)).toMatchObject([{ state: 'sent' }]);
+  });
+
+  test('what comes in before the inbox started is kept, and sent once after it', async () => {
+    const world = boot(path(), { waitsForStart: true });
+    await startSession(world);
+    expect(queueFollowUp(world).outcome).toBe('queued');
+    world.inbox.nudge(THREAD);
+    await world.inbox.idle();
+    expect(followUpSends()).toHaveLength(0);
+    expect(world.inbox.list(THREAD)).toMatchObject([{ state: 'queued' }]);
+
+    world.inbox.start();
+    await world.inbox.reconcile();
+    expect(followUpSends()).toHaveLength(1);
+    expect(world.inbox.list(THREAD)).toMatchObject([{ state: 'sent' }]);
+  });
 
   test('a follow-up queued during a turn, then a restart before its terminal, is sent exactly once', async () => {
     const file = path();

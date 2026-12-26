@@ -42,6 +42,12 @@ CREATE TABLE IF NOT EXISTS orchestration_cascade_stop_results (
   terminal_event_id TEXT NOT NULL,
   result_json TEXT NOT NULL,
   PRIMARY KEY (child_session_id, terminal_event_id)
+);
+CREATE TABLE IF NOT EXISTS orchestration_requested_stops (
+  thread_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL,
+  by_person INTEGER NOT NULL CHECK (by_person IN (0, 1)),
+  PRIMARY KEY (thread_id, turn_id)
 )`;
 
 const interruptResult = z.discriminatedUnion('outcome', [

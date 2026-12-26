@@ -1978,6 +1978,11 @@ station delegate --session=task:0f3c... "Also check the failing test" --json
 station delegate interrupt task:0f3c... --json
 ```
 
+`interrupt` also stops an agent that waits for an approval or an answer: its
+request is cancelled, and the Project folder is free for the next agent. A
+stopped agent isn't continued after Station restarts, also when Station ended
+right after the stop.
+
 Delegating to an External agent by its Agent ID on a saved Environment:
 
 ```bash

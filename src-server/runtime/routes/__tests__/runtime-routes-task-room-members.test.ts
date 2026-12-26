@@ -299,6 +299,8 @@ async function fixture(
     context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
   );
   await runtime.kitLifecycleReady;
+  // As Station does once it answers.
+  runtime.beginWaitingWork();
   closers.push(async () => {
     await runtime.projectTaskRoomRuntime?.close();
     await runtime.projectRoomRuntime.close();

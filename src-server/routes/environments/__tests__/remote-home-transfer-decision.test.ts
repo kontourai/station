@@ -184,10 +184,12 @@ async function createRemoteHome(
   // These Hono apps model separately persisted HTTP owners in one test
   // process. They are not independent Station hosts and run no cloud or Agent.
   const app = configureAuthenticatedApp(security);
+  const catchUp = vi.fn(async (_taskId: string) => {});
   app.route(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
       security,
+      catchUp,
       preview: previews.stationFleet,
       roomRuntime: {
         transferRoomReplica: (input) => runtime.transferRoomReplica(input),
@@ -225,6 +227,7 @@ async function createRemoteHome(
   return {
     origin,
     app,
+    catchUp,
     security,
     identity,
     task,
@@ -606,6 +609,13 @@ describe('Task transfer with an external controller', () => {
         source.task.title,
         target.task.createdAt,
       );
+      // A chat that cannot catch up is not closed for good.
+      source.catchUp.mockRejectedValue(new Error('Its answers are unreadable'));
+      expect((await replicate()).status).toBe(503);
+      expect(
+        await sourceHistory.readSourceSeal({ grant: grant('history-read') }),
+      ).toEqual({ kind: 'unsealed' });
+      source.catchUp.mockResolvedValue(undefined);
       let racedWrite: unknown;
       let racedTitle: unknown;
       betweenReservationAndExport = async () => {
@@ -628,6 +638,8 @@ describe('Task transfer with an external controller', () => {
       expect(racedTitle).toBeInstanceOf(Error);
       expect(String(racedTitle)).toContain('locked for transfer');
       betweenReservationAndExport = undefined;
+      expect(source.catchUp).toHaveBeenLastCalledWith(taskId);
+      expect(target.catchUp).not.toHaveBeenCalled();
       const sealed = await sourceHistory.readSourceSeal({
         grant: grant('history-read'),
       });

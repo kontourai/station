@@ -271,6 +271,7 @@ describe('orchestration-session-state', () => {
       updatedAt: '2026-04-11T00:00:00.000Z',
     }));
     const eventStore = {
+      nativeConversationLost: () => false,
       readSessions: vi.fn().mockReturnValue(sessions),
       upsertSession: vi.fn(),
       markSessionClosed: vi.fn(),
@@ -330,6 +331,7 @@ describe('orchestration-session-state', () => {
         register() {},
       },
       eventStore: {
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue(
           [held, notHeld].map((threadId) => ({
             provider: 'claude',
@@ -375,6 +377,7 @@ describe('orchestration-session-state', () => {
         register() {},
       },
       eventStore: {
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue(
           ['thread-hostile', 'thread-after'].map((threadId) => ({
             provider: 'claude',
@@ -425,6 +428,7 @@ describe('orchestration-session-state', () => {
         register() {},
       },
       eventStore: {
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue([
           {
             provider: 'acp',
@@ -796,6 +800,7 @@ describe('orchestration-session-state', () => {
         updatedAt: '2026-07-28T00:00:01.000Z',
       };
       const eventStore = {
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue([session]),
         upsertSession: vi.fn(),
         markSessionClosed: vi.fn(),
@@ -1111,6 +1116,7 @@ describe('orchestration-session-state', () => {
         hasSession: vi.fn().mockResolvedValue(false),
       } as unknown as ProviderAdapterShape;
       const eventStore = {
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue([
           {
             provider: 'claude',
@@ -1154,6 +1160,7 @@ describe('orchestration-session-state', () => {
       const eventStore = {
         // The archive#1090 steady state: a session a prior recovery pass already
         // marked `error` (config-refusal), still carrying its resumeCursor.
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue([
           {
             provider: 'acp',
@@ -1397,6 +1404,7 @@ describe('orchestration-session-state', () => {
         register() {},
       },
       eventStore: {
+        nativeConversationLost: () => false,
         readSessions: vi.fn().mockReturnValue([attached]),
         upsertSession: vi.fn(),
         markSessionClosed: vi.fn(),

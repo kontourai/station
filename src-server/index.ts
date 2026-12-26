@@ -524,6 +524,7 @@ async function main() {
         link: supervisorLink,
         shutdown: () => gracefulShutdown,
         killGraceMs: HANDOFF_DEFAULTS.killGraceMs,
+        enginesAreEnding: () => runtime.stationIsStopping(),
       }),
     );
     // The supervisor's IPC channel closing means it is gone (protocol).

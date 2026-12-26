@@ -1,0 +1,49 @@
+{
+  "revision": "60d5eb1a8a41a99219939a1a71ef93b8eb663c59",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone; main and this branch were merged, with no new behaviour in the merge; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomContext.tsx","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx","src-server/services/projects/task-room-work-module.ts","src-server/services/projects/task-room-conversation-module.ts","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone; main and this branch were merged, with no new behaviour in the merge. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx","docs/reference/api.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"What changed in the cited files: main and this branch were merged, with no new behaviour in the merge; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/services/projects/task-room-work-module.ts","src-server/services/projects/task-room-conversation-module.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"What changed in the cited files: main and this branch were merged, with no new behaviour in the merge; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/design/terminal.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","docs/reference/api.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/guides/feature-previews.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"What changed in the cited files: main and this branch were merged, with no new behaviour in the merge. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/guides/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/plans/memory-and-sources.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/plans/multiplayer-access-control.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/plans/multiplayer-validation.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"What changed in the cited files: main and this branch were merged, with no new behaviour in the merge; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts","src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"What changed in the cited files: Station now retries showing a person in a Task by itself, so its notice and Retry button are gone; tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"What changed in the cited files: main and this branch were merged, with no new behaviour in the merge. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"What changed in the cited files: tests. Searched the page for presence, joining and retrying; no sentence of it is affected.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The picture shows a Task's brief without any notice about presence, and only that notice was removed. Its tab names are older than this change.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]}
+  ]
+}

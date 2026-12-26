@@ -46,10 +46,17 @@ function input(value: unknown): value is TaskRoomWorkInput {
   return (
     isRecord(value) &&
     Object.keys(value).every((key) =>
-      ['operationId', 'agentId', 'prompt', 'context', 'attachments'].includes(
-        key,
-      ),
+      [
+        'operationId',
+        'agentId',
+        'prompt',
+        'context',
+        'attachments',
+        'startInBusyFolder',
+      ].includes(key),
     ) &&
+    (value.startInBusyFolder === undefined ||
+      value.startInBusyFolder === true) &&
     text(value.operationId, 160) &&
     !!value.operationId.trim() &&
     text(value.agentId, 160) &&

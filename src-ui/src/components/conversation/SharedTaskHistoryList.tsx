@@ -132,7 +132,7 @@ function participantLabels(records: readonly HistoryRecord[]) {
   return labels;
 }
 
-function outcomeText(outcome: string) {
+function outcomeText(outcome: string, unreadable: string) {
   switch (outcome) {
     case 'denied':
       return 'History is not shared with this connection.';
@@ -147,7 +147,7 @@ function outcomeText(outcome: string) {
     case 'too-large':
       return 'Shared history is too large to display.';
     default:
-      return 'Shared history is unavailable.';
+      return unreadable;
   }
 }
 
@@ -156,6 +156,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
   readable,
   pending,
   failed,
+  unreadable = 'Shared history is unavailable.',
   outcome,
   hasEarlier,
   loadingEarlier,
@@ -170,6 +171,8 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
   readable: boolean;
   pending?: boolean;
   failed?: boolean;
+  /** Says that nothing could be read, and what happens next. */
+  unreadable?: string;
   outcome?: string;
   hasEarlier?: boolean;
   loadingEarlier?: boolean;
@@ -200,18 +203,14 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
     return (
       <ErrorState
         variant="compact"
-        title={outcomeText(outcome)}
+        title={outcomeText(outcome, unreadable)}
         action={<Button onClick={onRetry}>Refresh history</Button>}
       />
     );
   const failure = failed ? (
     <ErrorState
       variant="compact"
-      title={
-        records.length
-          ? "Couldn't load more history."
-          : 'Shared history is unavailable.'
-      }
+      title={records.length ? "Couldn't load more history." : unreadable}
       action={<Button onClick={onRetry}>Retry</Button>}
     />
   ) : null;

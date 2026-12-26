@@ -150,6 +150,10 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // bundles are children, not imports. The supervisor-link and protocol
   // imports select it for changes.
   'src-server/runtime/bootstrap/__tests__/supervised-core.real.test.ts',
+  // Reads what its stand-in engine wrote into the test's own temp directory;
+  // the server it builds is a child, not an import. Its event store and
+  // scheduler ledger imports select it for changes.
+  'src-server/runtime/bootstrap/__tests__/waiting-work.real.test.ts',
   // Reads the instance record its CLI child writes under .station/instances,
   // runtime state rather than repository source; the server and supervisor
   // bundles it builds are children, not imports. Its lifecycle import

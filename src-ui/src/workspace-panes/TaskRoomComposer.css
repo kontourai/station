@@ -53,6 +53,15 @@
   color: var(--k-text);
   font: var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
 }
+/* As the notice on the brief: it lies over the page, so its tint is mixed in. */
+.task-room-send-notice--warning {
+  border-color: var(--st-warning-line);
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
+  color: var(--st-warning-ink);
+}
+.task-room-send-notice > svg {
+  flex: 0 0 auto;
+}
 .task-room-send-notice p {
   flex: 1 1 auto;
   margin: 0;

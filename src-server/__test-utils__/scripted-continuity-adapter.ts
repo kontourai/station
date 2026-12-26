@@ -142,6 +142,8 @@ export class TerminalHandoffAdapter implements ProviderAdapterShape {
       this.ownership?.claim(
         nativeSessionIdentityKey(this.provider, 'a'.repeat(64), nativeId),
         input.threadId,
+        false,
+        { nativeSessionId: nativeId },
       );
     const now = new Date().toISOString();
     this.events.push({
@@ -220,6 +222,8 @@ export class TerminalHandoffAdapter implements ProviderAdapterShape {
       this.ownership?.claim(
         nativeSessionIdentityKey(this.provider, 'a'.repeat(64), nativeId),
         input.threadId,
+        false,
+        { nativeSessionId: nativeId },
       );
       session.resumeCursor = { nativeSessionId: nativeId };
     }

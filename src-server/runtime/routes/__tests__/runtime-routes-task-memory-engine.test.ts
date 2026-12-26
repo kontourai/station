@@ -255,6 +255,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     const configured = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    // As Station does once it answers.
+    configured.beginWaitingWork();
     closers.unshift(() => configured.projectRoomRuntime.close());
     closers.unshift(async () => {
       // The room workers share the orchestration SQLite file.

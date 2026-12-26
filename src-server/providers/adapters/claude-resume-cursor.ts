@@ -36,3 +36,9 @@ export function claudeResumeSessionId(value: unknown): string | undefined {
     ? value
     : claudeSourceResumeCursor(value)?.claudeSessionId;
 }
+
+/** The cursor of a chat whose engine now names `sessionId`; its source stays. */
+export function claudeCursorFor(current: unknown, sessionId: string): unknown {
+  const source = claudeSourceResumeCursor(current);
+  return source ? { ...source, claudeSessionId: sessionId } : sessionId;
+}

@@ -21,6 +21,7 @@ export type CheckpointRestoreRefusalReason =
   | 'checkpoint_pruned'
   | 'authorization_changed'
   | 'checkpoint_identity_mismatch'
+  | 'git_unanswered'
   | 'repository_config_refused'
   | 'repository_config_unreadable';
 

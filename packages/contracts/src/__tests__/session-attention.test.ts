@@ -45,6 +45,31 @@ function* allSubjects(): Generator<SessionAttentionSubject> {
 }
 
 describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
+  test('a turn cut off by a restart outlives the close; an old question does not', () => {
+    const cutOff = {
+      lifecycleState: 'needs_input',
+      status: 'closed',
+      transitionReason: 'runtime_exit',
+      transitionSource: 'system_recovery',
+      threadId: 'session',
+      currentSessionId: 'session',
+    } as const;
+    expect(sessionAttentionDisposition(cutOff)).toEqual({
+      state: 'awaiting',
+      via: 'needs_input',
+    });
+    for (const other of [
+      { transitionReason: 'input_requested' },
+      // Only Station's own recovery says so.
+      { transitionSource: 'runtime' },
+      // Continued in a newer session: the interruption is dealt with.
+      { currentSessionId: 'session:next' },
+    ] as const)
+      expect(sessionAttentionDisposition({ ...cutOff, ...other })).toEqual({
+        state: 'finished',
+      });
+  });
+
   test.each([true, false])(
     'a current loss stays Blocked across transport closure (answerable %s)',
     (answerable) => {

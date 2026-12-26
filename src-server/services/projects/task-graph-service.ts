@@ -2253,44 +2253,60 @@ export class TaskGraphService {
     return validateTaskGraphStoreData(this.store.read(), this.storePath);
   }
 
-  /** Content equality reuses validation, never a filesystem or authorization decision. */
-  private loadStoreForRead(): TaskGraphStoreData {
+  /**
+   * The current, validated store, shared by every reader inside this class.
+   * Never change it, and copy what leaves the class: copying all Tasks to look
+   * at one made every look slower with each Task a home has.
+   *
+   * Content equality reuses validation, never a filesystem or authorization decision.
+   */
+  private sharedStore(): Readonly<TaskGraphStoreData> {
     let source: string | undefined;
-    let hit = false;
-    let cloneFailed = false;
+    let hit: TaskGraphStoreData | undefined;
     try {
       const value = this.store.read((text) => {
         source = text;
         if (this.readCache?.text === text) {
-          try {
-            const snapshot = structuredClone(this.readCache.data);
-            hit = true;
-            return snapshot;
-          } catch {
-            cloneFailed = true;
-          }
+          hit = this.readCache.data;
+          return hit;
         }
         this.readCache = undefined;
         return JSON.parse(text);
       });
-      if (hit) return value;
+      if (hit) return hit;
       const data = validateTaskGraphStoreData(value, this.storePath);
-      this.readCache = undefined;
-      if (
-        !cloneFailed &&
-        source !== undefined &&
-        source.length <= TASK_GRAPH_READ_CACHE_MAX_CHARS
-      ) {
-        try {
-          this.readCache = { text: source, data: structuredClone(data) };
-        } catch {
-          // Valid JSON can exceed structuredClone's stack limit. Retention is optional.
-        }
-      }
+      this.readCache =
+        source !== undefined && source.length <= TASK_GRAPH_READ_CACHE_MAX_CHARS
+          ? { text: source, data }
+          : undefined;
       return data;
     } catch (error) {
       this.readCache = undefined;
       throw error;
+    }
+  }
+
+  /** A whole store of the caller's own. Use `sharedStore` to look something up. */
+  private loadStoreForRead(): TaskGraphStoreData {
+    const data = this.sharedStore();
+    if (this.readCache?.data !== data) return data;
+    try {
+      return structuredClone(data);
+    } catch {
+      // Valid JSON can exceed structuredClone's stack limit. Give this one
+      // away and keep nothing.
+      this.readCache = undefined;
+      return data;
+    }
+  }
+
+  private copyOfTask(taskId: string): TaskRecord | null {
+    const task = this.sharedStore().tasks.find((item) => item.id === taskId);
+    if (!task) return null;
+    try {
+      return structuredClone(task);
+    } catch {
+      return this.readStore().tasks.find((item) => item.id === taskId) ?? null;
     }
   }
 
@@ -2417,11 +2433,6 @@ export class TaskGraphService {
     return this.loadStoreForRead();
   }
 
-  /** Read-only task lookup used by capability descriptors. */
-  private readStoreView(): TaskGraphStoreData {
-    return this.loadStoreForRead();
-  }
-
   listTasks(projectId?: string): TaskRecord[] {
     const tasks = this.readStore().tasks;
     return tasks
@@ -2431,7 +2442,7 @@ export class TaskGraphService {
 
   countProjectTasks(projectRefs: readonly string[]): number {
     let count = 0;
-    for (const task of this.readStore().tasks) {
+    for (const task of this.sharedStore().tasks) {
       if (taskBelongsToProject(task, projectRefs)) count++;
     }
     return count;
@@ -2450,7 +2461,7 @@ export class TaskGraphService {
   }
 
   taskBoundConversationIds(): ReadonlySet<string> {
-    const { tasks, workChats, links, dispatches } = this.readStore();
+    const { tasks, workChats, links, dispatches } = this.sharedStore();
     const ids = new Set(dispatches.map(({ sessionId }) => sessionId));
     for (const task of tasks) if (task.sessionId) ids.add(task.sessionId);
     for (const chat of workChats) if (chat.linked) ids.add(chat.conversationId);
@@ -2465,7 +2476,7 @@ export class TaskGraphService {
 
   /** Cache derived roots only after the owner has read and validated current bytes. */
   listWorkspaceRoots(): readonly string[] {
-    const data = this.readStore();
+    const data = this.sharedStore();
     if (this.readCache?.workspaceRoots) return this.readCache.workspaceRoots;
     const roots = Object.freeze([
       ...new Set(
@@ -2499,7 +2510,7 @@ export class TaskGraphService {
   }
 
   readTask(taskId: string): TaskRecord | null {
-    return this.readStore().tasks.find((task) => task.id === taskId) ?? null;
+    return this.copyOfTask(taskId);
   }
 
   /**
@@ -2510,7 +2521,7 @@ export class TaskGraphService {
    */
   readTaskTurnReferenceScope(taskId: string): { projectId: string } | null {
     try {
-      const task = this.readStore().tasks.find((item) => item.id === taskId);
+      const task = this.sharedStore().tasks.find((item) => item.id === taskId);
       return task ? { projectId: task.projectId } : null;
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
@@ -2535,9 +2546,22 @@ export class TaskGraphService {
 
   /** Non-persisting counterpart to `readTask` for capability intent binding. */
   readTaskView(taskId: string): TaskRecord | null {
-    return (
-      this.readStoreView().tasks.find((task) => task.id === taskId) ?? null
-    );
+    return this.copyOfTask(taskId);
+  }
+
+  /** Differs whenever something stored about this Task does. */
+  taskStamp(taskId: string): string {
+    const data = this.sharedStore();
+    return JSON.stringify([
+      data.tasks.find((task) => task.id === taskId),
+      data.links.filter(
+        (link) =>
+          (link.sourceType === 'task' && link.sourceId === taskId) ||
+          (link.targetType === 'task' && link.targetId === taskId),
+      ),
+      data.workChats.filter((chat) => chat.task.taskId === taskId),
+      data.dispatches.filter((dispatch) => dispatch.taskId === taskId),
+    ]);
   }
 
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
@@ -2919,7 +2943,7 @@ export class TaskGraphService {
     identity: TaskIdentity,
     authority: TaskRelationshipAuthority,
   ): TaskRecord[] {
-    const data = this.readStore();
+    const data = this.sharedStore();
     const parent = requireRelationshipTask(data.tasks, identity);
     relationshipProject(authority, [parent]);
     if (!authority.canReadTask(parent))
@@ -2934,7 +2958,7 @@ export class TaskGraphService {
           return false;
         }
       })
-      .map((task) => ({ ...task, parent: undefined }));
+      .map((task) => ({ ...structuredClone(task), parent: undefined }));
   }
 
   /** Exact candidate lookup retains the unlink tombstone revision for relinking. */
@@ -2962,7 +2986,7 @@ export class TaskGraphService {
 
   /** Discovery only; callers must authorize the exact Task and Conversation before disclosure. */
   listTaskWorkChatCandidates() {
-    return this.readStore()
+    return this.sharedStore()
       .workChats.filter((chat) => chat.linked)
       .map((chat) => structuredClone(chat));
   }
@@ -4351,7 +4375,7 @@ export class TaskGraphService {
         links: RelationGraphLink[];
       }
     | undefined {
-    const data = this.readStoreView();
+    const data = this.sharedStore();
     const matches = data.dispatches.filter(
       (dispatch) => dispatch.sessionId === sessionId,
     );

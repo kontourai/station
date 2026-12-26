@@ -29,8 +29,10 @@ import {
   MODEL_NOT_ADVERTISED_CODE,
   MUSE_TURN_IDLE_TIMEOUT_CODE,
   MUSE_TURN_TOTAL_TIMEOUT_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
 import {
+  GIT_REQUIRED_CODE,
   MCP_SIGN_IN_REQUIRED_CODE,
   RESOURCE_ENGINE_START_CAPACITY_CODE,
   SESSION_START_INDETERMINATE_CODE,
@@ -522,6 +524,16 @@ export function translateChatError(
       hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
       retryable: false,
     };
+  if (code === GIT_REQUIRED_CODE)
+    return {
+      title: 'Git is needed',
+      body: 'Station needs Git to check this folder’s own Codex settings, and Git didn’t answer. Your message was not sent.',
+      hint: 'Send again once Git is installed on the computer Station runs on.',
+      retryable: false,
+    };
+  if (code === PROVIDER_SESSION_START_FAILED_CODE)
+    return { title: 'Not sent', body: "The agent's session couldn't start." };
+
   if (code === TURN_START_BUSY_CODE)
     return {
       title: 'Another start is still in progress',

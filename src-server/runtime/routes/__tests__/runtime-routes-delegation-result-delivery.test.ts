@@ -355,6 +355,8 @@ async function composeOver(
     context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
   );
   await result.kitLifecycleReady;
+  // As Station does once it answers.
+  result.beginWaitingWork();
   let resolvePort!: (port: number) => void;
   const listening = new Promise<number>((resolve) => {
     resolvePort = resolve;

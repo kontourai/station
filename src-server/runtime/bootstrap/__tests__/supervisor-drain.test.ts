@@ -94,11 +94,17 @@ describe('createSigtermHandler', () => {
   it('starts a drain bounded by the kill grace for a supervised generation', () => {
     const link = { draining: false, beginDrain: vi.fn() };
     const shutdown = vi.fn(async () => {});
+    // The engines got the same signal: told before the drain, not after it.
+    const enginesAreEnding = vi.fn(() =>
+      expect(link.beginDrain).not.toHaveBeenCalled(),
+    );
     createSigtermHandler({
       link,
       shutdown: () => shutdown,
       killGraceMs: 5_000,
+      enginesAreEnding,
     })();
+    expect(enginesAreEnding).toHaveBeenCalledOnce();
     expect(link.beginDrain).toHaveBeenCalledWith(5_000);
     expect(shutdown).not.toHaveBeenCalled();
   });
@@ -110,6 +116,7 @@ describe('createSigtermHandler', () => {
       link,
       shutdown: () => shutdown,
       killGraceMs: 5_000,
+      enginesAreEnding: () => {},
     })();
     expect(link.beginDrain).not.toHaveBeenCalled();
     expect(shutdown).toHaveBeenCalledWith('SIGTERM');
@@ -117,6 +124,7 @@ describe('createSigtermHandler', () => {
       link: null,
       shutdown: () => shutdown,
       killGraceMs: 5_000,
+      enginesAreEnding: () => {},
     })();
     expect(shutdown).toHaveBeenCalledTimes(2);
   });

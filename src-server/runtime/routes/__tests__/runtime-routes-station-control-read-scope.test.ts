@@ -641,6 +641,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    // As Station does once it answers.
+    result.beginWaitingWork();
     closers.unshift(async () => {
       result.serverUpdate.stop();
       await result.projectRoomRuntime.close();

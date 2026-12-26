@@ -3,9 +3,9 @@ import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-ta
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskRoomContextSnapshot,
+  TaskRoomFolderHolder,
   TaskRoomWorkInput,
   TaskRoomWorkOutcome,
-  TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
 import { useUpdateTaskStatusMutation } from '@kontourai/station-sdk';
 import {
@@ -23,6 +23,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -31,6 +32,7 @@ import { IconButton } from '../components/IconButton';
 import {
   CloseGlyph,
   DocumentGlyph,
+  InfoGlyph,
   WarningGlyph,
 } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
@@ -47,6 +49,7 @@ import {
   isPlainLeftClick,
   useNavigationOptional,
 } from '../contexts/NavigationContext';
+import { openChatsStore } from '../contexts/open-chats-store';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
@@ -63,6 +66,7 @@ import {
 } from './task-room-draft-recovery';
 import {
   keepRefusal,
+  pageIsClosing,
   type RequestSending,
   startSending,
   stopped,
@@ -88,21 +92,6 @@ export interface TaskAgentIntent {
 }
 
 /** What a recorded saved request means for retrying it, in the user's words. */
-export function savedRequestStateNotice(
-  state: TaskRoomWorkRecord['state'],
-): string {
-  switch (state) {
-    case 'starting':
-      return 'This request was saved but not confirmed as sent. Check its run before retrying.';
-    case 'dispatched':
-      return 'This request was sent to the agent. Check its run before retrying.';
-    case 'indeterminate':
-      return 'Couldn’t confirm whether this request ran. Check its run before retrying.';
-    case 'refused':
-      return 'This request was refused, so it didn’t run. Send it again as a new request.';
-  }
-}
-
 type AgentRequestRefusal = Extract<TaskRoomWorkOutcome, { kind: 'refused' }>;
 
 /** Refusals that surely left the agent untouched, so the text can go again. */
@@ -136,32 +125,54 @@ type NotSent =
   | typeof UNCLEAR
   | typeof NO_ANSWER;
 
-function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
+/** Leads to the Task or chat whose agent has the folder. */
+function FolderHolderLink({ place }: { place: TaskRoomFolderHolder['place'] }) {
   const navigation = useNavigationOptional();
+  if (place.kind === 'chat')
+    return (
+      <button
+        type="button"
+        className="inline-link"
+        onClick={() => void openChatsStore.openConversation(place.sessionId)}
+      >
+        {place.title ?? 'its chat'}
+      </button>
+    );
+  const href = `/tasks/${encodeURIComponent(place.id)}`;
+  return (
+    <a
+      className="inline-link"
+      href={href}
+      onClick={(event) => {
+        if (!navigation || !isPlainLeftClick(event)) return;
+        event.preventDefault();
+        navigation.navigate(href);
+      }}
+    >
+      {place.title}
+    </a>
+  );
+}
+
+function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
   switch (refusal.reason) {
     case 'folder-busy': {
-      const { task } = refusal;
-      const href = task && `/tasks/${encodeURIComponent(task.id)}`;
+      const { holder, canStartAnyway } = refusal;
+      const who =
+        holder?.name ?? (holder?.waitsFor ? 'An agent' : 'Another agent');
       return (
         <>
-          Another agent is working in this Project’s folder
-          {href ? (
+          {who}{' '}
+          {holder?.waitsFor
+            ? `is waiting for ${holder.yours ? 'your' : holder.waitsFor === 'approval' ? 'a' : 'an'} ${holder.waitsFor === 'approval' ? 'yes' : 'answer'} and keeps this Project’s folder`
+            : 'is working in this Project’s folder'}
+          {holder && (
             <>
-              :{' '}
-              <a
-                className="inline-link"
-                href={href}
-                onClick={(event) => {
-                  if (!navigation || !isPlainLeftClick(event)) return;
-                  event.preventDefault();
-                  navigation.navigate(href);
-                }}
-              >
-                {task.title}
-              </a>
+              : <FolderHolderLink place={holder.place} />
             </>
-          ) : null}
+          )}
           . Nothing was sent.
+          {canStartAnyway && ' If you start now, both change the same files.'}
         </>
       );
     }
@@ -172,9 +183,9 @@ function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
     case 'context':
       return 'The Task brief changed, so nothing was sent. Refresh the brief, then send again.';
     case 'page-left':
-      return 'Your request wasn’t sent when you left the page. You can send it now.';
+      return 'This wasn’t sent when you left. Send it now?';
     case 'page-left-files':
-      return 'Your request wasn’t sent when you left the page. Choose your files again, then send it.';
+      return 'This wasn’t sent when you left. Choose your files again, then send it.';
     case 'no-answer':
       return 'Station didn’t answer, so nothing was sent. You can send again.';
     case 'unclear':
@@ -233,6 +244,8 @@ function plainRefusal(error: unknown) {
 }
 
 const NO_ANSWER_SHOWS_AFTER_MS = 6_000;
+/** Station looks a request up by itself, mostly at once. */
+const OPEN_REQUEST_SHOWS_AFTER_MS = 1_000;
 /** The Task room takes no longer text (`project-task-rooms.ts`). */
 const MESSAGE_MAX_CHARS = 16 * 1024;
 /** An Agent request takes no longer text (`task-room-work-module.ts`). */
@@ -265,11 +278,34 @@ function doubt({
     : 'Station isn’t answering yet. It keeps trying to send your message.';
 }
 
+/** Something for the person stands out; what Station does by itself is calm. */
+const sendNoticeClass = (forThePerson: boolean) =>
+  `task-room-send-notice${forThePerson ? ' task-room-send-notice--warning' : ''}`;
+
+const requestIn = (saved?: TaskRoomDraftRecovery) =>
+  saved?.unconfirmed?.operationId ?? saved?.request?.operationId;
+
 /** Ends what a page that was left still prepares, waits with or sends. */
 function stopLeftPage(saved?: TaskRoomDraftRecovery) {
-  const operationId =
-    saved?.unconfirmed?.operationId ?? saved?.request?.operationId;
+  const operationId = requestIn(saved);
   if (operationId) stopSendingRequest(operationId);
+}
+
+/**
+ * Discards the copy this box knows, whatever became of that request since. A
+ * copy that another view of the Task saved instead is kept and returned.
+ */
+function discardSaved(owner: string, known?: TaskRoomDraftRecovery) {
+  const now = readTaskRoomDraft(owner);
+  const request = requestIn(now);
+  if (
+    now &&
+    JSON.stringify(now) !== JSON.stringify(known) &&
+    (!request || request !== requestIn(known))
+  )
+    return now;
+  removeTaskRoomDraft(owner, now);
+  return undefined;
 }
 
 function recoveryAt(owner?: string) {
@@ -466,11 +502,11 @@ export function TaskRoomComposer({
     )
       return false;
     try {
-      removeTaskRoomDraft(recoveryOwner, recoveryBaseline.current.saved);
+      const kept = discardSaved(recoveryOwner, recoveryBaseline.current.saved);
       stopSending.current?.abort();
       stopLeftPage(saved);
-      recoveryBaseline.current = { owner: recoveryOwner, saved: undefined };
-      setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
+      recoveryBaseline.current = { owner: recoveryOwner, saved: kept };
+      setRecovery({ owner: recoveryOwner, saved: kept, error: false });
       // What was typed after the discarded message was not discarded.
       setDraft(writing.since);
       writing.clear();
@@ -517,6 +553,27 @@ export function TaskRoomComposer({
     setDraftOwner(owner);
     setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
   };
+  /** A request that did not go out becomes text again, ready to be sent. */
+  const backToText = (
+    asked: TaskRoomWorkInput,
+    text: string,
+    agent: typeof recipient,
+    refused: boolean,
+  ) => {
+    // The agent is chosen only where the text does not name it.
+    const to = text && text !== asked.prompt ? undefined : agent;
+    setRecipient(to);
+    // Station has used up the number of a request it refused.
+    setNumber(
+      refused
+        ? undefined
+        : {
+            operationId: asked.operationId,
+            text,
+            ...(to ? { agentId: to.id } : {}),
+          },
+    );
+  };
   const { checking, personDecides } = useSavedRequest({
     saved,
     enabled: readable && !!recoveryOwner,
@@ -534,27 +591,41 @@ export function TaskRoomComposer({
         return;
       }
       const asked = saved.unconfirmed;
-      const text = saved.draft.trim();
-      const to =
-        asked && text && text !== asked.prompt ? undefined : saved.recipient;
       restore(saved);
-      setRecipient(to);
       if (asked)
-        // Station has used up the number of a request it refused.
-        setNumber(
-          end.refused
-            ? undefined
-            : {
-                operationId: asked.operationId,
-                text,
-                ...(to ? { agentId: to.id } : {}),
-              },
-        );
+        backToText(asked, saved.draft.trim(), saved.recipient, end.refused);
+      else setRecipient(saved.recipient);
       setKeptFiles(asked?.attachments ?? saved.attachments);
       setNotSent(
         end.refusal ??
           (saved.request?.going === 'files' ? PAGE_LEFT_FILES : PAGE_LEFT),
       );
+    },
+  });
+  // A request this box holds without an answer: Station looks by itself.
+  const held = useMemo(
+    () =>
+      unconfirmed && !sending && !connectionChanged
+        ? { owner: '', draft: '', includeBrief: false, unconfirmed }
+        : undefined,
+    [unconfirmed, sending, connectionChanged],
+  );
+  useSavedRequest({
+    saved: held,
+    enabled: readable && !!recoveryOwner && !recovery.saved,
+    readSaved: () => held,
+    readRequests: () => requests.refetch(),
+    onChanged: () => {},
+    onEnd: (end) => {
+      if (!held || !scope?.isCurrent()) return;
+      if (end.kind !== 'not-sent') {
+        if (discardRecovery() && end.kind === 'unclear') setNotSent(UNCLEAR);
+        return;
+      }
+      backToText(held.unconfirmed, draft.trim(), recipient, end.refused);
+      setUnconfirmed(undefined);
+      if (!attachments.files.length) setKeptFiles(held.unconfirmed.attachments);
+      setNotSent(end.refusal ?? NO_ANSWER);
     },
   });
   const { DiscardModal } = useUnsavedGuard(
@@ -637,6 +708,17 @@ export function TaskRoomComposer({
     );
     return () => window.clearTimeout(timer);
   }, [sending, inDoubt, number?.going]);
+  const [openForLonger, setOpenForLonger] = useState(false);
+  useEffect(() => {
+    setOpenForLonger(false);
+    if (sending || !unconfirmed) return;
+    const timer = window.setTimeout(
+      () => setOpenForLonger(true),
+      OPEN_REQUEST_SHOWS_AFTER_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [sending, unconfirmed]);
+  const leftOpen = !sending && (!unconfirmed || openForLonger);
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
@@ -859,7 +941,13 @@ export function TaskRoomComposer({
     setReviewedBriefDigest(undefined);
     setPreview(undefined);
   };
-  const submit = async (confirmed?: 'done' | 'canceled') => {
+  const submit = async ({
+    confirmed,
+    startInBusyFolder,
+  }: {
+    confirmed?: 'done' | 'canceled';
+    startInBusyFolder?: true;
+  } = {}) => {
     if (
       !writable ||
       checkingBrief ||
@@ -929,7 +1017,8 @@ export function TaskRoomComposer({
           status !== confirmed
         ) {
           terminal.confirmStatusChange(status, () => {
-            if (ownerGeneration.current === sendGeneration) void submit(status);
+            if (ownerGeneration.current === sendGeneration)
+              void submit({ confirmed: status });
           });
           return;
         }
@@ -969,7 +1058,7 @@ export function TaskRoomComposer({
         const operationId =
           unconfirmed?.operationId ??
           (reused && number ? number.operationId : randomCorrelationId());
-        sent = startSending(operationId);
+        sent = startSending(operationId, () => mounted.current);
         stop = sent.stop;
         stopSending.current = stop;
         sendingNow.current = sent;
@@ -1086,6 +1175,7 @@ export function TaskRoomComposer({
           ...(selectedAttachments.length
             ? { attachments: selectedAttachments }
             : {}),
+          ...(startInBusyFolder ? { startInBusyFolder } : {}),
           ...(includeBrief && latestBrief
             ? {
                 context: {
@@ -1167,6 +1257,12 @@ export function TaskRoomComposer({
         setStillStarting(false);
         const neverSent =
           answer.kind === 'answered' ? refusalOf(answer.value) : undefined;
+        // What the person had: the agent is chosen only where the text does
+        // not name it.
+        const asBefore =
+          draft.trim() && draft.trim() !== input.prompt
+            ? undefined
+            : { id: selectedRecipient.id, name: selectedRecipient.name };
         if (!stillMeant()) return;
         if (answer.kind === 'answered') {
           // Answered: a next request is a new one, unless this one is still open.
@@ -1176,14 +1272,8 @@ export function TaskRoomComposer({
           if (neverSent) {
             setUnconfirmed(undefined);
             setNotSent(neverSent);
-            // Back to what the person had. The agent is chosen only where the
-            // text does not name it, and files chosen before a reload are
-            // known to the request alone.
-            setRecipient(
-              draft.trim() && draft.trim() !== input.prompt
-                ? undefined
-                : { id: selectedRecipient.id, name: selectedRecipient.name },
-            );
+            // Files chosen before a reload are known to the request alone.
+            setRecipient(asBefore);
             if (!attachments.files.length) setKeptFiles(input.attachments);
           } else if (
             outcome.kind === 'refused' &&
@@ -1221,7 +1311,10 @@ export function TaskRoomComposer({
           answer.kind === 'refused' &&
           answer.error instanceof TaskRoomWorkNotSentError
         ) {
-          if (!unconfirmed) setUnconfirmed(undefined);
+          if (!unconfirmed) {
+            setUnconfirmed(undefined);
+            setRecipient(asBefore);
+          }
           setNotice(
             unconfirmed
               ? `${describeStationFailure(answer.error).body} The original request is still unconfirmed.`
@@ -1304,7 +1397,10 @@ export function TaskRoomComposer({
       sendInFlight.current = false;
       sent?.finished();
       sendingNow.current = undefined;
-      setNumber((kept) => (kept?.going ? { ...kept, going: undefined } : kept));
+      if (!pageIsClosing())
+        setNumber((kept) =>
+          kept?.going ? { ...kept, going: undefined } : kept,
+        );
       stopSending.current = undefined;
       setPreparing(false);
     }
@@ -1372,54 +1468,10 @@ export function TaskRoomComposer({
           recovery is unavailable.
         </p>
       )}
-      {unconfirmed && !sending && (
-        <Button
-          variant="secondary"
-          disabled={pending || connectionChanged || !scope?.isCurrent()}
-          onClick={async () => {
-            const capturedOwner = owner;
-            let result: Awaited<ReturnType<typeof requests.refetch>>;
-            try {
-              result = await requests.refetch();
-            } catch {
-              if (
-                mounted.current &&
-                currentOwner.current === capturedOwner &&
-                scope?.isCurrent()
-              )
-                setNotice(
-                  'Request status is unavailable. Its outcome remains unknown.',
-                );
-              return;
-            }
-            if (
-              !mounted.current ||
-              currentOwner.current !== capturedOwner ||
-              !scope?.isCurrent()
-            )
-              return;
-            const recorded =
-              !result.isError &&
-              result.data?.records.find(
-                (record) =>
-                  record.operationId === unconfirmed.operationId &&
-                  record.agentId === unconfirmed.agentId &&
-                  record.prompt === unconfirmed.prompt &&
-                  record.context?.digest === unconfirmed.context?.digest,
-              );
-            setNotice(
-              recorded
-                ? savedRequestStateNotice(recorded.state)
-                : 'Couldn’t confirm whether this request ran. Check the run list before retrying.',
-            );
-          }}
-        >
-          Check saved request status
-        </Button>
-      )}
       <div className="task-room-send-notices">
-        {(inDoubt ? noAnswerYet || stillStarting || !sending : noAnswerYet) && (
-          <div className="task-room-send-notice">
+        {(inDoubt ? noAnswerYet || stillStarting || leftOpen : noAnswerYet) && (
+          <div className={sendNoticeClass(!sending && !stillStarting)}>
+            {!sending && !stillStarting ? <WarningGlyph /> : <InfoGlyph />}
             <p role="status">
               {doubt({
                 asked: !unconfirmedMessage,
@@ -1439,7 +1491,8 @@ export function TaskRoomComposer({
           </div>
         )}
         {(notSent || checkingSaved || notice) && (
-          <div className="task-room-send-notice">
+          <div className={sendNoticeClass(!!notSent || !!notice)}>
+            {notSent || notice ? <WarningGlyph /> : <InfoGlyph />}
             <p role="status">
               {notSent && <AgentRequestNotSent refusal={notSent} />}
               {checkingSaved &&
@@ -1447,6 +1500,16 @@ export function TaskRoomComposer({
               {(notSent || checkingSaved) && notice && ' '}
               {notice}
             </p>
+            {notSent?.reason === 'folder-busy' && notSent.canStartAnyway && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!writable || locked || !scope}
+                onClick={() => void submit({ startInBusyFolder: true })}
+              >
+                Start now anyway
+              </Button>
+            )}
           </div>
         )}
       </div>

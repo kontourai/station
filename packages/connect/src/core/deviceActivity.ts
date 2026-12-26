@@ -7,10 +7,9 @@
  * devices still has access, and when did it last talk to this Station?" was
  * unanswerable from the UI even though the answer was already on the wire.
  *
- * One caveat governs every label here: `lastUsedAt` is persisted at a bounded
- * cadence (`LAST_USED_WRITE_INTERVAL_MS` in the host's device-pairing
- * service, one minute), and it advances on *credential use*, not on
- * connection liveness. A device
+ * One caveat governs every label here: `lastUsedAt` advances on *credential
+ * use*, not on connection liveness. (The host answers with the current value;
+ * only after a crash can it be up to a minute old.) A device
  * holding an idle stream open makes no requests and so goes quiet in this data.
  * These labels therefore describe recent request activity, which is a weaker
  * claim than "connected right now" and is worded accordingly.
@@ -30,7 +29,7 @@ import {
 
 /**
  * How recent `lastUsedAt` must be to read as current activity: comfortably
- * wider than the host's minutely persistence cadence, and narrow enough that
+ * wider than the minute by which the value can be old, and narrow enough that
  * "active" still means recent observed use.
  */
 export const DEVICE_ACTIVE_WINDOW_MS = 2 * 60_000;

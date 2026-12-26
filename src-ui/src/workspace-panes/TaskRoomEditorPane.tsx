@@ -10,9 +10,11 @@ import {
   useProjectTaskRoomDocumentQuery,
   useSubmitProjectTaskRoomBatchMutation,
 } from '@kontourai/station-sdk/project-task-rooms';
+import { carryOffset, mergeText } from '@kontourai/station-shared/merge-text';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -80,6 +82,12 @@ export function TaskRoomEditorPane({
   const plan = usePlanProjectTaskRoomEditMutation(taskId);
   const batch = useSubmitProjectTaskRoomBatchMutation(taskId);
   const [text, setText] = useState('');
+  /** `text` as of now, also between two renders. */
+  const latestText = useRef('');
+  const putText = useCallback((value: string) => {
+    latestText.current = value;
+    setText(value);
+  }, []);
   const [editing, setEditing] = useState(!startInPreview);
   const [authoritativeText, setAuthoritativeText] = useState('');
   const [appliedDocument, setAppliedDocument] =
@@ -128,6 +136,13 @@ export function TaskRoomEditorPane({
     | undefined
   >(undefined);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const caret = useRef<{ text: string; start: number; end: number }>(undefined);
+  /** The text of an edit whose answer is still missing. */
+  const inFlightText = useRef<string>(undefined);
+  /** The newest document that came meanwhile. */
+  const heldDocument = useRef<AuthoritativeRoomDocument>(undefined);
+  /** The person and somebody else changed the same words. */
+  const [bothChanged, setBothChanged] = useState(false);
   const cursorSampleNonces = useRef(new Map<string, string>());
   const cursorContext = useRef('');
   const cursorFlight = useRef<string | undefined>(undefined);
@@ -156,6 +171,33 @@ export function TaskRoomEditorPane({
   }, [taskId]);
   const isCurrentOperation = (generation: number) =>
     authorizationRef.current && operationGeneration.current === generation;
+  /**
+   * `text` holds this person's changes to `base`; the document now says
+   * `next`. Their changes are applied to it, and the caret stays where it is.
+   */
+  const takeOthersChanges = (base: string, next: string) => {
+    const merged = mergeText(base, latestText.current, next);
+    if (merged.both) setBothChanged(true);
+    const field = editorRef.current;
+    if (
+      field &&
+      field.value !== merged.text &&
+      field.ownerDocument.activeElement === field
+    )
+      caret.current = {
+        text: merged.text,
+        start: carryOffset(field.value, merged.text, field.selectionStart),
+        end: carryOffset(field.value, merged.text, field.selectionEnd),
+      };
+    putText(merged.text);
+  };
+  useLayoutEffect(() => {
+    const wanted = caret.current;
+    caret.current = undefined;
+    const field = editorRef.current;
+    if (wanted && field?.value === wanted.text)
+      field.setSelectionRange(wanted.start, wanted.end);
+  });
   const applyAuthoritativeDocument = (
     nextDocument: AuthoritativeRoomDocument,
     requireCurrentStream = true,
@@ -167,6 +209,12 @@ export function TaskRoomEditorPane({
       return;
     const identity = `${nextDocument.kind}\u0000${nextDocument.revision}\u0000${nextDocument.text}`;
     if (lastDocumentIdentity.current === identity) return;
+    // An edit of this person is on its way, and the new text may contain it
+    // or not. Its answer settles that, and then brings the newest text.
+    if (inFlightText.current !== undefined) {
+      heldDocument.current = nextDocument;
+      return;
+    }
     lastDocumentIdentity.current = identity;
     const previousAuthoritativeText = authoritativeTextRef.current;
     if (
@@ -183,9 +231,7 @@ export function TaskRoomEditorPane({
         appliedEpochMs: browserEpochMs(),
       });
     }
-    setText((current) =>
-      current === previousAuthoritativeText ? nextDocument.text : current,
-    );
+    takeOthersChanges(previousAuthoritativeText, nextDocument.text);
     setAppliedDocument(nextDocument);
     authoritativeTextRef.current = nextDocument.text;
     setAuthoritativeText(nextDocument.text);
@@ -254,23 +300,26 @@ export function TaskRoomEditorPane({
     pendingPerformanceApply.current = undefined;
     queryApplicationInitialized.current = false;
     setPossibleEffect(undefined);
+    inFlightText.current = undefined;
+    heldDocument.current = undefined;
+    setBothChanged(false);
     setRefused(undefined);
     setRejection(undefined);
     setSettlement(undefined);
     if (document.data?.kind === 'snapshot' || document.data?.kind === 'delta') {
       const next = document.data.text;
       lastDocumentIdentity.current = `${document.data.kind}\u0000${document.data.revision}\u0000${next}`;
-      setText(next);
+      putText(next);
       setAppliedDocument(document.data);
       authoritativeTextRef.current = next;
       setAuthoritativeText(next);
     } else {
-      setText('');
+      putText('');
       setAppliedDocument(undefined);
       authoritativeTextRef.current = '';
       setAuthoritativeText('');
     }
-  }, [document.data, taskId]);
+  }, [document.data, taskId, putText]);
   useEffect(() => {
     if (!runtime || !instanceId) return;
     runtime.setBeforeClose(instanceId, () =>
@@ -568,7 +617,16 @@ export function TaskRoomEditorPane({
     setSettlement(settled.kind);
     setAppliedDocument(adopted);
     setAuthoritativeText(adopted.text);
-    setText((current) => (current === submittedText ? adopted.text : current));
+    inFlightText.current = undefined;
+    heldDocument.current = undefined;
+    takeOthersChanges(submittedText, adopted.text);
+  }
+  /** The edit was not stored: what others wrote meanwhile comes in now. */
+  function endWithoutStoring() {
+    inFlightText.current = undefined;
+    const held = heldDocument.current;
+    heldDocument.current = undefined;
+    if (held) applyAuthoritativeDocumentRef.current(held);
   }
   function askRoomAgain() {
     refusals.current += 1;
@@ -616,10 +674,12 @@ export function TaskRoomEditorPane({
       setRejection('The brief changed. Review it before retrying.');
       return;
     }
+    if (!isCurrentOperation(generation)) return;
     const submittedText = text;
+    const baseText = authoritativeTextRef.current;
+    inFlightText.current = submittedText;
     const saveTaskId = taskId;
     const plannedDocumentGeneration = documentAuthorityGeneration.current;
-    if (!isCurrentOperation(generation)) return;
     savingGeneration.current = generation;
     setRejection(undefined);
     setSettlement(undefined);
@@ -633,10 +693,13 @@ export function TaskRoomEditorPane({
           unanswered: number;
         }
       | undefined;
+    /** Sent and not answered with a no: it may be stored. */
+    let open = false;
     try {
       const planned = await plan.mutateAsync({
         intentId: randomCorrelationId(),
         desiredText: text,
+        baseText,
         selection,
       });
       if (
@@ -646,8 +709,11 @@ export function TaskRoomEditorPane({
         return;
       if (planned.kind === 'unchanged') {
         setPossibleEffect(undefined);
-        authoritativeTextRef.current = text;
-        setAuthoritativeText(text);
+        // What the document says may differ: others changed it since.
+        const stored = planned.text ?? submittedText;
+        takeOthersChanges(submittedText, stored);
+        authoritativeTextRef.current = stored;
+        setAuthoritativeText(stored);
         setSettlement('unchanged');
         return;
       }
@@ -669,6 +735,8 @@ export function TaskRoomEditorPane({
         unanswered: 0,
       };
       setPossibleEffect(intent);
+      open = true;
+      if (planned.bothChanged) setBothChanged(true);
       if (!isCurrentOperation(generation)) return;
       const settled = await batch.mutateAsync({
         intentId: intent.intentId,
@@ -684,6 +752,7 @@ export function TaskRoomEditorPane({
           submittedText,
         );
       } else if (settled.kind === 'rejected') {
+        open = false;
         if (!isCurrentOperation(generation)) return;
         setPossibleEffect(undefined);
         rejectSettlement(settled.reason);
@@ -699,6 +768,7 @@ export function TaskRoomEditorPane({
     } finally {
       if (savingGeneration.current === generation)
         savingGeneration.current = undefined;
+      if (!open && displayedTaskId.current === saveTaskId) endWithoutStoring();
       if (intent) countUnanswered(intent.intentId);
     }
   }
@@ -723,6 +793,7 @@ export function TaskRoomEditorPane({
       } else if (settled.kind === 'rejected') {
         if (!isCurrentOperation(generation)) return;
         setPossibleEffect(undefined);
+        endWithoutStoring();
         rejectSettlement(settled.reason);
       }
     } catch (error) {
@@ -865,6 +936,16 @@ export function TaskRoomEditorPane({
                                   : dirty
                                     ? 'Saving brief…'
                                     : '';
+  const saidBelow = saveOverdue || (accessEnded && dirty);
+  const saveStatus = (hidden: string) => (
+    <p
+      className={`task-room-inline-status${saidBelow ? ` ${hidden}` : ''}`}
+      id={`task-room-editor-status-${id}`}
+      role="status"
+    >
+      {status}
+    </p>
+  );
   return (
     <section className="task-room-editor" aria-label="Task room editor">
       <div className="task-room-brief-heading">
@@ -898,16 +979,16 @@ export function TaskRoomEditorPane({
           />
         )}
       </div>
-      {startInPreview && editing && writable && (
-        <p className="task-room-hint">Changes save automatically.</p>
+      {startInPreview && editing ? (
+        <div className="task-room-save-line">
+          {writable && (!status || saidBelow) && (
+            <p>Changes save automatically.</p>
+          )}
+          {saveStatus('sr-only')}
+        </div>
+      ) : (
+        saveStatus('task-room-inline-status--said-below')
       )}
-      <p
-        className={`task-room-inline-status${saveOverdue || (accessEnded && dirty) ? ' task-room-inline-status--said-below' : ''}`}
-        id={`task-room-editor-status-${id}`}
-        role="status"
-      >
-        {status}
-      </p>
       {rejection ? (
         <p className="task-room-inline-status" role="alert">
           {rejection}
@@ -930,7 +1011,12 @@ export function TaskRoomEditorPane({
         </div>
       )}
       <div hidden={!editing}>
-        <label htmlFor={`task-room-editor-${id}`}>Task brief</label>
+        <label
+          className={startInPreview ? 'sr-only' : undefined}
+          htmlFor={`task-room-editor-${id}`}
+        >
+          Task brief
+        </label>
         <textarea
           id={`task-room-editor-${id}`}
           ref={editorRef}
@@ -942,10 +1028,11 @@ export function TaskRoomEditorPane({
             const enteredEpochMs = browserEpochMs();
             const nextText = event.currentTarget.value;
             retryCount.current = 0;
-            setText(nextText);
+            putText(nextText);
             setRejection(undefined);
             setCapacityRefusal(undefined);
             setSettlement(undefined);
+            setBothChanged(false);
             stopWatching();
             if (shared)
               void shared
@@ -1023,6 +1110,13 @@ export function TaskRoomEditorPane({
           <WarningNote>
             You can’t change this Task any more. Copy your unsaved text if you
             still need it.
+          </WarningNote>
+        </div>
+      ) : null}
+      {bothChanged && !accessEnded && !saveOverdue ? (
+        <div className="task-room-editor__note">
+          <WarningNote>
+            Somebody else changed the same words. Both versions are in the text.
           </WarningNote>
         </div>
       ) : null}

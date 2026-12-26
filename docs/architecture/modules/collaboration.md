@@ -156,7 +156,8 @@ may then delete and reinsert the retained suffix
 **Callers.** `ProjectTaskRoomRuntime.editPlan()` and `publishAgentDocumentEdit()`
 use this capability on the server. Browser edits receive an opaque intent ID
 and digest plus text/selection preview, never atoms, operations or a writer
-grant. The runtime keeps at most 256 private plans, expires a plan after five
+grant. A browser edit names the text it was made from, and `mergeText` applies
+only its difference to the newest text. The runtime keeps at most 256 private plans, expires a plan after five
 minutes, and settles only its exact scope/principal/digest. If the in-memory
 plan is absent, submit can read an already durable matching receipt; it cannot
 reconstruct an unsubmitted plan after restart.

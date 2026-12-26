@@ -41,6 +41,49 @@ const refusal = (remoteStatus: 401 | 403 | 409, overrides = {}) =>
   );
 
 describe('Station authority failure translation', () => {
+  describe('a refusal whose reason this app does not know', () => {
+    const answered = (status: number) =>
+      new ChatHttpError(new StationHttpError(status, 'raw_machine_code'), true);
+
+    it.each([400, 404, 422])(
+      'says for %i what did not happen, and promises nothing',
+      (status) => {
+        const send = describeStationFailure(answered(status));
+        expect(send).toMatchObject({
+          body: "Station didn't accept it.",
+          delivery: 'refused',
+          disclosureRaw: true,
+        });
+        expect(
+          describeStationFailure(
+            answered(status),
+            undefined,
+            undefined,
+            undefined,
+            { kind: 'read' },
+          ).body,
+        ).toBe("Station couldn't read this.");
+        expect(
+          describeStationFailure(
+            answered(status),
+            undefined,
+            undefined,
+            undefined,
+            { kind: 'write' },
+          ).body,
+        ).toBe("Station didn't make this change.");
+      },
+    );
+
+    it.each([408, 409, 425, 429, 500, 503])(
+      'suggests another try for %i, which passes by itself',
+      (status) => {
+        expect(describeStationFailure(answered(status)).body).toBe(
+          'Try again in a moment.',
+        );
+      },
+    );
+  });
   it('keeps curated application copy without accepting lookalike diagnostic fields', () => {
     const local = new StationUiError(
       'Choose another folder before continuing.',

@@ -22,7 +22,12 @@ describe('durable native ownership', () => {
     let store = new EventStore(path);
     try {
       session(store, 'root');
-      store.claimNativeSessionIdentity('native-private-identity', 'root');
+      store.claimNativeSessionIdentity(
+        'native-private-identity',
+        'root',
+        false,
+        'engine-id',
+      );
       store.reserveNextConversationSession({
         conversationId: 'root',
         predecessorSessionId: 'root',
@@ -47,6 +52,14 @@ describe('durable native ownership', () => {
       );
       expect(store.nativeSessionReservedFor('root', 'return')).toBe(true);
       expect(store.nativeSessionReservedFor('root', 'unrelated')).toBe(false);
+      // What resumes the conversation goes along with the reservation. Until
+      // the transfer is confirmed, neither side counts as lost.
+      session(store, 'return');
+      expect(store.readSessionByThread('return')?.resumeCursor).toBe(
+        'engine-id',
+      );
+      expect(store.nativeConversationLost('return')).toBe(false);
+      expect(store.nativeConversationLost('root')).toBe(false);
       expect(() =>
         store.claimNativeSessionIdentity('native-private-identity', 'return'),
       ).toThrow();
@@ -70,6 +83,55 @@ describe('durable native ownership', () => {
       expect(store.nativeSessionOwnedBy('return')).toBe(true);
       expect(store.nativeSessionReservedFor('root', 'return')).toBe(true);
       expect(store.nativeSessionReservedFor('root', 'unrelated')).toBe(false);
+    } finally {
+      store.close();
+    }
+  });
+
+  test('what resumes the engine conversation is stored with the tie, and no later report erases it', () => {
+    const path = join(temp('native-session-cursor-'), 'events.sqlite');
+    let store = new EventStore(path);
+    try {
+      session(store, 'root');
+      store.claimNativeSessionIdentity('native', 'root', false, 'engine-id');
+      // As the events of a running first turn do: they don't know it yet.
+      session(store, 'root');
+      // A hard stop right here.
+      store.close();
+      store = new EventStore(path);
+      expect(store.readSessionByThread('root')?.resumeCursor).toBe('engine-id');
+      expect(store.nativeConversationLost('root')).toBe(false);
+
+      // The engine names a new one later: the older one never comes back.
+      store.upsertSession({
+        ...store.readSessionByThread('root')!,
+        resumeCursor: 'engine-id-2',
+      });
+      session(store, 'root');
+      expect(store.readSessionByThread('root')?.resumeCursor).toBe(
+        'engine-id-2',
+      );
+
+      // A Session that let go of its engine conversation keeps no cursor.
+      store.recordNativeSessionRetired('root');
+      session(store, 'root');
+      expect(store.readSessionByThread('root')?.resumeCursor).toBeUndefined();
+      expect(store.nativeConversationLost('root')).toBe(false);
+    } finally {
+      store.close();
+    }
+  });
+
+  test('a tie without what resumes it is lost; a Session that never had one is not', () => {
+    const store = new EventStore(
+      join(temp('native-session-lost-'), 'events.sqlite'),
+    );
+    try {
+      session(store, 'free');
+      expect(store.nativeConversationLost('free')).toBe(false);
+      session(store, 'root');
+      store.claimNativeSessionIdentity('native', 'root');
+      expect(store.nativeConversationLost('root')).toBe(true);
     } finally {
       store.close();
     }

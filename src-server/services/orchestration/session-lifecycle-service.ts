@@ -57,6 +57,8 @@ export interface LifecycleProjection {
   lifecycleChangedAt?: string;
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
+  /** See `OrchestrationSessionSummary.interruptedBy`. */
+  interruptedBy?: { restartId: string };
   pendingReview: boolean;
   blockedReason?: string;
   failureCode?: string;
@@ -210,6 +212,7 @@ export function projectSessionLifecycle<
   let previousLifecycleState: SessionLifecycleState | undefined;
   let transitionReason: SessionTransitionReason | undefined;
   let transitionSource: SessionTransitionSource | undefined;
+  let interruptedBy: LifecycleProjection['interruptedBy'];
   // When the event that produced the current `lifecycleState` was recorded:
   // the real finish time of a terminal session, rather than its last
   // activity (#4266). Only a CHANGE of state moves it, so a repeated
@@ -251,6 +254,7 @@ export function projectSessionLifecycle<
       lifecycleState = transition.to;
       transitionReason = event.transitionReason ?? transition.reason;
       transitionSource = event.transitionSource ?? transition.source;
+      interruptedBy = undefined;
       terminalEvent = isSessionLifecycleStateStopped(transition.to)
         ? event
         : undefined;
@@ -280,6 +284,10 @@ export function projectSessionLifecycle<
       lifecycleState = event.sessionState;
       transitionReason = event.transitionReason ?? transitionReason;
       transitionSource = event.transitionSource ?? transitionSource;
+      // The dead process's own id: the same for every turn that ended with it.
+      interruptedBy = event.interruptedTurnBoundary && {
+        restartId: event.interruptedTurnBoundary.ownerId,
+      };
       if (event.sessionState === 'blocked' && !event.turnObservationLost) {
         blockedReason = event.reason ?? blockedReason;
       }
@@ -434,6 +442,9 @@ export function projectSessionLifecycle<
     ...(lifecycleChangedAt ? { lifecycleChangedAt } : {}),
     ...(transitionReason ? { transitionReason } : {}),
     ...(transitionSource ? { transitionSource } : {}),
+    ...(interruptedBy && lifecycleState === 'needs_input'
+      ? { interruptedBy }
+      : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
     ...(lastBlockingError?.method === 'runtime.error' &&

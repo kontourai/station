@@ -85,6 +85,7 @@ describe('#3071: the four inbox-row summaries, as the fold emits them', () => {
       previousLifecycleState: 'needs_input',
       transitionReason: 'runtime_exit',
       transitionSource: 'system_recovery',
+      interruptedBy: { restartId: 'owner-1' },
       pendingReview: false,
     });
     expect(

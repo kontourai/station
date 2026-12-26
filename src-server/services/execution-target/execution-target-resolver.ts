@@ -64,7 +64,12 @@ export class UnavailableAgentProviderAmbiguousError extends Error {
   readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
 }
 
+export const AGENT_CATALOG_REFRESHING_CODE = 'agent_catalog_refreshing';
+
+/** Nothing was sent, and the same send succeeds once the Agents are loaded. */
 export class AgentCatalogRefreshingError extends Error {
+  readonly code = AGENT_CATALOG_REFRESHING_CODE;
+
   constructor() {
     super(CATALOG_REFRESHING_REASON);
   }

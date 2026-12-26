@@ -246,6 +246,34 @@ test('the same room recovers when discovery later grants, and hides its history 
   expect(historyReads).toHaveLength(reads);
 });
 
+test('a chat that cannot be read is read again without the person, one that is refused is not', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    historyReply = () => refused(503);
+    render(room('busy'));
+    await answer('busy', discovery('busy'));
+    expect(
+      await screen.findByText(
+        "This chat can't be read right now. Station keeps trying.",
+      ),
+    ).toBeTruthy();
+    historyReply = (taskId) => history(`Message in ${taskId}`);
+    await act(() => vi.advanceTimersByTimeAsync(10_500));
+    expect(await screen.findByText('Message in busy')).toBeTruthy();
+    cleanup();
+
+    historyReads = [];
+    historyReply = () => refused(404);
+    render(room('gone'));
+    await answer('gone', discovery('gone'));
+    await waitFor(() => expect(historyReads).toHaveLength(1));
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(historyReads).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test.each([
   ['the message list', 0],
   ['the open disclosure', 1],
@@ -256,7 +284,11 @@ test.each([
     openDisclosure();
     await answer('down', refused(503));
     expect(screen.queryByText(NOT_SHARED)).toBeNull();
-    expect(screen.getByText('Shared history is unavailable.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "This chat can't be read right now. Station keeps trying.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText('Room history unavailable.')).toBeTruthy();
     // Reopening asks for history, which has no grant yet.
     openDisclosure();

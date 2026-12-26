@@ -21,6 +21,8 @@ import type { SessionAnswerabilityObservation } from '../../open-requests.js';
 export const SETTLEMENT_THREAD_ID = 'thread-settle';
 const PROVIDER = 'claude';
 const BOUNDARY_ID = 'boundary-1';
+/** The process that ended: every chat it cut off names the same one. */
+const ENDED_OWNER_ID = 'owner-1';
 
 export const SETTLEMENT_SESSION: ProviderSession = {
   provider: PROVIDER,
@@ -185,7 +187,7 @@ export function recoveryAbortAndBanner(
         boundaryId,
         priorState: 'accepted',
         providerTurnId: turnId,
-        ownerId: 'owner-1',
+        ownerId: ENDED_OWNER_ID,
         boundaryCreatedAt: at(1),
         boundaryUpdatedAt: at(1),
       },
@@ -270,6 +272,7 @@ export const INTERRUPTED_WITH_SETTLED_APPROVAL_SUMMARY: OrchestrationSessionSumm
     previousLifecycleState: 'needs_input',
     transitionReason: 'runtime_exit',
     transitionSource: 'system_recovery',
+    interruptedBy: { restartId: ENDED_OWNER_ID },
     pendingReview: false,
     lastEventAt: '2026-09-30T10:00:05.000Z',
     lastEventMethod: 'session.state-changed',
@@ -289,6 +292,7 @@ export const INTERRUPTED_WITH_NO_REQUEST_SUMMARY: OrchestrationSessionSummary =
     previousLifecycleState: 'needs_input',
     transitionReason: 'runtime_exit',
     transitionSource: 'system_recovery',
+    interruptedBy: { restartId: ENDED_OWNER_ID },
     pendingReview: false,
     lastEventAt: '2026-09-30T10:00:05.000Z',
     lastEventMethod: 'session.state-changed',

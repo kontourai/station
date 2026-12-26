@@ -90,9 +90,24 @@ interface CooperativeStopTask {
   turnId: string;
   task: Promise<StopSettlement>;
   settleCompleted(): void;
+  /** Ends the wait for the engine's answer before its budget is over. */
+  endWait(): void;
+}
+
+/** A Stop that was pressed for a turn, written down until that turn ends. */
+export interface RequestedStop {
+  readonly threadId: string;
+  readonly turnId: string;
+  readonly byPerson: boolean;
 }
 
 export interface CooperativeStopDeps {
+  /** Where a pressed Stop outlives this process. */
+  requestedStops?: {
+    recordRequestedStop(stop: RequestedStop): void;
+    forgetRequestedStop(threadId: string, turnId: string): void;
+    listRequestedStops(): RequestedStop[];
+  };
   /** Called, not captured: reads the LIVE `options.cooperativeStopBudgetMs`. */
   configuredBudgetMs: () => number | undefined;
   /**
@@ -164,6 +179,8 @@ export interface CooperativeStopDeps {
 export class CooperativeStop {
   /** One user-stop protocol per thread; concurrent stop commands join it. */
   private readonly cooperativeStops = new Map<string, CooperativeStopTask>();
+  /** Stops written down for a turn that has yet to end, by thread. */
+  private readonly remembered = new Map<string, string>();
   /**
    * A Stop pressed between "the turn was
    * dispatched" and "the engine's provider session exists" was refused with
@@ -204,6 +221,20 @@ export class CooperativeStop {
     ) {
       cooperativeStop.settleCompleted();
     }
+    if (turnId && (method === 'turn.completed' || method === 'turn.aborted'))
+      this.forgetStop(threadId, turnId);
+  }
+
+  /**
+   * Station is closing. A stop whose engine has yet to answer is settled now,
+   * as at the end of its budget: a turn left open would look interrupted by
+   * the restart, and the next start would continue what somebody stopped.
+   */
+  settleOpenStops(): Promise<unknown> | undefined {
+    const open = [...this.cooperativeStops.values()];
+    if (open.length === 0) return undefined;
+    for (const stop of open) stop.endWait();
+    return Promise.allSettled(open.map((stop) => stop.task));
   }
 
   private cooperativeStopBudgetMs(): number {
@@ -426,6 +457,9 @@ export class CooperativeStop {
     const state = {} as CooperativeStopTask;
     state.turnId = turnId;
     state.settleCompleted = settleCompleted;
+    state.endWait = () => undefined;
+    if (initiatedBy === 'user')
+      this.rememberStop({ threadId, turnId, byPerson });
     state.task = this.runCooperativeStop(
       adapter,
       threadId,
@@ -438,6 +472,10 @@ export class CooperativeStop {
     this.cooperativeStops.set(threadId, state);
     try {
       return interruptTurnResultFor(threadId, turnId, await state.task);
+    } catch (error) {
+      // Refused before it took hold: the turn goes on.
+      this.forgetStop(threadId, turnId);
+      throw error;
     } finally {
       if (this.cooperativeStops.get(threadId) === state) {
         this.cooperativeStops.delete(threadId);
@@ -466,6 +504,7 @@ export class CooperativeStop {
         () => settle('deadline'),
         this.cooperativeStopBudgetMs(),
       );
+      state.endWait = () => settle('deadline');
       completed.then(() => settle('completed'));
       void Promise.resolve()
         .then(() => {
@@ -551,32 +590,102 @@ export class CooperativeStop {
     // The deadline is the sole path to hard teardown. Persist both the
     // derived fact and a terminal turn before touching the engine process so
     // recovery retains a complete, resumable transcript even if teardown dies.
-    this.deps.publishEvent({
+    this.publishForcedStop(
+      adapter.provider,
+      { threadId, turnId: state.turnId, byPerson },
+      initiatedBy,
+    );
+    await adapter.stopSession(threadId);
+    this.deps.assertAdapterCurrentAfterCommand(adapter);
+    this.forgetLiveUserSession(threadId);
+    return settlement;
+  }
+
+  private publishForcedStop(
+    provider: EngineId,
+    { threadId, turnId, byPerson }: RequestedStop,
+    initiatedBy: 'user' | 'stall',
+  ): void {
+    // Without the invocation the end is not matched to this very start, and
+    // the next start would take the turn for one that was cut off.
+    const invocationId = this.deps
+      .listSessionProjectionEvents(threadId)
+      .filter(
+        (event) => event.method === 'turn.started' && event.turnId === turnId,
+      )
+      .at(-1)?.invocationId;
+    const base = () => ({
       eventId: crypto.randomUUID(),
-      provider: adapter.provider,
+      provider,
       threadId,
-      turnId: state.turnId,
+      turnId,
+      ...(invocationId ? { invocationId } : {}),
       createdAt: new Date().toISOString(),
+    });
+    this.deps.publishEvent({
+      ...base(),
       method: 'session.stop-settled',
       outcome: 'forced',
       initiatedBy,
       ...(byPerson ? { byPerson: true as const } : {}),
     });
     this.deps.publishEvent({
-      eventId: crypto.randomUUID(),
-      provider: adapter.provider,
-      threadId,
-      turnId: state.turnId,
-      createdAt: new Date().toISOString(),
+      ...base(),
       method: 'turn.aborted',
       reason:
         initiatedBy === 'stall' ? STALL_FORCED_STOP_REASON : FORCED_STOP_REASON,
     });
-    this.persistResumableStoppedSession(adapter.provider, threadId);
-    await adapter.stopSession(threadId);
-    this.deps.assertAdapterCurrentAfterCommand(adapter);
-    this.forgetLiveUserSession(threadId);
-    return settlement;
+    this.persistResumableStoppedSession(provider, threadId);
+  }
+
+  /**
+   * Station ended before a pressed Stop took hold. The engine is gone, so its
+   * turn ends here as stopped, before the recovery of cut-off turns could
+   * offer it to be continued.
+   */
+  settleStopsFromBefore(): void {
+    for (const stop of this.deps.requestedStops?.listRequestedStops() ?? []) {
+      const { threadId, turnId } = stop;
+      try {
+        const provider = this.deps.loadedOrPersistedSession(threadId)?.provider;
+        if (
+          provider &&
+          interruptibleTurnIdForEvents(
+            this.deps.listSessionProjectionEvents(threadId),
+          ) === turnId
+        )
+          this.publishForcedStop(provider, stop, 'user');
+        this.deps.requestedStops?.forgetRequestedStop(threadId, turnId);
+      } catch (error) {
+        this.deps.logger.warn('A stop from before the start is not settled', {
+          threadId,
+          error: errorMessage(error),
+        });
+      }
+    }
+  }
+
+  private rememberStop(stop: RequestedStop): void {
+    try {
+      this.deps.requestedStops?.recordRequestedStop(stop);
+      this.remembered.set(stop.threadId, stop.turnId);
+    } catch (error) {
+      // The stop itself goes on; only a crash before it holds could lose it.
+      this.deps.logger.warn('A requested stop could not be written down', {
+        threadId: stop.threadId,
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  private forgetStop(threadId: string, turnId: string): void {
+    if (this.remembered.get(threadId) !== turnId) return;
+    this.remembered.delete(threadId);
+    try {
+      this.deps.requestedStops?.forgetRequestedStop(threadId, turnId);
+    } catch {
+      // The next start finds the turn ended and drops the note.
+    }
   }
 
   /**

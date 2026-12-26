@@ -37,8 +37,6 @@ type RoomContextValue = {
     command: ProjectTaskRoomLiveCommand,
   ): Promise<ProjectTaskRoomLiveResult>;
   commandPending: boolean;
-  presenceError?: string;
-  retryPresence(): void;
   subscribeDocument(
     listener: (document: AuthoritativeRoomDocument) => void,
   ): () => void;
@@ -92,6 +90,8 @@ function reconnectDocument(
   } catch {}
 }
 
+const PRESENCE_RETRY_MS = [2_000, 5_000, 15_000, 30_000];
+
 /** One task owns one live subscription; panes share its capability truth. */
 export function ProjectTaskRoomProvider({
   taskId,
@@ -108,7 +108,6 @@ export function ProjectTaskRoomProvider({
     useState<RoomContextValue['stream']>('connecting');
   const [live, setLive] = useState<ProjectTaskRoomBrowserLiveSnapshot>();
   const [ownActorId, setOwnActorId] = useState<string>();
-  const [presenceError, setPresenceError] = useState<string>();
   const streamRef = useRef(stream);
   const liveGenerationRef = useRef<string | undefined>(undefined);
   const recoverPresence = useRef<
@@ -246,60 +245,63 @@ export function ProjectTaskRoomProvider({
     [mutation.mutateAsync, requestScope],
   );
   const presenceChain = useRef<Promise<void>>(Promise.resolve());
-  const [presenceAttempt, setPresenceAttempt] = useState(0);
-  const retryPresence = useCallback(
-    () => setPresenceAttempt((value) => value + 1),
-    [],
-  );
   const liveAvailable =
     discovery.data?.kind === 'opened' || discovery.data?.kind === 'existing'
       ? discovery.data.capabilities.live
       : false;
   useEffect(() => {
     void taskId;
-    void presenceAttempt;
     if (!liveAvailable) return;
     let departed = false;
     const inactive = () => departed || streamRef.current === 'terminal';
     let announced:
       | Pick<ProjectTaskRoomBrowserLiveSnapshot, 'generation' | 'viewerActorId'>
       | undefined;
+    /** Whether others can see this viewer here now. */
     const join = async () => {
-      if (inactive()) return;
-      setPresenceError(undefined);
+      if (inactive()) return false;
       const joined = await command({ command: 'join' });
-      if (inactive()) return;
+      if (inactive()) return false;
       if (
         joined.kind !== 'available' ||
         !['joined', 'refreshed'].includes(joined.snapshot.result?.outcome ?? '')
-      ) {
-        setPresenceError('Presence could not join this Task. Try again.');
-        return;
-      }
+      )
+        return false;
       // Announcing publishes the otherwise private join in the room projection.
       const published = await command({ command: 'announce' });
-      if (departed) return;
+      if (departed) return false;
       if (
         published.kind !== 'available' ||
         !['updated', 'refreshed'].includes(
           published.snapshot.result?.outcome ?? '',
         )
-      ) {
-        setPresenceError('Presence could not be published. Try again.');
-        return;
-      }
+      )
+        return false;
       announced = {
         generation: published.snapshot.generation,
         viewerActorId: published.snapshot.viewerActorId,
       };
+      return true;
     };
+    let retry: number | undefined;
+    let tries = 0;
+    // The person can do nothing about it, and works on without it. So there is
+    // no message: it is tried again until it works.
     const connect = () => {
+      window.clearTimeout(retry);
       presenceChain.current = presenceChain.current
         .catch(() => {})
         .then(join)
-        .catch(() => {
-          if (!departed)
-            setPresenceError('Presence could not connect. Try again.');
+        .catch(() => false)
+        .then((present) => {
+          if (present) tries = 0;
+          else if (!inactive()) {
+            retry = window.setTimeout(
+              connect,
+              PRESENCE_RETRY_MS[Math.min(tries, PRESENCE_RETRY_MS.length - 1)],
+            );
+            tries += 1;
+          }
         });
     };
     connect();
@@ -319,6 +321,7 @@ export function ProjectTaskRoomProvider({
     };
     const depart = () => {
       departed = true;
+      window.clearTimeout(retry);
       announced = undefined;
       presenceChain.current = presenceChain.current
         .catch(() => {})
@@ -341,7 +344,7 @@ export function ProjectTaskRoomProvider({
       window.removeEventListener('pagehide', depart);
       depart();
     };
-  }, [command, liveAvailable, taskId, presenceAttempt]);
+  }, [command, liveAvailable, taskId]);
   const subscribeDocument = useCallback(
     (listener: (document: AuthoritativeRoomDocument) => void) => {
       documentListeners.current.add(listener);
@@ -392,8 +395,6 @@ export function ProjectTaskRoomProvider({
       ...(ownActorId ? { ownActorId } : {}),
       command,
       commandPending: mutation.isPending,
-      presenceError,
-      retryPresence,
       subscribeDocument,
     });
     return rooms;
@@ -403,8 +404,6 @@ export function ProjectTaskRoomProvider({
     live,
     mutation.isPending,
     ownActorId,
-    presenceError,
-    retryPresence,
     parent,
     stream,
     subscribeDocument,

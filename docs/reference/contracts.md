@@ -1615,6 +1615,7 @@ non-retryable.
 | `provider_turn_in_progress` | `busy` | `true` |
 | `provider-plan-quota-exhausted` | `quota_exhausted` | `false` |
 | `resource_engine_start_capacity` | `busy` | `true` |
+| `agent_catalog_refreshing` | `busy` | `true` |
 | `resource_engine_start_cancelled` | `cancelled` | `false` |
 | `session_ended` | `session_gone` | `false` |
 | `session_recovery_failed` | `unavailable` | `true` |
@@ -1633,6 +1634,7 @@ non-retryable.
 | `sandbox_unavailable` | `permission_denied` | `false` |
 | `provider_model_unavailable` | `model_unavailable` | `false` |
 | `step_engine_unsupported` | `input_unsupported` | `false` |
+| `git_required` | `conflict` | `false` |
 
 The [source inventory guard](../../scripts/__tests__/provider-failure-inventory.test.ts)
 recursively discovers string `*_CODE` declarations and string-literal `code` class
@@ -2753,6 +2755,11 @@ handoff whose session never started ran nothing and is not listed. Both fields
 are absent from older hosts. See the
 [lifecycle fold](../../src-server/services/orchestration/session-lifecycle-service.ts)
 and the [inventory projection](../../src-server/services/orchestration/conversation-history-read-service.ts).
+
+`OrchestrationSessionSummary.interruptedBy` is present while a chat waits
+because Station ended during its turn. Its `restartId` is opaque and the same
+for every chat cut off by that end of Station, so a list can show them as one
+entry. The chat's next turn removes it.
 
 ### Child work steering
 
