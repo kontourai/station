@@ -163,6 +163,9 @@
 
 :root {
   --chat-dock-header-height: 38px;
+  /* All of a closed bottom dock, its top line included: what the page keeps
+     clear of (`dock-slot-geometry.ts` announces it) and what the bar gets. */
+  --dock-closed-size: var(--chat-dock-header-height);
   --app-toolbar-height: calc(var(--k-space-5) * 2);
   /* Safe area insets for mobile/APK */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -5943,6 +5946,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    renders as the base fixed bottom sheet, so these grid rules are scoped
    above Station's 768px breakpoint (with main's short-coarse-screen carve-out,
    which routes landscape phones to the mobile bottom-sheet treatment). */
+/* A finger's 44px controls, 4px above and below, and the two lines. A window
+   under 769px and a phone held sideways have their own bar above. */
+@media (min-width: 769px) and (min-height: 541px) and (pointer: coarse) {
+  :root {
+    --dock-closed-size: 54px;
+  }
+}
+
 @media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
   /* Off the phone an IconButton keeps its own round size: the shared Button's
      control height is a min-height and would stretch the icon into an oval.
@@ -5986,7 +5997,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     --region-bottom-track: min(
       var(--region-bottom-size, var(--dock-slot-size, 300px)),
       max(
-        var(--chat-dock-header-height, 38px),
+        var(--dock-closed-size, 38px),
         calc(100% - var(--app-toolbar-total-height, 0px) - min(35%, 160px))
       )
     );
@@ -6309,11 +6320,18 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  /* Collapsed: size the row to the header's real rendered height instead of
-     the 38px height token — the dock carries a 2px accent border on top of
-     the header content, so the fixed token clips the bar's bottom edge. The
-     collapsed `.dock-slot__body` hide above is what leaves the header as the
-     only content for `auto` to size to on a non-chat occupant. */
+  /* Collapsed: the header is the only content (the `.dock-slot__body` hide
+     above), and it gets exactly what the shell announces, less the dock's own
+     top line. Sized by its content it stood 16px higher than announced, and
+     everything that keeps clear of it stood under it. */
+  .app__main
+    > [data-region="bottom"].is-collapsed
+    :is(.chat-dock__header, .panel-header-pending) {
+    box-sizing: border-box;
+    block-size: calc(var(--dock-closed-size) - 1px) !important;
+    min-block-size: 0;
+  }
+
   .app__main > [data-region="bottom"].is-collapsed {
     height: auto !important;
   }

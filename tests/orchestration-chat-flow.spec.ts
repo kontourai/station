@@ -1559,11 +1559,87 @@ test.describe('Orchestration Chat Flow', () => {
       await expect.poll(redrawn, { timeout: 20_000 }).toBeLessThanOrEqual(60);
     });
 
+  /** The closed bar's room on screen, and what the shell says it takes. */
+  const closedBar = (page: Page) =>
+    page.locator('.app__main > [data-region="bottom"]').evaluate((dock) => ({
+      real: window.innerHeight - dock.getBoundingClientRect().top,
+      said: Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--dock-slot-size',
+        ),
+      ),
+    }));
+  const announcesItsHeight = async (page: Page, state: string) => {
+    await expect
+      .poll(async () => {
+        const { real, said } = await closedBar(page);
+        return `${Math.round(real * 10) / 10} of ${said}`;
+      }, state)
+      .toMatch(/^([\d.]+) of \1$/);
+  };
+
+  test('a closed bottom panel is as high as everything above it is told', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    // 1152 is a 1440 window at 125 %; 700 has the phone's bar.
+    for (const width of [1440, 1152, 800, 700]) {
+      await page.setViewportSize({ width, height: 720 });
+      await announcesItsHeight(page, `a chat at ${width}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await announcesItsHeight(page, 'a chat with larger text');
+
+    await toggle.click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: /^Terminal/ })
+      .first()
+      .click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await announcesItsHeight(page, 'two tabs');
+
+    await page.goto('/projects/dev');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await announcesItsHeight(page, 'nothing open');
+  });
+
   test.describe('on a wide touch tablet', () => {
     test.use({
       viewport: { width: 1440, height: 1000 },
       hasTouch: true,
       isMobile: true,
+    });
+
+    test('a closed bar with controls for a finger announces its height too', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev?chat=conv-1');
+      await expect(page.locator('.chat-dock.is-collapsed')).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      for (const size of [
+        { width: 1440, height: 1000 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(size);
+        await announcesItsHeight(page, `a tablet at ${size.width}`);
+        const { real } = await closedBar(page);
+        expect(real).toBeGreaterThanOrEqual(44);
+      }
     });
 
     test('a tool opens beside the chat, and another takes its place', async ({

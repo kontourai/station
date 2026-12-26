@@ -204,12 +204,6 @@
   min-inline-size: 0;
 }
 
-/* A hidden panel's bar keeps the height every folded bar has. */
-.chat-dock.is-collapsed .panel-header.chat-dock__header {
-  block-size: var(--chat-dock-header-height);
-  min-block-size: 0;
-}
-
 .panel-header__start {
   display: contents;
 }

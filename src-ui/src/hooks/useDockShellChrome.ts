@@ -613,14 +613,16 @@ export function useDockShellChrome({
     observer.observe(toolbar);
     return () => observer.disconnect();
   }, []);
+  // The styles choose it by width and by pointer (`--dock-closed-size`).
   const collapsedHeight = useMemo(() => {
     void isMobile;
+    void coarse;
     if (typeof window === 'undefined') return DOCK_COLLAPSED_HEIGHT;
     const raw = getComputedStyle(document.documentElement).getPropertyValue(
-      '--chat-dock-header-height',
+      '--dock-closed-size',
     );
     return parseInt(raw, 10) || DOCK_COLLAPSED_HEIGHT;
-  }, [isMobile]);
+  }, [coarse, isMobile]);
   // One set of metrics for every height this hook resolves, so a control's
   // level and the level a drag lands on are always the same pixels.
   const snapMetrics = useMemo<SnapMetrics>(
@@ -928,7 +930,7 @@ export function useDockShellChrome({
     const geometry = deriveDockSlotGeometry({
       placement: effectiveDockSlotPlacement,
       isOpen: readerIsDockOpen,
-      hasClosedBar: !isClosedWithoutBar,
+      closedSize: isClosedWithoutBar ? 0 : collapsedHeight,
       height: renderedDockHeight,
       width: renderedDockWidth,
       liveDragHeight,
@@ -938,6 +940,7 @@ export function useDockShellChrome({
       onRenderedRegionGeometryChange?.(effectiveDockSlotPlacement, null);
     };
   }, [
+    collapsedHeight,
     effectiveDockSlotPlacement,
     renderedDockWidth,
     readerIsDockOpen,
