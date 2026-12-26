@@ -8052,11 +8052,13 @@ test('a rule’s run follows its chat into a new session: it ends with its turn,
 
 test('a rule’s run in a new session ends when its working time is over', async () => {
   hours();
-  const { interrupts, session } = await atWorkInNewSession(10 * MINUTE);
+  const { chat, interrupts, session } = await atWorkInNewSession(10 * MINUTE);
   await vi.advanceTimersByTimeAsync(9 * MINUTE);
   expect(interrupts).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(2 * MINUTE);
   expect(interrupts).toHaveBeenCalledWith(session);
+  // The clock of the session before it is gone.
+  expect(interrupts).not.toHaveBeenCalledWith(chat);
 });
 
 test('a rule’s run in a new session ends when its tokens are used up', async () => {
@@ -8129,7 +8131,7 @@ test('a run recorded in the chat’s old session is put right, and ends as its t
 test('a run whose turn can’t be found didn’t finish: it ends after its time, and never as worked', async () => {
   hours();
   const { w, chat, session, run } = await atWorkInNewSession(10 * MINUTE);
-  await endChatTurn(w, session);
+  const inTheChat = { ...run(), sessionId: session };
   w.ledger.updateIntent(
     run().intentId,
     { sessionId: chat, turnId: 'nowhere', firstTurnId: 'nowhere' },
@@ -8138,7 +8140,13 @@ test('a run whose turn can’t be found didn’t finish: it ends after its time,
   w.rebootController();
   await w.runtime.tick();
   expect(run().state).toBe('running');
+  // The chat asks something. It may well be this run that waits for a yes.
+  await openApproval(w, inTheChat, 'maybe-ours');
   await vi.advanceTimersByTimeAsync(12 * MINUTE);
+  await w.runtime.tick();
+  expect(run().state).toBe('running');
+  await answerApproval(w, inTheChat, 'maybe-ours');
+  await endChatTurn(w, session);
   await w.runtime.tick();
   expect(run()).toMatchObject({
     state: 'failed',

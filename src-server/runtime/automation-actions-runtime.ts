@@ -2660,7 +2660,7 @@ class AutomationActionsRuntime implements AutomationActions {
   }
 
   /**
-   * A run in a chat whose time is up, and nothing of it runs or waits there,
+   * A run in a chat whose time is up, and nothing runs or waits there,
    * though no end of its turn was found. Without this it would keep its rule
    * from starting again for good.
    */
@@ -2671,8 +2671,21 @@ class AutomationActionsRuntime implements AutomationActions {
       intent.deadlineAt !== undefined &&
       Date.now() >= intent.deadlineAt + INDETERMINATE_QUIET_MS &&
       this.deadlinePassed(intent) &&
-      this.sessionQuiescent(intent)
+      this.sessionQuiescent(intent) &&
+      !this.chatAtWork(intent)
     );
+  }
+
+  /**
+   * Whether the chat works, or waits for a person, in the Session it is in
+   * now: that may be this run's turn, even where it can't be proven.
+   */
+  private chatAtWork({ conversationId }: AutomationActionIntent): boolean {
+    const { orchestration } = this.options;
+    const current =
+      conversationId &&
+      orchestration.currentConversationSessionId(conversationId);
+    return !!current && orchestration.hasActiveTurn(current);
   }
 
   /** Whether `turnId` started after `earlier` did in this Session. */
