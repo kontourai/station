@@ -3287,7 +3287,8 @@ new version is committed, it puts its own launcher beside the one before, and
 that one runs from the service's next start on. A version that an installer
 switched to while the service stood still does the same once it serves. When no
 Station comes to serve under the new launcher in two starts of the service, or
-it cannot be loaded, the launcher before takes over by itself. On Windows a
+it cannot be loaded, the launcher before takes over by itself. One that hangs is
+ended after an hour, which uses up a start. On Windows a
 launcher that ends gives way at once, but one that runs on without Station ever
 serving uses up one start each time the task starts, so the one before runs
 from the third. The next update gives a launcher that was given up its two

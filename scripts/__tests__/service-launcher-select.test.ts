@@ -48,14 +48,15 @@ function version(name: string, text: string): string {
   return dir;
 }
 /** As the unit runs it. */
-function start(...args: string[]) {
+const start = (...args: string[]) => startWith({}, ...args);
+function startWith(env: Record<string, string>, ...args: string[]) {
   const { stdout, stderr, status } = spawnSync(
     process.execPath,
     [
       join(runtime, 'station-launcher.mjs'),
       ...(args.length ? args : ['service', 'run']),
     ],
-    { encoding: 'utf8', windowsHide: true },
+    { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true },
   );
   return { said: stdout.trim(), stderr, status };
 }
@@ -224,6 +225,28 @@ describe('the launcher an update brings', () => {
     start();
     start();
     expect(start().said).toMatch(/^second /);
+  });
+
+  it('is ended when it hangs, but not while a person has to decide', () => {
+    const hanging = `
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  console.log('hangs');
+  setTimeout(() => process.exit(7), 2_500);
+}
+`;
+    commit(version('2', hanging));
+    const patience = { STATION_LAUNCHER_TEST_PATIENCE_MS: '300' };
+    const asked = startWith(patience);
+    expect(asked).toMatchObject({ said: 'hangs', status: 1 });
+    expect(asked.stderr).toContain('ending it');
+    writeFileSync(
+      join(runtime, 'service-state.json'),
+      JSON.stringify({ update: { status: 'needs-operator' } }),
+    );
+    expect(startWith(patience)).toMatchObject({ said: 'hangs', status: 7 });
+    expect(startWith(patience).said).toMatch(/^first /);
   });
 
   it('comes with a version whose commit it never heard of', () => {
