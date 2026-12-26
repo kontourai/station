@@ -302,7 +302,9 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
   const border = px(style.borderTopWidth) + px(style.borderBottomWidth);
   // border-box: the height includes padding and border; scrollHeight has
   // the padding but not the border.
-  const max = lineHeight * COMPACT_MAX_LINES + padding + border;
+  // As far as the box's own styles let it grow, the way a browser would.
+  const max =
+    px(style.maxHeight) || lineHeight * COMPACT_MAX_LINES + padding + border;
   const wanted = content + border;
   element.style.height = `${Math.min(wanted, max)}px`;
   element.style.overflowY = wanted > max ? 'auto' : 'hidden';

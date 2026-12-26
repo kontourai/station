@@ -56,7 +56,10 @@ export function WorkingRow({
       </WorkEntry>
       <span className="need-row__aside">
         {since !== undefined && (
-          <WorkRunDuration startedAt={since} className="need-row__time" />
+          <span className="need-row__time">
+            <span aria-hidden="true">for </span>
+            <WorkRunDuration startedAt={since} />
+          </span>
         )}
         {sessionId && (
           <LazyBoundaryPlacementProvider value="row">

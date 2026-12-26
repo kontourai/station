@@ -46,18 +46,22 @@ const plan = (...statuses: string[]) => ({
   ],
 });
 
-async function renderRow(kind?: 'remote-session') {
+async function renderRow(
+  kind?: 'remote-session',
+  conversationActivity?: OrchestrationSessionSummary['conversationActivity'],
+) {
+  const session = { ...SESSION, conversationActivity };
   const [item] = buildHomeWorkItems({
     chats: {},
     agents: [],
-    sessions: [SESSION],
+    sessions: [session],
   });
-  render(
+  const view = render(
     <ul>
       <WorkingRow
         item={{ ...item, ...(kind && { kind }), stableId: item.id }}
         now={Date.parse(AT)}
-        facts={buildWorkFacts({ items: [item], sessions: [SESSION] }).get(
+        facts={buildWorkFacts({ items: [item], sessions: [session] }).get(
           item.id,
         )}
         onOpen={() => {}}
@@ -67,6 +71,7 @@ async function renderRow(kind?: 'remote-session') {
   await act(async () => {
     await vi.dynamicImportSettled();
   });
+  return view;
 }
 
 describe('how far a running agent is with its plan', () => {
@@ -92,6 +97,28 @@ describe('how far a running agent is with its plan', () => {
       undefined,
       expect.objectContaining({ enabled: true, refetchInterval: 5_000 }),
     );
+  });
+
+  test('stands under how long it has been running', async () => {
+    activity.mockReturnValue({ data: plan('completed', 'pending') });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(AT) });
+    try {
+      const { container } = await renderRow(undefined, {
+        conversationId: 'thread-1',
+        currentThreadId: 'thread-1',
+        asOfSequence: 4,
+        openTurn: {
+          threadId: 'thread-1',
+          turnId: 'turn-1',
+          startedAt: '2026-11-12T11:56:00.000Z',
+        },
+      });
+      expect(container.querySelector('.need-row__aside')?.textContent).toMatch(
+        /^for 4m.*1\/2$/,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('is absent without a plan', async () => {

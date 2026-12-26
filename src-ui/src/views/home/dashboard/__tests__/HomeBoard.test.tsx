@@ -38,6 +38,10 @@ vi.mock('../../../../contexts/ApiBaseContext', async (importOriginal) => ({
   >()),
   useHostRequestAuthorityScope: () => scope,
 }));
+const signIn = vi.hoisted(() => ({ href: undefined as string | undefined }));
+vi.mock('../../../../hooks/useEngineSignInHref', () => ({
+  useEngineSignInHref: () => signIn.href,
+}));
 vi.mock('../../../../hooks/useScopedAttention', () => ({
   useScopedAttention: () => ({
     attention: reads.attention,
@@ -244,6 +248,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   reads.attention = { items: [] };
   reads.attentionError = null;
+  signIn.href = undefined;
   reads.notices = [];
   reads.jobs.mockResolvedValue([]);
   reads.tasks.mockResolvedValue([]);
@@ -417,11 +422,51 @@ describe('Finished', () => {
     mount({ recentlyFinished: [broke] });
     const [row] = part('Finished 1').getAllByRole('listitem');
     expect(row.querySelector('.need-row__text')?.textContent).toBe(
-      'New: brokeWeb · Failed: The engine is signed out',
+      'New: brokeFailed: The engine is signed out · Web',
     );
     expect(row.querySelector('[data-kind="failed"]')).toBeTruthy();
     fireEvent.click(within(row).getByRole('button', { name: /broke/ }));
     expect(continueWork).toHaveBeenCalledWith(broke);
+  });
+
+  test('a chat an ended sign-in stopped leads to that sign-in, if it is yours', () => {
+    const broke = finished('broke', 1, {
+      unread: true,
+      lifecycleLabel: 'Failed',
+      orchestrationThreadId: 'thread-broke',
+      failureNotice: 'HTTP 401',
+    });
+    reads.attention = {
+      items: [
+        {
+          id: 'session-failed:thread-broke',
+          kind: 'session-failed',
+          title: 'broke',
+          body: 'HTTP 401',
+          engine: 'codex',
+          failureCode: 'engine-sign-in-required',
+          source: { threadId: 'thread-broke' },
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    };
+    signIn.href = '/customize/engines/codex';
+    const view = mount({ recentlyFinished: [broke] });
+    const list = part('Finished 1');
+    expect(
+      list.getByRole('listitem').querySelector('.need-row__detail')
+        ?.textContent,
+    ).toBe("Failed: Codex isn't signed in · Web");
+    expect(list.queryByText(/401/)).toBeNull();
+    fireEvent.click(list.getByRole('button', { name: 'Sign in to Codex' }));
+    expect(navigate).toHaveBeenLastCalledWith('/customize/engines/codex');
+    expect(continueWork).not.toHaveBeenCalled();
+    view.unmount();
+
+    signIn.href = undefined;
+    mount({ recentlyFinished: [broke] });
+    expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
   });
 
   test('is not there when nothing finished, and is remembered when it is', () => {

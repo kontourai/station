@@ -1,10 +1,9 @@
 import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
-import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useEngineSignInHref } from '../../hooks/useEngineSignInHref';
 import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { attentionKindLabel } from '../../utils/notificationLabels';
@@ -360,29 +359,10 @@ function EngineSignInStep({
   onOpen?: () => void;
   fallback: ReactNode;
 }) {
-  const credential = ['codex', 'claude', 'muse'].includes(engine);
-  const current = authority.isCurrent();
-  const accounts = useEngineAccountsQuery(
-    engine,
-    authority,
-    credential && current,
-  );
-  const signIn = useEngineSignInQuery(
-    engine,
-    authority,
-    !credential && current,
-  );
-  const allowed = credential
-    ? !accounts.isError &&
-      accounts.data?.accounts.some(
-        (account) =>
-          account.ref === accounts.data?.activeProfileRef &&
-          account.signInAllowed === true,
-      )
-    : !signIn.isError && signIn.data?.allowed.signIn === true;
-  return allowed && current ? (
+  const href = useEngineSignInHref(engine, authority);
+  return href ? (
     <UpdateLink
-      href={`/customize/engines/${encodeURIComponent(engine)}`}
+      href={href}
       label={`Sign in to ${engineDisplayLabel(engine) ?? engine}`}
       authority={authority}
       onOpen={onOpen}

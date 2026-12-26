@@ -1,4 +1,6 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useNotificationsQuery } from '@kontourai/station-sdk';
+import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { FinishedLine } from '../../../components/needs/FinishedLine';
@@ -12,12 +14,44 @@ import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import { SkeletonBlock } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
+import { useNavigationActions } from '../../../contexts/NavigationContext';
+import { useEngineSignInHref } from '../../../hooks/useEngineSignInHref';
+import { useScopedAttention } from '../../../hooks/useScopedAttention';
 import { listRead } from '../../../lib/list-read';
+import { explainSessionFailure } from '../../../utils/attention';
 import { HOME_FINISHED_ROWS } from '../home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
 import { workStatus } from '../work-status';
 import type { HomeBoardProps } from './HomeBoard';
 import { HomeHeading, roomFor } from './HomeListCard';
+
+const idsOf = (item: HomeLaneItem) => [
+  item.orchestrationThreadId,
+  item.conversationId,
+  item.id,
+];
+
+/** The one step that repairs it, for a person who may take it. */
+function SignIn({
+  engine,
+  authority,
+}: {
+  engine: string;
+  authority: Parameters<typeof useEngineSignInHref>[1];
+}) {
+  const { navigate } = useNavigationActions();
+  const href = useEngineSignInHref(engine, authority);
+  return href ? (
+    <Button
+      size="sm"
+      className="finished-row__do"
+      aria-label={`Sign in to ${engineDisplayLabel(engine) ?? engine}`}
+      onClick={() => navigate(href)}
+    >
+      Sign in
+    </Button>
+  ) : null;
+}
 
 /** What finished and has not been opened yet, with what came of it. */
 export function HomeFinished({
@@ -43,8 +77,20 @@ export function HomeFinished({
       scope ?? undefined,
     ),
   );
+  const { attention } = useScopedAttention(scope);
+  /** Why it failed in plain words, and the engine whose sign-in ended. */
+  const failureOf = (item: HomeLaneItem) => {
+    const known = (Array.isArray(attention?.items) ? attention.items : []).find(
+      (one) =>
+        one.kind === 'session-failed' &&
+        idsOf(item).includes(one.source.threadId),
+    );
+    return known?.kind === 'session-failed'
+      ? explainSessionFailure(known)
+      : undefined;
+  };
   const resultOf = (item: HomeLaneItem) => {
-    const ids = [item.orchestrationThreadId, item.conversationId, item.id];
+    const ids = idsOf(item);
     const [latest] = notices
       .filter((notice) => {
         const thread = finishedThread(notice);
@@ -93,10 +139,9 @@ export function HomeFinished({
               model.workFacts?.get(item.id),
             );
             const failed = status.rung === 'failed';
-            // Why it failed says more than how far it got.
-            const result = failed
-              ? [status.word, status.detail].filter(Boolean).join(': ')
-              : resultOf(item);
+            const failure = failed ? failureOf(item) : undefined;
+            const cause = failure?.cause.replace(/\.$/, '');
+            const result = failed ? undefined : resultOf(item);
             return (
               <li key={item.stableId} className="finished-row">
                 <WorkEntry
@@ -118,6 +163,18 @@ export function HomeFinished({
                     title={item.title}
                     detail={
                       <>
+                        {/* Why it failed comes first: a narrow row ends in
+                            an ellipsis. */}
+                        {failed && (
+                          <>
+                            <span className={cause && 'sr-only'}>
+                              {status.word}
+                            </span>
+                            {cause && <span className="sr-only">: </span>}
+                            {cause ?? (status.detail && `: ${status.detail}`)}
+                            {' · '}
+                          </>
+                        )}
                         {workPlace(item)}
                         <WorkDraft item={item} />
                         {result && ` · ${result}`}
@@ -127,6 +184,9 @@ export function HomeFinished({
                     unread
                   />
                 </WorkEntry>
+                {failure?.signInEngine && scope && (
+                  <SignIn engine={failure.signInEngine} authority={scope} />
+                )}
               </li>
             );
           })}

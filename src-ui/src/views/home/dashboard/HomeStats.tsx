@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../../../components/Button';
+import { InfoTip } from '../../../components/InfoTip';
 import { InlineLink } from '../../../components/InlineLink';
 import { TimeGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { jobLabel } from '../../../components/scheduler/jobName';
@@ -174,6 +175,11 @@ export function HomeStats({
       <div className="home-board__heading">
         <h2 id="home-stats-heading">{`The last ${DASHBOARD_DAYS} days`}</h2>
         {station && <p>on {station}</p>}
+        {full.length > 0 && (
+          <InfoTip label="these days">
+            Each day runs from midnight to midnight UTC.
+          </InfoTip>
+        )}
         <div className="home-board__heading-actions">
           {full.length > 0 && (
             <Button
@@ -256,8 +262,7 @@ function TokensPane({
         cost ? 'Cost at API prices, by engine' : 'By engine',
       ]
         .filter(Boolean)
-        .join(' · ')
-        .concat(', each UTC day')}
+        .join(' · ')}
       full={full}
       says={
         !data || tokens

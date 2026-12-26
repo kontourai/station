@@ -1506,7 +1506,7 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-2);
+  gap: var(--k-space-5);
   width: 100%;
   margin: 0 auto;
   padding: clamp(24px, 5vw, 64px) var(--k-space-5);

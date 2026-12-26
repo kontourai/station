@@ -92,8 +92,7 @@
     min-block-size: 5.5rem;
   }
   .need-row__by,
-  .need-row > .need-row__time,
-  .need-row__aside > .need-row__time {
+  .need-row > .need-row__time {
     display: none;
   }
   .need-row .need-row__title:not(.need-row__title--counted) {

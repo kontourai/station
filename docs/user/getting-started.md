@@ -2557,7 +2557,7 @@ where to pick up, and how it has been going. Each thing is listed once.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
-  reports that. A chat that failed has a warning mark and says why. Open a chat
+  reports that. A chat that failed has a warning mark and says why; if an engine needs a new sign-in, **Sign in** leads there. Open a chat
   on any of your devices and its line leaves. Chats you stopped, and chats an
   automation started, are not listed here.
 - **Your projects** shows, for each Project, the turns recorded on each of the
