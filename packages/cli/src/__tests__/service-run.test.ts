@@ -207,6 +207,10 @@ function makeSupervisor(options: {
   };
 }
 
+// Each step asks this computer about processes, and a busy one is late.
+const eventually = (check: () => void) =>
+  vi.waitFor(check, { timeout: 10_000 });
+
 describe('service supervisor', () => {
   test('maintains the desktop companion only while its owned service remains alive', async () => {
     const collect = vi
@@ -1645,8 +1649,10 @@ describe('supervised service liveness (station#3064)', () => {
             expect(
               readInstanceRegistry(home).instances['service-test'],
             ).toMatchObject({ pid: other.pid });
-          if (looks === 3) other.kill('SIGKILL');
-          setTimeout(callback, 5);
+          if (looks === 3) {
+            other.once('exit', callback);
+            other.kill('SIGKILL');
+          } else setTimeout(callback, 5);
         }
         return 1 as never;
       },
@@ -1774,7 +1780,7 @@ describe('supervised service liveness (station#3064)', () => {
     // Poll for the retract to have RUN (the supervisor exits), rather than
     // sleeping a fixed budget — the adjacent shutdown test's idiom, and this
     // host's load history is exactly why a wall-clock budget is a bad bet.
-    await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+    await eventually(() => expect(exit).toHaveBeenCalled());
 
     const entry = readInstanceRegistry(home).instances['service-test'];
     expect(entry.pid).toBe(newerPid);
@@ -1814,17 +1820,17 @@ describe('supervised service liveness (station#3064)', () => {
       },
     });
     for (let i = 0; i < 6; i++) {
-      await vi.waitFor(() => expect(ticks.length).toBe(1));
+      await eventually(() => expect(ticks.length).toBe(1));
       ticks.shift()!();
     }
-    await vi.waitFor(() => expect(delays).toHaveLength(7));
+    await eventually(() => expect(delays).toHaveLength(7));
     expect(delays).toEqual([5000, 10000, 20000, 30000, 30000, 30000, 30000]);
     expect(errors).toHaveBeenCalledTimes(1);
     expect(start).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
     signals.get('SIGTERM')!();
     await supervision;
-    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+    await eventually(() => expect(exit).toHaveBeenCalledWith(0));
     expect(
       stop,
       'waiting must never stop the foreign owner',
@@ -1920,7 +1926,7 @@ describe('supervised service liveness (station#3064)', () => {
           return 1 as never;
         },
       });
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(stop).toHaveBeenCalledWith({
         instanceName: 'service-test',
         stateHome: home,
@@ -1938,7 +1944,7 @@ describe('supervised service liveness (station#3064)', () => {
         'refused publication must reap the running host',
       ).toBe(true);
       ticks.shift()!();
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(start).toHaveBeenCalledTimes(1);
       upsertInstance(
         'other-desktop',
@@ -2071,8 +2077,8 @@ describe('supervised service liveness (station#3064)', () => {
             sameIdReplacement ? 'service-test' : 'replacement'
           ];
         ticks.shift()!();
-        await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
-        await vi.waitFor(() => expect(ticks).toHaveLength(1));
+        await eventually(() => expect(stop).toHaveBeenCalledOnce());
+        await eventually(() => expect(ticks).toHaveLength(1));
         expect(
           retiredHost.exitCode !== null || retiredHost.signalCode !== null,
           'ownership loss must reap the running host',
@@ -2095,7 +2101,7 @@ describe('supervised service liveness (station#3064)', () => {
         ).toEqual(replacementEntry);
         for (let tick = 0; tick < 3; tick++) {
           ticks.shift()!();
-          await vi.waitFor(() => expect(ticks).toHaveLength(1));
+          await eventually(() => expect(ticks).toHaveLength(1));
         }
         expect(start).toHaveBeenCalledOnce();
         expect(stop).toHaveBeenCalledOnce();
@@ -2110,14 +2116,14 @@ describe('supervised service liveness (station#3064)', () => {
         if (!sameIdReplacement) removeInstance('service-test', home);
         if (loss === 'id') removeInstance('renamed-owner', home);
         ticks.shift()!();
-        await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
-        await vi.waitFor(() => expect(ticks).toHaveLength(1));
+        await eventually(() => expect(start).toHaveBeenCalledTimes(2));
+        await eventually(() => expect(ticks).toHaveLength(1));
         expect(
           readInstanceRegistry(home).instances['service-test'],
         ).toMatchObject({ pid: process.pid, status: 'running' });
         expect(exit).not.toHaveBeenCalled();
         signals.get('SIGTERM')!();
-        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+        await eventually(() => expect(exit).toHaveBeenCalledWith(0));
       } finally {
         await reap(host);
         await reap(replacement);
@@ -2151,7 +2157,7 @@ describe('supervised service liveness (station#3064)', () => {
       const registryBytes = readFileSync(path);
       writeFileSync(path, '{unreadable');
       ticks.shift()!();
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(warnings).toHaveBeenCalledWith(
         expect.stringContaining('continuing until a successful read'),
       );
@@ -2159,7 +2165,7 @@ describe('supervised service liveness (station#3064)', () => {
       expect(exit).not.toHaveBeenCalled();
       writeFileSync(path, registryBytes);
       ticks.shift()!();
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(start).toHaveBeenCalledOnce();
       expect(stop).not.toHaveBeenCalled();
       expect(exit).not.toHaveBeenCalled();
@@ -2419,7 +2425,7 @@ describe('supervisor generation cleanup through real lifecycle stop (#2961)', ()
           signals.get('SIGTERM')!();
           await supervision;
         }
-        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+        await eventually(() => expect(exit).toHaveBeenCalledWith(0));
       } finally {
         for (const child of children) {
           if (child.exitCode === null && child.signalCode === null) {

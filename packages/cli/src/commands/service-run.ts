@@ -302,12 +302,14 @@ export async function superviseService(
    * This service's own entry may name the installer that reserved it, or the
    * launcher that started this process: both only speak for it. Any other live
    * process there is a Station that still runs. Desktop and other services
-   * are the claim's to judge, below.
+   * are the claim's to judge, below, and so is whoever took this service's
+   * entry away while it ran.
    */
   const isAnotherStation = (entry: InstanceConfig, id: string): boolean =>
     id === instanceName && entry.type === 'service'
       ? // A reused process id proves nothing without the start of its process.
         entry.birth !== undefined &&
+        !recoveringOwnership &&
         entry.status !== 'installing' &&
         !(launcherLink && entry.pid === process.ppid)
       : entry.type !== 'service' && entry.type !== 'sidecar';

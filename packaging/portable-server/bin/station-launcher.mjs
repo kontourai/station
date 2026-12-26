@@ -491,7 +491,8 @@ function windowsShell(kind) {
  * Own-birth attempts, the schedule packages/shared's process-identity.mjs
  * `ownProcessBirthProbeSchedule` and `resolveOwnProcessIdentity` give a cold
  * Windows start (#2746, #2830): Windows PowerShell for 10 s, 250 ms apart
- * from PowerShell 7 for 20 s. Off Windows, three short probes 100 ms apart.
+ * from PowerShell 7 for 20 s. Off Windows, three probes 100 ms apart, each
+ * waiting longer than the last, because a very busy Mac answers late.
  * All of it inside one overall deadline, the shared one.
  * service-launcher.test.ts pins the two schedules together.
  */
@@ -501,14 +502,16 @@ export function ownBirthSchedule(platform = process.platform) {
   const windows = platform === 'win32';
   return {
     retryDelayMs: windows ? 250 : 100,
-    deadlineMs: 10_000 + 250 + 20_000,
+    deadlineMs: windows
+      ? 10_000 + 250 + 20_000
+      : BIRTH_PROBE_TIMEOUT_MS + 10_000 + 30_000 + 2 * 100,
     attempts: windows
       ? [
           { timeoutMs: 10_000, shell: 'powershell' },
           { timeoutMs: 20_000, shell: 'pwsh7' },
         ]
-      : Array.from({ length: 3 }, () => ({
-          timeoutMs: BIRTH_PROBE_TIMEOUT_MS,
+      : [BIRTH_PROBE_TIMEOUT_MS, 10_000, 30_000].map((timeoutMs) => ({
+          timeoutMs,
           shell: 'powershell',
         })),
   };
