@@ -73,8 +73,13 @@ export function AutomationStepList({
 
 const triggers: Record<AutomationEventType, string> = {
   'github.workflow_run.completed': 'Workflow completed',
+  'github.check_suite.completed': 'Check suite completed',
   'github.issue.opened': 'Issue opened',
   'github.pull_request.opened': 'Pull request opened',
+  'github.pull_request.synchronize': 'Pull request updated',
+  'github.pull_request.closed': 'Pull request closed',
+  'github.pull_request.reopened': 'Pull request reopened',
+  'github.pull_request.ready_for_review': 'Pull request ready for review',
 };
 
 export function TeamRunDetails({

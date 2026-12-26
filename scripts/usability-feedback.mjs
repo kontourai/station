@@ -24,6 +24,68 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 /** What the semantic image review needs that a CI runner does not have. */
 export const IMAGE_REVIEW_ACCOUNT = 'a funded image-review API credential';
 
+/**
+ * How a full run ends when it says something about main. A cancelled run is
+ * passed over: the next push replaces a waiting run, which is no verdict.
+ */
+const FULL_RUN_VERDICTS = new Map([
+  ['success', 'passed'],
+  ['failure', 'failed'],
+  ['timed_out', 'failed (timed out)'],
+  ['startup_failure', 'failed (could not start)'],
+]);
+/** A full run older than this says nothing about today's main. */
+const FULL_RUN_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/**
+ * The interface tests run in main's full test run, not here. The report names
+ * the newest one that reached a verdict, with its commit and age.
+ * @param {unknown} runs `workflow_runs` of main-qualification.yml on main
+ */
+export function interfaceTestsCheck(runs, now = Date.now()) {
+  const name = "Interface tests (main's full test run)";
+  if (!Array.isArray(runs))
+    return {
+      name,
+      status: 'NOT_VERIFIED',
+      detail: "Main's full test runs could not be read.",
+    };
+  const [last] = runs
+    .filter(
+      (run) =>
+        FULL_RUN_VERDICTS.has(run?.conclusion) &&
+        Number.isFinite(Date.parse(run.updated_at)),
+    )
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  if (!last)
+    return {
+      name,
+      status: 'NOT_VERIFIED',
+      detail: "None of main's latest full test runs finished.",
+    };
+  const age = Math.max(0, now - Date.parse(last.updated_at));
+  const hours = Math.floor(age / 3_600_000);
+  const ago =
+    hours < 1
+      ? 'less than an hour ago'
+      : hours < 48
+        ? `${hours} hour${hours === 1 ? '' : 's'} ago`
+        : `${Math.floor(hours / 24)} days ago`;
+  const verdict = FULL_RUN_VERDICTS.get(last.conclusion);
+  const detail = `Main's last finished full test run ${verdict} on ${String(last.head_sha).slice(0, 10)}, ${ago}: ${last.html_url}`;
+  if (age > FULL_RUN_MAX_AGE_MS)
+    return {
+      name,
+      status: 'NOT_VERIFIED',
+      detail: `${detail}. Older than a day, so it does not count.`,
+    };
+  return {
+    name,
+    status: last.conclusion === 'success' ? 'PASS' : 'FAIL',
+    detail,
+  };
+}
+
 export function summarizeJourneys(walkthrough, journeys) {
   const checks = [];
   if (
@@ -462,16 +524,11 @@ async function main() {
   );
   if (galleryOnly) checks.length = 0;
   if (!galleryOnly)
-    checks.push({
-      name: 'UI geometry and component sweep',
-      status:
-        process.env.UI_SWEEP_RESULT === 'success'
-          ? 'PASS'
-          : process.env.UI_SWEEP_RESULT === 'failure'
-            ? 'FAIL'
-            : 'NOT_VERIFIED',
-      detail: process.env.UI_SWEEP_RESULT ?? 'No sweep result supplied.',
-    });
+    checks.push(
+      interfaceTestsCheck(
+        readJson(join(input, 'main-full-runs.json'))?.workflow_runs,
+      ),
+    );
   const screens = (
     galleryOnly
       ? [['gallery', join(input, 'gallery')]]

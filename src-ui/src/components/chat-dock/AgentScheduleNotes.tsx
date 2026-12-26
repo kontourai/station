@@ -675,7 +675,7 @@ function AutomationProposalCard({
                   </dd>
                 </>
               ) : null}
-              {rule.action.steps ? (
+              {rule.action.kind === 'dispatch-task' && rule.action.steps ? (
                 <WhenAutomationSteps>
                   <dt>Steps</dt>
                   <dd className="agent-schedule-card__verbatim">

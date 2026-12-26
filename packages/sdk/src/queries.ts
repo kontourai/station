@@ -665,14 +665,12 @@ export {
 } from './query-domains/projectTaskRooms';
 export {
   approveProposedChange,
-  bulkApproveProposedChanges,
   bulkRejectProposedChanges,
   createProposedChange,
   fetchProposedChanges,
   proposedChangesQueryKey,
   rejectProposedChange,
   useApproveProposedChangeMutation,
-  useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
   useCreateProposedChangeMutation,
   useProposedChangesQuery,

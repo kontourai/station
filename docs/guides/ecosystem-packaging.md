@@ -4,10 +4,9 @@ Station has tools for signed ecosystem manifests, portable-archive installation
 and Homebrew cask generation. Those tools do not establish a live public
 distribution, an approved tap or production signing-key custody.
 
-The installer selects the public-manifest path when
-`STATION_INSTALL_PUBLIC_MANIFEST_URL` is set, and for `STATION_CHANNEL=nightly`,
-which defaults it to the rolling `portable-nightly` manifest. Its default
-Stable path uses GitHub release attestation and a GitHub credential. Beta and
+The installers read only signed public manifests: a channel's rolling
+`portable-<channel>` manifest, or the one
+`STATION_INSTALL_PUBLIC_MANIFEST_URL` names. Beta and
 the `preview` ring are retired. Normal manifest verification uses pinned,
 channel-scoped keys. It does not require different manifest/artifact origins or
 fetch a trust key from a third authority. Signature and hash checks identify the
@@ -42,7 +41,7 @@ current pinned signing keys grant no preview authority and installers refuse
 Beta/preview selection. The former v2 `artifacts.portable` shape is no longer
 accepted. Only v1 can produce a Homebrew cask. The
 [manifest README](../../packaging/manifest/README.md) maps the consumers, and
-the [archive install contract](release-channel-ports.md#prebuilt-archives-and-source-releases)
+the [archive install contract](release-channel-ports.md#prebuilt-archives)
 covers upgrade, rollback and service limits.
 
 The [portable Nightly publication workflow](nightly.md#portable-server-nightly)

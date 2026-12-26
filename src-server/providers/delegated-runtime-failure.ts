@@ -10,7 +10,8 @@ export const ACP_TRANSPORT_CLOSED_GUIDANCE =
 const ACP_FAILURE_GUIDANCE: Readonly<Record<string, string>> = {
   [ACP_TRANSPORT_CLOSED_CODE]: ACP_TRANSPORT_CLOSED_GUIDANCE,
   [ENGINE_SIGN_IN_REQUIRED_CODE]:
-    'The engine requires sign-in. Sign in on the Station hosting the engine, then continue explicitly.',
+    // Still true once somebody has signed in: the chat knows which it is.
+    'Stopped by an expired sign-in. Open the chat to go on.',
   [MODEL_NOT_ADVERTISED_CODE]:
     'This engine session did not provide a usable advertisement for the requested model. Check its model list and provider access before continuing.',
 };

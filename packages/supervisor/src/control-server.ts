@@ -125,7 +125,7 @@ function writeToken(tokenPath: string, token: string): void {
  * What is at a socket path: a listener (connect succeeded), nothing (refused
  * or no such file), or something we cannot judge (any other error).
  */
-function probeSocket(
+export function probeSocket(
   path: string,
 ): Promise<'listening' | 'nothing' | 'unknown'> {
   return new Promise((resolve) => {

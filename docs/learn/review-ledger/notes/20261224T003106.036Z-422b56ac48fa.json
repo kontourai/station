@@ -1,0 +1,9 @@
+{
+  "revision": "c5b9fc02203fdafccda1e67b40834a7f4db8051e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the shard section after the edit against fast-checks-shard.mjs, fast-checks-shards.mjs and run-changed-verification.mjs, and tried three cases side by side with the runner from main: going on after a failure, what ends a slice, filesRun, groupsNotRun and that test:changed still stops early all match. The rest of the guide is not affected by this change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Read the target section and the secret-bindings sections after the edits against core-api.ts, config.ts, cli.ts, environment.ts and the route: the refused options, the commands named and the fields of each action match; the forms were tried against the real store and commands in a throwaway home. The rest of the reference is not affected by this change.","inputs":["docs/reference/cli.md"]}
+  ]
+}

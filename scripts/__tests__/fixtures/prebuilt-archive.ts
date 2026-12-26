@@ -52,6 +52,7 @@ export function hostTarget(): { os: string; arch: string; id: string } {
  * install.sh reads (unit.active, instance.healthy, instance.sha); start marks
  * the unit active serving this archive's sha (or lib/service-sha's), and
  * fails, with the unit left up and unhealthy, when lib/fail-start exists.
+ * `start` writes its environment to STATION_FIXTURE_ENV_FILE when that is set.
  */
 const FAKE_CLI = `import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -59,6 +60,9 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const log = process.env.STATION_FIXTURE_CLI_LOG;
+if (args[0] === 'stop' && existsSync(join(root, 'lib', 'fail-stop'))) process.exit(1);
+if (args[0] === 'start' && process.env.STATION_FIXTURE_ENV_FILE)
+  writeFileSync(process.env.STATION_FIXTURE_ENV_FILE, JSON.stringify(process.env));
 if (log) {
   appendFileSync(log, \`\${root}|\${args.join(' ')}\\n\`);
   const running = \`\${log}.running\`;
@@ -148,6 +152,8 @@ export function buildPrebuiltArchive(
     installScript?: string;
     /** This archive's CLI fails `start` (other versions' do not). */
     failStart?: boolean;
+    /** This archive's CLI fails `stop`. */
+    failStop?: boolean;
     /** The sha a service this archive's CLI starts reports, if not its own. */
     serviceSha?: string;
     /** Replaces the fake CLI bundled as lib/station-cli.mjs. */
@@ -207,6 +213,7 @@ export function buildPrebuiltArchive(
   for (const [path, content] of Object.entries(options.extraFiles ?? {}))
     writeFileSync(join(root, path), content);
   if (options.failStart) writeFileSync(join(root, 'lib', 'fail-start'), '');
+  if (options.failStop) writeFileSync(join(root, 'lib', 'fail-stop'), '');
   if (options.serviceSha)
     writeFileSync(join(root, 'lib', 'service-sha'), options.serviceSha);
   writeFileSync(join(root, 'runtime', 'bin', 'node'), renameGuardedNode());
