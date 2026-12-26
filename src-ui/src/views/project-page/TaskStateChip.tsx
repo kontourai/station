@@ -2,7 +2,6 @@ import type { TaskLaneTone } from '@kontourai/station-contracts/task-lane';
 import type { ReactNode } from 'react';
 import { StatusChipFrame } from '../../components/StatusChipFrame';
 import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
-import './TaskStateChip.css';
 
 const TONE = {
   caution: 'caution',
@@ -30,7 +29,7 @@ export function TaskStateChip({
     return (
       <StatusChipFrame
         tone="neutral"
-        className="task-state-chip--needs-you"
+        className="status-pill--needs-you"
         glyph={<LiveStatusGlyph kind="needs-you" />}
       >
         {children}

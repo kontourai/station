@@ -776,6 +776,10 @@
 }
 
 .task-outputs__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--k-space-3);
   min-width: 0;
   padding: 0.8rem;
   border: 1px solid var(--border-primary);
@@ -783,39 +787,57 @@
   background: var(--bg-primary);
 }
 
-.task-outputs__summary {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1.5fr) repeat(2, minmax(0, auto));
-  gap: 0.35rem 0.75rem;
-  min-width: 0;
+/* The name with its actions at the right; everything else runs below both. */
+.task-outputs__item > :not(.task-outputs__summary, .task-outputs__actions) {
+  grid-column: 1 / -1;
 }
 
-.task-outputs__summary strong,
-.task-outputs__summary span,
-.task-outputs__summary time {
+.task-outputs__summary {
+  display: grid;
+  gap: calc(var(--k-space-1) / 2);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .task-outputs__summary strong {
   color: var(--text-primary);
+  font-size: var(--k-text-sm);
 }
 
 .task-outputs__summary span,
-.task-outputs__summary time {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  line-height: 1.4;
+.task-outputs__facts {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
 }
 
-.task-outputs__summary span:nth-of-type(3),
-.task-outputs__summary span:nth-of-type(4),
-.task-outputs__summary time {
-  grid-column: 1 / -1;
+.task-outputs__facts > summary {
+  position: relative;
+  inline-size: fit-content;
+  padding-block: var(--k-space-1);
+  cursor: pointer;
 }
 
-.task-outputs__actions,
+.task-outputs__facts > dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-1) var(--k-space-3);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-outputs__facts dd {
+  margin: 0;
+}
+
+/* Within a row these are parts of it, not boxes in a box. */
+.task-outputs__item > .task-outputs__feedback,
+.task-outputs__item > .task-outputs__preview,
+.task-outputs__item > .task-outputs__download-only {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .task-outputs__confirmation-actions {
   display: flex;
   flex-wrap: wrap;
@@ -852,6 +874,7 @@
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .task-room-message-actions > .button,
   .task-room-running__actions .button,
+  .task-outputs__item .button,
   .task-room-expand {
     min-height: calc(var(--k-space-6) + var(--k-space-3));
   }
@@ -952,17 +975,6 @@
     width: 100%;
   }
 
-  .task-outputs__summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .task-outputs__summary span:nth-of-type(3),
-  .task-outputs__summary span:nth-of-type(4),
-  .task-outputs__summary time {
-    grid-column: auto;
-  }
-
-  .task-outputs__actions .button,
   .task-outputs__confirmation-actions .button {
     flex: 1 1 8rem;
   }
@@ -1004,11 +1016,6 @@
 .task-outputs__review-fields textarea:focus-visible {
   outline: var(--k-border-thick) solid var(--k-focus);
   outline-offset: var(--k-space-1);
-}
-
-.task-outputs__feedback .button {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  white-space: normal;
 }
 
 /* #4003: in the Brief tab, the linked item heads the Task document and the
@@ -2070,7 +2077,7 @@
   color: var(--k-text);
 }
 .task-room-running__needs .live-status-glyph {
-  color: var(--accent-primary);
+  color: var(--st-accent);
 }
 .task-room-running__text {
   display: flex;
@@ -2208,7 +2215,7 @@
   height: auto;
   border-radius: 0;
   background: none;
-  color: var(--accent-primary);
+  color: var(--st-accent);
   font-weight: var(--st-w-strong);
   content: "!";
 }

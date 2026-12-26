@@ -3642,6 +3642,46 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
+  test('on a phone, what came of a finished Task stands above its goal, and its place is kept while it is read', async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === MOBILE_MEDIA_QUERY,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = matchMedia;
+    });
+    queryResult.data = graph({ status: 'done' });
+    taskOutputsResult.data = [taskOutput()];
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+    expect(overview.firstElementChild?.getAttribute('aria-busy')).toBe('true');
+    const kept = await screen.findByRole('region', { name: 'What came of it' });
+    expect(overview.firstElementChild).toBe(kept);
+  });
+
+  test('a kept file says what it is and how old; the exact facts are behind Details', () => {
+    taskOutputsResult.data = [
+      taskOutput({
+        title: 'Weekly order summary',
+        createdAt: new Date(Date.now() - 3_700_000).toISOString(),
+      }),
+    ];
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const row = within(
+      screen.getByRole('list', { name: 'Task outputs' }),
+    ).getByRole('listitem');
+    expect(within(row).getByText('Text · 1h ago')).toBeTruthy();
+    const facts = within(row)
+      .getByText('Details', { selector: 'summary' })
+      .closest('details')!;
+    expect(facts.open).toBe(false);
+    for (const exact of ['local.md', 'text/plain', '23 B', /^sha256:a+$/])
+      expect(facts.contains(within(row).getByText(exact))).toBe(true);
+  });
+
   test('on a phone, the box keeps its place above the goal while the runs are read', () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({

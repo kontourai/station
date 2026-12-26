@@ -33,17 +33,6 @@ import { Empty, SkeletonBlock } from './state';
  */
 export const TEXT_PREVIEW_CHAR_LIMIT = 200_000;
 
-type FilePreviewKind = 'pdf' | 'markdown' | 'json' | 'text' | 'none';
-
-function filePreviewKind(mediaType: string): FilePreviewKind {
-  const type = mediaType.toLowerCase().split(';')[0].trim();
-  if (type === 'application/pdf') return 'pdf';
-  if (type === 'text/markdown') return 'markdown';
-  if (type === 'application/json') return 'json';
-  if (type.startsWith('text/')) return 'text';
-  return 'none';
-}
-
 function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -214,16 +203,6 @@ const previewMarkdownComponents: NonNullable<Options['components']> = {
   img: MarkdownImage,
 };
 
-function fileKindLabel(kind: FilePreviewKind, mediaType: string): string {
-  if (kind === 'pdf') return 'PDF';
-  if (kind === 'markdown') return 'Markdown';
-  if (kind === 'json') return 'JSON';
-  const type = mediaType.toLowerCase().split(';')[0].trim();
-  if (type === 'text/csv') return 'CSV';
-  if (kind === 'text') return 'Text';
-  return type;
-}
-
 function prettyJson(text: string): string {
   try {
     return JSON.stringify(JSON.parse(text), null, 2);
@@ -352,7 +331,7 @@ export default function FilePreviewContent({
       {!viewerOwnsToolbar && (
         <div className="file-preview__toolbar">
           <span className="file-preview__kind">
-            {fileKindLabel(kind, current.mediaType)}
+            {fileKindLabel(current.mediaType)}
           </span>
           {download}
         </div>

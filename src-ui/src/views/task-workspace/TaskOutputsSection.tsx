@@ -30,8 +30,12 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { fileKindLabel } from '../../utils/filePreviewKind';
 import { formatBytes } from '../../utils/formatBytes';
-import { formatDateTime } from '../../utils/relativeTime';
+import {
+  formatDateTime,
+  relativeTimeAgoFromIso,
+} from '../../utils/relativeTime';
 import { sha256Hex } from '../../utils/sha256';
 
 export interface TaskOutputPromotion {
@@ -265,9 +269,7 @@ export function TaskOutputRow({
   taskCreatedAt,
   output,
   onDelete,
-  compact = false,
 }: {
-  compact?: boolean;
   taskId: string;
   output: TaskOutputRecord;
   taskCreatedAt: string;
@@ -285,21 +287,14 @@ export function TaskOutputRow({
     <li className="task-outputs__item">
       <div className="task-outputs__summary">
         <strong>{output.title}</strong>
-        <span>{output.materialization.mediaType}</span>
-        <span>{bytes(output.materialization.byteLength)}</span>
-        {!compact && (
-          <>
-            <span title={output.materialization.digest}>
-              {output.materialization.digest}
-            </span>
-            <span>
-              {output.source.kind === 'workspace-file'
-                ? output.source.relativePath
-                : output.materialization.fileName}
-            </span>
-          </>
-        )}
-        <time dateTime={output.createdAt}>{time(output.createdAt)}</time>
+        <span>
+          {[
+            fileKindLabel(output.materialization.mediaType, 'File'),
+            relativeTimeAgoFromIso(output.createdAt),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
       </div>
       <ActionRow
         className="task-outputs__actions"
@@ -361,6 +356,7 @@ export function TaskOutputRow({
             : []
         }
       />
+      <TaskOutputFacts output={output} />
       {showContent ? (
         <>
           <TaskOutputContent
@@ -388,6 +384,34 @@ export function TaskOutputRow({
       ) : null}
       <DiscardModal />
     </li>
+  );
+}
+
+/** Exact, for whoever needs it: the row says what it is and how old. */
+function TaskOutputFacts({ output }: { output: TaskOutputRecord }) {
+  const { mediaType, byteLength, digest, fileName } = output.materialization;
+  return (
+    <details className="task-outputs__facts">
+      <summary aria-label={`Details of ${output.title}`}>Details</summary>
+      <dl>
+        <dt>File</dt>
+        <dd>
+          {output.source.kind === 'workspace-file'
+            ? output.source.relativePath
+            : fileName}
+        </dd>
+        <dt>Type</dt>
+        <dd>{mediaType}</dd>
+        <dt>Size</dt>
+        <dd>{bytes(byteLength)}</dd>
+        <dt>Kept</dt>
+        <dd>
+          <time dateTime={output.createdAt}>{time(output.createdAt)}</time>
+        </dd>
+        <dt>Fingerprint</dt>
+        <dd>{digest}</dd>
+      </dl>
+    </details>
   );
 }
 

@@ -16,7 +16,7 @@ import { ConversationStopControl } from '../../components/conversation/Conversat
 import { createRecordConversationTransport } from '../../components/conversation/conversation-transport';
 import { roomShortTime } from '../../components/room/groupRows';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
-import { SkeletonBlock } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import {
   TaskPlanProgressLine,
   useTaskPlanProgress,
@@ -33,14 +33,14 @@ const RESTING: ReadonlySet<TaskRecord['status']> = new Set([
   'todo',
   'ready',
   'triage',
-  'done',
   'canceled',
 ]);
 
 /**
- * It is under way, or waits for somebody: on a phone, that comes first. The
- * state is known at once and the runs are read later, so the state decides and
- * nothing moves when they arrive. An agent on a resting Task is the exception.
+ * It is under way, waits for somebody, or is done and has a result: on a phone,
+ * that comes first. The state is known at once and the runs are read later, so
+ * the state decides and nothing moves when they arrive. An agent on a resting
+ * Task is the exception.
  */
 export function taskNextIsActive(
   task: Pick<TaskRecord, 'status'>,
@@ -142,9 +142,10 @@ export function TaskNext({
         {kept}
       </>
     );
-  if (kept || task.status === 'done' || task.status === 'canceled') return kept;
+  if (kept || task.status === 'canceled') return kept;
+  if (task.status === 'done' && results === null) return null;
   // It keeps the place of the box that comes, so nothing below it moves far.
-  if (results === undefined || !settled)
+  if (results === undefined || (!settled && task.status !== 'done'))
     return (
       <section
         className="task-next"
@@ -277,9 +278,7 @@ function AgentRun({
         )}
       </div>
       {closed && (
-        <p role="alert" className="task-next__failed">
-          The chat could not be opened.
-        </p>
+        <ErrorState variant="compact" title="The chat could not be opened." />
       )}
     </>
   );

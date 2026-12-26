@@ -7,21 +7,25 @@
 
 .task-history__stages {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--k-space-1);
   margin: var(--k-space-3) 0 0;
   padding: 0;
   list-style: none;
 }
 .task-history__stage {
-  flex: 1 1 0;
+  /* Two rows of them in a card under 24rem, else one. */
+  flex: 1 1 clamp(0px, (24rem - 100cqi) * 999, calc(50% - var(--k-space-1)));
   min-width: 0;
-  padding: var(--k-space-2) var(--k-space-3);
+  /* Closer in a card under 34rem. */
+  padding: var(--k-space-2)
+    clamp(var(--k-space-1), (100cqi - 34rem) * 999, var(--k-space-3));
   border-radius: var(--k-radius-sm);
   background: var(--history-ground);
 }
 .task-history__stage[data-look="ahead"] {
   background: none;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
 }
 .task-history__stage[data-look="now"] {
   --stage-ink: var(--k-active);
@@ -37,6 +41,7 @@
   --stage-ink: var(--k-positive);
 }
 .task-history__stage-name {
+  font-size: clamp(var(--st-meta), (100cqi - 34rem) * 999, 1em);
   font-weight: 600;
 }
 .task-history__stage-time {
@@ -46,7 +51,7 @@
   align-items: center;
   gap: var(--k-space-1);
   margin-block-start: var(--k-space-1);
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
 .task-history__stage[data-look="now"] .task-history__stage-time {
@@ -55,7 +60,7 @@
 
 .task-history__day {
   margin: var(--k-space-5) 0 var(--k-space-3);
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
   font-weight: 600;
 }
@@ -141,12 +146,12 @@
   overflow-wrap: anywhere;
 }
 .task-history__time {
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
   font-variant-numeric: tabular-nums;
 }
 .task-history__arrow {
-  color: var(--text-muted);
+  color: var(--k-text-muted);
 }
 /* The arrow points at the next name: the three stay on one line. */
 .task-history__to {
@@ -164,7 +169,7 @@
 .task-history__note,
 .task-history__quiet {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
 .task-history__text {
@@ -179,8 +184,8 @@
   white-space: pre-wrap;
 }
 .task-history__text :is(ins, del) {
-  padding: 1px 3px;
-  border-radius: 4px;
+  padding: 0 var(--k-space-1);
+  border-radius: var(--st-radius-control);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -195,31 +200,13 @@
   min-block-size: var(--touch-target-min, 0px);
   margin-block-start: var(--k-space-2);
   align-content: center;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   cursor: pointer;
   font-size: var(--st-meta);
 }
 .task-history__text h5 {
   margin: var(--k-space-2) 0 0;
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
   font-weight: 600;
-}
-
-@container (max-width: 34rem) {
-  .task-history__stage {
-    padding: var(--k-space-2) var(--k-space-1);
-  }
-  .task-history__stage-name {
-    font-size: var(--st-meta);
-  }
-}
-/* Five or more parts, or a very narrow page: two rows of them. */
-@container (max-width: 24rem) {
-  .task-history__stages {
-    flex-wrap: wrap;
-  }
-  .task-history__stage {
-    flex-basis: calc(50% - var(--k-space-1));
-  }
 }

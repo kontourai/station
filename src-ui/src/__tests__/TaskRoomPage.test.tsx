@@ -446,6 +446,13 @@ test('rail parses the description only when the document is empty, with mixed ch
   );
 });
 
+test('an empty Done when has no heading on the Overview', () => {
+  mocks.brief = '# Goal\nCompare the lists.\n\n## Done when\n\n  \n';
+  mount(<TaskRoomRail task={task} onBrief={vi.fn()} />);
+  expect(screen.getByText('Compare the lists.')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: /Done when/ })).toBeNull();
+});
+
 test('a heading-only document does not substitute the description or later sections for a goal', () => {
   mocks.brief = '## Notes\nNot the goal\n## Done when\n- [x] Complete';
   mount(

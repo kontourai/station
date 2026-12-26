@@ -514,7 +514,7 @@ function WorkChats({
     ),
   );
   const linkButton = !linking && !request && (
-    <Button variant="link" onClick={() => setLinking(true)}>
+    <Button variant="ghost" tone="link" onClick={() => setLinking(true)}>
       Link a chat
     </Button>
   );

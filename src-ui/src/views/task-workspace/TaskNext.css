@@ -5,8 +5,7 @@
   gap: var(--k-space-3);
   padding: var(--k-space-4);
   border: var(--k-border-thin) solid var(--k-line);
-  /* As every card (`.page-section`). */
-  border-radius: 12px;
+  border-radius: var(--st-radius-card);
   background: var(--k-panel);
 }
 /* While it loads: as tall as what comes most often, with two quiet lines. */
@@ -71,20 +70,23 @@
   gap: 0;
   margin: 0;
 }
-.task-next .task-room-results > ul > li {
+.task-next .task-room-results > ul > li:not(.task-outputs__item) {
   display: grid;
   grid-template-columns: 6rem minmax(0, 1fr);
   align-items: baseline;
   justify-items: start;
   gap: var(--k-space-1) var(--k-space-3);
-  padding-block: var(--k-space-2);
 }
 /* What it is on the left, everything about it in one column. */
-.task-next .task-room-results > ul > li > :not(.task-room-result-kind) {
+.task-next
+  .task-room-results
+  > ul
+  > li:not(.task-outputs__item)
+  > :not(.task-room-result-kind) {
   grid-column: 2;
 }
-.task-next .task-room-results > ul > .task-outputs__item > * {
-  grid-column: 1 / -1;
+.task-next .task-room-results > ul > li {
+  padding: var(--k-space-2) 0;
 }
 .task-next .task-room-results > ul > li:last-child {
   padding-block-end: 0;
@@ -96,7 +98,7 @@
   white-space: normal;
 }
 .task-next__agent span:not(.task-room-avatar) {
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
 .task-next__actions {
@@ -106,14 +108,11 @@
 }
 /* The row says which one; this says what it does to the Task. */
 .task-room-result-note {
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
-.task-next__failed,
 .task-next__others {
   margin: 0;
-}
-.task-next__others {
-  color: var(--text-muted);
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
 }

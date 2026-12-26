@@ -517,7 +517,8 @@ export function useTaskRoomResults(
             <li key={answer.id}>
               <span className="task-room-result-kind">Answer</span>
               <Button
-                variant="link"
+                variant="ghost"
+                tone="link"
                 onClick={() =>
                   setSelected(selected === answer.id ? undefined : answer.id)
                 }
@@ -529,7 +530,8 @@ export function useTaskRoomResults(
                   .slice(0, 120) || 'Kept answer'}
               </Button>
               <Button
-                variant="link"
+                variant="ghost"
+                tone="link"
                 onClick={() => void openRun(answer.sessionId)}
               >
                 Open full run
@@ -550,7 +552,6 @@ export function useTaskRoomResults(
             taskId={task.id}
             taskCreatedAt={task.createdAt}
             output={output}
-            compact
           />
         ))}
         {[
@@ -573,7 +574,8 @@ export function useTaskRoomResults(
             >
               <span className="task-room-result-kind">Pull request</span>
               <Button
-                variant="link"
+                variant="ghost"
+                tone="link"
                 title={`${pr.repository.owner}/${pr.repository.name}`}
                 onClick={() => openPr(pr, fact?.url)}
               >
@@ -591,7 +593,11 @@ export function useTaskRoomResults(
                 </span>
               )}
               {run && (
-                <Button variant="link" onClick={() => void openRun(run)}>
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  onClick={() => void openRun(run)}
+                >
                   Open full run
                 </Button>
               )}
@@ -746,7 +752,8 @@ export function TaskRoomRail({
           <p>Add the goal to the plan.</p>
         )}
       </section>
-      {(checklist.length > 0 || !!doneSection?.lines.length) && (
+      {(checklist.length > 0 ||
+        doneSection?.lines.some((line) => line.trim())) && (
         <section data-phone={phone || undefined}>
           <h3>
             Done when
@@ -788,11 +795,11 @@ export function TaskRoomRail({
         </section>
       )}
       <p className="task-room-plan-links">
-        <Button variant="link" onClick={onBrief}>
+        <Button variant="ghost" tone="link" onClick={onBrief}>
           Edit plan
         </Button>
         {shownPlan !== undefined && !unsavedPlanChat && !checklist.length && (
-          <Button variant="link" onClick={onBrief}>
+          <Button variant="ghost" tone="link" onClick={onBrief}>
             Add a checklist
           </Button>
         )}
