@@ -3126,11 +3126,11 @@ writes policy and a live installer reservation before starting the backend,
 restoring prior policy if backend startup fails.
 
 The container image's existing `service run` invocation self-claims a fresh
-home without a policy-registration step. Direct `command-station.js` is still
-unfenced and must not be described as exclusive ownership when sharing a
-writable home.
-`station start` remains the detached lifecycle command with its separate
-shared-home checks and overrides.
+home without a policy-registration step. Direct `command-station.js` makes no
+such claim, but takes the home's one lock like every other start, so it never
+runs beside another Station on that home.
+`station start` remains the detached lifecycle command; it starts nothing while
+another Station runs on the home, and there is no option to go around that.
 
 The default service uses the selected channel's runtime home and generated
 server/UI ports (`~/.station/instances/stable`, `18141`, and `18000` for
@@ -3706,7 +3706,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--port=<n>` | worktree-derived development port (or explicit release channel port); with another folder and no port named, the next free one | API server port |
-| `--ui-port=<n>` | worktree-derived development port (or explicit release channel port) | UI static file server port |
+| `--ui-port=<n>` | worktree-derived development port (or explicit release channel port); chosen like `--port` with another folder | UI static file server port |
 | `--host=<address>` | existing lifecycle default (`127.0.0.1` under a managed policy without `remote` clients) | Bind address for API, voice, UI, and consent. Terminal upgrades use the API listener. A concrete API bind also exposes the same API on `127.0.0.1` at the same port for local control and the UI proxy, without accepting local-only credentials from LAN peers. Dogfood uses `127.0.0.1`. Under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients, a non-loopback address is refused, and so is a non-loopback `STATION_HOST` in the environment. |
 | `--clean` | — | Clean the selected Station home before starting |
 | `--force` | — | Skip the confirmation prompt for destructive cleanup |

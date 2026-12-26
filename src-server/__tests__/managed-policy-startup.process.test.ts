@@ -140,6 +140,15 @@ function startServer(env: Record<string, string>) {
   return { owned, capture, stop };
 }
 
+/** With what it said itself: an exit code alone explains nothing. */
+const exitedEarly = (
+  status: number | null,
+  capture: ReturnType<typeof startServer>['capture'],
+) =>
+  new Error(
+    `Station exited before listening (${status}): ${capture.finish().stderr.text.slice(-3000)}`,
+  );
+
 /** Boot with `policy` at the override path; expect a fail-closed exit. */
 async function expectRefusal(
   install: (policyPath: string) => void,
@@ -168,7 +177,7 @@ async function bootWithGrant(
   extraEnv: Record<string, string> = {},
 ) {
   const env = { ...isolatedEnv(root, policyPath), ...extraEnv };
-  const { owned, stop } = startServer(env);
+  const { owned, capture, stop } = startServer(env);
   const child = owned.child;
   if (!('stdout' in child) || !child.stdout)
     throw new Error('Station stdout unavailable');
@@ -184,7 +193,7 @@ async function bootWithGrant(
     });
   });
   const early = owned.completion.then((result) => {
-    throw new Error(`Station exited before listening (${result.status})`);
+    throw exitedEarly(result.status, capture);
   });
   void early.catch(() => {});
   const port = await bounded(
@@ -495,7 +504,7 @@ describe('managed policy at real server startup', () => {
       }),
     );
     const env = isolatedEnv(root, policyPath);
-    const { owned } = startServer(env);
+    const { owned, capture } = startServer(env);
     const child = owned.child;
     if (!('stdout' in child) || !child.stdout)
       throw new Error('Station stdout unavailable');
@@ -511,7 +520,7 @@ describe('managed policy at real server startup', () => {
       });
     });
     const early = owned.completion.then((result) => {
-      throw new Error(`Station exited before listening (${result.status})`);
+      throw exitedEarly(result.status, capture);
     });
     void early.catch(() => {});
     const port = await bounded(

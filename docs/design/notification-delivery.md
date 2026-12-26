@@ -283,7 +283,8 @@ stops, approvals and questions never enter the store. An unreadable or
 oversized file replays nothing and is logged.
 
 One Station process writes a home: whoever runs it holds the home's one lock
-([home-lock.ts](../../packages/supervisor/src/home-lock.ts)). A race reproduced on a supported path is a bug to fix.
+([home-lock.ts](../../packages/supervisor/src/home-lock.ts)). A race reproduced
+on a supported path is a bug to fix.
 
 The agent-activity card reads the same episodes
 ([finished-alert-episodes.ts](../../src-server/services/orchestration/finished-alert-episodes.ts)),

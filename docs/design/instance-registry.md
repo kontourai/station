@@ -266,10 +266,10 @@ Two disclosed limits of the discipline (verified by probe, not assumed):
   failure stops Station before a bounded retry;
   subsequent claim I/O failure exits nonzero. Retraction remains best effort.
   The Dockerfile's existing bare `service run` command self-claims a fresh home
-  without a policy-registration step. Direct `command-station.js` remains
-  unfenced: a container invoking it can serve a shared home alongside a
-  registry claimant, and a `0.0.0.0` bind is reachable through exposed/published
-  container ports. The fence is cooperative, not a global OS server lock.
+  without a policy-registration step. Direct `command-station.js` makes no
+  claim, and a `0.0.0.0` bind is reachable through exposed/published container
+  ports. The claim is cooperative; what keeps a second server off the home is
+  the home's one lock, which every start takes, that one too.
 - **Desktop sidecar producer and consumer.** Desktop resolves one absolute
   `STATION_HOME` and, after runtime preparation, claims the home through the
   packaged Node bridge's `claimSidecar`, which runs `claimHostOwner`. The
@@ -313,9 +313,11 @@ Two disclosed limits of the discipline (verified by probe, not assumed):
   exactly one owner that assigned its identity, port, and data dir, enforced
   at the layer native to each surface — the OS-level single-instance lock for
   the Desktop app (archive#3045), the home's one lock, and the home-scoped
-  host-owner claim shared by Desktop sidecars and durable services (#2961). The [lock](process-supervisor.md) is what keeps a second writer off
-  the home, however either was started. The host-owner claim covers what the
-  lock can't: a service that updates itself, while no server runs. Producers use ownership checks before
+  host-owner claim shared by Desktop sidecars and durable services (#2961). The
+  [lock](process-supervisor.md) is what keeps a second writer off the home,
+  however either was started. The host-owner claim covers what the lock can't: a
+  service that updates itself, while no server runs. Producers use ownership
+  checks before
   adopting or deleting another surface's entry.
 - **Manifest migration bridge.** On the pre-registry bridge (no registry entry
   yet) `station service install` seeds the registry's origins from the existing

@@ -119,7 +119,9 @@ Desktop records the child's PID/birth immediately after spawn, before Listening,
 so stale recovery retains a live orphan. Spawn and publication are still
 separate operations. Bare container `service run` self-claims a fresh home;
 direct `command-station.js` remains unfenced, including a container invoking
-it directly and exposing a `0.0.0.0` listener through published ports. The service-owner report, no automatic attachment, and the lifetime
+it directly and exposing a `0.0.0.0` listener through published ports. (Since
+December 2026 it takes the home's
+[one lock](../design/process-supervisor.md), as every start does.) The service-owner report, no automatic attachment, and the lifetime
 split are unchanged.
 
 ## Evidence addendum (2026-09-29, #2957)
