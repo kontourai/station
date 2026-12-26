@@ -337,8 +337,8 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
   private restMs: number;
   /** A still is being taken, or is on screen, and nobody touched the page since. */
   private untouched = false;
-  /** Until when a wider live picture is the still's own doing. */
-  private finerUntil = 0;
+  /** Until when Chromium may still send its echo of a still. */
+  private echoUntil = 0;
   /** Changes with every picture and input; a still from before is dropped. */
   private moved = 0;
   /** Mouse buttons currently held, as a CDP `buttons` bit field. */
@@ -587,7 +587,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       return;
     this.untouched = true;
     for (const quality of STILL_QUALITIES) {
-      this.finerUntil = Number.POSITIVE_INFINITY;
+      this.echoUntil = Number.POSITIVE_INFINITY;
       const { data } = await this.cdp
         .send<{ data?: unknown }>(
           'Page.captureScreenshot',
@@ -595,7 +595,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
           this.session,
         )
         .finally(() => {
-          this.finerUntil = this.now() + STILL_ECHO_MS;
+          this.echoUntil = this.now() + STILL_ECHO_MS;
         });
       if (moved !== this.moved || shown !== this.shown) return;
       if (typeof data !== 'string') return;
@@ -1016,16 +1016,20 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       return;
     }
     // Taking the still makes Chromium send the live picture again, before or
-    // after the still itself: once with the still's own pixels, then as it was.
-    // Nothing moved, and drawn it would turn the page soft again. If something
-    // did move meanwhile, the picture after these shows it.
+    // after the still itself: once as if the page had as many pixels of its own
+    // as the screen, then as it was. Nothing moved, and drawn it would turn the
+    // page soft again. If something did move meanwhile, the picture after these
+    // shows it.
     const { shown } = this;
     const pageWidth = event.metadata?.deviceWidth;
     if (
       shown &&
-      shown.pageWidth === pageWidth &&
-      (size.width > shown.header.width
-        ? this.now() < this.finerUntil
+      (pageWidth !== shown.pageWidth
+        ? this.now() < this.echoUntil &&
+          pageWidth ===
+            Math.round(
+              (shown.pageWidth ?? 0) * (this.options.pixelRatio?.() ?? 1),
+            )
         : (shown.sharp || this.untouched) &&
           shown.header.width === size.width &&
           Buffer.compare(shown.body, body) === 0)

@@ -1220,12 +1220,11 @@ describe('a page at rest comes once more, sharp', () => {
       stills,
       live: (mark: number) =>
         fake.emit('Page.screencastFrame', frameEvent(picture(350, mark), 350)),
-      /** A live picture `width` wide of a page that is `pageWidth` wide. */
-      echo: (width: number, pageWidth = 350) =>
-        fake.emit(
-          'Page.screencastFrame',
-          frameEvent(picture(width, 5), pageWidth),
-        ),
+      /** What Chromium sends of itself around a still, seen on Chrome 158. */
+      echo: (width = 700) =>
+        fake.emit('Page.screencastFrame', frameEvent(picture(width, 5), 700)),
+      resized: (width: number) =>
+        fake.emit('Page.screencastFrame', frameEvent(picture(width, 5), width)),
       answer: async (image: Uint8Array) => {
         answer!(image);
         await vi.advanceTimersByTimeAsync(0);
@@ -1281,10 +1280,11 @@ describe('a page at rest comes once more, sharp', () => {
     const page = await watch();
     page.live(1);
     await page.pass(500);
-    // While the still is taken, and right after it, in the page's own width.
-    page.echo(700);
+    // While the still is taken, and right after it.
+    page.echo();
     await page.answer(sharp());
-    page.echo(700);
+    // A high page is fitted: the echo then has no more pixels than before.
+    page.echo(350);
     page.live(1);
     expect(page.acks()).toBe(3);
     await page.pass(60_000);
@@ -1294,7 +1294,7 @@ describe('a page at rest comes once more, sharp', () => {
     ]);
     expect(page.stills).toHaveLength(1);
     // Later it is a picture like any other: the view must never freeze.
-    page.echo(700);
+    page.echo();
     expect(page.sent.at(-1)).toMatchObject({ width: 700, still: false });
     await page.end();
   });
@@ -1303,7 +1303,7 @@ describe('a page at rest comes once more, sharp', () => {
     const page = await watch();
     page.live(1);
     await page.pass(500);
-    page.echo(700);
+    page.echo();
     page.live(2);
     await page.answer(sharp());
     expect(page.sent.map(({ width, still }) => [width, still])).toEqual([
@@ -1317,8 +1317,8 @@ describe('a page at rest comes once more, sharp', () => {
     const page = await watch({ still: sharp });
     page.live(1);
     await page.pass(500);
-    page.echo(700, 700);
-    expect(page.sent.at(-1)).toMatchObject({ width: 700, still: false });
+    page.resized(360);
+    expect(page.sent.at(-1)).toMatchObject({ width: 360, still: false });
     await page.end();
   });
 
