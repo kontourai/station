@@ -1185,6 +1185,35 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
+  // A history's entry names its Station, so settling needs the identity. The
+  // stale claims do not, and must not wait for it or fall with it.
+  it('settles the history of the Tasks once Station has read its identity', async () => {
+    home = await createSchemaHome('station-task-history-startup-');
+    const settle = vi.spyOn(
+      TaskGraphService.prototype,
+      'settleRecordedChanges',
+    );
+    const reconcile = vi.spyOn(
+      TaskGraphService.prototype,
+      'reconcileStaleAssignmentClaims',
+    );
+    try {
+      runtime = new StationRuntime({
+        projectHomeDir: home,
+        port: TEST_PORT,
+        host: '127.0.0.1',
+      });
+      await vi.waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1));
+      expect(settle).not.toHaveBeenCalled();
+      await runtime.initialize();
+      expect(settle).toHaveBeenCalledTimes(1);
+      await expect(settle.mock.results[0]!.value).resolves.toBeUndefined();
+    } finally {
+      settle.mockRestore();
+      reconcile.mockRestore();
+    }
+  });
+
   it('joins deferred Task worktree retries before stopping orchestration and claim updates before closing the home', async () => {
     home = await createSchemaHome('station-task-writer-shutdown-');
     const finalization = deferred<void>();

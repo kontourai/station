@@ -2991,7 +2991,6 @@ export class StationRuntime {
         .catch(() => undefined)
         .then(() => this.retryDeferredTaskWorktreeFinalizations());
       this.trackTaskLifecycleWrite(this.assignmentClaimUpdates, async () => {
-        await this.taskGraphService.settleRecordedChanges();
         const result =
           await this.taskGraphService.reconcileStaleAssignmentClaims();
         if (result.releasedSubjects.length > 0) {
@@ -5517,6 +5516,10 @@ export class StationRuntime {
     const identity = await this.environmentSecurityService.initialize();
     this.logManagedCredentialSuspension();
     this.stationEnvironmentId = identity.environmentId;
+    // Not in the constructor: a history's entries name this Station.
+    this.trackTaskLifecycleWrite(this.assignmentClaimUpdates, () =>
+      this.taskGraphService.settleRecordedChanges(),
+    );
     try {
       await this.loadProjectSharing(identity.environmentId);
     } catch (error) {

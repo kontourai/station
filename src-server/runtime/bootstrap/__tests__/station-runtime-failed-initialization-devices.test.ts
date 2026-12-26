@@ -124,6 +124,8 @@ function failingRuntime() {
     environmentSecurityService: {
       initialize: async () => ({ environmentId: 'station-env-1' }),
     },
+    assignmentClaimUpdates: new Set(),
+    taskGraphService: { settleRecordedChanges: async () => {} },
     relayEnrollment: { recoverBeforeAdmission: async () => {} },
     pluginInstallationHost: {
       reconcile: async () => ({ status: 'ready' }),
