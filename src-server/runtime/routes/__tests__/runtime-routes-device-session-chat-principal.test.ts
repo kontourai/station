@@ -1139,8 +1139,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       false,
       { service, publicOrigin: 'https://station.example.test' },
       true,
-      false,
-      { ownerDeviceStanding: true },
     );
     searchCleanup.unshift(async () => {
       await h.roomRuntime.close();
@@ -1240,32 +1238,26 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     const first = await rename(h.paired.credential, undefined, 'By the owner');
     expect(first.status, await first.text()).toBe(200);
-    const ownersNumber = record.person(LOCAL_OPERATOR_PRINCIPAL_ID)!;
-    expect(ownersNumber).toBeDefined();
-    const before = belongsTo(browser);
+    // The browser has an entry of its own, and the owner asked for its pairing.
+    const browsersNumber = record.person(browser)!;
+    const ownersNumber = record.person('human:tailscale-serve:owner@github')!;
+    expect(people()).toEqual([browsersNumber]);
+    expect(belongsTo(browser)).toBe(ownersNumber);
     const second = await rename(h.paired.credential, 'guest', 'By the guest');
     expect(second.status, await second.text()).toBe(200);
     const guestsNumber = record.person(guest.principal.id)!;
-    // The change is the guest's; the owner's older one stays the owner's.
-    expect(people()).toEqual([ownersNumber, guestsNumber]);
-    expect(belongsTo(browser)).toBe(before);
-    expect(belongsTo(browser)).not.toBe(guestsNumber);
+    expect(guestsNumber).toBeDefined();
+    // The change is the guest's. The browser, and with it the entry from
+    // before, stays the owner's.
+    expect(people()).toEqual([browsersNumber, guestsNumber]);
+    expect(belongsTo(browser)).toBe(ownersNumber);
 
-    // Counter-check: a device really tied to somebody does get them.
-    const phone = `human:device:${guestPhone.device.id}`;
-    const third = await rename(
-      guestPhone.credential,
-      'guest',
-      'By the guest, on their phone',
-    );
-    expect(third.status, await third.text()).toBe(200);
-    expect(people()).toEqual([ownersNumber, guestsNumber, guestsNumber]);
-    // Somebody else on the guest's phone is refused, and changes nothing.
-    const fourth = await rename(guestPhone.credential, 'other', 'By nobody');
-    expect(fourth.status).toBe(401);
-    expect(people()).toHaveLength(3);
+    // Somebody else on the guest's own phone is refused, and leaves no trace.
+    // A device that is somebody's: `request-change-author.test.ts`.
+    const stranger = await rename(guestPhone.credential, 'other', 'By nobody');
+    expect(stranger.status).toBe(401);
+    expect(people()).toHaveLength(2);
     expect(record.person(other.principal.id)).toBeUndefined();
-    expect(belongsTo(phone)).not.toBe(record.person(other.principal.id) ?? '-');
   });
 
   test.each(['device', 'whois', 'home', 'operator'] as const)(
