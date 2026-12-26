@@ -14,7 +14,13 @@ import {
   useTaskOutputsQuery,
 } from '@kontourai/station-sdk/task-outputs';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import {
@@ -278,7 +284,6 @@ export function TaskOutputRow({
   const [showContent, setShowContent] = useState(false);
   const reviewEnabled = useSurfaceVisibilityFlags().has('task-review');
   const { updateParams } = useNavigationActions();
-  const [contentReady, setContentReady] = useState(false);
   const [reviewDirty, setReviewDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(reviewDirty);
   const deleteRef = useRef<HTMLButtonElement | null>(null);
@@ -304,7 +309,6 @@ export function TaskOutputRow({
             size="sm"
             onClick={() =>
               guard(() => {
-                setContentReady(false);
                 setReviewDirty(false);
                 setShowContent((value) => !value);
               })
@@ -358,29 +362,22 @@ export function TaskOutputRow({
       />
       <TaskOutputFacts output={output} />
       {showContent ? (
-        <>
-          <TaskOutputContent
+        <TaskOutputContent taskId={taskId} output={output}>
+          <TaskOutputFeedback
+            key={JSON.stringify([
+              scope?.apiBase,
+              scope?.authorityKey,
+              taskId,
+              taskCreatedAt,
+              output.id,
+              output.materialization.digest,
+            ])}
             taskId={taskId}
+            taskCreatedAt={taskCreatedAt}
             output={output}
-            onReady={setContentReady}
+            onDirty={setReviewDirty}
           />
-          {contentReady ? (
-            <TaskOutputFeedback
-              key={JSON.stringify([
-                scope?.apiBase,
-                scope?.authorityKey,
-                taskId,
-                taskCreatedAt,
-                output.id,
-                output.materialization.digest,
-              ])}
-              taskId={taskId}
-              taskCreatedAt={taskCreatedAt}
-              output={output}
-              onDirty={setReviewDirty}
-            />
-          ) : null}
-        </>
+        </TaskOutputContent>
       ) : null}
       <DiscardModal />
     </li>
@@ -505,7 +502,7 @@ function TaskOutputFeedback({
     }
   };
   return (
-    <div className="task-outputs__feedback">
+    <div className="task-outputs__review">
       <Button
         size="sm"
         onClick={() => setOpen((value) => !value)}
@@ -579,11 +576,12 @@ function TaskOutputFeedback({
 function TaskOutputContent({
   taskId,
   output,
-  onReady,
+  children,
 }: {
   taskId: string;
   output: TaskOutputRecord;
-  onReady(ready: boolean): void;
+  /** Beside Download, once exactly this version was read. */
+  children: ReactNode;
 }) {
   const { apiBase } = useApiBase();
   const scope = useHostRequestAuthorityScope();
@@ -605,7 +603,6 @@ function TaskOutputContent({
   useEffect(() => {
     let active = true;
     setState({ kind: 'loading' });
-    onReady(false);
     if (!scope?.isCurrent()) {
       setState({
         kind: 'error',
@@ -632,7 +629,6 @@ function TaskOutputContent({
           );
         if (active && scope.isCurrent()) {
           setState({ kind: 'ready', ...content });
-          onReady(true);
         }
       })
       .catch((error) => {
@@ -652,7 +648,6 @@ function TaskOutputContent({
     output.materialization.byteLength,
     taskId,
     scope,
-    onReady,
   ]);
   const safePng =
     state.kind === 'ready' &&
@@ -689,6 +684,18 @@ function TaskOutputContent({
     return <SkeletonBlock count={1} label="Loading output content" />;
   if (state.kind === 'error')
     return <p role="alert">Output content is unavailable: {state.message}</p>;
+  const handle = (
+    <div className="task-outputs__handle">
+      <Button
+        size="sm"
+        onClick={download}
+        aria-label={`Download output ${output.title}`}
+      >
+        Download
+      </Button>
+      {children}
+    </div>
+  );
   if (safePng && safePngUrl)
     return (
       <section
@@ -696,13 +703,7 @@ function TaskOutputContent({
         aria-label={`Preview of output ${output.title}`}
       >
         <img src={safePngUrl} alt={output.title} />
-        <Button
-          size="sm"
-          onClick={download}
-          aria-label={`Download output ${output.title}`}
-        >
-          Download
-        </Button>
+        {handle}
       </section>
     );
   if (!canPreview || state.mediaType !== output.materialization.mediaType)
@@ -711,13 +712,7 @@ function TaskOutputContent({
         <p>
           This output is download-only. Station never executes or inlines it.
         </p>
-        <Button
-          size="sm"
-          onClick={download}
-          aria-label={`Download output ${output.title}`}
-        >
-          Download
-        </Button>
+        {handle}
       </div>
     );
   const bounded = state.bytes.slice(0, 256 * 1024);
@@ -732,13 +727,7 @@ function TaskOutputContent({
           Preview limited to the first 256 KiB. Download for the full output.
         </p>
       ) : null}
-      <Button
-        size="sm"
-        onClick={download}
-        aria-label={`Download output ${output.title}`}
-      >
-        Download
-      </Button>
+      {handle}
     </section>
   );
 }

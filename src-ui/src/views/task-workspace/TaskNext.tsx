@@ -143,18 +143,27 @@ export function TaskNext({
       </>
     );
   if (kept || task.status === 'canceled') return kept;
-  if (task.status === 'done' && results === null) return null;
+  if (task.status === 'done' && results === null)
+    return (
+      <p className="task-next" data-line>
+        Nothing was kept from this Task.
+      </p>
+    );
   // It keeps the place of the box that comes, so nothing below it moves far.
   if (results === undefined || (!settled && task.status !== 'done'))
     return (
       <section
         className="task-next"
         aria-busy="true"
+        data-line={task.status === 'done' || undefined}
         data-coming={
           task.status === 'in_progress' && task.sessionId ? 'agent' : undefined
         }
       >
-        <SkeletonBlock count={2} label="Loading what is next" />
+        <SkeletonBlock
+          count={task.status === 'done' ? 1 : 2}
+          label="Loading what is next"
+        />
       </section>
     );
   return (

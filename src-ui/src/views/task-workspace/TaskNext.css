@@ -18,6 +18,16 @@
 .task-next[data-coming="agent"] {
   min-block-size: 12rem;
 }
+/* A finished Task: one line, whether it is still read or nothing was kept. */
+.task-next[data-line] {
+  min-block-size: var(--k-space-6);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .task-next[aria-busy] .skeleton-block {
   padding: 0;
 }

@@ -829,8 +829,23 @@
   margin: 0;
 }
 
+/* What can be done with it, beside each other; a review's form and its notice
+   take the row below. */
+.task-outputs__handle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.task-outputs__review {
+  display: contents;
+}
+
+.task-outputs__review > :not(.button) {
+  flex-basis: 100%;
+}
+
 /* Within a row these are parts of it, not boxes in a box. */
-.task-outputs__item > .task-outputs__feedback,
 .task-outputs__item > .task-outputs__preview,
 .task-outputs__item > .task-outputs__download-only {
   padding: 0;

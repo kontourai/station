@@ -3642,25 +3642,38 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  test('on a phone, what came of a finished Task stands above its goal, and its place is kept while it is read', async () => {
-    const matchMedia = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
-      matches: query === MOBILE_MEDIA_QUERY,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    onTestFinished(() => {
-      window.matchMedia = matchMedia;
-    });
-    queryResult.data = graph({ status: 'done' });
-    taskOutputsResult.data = [taskOutput()];
-    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
-    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
-    expect(overview.firstElementChild?.getAttribute('aria-busy')).toBe('true');
-    const kept = await screen.findByRole('region', { name: 'What came of it' });
-    expect(overview.firstElementChild).toBe(kept);
-  });
+  test.each([
+    ['its result', true],
+    ['that nothing was kept', false],
+  ])(
+    'on a phone, a finished Task says %s above its goal, and the place is kept while it is read',
+    async (_, kept) => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === MOBILE_MEDIA_QUERY,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      onTestFinished(() => {
+        window.matchMedia = matchMedia;
+      });
+      queryResult.data = graph({ status: 'done' });
+      turnReferencesResult.data = [];
+      taskOutputsResult.data = kept ? [taskOutput()] : [];
+      render(<TaskWorkspaceView taskId="task-alpha" />, {
+        openDetails: false,
+      });
+      const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+      expect(overview.firstElementChild?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+      const said = kept
+        ? await screen.findByRole('region', { name: 'What came of it' })
+        : await screen.findByText('Nothing was kept from this Task.');
+      expect(overview.firstElementChild).toBe(said);
+    },
+  );
 
   test('a kept file says what it is and how old; the exact facts are behind Details', () => {
     taskOutputsResult.data = [
