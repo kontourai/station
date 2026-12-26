@@ -168,7 +168,8 @@ export const DAILY_REPORT_WORDS: Record<
   string
 > = {
   event: 'The kind of report: a daily one',
-  event_id: 'A random number, new in every report, so that doubles are dropped',
+  event_id:
+    'A random number, new in every report. No code links one day to the next',
   version: 'Station’s version',
   channel: 'Its release channel, for example the nightly one',
   platform: 'The operating system',
@@ -293,10 +294,9 @@ export function KontourAddressNote() {
   );
 }
 
-const CHOICE_WORDS: Record<TelemetryTier, string> = {
-  off: 'No usage numbers are sent.',
-  lite: 'Station’s version, the kind of computer, which engines you used and roughly how much. No code links one day to the next.',
-  full: 'Also single events with their time, for example that a turn ended; you confirm it first. One code links them for a month.',
+const CHOICE_WORDS: Partial<Record<TelemetryTier, string>> = {
+  lite: 'Version, kind of computer, engines used and roughly how much',
+  full: 'Also single events, linked by a code for a month',
 };
 
 /** What is sent to one receiver. Nothing is marked while nobody has chosen. */
@@ -331,7 +331,9 @@ export function SharingChoice({
             type="radio"
             name={name}
             aria-label={SHARING_LABELS[tier]}
-            aria-describedby={`${name}-${tier}`}
+            aria-describedby={
+              CHOICE_WORDS[tier] ? `${name}-${tier}` : undefined
+            }
             checked={value === tier}
             disabled={
               (tier === 'full' && !detailedAvailable) ||
@@ -341,7 +343,9 @@ export function SharingChoice({
           />
           <span>
             {SHARING_LABELS[tier]}
-            <small id={`${name}-${tier}`}>{CHOICE_WORDS[tier]}</small>
+            {CHOICE_WORDS[tier] && (
+              <small id={`${name}-${tier}`}>{CHOICE_WORDS[tier]}</small>
+            )}
           </span>
         </label>
       ))}

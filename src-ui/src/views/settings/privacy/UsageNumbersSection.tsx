@@ -138,6 +138,10 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
     kontour?.endpointConfigured === false;
   return (
     <SettingsSection icon="◉" title="Usage numbers" id="section-usage-numbers">
+      <p className="privacy-note">
+        Kontour makes Station. A report doesn’t say who you are and holds no
+        messages or files.
+      </p>
       <div
         {...settingsRow('usage-telemetry')}
         tabIndex={-1}
@@ -149,8 +153,7 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
             ariaLabel="Nothing is sent"
           >
             {kontourLine(kontour).description}
-            {kontour?.reason === 'DNT' &&
-              ' Your choice applies when it is turned off.'}
+            {kontour?.reason === 'DNT' && ', so nothing is sent'}
           </PageCallout>
         )}
         <ReceiverChoice
@@ -169,16 +172,18 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
               aria-expanded={showContents}
               onClick={() => setShowContents((open) => !open)}
             >
-              {showContents ? 'Close the list' : 'Show the list'}
+              {showContents ? 'Close' : 'Look'}
             </Button>
           ) : undefined
         }
       >
         {showContents && status?.liteInventory && (
-          <DailyReportContents counts={status.liteInventory} />
+          <>
+            <DailyReportContents counts={status.liteInventory} />
+            <KontourAddressNote />
+          </>
         )}
       </PageRow>
-      <KontourAddressNote />
       {kontour?.installationManagement && <InstallationAnalytics />}
     </SettingsSection>
   );

@@ -19,10 +19,8 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Fallback model for managed turns after the agent, Project, and provider defaults.',
   distributionProfile:
     'Choose the layout sources offered to Projects. Changes apply after restarting Station.',
-  otelTelemetryEndpoint:
-    'Where your collector listens, for example https://otel.example.com.',
-  productTelemetryEndpoint:
-    'The full address at which your receiver takes reports.',
+  otelTelemetryEndpoint: 'Counts after Station restarts',
+  productTelemetryEndpoint: 'The full address, with its path',
   registryUrl:
     'Source for installable resources. Applies after restarting Station.',
   terminalShell: 'Choose the shell used by Station terminals on the host.',

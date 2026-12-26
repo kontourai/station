@@ -15,9 +15,8 @@ import { DailyReportContents, KontourAddressNote } from './UsageSharingChoices';
 /** Who gets the report, in the words of the question. */
 function receivers(ids: readonly UsageReceiver[], host?: string): string {
   const own = host ?? 'your own receiver';
-  if (!ids.includes('operator')) return 'Kontour, who makes Station, gets';
-  if (!ids.includes('kontour')) return `${own} gets`;
-  return `Kontour, who makes Station, and ${own} each get`;
+  if (!ids.includes('operator')) return 'Kontour';
+  return ids.includes('kontour') ? `Kontour and to ${own}` : own;
 }
 
 /**
@@ -146,16 +145,10 @@ export function UsageNumbersCard({
       }
     >
       <p>
-        Nothing is sent until you choose. If you say yes,{' '}
-        {receivers(question, host)} one small report for each day you use it.
+        A small report to {receivers(question, host)} for each day you use
+        Station. It doesn’t say who you are and holds no messages or files.
       </p>
-      <p>It doesn’t say who you are and holds no messages or files.</p>
-      {askedAgain && (
-        <p>
-          You said yes before, when this was called “anonymous”. That word
-          promised too much, so Station asks once more.
-        </p>
-      )}
+      {askedAgain && <p>Asked once more: “anonymous” promised too much.</p>}
     </HomeCard>
   );
 }

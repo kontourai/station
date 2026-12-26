@@ -2419,9 +2419,7 @@ function privacyScreens(): Screen[] {
               ).toBe(false);
               await expect(card.getByRole('radio')).toHaveCount(0);
               if (mode === 'question-again') {
-                await expect(
-                  card.getByText(/You said yes before/),
-                ).toBeVisible();
+                await expect(card.getByText(/promised too much/)).toBeVisible();
                 await card
                   .getByRole('button', { name: 'What’s in a report' })
                   .click();
@@ -2452,8 +2450,8 @@ function privacyScreens(): Screen[] {
               await expect(
                 page.getByText(
                   mode === 'trouble'
-                    ? /otel\.example\.com hasn’t taken anything since/
-                    : /otel\.example\.com gets request times and results/,
+                    ? /Nothing taken since/
+                    : 'To otel.example.com',
                 ),
               ).toBeVisible();
               return;
@@ -2476,7 +2474,7 @@ function privacyScreens(): Screen[] {
             ).toBeChecked();
             if (dnt)
               await expect(
-                page.getByText(/Do Not Track is on, so nothing is sent/),
+                page.getByText('Do Not Track is on, so nothing is sent'),
               ).toBeVisible();
             if (mode === 'numbers-detailed') {
               await choicesGroup

@@ -8,7 +8,6 @@ import {
   useTelemetryDeliveryStatusQuery,
 } from '@kontourai/station-sdk';
 import { ChoiceMenu } from '../../../components/ChoiceMenu';
-import { InlineLink } from '../../../components/InlineLink';
 import { PageSection } from '../../../components/PageSection';
 import {
   canChooseTelemetryTier,
@@ -59,7 +58,7 @@ export function PrivacySection({
   const shares = useAnswerSharesQuery();
   const now = Date.now();
   const kontour = kontourLine(status?.publishers.kontour);
-  const links = linksLine(shares.data, now);
+  const links = linksLine(shares.data);
   const monitoring = monitoringLine(
     delivery.data,
     savedConfig.otelTelemetryEndpoint ?? undefined,
@@ -85,6 +84,12 @@ export function PrivacySection({
       title="Sent from this computer"
       bodyClassName="settings__section-body"
     >
+      <PrivacyRow
+        mark="out"
+        title="Your messages"
+        description="To the engines and tools you use"
+        to="/customize/engines"
+      />
       <PrivacyRow
         {...kontour}
         title="Usage numbers"
@@ -126,11 +131,6 @@ export function PrivacySection({
           }
         />
       ))}
-      <p className="privacy-note">
-        Your messages go to the engine you pick for each chat, and elsewhere
-        only if you set that up or ask for it.{' '}
-        <InlineLink to="/customize/engines">Your engines</InlineLink>
-      </p>
     </PageSection>
   );
 }
@@ -172,8 +172,8 @@ function AppReportsRow({
       title={`Reports of the app ${name}`}
       description={
         app.reason === 'disclosure'
-          ? 'Detailed waits for you to confirm what the app sends.'
-          : 'They go to the app’s maker and can contain codes. Detailed adds a code that stays the same for a month.'
+          ? 'Detailed waits for you to confirm it'
+          : 'To the app’s maker. They can contain codes'
       }
       control={
         <ChoiceMenu

@@ -81,12 +81,7 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
       <PrivacyRow
         {...settingsRow('offline-reading')}
         mark="none"
-        description={
-          <>
-            Keeps a copy here for 24 hours. Anyone using{' '}
-            {currentDeviceNoun().noun} can read it, pasted passwords too.
-          </>
-        }
+        description={<>Anyone using {currentDeviceNoun().noun} can read them</>}
         control={
           <Toggle
             label="Read chats without a connection"
@@ -125,7 +120,7 @@ function VerifiedOfflineReadingRow({ namespace }: { namespace: string }) {
       <details className="editor-disclosure">
         <summary>Details</summary>
         <ul>
-          <li>Off by default.</li>
+          <li>Kept for 24 hours, pasted passwords too, and not encrypted.</li>
           <li>
             Keeps the last 20 chats opened here, up to 10 recent turns each.
           </li>

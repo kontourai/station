@@ -1558,7 +1558,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           {/* #2067: per-principal plugin visibility. Station scope — the
         grants live on this Station — and the section renders nothing
         for a caller the route refuses as a non-operator. */}
-          {sectionVisible('plugin-visibility') && <PluginVisibilitySection />}
+          {sectionVisible('plugin-visibility') && (
+            <PluginVisibilitySection
+              hideWhenEmpty={activeSection === 'privacy'}
+            />
+          )}
           {sectionVisible('browser-devices') && <BrowserDevicesSection />}
           {/* Operator-only; renders nothing for a caller the routes refuse. */}
           {sectionVisible('computer-access') && <ComputerAccessSection />}

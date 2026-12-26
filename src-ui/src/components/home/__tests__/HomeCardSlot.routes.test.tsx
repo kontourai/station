@@ -393,7 +393,7 @@ test('the question marks nothing, leaves the focus where it is, and says who get
     for (const run of [...startup.ended]) run();
     expect(document.activeElement).toBe(box);
     expect(card.textContent).toContain(
-      'Nothing is sent until you choose. If you say yes, Kontour, who makes Station, and receiver.test each get one small report for each day you use it.',
+      'A small report to Kontour and to receiver.test for each day you use Station.',
     );
     expect(card.textContent?.toLowerCase()).not.toContain('anonymous');
     expect(within(card).queryAllByRole('radio')).toEqual([]);
@@ -607,7 +607,7 @@ test('only the receiver nobody has answered for is asked about, and the other an
   const { view } = mount(host, { fresh: false });
   try {
     expect((await question()).textContent).toContain(
-      'Kontour, who makes Station, gets one small report',
+      'A small report to Kontour for each day',
     );
     fireEvent.click(
       screen.getByRole('button', { name: 'Send the daily report' }),
@@ -666,7 +666,7 @@ test('a yes given to the word “anonymous” is asked about once more, and the 
   const { view } = mount(host, { fresh: false });
   try {
     expect((await question()).textContent).toContain(
-      'You said yes before, when this was called “anonymous”.',
+      'Asked once more: “anonymous” promised too much.',
     );
   } finally {
     await finish(host, view);

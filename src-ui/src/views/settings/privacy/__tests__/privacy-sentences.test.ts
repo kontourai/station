@@ -99,7 +99,7 @@ const kontour = (
 });
 
 test.each([
-  [{}, 'none', 'Nothing is sent until you choose.', 'Choose'],
+  [{}, 'none', 'Nothing is sent until you choose', 'Choose'],
   [
     { userChoice: 'lite', confirmationTier: 'lite', reason: 'user' },
     'out',
@@ -115,19 +115,19 @@ test.each([
   [
     { tier: 'off', userChoice: 'off', reason: 'user' },
     'none',
-    'Kontour, who makes Station, gets nothing.',
+    undefined,
     'Off',
   ],
   [
     { tier: 'off', userChoice: 'lite', reason: 'DNT' },
     'none',
-    'Do Not Track is on, so nothing is sent.',
+    'Do Not Track is on',
     'Off',
   ],
   [
     { userChoice: 'lite', endpointConfigured: false },
     'none',
-    'This build has no address at Kontour. Nothing is sent.',
+    'This build can’t send any',
     'Off',
   ],
 ] as const)(
@@ -139,18 +139,15 @@ test.each([
   },
 );
 
-test('links count only while they work, and say how long', () => {
-  const share = (state: string, expiresAt: string) => ({ state, expiresAt });
-  expect(linksLine([share('expired', today(8, 0))], NOW)).toMatchObject({
+test('links count only while they work', () => {
+  expect(linksLine([{ state: 'expired' }])).toEqual({
     mark: 'none',
     value: 'None',
   });
-  expect(linksLine([share('active', today(18, 0))], NOW)).toMatchObject({
+  expect(linksLine([{ state: 'active' }, { state: 'revoked' }])).toEqual({
     mark: 'out',
-    value: '1 link',
-    description: expect.stringMatching(
-      /^Anyone with the link can read that answer, until 6:00\sPM\.$/,
-    ),
+    value: '1',
+    description: 'Anyone with a link can read one',
   });
 });
 
@@ -185,8 +182,7 @@ test('the own collector’s row says since when it takes nothing, and never more
   expect(monitoringLine(delivery({}), address, NOW)).toEqual({
     mark: 'out',
     value: 'On',
-    description:
-      'otel.example.com gets request times and results, and names such as agents, tools and servers.',
+    description: 'To otel.example.com',
   });
   expect(
     monitoringLine(
@@ -196,13 +192,11 @@ test('the own collector’s row says since when it takes nothing, and never more
     ),
   ).toMatchObject({
     mark: 'trouble',
-    description: expect.stringMatching(
-      /^otel\.example\.com hasn’t taken anything since 8:12\sAM\. Station keeps trying\.$/,
-    ),
+    description: expect.stringMatching(/^Nothing taken since 8:12\sAM$/),
   });
   expect(
     monitoringLine(delivery({ traces: failing }), address, NOW).description,
-  ).toContain('hasn’t taken everything since');
+  ).toContain('Not everything taken since');
   expect(
     monitoringLine(delivery({ endpointConfigured: false }), undefined, NOW),
   ).toMatchObject({ mark: 'none', value: 'Off' });

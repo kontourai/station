@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import {
-  ExternalLinkGlyph,
+  ArrowUpRightGlyph,
   WarningGlyph,
 } from '../../../components/icons/Glyph';
 import { PageRow } from '../../../components/PageRow';
@@ -10,7 +10,7 @@ import './PrivacyPage.css';
 export type PrivacyMark = 'out' | 'none' | 'trouble';
 
 const MARKS: Record<PrivacyMark, { glyph: ReactNode; words: string }> = {
-  out: { glyph: <ExternalLinkGlyph />, words: 'Something is sent' },
+  out: { glyph: <ArrowUpRightGlyph />, words: 'Something is sent' },
   none: { glyph: '–', words: 'Nothing is sent' },
   trouble: { glyph: <WarningGlyph />, words: 'It doesn’t arrive' },
 };

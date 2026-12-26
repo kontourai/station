@@ -4,26 +4,22 @@ import type {
 } from '@kontourai/station-contracts/product-telemetry';
 import type { TelemetryDeliveryStatus } from '@kontourai/station-contracts/telemetry-delivery';
 import { SHARING_LABELS } from '../../../components/UsageSharingChoices';
-import {
-  clockTime,
-  formatDateTime,
-  wakeTime,
-} from '../../../utils/relativeTime';
+import { clockTime, formatDateTime } from '../../../utils/relativeTime';
 import type { PrivacyMark } from './PrivacyRow';
 
 /**
- * The sentences of the Privacy page. Each says who gets something and what,
- * and has to be true to the letter: `privacy-sentences.test.ts` holds the lists
- * of fields they were written for.
+ * The Privacy page as a picture: a mark, who gets something, and one short
+ * line. What exactly is sent stands one click further. Every line has to be
+ * true to the letter; `privacy-sentences.test.ts` holds the lists of fields
+ * they were written for.
  */
 export interface PrivacyLine {
   mark: PrivacyMark;
-  description: string;
+  description?: string;
   value?: string;
 }
 
-export const KONTOUR_DAILY_SENTENCE =
-  'Kontour, who makes Station, gets one small report for each day you use it. It doesn’t say who you are and holds no messages or files.';
+export const KONTOUR_DAILY_SENTENCE = 'To Kontour, each day you use it';
 
 /** The answer in force for a receiver; undefined while nobody has given one. */
 export function sharingAnswer(
@@ -36,8 +32,8 @@ export function sharingAnswer(
 export function kontourLine(
   status: TelemetryPublisherStatus | undefined,
 ): PrivacyLine {
-  if (!status) return { mark: 'none', description: 'Reading what is set.' };
-  const nothing = (description: string, value = 'Off'): PrivacyLine => ({
+  if (!status) return { mark: 'none' };
+  const nothing = (description?: string, value = 'Off'): PrivacyLine => ({
     mark: 'none',
     description,
     value,
@@ -46,27 +42,23 @@ export function kontourLine(
     return nothing(
       status.managedDenial ?? 'Your organization turned this off.',
     );
-  if (status.reason === 'DNT')
-    return nothing('Do Not Track is on, so nothing is sent.');
+  if (status.reason === 'DNT') return nothing('Do Not Track is on');
   if (status.endpointConfigured === false)
-    return nothing('This build has no address at Kontour. Nothing is sent.');
+    return nothing('This build can’t send any');
   if (status.installationManagement === 'active')
     return {
       mark: 'out',
-      description:
-        'Kontour, who makes Station, gets one report for each day, and a code links them. They hold no messages or files.',
+      description: 'To Kontour, linked by a code',
       value: 'Linked reports',
     };
   const answer = sharingAnswer(status);
   if (answer === undefined)
-    return nothing('Nothing is sent until you choose.', 'Choose');
-  if (answer === 'off' || status.tier === 'off')
-    return nothing('Kontour, who makes Station, gets nothing.');
+    return nothing('Nothing is sent until you choose', 'Choose');
+  if (answer === 'off' || status.tier === 'off') return nothing();
   return status.tier === 'full'
     ? {
         mark: 'out',
-        description:
-          'Kontour, who makes Station, gets the daily report and single events with their time. No messages or files.',
+        description: 'To Kontour, with single events',
         value: SHARING_LABELS.full,
       }
     : {
@@ -77,30 +69,15 @@ export function kontourLine(
 }
 
 export function linksLine(
-  shares: readonly { state: string; expiresAt: string }[] | undefined,
-  now: number,
+  shares: readonly { state: string }[] | undefined,
 ): PrivacyLine {
-  if (!shares)
-    return {
-      mark: 'none',
-      description: 'Links let somebody read one answer without signing in.',
-    };
+  if (!shares) return { mark: 'none' };
   const live = shares.filter((share) => share.state === 'active');
-  if (live.length === 0)
-    return {
-      mark: 'none',
-      description: 'You have not shared an answer.',
-      value: 'None',
-    };
-  const last = Math.max(...live.map((share) => Date.parse(share.expiresAt)));
-  const until = Number.isFinite(last) ? `, until ${wakeTime(last, now)}` : '';
+  if (live.length === 0) return { mark: 'none', value: 'None' };
   return {
     mark: 'out',
-    description:
-      live.length === 1
-        ? `Anyone with the link can read that answer${until}.`
-        : `Anyone with a link can read that answer${until && `${until} at the latest`}.`,
-    value: live.length === 1 ? '1 link' : `${live.length} links`,
+    description: 'Anyone with a link can read one',
+    value: String(live.length),
   };
 }
 
@@ -130,23 +107,19 @@ export function monitoringLine(
   address: string | undefined,
   now: number,
 ): PrivacyLine {
-  const name = host(address) ?? 'Your collector';
+  const name = host(address) ?? 'your collector';
   const otel = delivery?.otel;
   if (otel?.managedDenial)
     return { mark: 'none', description: otel.managedDenial, value: 'Off' };
   if (otel?.phase === 'restart-required')
     return {
       mark: 'trouble',
-      description: address
-        ? `Restart Station to send to ${name}. Until then nothing is sent.`
-        : 'Restart Station to finish turning this off. Nothing is sent.',
+      description: address ? 'Sends after Station restarts' : 'Nothing is sent',
       value: address ? 'On' : 'Off',
     };
   if (!otel?.endpointConfigured)
     return {
       mark: 'none',
-      description:
-        'Send request times and results to a collector you run yourself.',
       value: 'Off',
     };
   if (
@@ -156,22 +129,19 @@ export function monitoringLine(
   )
     return {
       mark: 'trouble',
-      description: 'Sending could not start. Station’s log says why.',
+      description: 'Sending could not start. The log says why',
       value: 'On',
     };
   const since = failingSince(otel.metrics, otel.traces);
   if (since !== undefined)
     return {
       mark: 'trouble',
-      description:
-        otel.metrics.failingSince && otel.traces.failingSince
-          ? `${name} hasn’t taken anything since ${pastTime(since, now)}. Station keeps trying.`
-          : `${name} hasn’t taken everything since ${pastTime(since, now)}. Station keeps trying.`,
+      description: `${otel.metrics.failingSince && otel.traces.failingSince ? 'Nothing' : 'Not everything'} taken since ${pastTime(since, now)}`,
       value: 'On',
     };
   return {
     mark: 'out',
-    description: `${name} gets request times and results, and names such as agents, tools and servers.`,
+    description: `To ${name}`,
     value: 'On',
   };
 }

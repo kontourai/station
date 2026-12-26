@@ -99,7 +99,12 @@ function PrincipalRow({
   );
 }
 
-export function PluginVisibilitySection() {
+export function PluginVisibilitySection({
+  hideWhenEmpty = false,
+}: {
+  /** On a page of several parts: not there while there is nothing to choose. */
+  hideWhenEmpty?: boolean;
+} = {}) {
   const directory = usePluginVisibilityQuery();
   const installed = usePluginsQuery();
   const setVisibility = useSetPluginVisibilityMutation();
@@ -127,6 +132,8 @@ export function PluginVisibilitySection() {
   const people = (directory.data?.principals ?? []).filter(
     (principal) => !principal.operator,
   );
+
+  if (hideWhenEmpty && !directory.isError && plugins.length === 0) return null;
 
   return (
     <SettingsSection

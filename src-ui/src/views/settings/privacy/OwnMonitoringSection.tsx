@@ -64,11 +64,7 @@ export function OwnMonitoringSection({
     >
       <PageRow
         {...settingsRow('otel-delivery')}
-        description={
-          otel?.managedDenial
-            ? line.description
-            : `${line.description} A new address or key counts after Station restarts.`
-        }
+        description={line.description}
         status={line.value}
         statusPlacement="label"
       >
@@ -121,8 +117,8 @@ export function OwnMonitoringSection({
         </summary>
         <p className="privacy-note">
           {productFailing !== undefined
-            ? `Your receiver hasn’t taken anything since ${formatDateTime(productFailing)}. Station keeps trying.`
-            : 'For teams that collect the numbers themselves. What your receiver keeps is up to whoever runs it.'}
+            ? `Nothing taken since ${formatDateTime(productFailing)}`
+            : 'For teams that collect the numbers themselves'}
         </p>
         <ReceiverChoice
           {...choice}

@@ -36,16 +36,13 @@ export function TelemetryKeyRow({
       label={definition.label}
       description={
         chosen && keys.data && !key ? (
-          'The chosen key is gone, so nothing can be sent with it. Pick another one.'
+          'This key is gone. Pick another one'
         ) : key && !allowed ? (
           <>
-            {key.name} isn’t allowed for this yet. Allow it under{' '}
-            <InlineLink to="/customize/tools">Tools</InlineLink>, in a tool
-            server’s saved keys.
+            Not allowed for this yet. Allow it under{' '}
+            <InlineLink to="/customize/tools">Tools</InlineLink>
           </>
-        ) : (
-          'Only if the receiver asks for one.'
-        )
+        ) : undefined
       }
       control={
         <ChoiceMenu
