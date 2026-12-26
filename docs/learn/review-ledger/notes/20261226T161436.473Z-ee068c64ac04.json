@@ -1,0 +1,21 @@
+{
+  "revision": "c5671f5b00c1d9e209fa589fe8c678f8c74b4f2b",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Checked that Check now still calls the same device health coordinator. The shared touch target variable changes the size of the button without changing route selection or identity checks.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/StationRoutesSection.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the handoff entry against the action inventory rules. The two labelled report buttons wrap alongside a named refresh icon. Measured all three at a minimum of 44 by 44 pixels at a viewport width of 320 pixels.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The registered handoff uses the shared field floor and body role for its picker and the touch target variable for its refresh control. No theme or type scale changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the added action inventory row for the handoff. It describes browser coverage of existing actions and introduces no route, service, authority or storage change.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The added handoff entry points to the browser fixture that exercises the wrapping button row. Refresh uses a named shared icon control and the existing callback.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/user/away.md","note":"Checked the saved plan, follow-up limits, credits warning and return actions. Refresh report remains the accessible name and tooltip. At 320 pixels I tapped the refresh control and observed its callback.","inputs":["docs/user/away.md","src-ui/src/__tests__/TaskAway.browser.test.tsx","src-ui/src/views/task-workspace/TaskAway.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"The shorter reminder still asks the owner to review the draft and check agent access to each reference before sending. Build and correction drafts remain editable.","inputs":["docs/user/html-replies.md","src-ui/src/components/task-references/TaskReferences.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Rechecked the Draft references preview and Visual reply actions entries. The reminder about reference access changes no flags, defaults, memory writes or sends.","inputs":["docs/user/settings.md","src-ui/src/components/task-references/TaskReferences.tsx"]}
+  ]
+}
