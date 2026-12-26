@@ -3198,6 +3198,17 @@ whole test run.
 
 - N is the smaller of one slot per four logical CPUs (floored) and one per
   8 GiB of RAM (rounded), between 1 and 4. A 4-core, 15 GiB host gets 1.
+  A 15-core Mac with 48 GiB gets 3.
+- Before claiming a free slot on macOS, the waiter checks that one-minute
+  load is below three times the available CPU count and macOS reports normal
+  memory pressure. High load, elevated pressure or an unavailable reading
+  leaves the ticket in place without taking a slot. The wait message names
+  the reason. The same timeout applies throughout. Existing holders and
+  their nested checks continue.
+- Set `STATION_HEAVY_CHECK_MAX_LOAD` to a positive absolute load limit
+  to override the Mac threshold or opt into the load check on Linux.
+  For example, use `12` for a four-core Linux host. Windows does not
+  report a usable load average. Hosted GitHub Actions still bypasses the pool.
 - A queued check prints `[heavy-check-slots] waiting for a heavy-check slot
   for <label>: 1/1 held by pid <N> (<holder label>) in <worktree>`, repeated
   every minute.

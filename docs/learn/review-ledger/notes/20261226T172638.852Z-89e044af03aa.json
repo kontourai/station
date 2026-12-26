@@ -1,0 +1,17 @@
+{
+  "revision": "09b12aa63d9d10b1f343a93a4f083897a879d56a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced the heavy slot runner and coordinator into the shared FIFO claim. Documented Mac load and memory admission, Linux opt-in, unchanged Windows and hosted admission, nested holders, and the existing timeout. The pressure tests exercise recovery with the original ticket, sustained load or memory pressure, and live older holders. Windows exercised the portable path and a separate Mac probe sampled the real host.","inputs":["docs/guides/testing.md","scripts/lib/heavy-check-slots.mjs","scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the heavy admission entry points and the testing guide. New claims sample pressure after the hosted and nested bypasses. Existing command names, caller duties and evidence requirements in cross-references remain accurate.","inputs":["scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Reviewed the heavy admission entry points and the testing guide. New claims sample pressure after the hosted and nested bypasses. Existing command names, caller duties and evidence requirements in cross-references remain accurate.","inputs":["scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the heavy admission entry points and the testing guide. New claims sample pressure after the hosted and nested bypasses. Existing command names, caller duties and evidence requirements in cross-references remain accurate.","inputs":["scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"AGENTS.md","note":"Reviewed the shared FIFO claim and timeout path. Only the heavy pool supplies the additional admission condition and previous slot range. Standalone typecheck callers, ownership, hook sequence and normal exit requirements are unchanged.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the shared FIFO claim and timeout path. Only the heavy pool supplies the additional admission condition and previous slot range. Standalone typecheck callers, ownership, hook sequence and normal exit requirements are unchanged.","inputs":["scripts/lib/typecheck-host-slots.mjs"]}
+  ]
+}

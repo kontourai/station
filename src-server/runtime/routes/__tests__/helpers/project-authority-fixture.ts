@@ -11,6 +11,8 @@ import { FileStorageAdapter } from '../../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../../knowledge-store/knowledge-store-provider.js';
 import { LanceDBProvider } from '../../../../providers/lancedb-provider.js';
 import { FeaturePreviewRegistry } from '../../../../services/feature-previews/feature-preview-registry.js';
+import type { FlowRunService } from '../../../../services/flow/flow-run-service.js';
+import type { FlowRunProject } from '../../../../services/flow/stopped-flow-runs.js';
 import { createApplicationSessionRuntime } from '../../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../../services/identity/local-account-runtime.js';
@@ -27,13 +29,26 @@ import * as gitProcess from '../../../../utils/git-exec.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../../runtime-routes.js';
 
+/** A test that needs the real Inbox composes it here, from the real options. */
+export const fixtureSupport: {
+  attention?: (
+    flowRunService: FlowRunService,
+    options: { flowRunProjects?: () => readonly FlowRunProject[] },
+  ) => unknown;
+} = {};
+
 vi.mock('../../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
-    configureRuntimeSupportServices: () => ({
+    configureRuntimeSupportServices: (
+      _context: unknown,
+      flowRunService: FlowRunService,
+      options: Parameters<NonNullable<typeof fixtureSupport.attention>>[1],
+    ) => ({
       schedulerService: stub,
       notificationService: stub,
-      attentionProjection: stub,
+      attentionProjection:
+        fixtureSupport.attention?.(flowRunService, options) ?? stub,
       webPushService: stub,
       webPushEnabled: false,
     }),
@@ -60,6 +75,7 @@ const makeTempDir = trackTempDirs();
 const closers: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   for (const close of closers.splice(0).reverse()) await close();
+  fixtureSupport.attention = undefined;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
