@@ -1,16 +1,15 @@
 import { parseGateEvaluationRef } from '@kontourai/flow/gate-evaluation-contract';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
-import {
-  flowRunDisplayIdentity,
-  isRetiredFlowDefinition,
-} from '@kontourai/station-contracts';
+import { isRetiredFlowDefinition } from '@kontourai/station-contracts';
 import {
   type ApiRequestScope,
   type FlowConsoleEvidenceVM,
   type FlowConsoleGateVM,
+  type FlowDefinitionSummaryVM,
   type FlowRunConsoleVM,
   type FlowRunSummaryVM,
   isApiRequestScope,
+  useFlowDefinitionsQuery,
   useFlowRunConsoleQuery,
   useFlowRunsQuery,
   useTasksQuery,
@@ -23,6 +22,7 @@ import { Metric } from '@kontourai/ui/react';
 import {
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -32,16 +32,29 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { copyToClipboard } from '../../lib/clipboard';
-import { formatDateTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   TaskPicker,
   type TaskPickerAdapter,
   type TaskPickerTask,
 } from '../chat/TaskPicker';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { flowRunStatusTone } from '../kontour/station-tones';
 import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
+import {
+  AcceptException,
+  missingFromGate,
+  useExceptionEntries,
+} from './AcceptException';
 import { FlowGateDiagnostics } from './FlowGateDiagnostics';
+import {
+  flowNames,
+  gateStandingWords,
+  runListName,
+  runStatusWords,
+  runSubject,
+  runTime,
+} from './flow-run-words';
 import './flow-events.css';
 import './FlowRunConsole.css';
 import { StatusChip } from '../StatusChip';
@@ -71,10 +84,6 @@ function gateCardClass(status: string): string {
     : 'flow-gate-card';
 }
 
-function formatTimestamp(value: string | null | undefined): string {
-  return formatDateTime(value, value || 'unknown');
-}
-
 /**
  * Evidence label: the trust.bundle's claim type(s) when present, joined with
  * ' · ' for multi-claim bundles, falling back to the evidence kind or id.
@@ -92,15 +101,20 @@ function formatClaimTypes(entry: FlowConsoleEvidenceVM): string {
   return entry.kind ?? entry.id;
 }
 
+type FlowNames = ReturnType<typeof flowNames>;
+
 function RunListItem({
   run,
+  names,
   active,
   onSelect,
 }: {
   run: FlowRunSummaryVM;
+  names: FlowNames;
   active: boolean;
   onSelect: (runId: string) => void;
 }) {
+  const { name, time } = runListName(run, names.title);
   return (
     <li>
       <button
@@ -109,18 +123,16 @@ function RunListItem({
         aria-current={active}
         onClick={() => onSelect(run.run_id)}
       >
-        <span className="flow-run-console__run-id">
-          {flowRunDisplayIdentity(run.definition_id, run.run_id)}
-        </span>
+        <span className="flow-run-console__run-id">{name}</span>
         <span className="flow-run-console__run-meta">
           <StatusChip
             tone={flowRunStatusTone(run.status)}
             className="flow-run-console__status"
           >
-            {run.status}
+            {runStatusWords(run.status)}
           </StatusChip>
-          {run.current_step && <span>step: {run.current_step}</span>}
-          <span>{formatTimestamp(run.updated_at)}</span>
+          {run.current_step && <span>{names.step(run.current_step)}</span>}
+          {time && <span>{runTime(run.updated_at)}</span>}
         </span>
       </button>
     </li>
@@ -215,12 +227,21 @@ function CapturedGateTaskPicker({
 }
 
 function GateCard({
+  excepted,
   gate,
+  names,
   projectSlug,
+  runId,
 }: {
+  /** Let past by an accepted exception: neither an alarm nor a pass. */
+  excepted: boolean;
   gate: FlowConsoleGateVM;
+  names: FlowNames;
   projectSlug: string;
+  runId: string;
 }) {
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = useId();
   const requestScope = useHostRequestAuthorityScope();
   const ref = gate.evaluation_ref
     ? parseGateEvaluationRef(gate.evaluation_ref)
@@ -251,143 +272,155 @@ function GateCard({
       requestScope,
     },
   );
-  const attemptLabel =
-    gate.attempt != null && gate.max_attempts != null
-      ? `attempt ${gate.attempt} of ${gate.max_attempts}`
-      : null;
-
   return (
     <section
-      className={gateCardClass(gate.status)}
+      className={gateCardClass(excepted ? 'excepted' : gate.status)}
       aria-label={`Gate ${gate.id}`}
     >
       <div className="flow-gate-card__header">
         <span className="flow-gate-card__title">
-          {gate.id} · {gate.status}
+          {names.step(gate.step_id)}
         </span>
-        {attemptLabel && (
-          <span className="flow-gate-card__attempt">{attemptLabel}</span>
-        )}
+        <span className="flow-gate-card__attempt">
+          {gateStandingWords(gate, excepted)}
+        </span>
       </div>
-      {gate.summary && (
-        <p className="flow-gate-card__summary">{gate.summary}</p>
-      )}
-      <FlowGateDiagnostics details={gate.display_diagnostics} />
-      <div className="flow-gate-card__meta">
-        Step: {gate.step_id}
-        {gate.is_open ? ' · open' : ''}
-      </div>
-      {gate.route_back_to && (
-        <div className="flow-gate-card__meta">
-          Routed back to step: <strong>{gate.route_back_to}</strong>
-          {gate.route_reason ? ` (${gate.route_reason})` : ''}
-        </div>
-      )}
       {gate.missing.length > 0 && (
         <>
-          <div className="flow-gate-card__meta">Open expectations:</div>
-          <ul className="flow-gate-card__missing">
-            {gate.missing.map((expectation) => (
-              <li key={expectation}>{expectation}</li>
+          <div className="flow-gate-card__meta">Still missing</div>
+          <ul className="flow-gate-card__missing flow-gate-card__missing--words">
+            {missingFromGate(gate).map(({ id, text }) => (
+              <li key={id}>{text}</li>
             ))}
           </ul>
         </>
       )}
-      {gate.evidence.length > 0 && (
-        <ul className="flow-run-console__gate-evidence">
-          {gate.evidence.map((entry) => (
-            <li key={entry.id} className="flow-run-console__evidence-row">
-              <span className="flow-run-console__evidence-claim">
-                {formatClaimTypes(entry)}
-              </span>
-              <span className="flow-run-console__evidence-meta">
-                {entry.producer ?? 'unknown producer'} ·{' '}
-                {entry.status ?? 'recorded'}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {gate.limit_exceeded && (
+        <AcceptException projectSlug={projectSlug} runId={runId} gate={gate} />
       )}
-      {ref && (
-        <div className="flow-gate-card__actions">
-          <button
-            type="button"
-            className="flow-gate-card__copy-btn"
-            disabled={!hasAuthority}
-            aria-expanded={inspect && hasAuthority}
-            onClick={() => setInspect((open) => !open)}
-          >
-            Inspect evaluation
-          </button>
-          <button
-            ref={keepButtonRef}
-            disabled={!hasAuthority}
-            type="button"
-            className="task-picker__trigger"
-            aria-label={`Keep gate evaluation ${ref.evaluationId} in a Task`}
-            onClick={() => {
-              if (!isApiRequestScope(requestScope)) return;
-              setCapture({
-                projectSlug,
-                ref: { ...ref },
-                requestScope: {
-                  apiBase: requestScope.apiBase,
-                  authorityKey: requestScope.authorityKey,
-                },
-              });
-            }}
-          >
-            Keep in Task
-          </button>
-          {captureMatches && capture && (
-            <CapturedGateTaskPicker
-              key={`${capture.projectSlug}\u0000${capture.ref.runId}\u0000${capture.ref.gateId}\u0000${capture.ref.evaluationId}\u0000${capture.requestScope.apiBase}\u0000${capture.requestScope.authorityKey}`}
-              capture={capture}
-              onClose={() => {
-                setCapture(null);
+      <DisclosureToggle
+        expanded={showDetails}
+        onToggle={() => setShowDetails((open) => !open)}
+        controls={detailsId}
+      >
+        Check details
+      </DisclosureToggle>
+      <div id={detailsId} hidden={!showDetails}>
+        <div className="flow-gate-card__meta">
+          {gate.id} · {gate.status}
+          {gate.attempt != null && gate.max_attempts != null
+            ? ` · attempt ${gate.attempt}, ${gate.max_attempts} allowed`
+            : ''}
+          {gate.is_open ? ' · open' : ''}
+        </div>
+        {gate.summary && (
+          <p className="flow-gate-card__summary">{gate.summary}</p>
+        )}
+        <FlowGateDiagnostics details={gate.display_diagnostics} />
+        {gate.route_back_to && (
+          <div className="flow-gate-card__meta">
+            Sent back to {names.step(gate.route_back_to)}
+            {gate.route_reason ? ` (${gate.route_reason})` : ''}
+          </div>
+        )}
+        {gate.evidence.length > 0 && (
+          <ul className="flow-run-console__gate-evidence">
+            {gate.evidence.map((entry) => (
+              <li key={entry.id} className="flow-run-console__evidence-row">
+                <span className="flow-run-console__evidence-claim">
+                  {formatClaimTypes(entry)}
+                </span>
+                <span className="flow-run-console__evidence-meta">
+                  {entry.producer ?? 'unknown producer'} ·{' '}
+                  {entry.status ?? 'recorded'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {ref && (
+          <div className="flow-gate-card__actions">
+            <button
+              type="button"
+              className="flow-gate-card__copy-btn"
+              disabled={!hasAuthority}
+              aria-expanded={inspect && hasAuthority}
+              onClick={() => setInspect((open) => !open)}
+            >
+              Inspect evaluation
+            </button>
+            <button
+              ref={keepButtonRef}
+              disabled={!hasAuthority}
+              type="button"
+              className="task-picker__trigger"
+              aria-label={`Keep gate evaluation ${ref.evaluationId} in a Task`}
+              onClick={() => {
+                if (!isApiRequestScope(requestScope)) return;
+                setCapture({
+                  projectSlug,
+                  ref: { ...ref },
+                  requestScope: {
+                    apiBase: requestScope.apiBase,
+                    authorityKey: requestScope.authorityKey,
+                  },
+                });
               }}
-              onAttached={(task) => {
-                const current = currentWitnessRef.current;
-                if (
-                  current.projectSlug !== capture.projectSlug ||
-                  !sameGateEvaluationRef(current.ref, capture.ref) ||
-                  !sameAuthorityScope(
-                    current.requestScope,
-                    capture.requestScope,
+            >
+              Keep in Task
+            </button>
+            {captureMatches && capture && (
+              <CapturedGateTaskPicker
+                key={`${capture.projectSlug}\u0000${capture.ref.runId}\u0000${capture.ref.gateId}\u0000${capture.ref.evaluationId}\u0000${capture.requestScope.apiBase}\u0000${capture.requestScope.authorityKey}`}
+                capture={capture}
+                onClose={() => {
+                  setCapture(null);
+                }}
+                onAttached={(task) => {
+                  const current = currentWitnessRef.current;
+                  if (
+                    current.projectSlug !== capture.projectSlug ||
+                    !sameGateEvaluationRef(current.ref, capture.ref) ||
+                    !sameAuthorityScope(
+                      current.requestScope,
+                      capture.requestScope,
+                    )
                   )
-                )
-                  return;
-                setNotice({ ...capture, taskTitle: task.title });
-              }}
-              returnFocusTargetRef={keepButtonRef}
-            />
-          )}
-          {noticeMatches && notice && (
-            <span className="task-picker__status" role="status">
-              Gate evaluation kept in Task “{notice.taskTitle}”.
-            </span>
-          )}
-        </div>
-      )}
-      {inspect && ref && hasAuthority && (
-        <div className="flow-gate-card__meta" aria-live="polite">
-          {evaluation.isLoading
-            ? 'Loading immutable evaluation…'
-            : evaluation.error
-              ? 'Gate evaluation is unavailable.'
-              : evaluation.data
-                ? `Original verdict: ${evaluation.data.originalVerdict} · current standing: ${evaluation.data.currentStanding} · valid as of ${formatTimestamp(evaluation.data.validityAsOf)} · external revocation: ${evaluation.data.externalRevocation}`
-                : 'Gate evaluation is unavailable.'}
-        </div>
-      )}
+                    return;
+                  setNotice({ ...capture, taskTitle: task.title });
+                }}
+                returnFocusTargetRef={keepButtonRef}
+              />
+            )}
+            {noticeMatches && notice && (
+              <span className="task-picker__status" role="status">
+                Gate evaluation kept in Task “{notice.taskTitle}”.
+              </span>
+            )}
+          </div>
+        )}
+        {inspect && ref && hasAuthority && (
+          <div className="flow-gate-card__meta" aria-live="polite">
+            {evaluation.isLoading
+              ? 'Loading immutable evaluation…'
+              : evaluation.error
+                ? 'Gate evaluation is unavailable.'
+                : evaluation.data
+                  ? `Original verdict: ${evaluation.data.originalVerdict} · current standing: ${evaluation.data.currentStanding} · valid as of ${runTime(evaluation.data.validityAsOf)} · external revocation: ${evaluation.data.externalRevocation}`
+                  : 'Gate evaluation is unavailable.'}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
 function RunDetail({
+  definitions,
   projectSlug,
   runId,
 }: {
+  definitions: FlowDefinitionSummaryVM[] | undefined;
   projectSlug: string;
   runId: string;
 }) {
@@ -427,16 +460,52 @@ function RunDetail({
   }
   if (!data) return null;
 
-  return <RunDetailBody data={data} projectSlug={projectSlug} />;
+  return (
+    <RunDetailBody
+      data={data}
+      names={flowNames(data.run.definition_id, definitions)}
+      projectSlug={projectSlug}
+    />
+  );
+}
+
+/** Why a run stands still, and what this person can really do about it. */
+function RunStanding({
+  data,
+  names,
+  projectSlug,
+}: {
+  data: FlowRunConsoleVM;
+  names: FlowNames;
+  projectSlug: string;
+}) {
+  const mayAccept =
+    useExceptionEntries(projectSlug, data.run.run_id).length > 0;
+  const stopped = data.gates.find((gate) => gate.limit_exceeded);
+  let text: string | null = null;
+  if (data.run.status === 'accepted_by_exception')
+    text =
+      'An exception was accepted. The run goes on the next time it is checked.';
+  else if (data.run.status === 'blocked' && stopped)
+    text = `The run stopped because the check of “${names.step(stopped.step_id)}” failed ${stopped.attempt ?? 'several'} times. ${
+      mayAccept
+        ? 'You can accept an exception below.'
+        : 'It waits for somebody who may accept an exception.'
+    }`;
+  return text && <p className="flow-run-console__next-action">{text}</p>;
 }
 
 function RunDetailBody({
   data,
+  names,
   projectSlug,
 }: {
   data: FlowRunConsoleVM;
+  names: FlowNames;
   projectSlug: string;
 }) {
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = useId();
   // The report path used to be copied silently — a swallowed `.catch` behind an
   // optional chain that could not even run on the origin with no clipboard
   // (archive#3341). The path stays on screen either way; the button now says
@@ -461,6 +530,10 @@ function RunDetailBody({
     }
     copyResetRef.current = window.setTimeout(() => setCopyState('idle'), 1500);
   };
+  const gateStep = (gateId: string | null) => {
+    const gate = data.gates.find(({ id }) => id === gateId);
+    return gate ? names.step(gate.step_id) : (gateId ?? 'The run');
+  };
   const reportPath = isRetiredFlowDefinition(data.run.definition_id)
     ? null
     : (data.report?.path ?? null);
@@ -476,60 +549,65 @@ function RunDetailBody({
   return (
     <div className="flow-run-console__detail-body">
       <header className="flow-run-console__detail-header">
-        <h3 className="flow-run-console__detail-title">
-          {flowRunDisplayIdentity(data.run.definition_id, data.run.run_id)}
-        </h3>
+        <h3 className="flow-run-console__detail-title">{names.title}</h3>
         <p className="flow-run-console__detail-sub">
           <StatusChip
             tone={flowRunStatusTone(data.run.status)}
             className="flow-run-console__status"
           >
-            {data.run.status ?? 'unknown'}
+            {runStatusWords(data.run.status)}
           </StatusChip>
-          {data.current_step && <span>Step {data.current_step}</span>}
-          <span>v{data.run.definition_version}</span>
-          <span>Updated {formatTimestamp(data.run.updated_at)}</span>
+          {runSubject(data.run) && <span>{runSubject(data.run)}</span>}
+          {data.current_step && data.run.status === 'active' && (
+            <span>Now at {names.step(data.current_step)}</span>
+          )}
+          <span>Updated {runTime(data.run.updated_at)}</span>
         </p>
-        {data.next_action && (
-          <p className="flow-run-console__next-action">
-            Next: {data.next_action}
-          </p>
-        )}
+        <RunStanding data={data} names={names} projectSlug={projectSlug} />
       </header>
 
-      <section aria-label="Gates" className="panel flow-run-console__section">
-        <h4 className="flow-run-console__section-title">Gates</h4>
+      <section aria-label="Checks" className="panel flow-run-console__section">
+        <h4 className="flow-run-console__section-title">
+          {data.run.status === 'blocked' ? 'What stopped' : 'Checks'}
+        </h4>
         {data.gates.length === 0 && (
           <Empty
-            label="This definition has no gates."
+            label="Nothing is checked in this run."
             className="flow-run-console__hint"
           />
         )}
         {data.gates.map((gate) => (
           <GateCard
             key={JSON.stringify([gate.id, gate.evaluation_ref?.evaluationId])}
+            excepted={data.exceptions.some(
+              ({ gate_id }) => gate_id === gate.id,
+            )}
             gate={gate}
+            names={names}
             projectSlug={projectSlug}
+            runId={data.run.run_id}
           />
         ))}
       </section>
 
       {data.exceptions.length > 0 && (
         <section
-          aria-label="Exceptions"
+          aria-label="Accepted exceptions"
           className="panel flow-run-console__section"
         >
-          <h4 className="flow-run-console__section-title">Exceptions</h4>
+          <h4 className="flow-run-console__section-title">
+            Accepted exceptions
+          </h4>
           <ul className="flow-run-console__list">
             {data.exceptions.map((exception) => (
               <li key={exception.id} className="flow-run-console__list-row">
                 <span>
-                  {exception.gate_id ?? 'run'} —{' '}
+                  {gateStep(exception.gate_id)}:{' '}
                   {exception.reason ?? 'no reason recorded'}
                 </span>
                 <span className="flow-run-console__evidence-meta">
-                  authority: {exception.authority ?? 'unknown'} ·{' '}
-                  {formatTimestamp(exception.accepted_at)}
+                  Accepted by {exception.authority ?? 'unknown'} ·{' '}
+                  {runTime(exception.accepted_at)}
                 </span>
               </li>
             ))}
@@ -537,113 +615,137 @@ function RunDetailBody({
         </section>
       )}
 
-      {data.route_backs.length > 0 && (
-        <section
-          aria-label="Route-backs"
-          className="panel flow-run-console__section"
-        >
-          <h4 className="flow-run-console__section-title">Route-backs</h4>
-          <ul className="flow-run-console__list">
-            {data.route_backs.map((routeBack) => (
-              <li key={routeBack.id} className="flow-run-console__list-row">
-                <span>
-                  {routeBack.gate_id ?? 'run'} →{' '}
-                  {routeBack.route_back_to ?? 'unknown step'}
-                  {routeBack.reason ? ` (${routeBack.reason})` : ''}
-                </span>
-                <span className="flow-run-console__evidence-meta">
-                  {routeBack.attempt != null && routeBack.max_attempts != null
-                    ? `attempt ${routeBack.attempt} of ${routeBack.max_attempts}`
-                    : ''}
-                  {routeBack.limit_exceeded
-                    ? ` · budget exhausted${routeBack.recovery_step ? ` → ${routeBack.recovery_step}` : ''}`
-                    : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section
-        aria-label="Evidence"
-        className="panel flow-run-console__section"
+      <DisclosureToggle
+        expanded={showDetails}
+        onToggle={() => setShowDetails((open) => !open)}
+        controls={detailsId}
       >
-        <h4 className="flow-run-console__section-title">
-          Evidence ({data.evidence.length})
-        </h4>
-        {data.evidence.length === 0 && (
-          <Empty
-            label="No evidence attached yet."
-            className="flow-run-console__hint"
-          />
+        Run details
+      </DisclosureToggle>
+      <div
+        id={detailsId}
+        hidden={!showDetails}
+        className="flow-run-console__more"
+      >
+        <p className="flow-run-console__detail-sub">
+          {!isRetiredFlowDefinition(data.run.definition_id) && (
+            <span>
+              {data.run.definition_id} · {data.run.run_id}
+            </span>
+          )}
+          <span>v{data.run.definition_version}</span>
+          {data.next_action && <span>Next: {data.next_action}</span>}
+        </p>
+        {data.route_backs.length > 0 && (
+          <section
+            aria-label="Sent back"
+            className="panel flow-run-console__section"
+          >
+            <h4 className="flow-run-console__section-title">Sent back</h4>
+            <ul className="flow-run-console__list">
+              {data.route_backs.map((routeBack) => (
+                <li key={routeBack.id} className="flow-run-console__list-row">
+                  <span>
+                    {gateStep(routeBack.gate_id)} →{' '}
+                    {routeBack.route_back_to
+                      ? names.step(routeBack.route_back_to)
+                      : 'unknown step'}
+                    {routeBack.reason ? ` (${routeBack.reason})` : ''}
+                  </span>
+                  <span className="flow-run-console__evidence-meta">
+                    {routeBack.attempt != null && routeBack.max_attempts != null
+                      ? `attempt ${routeBack.attempt}, ${routeBack.max_attempts} allowed`
+                      : ''}
+                    {routeBack.limit_exceeded
+                      ? ` · no attempts left${routeBack.recovery_step ? ` → ${routeBack.recovery_step}` : ''}`
+                      : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-        {data.evidence.length > 0 && (
-          <div className="flow-run-console__metrics">
-            {Object.entries(evidenceByStatus).map(([status, count]) => (
-              <Metric
-                key={status}
-                label={status}
-                value={count}
-                className="flow-run-console__metric"
-              />
-            ))}
-          </div>
-        )}
-        <ul className="flow-run-console__list">
-          {data.evidence.map((entry) => (
-            <li key={entry.id} className="flow-run-console__list-row">
-              <span>{formatClaimTypes(entry)}</span>
-              <span className="flow-run-console__evidence-meta">
-                gate: {entry.gate_id ?? '—'} · producer: {entry.producer ?? '—'}{' '}
-                · {entry.status ?? 'recorded'}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
-      {reportPath && (
         <section
-          aria-label="Report"
+          aria-label="Evidence"
           className="panel flow-run-console__section"
         >
-          <h4 className="flow-run-console__section-title">Report</h4>
-          <div className="flow-gate-card__report">
-            <span className="flow-gate-card__report-path">{reportPath}</span>
-            <button
-              type="button"
-              className={`flow-gate-card__copy-btn${
-                copyState === 'failed' ? ' copy-affordance--failed' : ''
-              }`}
-              aria-label="Copy report path"
-              title={
-                copyState === 'failed'
-                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the path to copy it manually.`
-                  : undefined
-              }
-              onClick={() => {
-                void copyReportPath(reportPath);
-              }}
-            >
-              {copyState === 'copied'
-                ? 'Copied'
-                : copyState === 'failed'
-                  ? "Can't copy"
-                  : 'Copy path'}
-            </button>
-            {/* The button's own name is fixed, so its label change is never
-                announced; this sibling carries the outcome. */}
-            <span role="status" className="copy-status-sr">
-              {copyState === 'copied'
-                ? 'Report path copied.'
-                : copyState === 'failed'
-                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access. The report path was not copied.`
-                  : ''}
-            </span>
-          </div>
+          <h4 className="flow-run-console__section-title">
+            Evidence ({data.evidence.length})
+          </h4>
+          {data.evidence.length === 0 && (
+            <Empty
+              label="No evidence attached yet."
+              className="flow-run-console__hint"
+            />
+          )}
+          {data.evidence.length > 0 && (
+            <div className="flow-run-console__metrics">
+              {Object.entries(evidenceByStatus).map(([status, count]) => (
+                <Metric
+                  key={status}
+                  label={status}
+                  value={count}
+                  className="flow-run-console__metric"
+                />
+              ))}
+            </div>
+          )}
+          <ul className="flow-run-console__list">
+            {data.evidence.map((entry) => (
+              <li key={entry.id} className="flow-run-console__list-row">
+                <span>{formatClaimTypes(entry)}</span>
+                <span className="flow-run-console__evidence-meta">
+                  gate: {entry.gate_id ?? '—'} · producer:{' '}
+                  {entry.producer ?? '—'} · {entry.status ?? 'recorded'}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
-      )}
+
+        {reportPath && (
+          <section
+            aria-label="Report"
+            className="panel flow-run-console__section"
+          >
+            <h4 className="flow-run-console__section-title">Report</h4>
+            <div className="flow-gate-card__report">
+              <span className="flow-gate-card__report-path">{reportPath}</span>
+              <button
+                type="button"
+                className={`flow-gate-card__copy-btn${
+                  copyState === 'failed' ? ' copy-affordance--failed' : ''
+                }`}
+                aria-label="Copy report path"
+                title={
+                  copyState === 'failed'
+                    ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the path to copy it manually.`
+                    : undefined
+                }
+                onClick={() => {
+                  void copyReportPath(reportPath);
+                }}
+              >
+                {copyState === 'copied'
+                  ? 'Copied'
+                  : copyState === 'failed'
+                    ? "Can't copy"
+                    : 'Copy path'}
+              </button>
+              {/* The button's own name is fixed, so its label change is never
+                announced; this sibling carries the outcome. */}
+              <span role="status" className="copy-status-sr">
+                {copyState === 'copied'
+                  ? 'Report path copied.'
+                  : copyState === 'failed'
+                    ? `${currentDeviceNoun().sentenceStart} refused clipboard access. The report path was not copied.`
+                    : ''}
+              </span>
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
@@ -665,7 +767,9 @@ interface FlowRunConsoleProps {
 
 export function FlowRunConsole(props: FlowRunConsoleProps = {}) {
   const features = useDeveloperFeatures();
-  if (!features.flow)
+  // A link to one run always opens it: the Inbox says a run stopped and sends
+  // people here to see why, whatever this device's preview says.
+  if (!features.flow && !props.initialRunId)
     return (
       <Empty
         label="Flow delivery preview is off"
@@ -697,6 +801,7 @@ function EnabledFlowRunConsole({
     refetch,
     isFetching,
   } = useFlowRunsQuery(projectSlug ?? undefined);
+  const definitions = useFlowDefinitionsQuery(projectSlug).data?.definitions;
 
   const sortedRuns = useMemo(
     () =>
@@ -709,6 +814,19 @@ function EnabledFlowRunConsole({
     selectedRunId && sortedRuns.some((run) => run.run_id === selectedRunId)
       ? selectedRunId
       : (sortedRuns[0]?.run_id ?? null);
+  const sidebar = useRef<HTMLElement>(null);
+  const detail = useRef<HTMLElement>(null);
+  // Below the list, as on a phone, a run opened by its link would be out of
+  // sight. Side by side, both are in view and nothing moves.
+  const linkedRunShown =
+    initialRunId !== undefined && activeRunId === initialRunId;
+  useEffect(() => {
+    if (!linkedRunShown || !sidebar.current || !detail.current) return;
+    const stacked =
+      detail.current.getBoundingClientRect().left <
+      sidebar.current.getBoundingClientRect().right;
+    if (stacked) detail.current.scrollIntoView({ block: 'start' });
+  }, [linkedRunShown]);
 
   if (!projectSlug) {
     return (
@@ -723,7 +841,11 @@ function EnabledFlowRunConsole({
 
   return (
     <div className="flow-run-console">
-      <aside className="flow-run-console__sidebar" aria-label="Flow runs">
+      <aside
+        ref={sidebar}
+        className="flow-run-console__sidebar"
+        aria-label="Flow runs"
+      >
         <h2 className="flow-run-console__sidebar-title">Flow runs</h2>
         {isLoading && (
           <div className="indeterminate-sweep">
@@ -745,8 +867,7 @@ function EnabledFlowRunConsole({
         )}
         {!isLoading && !error && sortedRuns.length === 0 && (
           <p className="flow-run-console__hint">
-            No Flow runs yet. Gated sessions and <code>flow start</code> runs in
-            this project workspace will appear here.
+            No Flow runs yet. Runs started in this Project’s folder appear here.
           </p>
         )}
         <ul className="flow-run-console__runs">
@@ -754,6 +875,7 @@ function EnabledFlowRunConsole({
             <RunListItem
               key={run.run_id}
               run={run}
+              names={flowNames(run.definition_id, definitions)}
               active={run.run_id === activeRunId}
               onSelect={setSelectedRunId}
             />
@@ -763,10 +885,14 @@ function EnabledFlowRunConsole({
       {/* `section`, not `main`: this renders inside the shell's `#station-main`
           landmark, and a nested second `main` makes the landmark list
           ambiguous. */}
-      <section className="flow-run-console__detail">
+      <section
+        ref={detail}
+        className={`flow-run-console__detail${linkedRunShown ? ' flow-run-console__detail--linked' : ''}`}
+      >
         {activeRunId && (
           <RunDetail
             key={JSON.stringify([projectSlug, activeRunId])}
+            definitions={definitions}
             projectSlug={projectSlug}
             runId={activeRunId}
           />

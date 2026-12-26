@@ -485,22 +485,11 @@ export class ProposedChangeService {
     return this.decide(id, 'rejected', input);
   }
 
-  async bulkApprove(
-    input: ProposedChangeBulkDecisionInput,
-  ): Promise<ProposedChange[]> {
-    return this.bulkDecide('approved', input);
-  }
-
+  /** Several at once only to reject: a change is approved after it was read. */
   async bulkReject(
     input: ProposedChangeBulkDecisionInput,
   ): Promise<ProposedChange[]> {
-    return this.bulkDecide('rejected', input);
-  }
-
-  private async bulkDecide(
-    decision: ProposedChangeDecisionStatus,
-    input: ProposedChangeBulkDecisionInput,
-  ): Promise<ProposedChange[]> {
+    const decision = 'rejected';
     const bulkDecisionId = randomUUID();
     if (new Set(input.ids).size !== input.ids.length) {
       throw new ProposedChangeValidationError(['ids must be unique']);

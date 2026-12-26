@@ -6,6 +6,12 @@
   padding-inline: var(--split-pane-edge);
 }
 
+/* The fill and the selected bar reach out to the left of the edge: 8px between
+   the 3px bar and the words. */
+.review-layout .split-pane {
+  --split-pane-row-margin: calc(var(--split-pane-edge) - 11px);
+}
+
 .review-layout .split-pane__item {
   padding-inline-start: calc(
     var(--split-pane-edge) -
@@ -25,13 +31,6 @@
   position: sticky;
   inset-block-end: 0;
   background: var(--k-panel);
-}
-
-.review-queue__bulk-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  width: 100%;
 }
 
 .review-queue-detail {
@@ -169,11 +168,6 @@
 
   .review-layout .split-pane__add {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Bulk approve/reject controls stay tap-friendly */
-  .review-queue__bulk-actions > * {
-    min-height: 44px;
   }
 }
 

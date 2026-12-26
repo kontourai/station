@@ -6077,7 +6077,6 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/proposed-changes/:id' },
     { method: 'POST', path: '/api/proposed-changes/:id/approve' },
     { method: 'POST', path: '/api/proposed-changes/:id/reject' },
-    { method: 'POST', path: '/api/proposed-changes/bulk/approve' },
     { method: 'POST', path: '/api/proposed-changes/bulk/reject' },
     { method: 'GET', path: '/api/providers' },
     { method: 'POST', path: '/api/providers' },

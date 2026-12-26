@@ -122,7 +122,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     await expect(
       page
         .locator('.attention-item__type, .notification-history__eyebrow')
-        .filter({ hasText: /^Exception pending$/ }),
+        .filter({ hasText: /^Needs a decision$/ }),
     ).toBeVisible();
     const bodyText = await page
       .getByRole('tabpanel', { name: 'All', exact: true })
@@ -135,10 +135,11 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     });
     await expect(reEvaluateButtons).toHaveCount(2);
 
-    // Only the exception item offers the exception dialog.
-    await expect(
-      page.getByRole('button', { name: 'Accept exception…' }),
-    ).toHaveCount(1);
+    // The exception item only leads to its run; the decision is on that page.
+    await expect(page.getByRole('link', { name: 'Open the run' })).toHaveCount(
+      1,
+    );
+    await expect(page.getByRole('button', { name: /accept/i })).toHaveCount(0);
   });
 
   test('re-evaluate posts to the run evaluate endpoint for the gate', async ({
@@ -188,70 +189,144 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     await expect.poll(() => evaluateBody).toEqual({ gate: 'test-gate' });
   });
 
-  test('accepting an exception from the inbox posts to the exception endpoint and closes the dialog', async ({
+  test('a stopped run is accepted on its own page, and its entry leaves without a reload', async ({
     page,
   }) => {
+    // Two pages, each loaded for the first time.
+    test.setTimeout(90_000);
+    // The Flow preview stays off: the entry leads to the run all the same.
     await seedOrchestrationRoutes(page);
     await routeEmptyOrdinaryNotifications(page);
 
-    const items = [
+    const items: unknown[] = [
       {
-        id: 'gate-exception:run-3:verify-gate',
+        id: 'gate-exception:dev:run-3:verify-gate',
         kind: 'gate-exception',
-        title: 'Exception pending: verify',
+        title: 'Release checks stopped at “Change and tests”',
+        body: 'Missing: The tests pass on the changed files.',
         createdAt: NOW,
         updatedAt: NOW,
-        sessionId: 'thread-exception',
+        projectSlug: 'dev',
         openHref: '/projects/dev/flow-console?run=run-3',
-        source: {
-          threadId: 'thread-exception',
-          runId: 'run-3',
-          gateId: 'verify-gate',
-          projectSlug: 'dev',
-        },
+        source: { runId: 'run-3', gateId: 'verify-gate', projectSlug: 'dev' },
+        step: { id: 'verify', label: 'Change and tests' },
         limitExceeded: true,
+        viewerCanAccept: true,
       },
     ];
     await routeAttention(page, items);
 
-    let exceptionBody: unknown = null;
+    const run = {
+      run_id: 'run-3',
+      definition_id: 'release-checks',
+      subject: 'dev',
+      status: 'blocked',
+      current_step: 'verify',
+      updated_at: NOW,
+    };
+    const answer = (data: unknown, status = 200) => ({
+      status,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data }),
+    });
+    await page.route('**/api/projects/dev/flow/runs', (route) =>
+      route.fulfill(answer([run])),
+    );
+    await page.route('**/api/projects/dev/flow/runs/run-3/console', (route) =>
+      route.fulfill(
+        answer({
+          run: { ...run, definition_version: '1' },
+          steps: [],
+          current_step: 'verify',
+          open_gates: ['verify-gate'],
+          gates: [
+            {
+              id: 'verify-gate',
+              step_id: 'verify',
+              status: 'block',
+              summary: 'Failing evidence',
+              is_open: true,
+              expectations: [
+                {
+                  id: 'tests',
+                  kind: 'trust.bundle',
+                  required: true,
+                  description: 'The tests pass on the changed files.',
+                },
+                {
+                  id: 'review',
+                  kind: 'trust.bundle',
+                  required: true,
+                  description: 'Someone reviewed the change.',
+                },
+              ],
+              evidence: [],
+              missing: ['tests', 'review'],
+              limit_exceeded: true,
+            },
+          ],
+          evidence: [],
+          exceptions: [],
+          route_backs: [],
+          next_action: null,
+          report: null,
+        }),
+      ),
+    );
+    let exceptionBody: Record<string, unknown> | null = null;
     await page.route(
       '**/api/projects/dev/flow/runs/run-3/exception',
       async (route) => {
         exceptionBody = route.request().postDataJSON();
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: { id: 'ex-1' } }),
-        });
+        items.length = 0;
+        await route.fulfill(answer({ id: 'ex-1' }, 201));
       },
     );
 
     await page.goto('/inbox');
-
-    await expect(page.getByText('Exception pending: verify')).toBeVisible({
-      timeout: 10000,
+    const entry = page.getByText(
+      'Release checks stopped at “Change and tests”',
+    );
+    await expect(entry).toBeVisible({ timeout: 10000 });
+    await page.evaluate(() => {
+      (window as unknown as { sameDocument: boolean }).sameDocument = true;
     });
+    await page.getByRole('link', { name: 'Open the run' }).click();
+    await page.waitForURL(
+      (url) => url.pathname === '/projects/dev/flow-console',
+    );
 
-    await page.getByRole('button', { name: 'Accept exception…' }).click();
-
+    const accept = page.getByRole('button', { name: 'Accept exception…' });
+    await accept.click();
     const dialog = page.getByRole('dialog', { name: 'Accept exception' });
-    await expect(dialog).toBeVisible();
-
+    await expect(dialog).toContainText(
+      '“Change and tests” will count as passed, although this is missing:',
+    );
+    await expect(dialog.getByRole('listitem')).toHaveText([
+      'The tests pass on the changed files.',
+      'Someone reviewed the change.',
+    ]);
     await dialog.getByLabel('Reason').fill('Ship blocked on a flaky check');
-    await dialog.getByLabel('Authority').fill('release-manager@station');
     await dialog
       .getByRole('button', { name: 'Accept exception', exact: true })
       .click();
 
-    await expect
-      .poll(() => exceptionBody)
-      .toEqual({
-        gate: 'verify-gate',
-        reason: 'Ship blocked on a flaky check',
-        authority: 'release-manager@station',
-      });
     await expect(dialog).not.toBeVisible();
+    await expect(accept).toHaveCount(0);
+    expect(exceptionBody).toEqual({
+      gate: 'verify-gate',
+      reason: 'Ship blocked on a flaky check',
+      authority: 'the owner',
+    });
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
+    await expect(entry).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { sameDocument?: boolean }).sameDocument,
+      ),
+    ).toBe(true);
   });
 
   test('a gate item deep-links into the Flow run console with the run preselected', async ({

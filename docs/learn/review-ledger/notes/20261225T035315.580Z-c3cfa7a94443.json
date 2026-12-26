@@ -1,0 +1,153 @@
+{
+  "revision": "49d56045f07c23fb2339d20637d8cb2974ed7835",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"The Inbox leads to a run that waits for a gate exception, which a person accepts on the run's page; checked against the entry and the run page. The other Inbox paragraphs hold.","inputs":["docs/guides/agent-configuration.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx","src-ui/src/components/kontour/station-tones.ts","src-ui/src/components/attention/AttentionCard.css"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The changed sentence of the agent guide is about gate exceptions; this inventory does not use it.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the stopped-run item and the proposed-change item against the projection, the routes and their tests: several changes can only be rejected at once.","inputs":["docs/reference/session-api.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The Session API page changed for Inbox items only; the managed chat route it is cited for is the same.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The Session API page changed for Inbox items only, and one removed address is not one this design uses. How long content is shown before a decision is unchanged.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"A stopped Flow run waits for a person, shows in the Inbox, opens its page, and the step counts as passed at the next check. Tried on a copy of a stopped run.","inputs":["docs/user/concepts.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Changes are approved one at a time, the next one opens by itself, and Reject all covers the changes counted in its confirmation; checked against the page and its tests.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The picture shows an approval request with its details. The changed card part is the entry of a stopped Flow run, which it does not show.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The recording opens and closes the details of an approval request. The changed card part is the entry of a stopped Flow run, which it does not show.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Searched every page that cites this file for the words and addresses this change touches; the one removed address, approving several proposed changes at once, is named by none of them, and no other address changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched every page that cites this file for the words and addresses this change touches; the two removed functions for approving several proposed changes are named by none of them.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service counts decisions and lists a definition's own title and step labels. Starting, evaluating, the producer pin and recording an exception are as described.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service counts decisions and lists a definition's own title and step labels. Starting, evaluating, the producer pin and recording an exception are as described.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service counts decisions and lists a definition's own title and step labels. Starting, evaluating, the producer pin and recording an exception are as described.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service counts decisions and lists a definition's own title and step labels. Starting, evaluating, the producer pin and recording an exception are as described.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service counts decisions and lists a definition's own title and step labels. Starting, evaluating, the producer pin and recording an exception are as described.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service counts decisions and lists a definition's own title and step labels. Starting, evaluating, the producer pin and recording an exception are as described.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Searched every page that cites this file for the words and addresses this change touches; one test was added for a definition's names; the producer pin tests are unchanged.","inputs":["src-server/services/flow/__tests__/flow-run-service.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched every page that cites this file for the words and addresses this change touches; approving is one change at a time and the next one opens by itself. The pages name the layout's owner and make no claim about either.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Searched every page that cites this file for the words and addresses this change touches; approving is one change at a time and the next one opens by itself. The pages name the layout's owner and make no claim about either.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched every page that cites this file for the words and addresses this change touches; approving is one change at a time and the next one opens by itself. The pages name the layout's owner and make no claim about either.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Searched every page that cites this file for the words and addresses this change touches; the service still records approval, rejection and supersession; only rejecting takes several at once.","inputs":["src-server/services/projects/proposed-change-service.ts"]},
+
+    {"path":"docs/decisions/custom-appearance.md","note":"Searched every page that cites this file for the words and addresses this change touches; only the comment beside one id names its new component; ids, their number and the tested list are unchanged.","inputs":["src-ui/src/lib/custom-appearance/decision-surfaces.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched every page that cites this file for the words and addresses this change touches; a stopped Flow run is listed for a person who may read its Project and accept the exception, as the pages now say. Push notifications are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Searched every page that cites this file for the words and addresses this change touches; a stopped Flow run is listed for a person who may read its Project and accept the exception, as the pages now say. Push notifications are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched every page that cites this file for the words and addresses this change touches; a stopped Flow run is listed for a person who may read its Project and accept the exception, as the pages now say. Push notifications are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched every page that cites this file for the words and addresses this change touches; the entry of a stopped run leads to the run. Approval rows, their details and their buttons are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Searched every page that cites this file for the words and addresses this change touches; the entry of a stopped run leads to the run. Approval rows, their details and their buttons are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Searched every page that cites this file for the words and addresses this change touches; the entry of a stopped run leads to the run. Approval rows, their details and their buttons are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched every page that cites this file for the words and addresses this change touches; the entry of a stopped run leads to the run. Approval rows, their details and their buttons are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched every page that cites this file for the words and addresses this change touches; only the styles of the removed exception form went.","inputs":["src-ui/src/components/attention/AttentionCard.css"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched every page that cites this file for the words and addresses this change touches; an accepted exception is neutral. How a status gets its tone is as described.","inputs":["src-ui/src/components/kontour/station-tones.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched every page that cites this file for the words and addresses this change touches; two lines changed for the exception form and the Review page; the rules the pages describe are the same.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched every page that cites this file for the words and addresses this change touches; two lines changed for the exception form and the Review page; the rules the pages describe are the same.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched every page that cites this file for the words and addresses this change touches; two lines changed for the exception form and the Review page; the rules the pages describe are the same.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched every page that cites this file for the words and addresses this change touches; two lines changed for the exception form and the Review page; the rules the pages describe are the same.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

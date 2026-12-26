@@ -18,11 +18,10 @@ Station is an agent workspace for directing work, following execution, and
 inspecting its results and available evidence.
 
 An Agent's completion message is not proof that the requested outcome was
-achieved. A Session or turn can complete without an evidence-gated workflow.
-Flow gating is optional: the current start caller requires a Flow service, a
-working directory, and an explicit non-retired `metadata.flowDefinition` before
-attempting to attach a run. For attached work, inspect the actual gate verdicts,
-evidence, exceptions, and unresolved checks. Report unverified claims plainly.
+achieved. A chat or Task cannot be started with a Flow yet: Flow runs are started
+in a Project's folder, with the Station CLI or another tool. For such a run,
+inspect the actual gate verdicts, evidence, exceptions, and unresolved checks.
+Report unverified claims plainly.
 
 Station is local-first and does not require a cloud account for local operation. The Station-owned root defaults to `~/.station`; `STATION_HOME` selects one runtime home, such as `~/.station/instances/stable`. Persistence includes files and databases. Use the documented archive and recovery operations when moving a home; a directory copy is not automatically a consistent backup.
 
@@ -214,7 +213,7 @@ its required control tools.
 
 ## Sessions, turns, and runs
 
-A session is a bounded episode of agent work. It can be associated with a project, a layout, an agent, and an evidence-gated Flow run. Starting a direct chat creates a session; it does not silently create a durable Task.
+A session is a bounded episode of agent work. It can be associated with a project, a layout, and an agent. Starting a direct chat creates a session; it does not silently create a durable Task.
 
 A turn is one user-to-agent interaction inside a session. A turn may stream text, reasoning, tool calls, approval requests, and terminal or artifact events.
 
@@ -223,8 +222,8 @@ A run is the execution accounting: status, attempt count, retry eligibility, out
 Adapters project reported engine events into a shared canonical model.
 Capabilities and available evidence still differ: an absent event, usage value,
 or terminal result must not be invented to make engines look uniform. An idle
-turn is not necessarily a terminal Session, and optional Flow gating must not
-be inferred from ordinary execution completion.
+turn is not necessarily a terminal Session, and a finished turn says nothing
+about a Flow run's gates.
 
 ## Tasks and the task workspace
 

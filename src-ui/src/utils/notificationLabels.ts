@@ -16,7 +16,7 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'session-failed': 'Failed',
   'gate-route-back': 'Route back',
   'gate-blocked': 'Gate blocked',
-  'gate-exception': 'Exception pending',
+  'gate-exception': 'Needs a decision',
   // The attention kind and the notification category for the same fact
   // (#765 D5) — one map so the two surfaces cannot drift.
   'device-pairing': 'Needs approval',

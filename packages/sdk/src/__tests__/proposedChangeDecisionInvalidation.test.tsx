@@ -17,7 +17,6 @@ vi.mock('../api', () => ({
 
 import {
   useApproveProposedChangeMutation,
-  useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
   useRejectProposedChangeMutation,
 } from '../query-domains/proposedChanges';
@@ -60,12 +59,6 @@ const decisions = {
     hook: useRejectProposedChangeMutation,
     input: { id: 'change-1', decision: { reason: 'Rejected' } },
     data: { id: 'change-1' },
-  },
-  bulkApprove: {
-    label: 'bulk approve',
-    hook: useBulkApproveProposedChangesMutation,
-    input: { ids: ['change-1'], reason: 'Bulk approved' },
-    data: [{ id: 'change-1' }],
   },
   bulkReject: {
     label: 'bulk reject',

@@ -28,6 +28,8 @@ const FLOW_RUN_STATUS_TONES: Record<string, SemanticTone> = {
   routed_back: 'caution',
   in_progress: 'active',
   active: 'active',
+  // Let past a failed check: visible as what it is, never as a pass.
+  accepted_by_exception: 'neutral',
 };
 
 /** Flow run lifecycle status (run list + detail header pills). */

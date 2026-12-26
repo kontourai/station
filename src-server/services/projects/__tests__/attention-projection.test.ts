@@ -541,7 +541,7 @@ describe('AttentionProjectionService', () => {
         }),
         expect.objectContaining({
           kind: 'gate-exception',
-          requestInstanceId: 'gate-exception:run-3:verify-gate:3',
+          requestInstanceId: 'gate-exception:proj-a:run-3:verify-gate:3',
           title: 'Exception pending: verify',
           limitExceeded: true,
           openHref: '/projects/proj-a/flow-console?run=run-3',

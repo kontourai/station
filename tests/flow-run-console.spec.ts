@@ -198,6 +198,12 @@ async function openFlowConsole(page: Page) {
   expect(await runs.json()).toMatchObject({ success: true });
 }
 
+/** The ids, evidence and exact evaluation wait behind two closed parts. */
+async function openDetails(page: Page) {
+  await page.getByRole('button', { name: 'Check details' }).click();
+  await page.getByRole('button', { name: 'Run details' }).click();
+}
+
 test.describe('Flow run console layout', () => {
   test.beforeEach(async ({ page }) => {
     await seedDeveloperPreview(page, 'experimentalFlowEnabled');
@@ -244,22 +250,25 @@ test.describe('Flow run console layout', () => {
     // Run list shows every run with id, definition, status, step, updated.
     const sidebar = page.getByRole('complementary', { name: 'Flow runs' });
     await expect(sidebar).toBeVisible();
-    await expect(sidebar.getByText('dogfood-005-trust-surfaces')).toBeVisible();
     await expect(
-      sidebar.getByText('dogfood-004-survey-workbench-plugin'),
+      sidebar.getByText('Delivery v2 · trust surfaces'),
     ).toBeVisible();
-    await expect(sidebar.getByText('step: implement')).toBeVisible();
+    await expect(
+      sidebar.getByText('Delivery v2 · survey plugin'),
+    ).toBeVisible();
+    await expect(sidebar.getByText('Implement', { exact: true })).toBeVisible();
 
     // Most recent run is selected: waiting gate with open expectations.
     await expect(
       page.getByRole('region', { name: 'Gate implement-gate' }),
     ).toBeVisible();
-    await expect(page.getByText('implement-gate · wait')).toBeVisible();
-    await expect(page.getByText('Open expectations:')).toBeVisible();
-    await expect(page.getByText('static-gates-green')).toBeVisible();
-    await expect(
-      page.getByText('Next: attach evidence for implement-gate'),
-    ).toBeVisible();
+    await expect(page.getByText('Not checked yet')).toBeVisible();
+    await expect(page.getByText('Still missing')).toBeVisible();
+    await expect(page.getByText('verify:static passes')).toBeVisible();
+    const next = page.getByText('Next: attach evidence for implement-gate');
+    await expect(next).toBeHidden();
+    await openDetails(page);
+    await expect(next).toBeVisible();
   });
 
   test('a refused run detail explains the denial and retries the selected run', async ({
@@ -292,11 +301,10 @@ test.describe('Flow run console layout', () => {
   }) => {
     await openFlowConsole(page);
 
-    await page
-      .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
-      .click();
+    await page.getByRole('button', { name: /survey plugin/ }).click();
 
-    await expect(page.getByText('readiness-gate · pass')).toBeVisible();
+    await expect(page.getByText('Passed', { exact: true })).toBeVisible();
+    await openDetails(page);
     await expect(page.getByText('Evidence (1)')).toBeVisible();
     await expect(
       page.getByText('governance.merge-readiness').first(),
@@ -318,6 +326,7 @@ test.describe('Flow run console layout', () => {
     await openFlowConsole(page);
     const gate = page.getByRole('region', { name: 'Gate implement-gate' });
     await expect(gate).toBeVisible();
+    await openDetails(page);
     const inspect = gate.getByRole('button', { name: 'Inspect evaluation' });
     expect((await inspect.boundingBox())?.height).toBeGreaterThanOrEqual(
       MIN_TOUCH_TARGET_PX,
@@ -326,9 +335,8 @@ test.describe('Flow run console layout', () => {
     expect(await detail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
       0,
     );
-    await page
-      .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
-      .click();
+    await page.getByRole('button', { name: /survey plugin/ }).click();
+    await openDetails(page);
     const copy = page.getByRole('button', { name: 'Copy report path' });
     await copy.scrollIntoViewIfNeeded();
     await expect(copy).toBeInViewport({ ratio: 1 });
@@ -347,6 +355,7 @@ test.describe('Flow run console layout', () => {
         route.fulfill({ json: { success: true, data: [] } }),
       );
       await openFlowConsole(page);
+      await openDetails(page);
       const keep = page.getByRole('button', { name: /Keep gate evaluation/ });
       await keep.tap();
       const picker = page.getByRole('dialog', {
@@ -404,6 +413,7 @@ test.describe('Flow run console layout', () => {
     });
 
     await openFlowConsole(page);
+    await openDetails(page);
     const inspect = page.getByRole('button', { name: 'Inspect evaluation' });
     // The Project shell can read Tasks before the console mounts.
     await expect(inspect).toBeVisible();

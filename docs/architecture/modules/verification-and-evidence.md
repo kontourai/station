@@ -31,12 +31,19 @@ claim their state from a UI label.
 
 - [Flow policy](../../../src-server/services/orchestration/flow-policy-sidecar.ts)
   attempts a Session binding only for an explicitly selected, non-retired
-  `metadata.flowDefinition`; a workspace definition alone is insufficient.
+  `metadata.flowDefinition`; a workspace definition alone is insufficient. The
+  public start command does not accept it, so no chat or Task can be started
+  with a Flow today.
   [Session attachment](../../../src-server/services/flow/orchestration-flow-gate.ts)
   resumes a saved run only when its Session ID, subject and definition ID
   match. A conflict emits a warning and leaves the saved run and its exceptions
   untouched. The Session can still start. Completion evaluates gates only for
   a binding recorded in Session history.
+- [Stopped runs](../../../src-server/services/flow/stopped-flow-runs.ts) finds
+  runs that are out of attempts by Project, with or without a chat. The
+  [Inbox](../../../src-server/services/projects/attention-projection.ts) lists
+  and counts them only for a person who may read that Project and accept the
+  exception, until the run goes on or somebody accepts it.
 - [Readiness bridge](../../../src-server/services/flow/flow-readiness-bridge.ts)
   attaches the Veritas record as [readiness evidence](../../glossary.md#evidence-reviews-and-gates).
 - [Readiness service](../../../src-server/services/evidence/veritas-readiness-service.ts)
