@@ -228,6 +228,13 @@ export function pauseBeforeStart(
   return Math.max(0, Math.min(pause, record.lastAt + pause - now));
 }
 
+/** Whether more time could have helped a start that failed like this. */
+export function ranOutOfTime(
+  reason: FailedStart['reason'] | undefined,
+): boolean {
+  return reason === 'stood-still' || reason === 'never-loaded';
+}
+
 /** The longest a start may stand still, however many ran out of time. */
 const LONGEST_STILL_MS = 15 * 60_000;
 
@@ -241,8 +248,7 @@ export function timeToStandStill(
   record: StartRecord | undefined,
   usualMs: number,
 ): number {
-  if (record?.reason !== 'stood-still' && record?.reason !== 'never-loaded')
-    return usualMs;
+  if (!record || !ranOutOfTime(record.reason)) return usualMs;
   return Math.max(
     usualMs,
     Math.min(usualMs * 2 ** Math.min(record.failures, 20), LONGEST_STILL_MS),

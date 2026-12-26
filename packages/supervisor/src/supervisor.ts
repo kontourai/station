@@ -34,8 +34,10 @@ import {
 import { startSelfCheck } from './self-check.ts';
 import {
   clearStartRecord,
+  type FailedStart,
   forgetOtherVersion,
   pauseBeforeStart,
+  ranOutOfTime,
   readStartRecord,
   recordFailedStart,
   startedVersion,
@@ -314,7 +316,13 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
   // Failed starts belong to the version that failed, not to the one that an
   // update put back.
   const version = startedVersion(options.entry);
-  let failedHere = false;
+  const failedHere: FailedStart['reason'][] = [];
+  // An update watches this clock too. It gets to know of the first start, and
+  // of the one with more time after a start that ran out of it. Trying again
+  // and again is no progress, so an update that never starts still goes back.
+  const tellsParent = () =>
+    failedHere.length === 0 ||
+    (failedHere.length === 1 && ranOutOfTime(failedHere[0]));
 
   const manager = new GenerationManager({
     entry: options.entry,
@@ -338,7 +346,7 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
       for (const subscriber of [...subscribers]) subscriber(event);
     },
     onFailedStart: (failed) => {
-      failedHere = true;
+      failedHere.push(failed.reason);
       log(
         recordFailedStart(
           runDir,
@@ -350,9 +358,8 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
       );
     },
     // For whoever started this and watches the clock too, as an update does.
-    // Not once a start has failed here: trying again is no progress.
     onStartProgress: (limitMs) => {
-      if (options.exitWithParent && !failedHere && process.connected)
+      if (options.exitWithParent && tellsParent() && process.connected)
         process.send?.({
           type: 'start.progress',
           ...(limitMs === undefined ? {} : { limitMs }),

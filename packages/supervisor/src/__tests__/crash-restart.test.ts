@@ -218,7 +218,7 @@ describe('supervisor crash restart (real processes)', () => {
     expect(lastFailedStart(home)).toBeUndefined();
   }, 60_000);
 
-  it('tells whoever started it that the start moves on, and no more once one has failed', async () => {
+  it('tells whoever started it that the start moves on, also in one try with more time, and then no more', async () => {
     const home = makeTempDir('sup-tells-');
     const entry = writeCoreVariant(makeTempDir('sup-entry-'), 'tells', {
       FAKE_CORE_BOOT_COUNT: '40',
@@ -255,8 +255,16 @@ describe('supervisor crash restart (real processes)', () => {
       child.kill('SIGKILL');
       await once(child, 'exit');
     }
-    // One step with its counts 1 to 3, from the first start alone.
-    expect(heard).toEqual(Array(3).fill({ type: 'start.progress' }));
+    // One step with its counts 1 to 3 from the first start. The second names
+    // its longer times, to load and to be ready, and moves as far. The third
+    // is not told, so an update that never starts goes back.
+    const moves = Array(3).fill({ type: 'start.progress' });
+    expect(heard).toEqual([
+      ...moves,
+      { type: 'start.progress', limitMs: 240_000 },
+      { type: 'start.progress', limitMs: 1_600 },
+      ...moves,
+    ]);
   }, 60_000);
 
   it('the failed starts of another version are not this one’s', async () => {

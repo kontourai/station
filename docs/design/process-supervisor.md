@@ -859,7 +859,8 @@ long or never loaded, the next may stand still twice as long for each failed
 start in a row, up to 15 minutes, both while it loads and until it is ready
 (`timeToStandStill`). A start that serves ends this, and so does a new version.
 An update's launcher has a clock of its own, so the supervisor names the longer
-time to it as it names a step's limit. Starts that end by themselves or could
+time to it as it names a step's limit, for that one try. After a second failed
+start the launcher hears no more, and the update goes back. Starts that end by themselves or could
 not begin get no more time, because it would not help them.
 
 A start that fails is written to `start-<instance>.json` in the run directory:
