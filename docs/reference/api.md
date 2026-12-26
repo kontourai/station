@@ -6233,7 +6233,8 @@ observations, not a billing statement or precise consumption dates. See
 ### Local usage before and after a pull request opens
 
 `GET /api/analytics/landing-tax` requires owner standing on a personal Station,
-`access:manage` and the Pull request agent feedback preview. It accepts the
+`access:manage` and the default-off `pullRequestAgentFeedback` setting (off: 404
+`setting_disabled`). It accepts the
 same 7, 14 or 30 day UTC windows as the usage rollup and an optional
 `projectSlug`. It reads local authorized aggregate receipts and cached
 observations for readable Task-kept declarations. It makes no forge request.
