@@ -64,11 +64,11 @@ test.beforeAll(async () => {
           );
           const ports: Record<string, string> = {
             ApiBaseContext:
-              'export const useHostRequestAuthorityScope=()=>window.scope',
+              'export const useHostRequestAuthorityScope=()=>window.scope; export const useApiBase=()=>({apiBase:window.scope.apiBase})',
             NavigationContext:
-              'export const useNavigationActions=()=>({}); export const useNavigation=()=>({navigate:(path,options)=>document.body.dataset.route=JSON.stringify([path,options])})',
+              'export const useNavigationActions=()=>({}); export const useNavigation=()=>({navigate:(path,options)=>document.body.dataset.route=JSON.stringify([path,options])}); export const useNavigationOptional=()=>null; export const isPlainLeftClick=()=>true',
             useSurfaceVisibilityFlags:
-              'export const useSurfaceVisibilityFlags=()=>new Set(["work-follow-up"])',
+              'const flags=new Set(["work-follow-up"]); export const useSurfaceVisibilityFlags=()=>flags; export const useSurfaceVisibility=()=>({flags,previewsLoading:false})',
             useOpenInRegion: 'export const useOpenPullRequestInRegion=()=>null',
           };
           builder.onResolve(
