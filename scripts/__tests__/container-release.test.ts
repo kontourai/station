@@ -645,6 +645,7 @@ describe('container source contract', () => {
       'desktop-macos',
       'desktop-windows',
       'desktop-linux',
+      'sign-desktop-updates',
       'portable',
       'host-manifest',
       'android',

@@ -53,8 +53,10 @@ Updating has three separate steps:
    the package's version. macOS updater archives are signed that way only
    from the first release that includes #3851 (`tauri signer sign
    --app-version`); a package from an earlier macOS release is deleted at the
-   next start and must be downloaded again. Windows and Linux archives are
-   signed by the Tauri bundler, which records the version. After restoring,
+   next start and must be downloaded again. Nightly's Windows and Linux archives
+   are signed by the Tauri bundler, which records the version. A tagged
+   release's archives are all signed for their version by
+   [one release job](native-releases.md#desktop-updater-keys). After restoring,
    the app asks the release feed once whether it still offers that version: a
    withdrawn or superseded release drops the package and shows the feed's
    current answer, and no answer keeps it. Otherwise a downloaded update is
@@ -68,7 +70,11 @@ Updating has three separate steps:
    free space on the volume where Station is installed, then choose **Retry
    install**. **Copy details** copies the full diagnostic.
 
-The Updates panel and Settings show check failures with the updater's own
+An app accepts only updates signed for its own channel. Station refuses any
+other, including one with no signature, says so in plain words and keeps the
+installed version.
+
+The Updates panel and Settings show other check failures with the updater's own
 text; the sidebar control does not announce routine check failures. The
 desktop package includes the built-in Station server, so installing
 this update replaces the app and its embedded server together. The webview

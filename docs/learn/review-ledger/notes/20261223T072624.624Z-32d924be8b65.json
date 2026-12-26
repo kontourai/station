@@ -1,0 +1,7 @@
+{
+  "revision": "febcabb074b2a5579dd4efc60ea723f9ba2a8086",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Checked the environment requirements against check-signing-environment.mjs, which also refuses administrator bypass, and the signing job's permissions in release.yml.","inputs":["docs/guides/native-releases.md",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]}
+  ]
+}

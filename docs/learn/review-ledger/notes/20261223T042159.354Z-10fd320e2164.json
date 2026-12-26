@@ -1,0 +1,33 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Desktop build jobs now upload unsigned update archives and one job signs them. Searched this page for updater signing and desktop job claims; none states which job signs, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]}
+  ]
+}

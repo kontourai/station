@@ -1,0 +1,21 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Publication now compares the release's updater key with the reviewed Stable key. The modes, approvals and pointer steps described here are unchanged.","inputs":[".github/workflows/publish-release.yml"]}
+  ]
+}

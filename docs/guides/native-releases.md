@@ -779,7 +779,8 @@ do not enable Tauri's updater artifacts and therefore do not produce an updater
 archive or signature.
 
 An optional local updater-generation check must use a disposable test key and
-the same release overlay as the workflow:
+the same release overlay as the workflow. The overlay
+needs both [desktop updater keys](#desktop-updater-keys) recorded:
 
 ```sh
 test_root=$(mktemp -d)
@@ -789,7 +790,7 @@ npx tauri signer generate --ci --password test-only \
 node scripts/lib/native-release-config.mjs \
   --tag vX.Y.Z \
   --output "$test_root/tauri.release.conf.json" \
-  --updater-public-key-file "$test_root/updater.key.pub"
+  --updater-endpoint https://github.com/kontourai/station/releases/download/stable-desktop/latest.json
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$test_root/updater.key")" \
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD=test-only \
   npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles appimage \
@@ -877,12 +878,14 @@ reviewers and branch/tag policies must be inspected separately:
   internal Stable delivery use `native-release`. The retired `ios-beta`
   environment is not a current workflow target.
 
-`native-release` requires the matching `TAURI_SIGNING_PRIVATE_KEY`,
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and `TAURI_SIGNING_PUBLIC_KEY`. The
-protected assembly job writes the public half to the inventory-bound,
-release-attested `station-updater-public-key.txt` asset. Publish and public
-availability validation use that downloaded asset, never a later environment
-secret. The public key is injected into a release-only Tauri overlay; updater generation is
+- `desktop-stable-signing`: signs desktop updates for tagged releases, and
+  nothing else. It must admit only `v*` tags and require a reviewer that
+  administrators cannot bypass. See
+  [Desktop updater keys](#desktop-updater-keys).
+
+`native-release` also holds the `TAURI_SIGNING_PRIVATE_KEY`,
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and `TAURI_SIGNING_PUBLIC_KEY` that sign
+Nightly updates. Tagged releases do not read them. Updater generation is
 not enabled in ordinary local builds. Android upload-signing material is not a
 GitHub secret: the keyless Google identity fetches
 `station-android-upload-keystore-base64` and
@@ -910,10 +913,10 @@ with both set it must verify as `Valid`, signed by that certificate. Setting onl
 `WINDOWS_SIGN_COMMAND` (which only Nightly implements so far), fails the job.
 Each protected platform job checks only its own credentials before it starts
 its signing operation. There is no shared credential-aggregator job and no
-desktop matrix with cross-platform secrets: macOS receives Apple plus Tauri
-updater material, Windows receives Authenticode plus Tauri updater material,
-Linux receives only Tauri updater material, and each mobile job receives only
-its platform credentials.
+desktop matrix with cross-platform secrets: macOS receives Apple
+material, Windows receives Authenticode material, Linux receives none, and each
+mobile job receives only its platform credentials. Update signing has
+[its own job](#desktop-updater-keys).
 
 Play build signing and upload both use GitHub OIDC federation rather than a
 downloadable Google service-account key or GitHub-held Android keystore.
@@ -928,6 +931,61 @@ required macOS-notary credential and required Stable TestFlight credential. Ever
 the optional Windows pair remains required and fails closed. See [mobile-release.md](./mobile-release.md) for the trust
 configuration and store-side first-run steps. Never commit certificate,
 provisioning, keystore, updater-key, or store credential files.
+
+### Desktop updater keys
+
+Stable and Nightly desktop updates are signed with different keys, so neither
+channel's signer can update the other's apps. The public halves are reviewed
+source in [`desktop-updater-keys.json`](../../config/desktop-updater-keys.json).
+Until both are recorded, a tagged desktop build stops.
+
+- **The app.** A tagged build carries both public keys and both feeds. It uses
+  only the key and feed of its own channel, and
+  [refuses anything else](../../src-desktop/src/desktop_update.rs). Choosing
+  another channel is not offered yet: Stable and Nightly are still separate
+  apps. See ADR 0020 D6 in the
+  [distribution decision](../adr/0020-distribution-two-trains-channels-as-pointers.md#d6-client-updates-are-signed-per-trust-boundary).
+- **The build jobs** make each update archive with a key that exists only in
+  that job, and discard its signature. Tauri warns that this key does not match
+  the app's; that warning is expected.
+- **`sign-desktop-updates`** is the only job that reads
+  `STABLE_UPDATER_PRIVATE_KEY` and `STABLE_UPDATER_PRIVATE_KEY_PASSWORD`. It
+  [signs the archives](../../scripts/sign-desktop-updates.mjs), checks every
+  signature against the reviewed public key, and uploads only the signatures.
+  Release assembly checks them again. This job installs no dependencies: it
+  [fetches only the signer](../../scripts/fetch-update-signer.mjs) that the
+  lockfile pins. It also
+  [refuses to run](../../scripts/check-signing-environment.mjs) unless its
+  environment requires a reviewer, does not let administrators bypass that, and
+  admits only `v*` tags. It signs whatever
+  the build jobs produced, so [check the candidate](#before-you-approve-update-signing)
+  before approving it.
+- **Publication** compares the release's `station-updater-public-key.txt` with
+  the reviewed Stable key and refuses any other. A candidate built before Stable
+  had its own key therefore cannot be published or promoted.
+
+#### Before you approve update signing
+
+Approving signs these builds, so every Stable app would accept them. It does
+not ship them: apps are offered the update only after `Release: Publish`.
+Check:
+
+1. **You expected it.** The run is `Release: Stage`, for a tag you or your
+   release handoff created, and the tag points at the reviewed and qualified
+   commit: `git fetch --tags && git rev-parse '<tag>^{commit}'`.
+2. **The builds are this run's own.** The macOS, Windows and Linux desktop jobs
+   passed in the same run. Find out why before approving if any was rerun.
+3. **Nothing in it surprises you.** Compare with the last candidate you
+   approved, or with the last tag if this is the first:
+   - what is in it: `git log --oneline <last tag>..<this tag>`;
+   - how it is built and signed:
+     `git diff <last tag> <this tag> -- .github/workflows scripts ops config/desktop-updater-keys.json pnpm-lock.yaml src-desktop`.
+4. **Any doubt means reject.** No desktop update is signed and no release draft
+   is assembled. Phone builds from the same run may already be on the stores'
+   test tracks.
+
+Changing a key that shipped apps already trust needs an update signed with the
+old key first. Editing the file alone would strand those apps.
 
 The tag workflow fails closed when a required credential is absent. It verifies
 macOS code signing and the notarization staple, Windows Authenticode when it is

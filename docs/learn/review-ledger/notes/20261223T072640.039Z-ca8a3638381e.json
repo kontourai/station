@@ -1,0 +1,33 @@
+{
+  "revision": "febcabb074b2a5579dd4efc60ea723f9ba2a8086",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The signing job gained read access to the environment protection it checks. Nothing this page describes changed.","inputs":[".github/workflows/release.yml"]}
+  ]
+}

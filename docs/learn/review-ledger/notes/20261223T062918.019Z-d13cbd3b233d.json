@@ -1,0 +1,7 @@
+{
+  "revision": "c3e49289a539e5ad0cbe2b1c4af0be0c6b207a7f",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Checked the signing job text against release.yml, fetch-update-signer.mjs and check-signing-environment.mjs: no dependency install, a lockfile-pinned signer and an environment check. Corrected which platform jobs receive updater material. A real tagged run is unverified.","inputs":["docs/guides/native-releases.md",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]}
+  ]
+}

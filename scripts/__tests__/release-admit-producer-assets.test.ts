@@ -83,7 +83,6 @@ function producerLayout(tag: string, channel: 'preview' | 'stable'): Layout {
   ) => [
     `station-${tag}-${os}-${arch}.${primary}`,
     `station-${tag}-${os}-${arch}.${updater}`,
-    `station-${tag}-${os}-${arch}.${updater}.sig`,
   ];
   const iosChannel = channel === 'stable' ? 'stable' : 'beta';
   const ipa = `release-assets/station-${tag}-ios-device.ipa`;
@@ -110,6 +109,12 @@ function producerLayout(tag: string, channel: 'preview' | 'stable'): Layout {
       ...desktop('linux', 'x86_64', 'AppImage', 'AppImage.tar.gz'),
       `station-${tag}-linux-x86_64.deb`,
       `station-${tag}-linux-x86_64.rpm`,
+    ],
+    'station-desktop-update-signatures': [
+      `station-${tag}-macos-aarch64.app.tar.gz.sig`,
+      `station-${tag}-macos-x86_64.app.tar.gz.sig`,
+      `station-${tag}-windows-x86_64.msi.zip.sig`,
+      `station-${tag}-linux-x86_64.AppImage.tar.gz.sig`,
     ],
     'station-portable': [
       'station-portable.tar.gz',

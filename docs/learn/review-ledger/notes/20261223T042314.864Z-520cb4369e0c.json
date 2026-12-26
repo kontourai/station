@@ -1,0 +1,19 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only an import path changed.","inputs":["scripts/__tests__/release-artifacts.test.ts"]}
+  ]
+}

@@ -691,12 +691,90 @@ describe('native release workflow topology', () => {
           index += 1;
           invocation += ` ${lines[index]?.trim() ?? ''}`;
         }
-        if (!invocation.includes('--updater-public-key-file')) continue;
-        publicKeyInvocations += 1;
-        expect(invocation, filename).toContain('--updater-endpoint');
+        // Keys come from reviewed source, never from a workflow argument.
+        expect(invocation, filename).not.toContain('--updater-public-key-file');
+        if (invocation.includes('--updater-endpoint'))
+          publicKeyInvocations += 1;
       }
     }
-    expect(publicKeyInvocations).toBeGreaterThan(0);
+    expect(publicKeyInvocations).toBe(3);
+  });
+
+  it('lets only the protected signing job read the Stable updater key', () => {
+    const jobs = Object.entries(
+      (load(release) as { jobs: Record<string, WorkflowJob> }).jobs,
+    );
+    // No job reads the key Nightly signs with; one reads Stable's.
+    expect(release).not.toContain('secrets.TAURI_SIGNING_');
+    expect(
+      jobs
+        .filter(([, job]) => JSON.stringify(job).includes('STABLE_UPDATER_'))
+        .map(([name]) => name),
+    ).toEqual(['sign-desktop-updates']);
+    const job = workflowJob(release, 'sign-desktop-updates');
+    expect(job.environment).toBe('desktop-stable-signing');
+    // Reading the environment's protection needs this; omitted means none.
+    expect(job.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      'id-token': 'write',
+      attestations: 'write',
+    });
+    const { permissions } = load(release) as Workflow;
+    expect(permissions).toMatchObject({ actions: 'read' });
+    expect(workflowJob(release, 'preflight').permissions).toBeUndefined();
+    for (const other of [nativeCohort, publish])
+      expect(other).not.toMatch(/desktop-stable-signing|STABLE_UPDATER_/);
+    // The key reaches the signing step alone, not the dependency install.
+    const readers = (job.steps ?? []).filter((step) =>
+      JSON.stringify(step).includes('secrets.'),
+    );
+    expect(readers.map((step) => step.name)).toEqual([
+      'Sign each archive and verify it against the reviewed Stable key',
+    ]);
+    expect(workflowJob(release, 'assemble-draft').needs).toContain(
+      'sign-desktop-updates',
+    );
+    // No dependency install: another package could replace the signer. The
+    // signer is fetched after the archives, so none of them can touch it.
+    const text = JSON.stringify(job);
+    expect(text).not.toMatch(/dependencies:ci|npm (ci|install|run)|pnpm|npx/);
+    expectStepOrder(job, [
+      'Require the protected signing environment',
+      'Download the unsigned desktop archives',
+      'Fetch only the signer the lockfile pins',
+      'Sign each archive and verify it against the reviewed Stable key',
+    ]);
+    // A release stops before it builds if the environment is unprotected.
+    expect(
+      namedStep(
+        workflowJob(release, 'preflight'),
+        'Require the protected update signing environment',
+      ).run,
+    ).toBe('node scripts/check-signing-environment.mjs');
+  });
+
+  it('publishes only a release that carries the reviewed Stable key', () => {
+    const job = workflowJob(publish, 'publish');
+    const check = namedStep(
+      job,
+      'Download and revalidate every staged release asset',
+    );
+    const run = String(check.run);
+    // Every mode takes it, and nothing is published before it.
+    expect(check.if).toBeUndefined();
+    const checkIndex = stepIndex(job, check.name as string);
+    for (const [index, step] of (job.steps ?? []).entries())
+      if (
+        /gh release (upload|edit|create)|--mode apply|release-promotion\.mjs (plan|apply)/.test(
+          String(step.run),
+        )
+      )
+        expect(index, step.name).toBeGreaterThan(checkIndex);
+    expect(run).toContain('desktop-updater-keys.mjs --print stable');
+    expect(run).toContain(
+      '--updater-public-key "$RUNNER_TEMP/station-stable-updater.pub"',
+    );
   });
 
   it('binds every desktop build to the preflight-selected rolling updater channel', () => {
@@ -723,7 +801,6 @@ describe('native release workflow topology', () => {
         workflowJob(release, jobName),
         'Fail closed and create tag-bound updater configuration',
       );
-      expect(config.run).toContain('--updater-public-key-file');
       expect(config.run).toContain(
         `--updater-endpoint "${githubExpression('needs.preflight.outputs.desktop_updater_endpoint')}"`,
       );
@@ -939,6 +1016,7 @@ describe('native release workflow topology', () => {
         // #2959: the host-stream manifest signer and its publication checks.
         'scripts/ecosystem-manifest.mjs',
         'scripts/lib/deploy-ledger-commit.mjs',
+        'scripts/lib/desktop-updater-keys.mjs',
         'scripts/lib/tauri-updater-manifest.mjs',
         'scripts/native-update-feed.mjs',
         'scripts/portable-release-publication.mjs',
@@ -1584,9 +1662,9 @@ describe('native release workflow topology', () => {
       release.indexOf(debAndRpm),
     );
     expect(release).not.toContain('STATION_APPIMAGE_RUNTIME_STAGING');
-    expect(
-      release.indexOf('Stage canonical signed Linux artifacts'),
-    ).toBeGreaterThan(release.indexOf(appImage));
+    expect(release.indexOf('Stage canonical Linux artifacts')).toBeGreaterThan(
+      release.indexOf(appImage),
+    );
     expect(release).not.toContain('appimage-tool');
     expect(release).not.toContain('appimagetool');
   });
@@ -1647,7 +1725,7 @@ describe('native release workflow topology', () => {
   it('keeps updater mode aligned with the archive assets staged for every desktop', () => {
     const effectiveReleaseConfig = createNativeReleaseConfig({
       tag: 'v0.1.0',
-      updaterPublicKey: 'test-public-key',
+      updaterKeys: { stable: 'stable-key', nightly: 'nightly-key' },
       updaterEndpoint:
         'https://github.com/kontourai/station/releases/download/stable-desktop/latest.json',
     });
@@ -1661,8 +1739,9 @@ describe('native release workflow topology', () => {
     expect(macosArtifacts).toContain(
       'Tauri updater signer did not produce a signature',
     );
-    expect(release).toContain('*.msi.zip.sig');
-    expect(release).toContain('*.AppImage.tar.gz.sig');
+    // Build jobs stage no signature; sign-desktop-updates makes every one.
+    expect(release).not.toContain('*.msi.zip.sig');
+    expect(release).not.toContain('*.AppImage.tar.gz.sig');
     expect(release).not.toContain('*.AppImage.sig');
   });
 
@@ -1671,7 +1750,7 @@ describe('native release workflow topology', () => {
     expect(android).not.toContain('gh release');
     expect(android).not.toContain('sed -i');
     expect(android).toContain('station-android-unsigned-verification');
-    expect(release).toContain('TAURI_SIGNING_PUBLIC_KEY');
+    expect(release).toContain('desktop-updater-keys.mjs --print stable');
     expect(release).toContain('native-release-config.mjs');
     expect(release).toContain('environment: native-release');
     expect(release).toContain('ios-simulator:');

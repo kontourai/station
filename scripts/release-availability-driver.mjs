@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { loadDesktopUpdaterKeys } from './lib/desktop-updater-keys.mjs';
 import {
   commitsInRange,
   mergedIssueFacts,
@@ -662,9 +663,8 @@ if (invokedDirectly(import.meta.url)) {
     },
     {
       api,
-      updaterPublicKey: process.env.STATION_UPDATER_PUBLIC_KEY_FILE
-        ? readFileSync(process.env.STATION_UPDATER_PUBLIC_KEY_FILE, 'utf8')
-        : undefined,
+      // The reviewed key, never the copy the release carries.
+      updaterPublicKey: loadDesktopUpdaterKeys().stable,
     },
   );
   if (result.kind === 'bootstrap-without-labels')

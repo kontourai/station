@@ -16620,7 +16620,12 @@ If a stable instance is running, this launch will focus its window and exit.",
             #[cfg(feature = "managed-host")]
             let allow_host_download = matches!(managed_update_route, managed_update_policy::UpdateRoute::Default);
             #[cfg(not(mobile))]
-            desktop_update::manage(app.handle(), updater_configured, managed_update_route);
+            desktop_update::manage(
+                app.handle(),
+                updater_configured,
+                managed_update_route,
+                updater_channel,
+            );
             // Starts on the bundled frontend; a saved custom frontend loads
             // only once its person confirms it again (#6060).
             #[cfg(not(mobile))]

@@ -1,0 +1,7 @@
+{
+  "revision": "ad9e5f3cb5bddcd523ffd429af19634c0f7b31c8",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Checked the approval section: the signing job uploads signatures, Release: Publish moves the feed, and the comparison now covers the desktop source.","inputs":["docs/guides/native-releases.md"]}
+  ]
+}
