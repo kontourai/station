@@ -4507,7 +4507,8 @@ authority, never authority granted by a client claim.
 account namespace with account cookies and explicitly omit ambient operator
 bearers. Use the account page's own browser origin. A session read returns
 `null` for an unauthenticated account; an unavailable or incompatible service
-remains an error. Choose operations from the provider descriptor; the optional
+remains an error. `stationName` is there only if a name was set for the Station;
+its computer's name is never sent. Choose operations from the provider descriptor; the optional
 invitation argument is registration eligibility, not authentication or membership.
 Abort the session read when its Station or expected account context changes;
 delivery after that boundary must not repopulate guest authority or query data.

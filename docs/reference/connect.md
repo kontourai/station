@@ -558,6 +558,9 @@ Connect's root exports `savePendingExchange` alongside `loadPendingExchange`
 and `clearPendingExchange`. A host can retain the verified destination, target
 connection and activation policy before transferring the request into persistent
 approval chrome. These are Device-flow records, not the server-held peer journal.
+When a request for access runs out, the panel says so and offers **Ask again**,
+also when it is opened again within a day. `hasExpiredRequest` answers that from
+the time and the account alone; the proof, the request and its number are gone.
 
 Pairing offers and pending requests can disclose `kind: 'device' | 'delegation'`;
 absence in an older response means Device. A server's requested delegation kind
