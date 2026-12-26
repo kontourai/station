@@ -439,6 +439,32 @@ describe('the lane table, one row at a time', () => {
 });
 
 describe('precedence', () => {
+  test('a dispatched room request records progress without inventing a lead or a running turn', () => {
+    const requested = task({ hasDispatchedRoomRequest: true });
+    const result = derive({ task: requested });
+    expect(result.board).toEqual({ kind: 'lane', lane: 'in_progress' });
+    expect(result.activity).toEqual({ kind: 'lane', lane: 'idle' });
+    expect(result.waitingOnYou).toBe(false);
+    expect(result.word).toBe('In progress');
+    expect(result.evidence.sessionId).toBeUndefined();
+    expect(result.nextAction.kind).toBe('open-task');
+    expect(derive({ task: { ...requested, status: 'done' } }).rung).toBe(
+      'done',
+    );
+    expect(
+      derive({ task: { ...requested, openQuestionCount: 1 } }),
+    ).toMatchObject({
+      rung: 'taskQuestion',
+      waitingOnYou: true,
+    });
+    expect(
+      derive({
+        task: { ...requested, sessionId: 'missing' },
+        session: 'unreadable',
+      }).rung,
+    ).toBe('runUnknown');
+  });
+
   test('an owed decision outranks a running turn, and a running turn outranks a clean PR', () => {
     const clean = [pr('7', { readiness: 'clean' })];
     expect(

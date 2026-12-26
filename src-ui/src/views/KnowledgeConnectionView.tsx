@@ -28,7 +28,10 @@ import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { modelProviderDisplayLabel } from '../utils/modelProviderDisplay';
 import { plural } from '../utils/plural';
 import { relativeTimeAgoFromIso } from '../utils/relativeTime';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeStationFailure,
+  describeWriteFailure,
+} from '../utils/stationFailure';
 import {
   findModelConnectionById,
   getKnowledgeInventory,
@@ -38,6 +41,7 @@ import {
   useKnowledgeSources,
   YOUR_KNOWLEDGE_PATH,
 } from './KnowledgeSearchPanel';
+import { LeftoverLibraries } from './LeftoverLibraries';
 import './KnowledgeConnectionView.css';
 import './editor-layout.css';
 
@@ -88,17 +92,45 @@ export function KnowledgeConnectionView() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedId = useId();
   const [dataDir, setDataDir] = useState<string | null>(null);
-  const editingDataDir =
-    dataDir ?? ((vectorDb?.config.dataDir as string) || '');
+  // A finished save is the saved directory until the connections are read again.
+  const [justSaved, setJustSaved] = useState<{
+    dataDir: string;
+    readAt: number;
+  } | null>(null);
+  const savedDataDir =
+    justSaved && justSaved.readAt === connectionsQuery.dataUpdatedAt
+      ? justSaved.dataDir
+      : ((vectorDb?.config.dataDir as string | undefined) ?? '');
+  const editingDataDir = dataDir ?? savedDataDir;
+  const dirty = editingDataDir !== savedDataDir;
 
+  // A test checks the saved directory, so its result describes only the
+  // directory that was saved when it ran.
+  const [testedDataDir, setTestedDataDir] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{
     healthy: boolean;
   } | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
+  const testIsCurrent = !dirty && testedDataDir === savedDataDir;
 
+  // Set by the press itself. The mutation reports its own state a moment later,
+  // when a second press or an edit could already have arrived.
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<Error | null>(null);
   const saveMutation = useSaveModelConnectionMutation({
-    onSuccess: () => {
-      setDataDir(null);
+    onError: (error) => {
+      setSaving(false);
+      setSaveError(error);
+    },
+    onSuccess: (_saved, { connection }) => {
+      setSaving(false);
+      const saved = connection.config.dataDir as string;
+      setJustSaved({
+        dataDir: saved,
+        readAt: connectionsQuery.dataUpdatedAt,
+      });
+      // Text typed while the save was running is a newer draft: keep it.
+      setDataDir((draft) => (draft === saved ? null : draft));
     },
   });
 
@@ -113,8 +145,6 @@ export function KnowledgeConnectionView() {
     },
   });
 
-  const dirty =
-    dataDir !== null && dataDir !== (vectorDb?.config.dataDir as string);
   const { DiscardModal } = useUnsavedGuard(dirty);
   useCloseShortcut(() => navigate('/customize'));
 
@@ -325,6 +355,14 @@ export function KnowledgeConnectionView() {
             </PageGroupList>
           </PageGroup>
 
+          <LeftoverLibraries
+            projects={
+              projectsQuery.isSuccess && !projectsQuery.isPlaceholderData
+                ? (projectsQuery.data as { id: string; slug: string }[])
+                : undefined
+            }
+          />
+
           <div className="page-disclosure">
             <DisclosureToggle
               expanded={advancedOpen}
@@ -364,12 +402,18 @@ export function KnowledgeConnectionView() {
                         className="editor-input"
                         type="text"
                         value={editingDataDir}
-                        onChange={(e) => setDataDir(e.target.value)}
+                        onChange={(e) => {
+                          setDataDir(e.target.value);
+                          setSaveError(null);
+                        }}
                       />
                     </div>
                     <div className="knowledge-view__actions">
                       <Button
-                        onClick={() =>
+                        onClick={() => {
+                          setTestedDataDir(null);
+                          setSaveError(null);
+                          setSaving(true);
                           saveMutation.mutate({
                             connection: {
                               ...vectorDb,
@@ -379,41 +423,63 @@ export function KnowledgeConnectionView() {
                               },
                             },
                             isNew: false,
-                          })
-                        }
-                        pending={saveMutation.isPending}
+                          });
+                        }}
+                        pending={saving}
+                        outcome={saveError ? 'failed' : 'done'}
                         disabled={!dirty}
                       >
                         Save
                       </Button>
                       <Button
                         variant="secondary"
-                        onClick={() => testMutation.mutate(vectorDb.id)}
+                        onClick={() => {
+                          setTestedDataDir(savedDataDir);
+                          setTestResult(null);
+                          setTestError(null);
+                          testMutation.mutate(vectorDb.id);
+                        }}
                         pending={testMutation.isPending}
+                        disabled={dirty || saving}
                       >
                         Test connection
                       </Button>
-                      {testResult && (
-                        <span
-                          className={`knowledge-view__test-result knowledge-view__test-result--${testResult.healthy ? 'ok' : 'fail'}`}
-                        >
-                          {testResult.healthy ? (
-                            <>
-                              <CheckGlyph /> Healthy
-                            </>
-                          ) : (
-                            <>
-                              <CloseGlyph /> Connection failed
-                            </>
-                          )}
-                        </span>
-                      )}
-                      {testError && (
-                        <span className="knowledge-view__test-result knowledge-view__test-result--fail">
-                          <CloseGlyph /> {testError}
-                        </span>
-                      )}
+                      <span role="status">
+                        {dirty && !saving ? (
+                          <span className="knowledge-view__test-result knowledge-status__quiet">
+                            Save to test this directory.
+                          </span>
+                        ) : testIsCurrent && testError ? (
+                          <span className="knowledge-view__test-result knowledge-view__test-result--fail">
+                            <CloseGlyph /> {testError}
+                          </span>
+                        ) : testIsCurrent && testResult ? (
+                          <span
+                            className={`knowledge-view__test-result knowledge-view__test-result--${testResult.healthy ? 'ok' : 'fail'}`}
+                          >
+                            {testResult.healthy ? (
+                              <>
+                                <CheckGlyph /> Healthy
+                              </>
+                            ) : (
+                              <>
+                                <CloseGlyph /> Connection failed
+                              </>
+                            )}
+                          </span>
+                        ) : null}
+                      </span>
                     </div>
+                    {saveError && (
+                      <ErrorState
+                        variant="compact"
+                        title="Couldn't save the data directory"
+                        description={describeWriteFailure(
+                          saveError,
+                          'save the data directory',
+                        )}
+                      />
+                    )}
                   </div>
                 ) : status?.vectorDb ? (
                   /*

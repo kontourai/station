@@ -1,0 +1,7 @@
+{
+  "revision": "b9236a95b94e7be742d549ef573485262f83bc66",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The two cited sources only gained list entries for five deletion tests that walk folders, one of them as a repo scan. The rules did not change, and this page gives neither the members nor the length of those lists.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts","scripts/test-impact-manifest.mjs"]}
+  ]
+}

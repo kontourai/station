@@ -1,6 +1,7 @@
 import {
   canTransitionTaskStatus,
   TASK_STATUSES,
+  type TaskGraph,
   type TaskKeptDeclaredPullRequest,
   type TaskRecord,
   type TaskStatus,
@@ -45,6 +46,8 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
+import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
+import { TaskPlanNotice } from '../../workspace-panes/TaskPlanNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
 import { TaskAgentLine } from '../project-page/TaskAgentLine';
@@ -231,16 +234,25 @@ export function TaskRoomHeader({
               },
             ]}
           />
-          {notice && (
-            <p className="task-room-inline-status" role="alert">
-              {notice}
-            </p>
-          )}
         </div>
       </PageFrameActions>
+      {/* Below the controls, so a message never moves them. */}
+      <div className="task-room-header-notices">
+        <ProjectTaskRoomPresenceNotice taskId={task.id} />
+        {notice && (
+          <p className="task-room-inline-status" role="alert">
+            {notice}
+          </p>
+        )}
+      </div>
       {derivation && (
         <div className="task-room-attention">
-          <TaskAgentLine derivation={derivation} presentation={presentation} />
+          {derivation.rung !== 'roomRequest' && (
+            <TaskAgentLine
+              derivation={derivation}
+              presentation={presentation}
+            />
+          )}
           {engine && <span>{engine}</span>}
           {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
             <Tag className="tag--wrap">
@@ -491,12 +503,31 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
   );
 }
 
+/**
+ * The chat whose proposal made this Task, while Station has not recorded that
+ * the proposal's plan was saved with it.
+ */
+export function unconfirmedPlanChat(
+  graph: Pick<TaskGraph, 'links'>,
+): string | undefined {
+  return graph.links.find(
+    (link) =>
+      link.relationType === 'spawned_session' &&
+      link.targetType === 'session' &&
+      link.metadata?.shapingTurnId !== undefined &&
+      link.metadata.proposalBriefSaved !== true,
+  )?.targetId;
+}
+
 export function TaskRoomRail({
   task,
   onBrief,
+  planChatId,
 }: {
   task: TaskRecord;
   onBrief(): void;
+  /** From `unconfirmedPlanChat`: where a plan that was not saved still is. */
+  planChatId?: string;
 }) {
   const scope = useHostRequestAuthorityScope();
   const phone = useIsMobile();
@@ -511,7 +542,22 @@ export function TaskRoomRail({
     current?.kind === 'snapshot' || current?.kind === 'delta'
       ? current
       : undefined;
-  const source = planDocument?.text || task.description || '';
+  // The last plan read stays in view while a later read fails.
+  const lastPlan = useRef<{ taskId: string; text: string }>(undefined);
+  if (planDocument)
+    lastPlan.current = { taskId: task.id, text: planDocument.text };
+  const shownPlan =
+    planDocument?.text ??
+    (lastPlan.current?.taskId === task.id ? lastPlan.current.text : undefined);
+  const source = shownPlan || task.description || '';
+  const unsavedPlanChat = planDocument?.text === '' ? planChatId : undefined;
+  // Refused, or answered as unavailable: either way nobody read the plan.
+  const unread =
+    document.isError || (current !== undefined && planDocument === undefined);
+  // Read again: the checklist on screen now says what was saved.
+  useEffect(() => {
+    if (!unread) setChecklistNotice('');
+  }, [unread]);
   const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
   const { goal, checklist, doneSection, lines, newline, section } =
     taskPlan(source);
@@ -534,7 +580,7 @@ export function TaskRoomRail({
       if (!scope.isCurrent()) return;
       if (planned.kind === 'unchanged') return;
       if (planned.kind !== 'planned') {
-        setChecklistNotice('Station refused the checklist edit.');
+        setChecklistNotice("That change wasn't accepted.");
         return;
       }
       const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
@@ -549,7 +595,7 @@ export function TaskRoomRail({
         fresh.revision !== planDocument.revision
       ) {
         setChecklistNotice(
-          'The plan changed. Check the latest checklist and try again.',
+          'The plan changed meanwhile. Check it and try again.',
         );
         return;
       }
@@ -560,11 +606,9 @@ export function TaskRoomRail({
       });
       if (!scope.isCurrent()) return;
       if (result.kind !== 'committed' && result.kind !== 'duplicate')
-        setChecklistNotice('Station could not save the checklist.');
+        setChecklistNotice("That change wasn't saved.");
     } catch {
-      setChecklistNotice(
-        "Couldn't confirm the checklist edit. Check the plan before trying again.",
-      );
+      setChecklistNotice("Couldn't confirm that change. Check the plan first.");
     } finally {
       try {
         if (scope.isCurrent())
@@ -575,7 +619,7 @@ export function TaskRoomRail({
           );
       } catch {
         setChecklistNotice(
-          "Couldn't refresh the checklist. Open the plan to check it.",
+          "Couldn't confirm that change. Check the plan first.",
         );
       } finally {
         setEditingChecklist(false);
@@ -604,13 +648,12 @@ export function TaskRoomRail({
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
-        ) : (
+        ) : shownPlan === undefined ? null : (
           <p>Add the goal to the plan.</p>
         )}
       </section>
       <section data-phone={phone || undefined}>
         <h3>Done when</h3>
-        {checklistNotice && <p role="status">{checklistNotice}</p>}
         {checklist.length ? (
           <ul className="task-room-checklist">
             {checklist.map((item) => (
@@ -640,7 +683,7 @@ export function TaskRoomRail({
           >
             {doneSection.lines.join('\n')}
           </PlanMarkdown>
-        ) : (
+        ) : shownPlan === undefined || unsavedPlanChat ? null : (
           <p>Add a checklist in the plan.</p>
         )}
       </section>
@@ -653,6 +696,52 @@ export function TaskRoomRail({
           </section>
         ) : null;
       })}
+      {/* Last, so it never changes how the sections above are laid out. */}
+      {unread ? (
+        <TaskPlanNotice
+          title={checklistNotice || "Couldn't load the plan."}
+          attempt={document.errorUpdateCount}
+          action={
+            <Button
+              size="sm"
+              disabled={document.isFetching}
+              onClick={() => void document.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        />
+      ) : checklistNotice ? (
+        <TaskPlanNotice
+          title={checklistNotice}
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                setChecklistNotice('');
+                onBrief();
+              }}
+            >
+              Open plan
+            </Button>
+          }
+        />
+      ) : unsavedPlanChat ? (
+        <TaskPlanNotice
+          title="The plan wasn't saved. Create it again from the chat."
+          action={
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (!(await openChatsStore.openConversation(unsavedPlanChat)))
+                  setChecklistNotice("Couldn't open the chat. Try again.");
+              }}
+            >
+              Open chat
+            </Button>
+          }
+        />
+      ) : null}
     </PageSection>
   );
 }

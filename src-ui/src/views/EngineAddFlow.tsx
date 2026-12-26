@@ -34,6 +34,7 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { Tag } from '../components/Tag';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   type ACPConnectionInfo,
   type ACPConnectionRegistryEntry,
@@ -121,6 +122,48 @@ function foundFacts(entry: ACPConnectionRegistryEntry): string {
   return version ? `Version ${version} · its own sign-in` : 'Its own sign-in';
 }
 
+const accessChanged = 'Your access changed. Reopen the engine list.';
+
+// Per-call callbacks detach when setup closes. A saved connection may still
+// need an explicit Add receipt before it belongs to the operator.
+function useAddNativeEngine({
+  onSuccess,
+  onError: failed,
+}: {
+  onSuccess: (saved: AgentConnectionViewData) => void;
+  onError: (words: string, connection: AgentConnectionViewData) => void;
+}) {
+  const scope = useHostRequestAuthorityScope();
+  const save = useSaveAgentConnectionMutation({ requestScope: scope });
+  const claim = useMaterializeEngineAgentMutation({ requestScope: scope });
+  return (connection: AgentConnectionViewData) => {
+    if (!scope?.isCurrent()) return failed(accessChanged, connection);
+    const onError = (error: Error) => {
+      if (scope.isCurrent())
+        failed(describeStationFailure(error).body, connection);
+    };
+    save.mutate(
+      { connection, isNew: false },
+      {
+        onError,
+        onSuccess: (saved) => {
+          if (!scope.isCurrent()) return;
+          if (!saved.addedBy) return onSuccess(saved);
+          claim.mutate(
+            { engineId: saved.id, explicitAdd: true },
+            {
+              onSuccess: () => {
+                if (scope.isCurrent()) onSuccess(saved);
+              },
+              onError,
+            },
+          );
+        },
+      },
+    );
+  };
+}
+
 /** How many engines the first view of "Install one" shows before "Show N more". */
 const INSTALL_SHOWN = 6;
 
@@ -156,45 +199,22 @@ function EngineAddCatalog({
     retry: () => void;
   } | null>(null);
   const hostName = useDevicePresentation()?.hostName;
-  const claimNative = useMaterializeEngineAgentMutation();
-  const saveNative = useSaveAgentConnectionMutation({
-    onSuccess: (saved: AgentConnectionViewData) => {
-      const open = () => {
-        setAddingId(null);
-        onOpenEngine(saved.id);
-      };
-      if (!saved.addedBy) {
-        open();
-        return;
-      }
-      claimNative.mutate(
-        { engineId: saved.id, explicitAdd: true },
-        {
-          onSuccess: open,
-          onError: (error) => {
-            setAddingId(null);
-            setAddError({
-              id: saved.id,
-              words: describeStationFailure(error).body,
-              retry: () => addFoundNative(saved),
-            });
-          },
-        },
-      );
-    },
-    onError: (error: Error, submitted) => {
+  const requestScope = useHostRequestAuthorityScope();
+  const saveNative = useAddNativeEngine({
+    onSuccess: (saved) => {
       setAddingId(null);
-      const connection = (submitted as { connection: AgentConnectionViewData })
-        ?.connection;
-      if (!connection) return;
+      onOpenEngine(saved.id);
+    },
+    onError: (words, connection) => {
+      setAddingId(null);
       setAddError({
         id: connection.id,
-        words: `${connection.name} couldn't be added. ${describeStationFailure(error).body}`,
+        words: `${connection.name} couldn't be added. ${words}`,
         retry: () => addFoundNative(connection),
       });
     },
   });
-  const connectEntry = useConnectAndMaterializeEngineMutation();
+  const connectEntry = useConnectAndMaterializeEngineMutation({ requestScope });
   const { data: registryStatus, refetch: refetchRegistryStatus } =
     useACPPublicRegistrySource() as {
       data?: ACPPublicRegistrySourceStatus;
@@ -273,21 +293,33 @@ function EngineAddCatalog({
     if (addingId) return;
     setAddingId(connection.id);
     setAddError(null);
-    saveNative.mutate({ connection, isNew: false });
+    saveNative(connection);
   }
 
   function addFoundEntry(entry: ACPConnectionRegistryEntry) {
     if (addingId) return;
+    if (!requestScope?.isCurrent()) {
+      setAddError({
+        id: entry.id,
+        words: accessChanged,
+        retry: () => addFoundEntry(entry),
+      });
+      return;
+    }
     setAddingId(entry.id);
     setAddError(null);
     connectEntry.mutate(entry.id, {
-      onSuccess: () => onOpenEngine(entry.id),
-      onError: (error) =>
-        setAddError({
-          id: entry.id,
-          words: `${entry.name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
-          retry: () => addFoundEntry(entry),
-        }),
+      onSuccess: () => {
+        if (requestScope.isCurrent()) onOpenEngine(entry.id);
+      },
+      onError: (error) => {
+        if (requestScope.isCurrent())
+          setAddError({
+            id: entry.id,
+            words: `${entry.name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
+            retry: () => addFoundEntry(entry),
+          });
+      },
       onSettled: () => setAddingId(null),
     });
   }
@@ -595,30 +627,13 @@ function NativeEngineSetup({
   const [saved, setSaved] = useState<AgentConnectionViewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const startChat = useStartChatWithEngine();
-  const claimNative = useMaterializeEngineAgentMutation();
-  const save = useSaveAgentConnectionMutation({
-    onSuccess: (result: AgentConnectionViewData) => {
-      const finish = () => {
-        setSaved(result);
-        setStage('result');
-      };
-      if (!result.addedBy) {
-        finish();
-        return;
-      }
-      claimNative.mutate(
-        { engineId: result.id, explicitAdd: true },
-        {
-          onSuccess: finish,
-          onError: (error) => {
-            setError(describeStationFailure(error).body);
-            setStage('error');
-          },
-        },
-      );
+  const save = useAddNativeEngine({
+    onSuccess: (result) => {
+      setSaved(result);
+      setStage('result');
     },
-    onError: (mutationError: Error) => {
-      setError(describeStationFailure(mutationError).body);
+    onError: (words) => {
+      setError(words);
       setStage('error');
     },
   });
@@ -640,7 +655,7 @@ function NativeEngineSetup({
   const add = () => {
     setStage('checking');
     setError(null);
-    save.mutate({ connection, isNew: false });
+    save(connection);
   };
   const presentation = saved ? nativePresentation(saved) : null;
   const ready = presentation?.readiness === 'Ready';

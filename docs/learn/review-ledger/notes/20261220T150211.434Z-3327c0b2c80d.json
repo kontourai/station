@@ -1,0 +1,9 @@
+{
+  "revision": "618b5923c2affb79b0f453487c95984a892e4521",
+
+  "notes": [
+    {"path":"docs/user/skills.md","note":"Checked Your skills, Browse, the editor and the removal menu against SkillsView and its routed tests. An unfinished edit blocks removal. The confirmation names the skill, and cancellation retains it. Traced the registry DELETE to removeInstalledSkill deleting the local package. Checked import against the request schema, the empty and unreadable file tests and per-file result handling. Empty files block the request before upload.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx","src-ui/src/components/modals/ImportSkillsModal.tsx","src-ui/src/__tests__/ImportSkillsModal.test.tsx","src-ui/src/__tests__/SkillsView.navigation.test.tsx","src-server/services/agents/skill-service-install.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Use a skill section and its cited SkillsView, import and navigation code. The standalone Markdown importer still returns per-file outcomes on a submitted batch. Empty files now stop the batch at file selection. The local removal guard does not change the overview, Back to overview, Codex prompts, or visual skill and chat flows.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SkillsView.navigation.test.tsx","src-ui/src/__tests__/SkillsView.test.tsx","src-ui/src/components/modals/ImportSkillsModal.tsx","src-ui/src/views/SkillsView.tsx"]}
+  ]
+}

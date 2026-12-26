@@ -1,0 +1,7 @@
+{
+  "revision": "c53385c510b80b74c5e425e592d2e869057f5d3f",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the link to the Session API page after its seed refusal paragraph gained the refused start case. The decision and its flag are about routing managed chat and are unchanged.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]}
+  ]
+}

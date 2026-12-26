@@ -15,7 +15,8 @@ primitive; the current adoption boundary is described below.
 ## Current cascade
 
 [Station's entry stylesheet](../../src-ui/src/index.css) imports local fonts and
-layout/motion tokens, then the package's fonts, token entry and React styles.
+layout/motion tokens, then the package's fonts, base tokens (`tokens.css`) and
+React styles. Each part that opens later brings its own styles in its own file.
 Core chrome aliases such as `--bg-primary`, `--text-primary`, `--border-primary`
 and `--accent-primary` derive from `--k-*`; intermediate text/surface colors use
 local mixes. Functional status colors and layout, layer and motion tokens also
@@ -26,8 +27,10 @@ reading existing Station components; this guidance does not claim their
 migration is complete.
 
 Station does not currently select a package `theme-console`/`theme-flow`/
-`theme-survey`/`theme-surface` class. It consumes the base dark/light skin and
-applies local adoption rules. `:root.is-dev-build` and `data-app-channel`
+`theme-survey`/`theme-surface` class, and it does not load their styles
+(`@kontourai/ui/themes.css`). A plugin that uses one
+[brings it along](plugins.md#styles). Station consumes the base dark/light skin
+and applies local adoption rules. `:root.is-dev-build` and `data-app-channel`
 selectors override the brand/contrast pair and the interaction roles
 (`--k-action`, `--k-action-contrast`, `--k-focus`), and select channel logo
 assets. These are existing Station channel overrides, not new shared product
@@ -568,6 +571,11 @@ checks explicitly NOT_VERIFIED.
 The shell stylesheet gives native selects a shared token-based background,
 foreground, border, spacing and disabled treatment. The root `color-scheme`
 follows the selected app theme so platform option menus use the same light or
-dark mode. Editors keep the native arrow; compact custom pickers continue to
-use `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph`. Keep native select
-labels and keyboard behavior when applying page-specific sizing.
+dark mode. Keep native select labels and keyboard behavior when applying
+page-specific sizing.
+
+New shell controls use a shared choice menu instead (see
+[frontend patterns](../patterns/frontend.md)). Compact pickers use
+`.choice-trigger`, `.choice-caret` and `ArrowDownGlyph`. In a form, give
+`ChoiceMenu` a `fieldId`: its label points at the control, the value keeps the
+phone field size, and the list opens at least as wide as the control.

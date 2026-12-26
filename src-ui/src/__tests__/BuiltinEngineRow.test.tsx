@@ -37,7 +37,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   useReconnectACPConnectionMutation: () => ({
     mutateAsync: vi.fn().mockResolvedValue(true),
   }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+
+const scope = {
+  apiBase: 'https://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
 }));
 
 vi.mock('../hooks/useSystemStatus', () => ({

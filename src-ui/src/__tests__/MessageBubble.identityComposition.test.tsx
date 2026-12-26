@@ -179,7 +179,7 @@ describe('assistant row identity composition (station#1434)', () => {
     );
   });
 
-  it('renders requested and reported models as two LABELLED claims when they disagree, and never repeats either', async () => {
+  it('names only the model that answered when it is not the one asked for, and keeps both in the details', async () => {
     const { container } = renderRow({
       role: 'assistant',
       content: 'Here is the answer.',
@@ -194,44 +194,35 @@ describe('assistant row identity composition (station#1434)', () => {
       }),
     });
 
-    const claims = container.querySelector('.message__model-claims');
-    expect(claims).toBeTruthy();
-    expect(within(claims as HTMLElement).getByText('Requested')).toBeTruthy();
-    expect(within(claims as HTMLElement).getByText('Reported')).toBeTruthy();
-
-    // The label and the value are separate WORDS, not one welded token: the
-    // rendered text a person reads (and a screen reader announces, and a
-    // copy-paste yields) is "Requested Sonnet Latest". #1536 B5: the VALUE is
-    // the shared identity label, never the raw observed id, which now lives in
-    // the title alongside it.
+    // The transcript says once that another model answered, so a reply names
+    // only its own. The label and the value are separate WORDS, not one
+    // welded token, and the value is the shared identity label (#1536 B5).
     const rendered = Array.from(
-      (claims as HTMLElement).querySelectorAll('.message__model-claim'),
-    ).map((claim) => claim.textContent);
-    expect(rendered).toEqual([
-      'Requested Sonnet Latest',
-      'Reported Sonnet 9 20260701',
+      container.querySelectorAll('.message__model-claim'),
+    );
+    expect(rendered.map((claim) => claim.textContent)).toEqual([
+      'Model Sonnet 9 20260701',
     ]);
-
-    // Each model identity is claimed exactly once on the row — the card's
-    // collapsed pill does not restate the model the row already labels.
-    expect(occurrences(container, 'Sonnet 9 20260701')).toBe(1);
-    // 'Sonnet Latest' is a substring of nothing else here.
-    expect(occurrences(container, 'Sonnet Latest')).toBe(1);
-    // And the raw ids reach the reader only through the claim titles.
+    expect(occurrences(container, 'Sonnet Latest')).toBe(0);
+    // Both observed ids stay in the tooltip.
+    expect(rendered[0]?.getAttribute('title')).toBe(
+      'Model requested (sonnet-latest) · Model reported by engine (sonnet-9-20260701)',
+    );
     expect(occurrences(container, 'sonnet-9-20260701')).toBe(0);
 
     // And the legacy bare badge is gone: no unlabelled model claim survives.
     expect(container.querySelector('.message__model-badge')).toBeNull();
 
-    // With BOTH facts stated on the row, the dialog-hosted card still opens
-    // as the checkable record.
+    // The dialog-hosted card is the checkable record of both.
     await openProvenanceDialog();
     const card = screen.getByLabelText('Answer provenance for turn turn-7');
     const summary = card.querySelector('.turn-provenance__summary');
     expect(summary?.textContent).toContain('Provenance');
+    expect(card.textContent).toContain('sonnet-latest');
+    expect(card.textContent).toContain('sonnet-9-20260701');
   });
 
-  it('keeps the request’s options attached to the claim that names the request, attributed so they never read as engine-reported', () => {
+  it('says the request’s options are Station’s, so they never read as engine-reported', () => {
     const { container } = renderRow({
       role: 'assistant',
       content: 'Here is the answer.',
@@ -243,16 +234,10 @@ describe('assistant row identity composition (station#1434)', () => {
       }),
     });
 
-    const [requested, reported] = Array.from(
-      container.querySelectorAll('.message__model-claim'),
-    );
-    // The hover text a person reads: options ride the requested claim…
-    expect(requested.getAttribute('title')).toBe(
-      'Model requested (sonnet-latest) · Station requested: Reasoning effort: high',
-    );
-    // …and never the reported one, which would read as the engine's report.
-    expect(reported.getAttribute('title')).toBe(
-      'Model reported by engine (sonnet-9-20260701)',
+    expect(
+      container.querySelector('.message__model-claim')?.getAttribute('title'),
+    ).toBe(
+      'Model requested (sonnet-latest) · Model reported by engine (sonnet-9-20260701) · Station requested: Reasoning effort: high',
     );
   });
 
@@ -271,7 +256,7 @@ describe('assistant row identity composition (station#1434)', () => {
 
     const claims = container.querySelectorAll('.message__model-claim');
     expect(claims).toHaveLength(1);
-    expect(claims[0].textContent).toBe('Reported Sonnet 9 20260701');
+    expect(claims[0].textContent).toBe('Model Sonnet 9 20260701');
     expect(claims[0].getAttribute('title')).toBe(
       'Model reported by engine (sonnet-9-20260701) · Station requested: Reasoning effort: high',
     );

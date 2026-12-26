@@ -1,0 +1,21 @@
+{
+  "revision": "e41f890ef3956a8d6d73e5c4b4a80e7591ab3993",
+
+  "notes": [
+    {"path":"docs/design/private-cloud-environment.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The smoke run waits for the credential before it uses it; no page describes that step.","inputs":["scripts/container-smoke.sh"]}
+  ]
+}

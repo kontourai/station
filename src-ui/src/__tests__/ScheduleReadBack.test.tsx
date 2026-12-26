@@ -103,6 +103,22 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     previewState.isLoading = false;
   });
 
+  test('a Project hold replaces a pending forecast without hiding the rule', () => {
+    const schedule = { kind: 'cron', expr: '0 8 * * 1-5' } as const;
+    previewState.isLoading = true;
+    const { rerender } = render(<ScheduleReadBack schedule={schedule} />);
+    expect(
+      screen.getByRole('status', { name: 'Loading next runs' }),
+    ).toBeTruthy();
+    rerender(
+      <ScheduleReadBack schedule={schedule} holdReason="Project unavailable" />,
+    );
+    expect(previewCalls.at(-1)?.cron).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText(/^Weekdays at 8:00 AM/)).toBeTruthy();
+    expect(screen.getByText('Project unavailable')).toBeTruthy();
+  });
+
   test('reads the rule with the next three dates, once for Once, and about for an interval', () => {
     previewState.data = [
       '2030-01-07T08:00:00Z',
@@ -165,7 +181,15 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
   test.each([
     ['*/15 * * * *', 'Every 15 minutes'],
     ['30 */2 * * *', 'Every 2 hours at :30'],
-    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5 PM, Monday through Friday'],
+    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5:45 PM, Monday through Friday'],
+    ['0 8 * * 7', 'Sundays at 8:00 AM'],
+    ['0 8 * * 1-7', 'At 8:00 AM on Monday through Sunday'],
+    ['0 8 * * 1-5/2', 'Custom schedule'],
+    ['0 8 * 1-5 *', 'Custom schedule'],
+    ['0 8 1 * 3', 'Custom schedule'],
+    ['15-30/5 * * * *', 'Custom schedule'],
+    ['0 */5 * * *', 'Custom schedule'],
+    ['* 8 * * *', 'Custom schedule'],
     [
       '30 1,3,5,7,9,11,13,15,17,19,21,23 * * *',
       'Every 2 hours, including 1:30 AM',

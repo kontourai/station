@@ -1,13 +1,21 @@
 /** @vitest-environment jsdom */
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  current: true,
   engines: [] as ExternalEngineReadinessProjection[],
   connect: vi.fn(),
   materialize: vi.fn(),
+}));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'a',
+    isCurrent: () => state.current,
+  }),
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({
@@ -30,6 +38,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  state.current = true;
   state.engines = [];
   state.connect.mockReset();
   state.materialize.mockReset();
@@ -215,3 +224,39 @@ test('a failed candidate with a recorded start failure names the cause', async (
     "Station couldn't start Goose. Check that it's installed on the computer Station runs on.",
   );
 });
+
+test.each(['success', 'failure'])(
+  'a late registry %s after an account change cannot refresh or try a second engine',
+  async (outcome) => {
+    state.engines = ['codex', 'claude'].map((id) => ({
+      engineId: engineId(id),
+      name: id,
+      detected: true,
+      ready: false,
+      source: 'registry',
+      reason: 'not_connected',
+      registryEntryId: id,
+    }));
+    const refresh = vi.fn();
+    const done = vi.fn();
+    state.connect.mockImplementationOnce(async () => {
+      state.current = false;
+      if (outcome === 'failure') throw new Error('previous account');
+      return { data: {}, created: true };
+    });
+    await act(async () => {
+      render(
+        <AutomaticEnginePreparation
+          agents={[]}
+          refresh={refresh}
+          onComplete={done}
+          onStart={vi.fn()}
+          isCurrent={() => true}
+        />,
+      );
+    });
+    expect(state.connect).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+  },
+);

@@ -4,7 +4,14 @@
 
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // ── Mutable hook state, reset per test ──────────────────────────────────────
@@ -36,9 +43,15 @@ interface ReposResultLike {
   repos: RepoLike[];
 }
 
+const REVISION = 'a'.repeat(64);
+/** What every commit here sends beside its message. */
+const SHOWN = { revision: REVISION, paths: ['src/app.ts'] };
+
 const state = {
+  files: [{ path: 'src/app.ts', change: 'changed', staged: false }],
   commitError: null as Error | null,
   checkoutError: null as Error | null,
+  pushError: null as Error | null,
   // The path the most recent useGitStatus call was made against — lets tests
   // assert which repo the toolbar is currently targeting.
   statusPath: null as string | null,
@@ -56,6 +69,7 @@ const state = {
       sha: string;
       date: string;
       current: boolean;
+      openIn?: string;
     }>,
     isLoading: false,
     error: null as Error | null,
@@ -69,6 +83,9 @@ const state = {
   },
 };
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 vi.mock('../hooks/useGitStatus', () => ({
   // #2412: git reads name the Project first; the mock keys on the folder.
   useGitStatus: (_projectSlug: string | null, path: string | null) => {
@@ -101,17 +118,28 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       error: state.checkoutError,
     };
   },
+  useCodingChangesQuery: () => ({
+    data: { diff: '', files: state.files, revision: REVISION },
+    isLoading: false,
+    isError: false,
+  }),
   useGitCommitMutation: (...args: unknown[]) => {
     hookArgs.commit = args;
     return { mutate: commitMutate, isPending: false, error: state.commitError };
   },
   useGitPushMutation: (...args: unknown[]) => {
     hookArgs.push = args;
-    return { mutate: pushMutate, isPending: false, error: null };
+    return {
+      mutate: pushMutate,
+      reset: vi.fn(),
+      isPending: false,
+      error: state.pushError,
+    };
   },
 }));
 
 import { BranchToolbar } from '../components/coding-layout/BranchToolbar';
+import { forgetCommitChoices } from '../components/coding-layout/commit-choices';
 
 /** The repo-present branch of the union, so callers can extend it. */
 type RepoGitStatus = Extract<GitStatusResult, { isRepo: true }>;
@@ -155,7 +183,14 @@ const MULTI_REPO: ReposResultLike = {
   ],
 };
 
+/** The notice on screen: its strip has a tone only while it says something. */
+const notice = () =>
+  document.querySelector<HTMLElement>('.attached-notice__strip[data-tone]');
+const said = () => notice()?.textContent ?? null;
+
 beforeEach(() => {
+  state.pushError = null;
+  forgetCommitChoices();
   state.commitError = null;
   state.checkoutError = null;
   state.statusPath = null;
@@ -198,6 +233,69 @@ describe('BranchToolbar', () => {
     expect(checkoutMutate).toHaveBeenCalledWith({ branch: 'feature/x' });
   });
 
+  test('a branch another folder has open says so before the click, and is refused at the button', () => {
+    state.branches = {
+      ...state.branches,
+      data: [
+        { name: 'main', sha: 'aaa', date: 'now', current: true },
+        {
+          name: 'tides',
+          sha: 'bbb',
+          date: 'now',
+          current: false,
+          openIn: 'work/harbor-tides',
+        },
+      ],
+    };
+    const view = render(
+      <BranchToolbar projectSlug="acme" workingDir="/repo" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(
+      screen.getAllByRole('menuitemradio').map((item) => item.textContent),
+    ).toEqual(['main', 'tidesOpen in harbor-tides']);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /tides/ }));
+
+    state.checkoutError = new StationHttpError(
+      409,
+      'tides is already open in another folder: work/harbor-tides',
+      { code: 'branch-open-elsewhere' },
+    );
+    view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    expect(said()).toBe(
+      'Still on maintides is already open in another folder: work/harbor-tides',
+    );
+    // Opening the list again takes it away from the first entries.
+    resetCheckout.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(resetCheckout).toHaveBeenCalledOnce();
+  });
+
+  test('folders that already share a branch are told, with the way out below', () => {
+    state.branches = {
+      ...state.branches,
+      data: [
+        {
+          name: 'main',
+          sha: 'aaa',
+          date: 'now',
+          current: true,
+          openIn: 'work/harbor-tides',
+        },
+      ],
+    };
+    render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(screen.getByRole('menuitemradio').textContent).toBe(
+      'mainAlso open in harbor-tides',
+    );
+    expect(
+      screen.getByRole('menu', { name: 'Branches' }).textContent,
+    ).toContain('Make a new branch to keep them apart.');
+    expect(screen.getByRole('menuitem', { name: /New branch/ })).toBeTruthy();
+    expect(checkoutMutate).not.toHaveBeenCalled();
+  });
+
   test('a failed checkout points to local changes and does not mask the next commit', () => {
     state.checkoutError = new StationHttpError(400, 'private git diagnostic');
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
@@ -207,7 +305,7 @@ describe('BranchToolbar', () => {
     fireEvent.change(screen.getByLabelText('Commit message'), {
       target: { value: 'Keep my edits' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     expect(resetCheckout).toHaveBeenCalledOnce();
     expect(commitMutate).toHaveBeenCalledOnce();
     expect(checkoutMutate).not.toHaveBeenCalled();
@@ -238,9 +336,9 @@ describe('BranchToolbar', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     const input = screen.getByLabelText('Commit message');
     fireEvent.change(input, { target: { value: 'wip: changes' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     expect(commitMutate).toHaveBeenCalledWith(
-      { message: 'wip: changes' },
+      { message: 'wip: changes', ...SHOWN },
       expect.anything(),
     );
   });
@@ -255,15 +353,19 @@ describe('BranchToolbar', () => {
     const view = render(
       <BranchToolbar projectSlug="acme" workingDir="/repo" />,
     );
-    const input = screen.getByPlaceholderText('Commit message (1)');
+    const input = screen.getByLabelText('Commit message');
     fireEvent.change(input, { target: { value: 'merge' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
-    state.commitError = new StationHttpError(409, 'diagnostic', {
-      code: 'unresolved-conflicts',
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
+    state.commitError = new StationHttpError(
+      409,
+      'Resolve and stage the conflicting files in Git, then commit again',
+      {
+        code: 'unresolved-conflicts',
+      },
+    );
     view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Resolve and stage the conflicting files in Git, then commit again.',
+    expect(said()).toContain(
+      'Resolve and stage the conflicting files in Git, then commit again',
     );
     expect(screen.getByDisplayValue('merge')).toBe(input);
     expect(commitMutate).toHaveBeenCalledOnce();
@@ -282,7 +384,7 @@ describe('BranchToolbar', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(commitMutate).toHaveBeenCalledWith(
-      { message: 'IME commit message' },
+      { message: 'IME commit message', ...SHOWN },
       expect.anything(),
     );
   });
@@ -293,12 +395,10 @@ describe('BranchToolbar', () => {
     // Happy path: a genuinely resolved, genuinely clean tree has nothing to
     // commit, so the pane shows nothing to commit with — no disabled field,
     // no disabled button. The tri-state fix must not regress this case.
-    expect(screen.queryByRole('button', { name: 'Commit changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Commit 1 file' })).toBeNull();
     expect(screen.queryByLabelText('Commit message')).toBeNull();
     // Push stays: the ahead count is what it carries.
-    expect(
-      screen.getByRole('button', { name: 'Push 2 commit(s)' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Push 2 commits' })).toBeTruthy();
   });
 
   test('showCommit={false} keeps the first row and drops the commit row even on a dirty tree', () => {
@@ -310,19 +410,19 @@ describe('BranchToolbar', () => {
       />,
     );
     expect(screen.queryByLabelText('Commit message')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Commit changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Commit 1 file' })).toBeNull();
     expect(
       screen.getByRole('button', { name: /Current branch: main/ }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Push 2 commit(s)' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Push 2 commits' })).toBeTruthy();
   });
 
   test('a commit that empties the tree hands focus to the branch chip, not <body>', () => {
     commitMutate.mockImplementation(
-      (_input: unknown, opts?: { onSuccess?: () => void }) =>
-        opts?.onSuccess?.(),
+      (
+        _input: unknown,
+        opts?: { onSuccess?: (result: { sha: string }) => void },
+      ) => opts?.onSuccess?.({ sha: 'committed' }),
     );
     const view = render(
       <BranchToolbar projectSlug="acme" workingDir="/repo" />,
@@ -330,7 +430,7 @@ describe('BranchToolbar', () => {
     const input = screen.getByLabelText('Commit message') as HTMLInputElement;
     input.focus();
     fireEvent.change(input, { target: { value: 'Ship it' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     // The status read comes back clean: the row leaves, focus moves on.
     state.statusByRoot = { '/repo': makeStatus('main', false) };
     view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
@@ -338,11 +438,48 @@ describe('BranchToolbar', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: /Current branch: main/ }),
     );
+    // The answer stays when the row that gave it has gone.
+    expect(said()).toContain('Committed 1 file');
+  });
+
+  test.each([
+    { name: 'leaves by itself', changedByHook: [], stays: false },
+    {
+      name: 'stays when a hook changed files',
+      changedByHook: ['a.ts'],
+      stays: true,
+    },
+  ])('the notice that a commit worked $name', ({ changedByHook, stays }) => {
+    vi.useFakeTimers();
+    try {
+      commitMutate.mockImplementation(
+        (_input: unknown, opts?: { onSuccess?: (result: object) => void }) =>
+          opts?.onSuccess?.({ sha: 'committed', changedByHook }),
+      );
+      render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+      const input = screen.getByLabelText('Commit message');
+      fireEvent.change(input, { target: { value: 'Ship it' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
+      expect(notice()).not.toBeNull();
+      // Not while the keyboard is on its Dismiss button.
+      const close = screen.getByRole('button', { name: 'Dismiss' });
+      close.focus();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(notice()).not.toBeNull();
+      close.blur();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(notice() !== null).toBe(stays);
+      // The next commit starts: the last answer is over.
+      fireEvent.change(input, { target: { value: 'Next' } });
+      expect(notice()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('Push is an icon that counts the commits ahead, and bare when none', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
-    const push = screen.getByRole('button', { name: 'Push 2 commit(s)' });
+    const push = screen.getByRole('button', { name: 'Push 2 commits' });
     // No word on the control: the glyph and the count.
     expect(push.textContent).toBe('2');
     expect(push.querySelector('svg')).toBeTruthy();
@@ -366,15 +503,18 @@ describe('BranchToolbar', () => {
     expect(input.placeholder).not.toMatch(/clean/i);
     expect(input.disabled).toBe(false);
     const button = screen.getByRole('button', {
-      name: 'Commit changes',
+      name: 'Commit 1 file',
     }) as HTMLButtonElement;
-    // Still gated on having a message to type, not on the unresolved status.
-    expect(button.disabled).toBe(true);
+    // It asks for a message, whatever the unresolved status.
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(said()).toContain('Write a message first');
+    expect(commitMutate).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: 'wip' } });
     expect(
       (
         screen.getByRole('button', {
-          name: 'Commit changes',
+          name: 'Commit 1 file',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
@@ -393,9 +533,9 @@ describe('BranchToolbar', () => {
     expect(input.placeholder).not.toMatch(/clean/i);
     expect(input.disabled).toBe(false);
     fireEvent.change(input, { target: { value: 'wip: recover' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     expect(commitMutate).toHaveBeenCalledWith(
-      { message: 'wip: recover' },
+      { message: 'wip: recover', ...SHOWN },
       expect.anything(),
     );
   });
@@ -403,7 +543,10 @@ describe('BranchToolbar', () => {
   test('Push fires push', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     fireEvent.click(screen.getByRole('button', { name: /Push/ }));
-    expect(pushMutate).toHaveBeenCalledWith({ setUpstream: true });
+    expect(pushMutate).toHaveBeenCalledWith(
+      { setUpstream: true },
+      expect.anything(),
+    );
   });
 
   /**
@@ -412,6 +555,83 @@ describe('BranchToolbar', () => {
    * `absent` is a positive observation; `unknown` is not, and taking the
    * action away on no evidence is the mirror defect.
    */
+  test('with nothing left to commit, what is not pushed yet offers Push where the list was', () => {
+    const status = (change: object) => {
+      state.statusByRoot = {
+        '/repo': { ...makeStatus('fix/tide', false), ahead: 0, ...change },
+      };
+    };
+    // A new branch follows none, so it is ahead of none and still unpushed.
+    status({ unpushed: 1 });
+    const bar = (showCommit?: boolean) => (
+      <BranchToolbar
+        projectSlug="acme"
+        workingDir="/repo"
+        showCommit={showCommit}
+      />
+    );
+    const { rerender } = render(bar());
+    const row = screen.getByText('1 commit not pushed').parentElement!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Push' }));
+    expect(pushMutate).toHaveBeenCalledTimes(1);
+    act(() => pushMutate.mock.calls[0]![1].onSuccess());
+    expect(said()).toContain('Pushed 1 commit');
+
+    for (const change of [
+      { unpushed: 0 },
+      { unpushed: 1, remote: 'absent' },
+      { unpushed: 1, changes: ['M src/app.ts'], unstaged: 1 },
+    ]) {
+      status(change);
+      rerender(bar());
+      expect(screen.queryByText('1 commit not pushed')).toBeNull();
+    }
+    // The pull requests view has its own work to show.
+    status({ unpushed: 1 });
+    rerender(bar(false));
+    expect(screen.queryByText('1 commit not pushed')).toBeNull();
+  });
+
+  test.each([
+    [
+      new StationHttpError(
+        409,
+        'Not pushed: Station pushes only to https:// or SSH addresses.',
+        { code: 'remote-unsupported-transport' },
+      ),
+      0,
+      'Station pushes only to https:// or SSH addresses.',
+    ],
+    [
+      new StationHttpError(400, '! [rejected] main -> main (fetch first)'),
+      2,
+      'The remote is 2 commits ahead. Pull in a terminal, then push again.',
+    ],
+  ])(
+    'a refused push says why at the button that asked, once: %s',
+    (error, behind, why) => {
+      state.pushError = error;
+      for (const clean of [true, false]) {
+        state.statusByRoot = {
+          '/repo': { ...makeStatus('main', !clean), unpushed: 1, behind },
+        };
+        const { container } = render(
+          <BranchToolbar projectSlug="acme" workingDir="/repo" />,
+        );
+        expect(said()).toContain('Not pushed');
+        expect(said()).toContain(why);
+        expect(
+          container.querySelectorAll('.attached-notice__strip[data-tone]'),
+        ).toHaveLength(1);
+        expect(notice()!.closest('.branch-toolbar__unpushed') !== null).toBe(
+          clean,
+        );
+        expect(container.querySelector('.branch-toolbar__error')).toBeNull();
+        cleanup();
+      }
+    },
+  );
+
   describe('Push and the remote it needs', () => {
     test('is disabled, and says why, when the checkout has no remote', () => {
       state.statusByRoot = {
@@ -443,7 +663,10 @@ describe('BranchToolbar', () => {
         }) as HTMLButtonElement;
         expect(push.disabled).toBe(false);
         fireEvent.click(push);
-        expect(pushMutate).toHaveBeenCalledWith({ setUpstream: true });
+        expect(pushMutate).toHaveBeenCalledWith(
+          { setUpstream: true },
+          expect.anything(),
+        );
       },
     );
   });

@@ -1,0 +1,7 @@
+{
+  "revision": "7d7fdaca6b3080bb84bf300a1aaf1ffcb540716a",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the lines that send readers to the coverage matrix. The Projects row only gained the message box focus check after Create, so the plan's pointer and its description of the matrix still hold.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

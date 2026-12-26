@@ -62,7 +62,18 @@ export function AgentEditorSkillsTab({
             return (
               <PageRow
                 key={name}
-                title={name}
+                title={
+                  skill ? (
+                    <InlineLink
+                      className="agent-page__source"
+                      to={skillDetailPath(skill.name)}
+                    >
+                      {skill.name}
+                    </InlineLink>
+                  ) : (
+                    name
+                  )
+                }
                 tag={skill && <Tag>{skillOriginTag(skill)}</Tag>}
                 description={
                   runs === undefined

@@ -11,7 +11,12 @@ import {
 } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
-import { duplicateAutomationPrefill } from './automationRow';
+import {
+  duplicateAutomationPrefill,
+  ownChatMessage,
+  pauseMessage,
+} from './automationRow';
+import { ANSWER_IN_CHAT } from './automationRuns';
 import { DeleteAutomationDialog } from './DeleteAutomationDialog';
 import type { useAutomationActions } from './useAutomationActions';
 import type { useRunNow } from './useRunNow';
@@ -28,6 +33,7 @@ export function AutomationActionBar({
   running,
   actions,
   onSeeRun,
+  onAnswer,
 }: {
   job: SchedulerJob;
   /** A one-time automation that has had its run has nothing to pause. */
@@ -36,13 +42,19 @@ export function AutomationActionBar({
   actions: Actions;
   /** Opens the run Run now answered with. */
   onSeeRun: (runId: string) => void;
+  /** Opens the chat whose question holds up the run, while one does. */
+  onAnswer?: () => void;
 }) {
   const authority = useHostRequestAuthorityScope();
   const label = jobLabel(job);
-  const runNow = (
+  const runNow = onAnswer ? (
+    <Button size="sm" variant="primary" onClick={onAnswer}>
+      {ANSWER_IN_CHAT}
+    </Button>
+  ) : (
     <Button
       size="sm"
-      disabled={running || actions.runPending}
+      disabled={!!job.projectHold || running || actions.runPending}
       aria-busy={actions.runPending || undefined}
       onClick={actions.runNow.start}
     >
@@ -50,7 +62,14 @@ export function AutomationActionBar({
     </Button>
   );
   const toggle = (
-    <Button size="sm" disabled={actions.togglePending} onClick={actions.toggle}>
+    <Button
+      size="sm"
+      disabled={
+        actions.togglePending ||
+        (!job.enabled && job.projectHold === 'unavailable')
+      }
+      onClick={actions.toggle}
+    >
       {job.enabled ? 'Pause' : 'Resume'}
     </Button>
   );
@@ -59,7 +78,9 @@ export function AutomationActionBar({
       <ActionRow
         overflowLabel={`More actions for ${label}`}
         status={
-          actions.runNow.ranFailed || actions.runNow.state.kind !== 'idle' ? (
+          // A run that waits has started: its question is what counts now.
+          !onAnswer &&
+          (actions.runNow.ranFailed || actions.runNow.state.kind !== 'idle') ? (
             <RunNowOutcome runNow={actions.runNow} onSeeRun={onSeeRun} />
           ) : undefined
         }
@@ -70,7 +91,7 @@ export function AutomationActionBar({
             key: 'edit',
             label: 'Edit',
             haspopup: 'dialog' as const,
-            disabled: !authority,
+            disabled: !authority || job.projectHold === 'unavailable',
             onSelect: () => {
               if (authority) schedulerJobDialogStore.open({ authority, job });
             },
@@ -158,7 +179,7 @@ export function AutomationDialogs({
         <ConfirmModal
           isOpen
           title="Pause automation"
-          message={`Pausing '${label}' stops the run in progress.`}
+          message={pauseMessage(label)}
           variant="warning"
           confirmLabel="Pause"
           onConfirm={() => {
@@ -166,6 +187,18 @@ export function AutomationDialogs({
             actions.changeEnabled(false);
           }}
           onCancel={actions.dismissPause}
+        />
+      )}
+      {actions.confirmOwnChat && (
+        <ConfirmModal
+          isOpen
+          title="Let it run in its own chat?"
+          message={ownChatMessage(job)}
+          confirmLabel="Use its own chat"
+          pending={actions.ownChatPending}
+          error={actions.ownChatError}
+          onConfirm={actions.useOwnChat}
+          onCancel={actions.closeOwnChat}
         />
       )}
       {actions.deleting && (

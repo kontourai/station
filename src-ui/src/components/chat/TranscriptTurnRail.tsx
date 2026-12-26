@@ -23,6 +23,7 @@ const RAIL_MIN_COLUMN_WIDTH_PX = 560;
 const RAIL_MIN_TRANSCRIPT_HEIGHT_PX = 200;
 
 const MARKER_TEXT: Record<TranscriptTurnMarker, string> = {
+  unknown: 'Outcome unknown',
   failed: 'Ended with an error',
   subagent: 'Started a sub-agent',
 };

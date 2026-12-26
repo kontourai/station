@@ -7,6 +7,10 @@ import type { ProjectRoomActor } from '@kontourai/station-contracts/project-room
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { assertSafeLayoutPathSegment } from '../../domain/storage-adapter.js';
+import {
+  isProjectAccessUnanswered,
+  ProjectAccessUnansweredError,
+} from '../../services/projects/project-access-recheck.js';
 import type { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import type {
   ProjectMembershipAuthority,
@@ -33,6 +37,15 @@ interface Dependencies {
   member(request: Request): Promise<ProjectMembershipAuthority | undefined>;
   authority(request: Request): ProjectMembershipAuthority;
   current(request: Request): boolean;
+  /**
+   * The sign-in behind the request, when the deployment has one. `refresh`
+   * asks its provider again, since every other check here reads the last
+   * answer; `silent` says that answer was none at all.
+   */
+  account?: {
+    refresh(request: Request): Promise<unknown>;
+    silent(request: Request): boolean;
+  };
   /** Current transport and independent execution permission, not membership. */
   allows(request: Request, slug: string, action: ProjectMemberAction): boolean;
 }
@@ -138,45 +151,99 @@ export function createProjectRoomAccess(
     if (!result.ok) throw result.error;
     return result.value;
   }
-  return {
-    async withAction(request, slug, action, expectedActorId, operation) {
-      if (!current(request, slug, action))
-        throw new ProjectMembershipRefusal('forbidden');
-      const member = await deps.member(request);
-      if (!member)
-        return personal(
-          request,
-          slug,
-          action,
-          expectedActorId,
-          undefined,
-          operation,
-        );
-      const membership = deps.membership;
-      if (!membership) throw new ProjectMembershipRefusal('forbidden');
-      const actor = actorFor((await member.current()).principal);
-      if (expectedActorId && actor.id !== expectedActorId)
-        throw new ProjectMembershipRefusal('forbidden');
-      const scope = await membership.requireProjectRead(slug, member);
-      return membership.withProjectAction(
-        scope,
+  const act: ProjectRoomAccessPort['withAction'] = async (
+    request,
+    slug,
+    action,
+    expectedActorId,
+    operation,
+  ) => {
+    if (!current(request, slug, action))
+      throw new ProjectMembershipRefusal('forbidden');
+    const member = await deps.member(request);
+    if (!member)
+      return personal(
+        request,
+        slug,
         action,
-        member,
-        actor.id,
-        (live, assertCurrent) => {
-          const admitted = membership
-            .admissionsForResolvedPrincipal(live.principal.id)
-            .find((item) => scopeMatches(item.scope, scope));
-          if (!admitted) throw new ProjectMembershipRefusal('forbidden');
-          return operation(
-            scope,
-            actorFor(live.principal),
-            caps(request, slug, admitted.member.actions),
-            assertCurrent,
-          );
-        },
-        () => current(request, slug, action),
+        expectedActorId,
+        undefined,
+        operation,
       );
+    const membership = deps.membership;
+    if (!membership) throw new ProjectMembershipRefusal('forbidden');
+    const actor = actorFor((await member.current()).principal);
+    if (expectedActorId && actor.id !== expectedActorId)
+      throw new ProjectMembershipRefusal('forbidden');
+    const scope = await membership.requireProjectRead(slug, member);
+    return membership.withProjectAction(
+      scope,
+      action,
+      member,
+      actor.id,
+      (live, assertCurrent) => {
+        const admitted = membership
+          .admissionsForResolvedPrincipal(live.principal.id)
+          .find((item) => scopeMatches(item.scope, scope));
+        if (!admitted) throw new ProjectMembershipRefusal('forbidden');
+        return operation(
+          scope,
+          actorFor(live.principal),
+          caps(request, slug, admitted.member.actions),
+          assertCurrent,
+        );
+      },
+      () => current(request, slug, action),
+    );
+  };
+  async function admitted(
+    request: Request,
+    scope: ProjectMembershipScope,
+    actorId: string,
+    action: ProjectMemberAction,
+  ): Promise<boolean> {
+    try {
+      if (!current(request, scope.localProjectSlug, action)) return false;
+      const member = await deps.member(request);
+      if (member)
+        return deps.membership
+          ? await deps.membership.currentActionAdmission(
+              scope,
+              action,
+              member,
+              actorId,
+              () => current(request, scope.localProjectSlug, action),
+            )
+          : false;
+      await personal(
+        request,
+        scope.localProjectSlug,
+        action,
+        actorId,
+        scope,
+        (_scope, _actor, _caps, assertCurrent) => {
+          assertCurrent();
+          return true;
+        },
+      );
+      return true;
+    } catch (error) {
+      // No answer is not a no. Neither one allows anything.
+      if (isProjectAccessUnanswered(error)) throw error;
+      return false;
+    }
+  }
+  return {
+    async withAction(request, ...input) {
+      try {
+        return await act(request, ...input);
+      } catch (error) {
+        // A refusal while the sign-in provider is silent is not a no.
+        throw error instanceof ProjectMembershipRefusal &&
+          deps.account?.silent(request)
+          ? new ProjectAccessUnansweredError(error)
+          : error;
+      }
     },
     members(scope, actor) {
       // People, by their current names; the reader is always one of them.
@@ -188,34 +255,13 @@ export function createProjectRoomAccess(
         : [{ ...actor }, ...people];
     },
     async current(request, scope, actorId, action) {
-      try {
-        if (!current(request, scope.localProjectSlug, action)) return false;
-        const member = await deps.member(request);
-        if (member)
-          return deps.membership
-            ? deps.membership.currentActionAdmission(
-                scope,
-                action,
-                member,
-                actorId,
-                () => current(request, scope.localProjectSlug, action),
-              )
-            : false;
-        await personal(
-          request,
-          scope.localProjectSlug,
-          action,
-          actorId,
-          scope,
-          (_scope, _actor, _caps, assertCurrent) => {
-            assertCurrent();
-            return true;
-          },
-        );
-        return true;
-      } catch {
-        return false;
-      }
+      // This device's own access ending is a clear no, whoever is silent.
+      if (!deps.current(request)) return false;
+      await deps.account?.refresh(request);
+      const allowed = await admitted(request, scope, actorId, action);
+      if (!allowed && deps.account?.silent(request))
+        throw new ProjectAccessUnansweredError();
+      return allowed;
     },
   };
 }

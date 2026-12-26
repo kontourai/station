@@ -70,6 +70,11 @@
   cursor: default;
 }
 
+/* The phone's answer sheet colours its rows as available ones. */
+.message-details__menu > .turn-footer__withheld-item {
+  color: var(--k-text-muted);
+}
+
 /* The one reason line above a menu's withheld rows. */
 .turn-footer__withheld-reason {
   margin: 0;

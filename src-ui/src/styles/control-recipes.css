@@ -81,3 +81,124 @@
   outline: var(--k-focus-ring-width) solid transparent;
   outline-offset: var(--k-focus-ring-offset);
 }
+
+/* Keep native values and labels. In forced colors the OS paints the track. */
+meter {
+  --meter-fill: var(--st-accent);
+  appearance: var(--st-drawn-control, none);
+  block-size: var(--k-space-2);
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: transparent;
+  accent-color: var(--meter-fill);
+}
+
+/* Chromium paints the bar in the middle of three grid rows. Leave
+   WebKit’s non-grid layout intact while removing Chromium’s insets. */
+meter::-webkit-meter-inner-element {
+  grid-template-rows: 0 1fr 0;
+}
+
+meter::-webkit-meter-bar {
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line-strong);
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  border-radius: var(--st-radius-pill);
+  background: var(--meter-fill);
+}
+
+@supports selector(meter::-moz-meter-bar) {
+  meter {
+    background: var(--k-line-strong);
+  }
+}
+
+meter::-moz-meter-bar {
+  border-radius: var(--st-radius-pill);
+  background: var(--meter-fill);
+}
+
+/* Existing form and Markdown inputs keep their label, validation and hit area.
+   Draw the mark at the centre even when a host gives the input a larger target.
+   Switches and full-row selection overlays own their own visible indicator. */
+@supports selector(&) {
+  input[type="checkbox"]:not(
+    [hidden],
+    .toggle,
+    .cb__input,
+    [role="switch"],
+    .decision-choices__option > input
+  ) {
+    appearance: var(--st-drawn-control, none);
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &::before,
+    &::after {
+      content: "";
+      display: var(--st-decoration-display, block);
+      grid-area: 1 / 1;
+      place-self: center;
+    }
+
+    &::before {
+      box-sizing: border-box;
+      inline-size: 18px;
+      block-size: 18px;
+      border: 1.5px solid var(--st-text-faint);
+      border-radius: var(--k-radius-control);
+      background: var(--st-surface);
+    }
+
+    &:enabled:hover::before {
+      border-color: var(--st-accent);
+    }
+
+    &:is(:checked, :indeterminate)::before {
+      border-color: var(--st-accent);
+      background: var(--st-accent);
+    }
+
+    &:checked::after {
+      inline-size: 10px;
+      block-size: 6px;
+      border: solid var(--st-on-accent);
+      border-width: 0 0 2px 2px;
+      transform: translateY(-1px) rotate(-45deg);
+    }
+
+    &:indeterminate::after {
+      inline-size: 10px;
+      block-size: 2px;
+      border: 0;
+      background: var(--st-on-accent);
+      transform: none;
+    }
+
+    &:focus-visible::before {
+      outline: 2px solid var(--k-focus);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+    &:disabled::before {
+      opacity: 0.55;
+    }
+  }
+}

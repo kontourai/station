@@ -49,6 +49,8 @@ on:
         description: Version code the native Nightly reserved (refs/tags/nightly-version-code/<code>).
         required: true
         type: string
+      security_decision: { required: false, type: string, default: '' }
+      security_policy: { required: false, type: string, default: '' }
   # Always a dry run: the publish job requires the Nightly caller.
   workflow_dispatch:
 
@@ -252,6 +254,38 @@ jobs:
       MANIFEST_ASSET: ${{ needs.plan.outputs.manifest_asset }}
       ROLLING_MANIFEST_URL: ${{ needs.plan.outputs.rolling_manifest_url }}
     steps:
+      - name: Require a current Nightly security decision
+        shell: bash
+        env:
+          GATE: ${{ vars.STATION_NIGHTLY_SECURITY_GATE }}
+          DECISION: ${{ inputs.security_decision }}
+          SOURCE: ${{ inputs.source_sha }}
+          POLICY: ${{ inputs.security_policy }}
+          BOUNDARY: nightly
+          JOB_MINUTES: '30'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          identity="$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY"
+          now=$(date +%s)
+          problem=''
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ ]] ||
+             [[ "$DECISION" != "npm/$identity/$expires" && "$DECISION" != "exception/$identity/$expires" ]]; then
+            problem='failed, missing or mismatched'
+          elif (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            problem='expired'
+          fi
+          case "$GATE" in
+            enforce) level=error ;;
+            '' | report) level=warning ;;
+            *)
+              echo '::error::STATION_NIGHTLY_SECURITY_GATE must be report or enforce.'
+              exit 1
+              ;;
+          esac
+          [ -n "$problem" ] || exit 0
+          echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
+          [ "$level" = warning ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}

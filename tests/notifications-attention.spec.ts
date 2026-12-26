@@ -4,7 +4,7 @@ import {
   type AttentionItem,
   isStandingAttentionKind,
 } from '@kontourai/station-contracts/attention';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import {
   type AuthenticatedE2ERequest,
   createAuthenticatedE2ERequest,
@@ -93,6 +93,42 @@ function updatesRegion(page: Page) {
   return page.getByRole('region', { name: /^Updates/ });
 }
 
+const PREFERENCES = `${API}/api/me/preferences`;
+const SPLIT_INBOX = `${API}/api/feature-previews/notification-inbox`;
+
+/** Keeps a picture with the run, and where a review run collects them. */
+function evidenceCapture(page: Page, testInfo: TestInfo) {
+  const evidence = process.env.STATION_NOTIFICATION_EVIDENCE_DIR;
+  return async (name: string) => {
+    await page.screenshot({
+      path: testInfo.outputPath(name),
+      animations: 'disabled',
+    });
+    if (evidence) {
+      mkdirSync(evidence, { recursive: true });
+      cpSync(testInfo.outputPath(name), join(evidence, name));
+    }
+  };
+}
+
+/** Reads the person's choices; the result turns the split inbox off again. */
+async function preferencesToRestore(request: AuthenticatedE2ERequest) {
+  const before = await request.get(PREFERENCES);
+  expect(before.ok()).toBe(true);
+  const original = (await before.json()).data.values;
+  return async () => {
+    const off = await request.put(SPLIT_INBOX, { data: { enabled: false } });
+    const restored = await request.patch(PREFERENCES, {
+      data: {
+        theme: original.theme ?? null,
+        motion: original.motion ?? null,
+      },
+    });
+    expect(off.ok()).toBe(true);
+    expect(restored.ok()).toBe(true);
+  };
+}
+
 function bell(page: Page) {
   return page.getByRole('banner').getByRole('button', { name: /^Inbox/ });
 }
@@ -106,31 +142,13 @@ test.describe('Inbox with persisted Station updates', () => {
     await resetInbox(authenticatedRequest);
   });
 
-  test('the split inbox opens from the bell and returns to the same list on a phone', async ({
+  test('the split inbox is turned on in Settings, where alert and motion choices persist', async ({
     page,
     authenticatedRequest,
   }, testInfo) => {
-    await seedOneOfEach(authenticatedRequest);
-    const evidence = process.env.STATION_NOTIFICATION_EVIDENCE_DIR;
-    const capture = async (name: string) => {
-      await page.screenshot({
-        path: testInfo.outputPath(name),
-        animations: 'disabled',
-      });
-      if (evidence) {
-        mkdirSync(evidence, { recursive: true });
-        cpSync(testInfo.outputPath(name), join(evidence, name));
-      }
-    };
-    const preferences = `${API}/api/me/preferences`;
-    const before = await authenticatedRequest.get(preferences);
-    expect(before.ok()).toBe(true);
-    const original = (await before.json()).data.values;
+    const capture = evidenceCapture(page, testInfo);
+    const restore = await preferencesToRestore(authenticatedRequest);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
-    await capture('inbox-before-1440.png');
     await page.goto('/settings?view=feature-previews');
     const toggle = page.getByRole('switch', {
       name: 'Enable Notification inbox',
@@ -200,15 +218,6 @@ test.describe('Inbox with persisted Station updates', () => {
       await expect(icon).toHaveCSS('animation-name', 'toast-pop');
       await toast.getByRole('button', { name: 'Dismiss notification' }).click();
       await expect(toast).toHaveCount(0);
-      const details = page.getByRole('region', {
-        name: 'Notification details',
-      });
-      const row = page.getByRole('button', {
-        name: APPROVAL_TITLE,
-        exact: true,
-      });
-      const views = page.getByRole('tablist', { name: 'Notification views' });
-      const needs = views.getByRole('tab', { name: /^Needs attention/ });
       const appearance = page.getByRole('radiogroup', {
         name: 'Mode',
         exact: true,
@@ -220,7 +229,7 @@ test.describe('Inbox with persisted Station updates', () => {
           { exact: true },
         );
         await expect(mode).toBeVisible();
-        const current = await authenticatedRequest.get(preferences);
+        const current = await authenticatedRequest.get(PREFERENCES);
         expect(current.ok()).toBe(true);
         if ((await current.json()).data.values.theme !== theme) {
           const saved = page.waitForResponse(
@@ -260,6 +269,45 @@ test.describe('Inbox with persisted Station updates', () => {
           ).toBe(true);
           await capture(`motion-${width}-${theme}.png`);
         }
+        await page.setViewportSize({ width: 1440, height: 900 });
+      }
+    } finally {
+      await restore();
+    }
+  });
+
+  test('the split inbox opens from the bell and returns to the same list on a phone', async ({
+    page,
+    authenticatedRequest,
+  }, testInfo) => {
+    await seedOneOfEach(authenticatedRequest);
+    const capture = evidenceCapture(page, testInfo);
+    const restore = await preferencesToRestore(authenticatedRequest);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/inbox');
+    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
+    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+    await capture('inbox-before-1440.png');
+    try {
+      const on = await authenticatedRequest.put(SPLIT_INBOX, {
+        data: { enabled: true },
+      });
+      expect(on.ok()).toBe(true);
+      const details = page.getByRole('region', {
+        name: 'Notification details',
+      });
+      const row = page.getByRole('button', {
+        name: APPROVAL_TITLE,
+        exact: true,
+      });
+      const views = page.getByRole('tablist', { name: 'Notification views' });
+      const needs = views.getByRole('tab', { name: /^Needs attention/ });
+      for (const theme of ['light', 'dark'] as const) {
+        const chosen = await authenticatedRequest.patch(PREFERENCES, {
+          data: { theme },
+        });
+        expect(chosen.ok()).toBe(true);
+        await page.goto('/appearance');
         await bell(page).click();
         await page.getByRole('link', { name: 'Open inbox' }).click();
         await expect(page).toHaveURL(/\/inbox$/);
@@ -348,18 +396,7 @@ test.describe('Inbox with persisted Station updates', () => {
         await page.setViewportSize({ width: 1440, height: 900 });
       }
     } finally {
-      const off = await authenticatedRequest.put(
-        `${API}/api/feature-previews/notification-inbox`,
-        { data: { enabled: false } },
-      );
-      const restored = await authenticatedRequest.patch(preferences, {
-        data: {
-          theme: original.theme ?? null,
-          motion: original.motion ?? null,
-        },
-      });
-      expect(off.ok()).toBe(true);
-      expect(restored.ok()).toBe(true);
+      await restore();
     }
     await page.goto('/inbox');
     await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();

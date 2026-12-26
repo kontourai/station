@@ -35,8 +35,9 @@ bulk-delete rationale or baselines. Node namespace-import style is not enabled.
 
 Preview before editing with `npm run veritas:plan -- <paths...>`. This delegates
 to the published `veritas plan` CLI and returns guidance and check selection
-without executing checks. `gate:for` consumes the same native `ChangePlan` for
-Veritas guidance and retains Station's own pre-push and documentation selectors.
+without executing checks. `gate:for` reads the same guidance in process through
+`@kontourai/veritas/engine`, and retains Station's own pre-push and documentation
+selectors.
 
 ## Resource standards migration
 
@@ -266,7 +267,9 @@ inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
 native-button recipes, native `dialog`/`alertdialog` shells, literal alert
 roles outside the canonical owner, alerts that hold their own button
-(`alert-with-action`), a native `select` (`raw-select`), a solid fill
+(`alert-with-action`), a native `select` (`raw-select`), a time or date input outside `TimeField` and
+`DateField` (`raw-picker`), the native-backed kit `Select` in the shell (`kit-select`), a shell checkbox input outside the shared
+`Checkbox` component (`raw-checkbox`), a solid fill
 that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
 callout whose action is a primary button (`callout-action:…:primary`) or holds a
 second control (`callout-action:…:extra`, one per extra control) fail. The two

@@ -4,6 +4,9 @@ import type {
   AnalyticsSavedView,
   AnalyticsViewDefinition,
 } from '@kontourai/station-contracts/analytics-views';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import type { PrivateInsightsQuery } from '@kontourai/station-sdk/private-insights-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -23,6 +26,7 @@ const state = vi.hoisted(() => ({
     isCurrent: (): boolean => true,
   },
   duplicate: false,
+  realResults: false,
   views: [] as AnalyticsSavedView[],
   mutation: vi.fn(),
   queries: vi.fn(),
@@ -31,7 +35,27 @@ const sourceId = '11234567-89ab-4cde-8fab-0123456789ab';
 vi.mock('../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.scope,
 }));
-vi.mock('@kontourai/station-sdk/private-insights-query', () => ({
+vi.mock(
+  '@kontourai/station-sdk/private-insights-query',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@kontourai/station-sdk/private-insights-query')
+      >();
+    return {
+      ...fixtureHooks,
+      usePrivateInsightsResult: (
+        ...args: Parameters<typeof actual.usePrivateInsightsResult>
+      ) => {
+        const read: (...input: typeof args) => unknown = state.realResults
+          ? actual.usePrivateInsightsResult
+          : fixtureHooks.usePrivateInsightsResult;
+        return read(...args);
+      },
+    };
+  },
+);
+const fixtureHooks = vi.hoisted(() => ({
   usePrivateOutcomesResult: () => ({
     data: {
       observedTurns: 3,
@@ -143,8 +167,11 @@ import { PersonalInsights } from './PersonalInsights';
 afterEach(() => {
   cleanup();
   setShowEstimatedCosts(true);
+  setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   state.duplicate = false;
+  state.realResults = false;
   state.views = [];
   state.mutation.mockReset();
   state.queries.mockReset();
@@ -153,6 +180,180 @@ afterEach(() => {
     authorityKey: 'alice',
     isCurrent: (): boolean => true,
   };
+});
+
+const settle = (ms = 20) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+function privatePage(
+  input: PrivateInsightsQuery,
+  receipts: object[],
+  phase: 'indexing' | 'ready' = 'ready',
+) {
+  return Response.json({
+    data: {
+      protocol: 'station-private-usage-receipts/v1',
+      indexId: '31234567-89ab-4cde-8fab-0123456789ab',
+      phase,
+      validUntil: new Date(Date.now() + 3600000).toISOString(),
+      afterGlobalSequence: phase === 'ready' ? 10 : 4,
+      highWater: 10,
+      sourceAuthority: 'not-verified-by-storage',
+      coverage: 'retained-observations-only',
+      receipts,
+      ...(input.mode === 'summary'
+        ? {
+            summary: {
+              id: '41234567-89ab-4cde-8fab-0123456789ab',
+              groupBy: input.groupBy,
+              phase: 'ready',
+              scanned: 0,
+              rows: [],
+            },
+          }
+        : {}),
+      recipientId: sourceId,
+      asOf: {
+        stationId: 'source-a',
+        streamEpoch: 'epoch-a',
+        highWater: 10,
+        sourceRevision: 0,
+        observedSourceHighWater: 10,
+        freshness: 'at-captured-source-head',
+      },
+    },
+  });
+}
+
+/** Opens the receipts of a saved view, answered through the real query hook. */
+async function openReceipts(answer: (input: PrivateInsightsQuery) => Response) {
+  vi.useFakeTimers({ now: new Date('2026-12-15T12:00:00.000Z') });
+  state.realResults = true;
+  state.views = [
+    {
+      id: '21234567-89ab-4cde-8fab-0123456789ab',
+      revision: 1,
+      definition: {
+        title: 'Cost',
+        sources: [{ recipientId: sourceId }],
+        range: { kind: 'relative', days: 7 },
+        groupBy: 'model',
+        measure: 'reportedCost',
+        timeZone: 'UTC',
+      },
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  setClientCredentialResolver(() => ({
+    origin: state.scope.apiBase,
+    requestAuthority: state.scope,
+  }));
+  vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
+    if (String(url).endsWith(`/recipient-candidates/${sourceId}`))
+      return Response.json({
+        data: {
+          sourceIntent: {
+            sourceStationId: 'source-a',
+            retention: { mode: 'retained-copy' },
+          },
+          candidate: { claims: { recipientId: sourceId } },
+          phase: 'credential-stored',
+        },
+      });
+    if (!String(url).endsWith('/query'))
+      throw new Error(`Unexpected private test request: ${url}`);
+    const input: PrivateInsightsQuery = JSON.parse(String(init?.body));
+    return input.mode === 'summary' ? privatePage(input, []) : answer(input);
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PersonalInsights />
+    </QueryClientProvider>,
+  );
+  await settle();
+  fireEvent.click(screen.getByRole('button', { name: 'View receipts' }));
+  await settle();
+}
+
+test('receipts stay pending while history is indexed, then an empty period says so instead of showing bare headings', async () => {
+  let phase: 'indexing' | 'ready' = 'indexing';
+  await openReceipts((input) => privatePage(input, [], phase));
+  const empty = 'Nothing reported for this period';
+  expect(
+    screen.getByRole('status', { name: 'Preparing captured history…' }),
+  ).toBeTruthy();
+  expect(screen.queryByText(empty)).toBeNull();
+  expect(screen.queryByRole('columnheader')).toBeNull();
+  phase = 'ready';
+  await settle(2100);
+  expect(screen.getByText(empty)).toBeTruthy();
+  expect(screen.queryByRole('columnheader')).toBeNull();
+  expect(
+    screen.queryByRole('status', { name: 'Preparing captured history…' }),
+  ).toBeNull();
+});
+
+test('a receipt read that failed on the service recovers with Retry and keeps a known zero apart from a missing amount', async () => {
+  let failing = true;
+  const receipt = {
+    stationId: 'source-a',
+    provider: 'claude',
+    observedAt: '2026-12-14T12:00:00.000Z',
+    pricing: { status: 'unpriced' },
+  };
+  await openReceipts((input) =>
+    failing
+      ? Response.json({ error: { code: 'unavailable' } }, { status: 503 })
+      : privatePage(input, [
+          {
+            ...receipt,
+            id: 'measured',
+            model: 'model-one',
+            inputTokens: 0,
+            reportedCost: { amount: 2, currency: 'EUR' },
+          },
+          { ...receipt, id: 'missing' },
+        ]),
+  );
+  const alert = within(screen.getByRole('alert'));
+  expect(alert.getByText("Couldn't load receipts")).toBeTruthy();
+  fireEvent.click(alert.getByRole('button', { name: 'Retry' }));
+  await settle();
+  expect(screen.getByText("Couldn't load receipts")).toBeTruthy();
+  failing = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await settle();
+  expect(screen.queryByRole('alert')).toBeNull();
+  const table = within(screen.getByRole('region', { name: 'Receipts' }));
+  expect(
+    table.getAllByRole('columnheader').map((cell) => cell.textContent),
+  ).toEqual(['Conversation', 'Task', 'Model', 'Input', 'Reported']);
+  const [, measured, missing] = table.getAllByRole('row').map((row) =>
+    within(row)
+      .queryAllByRole('cell')
+      .map((cell) => cell.textContent),
+  );
+  expect(measured).toEqual([
+    'Unknown',
+    'Unknown',
+    'model-one',
+    '0',
+    '2\u00a0EUR',
+  ]);
+  expect(missing).toEqual(['Unknown', 'Unknown', 'Unattributed', '—', '—']);
+});
+
+test('a refused receipt read names the recovery and offers no Retry that cannot succeed', async () => {
+  await openReceipts(() =>
+    Response.json(
+      { error: { code: 'private_usage_sync_required' } },
+      { status: 409 },
+    ),
+  );
+  const alert = within(screen.getByRole('alert'));
+  expect(
+    alert.getByText('Sync this source before querying the selected window.'),
+  ).toBeTruthy();
+  expect(alert.queryByRole('button')).toBeNull();
 });
 
 test('leaving Personal views asks only that editor and keeps the draft on Cancel', async () => {
@@ -239,7 +440,9 @@ test('the mounted view saves scoped controls, restores a server definition, and 
       expect.objectContaining({ kind: 'create', definition }),
     ),
   );
-  await screen.findByText('$1.0000 · 2.0000 EUR');
+  const amounts = await screen.findByText('$1.0000 · 2.0000 EUR');
+  // A narrow column may wrap between amounts, never inside one.
+  expect(amounts.textContent).toBe('$1.0000 · 2.0000\u00a0EUR');
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   // The legend names the glyph the table actually renders for a gap.
   expect(screen.getByText(/A dash \(—\) means not reported\./)).toBeTruthy();

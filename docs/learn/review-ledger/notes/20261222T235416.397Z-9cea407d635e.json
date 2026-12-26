@@ -1,0 +1,7 @@
+{
+  "revision": "86bf61462e626635004da1d7f06635c0e6d129c6",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Checked the readiness, Speech components and Providers claims against SpeechReadiness.tsx. The only change is that the component rows now sit in a real list element; what is listed, the download consent and the wording are unchanged.","inputs":["docs/guides/local-speech.md","src-ui/src/components/voice/SpeechReadiness.tsx"]}
+  ]
+}

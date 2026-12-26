@@ -10,6 +10,7 @@ import type {
   ChildWorkDisplayStatus,
   ChildWorkItem,
 } from '@kontourai/station-contracts/child-work';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
@@ -21,7 +22,14 @@ import {
   foldUsageEvents,
 } from '@kontourai/station-shared/usage-fold';
 import { type SemanticTone } from '@kontourai/ui/react';
-import { useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
@@ -88,7 +96,8 @@ function outcomeLabel(
 export type WorkStatus =
   | BackgroundTaskState
   | ChildWorkDisplayStatus
-  | 'cut-off';
+  | 'cut-off'
+  | 'needs-you';
 
 /**
  * One tone per status, regardless of row. An unconfirmed stop and a missing result are neutral: neither is
@@ -100,6 +109,7 @@ const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   failed: 'negative',
   interrupted: 'caution',
   'cut-off': 'caution',
+  'needs-you': 'caution',
   stopped: 'neutral',
   cancelled: 'neutral',
   unresolved: 'neutral',
@@ -132,11 +142,21 @@ function TaskGlyph({ kind }: { kind: BackgroundTaskEntry['kind'] }) {
   return kind === 'tool' ? <TerminalGlyph /> : <AgentGlyph />;
 }
 
+const TURN_ENDS: ReadonlySet<string> = new Set([
+  'turn.completed',
+  'turn.aborted',
+  'runtime.error',
+  'session.exited',
+]);
+
 export function TaskRow({
   entry,
   chatPanelChild,
   elapsedMs,
   outcomeChip,
+  attention,
+  agentName,
+  renderOutcome,
   onOpenTranscript,
   onOpen,
   agent,
@@ -158,10 +178,19 @@ export function TaskRow({
   /** Absent when no start was reported: the meta line then shows no time. */
   elapsedMs: number | undefined;
   outcomeChip?: BackgroundTaskState;
+  /** What the work waits on a person for; shown in place of its status. */
+  attention?: string;
+  /** Names the agent on the activity line, beside its mark. */
+  agentName?: string;
+  /** What the work brought back, given the latest turn this row reads. */
+  renderOutcome?: (
+    events: readonly CanonicalRuntimeEvent[] | undefined,
+  ) => ReactNode;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const [expanded, setExpanded] = useState(false);
+  const rowId = useId();
   const readTarget = station;
   const delegateThreadId = entry.delegateThreadId ?? '';
   const isRunningDelegate =
@@ -209,16 +238,31 @@ export function TaskRow({
   const usageTokens = usage
     ? (cacheInclusiveTotalTokens(usage.provider, usage) ?? usage.totalTokens)
     : undefined;
+  const events = useMemo(
+    () => activity.data?.events.map(({ event }) => event),
+    [activity.data],
+  );
+  // The last poll can predate the end, and a settled row stops polling. Judged
+  // from what was read, not from seeing the change: a row that settles moves to
+  // another group, so it mounts afresh.
+  const missesEnd =
+    entry.state !== 'running' &&
+    delegateThreadId.length > 0 &&
+    events !== undefined &&
+    !events.some(({ method }) => TURN_ENDS.has(method));
+  const { refetch: refetchActivity } = activity;
+  const readEnd = useRef(false);
+  useEffect(() => {
+    if (!missesEnd || readEnd.current) return;
+    readEnd.current = true;
+    void refetchActivity();
+  }, [missesEnd, refetchActivity]);
   const latestTool = useMemo(
     () =>
-      entry.state === 'running' && delegateThreadId && activity.data
-        ? latestChildTool(
-            activity.data.events.map(({ event }) => event),
-            delegateThreadId,
-            activity.data.latestTool,
-          )
+      entry.state === 'running' && delegateThreadId && events
+        ? latestChildTool(events, delegateThreadId, activity.data?.latestTool)
         : undefined,
-    [activity.data, delegateThreadId, entry.state],
+    [activity.data, events, delegateThreadId, entry.state],
   );
   const interrupt = useInterruptDelegatedTaskMutation();
   const stopRequested = interrupt.isPending || interrupt.isSuccess;
@@ -332,6 +376,12 @@ export function TaskRow({
         // progress text or transcript.
         aria-expanded={opens ? undefined : expanded}
         aria-label={opens ? `Open ${entry.title}` : undefined}
+        // The name replaces the row's text, so the rest is its description.
+        aria-describedby={
+          opens && renderOutcome
+            ? `${rowId}-status ${rowId}-details`
+            : undefined
+        }
         onClick={() =>
           opens ? onOpen?.() : setExpanded((current) => !current)
         }
@@ -353,22 +403,39 @@ export function TaskRow({
               label={station.stationName}
             />
           )}
-          <BackgroundTaskActivity
-            entry={entry}
-            latestTool={latestTool}
-            elapsedMs={elapsedMs}
-          />
+          <span
+            className="background-tasks-sheet__row-facts"
+            id={`${rowId}-details`}
+          >
+            <BackgroundTaskActivity
+              entry={entry}
+              latestTool={latestTool}
+              elapsedMs={elapsedMs}
+              agentName={agentName}
+            />
+            {renderOutcome?.(events)}
+          </span>
         </span>
-        {outcomeChip && (
-          <WorkStatusPill
-            status={
-              outcomeChip === 'completed' && entry.cutOff === true
-                ? 'cut-off'
-                : outcomeChip
-            }
-            label={outcomeLabel(entry.kind, outcomeChip, entry.cutOff === true)}
-          />
-        )}
+        <span className="background-tasks-sheet__status" id={`${rowId}-status`}>
+          {attention ? (
+            <WorkStatusPill status="needs-you" label={attention} />
+          ) : (
+            outcomeChip && (
+              <WorkStatusPill
+                status={
+                  outcomeChip === 'completed' && entry.cutOff === true
+                    ? 'cut-off'
+                    : outcomeChip
+                }
+                label={outcomeLabel(
+                  entry.kind,
+                  outcomeChip,
+                  entry.cutOff === true,
+                )}
+              />
+            )
+          )}
+        </span>
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
           {expanded && !opens ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>

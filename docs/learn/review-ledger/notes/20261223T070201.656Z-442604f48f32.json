@@ -1,0 +1,17 @@
+{
+  "revision": "a49299be6ce97436ac2bfa57969c1ae9ed7776ed",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Read the notification stack paragraph against LazyNotificationContainer.css and recoverLazyBoundaries.ts. Added the single automatic retry after a reconnect and the row the message takes while a header menu has failed. Delivery rules are unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/LazyNotificationContainer.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Help controller paragraph against HeaderActions.tsx. Help keeps its own surface, idle load and Retry; only the Inbox, Station and overflow menus gained the new failure panel, which this page does not describe.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the Station menu passages against HeaderActions.tsx. The chip, its name and what the menu offers are unchanged. The only difference is where the message stands if the menu's code cannot download, which the guide does not cover.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"This is a dated record of the Stations manager at fixed revisions. The header change concerns menus whose code failed to load and does not alter those observations.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Connections row with connect-reconnect-banner.spec.ts. The outage case now also checks both Retry buttons at 390 and 1440 pixels, still within 'connection repair' and 'phone-sized dialogs'.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The command still runs connect-reconnect-banner.spec.ts under the same name and suite. Only the new outage case changed.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

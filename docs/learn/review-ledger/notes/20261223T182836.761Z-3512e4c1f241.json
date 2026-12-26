@@ -1,0 +1,7 @@
+{
+  "revision": "2eccb8b8826e0288f8d5c906b7c31a9cbb09774d",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"One expected sentence follows the shorter words for a plan that changed meanwhile. The cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]}
+  ]
+}

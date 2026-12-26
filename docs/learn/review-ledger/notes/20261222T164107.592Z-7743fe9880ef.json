@@ -1,0 +1,25 @@
+{
+  "revision": "4d3b80f0026b4e03bd022115217d041af2115b04",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked against native-engine-adoption.ts: only disposable first-run and Starter clean-install E2E instances with a temporary home join the existing screenshot suppression. Detection, sign-in and adoption for a real Station are unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked against native-engine-adoption.ts: only disposable first-run and Starter clean-install E2E instances with a temporary home join the existing screenshot suppression. Detection, sign-in and adoption for a real Station are unchanged.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against native-engine-adoption.ts: only disposable first-run and Starter clean-install E2E instances with a temporary home join the existing screenshot suppression. Detection, sign-in and adoption for a real Station are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked against native-engine-adoption.ts: only disposable first-run and Starter clean-install E2E instances with a temporary home join the existing screenshot suppression. Detection, sign-in and adoption for a real Station are unchanged.","inputs":["docs/reference/station-docs.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/user/engines.md","note":"Checked against native-engine-adoption.ts: only disposable first-run and Starter clean-install E2E instances with a temporary home join the existing screenshot suppression. Detection, sign-in and adoption for a real Station are unchanged.","inputs":["docs/user/engines.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked against native-engine-adoption.ts: only disposable first-run and Starter clean-install E2E instances with a temporary home join the existing screenshot suppression. Detection, sign-in and adoption for a real Station are unchanged.","inputs":["examples/self-configuring-agent/README.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the suite descriptions against run-e2e-suite.mjs: suites, commands and temporary homes are unchanged. First-run and Starter clean-install now also ignore engines installed on the host.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the suite descriptions against run-e2e-suite.mjs: suites, commands and temporary homes are unchanged. First-run and Starter clean-install now also ignore engines installed on the host.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the suite descriptions against run-e2e-suite.mjs: suites, commands and temporary homes are unchanged. First-run and Starter clean-install now also ignore engines installed on the host.","inputs":["docs/testing/browser-smoke.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Added that the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. Checked against suiteStationE2EEnv, the adoption guard and local runs of the first two suites on a Mac with Claude Code installed.","inputs":["docs/guides/testing.md"]}
+  ]
+}

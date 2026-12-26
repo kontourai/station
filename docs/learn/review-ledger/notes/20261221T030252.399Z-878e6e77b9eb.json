@@ -1,0 +1,7 @@
+{
+  "revision": "b681f717a04307c952ba693746f52b1544508e79",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations browser coverage and the UX-08 and INT-09 journey against the five original cases. Each full navigation now waits for authenticated Station access and a visible job row or run table before checking behavior. The exact run and log links, keyboard focus, single Back, 390px geometry, failure reason and Output checks remain. No change to coverage ownership, user behavior or preview status.","inputs":["tests/schedule-runs.spec.ts"]}
+  ]
+}

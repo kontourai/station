@@ -41,10 +41,11 @@
   gap: var(--k-space-3);
 }
 
-/* A way in on a phone gets the touch floor in height; its width stays the words'. */
+/* Short repair links still need a full target at the smallest text size. */
 .engines-page__why {
   display: inline-flex;
   font-size: var(--k-text-sm);
   align-items: center;
+  min-inline-size: var(--touch-target-min, 0px);
   min-block-size: var(--touch-target-min, 0px);
 }

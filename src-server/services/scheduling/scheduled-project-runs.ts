@@ -96,7 +96,7 @@ function scheduledProjectRunSummary(input: {
   const when = input.at.toISOString();
   switch (input.outcome.kind) {
     case 'completed':
-      return `Scheduled run of "${input.jobName}" finished at ${when}. Its answer is in this Task's chat.`;
+      return `Scheduled run of "${input.jobName}" finished at ${when}. To read the answer, open the run’s chat under the Project in the sidebar.`;
     case 'failed':
       return `Scheduled run of "${input.jobName}" failed at ${when}: ${input.outcome.error}`;
     case 'definitely-not-invoked':

@@ -294,6 +294,7 @@ interface ChatInputAreaProps {
    */
   busyQueueTakesFiles?: boolean;
   busySteeringUnavailableReason?: string;
+  busySteeringDiagnostic?: string;
   /** Hold the draft as a follow-up instead of steering the open turn. */
   onQueueFollowUp?: () => Promise<void>;
   queueToolbarRef?: (element: HTMLDivElement | null) => void;
@@ -1049,6 +1050,7 @@ function ChatInputAreaContent({
   busySteeringKind = 'native',
   busyQueueTakesFiles = false,
   busySteeringUnavailableReason,
+  busySteeringDiagnostic,
   busyFollowUp = 'queue',
   onQueueFollowUp,
   followUpPresentation,
@@ -1319,7 +1321,7 @@ function ChatInputAreaContent({
   const returnSends =
     chatReturnBehavior === 'send' ||
     (chatReturnBehavior === 'auto' && !coarsePointer);
-  const submitPending = useRef(false);
+  const submitsPending = useRef(0);
   const sendPointerDraft = useRef<HTMLTextAreaElement | null>(null);
   const [submission, setSubmission] = useState<{
     sessionId: typeof sessionId;
@@ -1355,14 +1357,17 @@ function ChatInputAreaContent({
       ? attachmentError
       : null;
   const submit = async (suggestedText?: string) => {
-    if (editingQueue || submitPending.current || sendQueuedForUploads) return;
+    if (editingQueue || sendQueuedForUploads) return;
+    // The box is empty once its message was taken, so text in it is the next
+    // message; without any, this is a second press of the same Enter.
+    if (submitsPending.current && !textareaRef.current?.value.trim()) return;
     if (uploadsInFlight) {
       setSendAfterUploads(true);
       return;
     }
     const steer = turnInFlight && steeringSelected;
     const queue = turnInFlight && onQueueFollowUp;
-    submitPending.current = true;
+    submitsPending.current += 1;
     setSubmission({
       sessionId,
       mode: steer ? 'steer' : queue ? 'queue' : 'send',
@@ -1378,8 +1383,8 @@ function ChatInputAreaContent({
         await onSend();
       }
     } finally {
-      submitPending.current = false;
-      setSubmission(null);
+      submitsPending.current -= 1;
+      if (!submitsPending.current) setSubmission(null);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `submit` is this render's closure over the settled draft; the wait's own state is the trigger.
@@ -1523,8 +1528,6 @@ function ChatInputAreaContent({
   ]
     .filter(Boolean)
     .join(' ');
-  // A turn is in flight. Steer is the default on engines that can take
-  // mid-turn input; otherwise Enter queues until this turn finishes.
   const mentionLocation =
     workingDirectory && mentionProjectSlug
       ? { projectSlug: mentionProjectSlug, workingDir: workingDirectory }
@@ -1722,7 +1725,7 @@ function ChatInputAreaContent({
       !field ||
       field.value ||
       field.disabled ||
-      submitPending.current ||
+      submitsPending.current > 0 ||
       isComposing.current
     )
       return;
@@ -2468,7 +2471,9 @@ function ChatInputAreaContent({
               : 'Switch to Steer'
           : queuesFiles
             ? 'Messages with attachments are queued.'
-            : (busySteeringUnavailableReason ?? modeLabel)
+            : (busySteeringDiagnostic ??
+              busySteeringUnavailableReason ??
+              modeLabel)
       }
       aria-pressed={canSteer ? steeringSelected : undefined}
       tabIndex={hideMobileSubmit ? -1 : 0}
@@ -3603,7 +3608,7 @@ function ChatInputAreaContent({
                 disabled={
                   editingQueue ||
                   disabled ||
-                  !!submission ||
+                  (!!submission && !input.trim()) ||
                   waitingForUploads ||
                   isOverLimit ||
                   !!sendBlockedReason ||

@@ -1,0 +1,21 @@
+{
+  "revision": "9ea49caea5e20371cd160c09a36fc6954fe44acb",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The Windows portable floor paragraph now names the terminal history privacy suite. Searched this page for the floor, its script and its file list: it either links other sections of the testing guide or says when the floor runs, and neither changed.","inputs":["docs/guides/testing.md"]}
+  ]
+}

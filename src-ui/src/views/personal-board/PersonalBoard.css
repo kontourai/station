@@ -16,24 +16,27 @@
 .personal-board__toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--k-space-3);
   max-width: 100%;
 }
 .personal-board__toolbar button,
-.personal-board__section-actions button,
+.personal-board__editor button,
 .personal-board-workspace .personal-board__retry-projects.button {
   min-height: 44px;
 }
-.personal-board__toolbar span {
+.personal-board__toolbar > button {
+  min-width: 44px;
+}
+.personal-board__toolbar > div:first-child > span {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.personal-board__toolbar > div,
-.personal-board__section-actions > div,
+.personal-board__toolbar > div:first-child,
 .personal-board__add > div {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
@@ -140,8 +143,13 @@
   color: var(--k-text);
   cursor: pointer;
 }
-.personal-board__templates > button:hover {
+.personal-board__templates > button:hover:not(:disabled) {
   border-color: var(--k-focus);
+}
+/* Project watch waits for a Project: it must not look like the others. */
+.personal-board__templates > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .personal-board__templates > button > span {
   color: var(--k-text-muted);
@@ -158,23 +166,27 @@
   display: grid;
   gap: var(--k-space-3);
 }
+.personal-board__arrange {
+  display: grid;
+  margin-block-start: var(--k-space-6);
+  gap: var(--k-space-3);
+}
+
 .personal-board__section-editor {
-  margin: var(--k-space-4) 0;
-  padding: var(--k-space-4);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--k-space-3) 0 var(--k-space-5);
+  border: 0;
+  border-block-end: 1px solid var(--k-line);
 }
-.personal-board__section-editor legend {
-  font-weight: 600;
-  padding: 0 var(--k-space-2);
-}
-.personal-board-workspace label {
+.personal-board-workspace label:where(:not(.segmented__option, .cb)) {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-.personal-board-workspace :where(input, textarea, select) {
+.personal-board-workspace
+  :where(input:not([type="radio"], [type="checkbox"]), textarea) {
   width: 100%;
   min-height: 44px;
   padding: var(--k-space-2) var(--k-space-3);
@@ -184,14 +196,13 @@
   color: var(--k-text);
   font: inherit;
 }
-.personal-board-workspace .personal-board__check {
-  flex-direction: row;
-  align-items: center;
+.personal-board__section-editor .segmented {
+  width: 100%;
 }
-.personal-board__check input {
-  width: auto;
+.personal-board__section-actions {
+  display: flex;
+  justify-content: flex-end;
 }
-.personal-board__section-actions,
 .personal-board__proposal,
 .personal-board__notice {
   display: flex;
@@ -223,8 +234,8 @@
 .personal-board__add {
   margin: var(--k-space-5) 0;
 }
-.personal-board__add h2 {
-  margin-bottom: var(--k-space-3);
+.personal-board__add > div {
+  margin-top: var(--k-space-3);
 }
 
 .personal-board-workspace

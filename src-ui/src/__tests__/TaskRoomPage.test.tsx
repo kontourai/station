@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
+import { openChatsStore } from '../contexts/open-chats-store';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -16,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   commit: vi.fn(),
   refresh: vi.fn(),
   scopeCurrent: vi.fn(() => true),
+  briefError: undefined as object | undefined,
+  rereadBrief: vi.fn(),
   brief:
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here',
 }));
@@ -33,13 +36,10 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   refetchAuthoritativeProjectTaskRoomDocument: mocks.refresh,
   usePlanProjectTaskRoomEditMutation: () => ({ mutateAsync: mocks.plan }),
   useSubmitProjectTaskRoomBatchMutation: () => ({ mutateAsync: mocks.commit }),
-  useProjectTaskRoomDocumentQuery: () => ({
-    data: {
-      kind: 'snapshot',
-      text: mocks.brief,
-      revision: 'r1',
-    },
-  }),
+  useProjectTaskRoomDocumentQuery: () =>
+    mocks.briefError
+      ? { ...mocks.briefError, refetch: mocks.rereadBrief }
+      : { data: { kind: 'snapshot', text: mocks.brief, revision: 'r1' } },
 }));
 vi.mock('@kontourai/station-sdk/task-outputs', async (actual) => ({
   ...(await actual<typeof import('@kontourai/station-sdk/task-outputs')>()),
@@ -68,6 +68,7 @@ import {
   TaskRoomHeader,
   TaskRoomRail,
   TaskRoomResults,
+  unconfirmedPlanChat,
 } from '../views/task-workspace/TaskRoomPage';
 
 const task: TaskRecord = {
@@ -99,6 +100,8 @@ function mount(children: React.ReactNode) {
   );
 }
 beforeEach(() => {
+  mocks.briefError = undefined;
+  mocks.rereadBrief.mockReset();
   mocks.brief =
     '# Goal\nShip a calm chat room.\n\n## Done when\n- [x] Chat comes first\n- [ ] Answers return here';
   mocks.rename
@@ -306,7 +309,7 @@ test('a checklist edit is discarded when the Plan changes during planning', asyn
     screen.getByRole('checkbox', { name: 'Answers return here' }),
   );
   await screen.findByText(
-    'The plan changed. Check the latest checklist and try again.',
+    'The plan changed meanwhile. Check it and try again.',
   );
   expect(mocks.plan).toHaveBeenCalledOnce();
   expect(mocks.commit).not.toHaveBeenCalled();
@@ -484,4 +487,80 @@ test('a linked Task renders the imported plan without loading external images', 
   expect((await screen.findByText('safely')).tagName).toBe('STRONG');
   expect(screen.getByText('logs').tagName).toBe('CODE');
   expect(document.querySelector('img')).toBeNull();
+});
+
+test.each([
+  ['refused', { isError: true }],
+  ['answered as unavailable', { data: { kind: 'unavailable' } }],
+])(
+  'a plan that was %s says so instead of asking for a checklist',
+  (_, read) => {
+    mocks.briefError = read;
+    mount(<TaskRoomRail task={task} onBrief={() => {}} />);
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't load the plan.",
+    );
+    expect(screen.queryByText(/^Add /)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.rereadBrief).toHaveBeenCalledOnce();
+  },
+);
+
+test('a Task whose proposed plan was never saved says so, and opens its chat', async () => {
+  const link = {
+    relationType: 'spawned_session',
+    targetType: 'session',
+    targetId: 'chat-1',
+    metadata: { shapingTurnId: 'turn-1' },
+  };
+  const from = (metadata: object) =>
+    unconfirmedPlanChat({ links: [{ ...link, metadata }] } as never);
+  expect(from({ shapingTurnId: 'turn-1' })).toBe('chat-1');
+  expect(
+    from({ shapingTurnId: 'turn-1', proposalBriefSaved: true }),
+  ).toBeUndefined();
+  expect(from({})).toBeUndefined();
+
+  const open = vi
+    .spyOn(openChatsStore, 'openConversation')
+    .mockResolvedValue(true);
+  mocks.brief = '';
+  const { unmount } = mount(
+    <TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />,
+  );
+  expect(screen.getByRole('alert').textContent).toContain(
+    "The plan wasn't saved.",
+  );
+  expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+  expect(open).toHaveBeenCalledWith('chat-1');
+  unmount();
+
+  // Saved after all, and only the confirmation was lost.
+  mocks.brief = '# Goal\nSaved.';
+  mount(<TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />);
+  expect(screen.queryByRole('alert')).toBeNull();
+  open.mockRestore();
+});
+
+test('a plan already on screen stays there while a later read fails', () => {
+  const client = new QueryClient();
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <PageFrame
+        spec={{ title: 'Task', body: 'fill', flush: true }}
+        routeIdentity="task:task-1"
+      >
+        <TaskRoomRail task={task} onBrief={() => {}} />
+      </PageFrame>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(page());
+  mocks.briefError = { isError: true };
+  rerender(page());
+  const box = screen.getByRole('checkbox', { name: 'Answers return here' });
+  expect((box as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByRole('alert').textContent).toContain(
+    "Couldn't load the plan.",
+  );
 });

@@ -517,7 +517,7 @@ function LegacyProfile() {
           title="Usage across Stations"
           hint="Receipts & peer totals"
         >
-          <UsageRollupPanel />
+          <UsageRollupPanel embedded />
         </ProfileDisclosure>
         <ProfileDisclosure title="Milestones">
           <AchievementsBadge links={achievementLinks} />

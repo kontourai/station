@@ -4,6 +4,7 @@ import {
   currentAgentTurn,
 } from '@kontourai/agent-runtime';
 import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
+import { DURABLE_AUTHORED_ID_PREFIX } from '../../domain/station-message-ids.js';
 import type { IMemory } from '../types.js';
 
 const authored = new WeakMap<
@@ -41,7 +42,7 @@ export async function persistDurableAuthoredMessage(
     throw new Error('The durable conversation owner changed.');
   const id = await lease.entry(
     'authored-message-id',
-    `agent-runtime-user:${createHash('sha256').update(JSON.stringify(lease.key)).digest('hex')}`,
+    `${DURABLE_AUTHORED_ID_PREFIX}${createHash('sha256').update(JSON.stringify(lease.key)).digest('hex')}`,
   );
   if (typeof id !== 'string')
     throw new Error('The durable authored message is damaged.');

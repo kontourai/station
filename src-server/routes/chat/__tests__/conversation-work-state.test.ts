@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
@@ -306,19 +308,51 @@ describe('conversation work-state store growth', () => {
     });
   });
   test('the hidden map keeps only the newest records per person', () => {
-    const store = new ConversationWorkStateStore(
-      temp('station-work-state-bound-'),
+    const directory = temp('station-work-state-bound-');
+    const at = (second: number) =>
+      new Date(Date.UTC(2026, 0, 1) + second * 1000).toISOString();
+    // A full map as the store writes it. Every real write is synced to the
+    // disk, so filling it one by one took half a minute on a busy computer.
+    writeFileSync(
+      join(directory, 'conversation-inbox-hidden.json'),
+      JSON.stringify({
+        version: 1,
+        hidden: {
+          a: Object.fromEntries(
+            Array.from(
+              { length: MAX_HIDDEN_SESSIONS_PER_PERSON },
+              (_, index) => [`thread-${index}`, at(index)],
+            ),
+          ),
+          b: { other: at(0) },
+        },
+      }),
     );
-    for (let index = 0; index <= MAX_HIDDEN_SESSIONS_PER_PERSON; index++)
-      store.setHidden(
-        'a',
-        `thread-${index}`,
-        true,
-        new Date(Date.UTC(2026, 0, 1) + index * 1000).toISOString(),
-      );
+    const store = new ConversationWorkStateStore(directory);
+    expect(Object.keys(store.readHidden('a'))).toHaveLength(
+      MAX_HIDDEN_SESSIONS_PER_PERSON,
+    );
+
+    store.setHidden('a', 'newer', true, at(MAX_HIDDEN_SESSIONS_PER_PERSON));
+    store.setHidden(
+      'a',
+      'newest',
+      true,
+      at(MAX_HIDDEN_SESSIONS_PER_PERSON + 1),
+    );
+    // By time, not by the order they came in.
+    store.setHidden('a', 'older than all', true, at(-1));
+
     const hidden = store.readHidden('a');
     expect(Object.keys(hidden)).toHaveLength(MAX_HIDDEN_SESSIONS_PER_PERSON);
-    expect(hidden).not.toHaveProperty('thread-0');
-    expect(hidden).toHaveProperty(`thread-${MAX_HIDDEN_SESSIONS_PER_PERSON}`);
+    expect(hidden).toMatchObject({
+      newest: at(MAX_HIDDEN_SESSIONS_PER_PERSON + 1),
+      newer: at(MAX_HIDDEN_SESSIONS_PER_PERSON),
+      'thread-2': at(2),
+    });
+    for (const dropped of ['thread-0', 'thread-1', 'older than all'])
+      expect(hidden).not.toHaveProperty([dropped]);
+    // The bound is each person's own.
+    expect(store.readHidden('b')).toEqual({ other: at(0) });
   });
 });

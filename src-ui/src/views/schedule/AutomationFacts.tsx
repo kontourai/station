@@ -8,15 +8,21 @@ import { WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
 import { useCanManageProviders } from '../../components/ProviderAmbiguityRecovery';
+import { ChatName } from '../../components/scheduler/ChatName';
 import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { automationChatId } from '../../hooks/useAutomationChat';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
-import { automationAgentSlug } from './automationRow';
+import {
+  automationAgentSlug,
+  automationDestination,
+  projectHoldText,
+} from './automationRow';
 import { automationLimits, pausedReasonLine } from './automationRuns';
 import { ScheduleReadBack } from './ScheduleReadBack';
 
@@ -24,6 +30,9 @@ import { ScheduleReadBack } from './ScheduleReadBack';
 export function runMoment(time: number): string {
   return runInstant(time, { weekday: true, date: true });
 }
+
+const pausedTitle = (failures: number) =>
+  `Paused itself after ${failures} runs in a row that didn't work`;
 
 /** The notice for a pause Station made, with the one step that fixes it. */
 export function PausedNotice({
@@ -53,7 +62,7 @@ export function PausedNotice({
       className="automation-page__callout"
       tone="error"
       ariaLabel="Why it paused"
-      title={`Paused itself after ${paused.failures} runs in a row that didn't work`}
+      title={pausedTitle(paused.failures)}
       action={
         step ? (
           <Button variant="primary" onClick={() => navigate(step.path)}>
@@ -71,6 +80,86 @@ export function PausedNotice({
   );
 }
 
+/**
+ * The newest run stopped at a tool nobody was there to allow: what a person can
+ * do about it now. Takes the place of the pause notice when that is what
+ * paused it.
+ */
+export function ToolNotAllowedNotice({
+  reason,
+  paused,
+  finding,
+  onUseOwnChat,
+  onEdit,
+}: {
+  reason: string;
+  paused: SchedulerJob['pausedItself'];
+  /**
+   * Station hasn't said yet whether it runs anything in chats. The step waits
+   * for it, in its place: one that turned into another could be pressed for it.
+   */
+  finding?: boolean;
+  /** Absent on a Station that runs nothing in chats. */
+  onUseOwnChat?: () => void;
+  onEdit?: () => void;
+}) {
+  const step = onUseOwnChat
+    ? { label: 'Use its own chat', take: onUseOwnChat }
+    : onEdit && { label: 'Edit', take: onEdit };
+  return (
+    <PageCallout
+      calloutId="automation-tool-not-allowed"
+      className="automation-page__callout"
+      tone="error"
+      ariaLabel="Why it stopped"
+      title={paused ? pausedTitle(paused.failures) : reason}
+      action={
+        step && (
+          <span className={finding ? 'automation-page__finding' : undefined}>
+            <Button variant="ghost" tone="link" onClick={step.take}>
+              {step.label}
+            </Button>
+          </span>
+        )
+      }
+    >
+      {paused && <p>{reason}</p>}
+      <p className={finding ? 'automation-page__finding' : undefined}>
+        {onUseOwnChat
+          ? 'In its own chat, it can ask you. Or choose Edit in the ⋯ menu.'
+          : 'Change what it should do, so that it can work without this.'}
+      </p>
+    </PageCallout>
+  );
+}
+
+/** In the place of the notice above, once it was moved into its own chat. */
+export function MovedToOwnChatNotice({
+  paused,
+  onRunNow,
+  minHeight,
+}: {
+  paused: boolean;
+  onRunNow?: () => void;
+  /** As tall as what it replaces, so the page below stays where it is. */
+  minHeight?: number;
+}) {
+  return (
+    <div style={{ minHeight }} className="automation-page__callout">
+      <PageCallout
+        calloutId="automation-moved-to-own-chat"
+        tone="positive"
+        role="status"
+        ariaLabel="It runs in its own chat now"
+        title="From the next run, it asks in its own chat."
+        action={onRunNow && <Button onClick={onRunNow}>Run now</Button>}
+      >
+        {paused && 'It stays paused until you resume it.'}
+      </PageCallout>
+    </div>
+  );
+}
+
 /** When it runs: the rule in its own zone, then the next runs. */
 export function AutomationWhen({
   job,
@@ -85,6 +174,7 @@ export function AutomationWhen({
     <PageSection title="When" className="automation-page__card">
       <ScheduleReadBack
         schedule={scheduleForJob(job)}
+        holdReason={job.projectHold && projectHoldText[job.projectHold]}
         paused={paused}
         finished={finished}
         nextRun={job.nextRun}
@@ -97,25 +187,22 @@ export function AutomationWhen({
 export function WhoRunsIt({
   job,
   agent,
+  chatName,
   condition,
   onOpenChat,
 }: {
   job: SchedulerJob;
   agent: AgentData | undefined;
+  /** The chat it answers in, when that is one a person chose. */
+  chatName?: string;
   condition: EngineCondition;
   onOpenChat: (conversationId: string) => void;
 }) {
   const { projects } = useProjects();
-  const projectName = job.projectId
-    ? projects.find((project) => project.id === job.projectId)?.name
-    : undefined;
-  const results = job.projectId
-    ? `A new task in ${projectName ?? 'a project'}`
-    : job.target?.kind === 'dedicated'
-      ? 'Its own chat'
-      : job.target
-        ? 'A chat'
-        : 'An output file';
+  const results = automationDestination(
+    job,
+    (id) => projects.find((project) => project.id === id)?.name,
+  );
   const resultsChat =
     job.target?.conversationId && !job.projectId
       ? job.target.conversationId
@@ -128,7 +215,12 @@ export function WhoRunsIt({
     >
       <dl className="automation-page__facts">
         <dt>Agent</dt>
-        <dd>{agent?.name ?? automationAgentSlug(job) ?? "The chat's agent"}</dd>
+        <dd>
+          {agent?.name ??
+            // The chat decides; an Agent stored beside it isn't used.
+            (automationChatId(job) ? undefined : automationAgentSlug(job)) ??
+            "The chat's agent"}
+        </dd>
         {agent && (
           <>
             <dt>Engine</dt>
@@ -148,14 +240,15 @@ export function WhoRunsIt({
           </>
         )}
         <dt>Results</dt>
-        <dd>
-          {results}
+        <dd className={chatName && 'automation-page__chat'}>
+          {chatName ? <ChatName name={chatName} /> : results}
           {resultsChat && (
             <>
               {' '}
               <Button
                 variant="ghost"
                 tone="link"
+                aria-label={chatName && `Open “${chatName}”`}
                 onClick={() => onOpenChat(resultsChat)}
               >
                 Open

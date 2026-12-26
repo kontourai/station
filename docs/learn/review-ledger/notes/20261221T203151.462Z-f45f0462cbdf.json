@@ -1,0 +1,7 @@
+{
+  "revision": "28d2a5f52c215e861926ec7b777ba89dccd5585e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the Linux filesystem sentence against LINUX_LOCAL_FILESYSTEMS (overlayfs now accepted; NFS, SMB, 9p and FUSE including virtiofs refused) and the reason codes against respondError in project-library-routes.ts.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/project-library-routes.ts"]}
+  ]
+}

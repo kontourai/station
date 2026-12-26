@@ -110,6 +110,16 @@ export function resolveActionlint(run = execFileSync) {
 }
 
 /**
+ * actionlint runs whichever `shellcheck` is on PATH, so a Homebrew upgrade
+ * could fail this gate on unchanged workflows. CI keeps its image's version;
+ * everywhere else the shell checks are off and the result does not depend on
+ * the machine.
+ */
+export function actionlintArguments(files, env = process.env) {
+  return env.GITHUB_ACTIONS === 'true' ? files : ['-shellcheck=', ...files];
+}
+
+/**
  * Parse actionlint's default output into `{file, rule, message}` records.
  * Format: `path:line:col: message [rule]`
  */
@@ -381,8 +391,8 @@ const FORK_SMOKE_JOB = Object.freeze({
 const SAME_REPOSITORY_FAST_CHECKS_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}`;
 const FORK_SMOKE_CONDITION = `\${{ always() && !cancelled() && needs.${ACTIONLINT_ARTIFACT_JOB}.result == 'success' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository }}`;
 // #2176: the whole-tree source scans run for same-repository pull requests
-// only. A fork candidate never reaches it (fork-smoke owns forks).
-const REPO_SCANS_CONDITION = `\${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository }}`;
+// and merge groups. A fork candidate never reaches it (fork-smoke owns forks).
+const REPO_SCANS_CONDITION = `\${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}`;
 const PULL_REQUEST_TARGET = 'pull_request_target';
 const MERGE_GROUP = 'merge_group';
 const MERGE_GROUP_TYPES = ['checks_requested'];
@@ -454,56 +464,17 @@ const SECURITY_SARIF_OUTPUT = `\${{ runner.temp }}/codeql-sarif`;
 const SECURITY_NORMALIZED_SARIF = `\${{ runner.temp }}/codeql-sarif-normalized/javascript.sarif`;
 const SECURITY_ANALYSIS_TIMEOUT_MINUTES = 30;
 /**
- * CodeQL analyses each landing once, in its merge group. On pull_request_target
- * it runs only when the base-controlled gate-change job did not positively
- * answer analyse=false: a merge group runs its candidate's own workflow YAML,
- * so a pull request touching .github/ must be analysed by base-defined code
- * before it can be queued. Dropping this guard runs the analysis on every PR
- * push again; loosening it (always(), or treating a failed classifier as
- * "skip") lets a workflow change land with no trusted CodeQL verdict.
+ * CodeQL analyses main on coalesced pushes, daily schedule, and manual
+ * dispatch rather than blocking every PR or merge group. Keeping the exact
+ * non-cancelled main-event guard prevents accidentally re-enabling heavy PR or
+ * merge-group CodeQL runs or letting cancelled runs launch a 20-minute scan.
  */
-const SECURITY_ANALYSIS_GATE_CHANGE_JOB = 'gate-change';
-const SECURITY_ANALYSIS_CODEQL_GUARD = `\${{ !cancelled() && (github.event_name != 'pull_request_target' || needs.gate-change.result != 'success' || needs.gate-change.outputs.analyse != 'false') }}`;
+const SECURITY_ANALYSIS_CODEQL_GUARD = `\${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}`;
 const SECURITY_ANALYSIS_CODEQL_GUARD_MESSAGE =
-  'security-analysis CodeQL must keep its exact job guard: run in the merge group, on schedule and on dispatch, and on pull_request_target unless gate-change succeeded with analyse=false';
-const SECURITY_GATE_CHANGE_MESSAGE =
-  'security-analysis gate-change must keep its exact base-controlled, git-only, fail-closed classification';
-const SECURITY_GATE_CHANGE_RUN = `# Full commit history without trees or blobs (a few MB): enough for
-# an exact merge base, with only the .github/ trees fetched lazily.
-# A fork head is fetched by SHA from the base repository too; if that
-# ever fails, the analysis runs.
-classify() {
-  [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || return 10
-  repo="$(mktemp -d)" || return 11
-  git -C "$repo" init -q || return 11
-  git -C "$repo" remote add origin "$REPOSITORY_URL" || return 11
-  git -C "$repo" fetch -q --no-tags --filter=tree:0 origin "$BASE_SHA" "$HEAD_SHA" || return 12
-  [ "$(git -C "$repo" rev-parse --is-shallow-repository)" = false ] || return 13
-  merge_base="$(git -C "$repo" merge-base --all "$BASE_SHA" "$HEAD_SHA")" || return 14
-  [[ "$merge_base" =~ ^[0-9a-f]{40}$ ]] || return 14
-  # Exit 0: no .github/ change; 1: a change; anything else: an error.
-  git -C "$repo" diff --quiet --no-ext-diff "$merge_base" "$HEAD_SHA" -- .github/
-}
-status=0
-classify || status=$?
-analyse=true
-case "$status" in
-  0)
-    analyse=false
-    echo "No .github/ change since the merge base; CodeQL runs in the merge group."
-    ;;
-  1)
-    echo "This pull request changes .github/; running the base-defined CodeQL analysis now."
-    ;;
-  *)
-    echo "::warning::CodeQL gate-change classification failed closed (status $status); running the analysis now."
-    ;;
-esac
-echo "analyse=$analyse" >> "$GITHUB_OUTPUT"`;
+  'security-analysis CodeQL must keep its exact job guard: run on main push, schedule and dispatch, never in a cancelled run';
 /**
- * The daily main run that replaced the per-push run. With manual dispatch it
- * is where a stale baseline entry fails rather than warns, and it uploads the
- * default-branch TRAP cache that merge groups restore.
+ * The daily main run alongside coalesced pushes to main. Both fail on a stale
+ * baseline entry and upload the default-branch TRAP cache.
  */
 const SECURITY_ANALYSIS_SCHEDULE_CRON = '11 9 * * *';
 /**
@@ -940,6 +911,8 @@ const PORTABLE_SERVER_ARCHIVE_UPLOAD = Object.freeze({
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}\n' +
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       '${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}.json\n',
+    // A rerun rebuilds every target, also those the first attempt uploaded.
+    overwrite: true,
     'if-no-files-found': 'error',
     'retention-days': 7,
   },
@@ -1000,7 +973,7 @@ function isExactMergeQueueRegressionAggregate(file, jobId, job) {
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
     matchesPolicyDigest(
       job,
-      '2e71e43cb06915143f18bcbcd89889d4e91a483f7a37c4ce98e045140ea2714a',
+      'c7a01b02a5fbf8505d1bdaf3d30673d4234f4acd4bdbbaa37e020aaf3a8663a6',
     )
   );
 }
@@ -1602,14 +1575,14 @@ function stepsUseAction(steps, action) {
  * through the contents API and parses it with jq. Under pull_request_target it
  * must never check out or execute pull-request head code, so it may hold
  * exactly one shell step, no action (checkout included), no secrets, and only
- * contents: read on a hosted ubuntu-22.04 runner.
+ * contents: read on a hosted ubuntu-24.04 runner.
  */
 function isExactAgentContextBudgetJob(jobId, job) {
   const steps = job?.steps;
   return (
     jobId === 'budget' &&
     hasOnlyReadContentsPermission(job.permissions) &&
-    job['runs-on'] === 'ubuntu-22.04' &&
+    job['runs-on'] === 'ubuntu-24.04' &&
     job.uses === undefined &&
     job.container === undefined &&
     job.services === undefined &&
@@ -1806,7 +1779,7 @@ function isExactDeliveryPlanner(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-      '8fb235c814429248e17a4403ee8dcb6cef5fd439ad8a85c55a6d6b7a3372bc25'
+      '16a42508d82f3ff81335cdece22f4bbabd7f609016e31d344024d1985a38f803'
   );
 }
 
@@ -1992,16 +1965,8 @@ function hasExactSecurityAnalysisSteps(job) {
   const [base, setupNode, isolateBasePolicy, candidate, init, analyze, policy] =
     job?.steps ?? [];
   return (
-    hasExactKeys(job, [
-      'name',
-      'needs',
-      'if',
-      'runs-on',
-      'timeout-minutes',
-      'steps',
-    ]) &&
+    hasExactKeys(job, ['name', 'if', 'runs-on', 'timeout-minutes', 'steps']) &&
     job?.name === 'CodeQL JavaScript and TypeScript' &&
-    job?.needs === SECURITY_ANALYSIS_GATE_CHANGE_JOB &&
     job?.if === SECURITY_ANALYSIS_CODEQL_GUARD &&
     job?.['runs-on'] === 'ubuntu-22.04' &&
     job?.['timeout-minutes'] === SECURITY_ANALYSIS_TIMEOUT_MINUTES &&
@@ -2110,7 +2075,7 @@ function hasExactDependencyReviewSteps(job) {
     hasExactKeys(job, ['name', 'if', 'runs-on', 'permissions', 'steps']) &&
     job?.name === 'Dependency review' &&
     job?.if === DEPENDENCY_REVIEW_CANDIDATE_GUARD &&
-    job?.['runs-on'] === 'ubuntu-22.04' &&
+    job?.['runs-on'] === 'ubuntu-24.04' &&
     hasExactKeys(job?.permissions, ['contents']) &&
     job.permissions.contents === 'read' &&
     (job?.steps?.length ?? 0) === 2 &&
@@ -2153,48 +2118,10 @@ function hasExactDependencyReviewSteps(job) {
   );
 }
 
-/**
- * The gate-change job runs only git plumbing from this base-controlled YAML:
- * no action, no checkout of candidate files, no secrets. Its exact script is
- * pinned because every path through it must end in analyse=true unless the
- * merge-base diff positively shows no .github/ change.
- */
-function hasExactSecurityGateChangeJob(job) {
-  const [classify] = job?.steps ?? [];
-  return (
-    hasExactKeys(job, [
-      'name',
-      'if',
-      'runs-on',
-      'timeout-minutes',
-      'outputs',
-      'steps',
-    ]) &&
-    job.name === 'CodeQL gate-change classification' &&
-    job.if === `\${{ github.event_name == 'pull_request_target' }}` &&
-    job['runs-on'] === 'ubuntu-22.04' &&
-    job['timeout-minutes'] === 5 &&
-    hasExactKeys(job.outputs, ['analyse']) &&
-    job.outputs.analyse === `\${{ steps.classify.outputs.analyse }}` &&
-    job.steps.length === 1 &&
-    hasExactKeys(classify, ['id', 'name', 'env', 'run']) &&
-    classify.id === 'classify' &&
-    classify.name === 'Classify workflow changes since the merge base' &&
-    hasExactKeys(classify.env, ['BASE_SHA', 'HEAD_SHA', 'REPOSITORY_URL']) &&
-    classify.env.BASE_SHA === `\${{ github.event.pull_request.base.sha }}` &&
-    classify.env.HEAD_SHA === `\${{ github.event.pull_request.head.sha }}` &&
-    classify.env.REPOSITORY_URL ===
-      `\${{ github.server_url }}/\${{ github.repository }}` &&
-    typeof classify.run === 'string' &&
-    classify.run.trim() === SECURITY_GATE_CHANGE_RUN
-  );
-}
-
 function securityAnalysisTopologyFindings(file, jobs) {
   const findings = [];
   const expectedJobs = new Set([
     SECURITY_ANALYSIS_CODEQL_JOB,
-    SECURITY_ANALYSIS_GATE_CHANGE_JOB,
     DEPENDENCY_REVIEW_JOB,
   ]);
   for (const jobId of expectedJobs) {
@@ -2259,9 +2186,10 @@ function isPinnedPnpmSetup(step) {
 /**
  * #2176: `repo-scans` runs the candidate's own tests, as fast-checks does,
  * so what it may do is pinned here rather than trusted: the exact
- * same-repository guard, read-only contents, exactly one checkout — the
- * pinned action, fetching exactly the pull request's head from its own
- * repository with no credentials left behind — the pinned setup actions,
+ * same-repository or merge-group guard, read-only contents, exactly one
+ * checkout — the pinned action, fetching exactly the pull request's head from
+ * its own repository, or the queued candidate, with no credentials left
+ * behind — the pinned setup actions,
  * exactly two commands (the dependency install and `npm run test:repo-scans`)
  * and no `continue-on-error` anywhere, so a failed scan fails the check.
  * It does not review what those commands run; the candidate's tests are
@@ -2270,8 +2198,8 @@ function isPinnedPnpmSetup(step) {
 const REPO_SCANS_CHECKOUT_WITH = Object.freeze({
   'fetch-depth': 1,
   'persist-credentials': false,
-  repository: `\${{ github.event.pull_request.head.repo.full_name }}`,
-  ref: `\${{ github.event.pull_request.head.sha }}`,
+  repository: FAST_CHECKOUT_REPOSITORY,
+  ref: FAST_CHECKOUT_REF,
 });
 
 function repoScansFindings(file, job) {
@@ -2282,7 +2210,7 @@ function repoScansFindings(file, job) {
       file,
       jobId,
       message:
-        'repo-scans must use the exact same-repository pull_request_target guard',
+        'repo-scans must use the exact same-repository or merge-group guard',
     });
   if (!hasOnlyReadContentsPermission(job.permissions))
     findings.push({
@@ -2341,7 +2269,7 @@ function repoScansFindings(file, job) {
       file,
       jobId,
       message:
-        'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+        'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     });
   findings.push(
     ...unapprovedActionFindings(file, jobId, job, [
@@ -2582,9 +2510,11 @@ function hasExactSecurityAnalysisWorkflow(document) {
     hasExactKeys(document?.on, [
       PULL_REQUEST_TARGET,
       MERGE_GROUP,
+      'push',
       'schedule',
       'workflow_dispatch',
     ]) &&
+    hasExactMainBranchTrigger(document.on.push) &&
     Array.isArray(document.on.schedule) &&
     document.on.schedule.length === 1 &&
     hasExactKeys(document.on.schedule[0], ['cron']) &&
@@ -2706,7 +2636,7 @@ const FAST_CHECKS_SHARD_ZSH_STEP = Object.freeze({
   run: `set -euo pipefail
 if [[ ! -x /bin/zsh ]]; then
   bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-  curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \\
+  curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 6 --retry-max-time 120 \\
     "https://raw.githubusercontent.com/\${BOOTSTRAP_SOURCE_REPOSITORY}/\${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \\
     --output "$bootstrap"
   printf 'Ubuntu bootstrap workflow source: %s@%s\\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
@@ -2748,8 +2678,7 @@ function fastChecksShardingFindings(file, jobs) {
         jobId,
         `${jobId} must declare only permissions: { contents: read }`,
       );
-    const image =
-      jobId === FAST_CHECKS_AGGREGATE_JOB ? 'ubuntu-22.04' : 'ubuntu-24.04';
+    const image = 'ubuntu-24.04';
     if (job['runs-on'] !== image)
       finding(jobId, `${jobId} must run on a hosted ${image} image`);
     if (!hasExplicitCheckout(job, FAST_CHECKOUT_REPOSITORY, FAST_CHECKOUT_REF))
@@ -3104,7 +3033,7 @@ function primaryCiRouterFindings(file, document) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(deliveryJobs)))
       .digest('hex') !==
-    '5f217fa1dfad09824148edcc8a62f7698c14743eb55228584f0f47efd5405c95'
+    'ac82f66df95db04f7f25cb6dc5a69f030e28d6425ecf3382cdc6cc1628b8d74f'
   )
     findings.push({
       file,
@@ -3132,19 +3061,24 @@ function primaryCiRouterFindings(file, document) {
     ) ||
       aggregate.if !== "always() && github.event_name == 'merge_group'" ||
       JSON.stringify(aggregate.needs) !==
-        JSON.stringify(['diff', 'fast-checks-plan', 'fast-checks']))
+        JSON.stringify([
+          'diff',
+          'fast-checks-plan',
+          'fast-checks',
+          'repo-scans',
+        ]))
   )
     findings.push({
       file,
       jobId: 'merge-queue-regression',
       message:
-        'merge integration must require fast-checks and the exact valid plan',
+        'merge integration must require fast-checks, the source scans and the exact valid plan',
     });
   const diff = jobs.diff;
   if (
     diff &&
     (!hasExplicitCheckout(diff, FAST_CHECKOUT_REPOSITORY, FAST_CHECKOUT_REF) ||
-      diff['runs-on'] !== 'ubuntu-22.04' ||
+      diff['runs-on'] !== 'ubuntu-24.04' ||
       diff.if !== "github.event_name == 'merge_group'")
   )
     findings.push({
@@ -3156,7 +3090,7 @@ function primaryCiRouterFindings(file, document) {
   const title = jobs['pr-title'];
   const expectedTitle = {
     name: 'PR title status publisher',
-    if: "${{ github.event_name == 'pull_request_target' && github.event.action != 'auto_merge_enabled' || github.event_name == 'merge_group' }}",
+    if: "${{ github.event_name == 'pull_request_target' && github.event.pull_request.state != 'closed' && github.event.action != 'auto_merge_enabled' || github.event_name == 'merge_group' }}",
     permissions: {
       contents: 'read',
       'pull-requests': 'read',
@@ -3167,7 +3101,7 @@ function primaryCiRouterFindings(file, document) {
         'ci-pr-title-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}',
       'cancel-in-progress': false,
     },
-    'runs-on': 'ubuntu-22.04',
+    'runs-on': 'ubuntu-24.04',
     'timeout-minutes': 3,
     steps: [
       {
@@ -3438,7 +3372,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  '23802055cc44d9d7f3a16499bfeb9a6a7ba52823a59c071d36c36a66b93c372a';
+  'b9a97ab87141f5cb4a059c60be7a97c6b6dbf18efe6806bf5a3e84cf7701ef77';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === FIRST_PAINT_AA_WORKFLOW) {
     return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
@@ -3458,7 +3392,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'b65634fe2416defe16bcc55204b5919afb8a20196b438e0971a8ee6d1c6f004f'
+      'ca63c1e385ed195af28aadaeedf549a2d5f727e84df6646727baaa1b29de5b49'
       ? []
       : [
           {
@@ -3474,7 +3408,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'eba5ccab2a06723680751624c20b36cccd60d3579db3bb07bee6dc05fb9716bc'
+      '3bdb4403f62b150b1394a1d6a5b30f636a14520e176d1cf678687efcd892d74d'
       ? []
       : [
           {
@@ -3583,21 +3517,18 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
         ? hasExactSecurityAnalysisSteps(job)
         : file === SECURITY_ANALYSIS_WORKFLOW && jobId === DEPENDENCY_REVIEW_JOB
           ? hasExactDependencyReviewSteps(job)
-          : file === SECURITY_ANALYSIS_WORKFLOW &&
-              jobId === SECURITY_ANALYSIS_GATE_CHANGE_JOB
-            ? hasExactSecurityGateChangeJob(job)
-            : file === SECURITY_ANALYSIS_WORKFLOW
-              ? false
-              : file === AGENT_CONTEXT_BUDGET_WORKFLOW
-                ? isExactAgentContextBudgetJob(jobId, job)
-                : isExactMergeQueueRegressionAggregate(file, jobId, job) ||
-                  exactDocsGateCall ||
-                  exactDeliveryCall ||
-                  hasExplicitCheckout(
-                    job,
-                    FAST_CHECKOUT_REPOSITORY,
-                    FAST_CHECKOUT_REF,
-                  );
+          : file === SECURITY_ANALYSIS_WORKFLOW
+            ? false
+            : file === AGENT_CONTEXT_BUDGET_WORKFLOW
+              ? isExactAgentContextBudgetJob(jobId, job)
+              : isExactMergeQueueRegressionAggregate(file, jobId, job) ||
+                exactDocsGateCall ||
+                exactDeliveryCall ||
+                hasExplicitCheckout(
+                  job,
+                  FAST_CHECKOUT_REPOSITORY,
+                  FAST_CHECKOUT_REF,
+                );
     if (!hasExactReviewedSteps)
       findings.push({
         file,
@@ -3609,12 +3540,9 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
             : file === SECURITY_ANALYSIS_WORKFLOW &&
                 jobId === DEPENDENCY_REVIEW_JOB
               ? 'dependency-review must retain the exact hosted pull_request_target action-only topology'
-              : file === SECURITY_ANALYSIS_WORKFLOW &&
-                  jobId === SECURITY_ANALYSIS_GATE_CHANGE_JOB
-                ? SECURITY_GATE_CHANGE_MESSAGE
-                : file === AGENT_CONTEXT_BUDGET_WORKFLOW
-                  ? 'agent-context-budget must keep its exact no-checkout topology: one shell step, no actions, no secrets, contents: read, hosted ubuntu-22.04'
-                  : 'base-controlled PR jobs must explicitly check out the pull-request head repository and SHA',
+              : file === AGENT_CONTEXT_BUDGET_WORKFLOW
+                ? 'agent-context-budget must keep its exact no-checkout topology: one shell step, no actions, no secrets, contents: read, hosted ubuntu-24.04'
+                : 'base-controlled PR jobs must explicitly check out the pull-request head repository and SHA',
       });
     const jobWithoutSteps = { ...job, steps: undefined };
     if (containsSecretReference(jobWithoutSteps))
@@ -3972,6 +3900,7 @@ export function legacyActionlintSources(workflows) {
   const expected = {
     '.github/workflows/delivery-validation.yml': 'station-background-compute',
     '.github/workflows/full-regression.yml': BACKGROUND_QUALIFICATION_GROUP,
+    '.github/workflows/main-guardian.yml': 'main-guardian-main',
   };
   return workflows.map(({ file, document }) => {
     const copy = structuredClone(document);
@@ -4018,7 +3947,7 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== group ||
+          resolveReviewedRunners(String(concurrency.group)) !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )
@@ -4112,7 +4041,7 @@ function main() {
       writeFileSync(join(lintRoot, file), source);
     stdout = execFileSyncBounded(
       binary,
-      sources.map(({ file }) => file),
+      actionlintArguments(sources.map(({ file }) => file)),
       {
         cwd: lintRoot,
         encoding: 'utf8',

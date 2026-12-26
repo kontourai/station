@@ -1,0 +1,7 @@
+{
+  "revision": "28d22986848190f7a30600861c2093528c116373",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Scoped review, not a full reread. Added one paragraph on how an open Project room follows rows above it and ignores the dock. Checked against space-above.ts, useFillPageHeight.ts and the new browser tests. The phone dock sizes and notice rows around it are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/lib/space-above.ts"]}
+  ]
+}

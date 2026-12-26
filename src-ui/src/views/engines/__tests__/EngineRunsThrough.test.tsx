@@ -20,6 +20,13 @@ const state: { providers: unknown[]; operator: boolean } = {
   operator: true,
 };
 const checkFormats = vi.fn();
+const apply = vi.fn();
+let accounts:
+  | {
+      activeProfileRef: string | null;
+      accounts: Array<{ ref: string | null; label: string; authState: string }>;
+    }
+  | undefined;
 
 vi.mock('@kontourai/station-sdk', () => ({
   useModelConnectionsQuery: () => ({ data: state.providers }),
@@ -30,19 +37,22 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginVisibilityQuery: () => ({ isSuccess: state.operator }),
   ProviderFormatsUnsupportedError: class extends Error {},
   useApplyCredentialProfileMutation: () => ({
-    mutate: vi.fn(),
+    mutate: apply,
     isPending: false,
     isError: false,
   }),
-  useCredentialRecoveryQuery: () => ({ data: undefined }),
+  useCredentialRecoveryQuery: () => ({
+    data: { application: { capability: 'restart_resume' } },
+  }),
 }));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
-  useEngineAccountsQuery: () => ({ data: undefined, refetch: vi.fn() }),
+  useEngineAccountsQuery: () => ({ data: accounts, refetch: vi.fn() }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
     authorityKey: 'test',
+    isCurrent: () => true,
   }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => {
@@ -153,9 +163,39 @@ function options(group: string) {
 
 beforeEach(() => {
   state.providers = [];
+  accounts = undefined;
+  apply.mockClear();
   state.operator = true;
   checkFormats.mockReset();
   checkFormats.mockResolvedValue({ formats: {}, checkedAt: 'now' });
+});
+
+test('an unknown active account stays distinct from the first choice, including after Cancel', () => {
+  accounts = {
+    activeProfileRef: 'gone',
+    accounts: [
+      { ref: 'work', label: 'Work', authState: 'authenticated' },
+      { ref: 'old', label: 'Old', authState: 'unauthenticated' },
+    ],
+  };
+  renderPicker();
+  const select = screen.getByLabelText('Account') as HTMLSelectElement;
+  expect(select.selectedOptions[0].text).toBe('Current account unavailable');
+  expect(screen.getByRole('option', { name: 'Old' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  fireEvent.change(select, { target: { value: 'work' } });
+  expect(screen.getByRole('dialog').textContent).toContain('may be billed');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(select.selectedOptions[0].text).toBe('Current account unavailable');
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.change(select, { target: { value: 'work' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+  expect(apply).toHaveBeenCalledExactlyOnceWith(
+    { id: 'claude', ref: 'work', confirmed: true },
+    expect.anything(),
+  );
 });
 
 describe('the route picker groups proxies by what the engine can use (customize-12b)', () => {

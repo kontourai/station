@@ -1,0 +1,7 @@
+{
+  "revision": "0eac1cd029403f49c4651ebfe79799b67f25bf5e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The side tables' paragraph now says the owner's name isn't stored and is looked up when shown. Checked against person() in project-room-facts.ts, roomOwner in runtime-routes.ts and the test that finds the owner's name in no stored field.","inputs":["docs/architecture/modules/workspace-surfaces.md"]}
+  ]
+}

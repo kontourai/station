@@ -1,0 +1,17 @@
+{
+  "revision": "4e976551936cf5544e8ae4b197aecc96cb74341c",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Only the desktop draft paging step changed: it checks that one Page Up moves the draft, then pages to the top within the draft's own page count, because Linux fonts can wrap it onto one more line. The load stability purpose, the command and the standalone selection the guides describe are unchanged.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the desktop draft paging step changed: it checks that one Page Up moves the draft, then pages to the top within the draft's own page count, because Linux fonts can wrap it onto one more line. The load stability purpose, the command and the standalone selection the guides describe are unchanged.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Added the start menus' action row with its geometry test as evidence, as the responsive guide asks of new action rows. The discovery and ratchet rules, the phone picker's fill, line and corners, and the backend and frontend patterns are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Added the start menus' action row with its geometry test as evidence, as the responsive guide asks of new action rows. The discovery and ratchet rules, the phone picker's fill, line and corners, and the backend and frontend patterns are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Added the start menus' action row with its geometry test as evidence, as the responsive guide asks of new action rows. The discovery and ratchet rules, the phone picker's fill, line and corners, and the backend and frontend patterns are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Added the start menus' action row with its geometry test as evidence, as the responsive guide asks of new action rows. The discovery and ratchet rules, the phone picker's fill, line and corners, and the backend and frontend patterns are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

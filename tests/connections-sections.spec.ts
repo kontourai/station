@@ -1,7 +1,25 @@
-import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
-import { expect, type Page, test } from '@playwright/test';
-import { agentConnectionFixture } from './helpers/connection-fixtures';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import type { ACPPublicRegistrySourceStatus } from '@kontourai/station-contracts/acp';
+import type { EngineAccounts } from '@kontourai/station-contracts/engine-accounts';
+import {
+  DEFAULT_GRANT_PAIRING_SCOPE,
+  type PairedDevice,
+} from '@kontourai/station-contracts/environment-security';
+import type {
+  AgentConnectionView,
+  ConnectionPreSaveCheck,
+  ModelConnectionConfig,
+} from '@kontourai/station-contracts/tool';
+import { expect, type Page } from '@playwright/test';
+import {
+  agentConnectionFixture,
+  modelConnectionFixture,
+} from './helpers/connection-fixtures';
+import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  fulfillStationShellRead,
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -20,9 +38,11 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
  * the retired-vocabulary gate DESIGN §7 asks for. It extends `SECTIONS` and
  * `seedRoutes` rather than opening a second Connections spec.
  *
- * Every route is intercepted with `page.route` (house style from
- * `tests/connections-crud.spec.ts` / `tests/ssh-environments-ui.spec.ts`) so
- * this spec never depends on live backend state.
+ * Every `/api`, `/integrations` and `/acp` request is answered here in its
+ * route's own envelope, or by the shared shell fixture; one that neither
+ * declares fails the test by name (`helpers/fixture-audit.ts`). The app-config,
+ * notification and `/events` reads outside those families are answered by the
+ * runner's isolated Station, as in `tests/connections-crud.spec.ts`.
  */
 
 function json(body: unknown, status = 200) {
@@ -31,38 +51,6 @@ function json(body: unknown, status = 200) {
     contentType: 'application/json',
     body: JSON.stringify(body),
   };
-}
-
-interface ModelConnection {
-  id: string;
-  kind: 'model';
-  type: string;
-  name: string;
-  enabled: boolean;
-  capabilities: string[];
-  config: Record<string, unknown>;
-  status: string;
-  prerequisites: unknown[];
-  lastCheckedAt: string | null;
-  readinessEvidence?: ConnectionReadinessEvidence;
-}
-
-/**
- * The shape `/api/connections/agents` serves for one engine. `setup.state` is
- * what `AgentConnectionView` reads for the row's state, so a fixture without
- * it puts the app into a state a real Station never serves (archive#3390).
- */
-interface EngineConnection {
-  id: string;
-  kind: 'agent';
-  type: string;
-  name: string;
-  enabled: boolean;
-  capabilities: string[];
-  config: Record<string, unknown>;
-  status: string;
-  prerequisites: unknown[];
-  setup: { state: string; detected: boolean; configured: boolean };
 }
 
 interface Integration {
@@ -146,20 +134,141 @@ function address(url: URL) {
 const MODEL_TEST_FAILURE_REASON =
   'The endpoint returned 401 Unauthorized for the configured API key.';
 
+/** This browser's own device record: the grant `/api/auth/authority` names. */
+const THIS_DEVICE = {
+  id: 'shell-fixture-browser',
+  name: 'Fixture browser',
+  scope: DEFAULT_GRANT_PAIRING_SCOPE,
+  kind: 'device',
+  createdAt: Date.parse('2026-07-13T00:00:00Z'),
+  activityTracking: 'tracked-since-issued',
+  lastSeenFrom: 'loopback',
+  usageCount: 1,
+  lastActiveDay: '2026-07-13',
+  revokedAt: null,
+  revocation: { state: 'not-revoked' },
+} satisfies PairedDevice;
+
+/** Reads whose answer never changes in these journeys, each in its route's envelope. */
+const STATIC_READS: Readonly<Record<string, unknown>> = {
+  '/api/knowledge/status': {
+    success: true,
+    data: {
+      vectorDb: null,
+      embedding: null,
+      stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
+    },
+  },
+  '/api/system/identity': {
+    environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
+    instanceId: 'e2e-connections-sections-instance',
+    bootId: 'e2e-connections-sections-boot',
+    sha: '2222222222222222222222222222222222222222',
+  },
+  '/api/system/status': {
+    ready: true,
+    acp: { connected: false, connections: [] },
+    clis: {},
+    prerequisites: [],
+    providers: {
+      configuredChatReady: true,
+      configured: [],
+      detected: { ollama: false, bedrock: false },
+    },
+    capabilities: { chat: { ready: true, source: null } },
+  },
+  // A fresh Home and Skills ask which setup imports this Station can offer:
+  // it has no Codex prompts folder.
+  '/api/setup-imports/sources': {
+    success: true,
+    data: [{ id: 'codex-prompts', available: false }],
+  },
+  // No other computer and no other Station is saved.
+  '/api/environments/ssh': { success: true, data: [] },
+  '/api/environments/peers': { success: true, data: [] },
+  // The Add tool server dialog's catalogue: no source lists a server.
+  '/api/registry/integrations': { success: true, data: [] },
+  '/api/registry/sources': { success: true, data: [] },
+  '/api/secret-bindings': { success: true, data: [] },
+  // The pairing family and relay management answer without `{success,data}`.
+  '/api/pairing/devices': { devices: [THIS_DEVICE] },
+  '/api/pairing/people': { people: [] },
+  '/api/relay-management/capabilities': {
+    data: { canManage: false, configured: false },
+  },
+};
+
+const ACP_READS: Readonly<Record<string, unknown>> = {
+  '/acp/connections': { success: true, data: [] },
+  '/acp/connections/unregistered': { success: true, data: [] },
+  '/acp/registry': { success: true, data: [] },
+  '/acp/registry/source': {
+    success: true,
+    data: {
+      enabled: false,
+      origin: 'none',
+      fetchedAt: null,
+      checkedAt: null,
+      lastError: null,
+      refreshing: false,
+      refused: [],
+    } satisfies ACPPublicRegistrySourceStatus,
+  },
+};
+
+/** A saved provider as the routes serve it: that a key exists, never the key. */
+function servedConnection(
+  connection: ModelConnectionConfig,
+): ModelConnectionConfig {
+  const { apiKey, ...config } = connection.config;
+  return {
+    ...connection,
+    config: apiKey ? { ...config, apiKeyConfigured: true } : config,
+  };
+}
+
+/**
+ * The accounts read an engine with a subscription makes for its row. Station
+ * could not check this engine's sign-in, which is why its row sits under
+ * "Installed, sign-in not checked".
+ */
+function uncheckedAccounts(
+  engine: AgentConnectionView | undefined,
+): EngineAccounts | null {
+  if (
+    engine?.type !== 'claude' &&
+    engine?.type !== 'codex' &&
+    engine?.type !== 'muse'
+  )
+    return null;
+  return {
+    engine: engine.type,
+    activeProfileRef: null,
+    accounts: [
+      {
+        ref: null,
+        label: 'Default account',
+        authState: 'unknown',
+        login: 'unavailable',
+      },
+    ],
+  };
+}
+
 async function seedRoutes(
   page: Page,
   opts: {
     integrations?: Integration[];
-    models?: ModelConnection[];
-    engines?: EngineConnection[];
+    models?: ModelConnectionConfig[];
+    engines?: readonly AgentConnectionView[];
   } = {},
 ) {
   const state: {
-    models: ModelConnection[];
+    models: ModelConnectionConfig[];
     integrations: Integration[];
-    engines: EngineConnection[];
+    engines: readonly AgentConnectionView[];
     /** Each candidate the page asked to have checked before it was saved. */
-    checks: ModelConnection[];
+    checks: ModelConnectionConfig[];
   } = {
     models: opts.models ?? [],
     integrations: opts.integrations ?? [],
@@ -167,208 +276,255 @@ async function seedRoutes(
     checks: [],
   };
 
+  // The handshake, the identity and the authority observation all name one
+  // Station, as a real one does.
+  await page.route('**/.well-known/station/v1', (route) =>
+    route.fulfill(
+      json({
+        schemaVersion: 1,
+        environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
+        authentication: { scheme: 'bearer', protocolVersion: 1 },
+        transports: { http: 1, sse: 1, websocket: 1 },
+        compatibility: E2E_STATION_COMPATIBILITY,
+      }),
+    ),
+  );
+
   await page.route('**/api/**', async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     const method = request.method();
 
-    if (path === '/api/auth/status') {
-      await route.fulfill(json({ authenticated: true, user: null }));
+    if (method === 'GET' && Object.hasOwn(STATIC_READS, path)) {
+      await route.fulfill(json(STATIC_READS[path]));
       return;
     }
-    if (path === '/api/branding') {
-      await route.fulfill(json({ success: true, data: {} }));
-      return;
-    }
-    if (path === '/config/app') {
+    if (method === 'GET' && path === '/api/outside-agent/clients') {
       await route.fulfill(
-        json({
-          success: true,
-          data: { defaultModel: '', region: 'us-east-1' },
-        }),
+        json({ resource: `${url.origin}/mcp`, pending: [], grants: [] }),
       );
       return;
     }
-    if (path === '/api/projects') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/agents') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/models') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/knowledge/status') {
+    // This device may manage access but is not the operator, and Local task
+    // connections is off: the route's preview refusal.
+    if (method === 'GET' && path === '/api/environments/peers/enrollments') {
       await route.fulfill(
-        json({
-          success: true,
-          data: {
-            vectorDb: null,
-            embedding: null,
-            stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
+        json(
+          {
+            success: false,
+            error:
+              'Enable Local task connections in Settings → Advanced → Feature previews.',
+            code: 'feature_preview_disabled',
+            previewId: 'owner-task-connections',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
           },
-        }),
+          404,
+        ),
       );
       return;
     }
-    if (path === '/api/system/identity') {
-      await route.fulfill(
-        json({
-          environmentId: 'e2e-connections-sections',
-          instanceId: 'e2e-connections-sections-instance',
-          bootId: 'e2e-connections-sections-boot',
-          sha: '2222222222222222222222222222222222222222',
-        }),
-      );
-      return;
-    }
-    if (path === '/api/system/status') {
-      await route.fulfill(
-        json({
-          ready: true,
-          acp: { connected: false, connections: [] },
-          clis: {},
-          prerequisites: [],
-          providers: {
-            configuredChatReady: true,
-            configured: [],
-            detected: { ollama: false, bedrock: false },
-          },
-          capabilities: { chat: { ready: true, source: null } },
-        }),
-      );
-      return;
-    }
-    if (path === '/api/system/capabilities') {
-      await route.fulfill(
-        json({
-          runtime: 'voltagent',
-          voice: { stt: [], tts: [] },
-          context: { providers: [] },
-          scheduler: true,
-        }),
-      );
-      return;
+    const bindingMatch = path.match(
+      /^\/api\/secret-bindings\/integrations\/([^/]+)$/,
+    );
+    if (bindingMatch && method === 'GET') {
+      const integrationId = decodeURIComponent(bindingMatch[1]);
+      if (state.integrations.some((entry) => entry.id === integrationId)) {
+        await route.fulfill(
+          json({
+            success: true,
+            data: { integrationId, secretEnvBindingIds: {} },
+          }),
+        );
+        return;
+      }
     }
 
     if (path === '/api/connections' && method === 'GET') {
-      await route.fulfill(json({ success: true, data: state.models }));
+      await route.fulfill(
+        json({ success: true, data: [...state.models, ...state.engines] }),
+      );
       return;
     }
     if (path === '/api/connections' && method === 'POST') {
-      const body = request.postDataJSON() as ModelConnection;
-      state.models.push(body);
-      await route.fulfill(json({ success: true, data: body }));
+      const saved = servedConnection(
+        request.postDataJSON() as ModelConnectionConfig,
+      );
+      state.models.push(saved);
+      await route.fulfill(json({ success: true, data: saved }, 201));
       return;
     }
-    if (path === '/api/connections/models') {
-      await route.fulfill(json({ success: true, data: state.models }));
+    if (path === '/api/connections/models' && method === 'GET') {
+      await route.fulfill(
+        json({ success: true, data: state.models, failures: [] }),
+      );
       return;
     }
-    if (path === '/api/connections/agents') {
-      await route.fulfill(json({ success: true, data: state.engines }));
+    if (path === '/api/connections/agents' && method === 'GET') {
+      await route.fulfill(
+        json({ success: true, data: state.engines, failures: [] }),
+      );
       return;
+    }
+    const accountsMatch = path.match(
+      /^\/api\/connections\/agent\/([^/]+)\/accounts$/,
+    );
+    if (accountsMatch && method === 'GET') {
+      const accounts = uncheckedAccounts(
+        state.engines.find((engine) => engine.id === accountsMatch[1]),
+      );
+      if (accounts) {
+        await route.fulfill(json({ success: true, data: accounts }));
+        return;
+      }
     }
     // The check before a save is answered here, never by a real provider: a
     // local stub that lists two models and records what it was asked.
     if (path === '/api/connections/check' && method === 'POST') {
-      state.checks.push(request.postDataJSON() as ModelConnection);
+      const candidate = request.postDataJSON() as ModelConnectionConfig;
+      state.checks.push(candidate);
+      // Only a check asked to detect the server's formats reports them.
+      const formats: ConnectionPreSaveCheck['formats'] =
+        candidate.config.apiFormat === 'detect'
+          ? {
+              'openai-chat': 'answers',
+              'openai-responses': 'does-not-answer',
+              'anthropic-messages': 'does-not-answer',
+            }
+          : undefined;
+      const data: ConnectionPreSaveCheck = {
+        status: 'passed',
+        checkedAt: new Date().toISOString(),
+        models: [
+          { id: 'stub-large', name: 'Stub Large' },
+          { id: 'stub-small', name: 'Stub Small' },
+        ],
+        modelCount: 2,
+        testMessage: 'not-sent',
+        ...(formats ? { formats } : {}),
+      };
+      await route.fulfill(json({ success: true, data }));
+      return;
+    }
+    const testMatch = path.match(/^\/api\/connections\/([^/]+)\/test$/);
+    const tested =
+      testMatch &&
+      state.models.find(
+        (model) => model.id === decodeURIComponent(testMatch[1]),
+      );
+    if (tested && method === 'POST') {
+      // The seeded connection fails its test; a provider added in the journey
+      // answers its repeat check. The check records what it saw, as the
+      // Station does: the page reads the saved record, so a refusal only shows
+      // once the record carries it.
+      const healthy = tested.id !== 'oa-compat-1';
+      const checkedAt = new Date().toISOString();
+      tested.lastCheckedAt = checkedAt;
+      tested.status = healthy ? 'ready' : 'missing_prerequisites';
+      tested.readinessEvidence = {
+        evidenceVersion: 1,
+        level: healthy ? 'catalog-ready' : 'discovered',
+        observedAt: checkedAt,
+        freshness: 'fresh',
+        summary: healthy
+          ? 'The provider answered the last connection check.'
+          : MODEL_TEST_FAILURE_REASON,
+        check: {
+          status: healthy ? 'passed' : 'failed',
+          checkedAt,
+          ...(healthy ? {} : { reason: MODEL_TEST_FAILURE_REASON }),
+          source: 'explicit-test',
+        },
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+      };
       await route.fulfill(
         json({
           success: true,
           data: {
-            status: 'passed',
-            checkedAt: new Date().toISOString(),
-            models: [
-              { id: 'stub-large', name: 'Stub Large' },
-              { id: 'stub-small', name: 'Stub Small' },
-            ],
-            modelCount: 2,
-            testMessage: 'not-sent',
-          },
-        }),
-      );
-      return;
-    }
-    const testMatch = path.match(/^\/api\/connections\/([^/]+)\/test$/);
-    if (testMatch && method === 'POST') {
-      // The seeded connection fails its test; a provider added in the journey
-      // answers its repeat check.
-      const seeded = testMatch[1] === 'oa-compat-1';
-      const tested = state.models.find((model) => model.id === testMatch[1]);
-      if (seeded && tested) {
-        // The check records what it saw, as the Station does: the page reads
-        // the saved record, so a refusal only shows once the record carries it.
-        const checkedAt = new Date().toISOString();
-        tested.lastCheckedAt = checkedAt;
-        tested.status = 'missing_prerequisites';
-        tested.readinessEvidence = {
-          evidenceVersion: 1,
-          level: 'discovered',
-          observedAt: checkedAt,
-          freshness: 'fresh',
-          summary: MODEL_TEST_FAILURE_REASON,
-          check: {
-            status: 'failed',
+            healthy,
+            status: tested.status,
+            prerequisites: tested.prerequisites,
             checkedAt,
-            reason: MODEL_TEST_FAILURE_REASON,
-            source: 'explicit-test',
+            ...(healthy ? {} : { reason: MODEL_TEST_FAILURE_REASON }),
           },
-          smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
-        };
-      }
-      await route.fulfill(
-        json({
-          success: true,
-          data: seeded
-            ? { healthy: false, reason: MODEL_TEST_FAILURE_REASON }
-            : { healthy: true },
         }),
       );
       return;
     }
 
-    await route.fulfill(json({ success: true, data: [] }));
+    if (await fulfillStationShellRead(route)) return;
+    await rejectUnexpectedFixtureRequest(route);
   });
-  await mockShellRecoveryStatus(page);
 
   await page.route(
-    /\/(?:api\/)?integrations(?:\/[^/?#]+)?(?:\?.*)?$/,
+    (url) => /^\/integrations(?:\/|$)/.test(url.pathname),
     async (route) => {
       const request = route.request();
-      const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
-      const method = request.method();
-
-      if (path === '/integrations' && method === 'GET') {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'GET' && path === '/integrations') {
         await route.fulfill(json({ success: true, data: state.integrations }));
         return;
       }
       const idMatch = path.match(/^\/integrations\/([^/]+)$/);
-      if (idMatch && method === 'GET') {
-        const found = state.integrations.find(
+      const found =
+        idMatch &&
+        state.integrations.find(
           (entry) => entry.id === decodeURIComponent(idMatch[1]),
         );
-        if (!found) {
-          await route.fulfill(
-            json({ success: false, error: 'Not found' }, 404),
-          );
-          return;
-        }
+      if (request.method() === 'GET' && found) {
         await route.fulfill(json({ success: true, data: found }));
         return;
       }
-
-      await route.fallback();
+      await rejectUnexpectedFixtureRequest(route);
     },
   );
 
-  await page.route('**/acp/**', async (route) => {
-    await route.fulfill(json({ success: true, data: [] }));
-  });
+  await page.route(
+    (url) => url.pathname.startsWith('/acp/'),
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'GET' && Object.hasOwn(ACP_READS, path)) {
+        await route.fulfill(json(ACP_READS[path]));
+        return;
+      }
+      // Home's engine cards ask whether this person may start an installer.
+      // Here they may not, and none has run.
+      const installer = path.match(
+        /^\/acp\/registry\/(claude|codex)\/install-terminal$/,
+      )?.[1];
+      if (request.method() === 'GET' && installer) {
+        await route.fulfill(
+          json({
+            success: true,
+            data: {
+              name: installer === 'claude' ? 'Claude Code' : 'Codex',
+              command: installer,
+              allowed: false,
+              canStop: false,
+              terminal: null,
+            },
+          }),
+        );
+        return;
+      }
+      await rejectUnexpectedFixtureRequest(route);
+    },
+  );
   return state;
+}
+
+/** A saved provider whose key the server then refuses on a re-check. */
+function refusedProvider(): ModelConnectionConfig {
+  return modelConnectionFixture({
+    id: 'oa-compat-1',
+    type: 'openai-compat',
+    name: 'Custom OpenAI',
+    capabilities: ['llm', 'embedding'],
+    config: { baseUrl: 'https://api.example.test/v1', apiKeyConfigured: true },
+    lastCheckedAt: null,
+  });
 }
 
 test.describe('Customize page', () => {
@@ -398,7 +554,16 @@ test.describe('Customize page', () => {
         list.getByRole('heading', { name: group, exact: true }),
       ).toBeVisible();
     }
-    await expect(list.getByRole('link', { name: /^Plugins/ })).toHaveCount(0);
+    // Plugins are Apps now, and still not a Customize item: only the landing's
+    // Elsewhere group points at them.
+    await expect(
+      list.getByRole('link', { name: /^(?:Apps|Plugins)\b/ }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .locator('.customize-landing')
+        .getByRole('link', { name: 'Apps', exact: true }),
+    ).toBeVisible();
     for (const [label, path] of CUSTOMIZE_ITEMS) {
       await list
         .getByRole('link', { name: new RegExp(`^${label}\\b`) })
@@ -442,7 +607,7 @@ test.describe('Customize page', () => {
     await expect(
       page
         .getByRole('navigation', { name: 'Station' })
-        .getByRole('link', { name: /^Devices with access\b/ }),
+        .getByRole('link', { name: 'Devices with access 1', exact: true }),
     ).toBeVisible();
     // The old addresses still open the screen the relay invites name.
     await page.goto('/connections/computers');
@@ -542,19 +707,7 @@ test.describe('Customize page', () => {
   test("the Add-provider catalogue checks a custom endpoint before saving it, and re-checking an existing model connection renders the server's own failure sentence", async ({
     page,
   }) => {
-    const stub: ModelConnection = {
-      id: 'oa-compat-1',
-      kind: 'model',
-      type: 'openai-compat',
-      name: 'Custom OpenAI',
-      enabled: true,
-      capabilities: ['llm', 'embedding'],
-      config: { baseUrl: 'https://api.example.test/v1', apiKey: '' },
-      status: 'ready',
-      prerequisites: [],
-      lastCheckedAt: null,
-    };
-    const served = await seedRoutes(page, { models: [stub] });
+    const served = await seedRoutes(page, { models: [refusedProvider()] });
     await page.goto('/customize/providers');
 
     // Drive the real Add affordance: it opens the catalogue, where a custom
@@ -574,10 +727,14 @@ test.describe('Customize page', () => {
       .fill('http://127.0.0.1:8317/v1');
     await page.getByLabel('Key', { exact: true }).fill('not-a-real-key');
     expect(served.checks).toHaveLength(0);
+    expect(served.models).toHaveLength(1);
     await page.getByRole('button', { name: 'Check and add' }).click();
     await expect(page.getByText(/Connected\. .* answered/)).toBeVisible();
     expect(served.checks).toHaveLength(1);
-    expect(served.checks[0].config.baseUrl).toBe('http://127.0.0.1:8317/v1');
+    expect(served.checks[0].config).toMatchObject({
+      baseUrl: 'http://127.0.0.1:8317/v1',
+      apiKey: 'not-a-real-key',
+    });
     // The real persistence: the provider is in the saved list after the pass.
     expect(served.models.map((model) => model.name)).toContain(
       'Custom endpoint',
@@ -683,31 +840,13 @@ test.describe('Customize page', () => {
  * a name for (`claude` -> "Claude Code") and one whose `type` it does
  * not (`muse`). Both ship in Station today.
  */
-const ENGINES: readonly EngineConnection[] = [
-  {
+const ENGINES: readonly AgentConnectionView[] = [
+  agentConnectionFixture({
     id: 'claude',
-    kind: 'agent',
     type: 'claude',
     name: 'Claude Code',
-    enabled: true,
-    capabilities: ['agent-runtime'],
-    config: {},
-    status: 'ready',
-    prerequisites: [],
-    setup: { state: 'ready', detected: true, configured: true },
-  },
-  {
-    id: 'muse',
-    kind: 'agent',
-    type: 'muse',
-    name: 'Muse Code',
-    enabled: true,
-    capabilities: ['agent-runtime'],
-    config: {},
-    status: 'ready',
-    prerequisites: [],
-    setup: { state: 'ready', detected: true, configured: true },
-  },
+  }),
+  agentConnectionFixture({ id: 'muse', type: 'muse', name: 'Muse Code' }),
 ];
 
 /**
@@ -730,7 +869,7 @@ function installedEngineGroup(page: Page) {
 
 test.describe('Customize — Engines item', () => {
   test.beforeEach(async ({ page }) => {
-    await seedRoutes(page, { engines: [...ENGINES] });
+    await seedRoutes(page, { engines: ENGINES });
   });
 
   test('every engine row is named by its engine and prints no internal type slug', async ({
@@ -892,19 +1031,7 @@ test.describe('Customize items at 390x844', () => {
   test('the Add-provider catalogue opens and re-checking an existing model connection shows the server failure sentence at 390 too', async ({
     page,
   }) => {
-    const stub: ModelConnection = {
-      id: 'oa-compat-1',
-      kind: 'model',
-      type: 'openai-compat',
-      name: 'Custom OpenAI',
-      enabled: true,
-      capabilities: ['llm', 'embedding'],
-      config: { baseUrl: 'https://api.example.test/v1', apiKey: '' },
-      status: 'ready',
-      prerequisites: [],
-      lastCheckedAt: null,
-    };
-    await seedRoutes(page, { models: [stub] });
+    await seedRoutes(page, { models: [refusedProvider()] });
     await page.goto('/customize/providers');
 
     await page.getByRole('button', { name: 'Add provider' }).click();
@@ -973,7 +1100,7 @@ test.describe('Customize items at 390x844', () => {
   test('the Engines rows render at 390 with no horizontal document scroll', async ({
     page,
   }) => {
-    await seedRoutes(page, { engines: [...ENGINES] });
+    await seedRoutes(page, { engines: ENGINES });
     await page.goto('/customize/engines');
     await expect(
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
@@ -1010,35 +1137,28 @@ test.describe('Engines vocabulary', () => {
   test('engine rows name an engine once and report known model counts', async ({
     page,
   }) => {
-    await seedRoutes(page);
-    // Registered after `seedRoutes`, so it wins for this one path.
-    await page.route('**/api/connections/agents', async (route) => {
-      await route.fulfill(
-        json({
-          success: true,
-          data: [
-            agentConnectionFixture({
-              id: 'muse',
-              type: 'muse',
-              name: 'Muse Code',
-              runtimeCatalog: { source: 'none', models: [], builtInModels: [] },
-            }),
-            agentConnectionFixture({
-              id: 'claude',
-              type: 'claude',
-              name: 'Claude Code',
-              runtimeCatalog: {
-                source: 'live',
-                models: [
-                  { id: 'opus', name: 'Opus', originalId: 'opus' },
-                  { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
-                ],
-                builtInModels: [],
-              },
-            }),
-          ],
+    await seedRoutes(page, {
+      engines: [
+        agentConnectionFixture({
+          id: 'muse',
+          type: 'muse',
+          name: 'Muse Code',
+          runtimeCatalog: { source: 'none', models: [], builtInModels: [] },
         }),
-      );
+        agentConnectionFixture({
+          id: 'claude',
+          type: 'claude',
+          name: 'Claude Code',
+          runtimeCatalog: {
+            source: 'live',
+            models: [
+              { id: 'opus', name: 'Opus', originalId: 'opus' },
+              { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
+            ],
+            builtInModels: [],
+          },
+        }),
+      ],
     });
 
     await page.goto('/customize/engines');

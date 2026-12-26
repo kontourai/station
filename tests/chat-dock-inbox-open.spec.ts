@@ -743,6 +743,22 @@ test.describe('desktop Inbox startup', () => {
         name: 'What would you like done?',
       });
       await expect(draft).toBeHidden();
+      await expect(search).toBeVisible();
+      const remaining = await search.evaluate(
+        async (input: HTMLInputElement) => {
+          await document.fonts.ready;
+          const style = getComputedStyle(input);
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = getComputedStyle(input, '::placeholder').font;
+          return (
+            input.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight) -
+            context.measureText(input.placeholder).width
+          );
+        },
+      );
+      expect(remaining).toBeGreaterThanOrEqual(0);
       await search.focus();
       await page.keyboard.type('Station');
       await expect(search).toHaveValue('Station');

@@ -1,0 +1,9 @@
+{
+  "revision": "b467665735a2d4bbf210ea28c605e1ce72c9f891",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Read the Safe mode section after the edit against StationConnectingScreen.tsx: the button is called Try now and asks at once; the check repeats by itself. The rest of the guide is not affected.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Read the new paragraph against scripts/check-mobile-compile.mjs and ran it: it compiles for iOS and Android and names what it skipped.","inputs":["src-desktop/AGENTS.md"]}
+  ]
+}

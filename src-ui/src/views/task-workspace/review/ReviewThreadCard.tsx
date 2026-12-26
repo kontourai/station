@@ -30,6 +30,7 @@ import { useUnsavedGuard } from '../../../hooks/useUnsavedGuard';
 import { formatDateTime, relativeTimeAgo } from '../../../utils/relativeTime';
 import { describeStationFailure } from '../../../utils/stationFailure';
 import { useReviewContext } from './ReviewContext';
+import { ReviewLeadNote } from './ReviewLeadNote';
 import { copyReviewThreadLink, copyReviewThreadsForAgent } from './review-copy';
 import {
   isReviewThreadSendable,
@@ -175,12 +176,15 @@ function Evidence({
 export function ReviewThreadCard({
   thread,
   onExpand,
+  startOpen = false,
   ...actions
 }: ReviewThreadActions & {
   thread:
     | TaskReviewThreadView
     | Extract<TaskReviewThreadSummary, { status: 'available' }>;
   onExpand?: () => void;
+  /** The person just opened this thread, so a resolved one starts unfolded. */
+  startOpen?: boolean;
 }) {
   const summary = 'events' in thread ? undefined : thread;
   const events =
@@ -203,7 +207,12 @@ export function ReviewThreadCard({
   const queued =
     base === 'sent' &&
     thread.deliveryStatus === 'confirmed' &&
-    actions.delivery?.working;
+    actions.lead !== undefined &&
+    thread.leadTurn === undefined;
+  const unanswered =
+    base === 'sent' && thread.leadTurn && thread.leadTurn.state !== 'working'
+      ? thread.leadTurn
+      : undefined;
   const lastDelivery =
     summary?.lastDeliveryEvent ??
     [...events]
@@ -214,6 +223,11 @@ export function ReviewThreadCard({
           event.kind === 'send-failed' ||
           event.kind === 'agent-reply',
       );
+  // From sending until its turn ends, say who has it.
+  const sentTo =
+    base === 'sent' && !unconfirmed && !unanswered
+      ? (thread.leadTurn?.agentName ?? actions.lead?.agentName)
+      : undefined;
   const failure =
     lastDelivery?.kind === 'send-failed' &&
     lastDelivery.deliveryKey === thread.deliveryKey
@@ -246,8 +260,10 @@ export function ReviewThreadCard({
     `${actions.draftScope}:${thread.taskId}:${thread.taskCreatedAt}:${thread.threadId}`,
   );
   const [replying, setReplying] = useState(Boolean(draft));
-  const [expandedFor, setExpandedFor] = useState<string>();
   const resolutionKey = `${thread.threadId}:${events.at(-1)?.ordinal}`;
+  const [expandedFor, setExpandedFor] = useState<string | undefined>(
+    startOpen ? resolutionKey : undefined,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -418,6 +434,40 @@ export function ReviewThreadCard({
               </div>
             );
           })}
+          {sentTo && lastDelivery && (
+            <p className="review-thread__sent">
+              Sent to {sentTo}{' '}
+              <time
+                dateTime={lastDelivery.createdAt}
+                title={formatDateTime(lastDelivery.createdAt)}
+              >
+                {relativeTimeAgo(
+                  Date.parse(lastDelivery.createdAt),
+                  Date.now(),
+                )}
+              </time>
+            </p>
+          )}
+          {unanswered && (
+            <ReviewLeadNote
+              turn={unanswered}
+              disabled={pending || actions.sending}
+              onRetry={
+                actions.onSend && actions.lead?.canReply
+                  ? () =>
+                      void run(() =>
+                        actions.onSend?.([thread.threadId], 'send'),
+                      )
+                  : undefined
+              }
+              // An expanded card has its own Resolve.
+              onResolve={
+                summary
+                  ? () => void run(() => actions.onResolve(thread.threadId))
+                  : undefined
+              }
+            />
+          )}
           {summary ? (
             <Button
               size="sm"

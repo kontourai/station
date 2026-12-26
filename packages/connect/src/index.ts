@@ -241,6 +241,7 @@ export {
   MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
+  ShareMachineLoadChoice,
 } from './react/RequestedAccess';
 export {
   type RequestAuthorityScope,

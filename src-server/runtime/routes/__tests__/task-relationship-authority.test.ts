@@ -339,7 +339,40 @@ test.each([
 
 test('Task list groups authorized independent room requests and linked chats without assigning a primary Session', async () => {
   const h = await fixture();
+  await h.graph.updateTaskStatus(h.task.id, 'in_progress');
+  const graphTask = async (principal: string) => {
+    const response = await h.app.request(`/api/tasks/${h.task.id}/graph`, {
+      headers: { principal },
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: { task: { id: string } } };
+    expect(body.data.task.id).toBe(h.task.id);
+    expect(body.data.task).not.toHaveProperty('workChatConversationIds');
+    expect(body.data.task).not.toHaveProperty('sessionId');
+    return body.data.task;
+  };
+  const read = async (principal: string) => {
+    const response = await h.app.request('/api/tasks', {
+      headers: { principal },
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      data: {
+        id: string;
+        workChatConversationIds?: string[];
+        hasDispatchedRoomRequest?: true;
+      }[];
+    };
+    const task = body.data.find((task) => task.id === h.task.id);
+    ok(task, 'Task list omitted the requested Task');
+    return task;
+  };
   expect((await h.link('chat')).status).toBe(200);
+  expect(await graphTask('owner')).not.toHaveProperty(
+    'hasDispatchedRoomRequest',
+  );
+  expect(await read('owner')).not.toHaveProperty('hasDispatchedRoomRequest');
+  let starting: Awaited<ReturnType<typeof read>> | undefined;
   const start = vi.fn(async (sessionId: string) => {
     h.seed(sessionId);
     expect(
@@ -349,6 +382,7 @@ test('Task list groups authorized independent room requests and linked chats wit
         sessionId,
       }),
     ).toEqual({ kind: 'bound' });
+    starting = await read('owner');
     return { sessionId };
   });
   const result = await h.work.submit(
@@ -369,19 +403,13 @@ test('Task list groups authorized independent room requests and linked chats wit
     start,
   );
   if (result.kind !== 'recorded') throw new Error('Request did not dispatch');
-  const read = async (principal: string) => {
-    const response = await h.app.request('/api/tasks', {
-      headers: { principal },
-    });
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as {
-      data: { id: string; workChatConversationIds?: string[] }[];
-    };
-    const task = body.data.find((task) => task.id === h.task.id);
-    ok(task, 'Task list omitted the requested Task');
-    return task;
-  };
+  expect(result.record.state).toBe('dispatched');
+  expect(starting).toMatchObject({
+    workChatConversationIds: expect.arrayContaining([result.record.sessionId]),
+  });
+  expect(starting).not.toHaveProperty('hasDispatchedRoomRequest');
   expect(await read('owner')).toMatchObject({
+    hasDispatchedRoomRequest: true,
     workChatConversationIds: expect.arrayContaining([
       'chat',
       result.record.sessionId,
@@ -389,8 +417,33 @@ test('Task list groups authorized independent room requests and linked chats wit
   });
   expect((await read('owner')).workChatConversationIds).toHaveLength(2);
   expect((await read('other')).workChatConversationIds).toEqual([]);
+  expect(await read('other')).not.toHaveProperty('hasDispatchedRoomRequest');
+  expect(await graphTask('owner')).toMatchObject({
+    hasDispatchedRoomRequest: true,
+  });
+  expect(await graphTask('other')).not.toHaveProperty(
+    'hasDispatchedRoomRequest',
+  );
+  expect(h.graph.readTask(h.task.id)).not.toHaveProperty(
+    'hasDispatchedRoomRequest',
+  );
   expect(h.graph.readTask(h.task.id)?.sessionId).toBeUndefined();
   expect(start).toHaveBeenCalledOnce();
+  const prepare = h.adapters.authorityForRequest;
+  vi.spyOn(h.adapters, 'authorityForRequest').mockImplementationOnce(
+    async (...args) => {
+      const access = await prepare(...args);
+      await h.storage
+        .projectRevision(h.project.slug)
+        .replace({ ...h.project, createdAt: '2026-10-02T00:00:00.000Z' });
+      return access;
+    },
+  );
+  const replaced = await read('owner');
+  expect(replaced.workChatConversationIds).toEqual([]);
+  expect(replaced).not.toHaveProperty('hasDispatchedRoomRequest');
+  await h.storage.projectRevision(h.project.slug).replace(h.project);
+  expect((await read('owner')).hasDispatchedRoomRequest).toBe(true);
   h.store.reserveNextConversationSession({
     conversationId: result.record.sessionId,
     predecessorSessionId: result.record.sessionId,
@@ -452,6 +505,10 @@ test('Task list groups authorized independent room requests and linked chats wit
     metadata: { projectSlug: 'foreign' },
   });
   expect((await read('owner')).workChatConversationIds).toEqual(['chat']);
+  expect(await graphTask('owner')).not.toHaveProperty(
+    'hasDispatchedRoomRequest',
+  );
+  expect(await read('owner')).not.toHaveProperty('hasDispatchedRoomRequest');
   const open = h.sessions.resolveConversationOpen.bind(h.sessions);
   vi.spyOn(h.sessions, 'resolveConversationOpen').mockImplementationOnce(
     async (...args) => {
@@ -460,7 +517,9 @@ test('Task list groups authorized independent room requests and linked chats wit
       return outcome;
     },
   );
-  expect((await read('owner')).workChatConversationIds).toEqual([]);
+  const revoked = await read('owner');
+  expect(revoked.workChatConversationIds).toEqual([]);
+  expect(revoked).not.toHaveProperty('hasDispatchedRoomRequest');
 });
 
 test('task list omits chats whose Task admission disappeared and propagates unexpected failures', async () => {

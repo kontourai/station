@@ -1,0 +1,25 @@
+{
+  "revision": "b774b42df65f14543e371db06d16e7979038a562",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/glossary.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The host now waits at most a second for a page to wake. No page states how long that takes; the paragraphs on tabs in use and on pausing, reviewed for this branch, still hold.","inputs":["src-server/services/browser/hosts/chromium-server-host.ts"]}
+  ]
+}

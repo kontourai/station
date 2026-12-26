@@ -1,6 +1,7 @@
 import type { AgentId, EngineId } from './agent-identity.js';
 import type { AttentionRequestReference } from './attention.js';
 import type { QueuedChatAttachmentDescriptor } from './chat-attachment.js';
+import type { ChatStationTools } from './chat-station-tools.js';
 import type { SessionChildWork } from './child-work.js';
 import type { ClientOrigin, ClientOriginSender } from './client-origin.js';
 import type { ConnectionRecoveryProjection } from './connection-recovery.js';
@@ -1483,6 +1484,14 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * inherited default until the next report.
    */
   appliedApprovalMode?: ApprovalMode;
+  /**
+   * #6067: the Station tools this Session's latest start delivered, or the
+   * one reason it has none, from the resolver's receipt and the engine's
+   * tool-server outcome (`chatStationTools`). Absent when nothing was
+   * recorded: the Station-wide switch was off at the start, the start named
+   * no Agent, or the host predates the field.
+   */
+  stationTools?: ChatStationTools;
   /** The latest engine-confirmed mode on this execution Session. */
   currentModeId?: string;
   /** Reviewer reported by the engine for this binding. Unknown if omitted or unrecognized. */
@@ -1664,6 +1673,10 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * replaces the durable event transcript.
    */
   displayTitle?: string;
+  /** `'user'` when `displayTitle` is a name a person gave the conversation. */
+  titleSource?: 'user';
+  /** See {@link ConversationListItem.canRename}. Absent means no. */
+  canRename?: boolean;
   delegation?: OrchestrationDelegationContext;
   /**
    * #2456: this session's child work — `children` (what its engine reports
@@ -2466,6 +2479,12 @@ export interface ConversationListItem {
   messageCount: number;
   /** False when the transcript is owned by an external runtime event store. */
   mutable: boolean;
+  /**
+   * Whether the caller can rename this conversation, by the rule its rename
+   * route applies. Separate from `mutable`, which also covers deletion. Absent
+   * from an older Station: treat that as no.
+   */
+  canRename?: boolean;
   /**
    * Durable title provenance. A UI must ask before replacing a human-owned
    * title on a mutable store conversation. A runtime conversation carries

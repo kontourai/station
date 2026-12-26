@@ -103,8 +103,6 @@ beforeEach(() => {
           status,
           headers: { 'Content-Type': 'application/json' },
         });
-      if (url.pathname === '/scheduler/jobs')
-        return json({ success: true, data: [] });
       if (url.pathname === '/api/runs') {
         reads += 1;
         return json({ success: false, error: 'Refresh refused' }, 503);

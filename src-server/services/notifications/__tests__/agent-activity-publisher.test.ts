@@ -28,7 +28,10 @@ import {
   wireTurnCompletionNotifications,
 } from '../../orchestration/turn-completion-notifications.js';
 import { DevicePairingService } from '../../ssh/device-pairing-service.js';
-import { agentActivityEntryId } from '../agent-activity-card.js';
+import {
+  agentActivityEntryId,
+  agentActivityPhaseFor,
+} from '../agent-activity-card.js';
 import {
   type AgentActivitySessionRow,
   agentActivityRowFromSummary,
@@ -180,6 +183,33 @@ function readSummaries(sessions: Map<string, CanonicalRuntimeEvent[]>) {
     });
   });
 }
+
+test('a detached turn with a lost outcome cannot announce Done or disclose its receipt', () => {
+  const at = Date.now();
+  const events = sessionEvents('unknown', 'running', at);
+  events.push(
+    ev('unknown', at, {
+      method: 'session.state-changed',
+      sessionState: 'blocked',
+      turnId: 'turn-2',
+      turnObservationLost: {
+        boundaryId: 'PRIVATE_BOUNDARY',
+        providerTurnId: 'turn-2',
+      },
+    }),
+  );
+  const [summary] = readSummaries(new Map([['unknown', events]]));
+  const row = agentActivityRowFromSummary(
+    { ...summary!, status: 'closed', isLoaded: false },
+    () => undefined,
+  );
+  expect(agentActivityPhaseFor(row)).toBeNull();
+  expect(row.turnObservationLost).toBe(true);
+  expect(JSON.stringify(row)).not.toContain('PRIVATE_BOUNDARY');
+  expect(
+    agentActivityPhaseFor({ ...row, isLoaded: true, status: 'ready' }),
+  ).toBe('stale');
+});
 
 /** Folds sessions exactly as the runtime wiring does. */
 function readRows(

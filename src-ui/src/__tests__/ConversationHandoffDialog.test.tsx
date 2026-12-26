@@ -299,6 +299,36 @@ describe('ConversationHandoffDialog', () => {
     expect(handoffExecutionMessage).not.toHaveBeenCalled();
   });
 
+  test('a chosen model survives a list that loads after the dialog opens', () => {
+    const list = [
+      { id: 'gpt-5', name: 'GPT-5' },
+      { id: 'gpt-6', name: 'GPT-6' },
+    ];
+    const loaded = {
+      ...useNewChatSelectionModel(),
+      modelsForAgent: () => list,
+      executionModelsForAgent: () => list,
+      modelsLoading: false,
+    };
+    useNewChatSelectionModel.mockReturnValue({
+      ...loaded,
+      modelsForAgent: () => [],
+      executionModelsForAgent: () => [],
+      modelsLoading: true,
+    });
+    renderDialog(
+      'claude',
+      'http://station.test',
+      [claude, codex],
+      'conversation-a',
+      { executionPreset: { executionAgentId: 'codex', modelId: 'gpt-6' } },
+    );
+    useNewChatSelectionModel.mockReturnValue(loaded);
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    // Not the default, which is first in the list.
+    expect(screen.getByRole('dialog').textContent).toContain('GPT-6');
+  });
+
   test('engine selection keeps the authored Agent through handoff, response loss, reload and acceptance', async () => {
     const profile: AgentData = {
       slug: agentId('reviewer'),

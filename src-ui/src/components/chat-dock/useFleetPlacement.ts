@@ -2,12 +2,23 @@ import type { FleetPlacementRequest } from '@kontourai/station-contracts/contrib
 import {
   checkFleetPlacement,
   type PeerCredentialSummary,
+  type SshEnvironmentProfile,
+  type useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
 type Scope = ReturnType<typeof useHostRequestAuthorityScope>;
 type Intent = Omit<FleetPlacementRequest, 'destinations'>;
+
+function sshBinding(ssh: SshEnvironmentProfile) {
+  return JSON.stringify([
+    ssh.id,
+    ssh.environmentId,
+    ssh.hostIdentity,
+    ssh.verifiedProjectPath,
+  ]);
+}
 
 // The reviewed choice belongs to this sign-in and this exact task. Never
 // redirect it when discovery, Project identity, or the saved connection changes.
@@ -16,6 +27,8 @@ export function useFleetPlacement(
   scope: Scope,
   intent: Intent | undefined,
   peer: PeerCredentialSummary | undefined,
+  ssh: SshEnvironmentProfile | undefined,
+  refreshSsh: ReturnType<typeof useSshEnvironmentsQuery>['refetch'],
 ) {
   const [pin, setPin] = useState<{
     input: FleetPlacementRequest;
@@ -27,15 +40,17 @@ export function useFleetPlacement(
   const authority = JSON.stringify([scope?.apiBase, scope?.authorityKey]);
   const destination = pin?.input.destinations[0];
   const [reviewed, setReviewed] = useState<string>();
-  const connection =
-    peer &&
-    JSON.stringify([
-      authority,
-      peer.environmentId,
-      peer.updatedAt,
-      peer.apiBase,
-      peer.scope,
-    ]);
+  const connection = ssh
+    ? JSON.stringify([authority, 'ssh', sshBinding(ssh)])
+    : peer &&
+      JSON.stringify([
+        authority,
+        'peer',
+        peer.environmentId,
+        peer.updatedAt,
+        peer.apiBase,
+        peer.scope,
+      ]);
   // Preserve the observed connection across missing inventory. A replacement
   // under the same environment id requires another explicit selection.
   useEffect(() => {
@@ -83,20 +98,33 @@ export function useFleetPlacement(
   }
 
   async function recheckDestination() {
-    if (!pin || pinInvalid || !scope?.isCurrent() || pending.current)
+    if ((!pin && !ssh) || pinInvalid || !scope?.isCurrent() || pending.current)
       return false;
     const controller = new AbortController();
     pending.current = controller;
     setChecking(true);
     setComparisonFailed(false);
     try {
-      const result = await checkFleetPlacement(
-        scope,
-        pin.input,
-        controller.signal,
-      );
+      let accepted = false;
+      if (ssh) {
+        // The worker list may outlive a profile removed on another device.
+        const fresh = await refreshSsh();
+        const matches = fresh.data?.filter(
+          ({ profile }) => profile.environmentId === ssh.environmentId,
+        );
+        accepted =
+          fresh.isSuccess &&
+          matches?.length === 1 &&
+          sshBinding(matches[0]!.profile) === sshBinding(ssh);
+      } else if (pin) {
+        const result = await checkFleetPlacement(
+          scope,
+          pin.input,
+          controller.signal,
+        );
+        accepted = result.recommendedId === destination?.environmentId;
+      }
       if (controller.signal.aborted || !scope.isCurrent()) return false;
-      const accepted = result.recommendedId === destination?.environmentId;
       setComparisonFailed(!accepted);
       return accepted;
     } catch {

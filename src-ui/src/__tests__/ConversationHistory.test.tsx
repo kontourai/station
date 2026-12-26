@@ -220,7 +220,7 @@ describe('ConversationHistory', () => {
     pagingState.loadingMore = true;
     const { rerender } = render(<ConversationHistory {...props} />);
     expect(screen.getByRole('status').getAttribute('aria-label')).toBe(
-      'Loading older messages',
+      'Loading older conversations',
     );
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 
@@ -228,7 +228,7 @@ describe('ConversationHistory', () => {
     pagingState.loadMoreError = true;
     rerender(<ConversationHistory {...props} />);
     expect(screen.getByRole('alert').textContent).toBe(
-      'Could not load older messages. Try again.',
+      "Couldn't load older conversations. Try again.",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(loadMore).toHaveBeenCalled();
@@ -236,7 +236,7 @@ describe('ConversationHistory', () => {
     pagingState.loadMoreError = false;
     pagingState.hasMore = false;
     rerender(<ConversationHistory {...props} />);
-    expect(screen.getByText('No more messages')).toBeTruthy();
+    expect(screen.getByText('No more conversations')).toBeTruthy();
   });
 
   test('follows explicit dock Project scope while retaining legacy project-less history', () => {

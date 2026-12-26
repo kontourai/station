@@ -1,0 +1,33 @@
+{
+  "revision": "a9d3be5a63d9fb59562ee73ff05119fae880d7fa",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced the inspector picker and Usage heading to the dedicated report. Reviewed the engine comparison, unavailable readings and three-session history pages against the latest-turn window. The device order still uses local storage.","inputs":["docs/user/getting-started.md","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared BoardEditor and BoardSectionEditor with the authoring route. Each row now opens its fields and previews its width. The ordered draft feeds Preview and Save, with the same signed-in owner and Project filters.","inputs":["docs/user/personal-boards.md","src-ui/src/views/personal-board/BoardEditor.tsx","src-ui/src/views/personal-board/PersonalBoard.css","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the Personal Boards link and editor boundaries. Changing section order inside one Board leaves the sidebar list, owner scope, shared layouts and plugin admission unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Checked the dated screenshots and original run description against the updated authoring journey. Setup, daily dashboard and proposal images still document the original run. The current test opens Note before editing and uses the grip to move it.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Compared ViewsSection with the catalog rules. Extracting the existing grip path leaves view admission, installed plugin filtering and distribution profiles unchanged.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/project-settings/ViewsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Orbit Dashboard section against the visible card list, draft changes, shortcut editor and mutation. Reordering and enabling cards are still local to the draft until Save dashboard.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx","src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced density and chatAnswerWidth through the same device setting writers. Narrow still stores comfortable, Wide remains the default, and the new sketches only affect the option labels.","inputs":["docs/design/settings-architecture.md","src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked Layout and motion against the three answer width choices and the two density options. The radio labels, effects, account storage and motion preference remain unchanged.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/AppearancePage.test.tsx","src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The shared meter recipe uses existing semantic colors, dimensions and pill radius. Reviewed native forced-color fallback and verified the existing compact hit target rules were untouched.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared meter visuals against the control ownership guidance. Native meter values and accessible labels stay in their React owners. Only shared track and fill rendering moved into control recipes.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Inspected the historical Updates image and the corresponding status, release notes and update controls. The added CSS applies only to native meters, which these screens do not render. The image retains its original capture date.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Inspected the historical Updates image and the corresponding status, release notes and update controls. The added CSS applies only to native meters, which these screens do not render. The image retains its original capture date.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Inspected the historical Updates image and the corresponding status, release notes and update controls. The added CSS applies only to native meters, which these screens do not render. The image retains its original capture date.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Inspected the historical Updates image and the corresponding status, release notes and update controls. The added CSS applies only to native meters, which these screens do not render. The image retains its original capture date.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
+  ]
+}

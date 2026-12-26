@@ -1,0 +1,7 @@
+{
+  "revision": "27a56eca170eee88f21f0c7fe3023a11f01da6ea",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the new Linux sentences against linuxVolumeBinding (statfs type allowlist: ext2/3/4, xfs, btrfs, tmpfs, f2fs, zfs, jfs, reiserfs, bcachefs; everything else refuses) and linkNamesEntry plus projectLibraryUploadPath refusing names ending in ' (deleted)'.","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "8c23927b0db1e9263f1b9987e31c5af385a99779",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed desktop and phone action labels and the existing delete confirmation. This is the same authored record and permission check on either screen. The engine-managed definition remains read-only.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the phone cancel, focus and confirmation steps against the existing copy journey. This changes only the Agent evidence description. The shared campaign and preview boundaries stay unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

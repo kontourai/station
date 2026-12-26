@@ -29,6 +29,36 @@ export type AgentProfileCapability =
   (typeof AGENT_PROFILE_CAPABILITIES)[number];
 
 /**
+ * Why Station refuses every model on an Agent's saved shared Task list. A code
+ * only: it never names a connection, an address or an account.
+ */
+export type AgentSharedRequestsIssue =
+  /** Runs on an external engine. */
+  | 'engine'
+  /** Uses its own account, model options or engine options. */
+  | 'agent-options'
+  /** Has no usable instructions, or they are over the limit. */
+  | 'instructions'
+  /** Names no saved connection, or one that is gone. */
+  | 'provider-missing'
+  | 'provider-duplicate'
+  /** Not an Ollama connection. */
+  | 'provider-type'
+  | 'provider-off'
+  /** The connection does not offer chat models. */
+  | 'provider-capability'
+  /** Not Ollama's standard local address. */
+  | 'provider-address'
+  /** Has settings shared requests do not accept. */
+  | 'provider-settings'
+  /** A cloud model, a malformed name or an empty list. */
+  | 'model-name'
+  /** The connection's default is a different model. */
+  | 'default-model'
+  /** The saved connections could not be read, so nothing is known. */
+  | 'provider-unreadable';
+
+/**
  * Shared wire projection returned by the enriched Agent catalog.
  *
  * Capability identity (`engineId`) is deliberately distinct from the
@@ -60,6 +90,13 @@ export interface EnrichedAgentProjection {
    */
   stationTools?: AgentStationToolsConfig;
   execution?: AgentExecutionConfig;
+  /**
+   * Set when no model on `execution.sharedTurns` can serve a shared Task.
+   * Absent is not "ready": installed models, audience and approvals are
+   * checked when a request is made. Kept out of `execution`, which an editor
+   * sends back to prove it reviewed the stored settings.
+   */
+  sharedRequestsIssue?: AgentSharedRequestsIssue;
   delegation?: AgentDelegationPolicy;
   /**
    * Built-in and Agent-configured delegated-child denials. Detail reads only;
@@ -127,6 +164,12 @@ export interface EnrichedAgentProjection {
       | 'none';
     target?: string;
   };
+  /**
+   * The engine refused the last message on this login. The Agent stays
+   * available: only another message can tell whether the person has signed in
+   * since, here or anywhere else (`connectionMayTryAgain`).
+   */
+  signInExpired?: { engineConnectionId: string; reason: string };
   /**
    * Machine-readable enable signal (station#3027). Present exactly when this
    * row is an engine-default alias refused only for lacking an authored

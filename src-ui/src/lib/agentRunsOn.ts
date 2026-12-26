@@ -95,6 +95,7 @@ export function agentRunsOn(
     engine,
     engineId,
     provider,
+    providerId: providerConnection?.id,
     account,
     model,
     text: [engine, provider, account, model].filter(Boolean).join(' · '),

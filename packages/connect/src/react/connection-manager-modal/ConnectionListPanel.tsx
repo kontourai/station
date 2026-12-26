@@ -27,6 +27,24 @@ import {
 import { requestExpiryLabel } from '../DevicePairingPanel';
 import { usePendingPairingApproval } from '../usePendingPairingApproval';
 
+function MethodIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
 interface ConnectionListPanelProps {
   connections: SavedConnection[];
   activeConnectionId?: string;
@@ -197,7 +215,10 @@ function ConnectionRow({
 
   useEffect(() => {
     if (!actionsOpen) return;
-    actionsMenuRef.current
+    // Focusing only the first item can leave the last one under the phone bar.
+    const menu = actionsMenuRef.current;
+    menu?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    menu
       ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
       ?.focus();
 
@@ -256,7 +277,7 @@ function ConnectionRow({
   const isPendingApproval = connection.id === pendingConnectionId;
   // An approval wait is not an outage: the Station is unreachable to this
   // device only because it has no access yet, so the row reads as in
-  // progress rather than "Can't connect".
+  // progress rather than "Offline".
   const dotStatus = isPendingApproval
     ? 'connecting'
     : (injectedConnectionDotStatus(connection) ?? getStatus(connection));
@@ -282,9 +303,9 @@ function ConnectionRow({
   // A row that needs access draws the menu's triangle, not a red or green dot,
   // and its one action is Request access, in the action slot. The Station in
   // use has no action slot, so its button stays in the meta line.
-  const pageNeedsAccess = onPage && pageStateWord === 'Needs access';
+  const needsAccess = !isPendingApproval && pageStateWord === 'Needs access';
   const pageRequestsAccess =
-    pageNeedsAccess && rawMeta?.action === 'request-access';
+    onPage && needsAccess && rawMeta?.action === 'request-access';
   // The page drops the failure sentence the state word already says; a line
   // that carries an action (Request access, Pair again) stays with its button.
   const meta =
@@ -308,11 +329,13 @@ function ConnectionRow({
       <span
         className="station-connect-row__status"
         aria-hidden={
-          dotStatus === 'idle' && !isLocalServerDown ? true : undefined
+          dotStatus === 'idle' && !isLocalServerDown && !needsAccess
+            ? true
+            : undefined
         }
       >
         <ConnectionStatusDot
-          status={pageNeedsAccess ? 'needs-credential' : dotStatus}
+          status={needsAccess ? 'needs-credential' : dotStatus}
           size={8}
         />
       </span>
@@ -322,7 +345,7 @@ function ConnectionRow({
           {!isLocalServerDown && !(checking && !isCurrent) && (
             <span className="station-connect-chip">
               {isCurrent ? 'Current · ' : ''}
-              {onPage && !isPendingApproval
+              {(onPage || needsAccess) && !isPendingApproval
                 ? // The Station in use says Connected, as the header does.
                   isCurrent && pageStateWord === 'Online'
                   ? 'Connected'
@@ -334,7 +357,7 @@ function ConnectionRow({
                       ? 'Connected'
                       : 'Reachable'
                     : dotStatus === 'error'
-                      ? "Can't connect"
+                      ? 'Offline'
                       : isPendingApproval && rawMeta
                         ? rawMeta.line
                         : 'Connecting'}
@@ -484,7 +507,7 @@ function ConnectionRow({
                   onRequestAccess(connection);
                 }}
                 aria-label={meta.actionAriaLabel}
-                className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
+                className={`station-connect-btn station-connect-btn--inline station-connect-btn--${isCurrent ? 'primary' : 'secondary'}`}
               >
                 {meta.actionLabel}
               </button>
@@ -796,10 +819,9 @@ export function ConnectionListPanel({
       (!selected.injected &&
         activeHealth?.connectionId === selected.id &&
         activeHealth.reason === 'authentication-failed'));
+  const recovery = selected && connectionCardMeta(selected, false)?.action;
   const showAccessRequest =
-    needsAccess &&
-    selected.id !== pendingConnectionId &&
-    !connectionCardMeta(selected, false)?.actionLabel;
+    needsAccess && selected.id !== pendingConnectionId && !recovery;
 
   return (
     <>
@@ -905,22 +927,6 @@ export function ConnectionListPanel({
                   </p>
                 )}
               <div className="station-connect-btn-row">
-                <button
-                  type="button"
-                  onClick={onSaveEdit}
-                  disabled={editPending}
-                  className="station-connect-btn station-connect-btn--primary"
-                >
-                  {editPending ? 'Saving…' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  onClick={onCancelEdit}
-                  disabled={editPending}
-                  className="station-connect-btn station-connect-btn--secondary"
-                >
-                  Cancel
-                </button>
                 {allowManualCredentials &&
                   connection.credentialState === 'saved' && (
                     <button
@@ -931,6 +937,22 @@ export function ConnectionListPanel({
                       Remove credential
                     </button>
                   )}
+                <button
+                  type="button"
+                  onClick={onCancelEdit}
+                  disabled={editPending}
+                  className="station-connect-btn station-connect-btn--secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={onSaveEdit}
+                  disabled={editPending}
+                  className="station-connect-btn station-connect-btn--primary"
+                >
+                  {editPending ? 'Saving…' : 'Save'}
+                </button>
               </div>
             </div>
           ) : (
@@ -974,21 +996,12 @@ export function ConnectionListPanel({
           >
             <h3>Connect this device</h3>
             <p>
-              Request approval from{' '}
-              {connections.find(
-                (connection) => connection.id === activeConnectionId,
-              )?.name ?? 'the selected Station'}{' '}
+              Request approval from {selected?.name ?? 'the selected Station'}{' '}
               to use it here.
             </p>
             <button
               type="button"
-              onClick={() =>
-                onRequestAccess(
-                  connections.find(
-                    (connection) => connection.id === activeConnectionId,
-                  ),
-                )
-              }
+              onClick={() => onRequestAccess(selected)}
               className="station-connect-btn station-connect-btn--primary"
             >
               Request access
@@ -1001,45 +1014,50 @@ export function ConnectionListPanel({
             aria-label="Connect to another Station"
           >
             <h3>Connect to another computer</h3>
-            <p>
-              {hasCameraApi() && cameraFound
-                ? 'Use its Station address, or a QR code or pairing code created there.'
-                : 'Use its Station address, or a pairing code created there.'}
-            </p>
-            <button
-              type="button"
-              onClick={onAddManual}
-              className="station-connect-btn station-connect-btn--secondary"
-            >
-              {addStationLabel}
-            </button>
-            {hasCameraApi() && cameraFound && (
-              <button
-                type="button"
-                onClick={onScanQr}
-                className="station-connect-btn station-connect-btn--secondary"
-              >
-                {PAIRING_LABELS.scanQrCode}
+            <div className="station-connect-methods">
+              <button type="button" onClick={onAddManual}>
+                <MethodIcon>
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <path d="M8 21h8m-4-4v4m0-14v6m-3-3h6" />
+                </MethodIcon>
+                {addStationLabel}
               </button>
-            )}
-            <button
-              ref={enterPairingCodeRef}
-              type="button"
-              onClick={onEnterPairingCode}
-              className="station-connect-btn station-connect-btn--secondary"
-            >
-              {PAIRING_LABELS.enterPairingCode}
-            </button>
-            {discoveryAvailable && (
+              {hasCameraApi() && cameraFound && (
+                <button type="button" onClick={onScanQr}>
+                  <MethodIcon>
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <path d="M14 14h3v3h-3v4m7-7v3m-4 4h4" />
+                  </MethodIcon>
+                  {PAIRING_LABELS.scanQrCode}
+                </button>
+              )}
               <button
-                ref={discoverTriggerRef}
+                ref={enterPairingCodeRef}
                 type="button"
-                onClick={onDiscover}
-                className="station-connect-btn station-connect-btn--secondary"
+                onClick={onEnterPairingCode}
               >
-                Find nearby Stations
+                <MethodIcon>
+                  <rect x="2" y="5" width="20" height="14" rx="3" />
+                  <path d="M7 10v4m5-4v4m5-4v4" />
+                </MethodIcon>
+                {PAIRING_LABELS.enterPairingCode}
               </button>
-            )}
+              {discoveryAvailable && (
+                <button
+                  ref={discoverTriggerRef}
+                  type="button"
+                  onClick={onDiscover}
+                >
+                  <MethodIcon>
+                    <circle cx="12" cy="12" r="2" />
+                    <path d="M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14" />
+                  </MethodIcon>
+                  Find nearby Stations
+                </button>
+              )}
+            </div>
           </section>
         )}
         {presentation === 'dialog' && hasLocalStation && (
@@ -1047,40 +1065,37 @@ export function ConnectionListPanel({
             className="station-connect-footer__group"
             aria-label="Manage access to this Station"
           >
-            <h3>Connect a device to this Station</h3>
-            {pairingRefusal != null ? (
+            <h3>Access to {selected?.name || 'this Station'}</h3>
+            {pairingRefusal != null && (
               <div id="connection-list-pairing-refusal">{pairingRefusal}</div>
-            ) : (
-              <p>
-                Invite another device to{' '}
-                {connections.find(
-                  (connection) => connection.id === activeConnectionId,
-                )?.name ?? 'the selected Station'}
-                . Both devices use the same Station server.
-              </p>
             )}
-            {onPairPhone && (
-              <button
-                type="button"
-                onClick={onPairPhone}
-                disabled={pairingRefusal != null}
-                aria-describedby={
-                  pairingRefusal != null
-                    ? 'connection-list-pairing-refusal'
-                    : undefined
-                }
-                className="station-connect-btn station-connect-btn--primary"
-              >
-                Connect a device
+            <div className="station-connect-methods">
+              {onPairPhone && (
+                <button
+                  type="button"
+                  onClick={onPairPhone}
+                  disabled={pairingRefusal != null}
+                  aria-describedby={
+                    pairingRefusal != null
+                      ? 'connection-list-pairing-refusal'
+                      : undefined
+                  }
+                >
+                  <MethodIcon>
+                    <rect x="4" y="2" width="12" height="20" rx="2" />
+                    <path d="M9 18h2m5-7h6m-3-3v6" />
+                  </MethodIcon>
+                  Connect a device
+                </button>
+              )}
+              <button type="button" onClick={onViewDevices}>
+                <MethodIcon>
+                  <path d="M12 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v1M9 16v4m-3 0h6" />
+                  <rect x="15" y="9" width="7" height="12" rx="1.5" />
+                </MethodIcon>
+                Devices with access
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onViewDevices}
-              className="station-connect-footer__devices"
-            >
-              Devices with access
-            </button>
+            </div>
           </section>
         )}
         {listFooterContent ? (

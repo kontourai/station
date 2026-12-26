@@ -978,6 +978,48 @@ describe('ExistingAgentSetupImportModule', () => {
     ).rejects.toThrow('PREVIEW_EXPIRED');
   });
 
+  test('an outside edit during a save is kept, and the import record is added on top of it', async () => {
+    const { codex, project } = await fixture();
+    writeFileSync(join(codex, 'prompts', 'review.md'), 'review');
+    let path = '';
+    let editNext = false;
+    let updates = 0;
+    const module = new ExistingAgentSetupImportModule(
+      serviceFor(project),
+      () => project,
+      undefined,
+      {
+        receiptStore: (storePath, empty) => {
+          path = storePath;
+          return new (class extends SetupImportReceiptStore {
+            override mutate<T>(update: (current: T) => T): Promise<T> {
+              return super.mutate<T>((current) => {
+                updates += 1;
+                if (editNext) {
+                  editNext = false;
+                  const stored = JSON.parse(readFileSync(path, 'utf8'));
+                  writeFileSync(
+                    path,
+                    JSON.stringify({ ...stored, previews: [] }),
+                  );
+                }
+                return update(current);
+              });
+            }
+          })(storePath, empty);
+        },
+      },
+    );
+    await module.preview('codex-prompts');
+    updates = 0;
+    editNext = true;
+    const second = await module.preview('codex-prompts');
+    expect(updates).toBe(2);
+    // The edit removed the first preview, and the retry did not bring it back.
+    const { previews } = JSON.parse(readFileSync(path, 'utf8'));
+    expect(previews.map(({ id }: { id: string }) => id)).toEqual([second.id]);
+  });
+
   test('receipt transactions tolerate sibling lock files without accepting receipt replacement', async () => {
     const { root } = await fixture();
     const directory = join(root, 'receipts');

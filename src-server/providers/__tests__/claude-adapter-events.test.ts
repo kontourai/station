@@ -32,6 +32,7 @@ import {
   summarizeClaudeToolResult,
 } from '../adapters/claude-adapter-events.js';
 import {
+  recordClaudeSteer,
   recordClaudeTurnDispatched,
   recordClaudeTurnStopRequested,
 } from '../adapters/claude-sdk-turns.js';
@@ -1633,6 +1634,52 @@ describe('claude-adapter-events — top-level tool_use / tool_result mapping', (
       status: 'success',
     });
     expect(record.activeToolCalls?.size).toBe(0);
+  });
+
+  test("a stopped turn's late result, named by the steer it took, does not end the next turn", () => {
+    const publish = vi.fn();
+    const record = makeRecord(undefined, { dispatched: ['turn-a'] });
+    const send = (message: Record<string, unknown>) =>
+      mapClaudeSdkMessage({
+        provider: 'claude',
+        record,
+        publish,
+        message: { session_id: 's-1', ...message } as any,
+      });
+    const result = (uuid: string, userMessageUuids: string[]) =>
+      send({
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        result: 'done',
+        num_turns: 1,
+        stop_reason: null,
+        usage: { input_tokens: 1, output_tokens: 1 },
+        uuid,
+        user_message_uuids: userMessageUuids,
+      });
+    const completed = () =>
+      publish.mock.calls
+        .map(([event]) => event)
+        .filter(({ method }) => method === 'turn.completed');
+
+    recordClaudeSteer(record, 'steer-1', 'turn-a');
+    recordClaudeTurnStopRequested(record, 'turn-a');
+    recordClaudeTurnDispatched(record, 'turn-b');
+    send({
+      type: 'command_lifecycle',
+      command_uuid: 'turn-b',
+      state: 'started',
+      uuid: 'l-1',
+    });
+    expect(record.activeTurnId).toBe('turn-b');
+
+    // The engine lists the steer after the prompt it was folded into.
+    result('r-1', ['turn-a', 'steer-1']);
+    expect(completed()).toEqual([]);
+    expect(record.activeTurnId).toBe('turn-b');
+    result('r-2', ['turn-b']);
+    expect(completed()).toMatchObject([{ turnId: 'turn-b' }]);
   });
 
   test("an older turn's delayed real tool_result lands on the turn that issued the call", () => {

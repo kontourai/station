@@ -2,8 +2,10 @@ import {
   agentRow,
   agentRowStatus,
   deleteAgent,
+  readAgent,
   readAgentCatalog,
   seedAgent,
+  seedAgentEditorProvider,
   testWithReadyEngine,
   waitForAgentRemoved,
   waitForAgentsRail,
@@ -52,7 +54,76 @@ test('the authored row shows why the agent cannot start and opens its page', asy
   await expect(
     page.getByText(record!.unavailableReason!, { exact: false }).first(),
   ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    "Can't start",
+  );
+  await expect(
+    page.getByRole('button', { name: 'Chat', exact: true }),
+  ).toHaveCount(0);
 });
+
+testWithReadyEngine(
+  'an authored Agent can switch to an ACP engine and back while its generated Agent stays locked',
+  async ({ page, authenticatedRequest, readyEngine }) => {
+    const author = 'e2e-switch-engine';
+    const prompt = 'Keep these instructions across engine changes.';
+    const engine = page.getByLabel('Engine', { exact: true });
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const provider = await seedAgentEditorProvider(authenticatedRequest);
+    try {
+      await page.goto(`/agents/${readyEngine.id}/runs-on`);
+      await expect(engine).toHaveValue(readyEngine.id);
+      await expect(engine).toBeDisabled();
+      await expect(
+        page.getByText(/managed by its engine connection/),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Rename agent' }),
+      ).toHaveCount(0);
+
+      await seedAgent(authenticatedRequest, {
+        slug: author,
+        name: 'Switch engines',
+        prompt,
+        execution: {
+          modelConnectionId: provider.modelConnectionId,
+          modelId: provider.modelId,
+        },
+      });
+      await waitForSeededAgent(authenticatedRequest, author);
+      await page.goto(`/agents/${author}/runs-on`);
+      for (const id of [readyEngine.id, '']) {
+        await expect(engine).toBeEnabled();
+        await engine.selectOption(id);
+        if (!id)
+          await page
+            .getByLabel('Provider', { exact: true })
+            .selectOption(provider.modelConnectionId);
+        const written = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            new URL(response.url()).pathname === `/agents/${author}`,
+        );
+        await save.click();
+        expect((await written).ok()).toBe(true);
+        await expect(save).toHaveCount(0);
+        await page.reload();
+        await expect(engine).toHaveValue(id);
+        await expect(engine).toBeEnabled();
+        const persisted = await readAgent(authenticatedRequest, author);
+        expect(persisted.execution?.agentConnectionId ?? '').toBe(id);
+        expect(persisted.prompt).toBe(prompt);
+      }
+    } finally {
+      try {
+        await deleteAgent(authenticatedRequest, author);
+        await waitForAgentRemoved(authenticatedRequest, author);
+      } finally {
+        await provider.close();
+      }
+    }
+  },
+);
 
 testWithReadyEngine(
   'an authored Ready Agent opens a draft with that Agent selected',
@@ -103,6 +174,87 @@ testWithReadyEngine(
     }
   },
 );
+
+for (const inventory of ['missing', 'failed'] as const) {
+  testWithReadyEngine(
+    `a ready Agent waits for a ${inventory} engine read and opens the right chat after Retry`,
+    async ({ page, authenticatedRequest, readyEngine }) => {
+      const id = 'e2e-recover-engine';
+      const label = 'Recover engine';
+      let recovered = false;
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reads = 0;
+      try {
+        await seedAgent(authenticatedRequest, {
+          slug: id,
+          name: label,
+          execution: { agentConnectionId: readyEngine.id },
+        });
+        await waitForSeededAgent(authenticatedRequest, id);
+        // Hold the inventory only. Both the authored Agent and the engine
+        // behind it are real and stay available throughout the interruption.
+        await page.route('**/api/connections/agents', async (route) => {
+          if (recovered) return route.continue();
+          reads++;
+          await pending;
+          if (inventory === 'failed')
+            return route.fulfill({
+              status: 503,
+              json: { success: false, error: 'Engine inventory unavailable' },
+            });
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          const result = await response.json();
+          const data = result.data.filter(
+            (row: { id: string }) => row.id !== readyEngine.id,
+          );
+          expect(data).toHaveLength(result.data.length - 1);
+          return route.fulfill({ response, json: { ...result, data } });
+        });
+        await page.goto(`/agents/${id}`);
+        const chat = page.getByRole('button', { name: 'Chat', exact: true });
+        await expect.poll(() => reads).toBeGreaterThan(0);
+        await expect(page.getByRole('heading', { level: 1 })).toContainText(
+          'Readiness unknown',
+        );
+        await expect(chat).toHaveCount(0);
+        release();
+        await expect(
+          page.getByText(
+            inventory === 'missing'
+              ? "This agent's engine isn't listed."
+              : "Couldn't check the engine connection.",
+            { exact: true },
+          ),
+        ).toBeVisible({ timeout: 20000 });
+        await expect(chat).toHaveCount(0);
+        recovered = true;
+        await page
+          .locator('.agent-inline-editor')
+          .getByRole('button', { name: 'Retry', exact: true })
+          .click();
+        await expect(page.getByRole('heading', { level: 1 })).toContainText(
+          'Ready',
+        );
+        await chat.click();
+        const draft = page.getByRole('form', { name: 'Start work' });
+        await expect(
+          draft.getByRole('button', { name: `${label}; Default`, exact: true }),
+        ).toBeVisible();
+        await expect(
+          draft.getByRole('textbox', { name: 'What would you like done?' }),
+        ).toBeEditable();
+      } finally {
+        release();
+        await deleteAgent(authenticatedRequest, id);
+        await waitForAgentRemoved(authenticatedRequest, id);
+      }
+    },
+  );
+}
 
 test.describe('Agents list at 390px', () => {
   test.use({

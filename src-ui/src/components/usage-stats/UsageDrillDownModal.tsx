@@ -2,6 +2,7 @@ import {
   cacheInclusivePromptTokens,
   providerPromptCacheInclusivity,
 } from '@kontourai/station-shared/usage-fold';
+import { formatMeasuredCostUsd } from '@kontourai/station-shared/usage-measurement';
 import { useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
@@ -197,16 +198,18 @@ export function UsageDrillDownModal({
               <div>
                 <strong>Display name:</strong> {displayName}
               </div>
-              {modelInfo?.inputCostPer1kTokens && (
+              {typeof modelInfo?.inputCostPer1kTokens === 'number' && (
                 <div>
-                  <strong>Input Cost:</strong> $
-                  {(modelInfo.inputCostPer1kTokens ?? 0).toFixed(4)}/1K tokens
+                  <strong>Input rate</strong>{' '}
+                  {formatMeasuredCostUsd(modelInfo.inputCostPer1kTokens)} per 1K
+                  tokens
                 </div>
               )}
-              {modelInfo?.outputCostPer1kTokens && (
+              {typeof modelInfo?.outputCostPer1kTokens === 'number' && (
                 <div>
-                  <strong>Output Cost:</strong> $
-                  {(modelInfo.outputCostPer1kTokens ?? 0).toFixed(4)}/1K tokens
+                  <strong>Output rate</strong>{' '}
+                  {formatMeasuredCostUsd(modelInfo.outputCostPer1kTokens)} per
+                  1K tokens
                 </div>
               )}
               {modelInfo?.supportsStreaming !== undefined && (

@@ -27,8 +27,10 @@ const state: {
   usage: Record<string, Usage>;
   active: string | undefined;
   capability: string;
+  pendingProfileRef?: string;
   automatic: boolean | undefined;
   accountsError: boolean;
+  usageError: boolean;
 } = {
   accounts: [],
   usage: {},
@@ -36,6 +38,7 @@ const state: {
   capability: 'restart_resume',
   automatic: false,
   accountsError: false,
+  usageError: false,
 };
 
 const device = vi.hoisted(() => ({
@@ -48,6 +51,8 @@ vi.mock('../hooks/useDevicePresentation', () => ({
 }));
 
 const applyMutate = vi.fn();
+const refetchAccounts = vi.fn();
+let authorityKey = 'test';
 const policyMutate = vi.fn();
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -57,6 +62,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: {
       application: {
         capability: state.capability,
+        pendingProfileRef: state.pendingProfileRef,
         activeProfileRef: state.active,
       },
       policy: { automatic: state.automatic },
@@ -78,16 +84,18 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
-    data: state.accountsError ? undefined : { accounts: state.accounts },
+    data: state.accountsError
+      ? undefined
+      : { accounts: state.accounts, activeProfileRef: state.active },
     isLoading: false,
     isError: state.accountsError,
     error: Object.assign(new Error('refused'), { status: 403 }),
-    refetch: vi.fn(),
+    refetch: refetchAccounts,
   }),
   useEngineAccountUsageQuery: (_engine: string, ref: string | null) => ({
     data: state.usage[String(ref)],
     isLoading: false,
-    isError: false,
+    isError: state.usageError,
   }),
 }));
 
@@ -107,10 +115,14 @@ vi.mock('../views/providers/useSubscriptionProviders', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
-    authorityKey: 'test',
-  }),
+  useHostRequestAuthorityScope: () => {
+    const captured = authorityKey;
+    return {
+      apiBase: 'http://station.test',
+      authorityKey: captured,
+      isCurrent: () => authorityKey === captured,
+    };
+  },
 }));
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -136,6 +148,8 @@ const weekly = {
 beforeEach(() => {
   device.presentation = { deviceClass: 'host', hostName: 'Studio Mac' };
   applyMutate.mockReset();
+  refetchAccounts.mockReset();
+  authorityKey = 'test';
   policyMutate.mockReset();
   state.accounts = [
     { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
@@ -153,6 +167,8 @@ beforeEach(() => {
   state.capability = 'restart_resume';
   state.automatic = false;
   state.accountsError = false;
+  state.pendingProfileRef = undefined;
+  state.usageError = false;
 });
 
 function account(name: string) {
@@ -171,6 +187,79 @@ describe('a subscription provider’s page', () => {
     expect(personal.getByText('62% left')).toBeTruthy();
     expect(personal.getByText(/^Resets /)).toBeTruthy();
     expect(personal.getByText(/Max plan/)).toBeTruthy();
+  });
+
+  test('distinguishes an exhausted window, a fractional balance and missing or elapsed resets', () => {
+    state.usage.personal = {
+      status: 'ok',
+      windows: [
+        {
+          id: 'session',
+          label: 'Session',
+          usedPercent: 100,
+          resetsAt: '2020-01-01T00:00:00Z',
+        },
+        { id: 'week', label: 'Weekly', usedPercent: 99.75 },
+        { id: 'low', label: 'Low', usedPercent: 99.999 },
+        { id: 'high', label: 'High', usedPercent: 0.001 },
+      ],
+    };
+    render(<SubscriptionPage engineId="claude" />);
+    const personal = within(account('Personal Max'));
+    expect(
+      personal
+        .getByRole('meter', { name: 'Session: 0% left' })
+        .getAttribute('value'),
+    ).toBe('0');
+    expect(
+      personal
+        .getByRole('meter', { name: 'Weekly: 0.25% left' })
+        .getAttribute('value'),
+    ).toBe('0.25');
+    expect(
+      personal.getByRole('meter', { name: 'Low: <0.01% left' }),
+    ).toBeTruthy();
+    expect(
+      personal.getByRole('meter', { name: 'High: >99.99% left' }),
+    ).toBeTruthy();
+    expect(personal.getByText('Reset time passed')).toBeTruthy();
+    expect(personal.getAllByText('No reset time reported')).toHaveLength(3);
+  });
+
+  test.each(['signed out', 'failed refresh'])(
+    'a %s account hides the cached plan and limits',
+    (reason) => {
+      const view = render(<SubscriptionPage engineId="claude" />);
+      expect(
+        within(account('Personal Max')).getByText(/Max plan/),
+      ).toBeTruthy();
+      if (reason === 'signed out')
+        state.accounts[0].authState = 'unauthenticated';
+      else state.usageError = true;
+      view.rerender(<SubscriptionPage engineId="claude" />);
+      const personal = within(account('Personal Max'));
+      expect(personal.queryByText(/Max plan/)).toBeNull();
+      expect(personal.queryByRole('meter')).toBeNull();
+      expect(
+        personal.getByText(
+          reason === 'signed out'
+            ? 'Signed out'
+            : 'Limits could not be loaded.',
+        ),
+      ).toBeTruthy();
+    },
+  );
+
+  test('missing active profile never marks the default account as in use or repeats its name', () => {
+    state.active = undefined;
+    state.accounts.unshift({
+      ref: null,
+      label: 'Default account',
+      authState: 'authenticated',
+    });
+    render(<SubscriptionPage engineId="claude" />);
+    expect(screen.getAllByText('Default account')).toHaveLength(1);
+    expect(screen.queryByText('In use by Claude Code')).toBeNull();
   });
 
   test('every window an account reports is drawn, however many there are', () => {
@@ -214,7 +303,7 @@ describe('a subscription provider’s page', () => {
   });
 
   test('the account in use is tagged, and another can be used after a confirmation', () => {
-    render(<SubscriptionPage engineId="claude" />);
+    const view = render(<SubscriptionPage engineId="claude" />);
 
     expect(
       within(account('Personal Max')).getByText('In use by Claude Code'),
@@ -228,19 +317,71 @@ describe('a subscription provider’s page', () => {
         name: 'Use Work for Claude Code',
       }),
     );
-    // Nothing is applied until the person confirms the change for every chat.
+    // Nothing is applied until the person confirms the change to the shared default.
     expect(applyMutate).not.toHaveBeenCalled();
     expect(
-      screen.getByText(
-        'This changes the account for every Claude Code chat on this Station.',
-      ),
+      screen.getByText(/may be billed.*default for everyone on this Station/),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Use account' }));
-    expect(applyMutate).toHaveBeenCalledWith({
-      id: 'claude',
-      ref: 'work',
-      confirmed: true,
+    fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+    expect(applyMutate).toHaveBeenCalledExactlyOnceWith(
+      {
+        id: 'claude',
+        ref: 'work',
+        confirmed: true,
+      },
+      expect.anything(),
+    );
+    expect(refetchAccounts).not.toHaveBeenCalled();
+    refetchAccounts.mockImplementation(() => {
+      state.active = 'work';
     });
+    applyMutate.mock.calls[0][1].onSuccess();
+    expect(refetchAccounts).toHaveBeenCalledOnce();
+    view.rerender(<SubscriptionPage engineId="claude" />);
+    expect(
+      within(account('Work')).getByText('In use by Claude Code'),
+    ).toBeTruthy();
+    expect(
+      within(account('Personal Max')).queryByText('In use by Claude Code'),
+    ).toBeNull();
+  });
+
+  test.each([
+    'cancel',
+    'change before click',
+    'change before render',
+    'another switch in progress',
+    'sign out',
+  ])('a pending account switch stops on %s', (change) => {
+    const view = render(<SubscriptionPage engineId="claude" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use Work for Claude Code' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('may be billed');
+    if (change === 'cancel')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    else if (change === 'change before click') {
+      authorityKey = 'second';
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Check and switch' }),
+      );
+    } else {
+      if (change === 'sign out')
+        state.accounts[1].authState = 'unauthenticated';
+      else if (change === 'another switch in progress')
+        state.pendingProfileRef = 'work';
+      else authorityKey = 'second';
+      view.rerender(<SubscriptionPage engineId="claude" />);
+    }
+    expect(screen.queryByRole('dialog')).toBeNull();
+    authorityKey = 'test';
+    state.pendingProfileRef = undefined;
+    state.accounts[1].authState = 'authenticated';
+    view.rerender(<SubscriptionPage engineId="claude" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(applyMutate).not.toHaveBeenCalled();
+    expect(refetchAccounts).not.toHaveBeenCalled();
   });
 
   test('an engine that cannot switch accounts offers no Use button', () => {
@@ -300,13 +441,11 @@ describe('a subscription provider’s page', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  test('the footer says switching affects every chat and who reports the numbers', () => {
+  test('the footer identifies the source and explains the exception for pinned agents', () => {
     render(<SubscriptionPage engineId="claude" />);
     expect(
-      screen.getByText(
-        /Switching the account changes it for every Claude Code chat/,
-      ),
+      screen.getByText(/Agents pinned to an account keep using it/),
     ).toBeTruthy();
-    expect(screen.getByText(/Claude Code reports these numbers/)).toBeTruthy();
+    expect(screen.getByText(/Claude Code reports these limits/)).toBeTruthy();
   });
 });

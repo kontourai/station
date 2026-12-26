@@ -192,20 +192,19 @@ test('the Runs card keeps pending, refused and empty reads apart, and retries in
   }
 });
 
-// A chat automation's log and a file-output automation's run table: the card
-// says one thing, once, above the strip, for both. Runs held from an earlier
+// A chat automation's runs and a file-output automation's: the card says one
+// thing, once, above the strip, for both. Runs held from an earlier
 // answer are the held note's ("From {time} · Refresh"); "Couldn't load run
 // history" and its Retry are only for a read with nothing to show (above).
 test.each([
-  ['a chat automation', job, 'list'],
+  ['a chat automation', job],
   [
     'a file-output automation',
     { ...job, target: undefined } as unknown as SchedulerJob,
-    'table',
   ],
 ] as const)(
   'a failed refresh of %s keeps the cached runs under one held note, From {time} · Refresh, above the strip',
-  async (_kind, automation, shape) => {
+  async (_kind, automation) => {
     const authority = {
       apiBase: 'https://station.test',
       authorityKey: 'runs-card-refresh:1',
@@ -290,10 +289,7 @@ test.each([
         </QueryClientProvider>,
       );
       // The first read answers with a run.
-      const cachedRuns = () =>
-        shape === 'table'
-          ? screen.getByRole('table')
-          : screen.getByRole('list', { name: 'Runs' });
+      const cachedRuns = () => screen.getByRole('list', { name: 'Runs' });
       await waitFor(() => expect(cachedRuns()).toBeTruthy());
       expect(document.querySelector('.held-read-note')).toBeNull();
       // A refresh is refused: the cached run stays, under the one held note.
@@ -348,3 +344,158 @@ test.each([
     }
   },
 );
+
+test('Restart monitor names the job the page is showing on the wire', async () => {
+  const authority = {
+    apiBase: 'https://station.test',
+    authorityKey: 'monitor-restart:1',
+    isCurrent: () => true,
+  };
+  const writes: string[] = [];
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  _setApiBase(authority.apiBase);
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if ((init?.method ?? 'GET') === 'GET')
+        return response({ success: true, data: [] });
+      writes.push(`${init?.method} ${url}`);
+      return response({ success: false, error: 'Job not found' }, 404);
+    }),
+  );
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <NavigationProvider>
+          <Harness
+            automation={
+              {
+                ...job,
+                target: undefined,
+                unattendedPrincipal: {
+                  kind: 'scheduled-job',
+                  jobId: 'observed-job',
+                },
+                monitor: {
+                  kind: 'github-pull-request',
+                  objective: 'review-ready',
+                  target: 'https://github.com/example/repository/pull/1',
+                  projectId: 'project-1',
+                  agentId: 'reviewer',
+                },
+                monitorState: { lastOutcome: 'terminal', usageKnown: true },
+              } as unknown as SchedulerJob
+            }
+          />
+        </NavigationProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Restart monitor' }));
+    expect(
+      await screen.findByText('Couldn’t restart the monitor'),
+    ).toBeTruthy();
+    expect(writes).toEqual([
+      'POST https://station.test/scheduler/jobs/daily-repo-digest/monitor/restart?jobId=observed-job',
+    ]);
+  } finally {
+    cleanup();
+    await client.cancelQueries();
+    client.clear();
+    setClientCredentialResolver(undefined);
+    _setApiBase('');
+    vi.unstubAllGlobals();
+  }
+});
+
+test('the first run in its own chat is read again until it names that chat', async () => {
+  const authority = {
+    apiBase: 'https://station.test',
+    authorityKey: 'runs-card-first-chat:1',
+    isCurrent: () => true,
+  };
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  let reads = 0;
+  _setApiBase(authority.apiBase);
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      reads += 1;
+      return response({
+        success: true,
+        data: [
+          {
+            runId: 'schedule:built-in:daily-repo-digest:first',
+            source: 'schedule',
+            sourceId: 'daily-repo-digest',
+            providerId: 'built-in',
+            status: 'running',
+            startedAt: '2026-11-27T15:00:00.000Z',
+            updatedAt: '2026-11-27T15:00:00.000Z',
+            attempt: 1,
+            maxAttempts: 1,
+            retryEligible: false,
+            metadata: {
+              legacyLogId: 'first-1',
+              runTarget: {
+                kind: 'dedicated',
+                ...(reads > 1 ? { conversationId: 'conv-digest' } : {}),
+              },
+            },
+          },
+        ],
+      });
+    }),
+  );
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <NavigationProvider>
+          <Harness />
+        </NavigationProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Working')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /open in chat/i })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /open in chat/i }),
+      ).toBeTruthy(),
+    );
+    // Once it does, it isn't asked for again.
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(reads).toBe(2);
+  } finally {
+    cleanup();
+    await client.cancelQueries();
+    client.clear();
+    vi.useRealTimers();
+    setClientCredentialResolver(undefined);
+    _setApiBase('');
+    vi.unstubAllGlobals();
+  }
+});

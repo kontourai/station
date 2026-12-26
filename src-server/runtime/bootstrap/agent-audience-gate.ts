@@ -100,6 +100,8 @@ export interface AgentAudienceGateDeps {
   caller(c: GateContext): Promise<AgentAudienceCaller>;
   /** The persisted Agent set, read for each decision. */
   listAgents(): Promise<readonly AgentAudienceRecord[]>;
+  /** #6397: why this Agent takes no work now, whoever asks. */
+  holdReason(slug: string): string | undefined;
 }
 
 const MEMBER_AGENT_TURNS_UNAVAILABLE =
@@ -190,7 +192,7 @@ type Surface =
   | { kind: 'approval-answer'; command: boolean }
   | { kind: 'catalog-mutation' }
   | { kind: 'detail'; slug: string }
-  | { kind: 'addressed'; slug: string; mutation: boolean }
+  | { kind: 'addressed'; slug: string; mutation: boolean; turn: boolean }
   | { kind: 'turn-with-target' }
   | { kind: 'turn-continue' };
 
@@ -237,11 +239,8 @@ function classify(method: string, rawPath: string): Surface | undefined {
     // gets the same not-found as any other slug.
     const slug = decodeSlug(addressed[1]!) ?? '';
     if (read && addressed[2] === undefined) return { kind: 'detail', slug };
-    return {
-      kind: 'addressed',
-      slug,
-      mutation: !read && !addressedTurn(method, addressed[2] ?? ''),
-    };
+    const turn = !read && addressedTurn(method, addressed[2] ?? '');
+    return { kind: 'addressed', slug, mutation: !read && !turn, turn };
   }
   if (method !== 'POST') return undefined;
   if (TURN_WITH_TARGET.has(path)) return { kind: 'turn-with-target' };
@@ -377,6 +376,15 @@ export function installAgentAudienceGate(
       caller.kind === 'operator' ||
       (surface.kind === 'approval-answer' && caller.kind !== 'member')
     ) {
+      // A direct turn never crosses the orchestration's turn admission.
+      if (surface.kind === 'addressed' && surface.turn) {
+        const reason = deps.holdReason(surface.slug);
+        if (reason)
+          return Response.json(
+            { success: false, code: 'agent_held', error: reason },
+            { status: 409, headers: NO_STORE },
+          );
+      }
       await next();
       return undefined;
     }

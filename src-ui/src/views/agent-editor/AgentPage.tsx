@@ -48,6 +48,7 @@ const TAB_GROUP = 'agent-sections';
 
 export function AgentPage({
   agent,
+  readinessAgent,
   form,
   setForm,
   tab,
@@ -63,6 +64,7 @@ export function AgentPage({
   children,
 }: {
   agent: AgentData;
+  readinessAgent?: AgentData;
   form: AgentFormData;
   setForm: Dispatch<SetStateAction<AgentFormData>>;
   tab?: AgentPageTab;
@@ -103,7 +105,9 @@ export function AgentPage({
   });
   const activeTab = tabs.find(({ key }) => key === tab)?.key ?? 'overview';
   const phoneIndex = mobile && !tab;
-  const readiness = agentReadinessState(agent, 'list');
+  const readiness = readinessAgent
+    ? agentReadinessState(readinessAgent, 'list')
+    : undefined;
   const name = form.name || agent.name;
   const title = useMemo(
     () => (
@@ -146,7 +150,9 @@ export function AgentPage({
           </span>
         }
         status={
-          <StatusChip tone={readiness.tone}>{readiness.label}</StatusChip>
+          <StatusChip tone={readiness?.tone ?? 'neutral'}>
+            {readiness?.label ?? 'Readiness unknown'}
+          </StatusChip>
         }
         tag={
           (agent.slug === 'station' || isEngineProvenanceAgent(agent)) && (
@@ -161,8 +167,8 @@ export function AgentPage({
       form.name,
       locked,
       name,
-      readiness.label,
-      readiness.tone,
+      readiness?.label,
+      readiness?.tone,
       renaming,
       setForm,
     ],
@@ -193,8 +199,10 @@ export function AgentPage({
       Chat
     </Button>
   );
-  const nativeActions = [
-    ...(onDuplicate
+  const addAction = mobile && !phoneIndex && sectionAction?.(activeTab);
+  const pinDuplicate = mobile && !addAction;
+  const overflowActions = [
+    ...(!pinDuplicate && onDuplicate
       ? [{ key: 'duplicate', label: 'Duplicate', onSelect: onDuplicate }]
       : []),
     ...(onDelete
@@ -208,6 +216,12 @@ export function AgentPage({
         ]
       : []),
   ];
+  const moreActions = overflowActions.length > 0 && (
+    <ActionOverflowMenu
+      actions={overflowActions}
+      label={mobile ? 'More agent actions' : 'More actions'}
+    />
+  );
   const route = agentRunsOn(agent, engines, providers, {
     providerId: config?.defaultLLMProvider,
     model: config?.defaultModel,
@@ -236,9 +250,7 @@ export function AgentPage({
       {!mobile && (
         <PageFrameActions>
           {chat}
-          {nativeActions.length > 0 && (
-            <ActionOverflowMenu actions={nativeActions} label="More actions" />
-          )}
+          {moreActions}
           {outcome}
           {save}
         </PageFrameActions>
@@ -311,12 +323,15 @@ export function AgentPage({
       {mobile && (
         <DetailFooterActions className="agent-page__mobile-actions">
           {outcome}
-          {!phoneIndex && sectionAction?.(activeTab)}
+          {addAction}
           {dirty ? (
             save
           ) : (
             <>
-              {onDuplicate && <Button onClick={onDuplicate}>Duplicate</Button>}
+              {moreActions}
+              {pinDuplicate && onDuplicate && (
+                <Button onClick={onDuplicate}>Duplicate</Button>
+              )}
               {chat}
             </>
           )}

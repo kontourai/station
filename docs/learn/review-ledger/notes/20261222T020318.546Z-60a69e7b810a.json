@@ -1,0 +1,7 @@
+{
+  "revision": "705659c904bbd96dcd3e353f28f334933c7c4bb4",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-tour.webm","note":"Inspected frames 1, 75 and 137 of connections-tour.webm. They show Providers, Example local provider and the Engines empty state with Add an engine to get started. Compared this with the empty rows branch of EnginesPage. The credential-scoped Add and Retry actions and account-specific allowance text apply to populated rows only. None appears in the recording. The clip still ends before adding an engine, checking credentials or running a model.","inputs":["src-ui/src/views/engines/EnginesPage.tsx"]}
+  ]
+}

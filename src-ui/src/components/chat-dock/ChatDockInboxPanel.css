@@ -146,7 +146,8 @@
 
 /* Row anatomy lives in components/inbox-row/InboxRow.css (#3043): one row
  * for this panel, the mobile sheet, Home and the sidebar. */
-.chat-dock-inbox__row + .chat-dock-inbox__row {
+:is(.chat-dock-inbox__row, .task-inbox)
+  + :is(.chat-dock-inbox__row, .task-inbox) {
   margin-top: 2px;
 }
 

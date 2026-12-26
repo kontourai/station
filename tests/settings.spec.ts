@@ -8,7 +8,10 @@ import { expectProviderTouchArea } from './helpers/lane-q-capture';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
-import { stageStoredInstruction } from './helpers/stored-station-instruction';
+import {
+  stageStoredInstruction,
+  waitForSavedProvenance,
+} from './helpers/stored-station-instruction';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
@@ -648,6 +651,9 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
+    // The setting is stored elsewhere after this browser saved its last read,
+    // so the dialog is only right if a reload reads it again.
+    await waitForSavedProvenance(page);
     await stageStoredInstruction(page);
     try {
       await page.goto('/settings?view=advanced');

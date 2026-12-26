@@ -1,0 +1,7 @@
+{
+  "revision": "8e6d3fe2181ab6db7c220960bd983559496b735e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Conversation history section updated for #6915: a moved inventory revision now compares the listed Sessions' stored facts, lineage and the Session count instead of discarding the page. Checked against conversation-history-read-service.ts, session-listing-facts.ts historyStamp and event-store.ts historyCurrent. The Session inventory section still describes its own unchanged revision check.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts","src-server/services/orchestration/conversation-history-read-service.ts","src-server/services/orchestration/session-listing-facts.ts"]}
+  ]
+}

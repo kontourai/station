@@ -107,7 +107,8 @@ that proposed it, so an approved job runs on that chat's own engine.
   success; an aborted or cancelled one, or one that ended in an engine error
   (`runtime.error`, except a Codex error it retries within the turn), is a
   failure; still running at the deadline is indeterminate, and the turn
-  continues in the conversation.
+  continues in the conversation. An ending Station could not store
+  (`turnObservationLost`), with no terminal after it, is indeterminate at once.
 - **Capacity.** A targeted run takes a permit from its own pool
   (`SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs`, 4) and
   gives it back once its turn is queued on the conversation, or its dedicated

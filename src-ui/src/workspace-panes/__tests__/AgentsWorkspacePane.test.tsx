@@ -61,6 +61,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useOrchestrationSessionActivityQuery: () => ({ data: undefined }),
+  useConversationInventoryQuery: () => ({ data: undefined }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   useOrchestrationSessionQuery: (...args: unknown[]) =>
     useOrchestrationSessionQuery(...args),

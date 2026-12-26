@@ -10,6 +10,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../../../packages/sdk/src/api-core';
 import { routeSurfaceIdentity } from '../app-shell/route-identity';
@@ -58,7 +59,7 @@ const requestAuthorityScope = {
 function RoutedGuidance() {
   const { pathname } = useNavigation();
   const route = resolveViewFromPath(`${pathname}${window.location.search}`);
-  if (route.type !== 'guidance') return <div>Outside Skills</div>;
+  if (route.type !== 'guidance') return <a href="/skills">Back to Skills</a>;
   return (
     <div key={routeSurfaceIdentity(route)}>
       <SkillsPage route={route} />
@@ -457,11 +458,33 @@ function deferRemoval() {
 async function requestRemoval() {
   screen.getByRole('button', { name: 'More skill actions' }).focus();
   chooseOverflow('More skill actions', 'Remove');
+  expect(
+    screen.getByRole('alertdialog', { name: 'Remove skill-a?' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await waitFor(() => expect(deleteRequestMock).toHaveBeenCalledOnce());
   const [input, init] = deleteRequestMock.mock.calls[0];
   expect(String(input)).toBe('http://localhost/api/registry/skills/skill-a');
   expect(init?.method).toBe('DELETE');
 }
+
+test('Remove leaves the saved skill and the unsaved draft alone while editing', async () => {
+  mountRoutedLibrary();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByLabelText('Body'), {
+    target: { value: 'Unsaved instructions' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'More skill actions' }));
+  const remove = screen.getByRole('menuitem', { name: 'Remove' });
+  fireEvent.click(remove);
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(deleteRequestMock).not.toHaveBeenCalled();
+  expect(remove.getAttribute('aria-disabled')).toBe('true');
+  expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
+    'Unsaved instructions',
+  );
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-a');
+});
 
 test('removing a filtered skill preserves the query and returns keyboard focus to search', async () => {
   const removal = deferRemoval();
@@ -527,15 +550,22 @@ test.each(['connected control', 'another skill', 'outside Guidance'])(
     const removal = deferRemoval();
     mountRoutedLibrary();
     await requestRemoval();
+    let keeper: HTMLElement;
     if (destination === 'connected control') {
-      screen.getByPlaceholderText('Search skills…').focus();
+      keeper = screen.getByPlaceholderText('Search skills…');
+      keeper.focus();
     } else if (destination === 'another skill') {
       fireEvent.click(screen.getByRole('button', { name: 'skill-b' }));
-      screen.getByRole('button', { name: 'Edit' }).focus();
+      keeper = screen.getByRole('button', { name: 'Edit' });
+      keeper.focus();
     } else {
+      const user = userEvent.setup();
       act(() => navigationStore.navigate('/'));
+      keeper = screen.getByRole('link', { name: 'Back to Skills' });
+      await user.tab();
     }
-    const keeper = document.activeElement;
+    expect(document.activeElement).toBe(keeper);
+    expect(queryClient.isMutating()).toBe(1);
     await act(async () => removal.resolve());
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     await act(

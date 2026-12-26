@@ -1,0 +1,147 @@
+{
+  "revision": "51d3323196ed68373cc395cb8d1de1a0d7387b18",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The settings edit concerns personal Usage layouts. Coordinator in #general and shared-channel membership still follow the same rules.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Board templates and Project filters still create personal layouts. The new Project menu preserves the same scoped slug and ownership.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/guides/connections.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The period and display editor remains under Account and usage preview. No flag, offer or enablement changed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/monitoring.md","note":"UsageExplorer keeps UTC day boundaries, metric attribution and its three sort orders. The new choice menu updates the same sort value.","inputs":["docs/guides/monitoring.md","src-ui/src/pages/UsageExplorer.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the grip band and exposed page hit tests in dock-chrome-landscape. The collapsed strip stops at the dock edge. Open partial docks keep the extra reach. Menu radio items and ActionRow preserve the documented control roles.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/components/ActionRow.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"ActionRow keeps the secondary before the primary and now supports explicit end alignment. The choice menu delegates keyboard, checkmarks and focus to ActionOverflowMenu.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ActionRow.css","src-ui/src/components/ActionRow.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"This is the dated #3742 review. Today's picker and Project retry tests do not change that run or its captures.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"Compared the uploaded-image previews, size, anchor and dimming with BackgroundControls. Images use the same saved fields. Verified image upload and theme roundtrip in the browser test.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/appearance-studio.browser.test.ts","src-ui/src/pages/AppearanceStudio.css","src-ui/src/pages/AppearanceStudio.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["docs/user/getting-started.md","src-ui/src/index.css"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The template waits for the selected Project to be available and the section picker retains unavailable filters. Checked BoardSetup, BoardSectionEditor and the retry journey.","inputs":["docs/user/personal-boards.md","src-ui/src/views/personal-board/BoardSetup.tsx","src-ui/src/views/personal-board/PersonalBoard.css","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Settings instructions against the period, metric, section switches, grip, display previews, view name and save controls in UsageLayout. Orbit shortcuts and preview defaults are unchanged.","inputs":["docs/user/settings.md","src-ui/src/pages/UsageLayout.tsx","src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this guide.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"The Settings links to the preview catalog remain valid. These changes add no engine permissions or polling.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The only change in index.css confines the invisible resize target of a resting collapsed phone dock to the band. It changes no painted pixels, layout, motion or command behavior shown in this historical capture.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}

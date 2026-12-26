@@ -101,6 +101,7 @@ const fixture = `
   let scene = 'base';
   let savedOff = false;
   let visit = 0;
+  window.outsideClientReads = 0;
   const root = createRoot(document.getElementById('root'));
   window.fetch = async (input, init) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
@@ -121,11 +122,10 @@ const fixture = `
       station: { name: 'Fixture Station', operator: true, canInstallTools: true },
       projects: [],
     } });
-    if (path === '/outside-agent/clients') return Response.json({
-      resource: apiBase + '/mcp',
-      pending: [],
-      grants: [],
-    });
+    if (path === '/outside-agent/clients') {
+      window.outsideClientReads++;
+      return new Response(null, { status: 404 });
+    }
     if (path === '/integrations') {
       if (scene === 'list-error') return unavailable();
       if (scene === 'list-loading') return waiting();
@@ -332,6 +332,9 @@ test.each([1440, 390])(
           );
         await open('/customize/tools');
         await page.getByRole('button', { name: /^Reports/ }).waitFor();
+        expect(
+          await page.evaluate(() => Reflect.get(window, 'outsideClientReads')),
+        ).toBe(0);
         await capture('tool-servers');
         await page.getByRole('button', { name: /^Reports/ }).click();
         await page
@@ -424,8 +427,21 @@ test.each([1440, 390])(
           .click();
         await open('/customize/tools/new');
         await page.getByRole('tab', { name: 'Your own' }).click();
-        await page.getByRole('textbox', { name: 'Config' }).waitFor();
+        const config = addDialog.getByRole('textbox', { name: 'Config' });
+        await config.waitFor();
         await capture('add-tool-server-own');
+        const url = 'https://fixture.example.test/mcp';
+        await config.fill(JSON.stringify({ mcpServers: { reports: { url } } }));
+        await addDialog.getByRole('button', { name: 'Review config' }).click();
+        await addDialog.getByRole('button', { name: 'Clear config' }).waitFor();
+        expect(await config.inputValue()).toContain(url);
+        await capture('add-tool-server-reviewed');
+        expect(
+          await config.evaluate(
+            (field) => field.scrollHeight <= field.clientHeight,
+          ),
+          'A single reviewed endpoint should be readable without scrolling the field',
+        ).toBe(true);
         await page
           .getByRole('button', { name: 'Close add tool server' })
           .click();

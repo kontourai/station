@@ -1,0 +1,13 @@
+{
+  "revision": "6af0cdfb1619aaede3e74c8aa326ea77fee3767f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked missing detail, engine setup and temporary failure paths through the Agent route, picker and catalog SDK. Back to agents requests the existing inventory on a missing definition, allowing a same-slug replacement. It never deletes a local row or retries a write. No public schema, permission, terminal, registry, integration, shared Task, remote authority or provider selection change.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked missing detail, engine setup and temporary failure paths through the Agent route, picker and catalog SDK. Back to agents requests the existing inventory on a missing definition, allowing a same-slug replacement. It never deletes a local row or retries a write. No public schema, permission, terminal, registry, integration, shared Task, remote authority or provider selection change.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the coverage matrix and UX-03 and INT-01 scope against real create, delete, detail and catalog requests. Both new cases delay event subscription while another client deletes a source. Back to agents re-reads the inventory and preserves a replacement at the same slug. The existing phone control and credential isolation remain separate.","inputs":["tests/agents-copy-existing.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Agents row and UX journey routing. The added evidence is browser coverage for missing detail recovery with live updates delayed. The current catalog decides whether a replacement exists. No external inference, native or physical-device claim.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

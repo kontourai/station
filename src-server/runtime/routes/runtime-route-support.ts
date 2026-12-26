@@ -3,7 +3,9 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
 import {
@@ -92,6 +94,7 @@ import type {
 import { MonitorTaskTurnSupervisor } from '../../services/scheduling/monitor-task-supervisor.js';
 import type { ScheduledConversationRunner } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { SchedulerService } from '../../services/scheduling/scheduler-service.js';
+import { unallowedToolMessage } from '../../services/scheduling/unallowed-tool-words.js';
 import { DevicePairingNotificationProvider } from '../../services/ssh/device-pairing-notifications.js';
 import { publicIngressOriginResolver } from '../../services/tailscale/public-ingress-origin.js';
 import { GhGitHubFollowUpReader } from '../../services/work-item-providers/github-follow-up-reader.js';
@@ -105,7 +108,10 @@ import { resolveTaskDispatchAgentStart } from '../../tools/station-control-deleg
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
-import { runWithUnattendedPrincipal } from '../agents/unattended-principal-context.js';
+import {
+  runWithUnattendedPrincipal,
+  unallowedCallOf,
+} from '../agents/unattended-principal-context.js';
 import { createAutomationActionsRuntime } from '../automation-actions-runtime.js';
 import { isHostedTenantExecutionRequired } from '../bootstrap/runtime-tenant-context.js';
 import { canUseTaskSource } from '../context-efficiency-runtime.js';
@@ -119,6 +125,7 @@ import {
   resolveManagedChatBinding,
 } from '../plugins/runtime-provider-resolution.js';
 import { createAgentActivitySessionReader } from './agent-activity-session-reader.js';
+import { configureGitHubWatches } from './github-watch-composition.js';
 import { wireNotificationDelivery } from './notification-delivery-wiring.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
@@ -164,6 +171,8 @@ export function createScheduledTurnAdapter(
       ): Promise<{ text?: string }>;
     }
   >,
+  /** Throws while the Agent is held (#6397). */
+  assertMayWork: (agentSlug: string) => void,
 ): ScheduledTurnAdapter {
   return {
     invoke: async ({ agentSlug, prompt, principal, signal, receipt }) => {
@@ -181,6 +190,15 @@ export function createScheduledTurnAdapter(
           error: `Agent '${resolvedSlug}' not found`,
         };
       }
+      // This turn never crosses the orchestration's turn admission.
+      try {
+        assertMayWork(agentSlug);
+      } catch (error) {
+        return {
+          kind: 'definitely-not-invoked' as const,
+          error: errorMessage(error),
+        };
+      }
       // #2377 slice D: a run acts for the job's recorded owner, through its
       // own in-process station-control caller. A job with no owner (one
       // created before owners were recorded, on a shared or hosted Station)
@@ -195,12 +213,25 @@ export function createScheduledTurnAdapter(
           { signal },
         );
       try {
-        const result = await runWithUnattendedPrincipal(
+        return await runWithUnattendedPrincipal(
           { kind: 'scheduled-job', jobId: principal.jobId },
           principal.runId,
-          () => (run ? run.run(generate) : generate()),
+          async () => {
+            try {
+              const result = await (run ? run.run(generate) : generate());
+              return { kind: 'completed' as const, output: result.text ?? '' };
+            } catch (error) {
+              const call = unallowedCallOf(error);
+              if (!call) throw error;
+              // Refused before the tool ran, so this is no open question.
+              return {
+                kind: 'failed' as const,
+                error: unallowedToolMessage(call),
+                failureCode: SCHEDULER_TOOL_NOT_ALLOWED_CODE,
+              };
+            }
+          },
         );
-        return { kind: 'completed' as const, output: result.text ?? '' };
       } catch (error) {
         // #4515: refused by the managed policy before the model was called.
         if (isManagedEngineRefusal(error))
@@ -687,7 +718,10 @@ export function configureRuntimeSupportServices(
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
+    automationObservationsPreview?: FeaturePreviewSelector | undefined;
+    automationActionsPreview?: FeaturePreviewSelector | undefined;
     automationNewItemsPreview?: FeaturePreviewSelector | undefined;
+    pullRequestProviders?: () => readonly IPullRequestProvider[];
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -903,6 +937,7 @@ export function configureRuntimeSupportServices(
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
+      preview: options.automationObservationsPreview,
       newItemsPreview: options.automationNewItemsPreview,
       ledger: automationLedger,
       integrationSecretResolver,
@@ -914,6 +949,7 @@ export function configureRuntimeSupportServices(
       ? createAutomationActionsRuntime({
           hosted: false,
           featurePreviews: context.featurePreviews,
+          actionsPreview: options.automationActionsPreview,
           newItemsPreview: options.automationNewItemsPreview,
           projectMembership: context.projectMembership,
           untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
@@ -939,6 +975,19 @@ export function configureRuntimeSupportServices(
           logger: context.logger,
         })
       : undefined;
+  const {
+    reactiveWatches,
+    githubWebhookIntake,
+    unsubscribeReactiveWatchFlush,
+  } = configureGitHubWatches(
+    context,
+    options,
+    automationStore,
+    automationLedger,
+    () => {
+      void automationActions?.tick();
+    },
+  );
   const repairPreview = isHostedTenantExecutionRequired()
     ? undefined
     : context.featurePreviews.bind({
@@ -986,7 +1035,9 @@ export function configureRuntimeSupportServices(
     builtin: {
       notificationService,
       jobRefusal: options.jobRefusal,
-      turnAdapter: createScheduledTurnAdapter(context.activeAgents),
+      turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
+        context.agentService.assertMayWork(slug),
+      ),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.
       ...(isPersonalStation(context)
@@ -1009,15 +1060,19 @@ export function configureRuntimeSupportServices(
             ?.tick(input.now, input.signal, notificationService)
             .catch(() => context.logger.warn('Work map notification failed'));
           await automationObservation.poller?.poll(input);
+          if (!input.signal.aborted) await reactiveWatches?.flushPendingWakes();
           if (!input.signal.aborted) await automationActions?.tick();
           if (!input.signal.aborted) await isolatedRepairs?.tick();
         },
         async close() {
+          unsubscribeReactiveWatchFlush?.();
           await taskFollowUpPoller?.close();
           await options.pullRequestFeedback?.close();
           taskFollowUps?.close();
           await isolatedRepairs?.close();
           automationActions?.close();
+          githubWebhookIntake?.close();
+          reactiveWatches?.close();
           automationObservation.poller?.close();
           automationLedger.close();
         },
@@ -1325,7 +1380,14 @@ export function configureRuntimeSupportServices(
           'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
       }),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      signInWorkingSince: (chat) =>
+        context.connectionService.chatSignInWorkingSince?.(chat),
+      errorCutOffWork: (threadId) =>
+        context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
+        false,
+    },
   );
   return {
     schedulerService,
@@ -1333,6 +1395,8 @@ export function configureRuntimeSupportServices(
     automationStore,
     automationPreview: automationObservation.preview,
     automationActions,
+    reactiveWatches,
+    githubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,

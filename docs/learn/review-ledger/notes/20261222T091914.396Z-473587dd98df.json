@@ -1,0 +1,11 @@
+{
+  "revision": "fa8adec5ff66be9a60b2f68133927335ab5857cd",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"workspaceProjects.ts regained the StationHttpError import its Project layout retry rule uses. The layout catalog queries and their separate retry policy, which this guide depends on, were not edited.","inputs":["docs/guides/distribution-profiles.md","packages/sdk/src/query-domains/workspaceProjects.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"workspaceProjects.ts regained the StationHttpError import its Project layout retry rule uses, so useProjectLayoutQuery behaves as on main: a 4xx is not asked again and other failures get one retry. Reread that entry; signature and defaults are unchanged. The terminal requests this page describes kept their signatures and exports when they moved to client/terminal-runs.ts.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceProjects.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The test-impact manifest now also selects workspace-project-layouts-query.test.ts for workspaceProjects.ts. The guide describes how selection combines related imports with the manifest, not individual entries, and remains accurate.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]}
+  ]
+}

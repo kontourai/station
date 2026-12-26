@@ -929,6 +929,62 @@ test('revocation clears retained content and stops the live connection', async (
   ).toBe(true);
 });
 
+test.each([
+  [
+    'the server fails',
+    async () => Response.json({ error: { code: 'x' } }, { status: 503 }),
+  ],
+  [
+    'the server cannot be reached',
+    async () => {
+      throw new TypeError('Failed to fetch');
+    },
+  ],
+] as const)(
+  'the room and its draft stay on screen while %s, and end with access',
+  async (_case, fail) => {
+    messages = [storedMessage(1, 'Shared team content')];
+    mount();
+    await screen.findByText('Shared team content');
+    await waitFor(() => expect(streams.length).toBeGreaterThan(0));
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message the project',
+    });
+    fireEvent.change(input, { target: { value: 'Half a thought' } });
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', fail as typeof fetch);
+    act(() => streams[0].close());
+    const refresh = await screen.findByRole('button', {
+      name: 'Refresh conversation',
+    });
+    fireEvent.click(refresh);
+    await screen.findByText("Couldn't load history");
+    expect(screen.queryByText(/Room unavailable/)).toBeNull();
+    expect(screen.getByText('Shared team content')).toBeTruthy();
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe('Half a thought');
+    // Back again: the same draft can be sent.
+    vi.stubGlobal('fetch', original);
+    fireEvent.click(refresh);
+    await waitFor(() =>
+      expect(screen.queryByText("Couldn't load history")).toBeNull(),
+    );
+    expect(input.value).toBe('Half a thought');
+    // A clear no still ends the room and clears the draft.
+    vi.stubGlobal('fetch', (async () =>
+      Response.json(
+        { error: { code: 'x' } },
+        { status: 403 },
+      )) as typeof fetch);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Refresh conversation' }),
+    );
+    await screen.findByText(/Room access changed/);
+    expect(screen.queryByText('Shared team content')).toBeNull();
+    expect(input.isConnected).toBe(false);
+  },
+);
+
 test('two independent mounted query contexts receive the shared stream through real SDK fetch and SSE', async () => {
   const a = mount();
   const b = mount();

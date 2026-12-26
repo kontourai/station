@@ -402,6 +402,15 @@ export interface TaskReviewThread {
   readonly events: readonly TaskReviewEvent[];
 }
 
+/** The turn a sent comment was given to, by whichever Agent was lead then. */
+export interface TaskReviewLeadTurn {
+  readonly agentName: string;
+  readonly sessionId: string;
+  readonly turnId: string;
+  /** `stopped` covers a turn that was stopped, cancelled or failed. */
+  readonly state: 'working' | 'finished' | 'stopped';
+}
+
 export interface TaskReviewThreadView extends TaskReviewThread {
   readonly baseState: TaskReviewBaseThreadState;
   readonly state: TaskReviewThreadState;
@@ -410,6 +419,8 @@ export interface TaskReviewThreadView extends TaskReviewThread {
   readonly currentRevision?: TaskReviewRevision;
   readonly deliveryStatus?: 'confirmed' | 'unconfirmed';
   readonly deliveryKey?: string;
+  /** While `sent`, once the lead has it; absent for a reader who may not open that chat. */
+  readonly leadTurn?: TaskReviewLeadTurn;
   /** Person replies after the last send remain unsent until another sent event. */
   readonly pendingFollowUp: boolean;
 }
@@ -537,6 +548,13 @@ export interface TaskReviewAuthorIdentity {
   readonly startedBy?: { readonly name: string };
 }
 
+/** The live lead Agent, and whether its answer can appear in the comment. */
+export interface TaskReviewLead {
+  readonly agentName: string;
+  /** False: it receives comments, but its answer appears only in its chat. */
+  readonly canReply: boolean;
+}
+
 export interface TaskReviewView {
   readonly version: typeof TASK_REVIEW_VERSION;
   readonly taskId: string;
@@ -544,6 +562,8 @@ export interface TaskReviewView {
   readonly items: readonly TaskReviewItem[];
   readonly threads: readonly TaskReviewThreadSummary[];
   readonly authors?: readonly TaskReviewAuthorIdentity[];
+  /** Absent with no live lead, or for a reader who may not open its chat. */
+  readonly lead?: TaskReviewLead;
   /** Absent on legacy projections; action admission remains server-owned. */
   readonly capabilities?: TaskReviewCapabilities;
   /** Unfiltered counts, even when the request selects one state. */

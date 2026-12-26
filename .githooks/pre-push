@@ -75,6 +75,13 @@ liveness_scale="$(node scripts/lib/liveness-scale-resolve.mjs)"
 export STATION_LIVENESS_SCALE="$liveness_scale"
 export STATION_LIVENESS_SCALE_RESOLVED=1
 
+# Every slotted check below queues with this push's one arrival, so a later
+# check keeps the push's place. `heavy-check-slots.mjs` owns the rule and the
+# head start. Without a value each check queues from its own start, as before.
+if heavy_check_queued_at="$(node --input-type=module -e "import { PUSH_HEAD_START_MS } from './scripts/lib/heavy-check-slots.mjs'; process.stdout.write(String(Date.now() - PUSH_HEAD_START_MS));")"; then
+  export STATION_HEAVY_CHECK_QUEUED_AT="$heavy_check_queued_at"
+fi
+
 # Instant, and a warning only. CI's "PR source admission" defers a pull
 # request that conflicts with main, and then no source check runs at all. Git
 # can see the same conflict here, offline, against the origin/main this

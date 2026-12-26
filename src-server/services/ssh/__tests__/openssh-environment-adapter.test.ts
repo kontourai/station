@@ -273,7 +273,7 @@ describe('OpenSSH tunnel lifecycle', () => {
     ).resolves.toEqual({ phase: 'unavailable', reason: 'ssh-not-found' });
   });
 
-  test('cleans up after disconnect without surfacing filesystem errors', async () => {
+  test('stays connected through late stderr and cleans up on actual disconnect', async () => {
     const connectedChild = new FakeProcess();
     const states: unknown[] = [];
     const removeConnectedControlDirectory = vi.fn(async () => {
@@ -297,6 +297,8 @@ describe('OpenSSH tunnel lifecycle', () => {
       onStateChange: (state) => states.push(state),
     });
     await tunnel.start();
+    connectedChild.stderr.write('signing failed: agent refused operation');
+    expect(states.at(-1)).toMatchObject({ phase: 'connected' });
     connectedChild.close(255);
     expect(states.at(-1)).toEqual({
       phase: 'disconnected',

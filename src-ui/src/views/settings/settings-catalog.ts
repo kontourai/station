@@ -1210,6 +1210,12 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['ttsProvider'],
   },
   {
+    id: 'voice-tests',
+    title: 'Test microphone and transcription',
+    section: 'voice',
+    keywords: ['mic test', 'input level', 'muted', 'dictation problem'],
+  },
+  {
     id: 'talk',
     title: 'Talk',
     section: 'voice',
@@ -1387,6 +1393,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
+  'voice-tests': 'informational',
   // Says what a call needs; each call asks for its own choices.
   talk: 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row

@@ -1,4 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ALREADY_CANONICAL_EXCLUSIONS,
@@ -649,6 +652,55 @@ describe('state-primitives-ratchet', () => {
       expect(
         collectModalFamilies(['a.tsx'], () => 'station-dialog__header').size,
       ).toBe(0);
+    });
+  });
+
+  describe('canonical Button pendingLabel resolution', () => {
+    it('excludes Button pendingLabel without touching disk via ts.createCompilerHost while still catching non-Button pendingLabel', () => {
+      const probe = `
+        import { registerHooks } from 'node:module';
+        registerHooks({
+          load(url, context, next) {
+            const result = next(url, context);
+            if (url.endsWith('/scripts/state-primitives-ratchet.mjs')) {
+              return {
+                ...result,
+                source: String(result.source).replace(
+                  "import ts from 'typescript-api';",
+                  "import rawTs from 'typescript-api'; const ts = { ...rawTs, createCompilerHost(...a) { throw new Error('COMPILER_HOST_INVOKED'); } };",
+                ),
+              };
+            }
+            return result;
+          },
+        });
+        const { scanLoadingStringsFile } = await import(process.argv[1]);
+        const canonical = [
+          "import { Button } from '../components/Button';",
+          'export const Save = () => <Button pendingLabel="Saving…">Save</Button>;',
+        ].join('\\n');
+        const bespoke = [
+          "import { Button } from '../components/Button';",
+          'const Custom = ({ pendingLabel }: { pendingLabel: string }) => <span>{pendingLabel}</span>;',
+          'export const Save = () => <Custom pendingLabel="Loading items…" />;',
+        ].join('\\n');
+        console.log(JSON.stringify({
+          canonical: scanLoadingStringsFile('src-ui/src/views/Save.tsx', canonical).length,
+          bespoke: scanLoadingStringsFile('src-ui/src/views/Save.tsx', bespoke).length,
+        }));
+      `;
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          probe,
+          pathToFileURL(resolve('scripts/state-primitives-ratchet.mjs')).href,
+        ],
+        { encoding: 'utf8', timeout: 30_000, windowsHide: true },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({ canonical: 0, bespoke: 1 });
     });
   });
 

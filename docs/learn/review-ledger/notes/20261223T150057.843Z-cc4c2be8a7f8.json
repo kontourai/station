@@ -1,0 +1,19 @@
+{
+  "revision": "91b624a0a375ee26baa34c1b69a1ba1da5420981",
+
+  "notes": [
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Scoped review of the failure output only. Read the lab's catch block and labFailureLocations against the edited paragraph: exit 1, private failure.txt retained, and printed lines limited to error type, system code and repository source lines, never a message. A test checks a secret in a message, a nested error and a cause is not printed.","inputs":["docs/guides/local-collaboration-lab.md","scripts/lib/local-collaboration-process.mjs","scripts/local-collaboration-lab.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Scoped review. The only change is in composer-sizing.browser.test.tsx: it waits until Send is enabled before pressing a key on it. No composer behaviour, size or label changed, so the page's statements about disabled Send and keyboard focus are unaffected.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Scoped review. The only change is in composer-sizing.browser.test.tsx: it waits until Send is enabled before pressing a key on it. No layout, breakpoint or focus behaviour changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Scoped review. Only the linked HTTP test changed: it stops each host's own 10-second loop so that its explicit ticks are the only ones. The product still contacts the standby every 10 seconds and allows takeover after 90 seconds, as the page says.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/__tests__/project-room-continuity.test.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Scoped review. This page links to the collaboration lab guide only for the virtual-application pilot's 16 KiB request-body limit. The edit there is about what a failed lab run prints, so nothing here changes.","inputs":["docs/guides/local-speech.md","docs/guides/local-collaboration-lab.md"]},
+
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Scoped review. This lab shares local-collaboration-process.mjs, which gained one exported function used only by local-collaboration-lab.ts. The process start, stop, capture and relay functions this page relies on are unchanged.","inputs":["docs/guides/native-model-channel-lab.md","scripts/lib/local-collaboration-process.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Scoped review of the lab commands this page lists. The --check options and exit codes, including 3 for --check=all, are unchanged; a failed run only prints more.","inputs":["docs/plans/multiplayer-validation.md","scripts/local-collaboration-lab.ts"]}
+  ]
+}

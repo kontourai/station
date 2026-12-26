@@ -110,6 +110,65 @@ describe.skipIf(!chromiumAvailable)('the linked row chevron', () => {
   }, 60_000);
 });
 
+describe.skipIf(!chromiumAvailable)('a row with an icon', () => {
+  const icon = (
+    <svg id="icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden />
+  );
+  test.each([
+    ['a title that nearly fills the row', 'Browse shared Tasks · Release'],
+    [
+      'a title of several lines',
+      'Browse shared Tasks · Release planning for the autumn launch and everything after it',
+    ],
+  ])(
+    'keeps %s beside its icon, with the tag in the same column',
+    async (_name, title) => {
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage({
+          viewport: { width: 280, height: 800 },
+        });
+        const markup = renderToStaticMarkup(
+          <NavigationProvider>
+            <PageRow
+              title={title}
+              to="/x"
+              icon={icon}
+              tag={<span id="tag">Read only</span>}
+            />
+          </NavigationProvider>,
+        );
+        await page.setContent(`<style>${CSS}</style>${markup}`);
+        const box = async (selector: string) => {
+          const found = await page.locator(selector).boundingBox();
+          if (!found) throw new Error(`${selector} is not drawn`);
+          return found;
+        };
+        const [glyph, words, tag] = await Promise.all(
+          ['#icon', '.page-row__link', '#tag'].map(box),
+        );
+        expect(glyph.width).toBe(14);
+        expect(glyph.x + glyph.width).toBeLessThanOrEqual(words.x);
+        // On the first line, however many lines the title takes.
+        const lineHeight = await page
+          .locator('.page-row__label')
+          .evaluate((label) =>
+            Number.parseFloat(getComputedStyle(label).lineHeight),
+          );
+        expect(glyph.y).toBeGreaterThanOrEqual(words.y);
+        expect(glyph.y + glyph.height).toBeLessThanOrEqual(
+          words.y + lineHeight,
+        );
+        expect(tag.x).toBeGreaterThanOrEqual(words.x);
+        expect(tag.x + tag.width).toBeLessThanOrEqual(280);
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
+});
+
 describe.skipIf(!chromiumAvailable)('switch inside a linked row', () => {
   test.each([390, 900, 1440])(
     'the track and state word own their clicks at %ipx',

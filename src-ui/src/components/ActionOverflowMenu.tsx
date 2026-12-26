@@ -16,7 +16,9 @@ import {
 } from '../platform/fold/foldStore';
 import { AnchoredMenu } from './AnchoredMenu';
 import { Count } from './Count';
+import { useDialogHistoryHost } from './DialogHistoryHost';
 import { DisclosureToggle } from './DisclosureToggle';
+import { registerDialogHistory } from './dialog-history';
 import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
@@ -199,6 +201,9 @@ export function ActionOverflowMenu({
   triggerText,
   triggerGlyph,
   triggerVariant = 'secondary',
+  triggerProps,
+  matchTriggerWidth = false,
+  closeOnBack = false,
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
@@ -258,9 +263,18 @@ export function ActionOverflowMenu({
    * what is shown (WCAG 2.5.3). A direct caller must keep that true: the word
    * has to appear in `label`.
    */
-  triggerText?: string;
+  triggerText?: React.ReactNode;
   triggerGlyph?: React.ReactNode;
   triggerVariant?: 'primary' | 'secondary';
+  /** A form field's label target, and keys a choice opens on. */
+  triggerProps?: Pick<
+    React.ComponentPropsWithoutRef<'button'>,
+    'id' | 'onKeyDown' | 'aria-describedby'
+  > & { 'data-testid'?: string };
+  /** Open at least as wide as the trigger, as a form field's list does. */
+  matchTriggerWidth?: boolean;
+  /** Back closes the open menu, not the page: a form keeps what it holds. */
+  closeOnBack?: boolean;
   /**
    * Keep the 16px glyph slot on every row even when no row has a glyph. The
    * dock passes this: its menu sits beside the header's menus, and the slot
@@ -315,6 +329,14 @@ export function ActionOverflowMenu({
     onOpenChangeRef.current?.(true);
     return () => onOpenChangeRef.current?.(false);
   }, [open]);
+  const historyId = useId();
+  const historyHost = useDialogHistoryHost();
+  // A sheet registers itself, through its ResponsiveDialogSurface.
+  const ownsBack = open && closeOnBack && !sheet;
+  useEffect(() => {
+    if (!ownsBack) return;
+    return registerDialogHistory(historyId, () => setOpen(false), historyHost);
+  }, [ownsBack, historyId, historyHost]);
   const closeWhenRef = useRef(closeWhen);
   const refocusTrigger = useRef(false);
   useEffect(() => {
@@ -366,6 +388,7 @@ export function ActionOverflowMenu({
     const trigger = ownRef.current;
     if (!menu || !trigger) return;
     const anchor = trigger.getBoundingClientRect();
+    if (matchTriggerWidth) menu.style.minWidth = `${anchor.width}px`;
     const box = menu.getBoundingClientRect();
     // jsdom lays nothing out; keep the press-time position rather than
     // "correcting" it from a 0x0 box.
@@ -382,8 +405,11 @@ export function ActionOverflowMenu({
     // `scrollHeight` is the content's height even while `max-height` clips it.
     const natural = menu.scrollHeight + (box.height - menu.clientHeight);
     const fold = getFoldGeometry();
-    let top = 0;
-    let bottom = window.innerHeight;
+    const styles = getComputedStyle(document.documentElement);
+    const inset = (side: string) =>
+      Number.parseFloat(styles.getPropertyValue(`--safe-${side}`)) || 0;
+    let top = inset('top');
+    let bottom = window.innerHeight - inset('bottom');
     if (fold?.posture === 'folded' && fold.axis === 'horizontal') {
       const { y, height } = fold.hinge;
       if (anchor.top + anchor.height / 2 < y + height / 2) bottom = y;
@@ -401,30 +427,32 @@ export function ActionOverflowMenu({
           top: `${anchor.bottom + MENU_GAP_PX}px`,
           maxHeight: `${Math.max(roomBelow, MENU_ROW_PX)}px`,
         };
+    if (matchTriggerWidth) next.minWidth = anchor.width;
+    let start = inset('left') + VIEWPORT_GUTTER_PX;
+    let end = window.innerWidth - inset('right') - VIEWPORT_GUTTER_PX;
     if (fold?.posture === 'folded' && fold.axis === 'vertical') {
       const { x, width } = fold.hinge;
-      const leftSide = anchor.left + anchor.width / 2 < x + width / 2;
-      const start = (leftSide ? 0 : x + width) + VIEWPORT_GUTTER_PX;
-      const end = (leftSide ? x : window.innerWidth) - VIEWPORT_GUTTER_PX;
-      next.minWidth = 0;
-      next.maxWidth = end - start;
-      next.left = Math.max(
-        start,
-        Math.min(anchor.right - box.width, end - box.width),
-      );
-      setPosition(next);
-      return;
+      if (anchor.left + anchor.width / 2 < x + width / 2)
+        end = Math.min(end, x - VIEWPORT_GUTTER_PX);
+      else start = Math.max(start, x + width + VIEWPORT_GUTTER_PX);
     }
-    const maxLeft = window.innerWidth - VIEWPORT_GUTTER_PX - box.width;
-    if (anchor.right - box.width >= VIEWPORT_GUTTER_PX) {
+    if (
+      start > VIEWPORT_GUTTER_PX ||
+      end < window.innerWidth - VIEWPORT_GUTTER_PX ||
+      box.width > end - start
+    ) {
+      next.minWidth = 0;
+      next.maxWidth = Math.max(0, end - start);
+    }
+    if (anchor.right - box.width >= start && anchor.right <= end) {
       next.right = `${window.innerWidth - anchor.right}px`;
     } else {
-      next.left = `${Math.max(VIEWPORT_GUTTER_PX, Math.min(anchor.left, maxLeft))}px`;
+      next.left = Math.max(start, Math.min(anchor.left, end - box.width));
     }
     setPosition((current) =>
       JSON.stringify(current) === JSON.stringify(next) ? current : next,
     );
-  }, []);
+  }, [matchTriggerWidth]);
 
   /**
    * Rows come and go under an open menu (a card takes some, another chat
@@ -745,6 +773,7 @@ export function ActionOverflowMenu({
   return (
     <>
       <button
+        {...triggerProps}
         ref={setTrigger}
         type="button"
         className={`${triggerClassName ?? (triggerText && triggerVariant === 'primary' ? '' : 'action-overflow__trigger')} ${triggerText ? `button button--${triggerVariant} button--small action-overflow__trigger--labelled action-overflow__trigger--${triggerVariant}` : ''}${open ? ' is-active' : ''}`}

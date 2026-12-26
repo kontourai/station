@@ -2,6 +2,7 @@ import { ATTACHMENT_INPUT_UNSUPPORTED_CODE } from '@kontourai/station-contracts/
 import { describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SendTurnRefusedError } from '../../../providers/adapter-shape.js';
+import { AttachmentRefusedError } from '../../../services/orchestration/attachment-blob-store.js';
 import { AttachmentStagingService } from '../../../services/orchestration/attachment-staging-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { OrchestrationCommandDispatchError } from '../../../services/orchestration/orchestration-service.js';
@@ -81,6 +82,11 @@ describe('a send the engine refuses before accepting the turn', () => {
       reason: 'unsupported attachment',
       refusal: undefined,
       response: { code: ATTACHMENT_INPUT_UNSUPPORTED_CODE },
+    },
+    {
+      reason: 'full disk',
+      refusal: new AttachmentRefusedError('attachment_disk_low', 'full'),
+      response: { code: 'attachment_disk_low' },
     },
     {
       reason: 'busy provider',

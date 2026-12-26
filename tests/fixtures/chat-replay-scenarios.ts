@@ -181,8 +181,9 @@ export const chatReplayScenarios = [
       ),
       { kind: 'clock', atMs: 20_000 },
     ]),
-    text: 'Waiting for approval',
-    timer: '20s',
+    // One request record: the tool, that it needs approval, and still pending.
+    text: /read_file needed approval\s*Read approval-file\.ts\s*Waiting for you/,
+    timer: 'Needs you · 20s',
     streaming: true,
   },
   {

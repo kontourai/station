@@ -1,0 +1,7 @@
+{
+  "revision": "b1e24a857b1479695a6404361397aee7d2389534",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked the pane and Safe mode sections: opening, extension review and recovery are unchanged. Only the wording of a turned-off pane changed, which this guide does not quote.","inputs":["docs/guides/plugins.md","src-ui/src/workspace-panes/WorkspacePaneAvailabilityList.tsx"]}
+  ]
+}

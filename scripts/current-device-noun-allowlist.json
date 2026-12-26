@@ -144,15 +144,15 @@
     "src-ui/src/platform/native/localServiceOffer.ts": [
       {
         "class": "desktop-only",
-        "text": "More than one Station claims this computer’s Station folder. Run “station service status” to find the extra one."
+        "text": "Station couldn’t confirm the Station on this computer. Otherwise, run , then ."
       },
       {
         "class": "desktop-only",
-        "text": "Other accounts can change this computer’s Station folder, so Station won’t connect. Run “station doctor”."
+        "text": "Station couldn’t read which Stations are running on this computer. Wait for any that are starting, then try again."
       },
       {
         "class": "desktop-only",
-        "text": "Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”."
+        "text": "The Station on this computer couldn’t confirm this app. Try again, or restart that Station first."
       },
       {
         "class": "desktop-only",
@@ -172,11 +172,11 @@
       },
       {
         "class": "desktop-only",
-        "text": "The Station on this computer refused the connection. Run “station doctor” in a terminal to check it."
+        "text": "The Station on this computer stopped. Otherwise, run in a terminal, then try again."
       },
       {
         "class": "desktop-only",
-        "text": "The Station on this computer stopped. Run “station service start” in a terminal, then try again."
+        "text": "this computer’s Station folder"
       }
     ],
     "src-ui/src/providers/voice/LocalSpeechSTTProvider.ts": [

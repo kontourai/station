@@ -1,0 +1,7 @@
+{
+  "revision": "01616910f3cf502690f77da7de79e32d474226e0",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the reduced-motion screenshot claims. This change only updates one telemetry destination text assertion in tests/screenshots.spec.ts; motion captures and assertions are untouched.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]}
+  ]
+}

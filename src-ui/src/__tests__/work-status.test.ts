@@ -849,6 +849,30 @@ describe('status facts for chat, task and merged rows', () => {
     },
   );
 
+  it('only a confirmed room request makes an In progress Task with no lead read as started', () => {
+    const task: TaskListRecord = {
+      id: 'room-task',
+      projectId: 'project-alpha',
+      title: 'Review the checklist',
+      status: 'in_progress',
+      priority: 'normal',
+      description: '',
+      createdBy: 'user',
+      createdAt: '2026-09-30T09:00:00.000Z',
+      updatedAt: '2026-09-30T10:00:00.000Z',
+      workChatConversationIds: ['chat'],
+    };
+    expect(build(null, [], [task]).line).toBe('Task · Not started');
+    const row = build(null, [], [{ ...task, hasDispatchedRoomRequest: true }]);
+    expect(row.item.taskSessionId).toBeUndefined();
+    expect(workStatus(row.item, NOW, row.facts)).toMatchObject({
+      line: 'Task · In progress',
+      lane: 'idle',
+      rung: 'idle',
+    });
+    expect(workStatus(row.item, NOW).line).toBe('Task · In progress');
+  });
+
   it.each([
     ['in_progress', 1, 'Task · Needs input', 'needsYou', 'answer'],
     ['todo', 2, 'Task · Needs input', 'needsYou', 'answer'],

@@ -1,0 +1,13 @@
+{
+  "revision": "218f810794527dd9c72903b7fb41cb118ebafd55",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Scoped review of the cited file's change, not a full reread. tests/screenshots.spec.ts only moved one import line into sorted order; the screens and behavior this page cites are unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review of the cited file's change, not a full reread. tests/screenshots.spec.ts only moved one import line into sorted order; the screens and behavior this page cites are unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Scoped review of the cited file's change, not a full reread. tests/screenshots.spec.ts only moved one import line into sorted order; the screens and behavior this page cites are unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Scoped review of the cited file's change, not a full reread. tests/screenshots.spec.ts only moved one import line into sorted order; the screens and behavior this page cites are unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

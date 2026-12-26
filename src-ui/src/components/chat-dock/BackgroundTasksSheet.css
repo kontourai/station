@@ -106,6 +106,35 @@
   white-space: nowrap;
 }
 
+/* Beside a named agent the tool keeps its width: the agent's name, which its
+   mark also carries, truncates first. */
+.background-tasks-sheet__agent {
+  overflow: hidden;
+  flex: 0 100 auto;
+  min-width: 3ch;
+  text-overflow: ellipsis;
+}
+
+.background-tasks-sheet__agent + .child-work-activity {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.background-tasks-sheet__list
+  .background-tasks-sheet__agent
+  + .child-work-activity
+  .child-work-activity__tool {
+  flex-shrink: 1;
+  max-width: none;
+}
+
+/* Boxes for the row's description only: the text and the pill lay out as the
+   row's own children. */
+.background-tasks-sheet__row-facts,
+.background-tasks-sheet__status {
+  display: contents;
+}
+
 .background-tasks-sheet__chevron {
   flex-shrink: 0;
   color: var(--text-tertiary);

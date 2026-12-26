@@ -5,14 +5,20 @@ Open **Customize › Skills** to find reusable instructions for agents. **Your s
 Use **New skill** to write one, import a Markdown file, or browse published skills. **Import from Codex…** appears when Station can read your Codex prompts.
 
 Choose **New skill › Import a .md file** to add one or more Markdown files.
+If a file is empty or unreadable, Station names it before sending any files.
+Fix it or leave it out, then choose the files again.
 Review the file names, then choose **Import**. If the request fails, you can
 try again with the same files. Once Station reports a result for each file,
 choose **Open** beside an imported skill or **Done** to return to the list.
 If some files failed, fix them and use **Choose different files** to select
 only those files.
 
-A skill’s detail shows how often it ran, its word count, its command and inputs, and the agents that use it. **Readable** displays the instructions as Markdown. **Source** shows the text as written. Choose **Use** to supply any inputs, pick an agent and start a new chat. Choose **Edit** to change a writable skill.
+A skill’s detail shows how often it ran, its word count, its command and inputs, and the agents that use it. **Readable** displays the instructions as Markdown. **Source** shows the text as written. Choose **Use** to supply any inputs, pick an agent and start a new chat. Choose **Edit** to change a writable skill. Agents that have the skill use the new version from their next message.
+
+If the same skill is saved in another tab, by an agent or by another person while you edit it, what you typed stays. When you both changed the same field, Station says so. **Compare** shows both versions, and nothing newer is replaced until you choose **Replace with mine**.
 
 **Browse** shows published skills from the sources used in **Apps › Discover**. Select a skill to read its instructions, then choose **Add to my skills**. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on **Offer to every agent**.
 
-To remove a published skill from Your skills, select it in Browse and confirm **Remove**. Agents that use it lose it in new chats.
+To remove a local skill, open it in **Your skills** and choose **More skill actions (⋯) › Remove**. Save or discard any edits first. Confirming **Remove** permanently deletes the local skill and its files.
+
+You can also remove a published skill from **Browse**. Select it and confirm **Remove**. Agents that use a removed skill lose it in new chats.

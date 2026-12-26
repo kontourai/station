@@ -21,7 +21,7 @@
  * A delegation, a webhook, an automatic replay or an agent's start neither
  * records a value nor inherits one.
  */
-import { renameSync, statSync } from 'node:fs';
+import { existsSync, renameSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
@@ -576,6 +576,31 @@ export class ProjectChatDefaultsService {
       { maxBytes: MAX_DOCUMENT_BYTES, label: LABEL },
     );
   }
+}
+
+/** The Project is gone, and with it who used which model and access there. */
+export async function forgetProjectChatDefaults(
+  homeDir: string,
+  projectId: string,
+): Promise<void> {
+  const path = join(homeDir, LAST_USED_FILE);
+  if (!existsSync(path)) return;
+  await mutateJsonFileWithGuardedRead<unknown>(
+    path,
+    EMPTY_DOCUMENT,
+    async () =>
+      JSON.parse(readTextFileBounded(path, MAX_DOCUMENT_BYTES, LABEL)),
+    (current) => {
+      const document = parseDocument(current);
+      return {
+        ...document,
+        entries: document.entries.filter(
+          (entry) => entry.projectId !== projectId,
+        ),
+      };
+    },
+    { maxBytes: MAX_DOCUMENT_BYTES, label: LABEL },
+  );
 }
 
 /**

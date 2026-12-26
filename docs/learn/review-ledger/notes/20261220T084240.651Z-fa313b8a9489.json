@@ -1,0 +1,9 @@
+{
+  "revision": "d1715fd85665fe8154d46271e47492350da8b3f0",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the steps for choosing and restoring an engine with the authored and generated Agent screens and the picker checks. Editing an authored Agent does not grant permission to change the ACP connection.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Agents row with real Station setup, local provider and ACP fixtures, and injected engine inventory failures. The live fixture and emulated phone results cannot establish native account support.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

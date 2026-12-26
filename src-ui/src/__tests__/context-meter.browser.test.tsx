@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
+import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { deviceSettingsStub } from './device-settings-browser-fixture';
@@ -131,6 +132,73 @@ test('the composer’s context meter has a visible track and fill in the control
     expect(parseFloat(geometry.fillStroke.width)).toBeGreaterThan(0);
     expect(geometry.fillStroke.dash.replace(/px/g, '')).toMatch(/^4,? 100$/);
     expect(await meter.textContent()).toBe('4%');
+  } finally {
+    await browser.close();
+  }
+});
+
+const usageFixture = `
+  import {createRoot} from 'react-dom/client';
+  import {ChatContextMeter} from './src-ui/src/components/conversation-stats/ChatUsageContext';
+  import {AllowanceMeter} from './src-ui/src/components/AllowanceMeter';
+  import './src-ui/src/components/conversation-stats/ContextPercentage.css';
+  import './src-ui/src/components/conversation-stats/ConversationUsage.css';
+  createRoot(document.getElementById('root')).render(
+    <div className="content-stack">
+      <ChatContextMeter percentage={32} contextTokens={64000} contextWindow={200000} />
+      <AllowanceMeter label="Weekly limit" left={62} />
+      <AllowanceMeter label="Daily limit" left={10} />
+    </div>
+  );
+`;
+
+test('context and allowance bars share a track height and keep the low allowance warning', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(usageFixture);
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    const meters = page.getByRole('meter');
+    await meters.last().waitFor();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      const bars = await meters.evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          height: node.getBoundingClientRect().height,
+          fill: getComputedStyle(node).accentColor,
+        })),
+      );
+      expect(bars).toHaveLength(3);
+      const [context, weekly, daily] = bars;
+      expect(context.height).toBeGreaterThan(0);
+      expect(context.height).toBe(weekly.height);
+      expect(daily.height).toBe(weekly.height);
+      expect(daily.fill).not.toBe(weekly.fill);
+      // Chromium can paint a half-height fill inside a full-height meter.
+      // All three fixtures fill at least 10% and leave the far end empty.
+      for (const meter of await meters.all()) {
+        const { width, height, data } = PNG.sync.read(
+          await meter.screenshot({ scale: 'css', animations: 'disabled' }),
+        );
+        expect(height).toBeGreaterThan(2);
+        const filled = Math.floor(width * 0.05);
+        const track = width - filled - 1;
+        for (let y = 1; y < height - 1; y++) {
+          const start = (y * width + filled) * 4;
+          const end = (y * width + track) * 4;
+          const contrast = [0, 1, 2].map((channel) =>
+            Math.abs(data[start + channel] - data[end + channel]),
+          );
+          expect(
+            Math.max(...contrast),
+            `${theme} meter row ${y}`,
+          ).toBeGreaterThan(20);
+        }
+      }
+    }
+    expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }

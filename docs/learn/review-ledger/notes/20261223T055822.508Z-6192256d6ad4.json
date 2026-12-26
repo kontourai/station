@@ -1,0 +1,9 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/decisions/device-agent-control.md","note":"The fixture gained three sender ports that nothing in it calls. Capture claims on the citing pages are unchanged.","inputs":["src-server/routes/__tests__/device-agent-capture.test.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"The fixture gained three sender ports that nothing in it calls. Capture claims on the citing pages are unchanged.","inputs":["src-server/routes/__tests__/device-agent-capture.test.ts"]}
+  ]
+}

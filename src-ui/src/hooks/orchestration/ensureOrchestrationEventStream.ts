@@ -257,6 +257,13 @@ const basesWithSnapshot = new Set<string>();
 /** Last sequence this document applied, retained when a transport is replaced. */
 const appliedCursors = new Map<string, string>();
 const streamEpochs = new Map<string, string>();
+/**
+ * Connections (by apiBase, legacy `/events` ones prefixed) this document has
+ * opened before. Any later open, whether after a failure, a `restart()` (a
+ * long sleep, an authority change) or a rebuilt stream, may have missed
+ * general events, so it owes listeners a resumed notice.
+ */
+const generalOpened = new Set<string>();
 
 /** Re-read present-tense state when a previously viewed authority returns. */
 function notifyOrchestrationAuthorityChanged(apiBase: string): void {
@@ -887,8 +894,11 @@ function connectOrchestrationEventStream(
   // the catch-up a reconnect fallback triggers.
   let hasReceivedSnapshot = basesWithSnapshot.has(apiBase);
   let receiving = false;
-  // Set by a failure; the next open owes general-event listeners a notice.
-  let generalEventsMissed = false;
+  // The last frame was a snapshot that restarted this authority's session
+  // list read. That read began after the snapshot, so a caught-up marker right
+  // behind it has nothing newer to fetch: without this it saw the read in
+  // flight, owed another, and every fresh connect read the whole list twice.
+  let snapshotRestartedListRead = false;
   // HTTP requests can stay healthy while the event endpoint sends only
   // keepalives. Those bytes satisfy the SDK's silence watchdog, but cannot
   // finish a reconnect. Give replay its own progress deadline.
@@ -943,6 +953,8 @@ function connectOrchestrationEventStream(
           (station && !station.isCurrent())
         )
           return;
+        // A snapshot from before the break says nothing about what was missed.
+        snapshotRestartedListRead = false;
         if (getStreamConnectionState(apiBase).disruptedSince !== undefined)
           watchRecovery();
         if (
@@ -955,11 +967,10 @@ function connectOrchestrationEventStream(
         // #4568: Station re-sends every wait still queued after it opens.
         clearEngineStartWaits(apiBase);
         sharedOrchestrationStreamOpened(apiBase, response);
-        if (generalEventsMissed) {
-          generalEventsMissed = false;
-          // In legacy mode the `/events` connection announces its own.
-          if (streamModes.get(apiBase)) announceGeneralEventsResumed(apiBase);
-        }
+        // In legacy mode the `/events` connection announces its own.
+        if (generalOpened.has(apiBase) && streamModes.get(apiBase))
+          announceGeneralEventsResumed(apiBase);
+        generalOpened.add(apiBase);
       },
       onMessage: (raw) => {
         if (
@@ -970,6 +981,8 @@ function connectOrchestrationEventStream(
         if (raw.event !== 'station:general' || streamModes.get(apiBase))
           sharedOrchestrationStreamMessage(apiBase, raw);
         if (raw.event === 'station:general') return;
+        const listReadCurrent = snapshotRestartedListRead;
+        snapshotRestartedListRead = false;
         if (!receiving) {
           recordReplayConnection(apiBase, 'receiving');
           setStreamConnectionState(apiBase, 'receiving');
@@ -1065,7 +1078,7 @@ function connectOrchestrationEventStream(
             cursor.adopt(raw.id);
             appliedCursors.set(apiBase, raw.id!);
           }
-          requestSessionReadModelRefresh(apiBase);
+          if (!listReadCurrent) requestSessionReadModelRefresh(apiBase);
           cancelRecovery();
           setStreamConnectionState(apiBase, 'caught-up');
           recordReplayConnection(apiBase, 'caught-up');
@@ -1139,6 +1152,7 @@ function connectOrchestrationEventStream(
             void client.invalidateQueries({
               queryKey: ['orchestration-sessions', ...scope],
             });
+            snapshotRestartedListRead = currentAuthority !== undefined;
             void client.invalidateQueries({
               queryKey: ['conversation-inbox', ...scope],
             });
@@ -1295,7 +1309,6 @@ function connectOrchestrationEventStream(
           return;
         clearEngineStartWaits(apiBase);
         cancelRecovery();
-        generalEventsMissed = true;
         receiving = false;
         if (setStreamConnectionState(apiBase, 'interrupted'))
           recordReplayConnection(apiBase, 'interrupted');
@@ -1425,8 +1438,6 @@ function startLegacyGeneral(apiBase: string): void {
   if (station && station.routeKind !== 'host') return;
   const owned = activeSources.get(apiBase);
   if (!owned || owned.legacyGeneral) return;
-  // Set by a failure; the next open owes listeners a notice.
-  let generalEventsMissed = false;
   const current = () =>
     activeSources.get(apiBase) === owned &&
     owned.legacyGeneral === legacy &&
@@ -1439,12 +1450,10 @@ function startLegacyGeneral(apiBase: string): void {
     retryDelayMs: 3000,
     maxRetryDelayMs: 30_000,
     onOpen: () => {
-      if (!current() || !generalEventsMissed) return;
-      generalEventsMissed = false;
-      announceGeneralEventsResumed(apiBase);
-    },
-    onError: () => {
-      generalEventsMissed = true;
+      if (!current()) return;
+      if (generalOpened.has(`legacy:${apiBase}`))
+        announceGeneralEventsResumed(apiBase);
+      generalOpened.add(`legacy:${apiBase}`);
     },
     onMessage: (message) => {
       if (!current()) return;

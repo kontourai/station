@@ -26,6 +26,7 @@ import {
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import { MachineLoadSharing } from '../../services/peers/machine-load-sharing.js';
 import { AttentionProjectionService } from '../../services/projects/attention-projection.js';
 import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import {
@@ -95,8 +96,10 @@ async function createHarness(
   const observed: OperatorCredentialUseRecord[] = [];
   const deviceAccessAudit: DeviceAccessAuditRecord[] = [];
 
+  const machineLoadSharing = new MachineLoadSharing(join(homeDir, 'security'));
   const app = new Hono<{ Bindings: TestBindings }>();
   configureDevicePairingPublicRoutes(app as never, security.devicePairing, {
+    machineLoadSharing,
     allowedOrigins: [ORIGIN],
     localGrant: { secretPath },
     uiBootstrapToken: UI_BOOTSTRAP_TOKEN,
@@ -146,6 +149,7 @@ async function createHarness(
     isRequestPrincipalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
     auditDeviceAccess: (record) => deviceAccessAudit.push(record),
+    machineLoadSharing,
     observeOperatorCredentialUse: (record) => {
       observed.push(record);
       observe(record);
@@ -358,6 +362,7 @@ async function createHarness(
     operatorCredential,
     observed,
     deviceAccessAudit,
+    machineLoadSharing,
     call,
     bearer,
     pairDevice,
@@ -1647,6 +1652,10 @@ describe('the attention read agrees with the approve and deny routes', () => {
 
       const shown = await offered(h, caller, approveId);
       expect(shown.approve).toBe(approve);
+      // Sharing this machine's load is the owner's choice, not every approver's.
+      expect(shown.item?.offersLoadSharing).toBe(
+        who === 'operator' && shape === 'delegation' ? true : undefined,
+      );
       expect((await offered(h, caller, denyId)).deny).toBe(deny);
       // Whose and what it asks for goes to a viewer who can act on it, and
       // to nobody else.
@@ -1696,4 +1705,193 @@ describe('the attention read agrees with the approve and deny routes', () => {
       if (!deny) expect(denied.status).toBe(403);
     },
   );
+});
+
+describe('sharing this machine’s load with a connected Station (#6919)', () => {
+  type Harness = Awaited<ReturnType<typeof createHarness>>;
+
+  function ask(h: Harness, kind: 'device' | 'delegation' = 'delegation') {
+    const pairing = h.security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: ORIGIN,
+      scope: DEVICE_WITHOUT_HOST_SHELL,
+      kind,
+    });
+    const pending = pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Studio',
+      source: 'pairing-code',
+      requesterPosition: 'off-box',
+    });
+    return { offer, pending };
+  }
+
+  const approve = (
+    h: Harness,
+    { pending }: ReturnType<typeof ask>,
+    body: Record<string, unknown>,
+    credential = h.operatorCredential,
+  ) =>
+    h.call(
+      `/api/pairing/requests/${pending.requestId}/confirm`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...h.bearer(credential),
+        },
+        body: JSON.stringify({ matchNumber: pending.matchNumber, ...body }),
+      },
+      positions.hostCli,
+    );
+
+  async function collect(h: Harness, asked: ReturnType<typeof ask>) {
+    const response = await h.call(
+      '/.well-known/station/v1/pairing/exchange',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          offerId: asked.offer.offerId,
+          proof: asked.offer.challenge,
+          requestId: asked.pending.requestId,
+        }),
+      },
+      { peer: REMOTE_PEER },
+    );
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { device: PairedDevice }).device;
+  }
+
+  const share = (
+    h: Harness,
+    deviceId: string,
+    shared: unknown,
+    credential = h.operatorCredential,
+  ) =>
+    h.call(
+      `/api/pairing/devices/${deviceId}/machine-load`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...h.bearer(credential),
+        },
+        body: JSON.stringify({ shared }),
+      },
+      positions.hostCli,
+    );
+
+  test('an approval that asks for it shares, and one that never mentions it does not', async () => {
+    const h = await createHarness();
+    const chosen = ask(h);
+    expect((await approve(h, chosen, { shareMachineLoad: true })).status).toBe(
+      200,
+    );
+    expect(h.machineLoadSharing.isShared((await collect(h, chosen)).id)).toBe(
+      true,
+    );
+    const older = ask(h);
+    expect((await approve(h, older, {})).status).toBe(200);
+    expect(h.machineLoadSharing.isShared((await collect(h, older)).id)).toBe(
+      false,
+    );
+  });
+
+  test('only the owner may choose it, and only for a connecting Station', async () => {
+    const h = await createHarness();
+    const approver = await h.pairDevice('Approver', DEVICE_WITHOUT_HOST_SHELL);
+    h.security.devicePairing.setDeviceScope(
+      approver.device.id,
+      ['orchestration:read', 'orchestration:operate', 'access:approve'],
+      { kind: 'presented-credential' },
+    );
+    const asked = ask(h);
+    expect(
+      (await approve(h, asked, { shareMachineLoad: true }, approver.credential))
+        .status,
+    ).toBe(403);
+    // Refused outright: the request is still waiting for someone who may.
+    expect(
+      h.security.devicePairing
+        .listRequests()
+        .find((entry) => entry.requestId === asked.pending.requestId)?.status,
+    ).toBe('pending');
+    expect(
+      (await approve(h, ask(h, 'device'), { shareMachineLoad: true })).status,
+    ).toBe(403);
+  });
+
+  test('the owner turns it on and off for an existing connection, and the change is recorded', async () => {
+    const h = await createHarness();
+    const { device } = h.delegation('Studio');
+    const listed = async () =>
+      (
+        (await (
+          await h.call(
+            '/api/pairing/devices',
+            { headers: h.bearer(h.operatorCredential) },
+            positions.hostCli,
+          )
+        ).json()) as { devices: PairedDevice[] }
+      ).devices.find((entry) => entry.id === device.id)?.sharesMachineLoad;
+    expect(await listed()).toBe(false);
+    expect((await share(h, device.id, 'yes')).status).toBe(400);
+    expect((await share(h, device.id, true)).status).toBe(200);
+    expect(await listed()).toBe(true);
+    expect(h.deviceAccessAudit.at(-1)).toMatchObject({
+      action: 'share-load',
+      deviceId: device.id,
+    });
+    expect((await share(h, device.id, false)).status).toBe(200);
+    expect(await listed()).toBe(false);
+    expect(h.deviceAccessAudit.at(-1)).toMatchObject({
+      action: 'stop-sharing-load',
+    });
+  });
+
+  test('the owner may do it from their own browser, and nobody else may', async () => {
+    const h = await createHarness();
+    const { device, credential } = h.delegation('Studio');
+    const browser = await h.hostBrowser();
+    const viewerCanShare = async (as: string) =>
+      (
+        (await (
+          await h.call(
+            '/api/pairing/devices',
+            { headers: h.bearer(as) },
+            positions.hostBrowserViaUiProxy(),
+          )
+        ).json()) as { devices: PairedDevice[] }
+      ).devices.find((entry) => entry.id === device.id)?.viewerCanShareLoad;
+    expect(await viewerCanShare(browser.credential)).toBe(true);
+    expect((await share(h, device.id, true, browser.credential)).status).toBe(
+      200,
+    );
+
+    // Managing devices for the owner is not being the owner.
+    const admin = await h.pairDevice('Admin', DEVICE_WITHOUT_HOST_SHELL);
+    h.security.devicePairing.setDeviceScope(
+      admin.device.id,
+      ['orchestration:read', 'orchestration:operate', 'access:devices'],
+      { kind: 'presented-credential' },
+    );
+    expect(await viewerCanShare(admin.credential)).toBe(false);
+    for (const other of [admin.credential, credential])
+      expect((await share(h, device.id, false, other)).status).toBe(403);
+    expect(h.machineLoadSharing.isShared(device.id)).toBe(true);
+  });
+
+  test('only a live connected Station has the choice', async () => {
+    const h = await createHarness();
+    const phone = await h.pairDevice('Phone', DEVICE_WITHOUT_HOST_SHELL);
+    expect((await share(h, phone.device.id, true)).status).toBe(404);
+    const { device } = h.delegation('Studio');
+    h.security.devicePairing.revokeDevice(device.id, 'operator-credential');
+    const refused = await share(h, device.id, true);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: 'device_revoked' });
+    expect(h.machineLoadSharing.isShared(device.id)).toBe(false);
+  });
 });

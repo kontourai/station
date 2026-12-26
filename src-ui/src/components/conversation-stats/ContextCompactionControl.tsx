@@ -4,6 +4,7 @@ import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
+import { Toggle } from '../Toggle';
 import './ContextCompactionControl.css';
 
 /** Mounted within the existing conversation stats/context surface, not new composer chrome. */
@@ -79,34 +80,32 @@ export function ContextCompactionControl({
             {query.data.state}
             {query.data.reason ? `: ${query.data.reason}` : ''}
           </p>
-          <label htmlFor={`${id}-automatic`}>
+          <Toggle
+            checked={value.autoEnabled}
+            disabled={policy.isPending}
+            onChange={(autoEnabled) => setDraft({ ...value, autoEnabled })}
+          >
+            Compact automatically after an eligible completed turn
+          </Toggle>
+          <label
+            className="context-compaction-control__threshold"
+            htmlFor={`${id}-threshold`}
+          >
+            Confirmed context threshold (5–90%)
             <input
-              id={`${id}-automatic`}
-              type="checkbox"
-              checked={value.autoEnabled}
+              className="editor-input"
+              id={`${id}-threshold`}
+              type="number"
+              min={5}
+              max={90}
+              step={1}
+              value={value.threshold}
               disabled={policy.isPending}
               onChange={(event) =>
-                setDraft({ ...value, autoEnabled: event.target.checked })
+                setDraft({ ...value, threshold: Number(event.target.value) })
               }
-            />{' '}
-            Compact automatically after an eligible completed turn
+            />
           </label>
-          <label htmlFor={`${id}-threshold`}>
-            Confirmed context threshold (5–90%)
-          </label>
-          <input
-            className="editor-input"
-            id={`${id}-threshold`}
-            type="number"
-            min={5}
-            max={90}
-            step={1}
-            value={value.threshold}
-            disabled={policy.isPending}
-            onChange={(event) =>
-              setDraft({ ...value, threshold: Number(event.target.value) })
-            }
-          />
           <Button
             disabled={
               !dirty ||

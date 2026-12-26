@@ -15,6 +15,7 @@ import type {
 } from '@kontourai/station-contracts/engine-accounts';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { engineSignInVerified } from '../../components/home/found-engines';
+import { percentLeft } from '../../lib/accountAllowance';
 import type { ConnectionHealth } from '../connections-hub/connection-health';
 import {
   modelCatalogInput,
@@ -40,12 +41,14 @@ export interface AccountAllowance {
 export function accountAllowance(
   usage: EngineAccountUsage | undefined,
 ): AccountAllowance | undefined {
-  if (usage?.status !== 'ok' || usage.windows.length === 0) return undefined;
-  const tightest = usage.windows.reduce((worst, window) =>
+  if (usage?.status !== 'ok') return undefined;
+  const account = usage.windows.filter((window) => window.scope === 'account');
+  if (!account.length) return undefined;
+  const tightest = account.reduce((worst, window) =>
     window.usedPercent > worst.usedPercent ? window : worst,
   );
   return {
-    left: Math.min(100, Math.max(0, Math.round(100 - tightest.usedPercent))),
+    left: percentLeft(tightest.usedPercent),
     windowLabel: tightest.label,
     ...(tightest.resetsAt ? { resetsAt: tightest.resetsAt } : {}),
   };

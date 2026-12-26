@@ -35,7 +35,9 @@ export function StationIdentityLine({
   const configRead = useConfigQuery().isSuccess;
   // Offered only once the lock question is answered, so Rename never shows
   // for a moment and then goes.
-  const provenance = useConfigProvenanceQuery();
+  const provenance = useConfigProvenanceQuery(undefined, {
+    refetchOnMount: true,
+  });
   const canRename =
     configRead &&
     provenance.isSuccess &&
@@ -54,7 +56,7 @@ export function StationIdentityLine({
   return (
     <span className="station-identity__line">
       <StatusChip tone={status.isError ? 'negative' : 'positive'}>
-        {status.isError ? 'Can’t connect' : 'Connected'}
+        {status.isError ? 'Offline' : 'Connected'}
       </StatusChip>{' '}
       {status.isSuccess && reach && (
         <span className="station-identity__reach">

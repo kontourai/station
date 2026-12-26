@@ -1,0 +1,7 @@
+{
+  "revision": "4b886d20380e07baf39db9a33331a072fe9871a2",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The stylesheet change only adds a scroll margin to a folded summary. The captured panel looks the same.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}

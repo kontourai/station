@@ -304,7 +304,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Telemetry tiers',
     help: 'Choose Off, Lite aggregates, or acknowledged Full events independently for each publisher.',
     description:
-      'Per-publisher consent. Absent choices default to Lite; DO_NOT_TRACK forces Off. Full requires the current disclosure. Lite sends only after the current publisher notice is shown.',
+      'Per-publisher consent. An absent choice shows Lite for Kontour and operator, but nothing is sent until a choice is confirmed, and daily reports cover only the days after it. DO_NOT_TRACK forces Off. Full also requires the current disclosure.',
     defaultValue: { kontour: 'lite', operator: 'lite' },
   }),
   defineSetting({
@@ -614,10 +614,10 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Conversations outside projects',
     help: 'Activity lists Claude Code and Codex conversations on this machine whose folder is in no project, under No project.',
     description:
-      'List Claude Code and Codex conversations on this machine whose folder belongs to no project, under No project in Activity. Station copies what it reads into its own history and search. Turn off to stop reading them; conversations already read stay listed.',
+      'List Claude Code and Codex conversations on this machine whose folder belongs to no project, under No project in Activity. Off by default. Station copies what it reads into its own history and search. Turn off to stop reading them; conversations already read stay listed.',
     // Confirmed against attached-session-follow-service.ts:
-    // `attachedSessionsOutsideProjectsEnabled` reads `!== false`.
-    defaultValue: true,
+    // `attachedSessionsOutsideProjectsEnabled` reads `=== true`.
+    defaultValue: false,
   }),
   defineSetting({
     key: 'knowledgeStores',

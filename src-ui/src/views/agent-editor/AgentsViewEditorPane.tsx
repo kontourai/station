@@ -6,10 +6,11 @@ import {
   type AgentFixRoute,
   agentFixRoute,
 } from '../../components/AgentReadinessCell';
-import type { AgentRunnability } from '../../components/agent-runnability';
+import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
 import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { ErrorState } from '../../components/state/ErrorState';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { WriteState } from '../../hooks/useConfirmedWrite';
@@ -36,13 +37,11 @@ interface AgentsViewEditorPaneProps {
   onDuplicate: (agent: AgentData) => void;
   onFixAgent: (agent: AgentData, route: AgentFixRoute) => void;
   engineKind: EngineKind;
-  onEngineKindChange: (kind: EngineKind) => void;
-  stationConnectionId: string;
   createdNotice: string | null;
   onChat: () => void;
   selectedSlug: string | null;
   selectedAgent?: AgentData;
-  isAcp: boolean;
+  isAcpManaged: boolean;
   isPlugin: boolean;
   locked: boolean;
   isLocked: boolean;
@@ -57,7 +56,7 @@ interface AgentsViewEditorPaneProps {
   availableSkills: any[];
   integrationTools: Record<string, Tool[]>;
   appConfig: any;
-  enrich: (prompt: string) => Promise<string | null>;
+  draftInstructions: () => void;
   isEnriching: boolean;
   onNavigate: (view: NavigationView) => void;
   onDeselect: () => void;
@@ -68,12 +67,12 @@ interface AgentsViewEditorPaneProps {
   form: AgentFormData;
   setForm: Dispatch<SetStateAction<AgentFormData>>;
   /** Shared with the New Chat picker and Home's card — see `agent-runnability`. */
-  selectedRunnability?: AgentRunnability;
+  readinessAgent?: AgentData;
+  readinessIssue?: { title: string; retry: () => void };
   /** A registry engine identity with no Agent file behind it yet. */
   selectedIsUnmaterializedEngine: boolean;
   onEnable: () => void;
   enableInFlight: boolean;
-  enableError: string | null;
   onConfigureConnection: () => void;
   /** Its tools read is still retrying a "this Agent is activating" refusal. */
   toolsActivating: boolean;
@@ -93,13 +92,11 @@ export function AgentsViewEditorPane({
   onDuplicate,
   onFixAgent,
   engineKind,
-  onEngineKindChange,
-  stationConnectionId,
   createdNotice,
   onChat,
   selectedSlug,
   selectedAgent,
-  isAcp,
+  isAcpManaged,
   isPlugin,
   locked,
   isLocked,
@@ -114,7 +111,7 @@ export function AgentsViewEditorPane({
   availableSkills,
   integrationTools,
   appConfig,
-  enrich,
+  draftInstructions,
   isEnriching,
   onNavigate,
   onDeselect,
@@ -124,11 +121,11 @@ export function AgentsViewEditorPane({
   onUnlockPlugin,
   form,
   setForm,
-  selectedRunnability,
+  readinessAgent,
+  readinessIssue,
   selectedIsUnmaterializedEngine,
   onEnable,
   enableInFlight,
-  enableError,
   onConfigureConnection,
   toolsActivating,
   toolsActivationTimedOut,
@@ -147,6 +144,9 @@ export function AgentsViewEditorPane({
   const isMobile = useIsMobile();
 
   const validationMessages = Object.values(validationErrors);
+  const selectedRunnability = readinessAgent
+    ? agentRunnability(readinessAgent)
+    : undefined;
   const notRunnable =
     selectedRunnability && !selectedRunnability.runnable
       ? selectedRunnability
@@ -163,7 +163,7 @@ export function AgentsViewEditorPane({
   // this route was consulted at all. A materialization (`notRunnable.enable`)
   // or a specific bound connection already has its own precise remedy below
   // (`onEnable`/`onConfigureConnection`).
-  const fixRoute = selectedAgent ? agentFixRoute(selectedAgent) : undefined;
+  const fixRoute = readinessAgent ? agentFixRoute(readinessAgent) : undefined;
 
   return (
     <>
@@ -180,7 +180,7 @@ export function AgentsViewEditorPane({
                 }
               : {})}
           actionPending={enableInFlight}
-          error={enableError}
+          error={error}
           onDeselect={onDeselect}
         />
       ) : isLoading ? (
@@ -205,6 +205,13 @@ export function AgentsViewEditorPane({
             </div>
           )}
 
+          {readinessIssue && (
+            <ErrorState
+              variant="compact"
+              title={readinessIssue.title}
+              action={<Button onClick={readinessIssue.retry}>Retry</Button>}
+            />
+          )}
           {createdNotice && (
             <div className="editor__lock-banner editor__lock-banner--info">
               <span>
@@ -292,7 +299,7 @@ export function AgentsViewEditorPane({
             </div>
           )}
 
-          {isAcp && (
+          {isAcpManaged && (
             <div className="editor__lock-banner editor__lock-banner--info">
               <span>
                 <InfoGlyph /> This agent is managed by its engine connection.
@@ -368,6 +375,7 @@ export function AgentsViewEditorPane({
             {selectedAgent ? (
               <AgentPage
                 agent={selectedAgent}
+                readinessAgent={readinessAgent}
                 form={form}
                 setForm={setForm}
                 tab={tab}
@@ -403,7 +411,7 @@ export function AgentsViewEditorPane({
                   ) : undefined
                 }
                 save={
-                  !isAcp && dirty ? (
+                  !isAcpManaged && dirty ? (
                     <>
                       {!isMobile && <span>{unsavedCount} unsaved</span>}
                       <Button onClick={onDiscard} disabled={isSaving}>
@@ -424,7 +432,7 @@ export function AgentsViewEditorPane({
                 }
                 onChat={selectedRunnability?.runnable ? onChat : undefined}
                 onDuplicate={
-                  isAcp ? undefined : () => onDuplicate(selectedAgent)
+                  isAcpManaged ? undefined : () => onDuplicate(selectedAgent)
                 }
                 onDelete={
                   locked || selectedAgent.slug === 'station'
@@ -450,8 +458,6 @@ export function AgentsViewEditorPane({
                       form={form}
                       setForm={setForm}
                       engineKind={engineKind}
-                      onEngineKindChange={onEngineKindChange}
-                      stationConnectionId={stationConnectionId}
                       isCreating={false}
                       locked={locked}
                       isPlugin={isPlugin}
@@ -462,7 +468,7 @@ export function AgentsViewEditorPane({
                       availableSkills={availableSkills}
                       integrationTools={integrationTools}
                       appConfig={appConfig}
-                      enrich={enrich}
+                      draftInstructions={draftInstructions}
                       isEnriching={isEnriching}
                       onNavigate={onNavigate}
                       onOpenAddModal={(type) => setAddModalType(type)}
@@ -478,9 +484,9 @@ export function AgentsViewEditorPane({
       )}
 
       <ConfirmModal
-        isOpen={!editorUnavailable && showDeleteModal}
+        isOpen={!editorUnavailable && !locked && showDeleteModal}
         title="Delete agent"
-        message={`Are you sure you want to delete "${form.name || selectedSlug}"? This cannot be undone.`}
+        message={`Delete "${form.name || selectedSlug}" for good, with what it remembers? Your chats with it stay.`}
         confirmLabel="Delete"
         onConfirm={onDelete}
         onCancel={() => setShowDeleteModal(false)}

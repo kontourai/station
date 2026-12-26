@@ -103,14 +103,14 @@ export function reviewInputs(record) {
  * @param {Map<string, string>} documents
  * @param {Set<string>} tracked
  * @param {(path: string) => any} readSource
- * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean }} [options]
+ * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean, checkSource?: (path: string) => unknown }} [options]
  */
 export async function evaluateDocumentationReview(
   record,
   documents,
   tracked,
   readSource,
-  { requireFresh = false, reportMissing = false } = {},
+  { requireFresh = false, reportMissing = false, checkSource } = {},
 ) {
   validateRecord(record, tracked, reportMissing);
   if (absentReleaseNote(record, documents, tracked))
@@ -148,7 +148,13 @@ export async function evaluateDocumentationReview(
     let sourceDigest;
     if (!missing.has(source.path)) {
       try {
-        sourceDigest = bindingDigest(source.path, await read(file));
+        if (record.historyChanges !== undefined && checkSource) {
+          await checkSource(file);
+        } else {
+          const bytes = await read(file);
+          if (record.historyChanges === undefined)
+            sourceDigest = bindingDigest(source.path, bytes);
+        }
       } catch (error) {
         if (!reportMissing || error?.code !== 'ENOENT') throw error;
         missing.add(source.path);
@@ -255,7 +261,7 @@ export async function evaluateDocumentationReview(
  * @param {Map<string, string>} documents
  * @param {Set<string>} tracked
  * @param {(path: string) => any} readSource
- * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean }} [options]
+ * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean, checkSource?: (path: string) => unknown }} [options]
  * `reportMissing` reports an absent document or source as a changed input
  * instead of refusing the ledger, so the freshness policy decides it.
  */
@@ -264,7 +270,7 @@ export async function compileDocumentationReviews(
   documents,
   tracked,
   readSource,
-  { requireFresh = false, reportMissing = false } = {},
+  { requireFresh = false, reportMissing = false, checkSource } = {},
 ) {
   if (ledger?.version !== 2 || !Array.isArray(ledger.records))
     throw new Error(
@@ -276,6 +282,14 @@ export async function compileDocumentationReviews(
     if (!captured.has(path)) captured.set(path, await readSource(path));
     return captured.get(path);
   };
+  const checked = checkSource ? new Set() : undefined;
+  const check = checkSource
+    ? async (path) => {
+        if (captured.has(path) || checked.has(path)) return;
+        await checkSource(path);
+        checked.add(path);
+      }
+    : undefined;
   const results = new Map();
   for (const record of ledger.records) {
     if (seen.has(record?.path))
@@ -288,6 +302,7 @@ export async function compileDocumentationReviews(
       await evaluateDocumentationReview(record, documents, tracked, read, {
         requireFresh,
         reportMissing,
+        checkSource: check,
       }),
     );
   }

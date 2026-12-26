@@ -639,6 +639,8 @@ export interface TaskWorkChatsResult {
 /** Request-authorized presentation links; never persisted as Task assignment. */
 export interface TaskWorkChatPresentation {
   readonly workChatConversationIds?: readonly string[];
+  /** A readable room request dispatched. This says nothing about a live turn. */
+  readonly hasDispatchedRoomRequest?: true;
 }
 
 export interface TaskRecord {
@@ -947,7 +949,7 @@ export interface RelationGraphLinkInput {
 }
 
 export interface TaskGraph {
-  task: TaskRecord;
+  task: TaskRecord & Pick<TaskWorkChatPresentation, 'hasDispatchedRoomRequest'>;
   links: RelationGraphLink[];
 }
 

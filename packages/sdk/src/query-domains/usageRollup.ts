@@ -4,7 +4,9 @@ import {
   type UsageRollupQuery,
   type UsageRollupResponse,
 } from '../client/analytics';
+import { hasCapability } from '../client/capability';
 import { type ClientRequestOptions, StationHttpError } from '../client/http';
+import { fetchPublicStationCapabilities } from '../client/publicStationCapabilities';
 import { type QueryConfig, useApiQuery } from '../query-core';
 
 export type {
@@ -17,6 +19,18 @@ export async function fetchUsageRollup(
   options?: ClientRequestOptions,
 ): Promise<NonNullable<UsageRollupResponse['data']>> {
   const apiBase = options?.requestScope?.apiBase ?? (await _getApiBase());
+  // Older hosts silently ignore connection filters and return unrelated totals.
+  if (
+    query.connectionId !== undefined ||
+    query.modelConnectionId !== undefined
+  ) {
+    options?.signal?.throwIfAborted();
+    const handshake = await fetchPublicStationCapabilities(apiBase);
+    options?.signal?.throwIfAborted();
+    if (!hasCapability(handshake, 'usageConnectionFilters')) {
+      throw new Error('Usage by connection is unavailable on this Station');
+    }
+  }
   const result = await fetchUsageRollupAt(apiBase, query, options);
   if (!result.success) {
     throw new Error('Failed to fetch usage rollup');

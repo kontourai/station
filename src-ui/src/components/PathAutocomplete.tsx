@@ -518,9 +518,13 @@ export function PathAutocomplete({
     // Mark the current value dismissed before suggestions exist so a late
     // response cannot open the dropdown over the next control.
     if (e.key === 'Escape') {
+      // Blurring inside a dialog strands focus on body. Leave the next
+      // Escape to the dialog once this value's suggestions are dismissed.
+      const dialog = e.currentTarget.closest('[role="dialog"]');
+      if (dialog && (!shouldSuggest || userDismissed)) return;
       e.preventDefault();
       dismiss();
-      inputRef.current?.blur();
+      if (!dialog) inputRef.current?.blur();
       return;
     }
     if (!show || suggestions.length === 0) {

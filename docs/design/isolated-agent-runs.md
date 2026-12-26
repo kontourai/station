@@ -96,7 +96,10 @@ changes there are not in this worktree.” The start record and the affected
 Sessions retain the decision. Uncommitted changes in the busy folder do not
 refuse this start: they are the other writer's work in progress, and the new
 worktree starts from the base commit without them
-([#5960](https://github.com/kontourai/station/issues/5960)). Policies are readable via
+([#5960](https://github.com/kontourai/station/issues/5960)). A Task-room start
+cannot take its own worktree, so under `isolate` it is refused while another
+writer is active. Nothing is sent, and the Task room names the Task that keeps
+the folder when the requester may see it. Policies are readable via
 `station config get projectParallelWriterPolicies` and Station Control's
 `get_config`.
 

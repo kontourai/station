@@ -500,6 +500,7 @@ describe('BuiltinScheduler', () => {
     expect(schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({ body: reason }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -594,9 +595,10 @@ describe('BuiltinScheduler', () => {
       expect.objectContaining({
         category: 'job-failure',
         // Read when the recovered run is announced: the name people read.
-        title: 'Job "Abandoned check" failed',
+        title: 'Abandoned check',
         body: 'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -717,8 +719,9 @@ describe('BuiltinScheduler', () => {
       'scheduler',
       expect.objectContaining({
         category: 'job-failure',
-        title: 'Job "crashed-before-announcing" failed',
+        title: 'crashed-before-announcing',
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -2243,6 +2246,28 @@ describe('SchedulerService', () => {
     const providers = service.listProviders();
     expect(providers.length).toBeGreaterThanOrEqual(1);
     expect(providers.find((p) => p.id === 'built-in')).toBeDefined();
+  });
+
+  test('the weekly forecast omits a held Project schedule without disabling it', () => {
+    const [held, active] = service.projectWeek(
+      ['unavailable', undefined].map((hold) => ({
+        provider: 'built-in',
+        name: hold ?? 'active',
+        enabled: true,
+        prompt: 'brief',
+        projectId: 'atlas',
+        cron: '0 9 * * 1',
+        ...(hold ? { projectHold: 'unavailable' as const } : {}),
+      })),
+      '2026-12-14',
+    );
+    expect(active?.weekOccurrences?.times).toEqual([
+      '2026-12-14T09:00:00.000Z',
+    ]);
+    expect(held).toMatchObject({
+      enabled: true,
+      weekOccurrences: { times: [], truncated: false },
+    });
   });
 
   test('addJob and listJobs round-trip', async () => {

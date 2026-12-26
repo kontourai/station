@@ -268,10 +268,17 @@ test.describe('Dock bar bounds (#4401)', () => {
     await expect(page).not.toHaveURL(/chat=conv-1/);
     await expect(dock.getByText(LONG_TITLE, { exact: true })).toBeHidden();
     await hideAndReopenSideDock(page, 'right');
-    await dock.getByRole('button', { name: /^New chat/ }).click();
+    // With no chat to show, the reopened region holds the New chat composer
+    // itself, so its bar does not repeat New chat (`dockChromeActions`).
     await expect(
       dock.getByRole('region', { name: 'New chat', exact: true }),
     ).toBeVisible();
+    await expect(
+      dock.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeEditable();
+    await expect(dock.getByRole('button', { name: /^New chat/ })).toHaveCount(
+      0,
+    );
   });
 });
 

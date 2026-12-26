@@ -13,6 +13,7 @@
  * those hooks into its native lifecycle system. Adding a new framework means
  * implementing the hook wiring, not reimplementing business logic.
  */
+
 import type { LanguageModelV3 } from '@ai-sdk/provider';
 import type {
   AgentDelegationContext,
@@ -41,6 +42,7 @@ import type { IntegrationSecretResolver } from '../services/secrets/secret-bindi
 import type { Logger } from '../utils/logger.js';
 import type { StationTemplatePrompt } from './agents/runtime-template-variables.js';
 import type { UnsealedFleetRoutingEnvelope } from './conversation/fleet-routing-envelope.js';
+import type { ToolServerConnectionStatus } from './mcp/tool-server-connections.js';
 
 // ── Stream Events ──────────────────────────────────────
 
@@ -782,7 +784,7 @@ export interface AgentCreationOptions {
   configLoader: ConfigLoader;
   mcpConfigs: Map<string, MCPConnection>;
   mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -971,6 +973,8 @@ export interface AgentConfigurationMutationOptions<T> {
    * continue through the full runtime reload path.
    */
   resolveAgentSlug?: (result: T) => string;
+  /** A deferred delete is complete when the reloaded catalog omits the slug. */
+  expectedAgentPresence?: 'present' | 'absent';
   /**
    * Return after the durable write and reconcile the live runtime separately.
    * Agent CRUD uses this so a slow model/runtime rebuild cannot hold the save
@@ -995,7 +999,7 @@ export interface RuntimeContext {
   agentSpecs: Map<string, AgentSpec>;
   agentTools: Map<string, ITool[]>;
   memoryAdapters: Map<string, FileMemoryAdapter>;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -1095,6 +1099,13 @@ export interface RuntimeContext {
   getNormalizedToolName(originalName: string): string;
   getOriginalToolName(normalizedName: string): string;
   getAgentConfigurationRevision(): number | null;
+  /** Wait briefly for tool servers of this Agent that are still connecting. */
+  waitForAgentTools?(slug: string): Promise<void>;
+  /**
+   * Whether a turn that chose `agent` may still run on it: it is the running
+   * Agent, or that Agent has only gained tools since.
+   */
+  isRuntimeAgentCurrent?(slug: string, agent: unknown): boolean;
   /**
    * Whether THIS agent's activation is running right now. Lets a read route
    * distinguish "still being activated" from "exists but is not active" —

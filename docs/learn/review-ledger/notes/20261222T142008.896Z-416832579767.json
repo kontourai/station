@@ -1,0 +1,7 @@
+{
+  "revision": "01616910f3cf502690f77da7de79e32d474226e0",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"Checked the sample workspace claim that Gallery sample automation uses the seed's firstRun. This change only updates one telemetry destination text assertion in tests/screenshots.spec.ts.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -105,6 +105,10 @@ browser grant, current actor, membership, scope and revision.
   [Project tool policy](../reference/api.md#project-tool-library) remains
   owner-controlled. Personal layouts, shared layouts and Project files have
   separate rules.
+- An [Agent maintainer](../guides/agent-configuration.md#name-a-maintainer)
+  needs current `execute` and gains no action from the role. They can suspend,
+  resume and hand over that one Agent. Test the handover with two people on
+  separate Devices.
 - [Project schedules](../../src-server/services/projects/project-principal-permission.ts)
   recheck a deployment account creator's current execute permission on each
   run. Test reassignment and funding before promising team-owned jobs.
@@ -122,7 +126,7 @@ browser grant, current actor, membership, scope and revision.
 | Revoke a Device or end a session | That credential or session stops working. Membership remains a separate record. | Repeat with physical devices, a disconnected client and reconnect. |
 | Demote a member | The new action set applies across their clients. Old decisions cannot authorize later writes. | Observe the same change in a second open browser, an active job and a queued request. |
 | Withdraw a Task | Remove that publication. Old bookmarks cannot open a later republication. | The idle Windows Brief cleared in the [three-computer check](multiplayer-validation.md#three-computer-checks-on-december-12-2026). Test a suspended phone and republication on a live host. |
-| Revoke membership | Stop Project access across the person's Devices. Keep their account, other Projects and authorship. | Show the other Project and another active member still working on a second host. |
+| Revoke membership | Stop Project access across the person's Devices. Agents they maintain stop until someone accepts them. Keep their account, other Projects and authorship. | Show the other Project and another active member still working on a second host. |
 
 Already read or downloaded copies cannot be recalled. Separate a live
 screen clearing, a refused new request, a closed stream and a stopped job

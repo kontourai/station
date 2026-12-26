@@ -740,6 +740,14 @@ needs for *defect escapes per human-review-minute*: review minutes per lineage
 (`reviewSeconds / 60` for its first human review, zero when never routed) and the
 routed set.
 
+## Check where the search index is stored
+
+Open **Customize → Knowledge → Advanced**. Station's built-in store needs no
+setup. If a saved vector store appears instead, you can edit its **Data
+directory**. **Test connection** checks the saved directory, so save an edit
+before testing it. Saving clears the earlier result. If a save fails, your edit
+stays in the field so you can choose **Save** again.
+
 ## `./station knowledge reindex` — (re)build the index
 
 Run this any time you want the semantic-search index brought up to date with what's currently in
@@ -1044,11 +1052,12 @@ For adapters without a validation hook, including the default adapter, a
 successful check does not confirm that the directory exists or contains
 readable records.
 
-To start without a folder, go to **Knowledge → Browse knowledge libraries →
-Create library**. This action appears when you can manage sources and the
-Project has no libraries or only read-only Markdown folders.
+To start without a folder, choose **Knowledge libraries → Create library**.
+This action appears when you can manage sources and the Project has no
+libraries or only read-only Markdown folders.
 
-Refresh rereads the registry. Registration does not prove successful indexing,
+**Refresh libraries** rereads the registry. If that read fails, the same button
+becomes **Retry libraries**. Registration does not prove successful indexing,
 live reads, or Agent access. **Disconnect** confirms the exact observed source
 and removes its registry entry while retaining files. If the source changed,
 refresh and review it before disconnecting again.
@@ -1078,6 +1087,31 @@ even under the same clock and path. Legacy registrations can omit it. This is no
 a record-content version or an execution grant; restoring metadata can retain
 its identifier.
 
+Deleting a Project removes its knowledge documents and their search index. Its
+registered libraries stay, with their files. **Customize > Knowledge** lists
+them under **Libraries of deleted Projects**, where the operator can disconnect
+them.
+
+Files in a repository or a folder you chose stay there. With **Write files** off,
+the only text of a document is in the search index, so it goes with the Project,
+and the question before Delete counts it. If the index folder is outside the
+Station home, other Stations may use it too: Delete then removes only this
+Project's documents from it.
+
+Delete also removes reviews, proposed changes, Factory runs, tool choices, agent
+teams, S3 connections, sign-ins made for this Project only, its Discord access,
+and open invitations. Tasks stay, with their files, plans and recordings, but the
+app shows only their title and status without the Project.
+
+Some other places keep traces of a deleted Project. An earlier Station could
+leave the search index of a Project behind; its words stay under `vectordb/` in
+Station's folder. Text that an earlier Station
+edited or deleted in a channel can remain in unused space of its files. Station's log files contain its
+name until they are removed by age. Its Tasks stay linked to their pull
+requests. An agent that was suspended or lost its maintainer stays on hold.
+Backups and exports made earlier still hold everything. Alerts already sent to
+a phone can't be called back.
+
 ### Import documents from your computer
 
 In **Files → Knowledge libraries → Import documents**, choose a registered default-format
@@ -1090,7 +1124,8 @@ No repository, host folder or embedding connection is required.
 
 The operator imports files into canonical raw records. Station retains exact
 original bytes and provenance under its home, independently of the generated
-record body. Importing does not rebuild the retrieval index. Agents with
+record body. Deleting a document from the library doesn't remove its original;
+deleting the Project does. Importing does not rebuild the retrieval index. Agents with
 authorized Knowledge tools can list and read the records without embeddings;
 registration and import alone do not establish a successful Agent answer.
 
@@ -1200,6 +1235,13 @@ files** choice before selecting **Save storage**. Clear the field and save
 to return to the default folder. A folder change leaves the old files in
 place. It does not move or copy them.
 
+With **Write files** off, the search file holds the only copy of the text.
+If that file is damaged, Station keeps every document it can still read. One
+it can't says **Text lost**: remove it, then add it again. Until none is
+missing, the damaged file stays beside the new one as `vectors.json.damaged`,
+under `vectordb/` in Station's folder. With **Write files** on, documents come
+back by themselves at the first search after a start.
+
 In **Rules & Steering**, **Save Rules** updates only `project-rules.md` or
 creates it if absent. Other files stay separate. If saving fails, the editor
 keeps your draft. For instructions that apply to new sessions, use **Project
@@ -1227,7 +1269,8 @@ Project's [Tool permissions](agent-configuration.md#shared-projects) and operato
 Defaults cannot broaden the Owner's selected source ceiling.
 
 The [Project Knowledge panel](../../src-ui/src/views/project-page/ProjectKnowledgeStores.tsx)
-detects connected libraries and offers **Create library** as described above. Expand a
+shows **Browse knowledge libraries** once the Project has a connected library.
+The Knowledge libraries section reports loading, failed and empty reads. Expand a
 store to browse its derived record graph; selecting a record reads it through
 the canonical store adapter. Detection never creates, imports, or migrates a
 store automatically, and records are not added wholesale to Agent prompts.

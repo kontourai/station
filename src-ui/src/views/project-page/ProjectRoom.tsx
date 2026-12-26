@@ -2,6 +2,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_LIMITS,
@@ -104,7 +105,9 @@ import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageA
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
   RoomCoordinatorCard,
@@ -121,6 +124,13 @@ import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
+import { useFillPageHeight } from './useFillPageHeight';
+
+/** No answer about the room: the server failed or could not be reached. */
+const isRoomOutage = (error: unknown) =>
+  error instanceof StationHttpError
+    ? error.status >= 500
+    : isStationTransportFailure(error);
 
 export interface ProjectRoomProps {
   slug: string;
@@ -275,65 +285,6 @@ export function ProjectRoom(props: ProjectRoomProps) {
     />
   );
 }
-/**
- * The full room fills the layout viewport below its own top and above the
- * dock, so its composer stays on screen. The dock's band is the shell's dock
- * slot plus the safe area (the parts of `--dock-bottom-clearance` that are not
- * the keyboard; RoomComposer lifts itself over the keyboard), read through a
- * probe because the properties are unresolved calc()s until something uses
- * them.
- */
-function useFillPageHeight(
-  ref: RefObject<HTMLElement | null>,
-  enabled: boolean,
-  /**
-   * The on-screen keyboard covers the dock's band too, so while it is open
-   * the room reserves nothing for the dock: the composer's lift (the
-   * keyboard's height) then lands it on the keyboard's top edge, with no
-   * band between them, on a phone's full-screen room as on the page (#4795).
-   */
-  keyboardOpen = false,
-) {
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!enabled || !element) return;
-    const update = () => {
-      const probe = document.createElement('div');
-      probe.style.cssText =
-        'position:absolute;visibility:hidden;pointer-events:none;height:calc(var(--dock-slot-size, 0px) + var(--safe-bottom, 0px))';
-      element.append(probe);
-      const clearance = keyboardOpen ? 0 : probe.getBoundingClientRect().height;
-      probe.remove();
-      // Where the room starts with every ancestor scrolled to its top.
-      let top = element.getBoundingClientRect().top;
-      for (let node = element.parentElement; node; node = node.parentElement)
-        top += node.scrollTop;
-      const below = parseFloat(
-        getComputedStyle(element.closest('.project-page__layout') ?? element)
-          .paddingBottom,
-      );
-      // A floor, not a fixed height: when the room's chrome leaves too
-      // little for the messages, the room grows and the page scrolls.
-      element.style.minHeight = `${Math.max(
-        ROOM_MIN_HEIGHT_PX,
-        Math.floor(
-          window.innerHeight -
-            clearance -
-            top -
-            (Number.isFinite(below) ? below : 0),
-        ),
-      )}px`;
-    };
-    update();
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('resize', update);
-      element.style.minHeight = '';
-    };
-  }, [ref, enabled, keyboardOpen]);
-}
-const ROOM_MIN_HEIGHT_PX = 320;
-
 /** One history read: its messages, and its place in the SDK read order. */
 type HistoryRead = {
   messages: RoomMessage[];
@@ -1211,11 +1162,13 @@ function ProjectRoomSession({
       } catch (error) {
         // The room's file store is paused for repair (#4852): say so, and
         // that the text still sends without the files.
+        const code = error instanceof StationHttpError ? error.code : undefined;
         files.setError(
-          error instanceof StationHttpError &&
-            error.code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
+          code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
             ? 'Attachments are paused for now. Remove the files to send your message.'
-            : 'The files were not uploaded. Try sending again.',
+            : code === PROJECT_ROOM_DISK_LOW_CODE
+              ? 'The computer Station runs on is almost full, so the files weren’t added. Free up some space, or remove the files to send your message.'
+              : 'The files were not uploaded. Try sending again.',
           filesFor,
         );
         return;
@@ -1243,8 +1196,11 @@ function ProjectRoomSession({
       return;
     }
     if (!retry) {
-      // The message now lives in the conversation as a pending row.
-      setText('');
+      // The message now lives in the conversation as a pending row. What was
+      // typed while its files uploaded is the next one's.
+      setText((current) =>
+        current.startsWith(text) ? current.slice(text.length) : current,
+      );
       setPeople(undefined);
       setReplyTo(undefined);
       room.notifyTyping(false);
@@ -1380,7 +1336,10 @@ function ProjectRoomSession({
       }
     />
   );
-  if (room.discovery.isError)
+  // A room already on screen stays there, draft and all, through an outage.
+  // Only an answer about the room itself (gone, or no longer readable) ends it.
+  const outage = !!view && isRoomOutage(room.discovery.error);
+  if (room.discovery.isError && !outage)
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
@@ -1695,6 +1654,13 @@ function ProjectRoomSession({
             scope={requestScope}
             projectSlug={slug}
             agentId={request.agentId}
+            onMessage={() =>
+              void messageProjectAgent(
+                slug,
+                request.agentId,
+                () => !roomStopped.current,
+              )
+            }
             requestedBy={
               memberNames.get(request.actor.id) ?? request.actor.displayName
             }
@@ -2058,7 +2024,7 @@ function ProjectRoomSession({
       )}
       {standbySetup}
       {followControl}
-      {room.streamError && (
+      {(room.streamError || outage) && (
         <p role="status" className="project-room__notice">
           Live updates are interrupted.{' '}
           <Button

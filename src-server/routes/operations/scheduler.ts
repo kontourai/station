@@ -245,9 +245,18 @@ export function createSchedulerReadProjection(
         consecutiveFailures,
         recentOutcomes,
         pausedItself,
+        stoppedAtTool,
         ...redacted
       } = job;
-      return redacted;
+      // It is about one run, so that run alone decides it.
+      const mayReadStop = runs.some(
+        (run) =>
+          run.providerId === job.provider &&
+          run.sourceId === job.name &&
+          run.metadata?.legacyLogId === stoppedAtTool?.runId &&
+          canReadRunSummary(c, job, run),
+      );
+      return mayReadStop ? { ...redacted, stoppedAtTool } : redacted;
     });
   };
 
@@ -355,12 +364,15 @@ export function createSchedulerRoutes(
     optionsForAction: {
       readonly requiresProjectExecute?: boolean;
       readonly edit?: { readonly target?: unknown };
+      /** Answer a Project job like a missing one, before owner admission. */
+      readonly hidesProjectJobs?: boolean;
     } = {},
   ): Promise<SchedulerJob | Response> => {
     const job = await findJobByName(name);
     const expectedJobId = c.req.query('jobId');
     if (
       !job ||
+      (optionsForAction.hidesProjectJobs && job.projectId) ||
       (expectedJobId !== undefined &&
         expectedJobId !== job.unattendedPrincipal?.jobId)
     )
@@ -993,9 +1005,11 @@ export function createSchedulerRoutes(
   app.post('/jobs/:target/monitor/restart', async (c) => {
     try {
       const target = param(c, 'target');
-      const job = await findJobByName(target);
-      if (!job || job.projectId) return jobNotFound(c);
-      const output = await schedulerService.restartMonitor(target);
+      const job = await admitStoredJob(c, target, { hidesProjectJobs: true });
+      if (job instanceof Response) return job;
+      const held = heldStart(c, job.target);
+      if (held) return held;
+      const output = await schedulerService.restartMonitor(target, job);
       return c.json({ success: true, data: { output } });
     } catch (error: unknown) {
       return c.json(
@@ -1008,10 +1022,17 @@ export function createSchedulerRoutes(
   app.post('/jobs/:target/monitor/resolve', async (c) => {
     try {
       const target = param(c, 'target');
-      const job = await findJobByName(target);
-      if (!job || job.projectId) return jobNotFound(c);
-      const body = getBody(c) as Record<string, unknown>;
-      if (typeof body.triggerId !== 'string' || body.action !== 'resolve')
+      const job = await admitStoredJob(c, target, { hidesProjectJobs: true });
+      if (job instanceof Response) return job;
+      const body = (await c.req.json().catch(() => undefined)) as
+        | { triggerId?: unknown; action?: unknown }
+        | null
+        | undefined;
+      if (
+        typeof body?.triggerId !== 'string' ||
+        !body.triggerId.trim() ||
+        body.action !== 'resolve'
+      )
         return c.json(
           { success: false, error: 'Invalid monitor resolution evidence' },
           400,
@@ -1022,6 +1043,7 @@ export function createSchedulerRoutes(
           triggerId: body.triggerId,
           action: 'resolve',
         },
+        job,
       );
       return c.json({ success: true, data: { output } });
     } catch (error: unknown) {

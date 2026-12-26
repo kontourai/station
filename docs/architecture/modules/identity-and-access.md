@@ -81,7 +81,11 @@ Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
 on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
-operator may grant or remove `access:devices`. CLI and Devices with access UI use the
+operator may grant or remove `access:devices`. The machine-load leaf sits in the
+same family, but only the Station owner may change what a connected Station
+sees. [MachineLoadSharing](../../../src-server/services/peers/machine-load-sharing.ts)
+keeps that choice in its own file. The device registry refuses unknown
+keys, so a field there would lock out every device after a rollback. CLI and Devices with access UI use the
 same authenticated principal. See the [CLI reference](../../reference/cli.md#environment)
 and [threat model](../../security/remote-access-threat-model.md).
 
@@ -714,11 +718,19 @@ honest empty partial inventory.
 **Contract.** Each call performs a fresh Adapter observation with bounded concurrency
 and result projection. Cancellation and a deadline come from the optional caller signal;
 the inspector does not start its own timeout. It distinguishes a `TimeoutError` abort
-from other aborts. Built-in adapters declaring awaited abort settlement get a separate
+from other aborts. A second optional signal, `checkSignal`, limits only the readiness
+checks, all of them together. An engine that has not answered when it ends is
+`degraded` with a required row in `error` ("could not verify"), never `missing`, and is
+not asked for models or commands. The engines that answered keep their result. Built-in adapters declaring awaited abort settlement get a separate
 bounded cleanup wait; arbitrary asynchronous work is not forcibly stopped. The
 ordinary engine inventory routes supply a five-second deadline and propagate client
 cancellation through the model and engine reads. A deadline refuses the incomplete
-inventory without publishing fresh rows. An abandoned adapter operation remains owned
+inventory without publishing fresh rows. `ConnectionService` therefore gives every read
+a `checkSignal`: 3.5 seconds on those routes and on `/api/connections/models`, so a
+server that accepts connections and never answers costs its own row and can still be
+turned off, and 12 seconds elsewhere, just above the engines' own ten-second program
+checks. Engines and model connections are checked at the same time under it. A provider
+that is turned off is not checked, so turning off a silent one does not wait for it. An abandoned adapter operation remains owned
 until actual settlement. Later reads report that operation as unavailable. Healthy
 overlapping reads retain separate results. A sibling that fails within budget keeps its own unavailable catalog
 and does not overwrite live observations from other engines.
@@ -726,7 +738,18 @@ ACP rows carry the last measured handshake time and the current probe state. Com
 model-catalog and prerequisite inclusion and discovery policy are
 explicit inputs. The boot-time built-in agent binding excludes model discovery and
 commands, because either can start an engine's program and readiness comes from
-prerequisites alone.
+prerequisites alone. It also skips the model connections, which it reads from saved
+settings. Startup awaits this read before Station listens, so it asks every engine at
+once under the 12-second limit; a reload uses 5 seconds and waits for a silent engine
+only once, inside its ten-second activation deadline.
+
+A check that did not answer never chooses an engine. With no saved choice, nothing is
+bound or recorded while an engine that could run the built-in Agent is unverified. A
+saved choice stays saved, and stays bound if it already was.
+[BuiltinEngineRecheck](../../../src-server/runtime/bootstrap/builtin-engine-recheck.ts)
+asks again after 5, 15, 30 and then every 60 seconds and reloads the built-in Agent
+once the engine answers, so no restart is needed.
+
 Inspection detects an engine without starting it unless the engine is added and
 turned on. For any other engine (turned off, or in the engine catalogue without
 a registry entry), `ConnectionService` passes `engineAdded` and the inspector asks

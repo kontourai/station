@@ -43,6 +43,35 @@ describe('AchievementsBadge', () => {
     expect(container.querySelector('.achievement-progress-bar')).toBeNull();
   });
 
+  test.each([
+    [0.0000035, 'Under budget: $0.0000035 / $0.0100'],
+    [0, 'Under budget: $0.0000 / $0.0100'],
+    [undefined, undefined],
+  ] as const)(
+    'keeps budget progress %s distinct from a missing amount',
+    (progress, label) => {
+      useAnalytics.mockReturnValue({
+        loading: false,
+        achievements: [
+          {
+            id: 'cost-conscious',
+            name: 'Cost Conscious',
+            unlocked: false,
+            progress,
+            threshold: 0.01,
+            lowerIsBetter: true,
+          },
+        ],
+      });
+      render(<AchievementsBadge />);
+      if (label) expect(screen.getByText(label)).toBeTruthy();
+      else
+        expect(
+          screen.queryByText(/Under budget|Over budget|Progress:/),
+        ).toBeNull();
+    },
+  );
+
   test('renders Cost Conscious as a lower-is-better goal with its message precondition', () => {
     useAnalytics.mockReturnValue({
       loading: false,

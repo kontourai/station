@@ -37,6 +37,9 @@ const loadMemberConversations = () =>
     (module) => ({ default: module.ProjectConversationList }),
   );
 
+const loadProjectAgentRoster = () =>
+  import('../../components/room/ProjectAgentRoster');
+
 type RequestScope = ReturnType<typeof useHostRequestAuthorityScope>;
 
 export function MemberProjectPage({
@@ -70,6 +73,7 @@ export function MemberProjectPage({
   const tasks = destination === 'tasks' && !settings;
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
   const [toolsProjectId, setToolsProjectId] = useState<string>();
+  const [rosterProjectId, setRosterProjectId] = useState<string>();
   const sharedWork = useScopedMemberProjectSharedTasksQuery(
     { id: project.id, slug: project.slug },
     requestScope,
@@ -184,6 +188,26 @@ export function MemberProjectPage({
                 ) : (
                   <Button onClick={() => setToolsProjectId(project.id)}>
                     Agents and tools
+                  </Button>
+                ))}
+              {/* Read only on request, like the tool library above. A relay
+                  connection cannot reach it, the same as published lessons. */}
+              {overview &&
+                supportsPublishedLessons &&
+                project.actions.includes('execute') &&
+                (rosterProjectId === project.id ? (
+                  <LazyBoundary
+                    load={loadProjectAgentRoster}
+                    componentProps={{
+                      scope: requestScope,
+                      projectSlug: project.slug,
+                      requested: true,
+                    }}
+                    pending={<SkeletonBlock label="Loading Project agents" />}
+                  />
+                ) : (
+                  <Button onClick={() => setRosterProjectId(project.id)}>
+                    Project agents
                   </Button>
                 ))}
               <div hidden={!tasks}>

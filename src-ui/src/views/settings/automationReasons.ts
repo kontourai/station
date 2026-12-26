@@ -32,13 +32,27 @@ export function automationApprovalWords(
   return 'Asks before acting';
 }
 
+/** The action a rule names, whether it is live or only observing. */
+export const AUTOMATION_ACTION_LABELS: Readonly<
+  Record<AutomationAction['kind'], string>
+> = {
+  'dispatch-task': 'Start a Task',
+  'isolated-repair': 'Isolated repair',
+  'post-to-thread': 'Post to thread',
+};
+
 /** What a rule starts on, as its row says it. */
 export const AUTOMATION_TRIGGER_LABELS: Readonly<
   Record<AutomationEventType, string>
 > = {
   'github.workflow_run.completed': 'Workflow run',
+  'github.check_suite.completed': 'Check suite',
   'github.issue.opened': 'New issue',
   'github.pull_request.opened': 'New pull request',
+  'github.pull_request.synchronize': 'Pull request updated',
+  'github.pull_request.closed': 'Pull request closed',
+  'github.pull_request.reopened': 'Pull request reopened',
+  'github.pull_request.ready_for_review': 'Pull request ready',
 };
 
 /** A source's stream, as its row names it. */

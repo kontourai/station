@@ -204,6 +204,7 @@ import type {
 import {
   INTERNAL_SESSION_READ_SCOPE,
   type InternalSessionReadScope,
+  isHostedSessionReadAuthority,
   isSessionReadAuthority,
   type SessionReadAuthority,
   type TenantExecutionContext,
@@ -232,6 +233,7 @@ import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-
 import {
   TURN_COMPLETED_AFTER_INTERRUPTION_CODE,
   TURN_ENGINE_ENDED_MESSAGE,
+  TURN_OBSERVATION_LOST_MESSAGE,
   withoutCompletedTurnRecovery,
 } from '@kontourai/station-shared/runtime-event-projection';
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
@@ -365,7 +367,11 @@ import {
   uiSessionBoardLoadDuration,
 } from '../../telemetry/metrics.js';
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
-import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
+import {
+  awaitSettlementWithin,
+  raceWithSignal,
+  throwIfAborted,
+} from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
@@ -624,6 +630,7 @@ import {
   type AttachedSessionRecoveryObservation,
   buildAgentRunSummary,
   buildOrchestrationSessionSummary,
+  conversationNameOption,
   deriveReadModelSession,
   eventSequencesOf,
   extractPeerPendingRequestObservation,
@@ -712,6 +719,7 @@ import {
   createSessionQueryModule,
   MAX_ASSISTANT_TURN_EVENTS,
   type SessionQueryModule,
+  UNTITLED_CONVERSATION_TITLE,
 } from './session-query-module.js';
 import {
   ArrivalCoalescer,
@@ -764,7 +772,10 @@ import {
   snapshotTurnSubmissionValue,
   TurnSubmissionUnsupportedError,
 } from './turn-submission-digest.js';
-import { WorkspaceExecutionBarrier } from './workspace-execution-barrier.js';
+import {
+  WorkspaceExecutionBarrier,
+  WorkspaceExecutionUnknownError,
+} from './workspace-execution-barrier.js';
 import { resolveWorkspaceIdentity } from './workspace-identity.js';
 
 /** The open point read's one read of the current child, reused by the resolver. */
@@ -1105,6 +1116,8 @@ class DraftDiscardRefusedError extends Error {
 
 /** #2312 verifier M2: cap on waiting for a discarded engine's exit. */
 const DRAFT_DISCARD_EXIT_WAIT_MS = 2_000;
+/** How long shutdown lets a recovery end before it stops the engines. */
+const RECOVERY_HEAD_START_MS = 500;
 /** #2540: a park stopped the engine a send resolved; restart and retry once. */
 class EngineParkedDuringDispatchError extends Error {
   constructor() {
@@ -4121,6 +4134,7 @@ export class OrchestrationService {
             ? { conversationFirstPromptedTurn }
             : {}),
           ...(conversationDraftFacts ? { conversationDraftFacts } : {}),
+          ...conversationNameOption(this.options.eventStore, summaryThreadId),
           turnProgress: this.turnProgress.read(
             persisted?.threadId ?? loaded?.threadId ?? '',
           ),
@@ -4154,6 +4168,9 @@ export class OrchestrationService {
         ]);
         return {
           assignedAgentSlug: session.assignedAgentSlug,
+          ...(session.titleSource === 'user' && session.displayTitle
+            ? { personTitle: session.displayTitle }
+            : {}),
           ...(session.delegation?.title
             ? { delegationTitle: session.delegation.title }
             : {}),
@@ -5897,9 +5914,10 @@ export class OrchestrationService {
     // archive#2959: never leave a watchdog timer outliving this service.
     this.turnProgress.dispose();
     this.conversationActivity?.dispose();
-    const recoveryResults = await Promise.allSettled(
-      this.recoveryCoordinator ? [this.recoveryCoordinator.dispose()] : [],
-    );
+    // A recovery under way ends before its engine is stopped. One that hangs
+    // in an engine only ends by that stop, so it is joined beside it.
+    const recovery = this.recoveryCoordinator?.dispose();
+    if (recovery) await awaitSettlementWithin(recovery, RECOVERY_HEAD_START_MS);
     const currentAdapters = this.options.adapterRegistry.list();
     const currentSessions = new Map(
       currentAdapters.map((adapter) => [
@@ -5909,6 +5927,7 @@ export class OrchestrationService {
     );
     this.stopEventConsumption();
     const cleanupResults = await Promise.allSettled([
+      ...(recovery ? [recovery] : []),
       ...(transcriptRetirement
         ? [
             transcriptRetirement.then(() => {
@@ -5938,7 +5957,6 @@ export class OrchestrationService {
       ...(await retirementResults),
       ...cascadeResults,
       ...roomParkingResults,
-      ...recoveryResults,
       ...cleanupResults,
     ].flatMap((result) =>
       result.status === 'rejected' ? [result.reason] : [],
@@ -6093,6 +6111,11 @@ export class OrchestrationService {
             session.cwd,
             session.controlMode === 'read-only-attached' ? 'remote' : 'local',
           );
+          if (
+            identity.kind === 'unknown' &&
+            this.sessionExecutionCoordinator.hasActiveTurn(session.threadId)
+          )
+            throw new WorkspaceExecutionUnknownError();
           if (identity.kind !== 'remote' && identity.key === workspaceKey)
             sessionIds.push(session.threadId);
         }
@@ -6592,6 +6615,8 @@ export class OrchestrationService {
         readableThreadIds,
       ) ??
       new Map<string, PersistedRuntimeEvent>();
+    const nameByThread =
+      eventStore?.conversationNamesForThreads(readableThreadIds);
     // #2309: seed unseen threads from the batched read above instead of a
     // second per-thread read, and fold each conversation once per request.
     this.conversationActivity?.primeThreads(eventsByThread, listing);
@@ -6660,6 +6685,7 @@ export class OrchestrationService {
           : undefined;
         const conversationDraftFacts =
           conversationDraftFactsByThread?.get(threadId);
+        const conversationName = nameByThread?.get(threadId);
         const summary = buildOrchestrationSessionSummary({
           readOwnedWork: (threadId) => ownedWorkByThread?.get(threadId),
           readDurabilityProfile: this.durabilityProfileForProvider,
@@ -6669,6 +6695,7 @@ export class OrchestrationService {
           eventSequences: eventSequencesOf(events),
           eventCount,
           ...(conversationDraftFacts ? { conversationDraftFacts } : {}),
+          ...(conversationName !== undefined ? { conversationName } : {}),
           turnProgress: this.turnProgress.read(threadId),
           engineStartWait: this.engineStartWaits.get(threadId)?.observation,
           readChildWork: this.readChildWork,
@@ -7567,6 +7594,7 @@ export class OrchestrationService {
           : {}),
         eventCount: this.options.eventStore?.countEventsByThread(threadId) ?? 0,
         ...(conversationDraftFacts ? { conversationDraftFacts } : {}),
+        ...conversationNameOption(this.options.eventStore, threadId),
         turnProgress: this.turnProgress.read(threadId),
         engineStartWait: this.engineStartWaits.get(threadId)?.observation,
         readChildWork: this.readChildWork,
@@ -8274,6 +8302,22 @@ export class OrchestrationService {
     return summary.delegation?.projectSlug ?? summary.projectSlug;
   }
 
+  /**
+   * #6397: the Agent a session represents and, for an execution override, the
+   * Agent it runs as. Read from the latest recorded start, so an engine
+   * switch keeps the same Agent.
+   */
+  sessionAgentIds(threadId: string): string[] {
+    const metadata = this.readLatestSessionStartMetadata(threadId);
+    return [
+      ...new Set(
+        [metadata?.agentSlug, metadata?.executionAgentId].filter(
+          (id): id is string => typeof id === 'string' && id.length > 0,
+        ),
+      ),
+    ];
+  }
+
   // Event paging & stream replay forwarders (epic archive#4024, archive#4155):
   // bodies live in SessionEventReads (session-event-reads.ts). Flat
   // same-named forwarders keep the test Proxy's authority injection (T3)
@@ -8921,6 +8965,11 @@ export class OrchestrationService {
     return this.transcriptReads.searchSessionMessages(query, authority, limit);
   }
 
+  /** The message search is still adding what older answers say. */
+  olderRepliesPending(): boolean {
+    return this.transcriptReadEventStore?.olderRepliesPending() === true;
+  }
+
   /**
    * Compose once after runtime initialization, never as request-time bootstrap.
    * Runtime search routes use this owner. Branded authority remains with this same
@@ -9152,6 +9201,7 @@ export class OrchestrationService {
             loaded,
             events: childProjectionEvents.map((event) => event.payload),
             eventSequences: eventSequencesOf(childProjectionEvents),
+            ...conversationNameOption(eventStore, threadId),
             // Built only to read the delegate's own child-work projection;
             // nothing here is emitted to a client.
             answerability: this.observeAnswerability(
@@ -9481,6 +9531,90 @@ export class OrchestrationService {
       );
     if (store?.conversationForSession(conversationId)) return false;
     return this.sessionAuthz.canReadSession(conversationId, authority);
+  }
+
+  /**
+   * Whether `authority` may rename this conversation: it is theirs to command,
+   * Station runs it, and it runs here. A read-only outside chat, a chat a
+   * paired Station runs and a hosted caller are refused. The rename route and
+   * every `canRename` answer from this one rule.
+   */
+  canUserRenameConversation(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): boolean {
+    this.initialize();
+    const store = this.options.eventStore;
+    return (
+      store !== undefined &&
+      this.canUserReadConversation(conversationId, authority) &&
+      this.canUserRenameSession(
+        store.conversationSessions(conversationId).at(-1)?.sessionId ??
+          conversationId,
+        authority,
+      )
+    );
+  }
+
+  /** The rename rule for a Session the caller is already shown. */
+  canUserRenameSession(
+    threadId: string,
+    authority: SessionReadAuthority,
+  ): boolean {
+    this.initialize();
+    return (
+      !isHostedSessionReadAuthority(authority) &&
+      !this.isPeerDelegationActivityRecord(threadId) &&
+      !this.isReadOnlyAttachedSession(threadId) &&
+      this.canUserMutateSession(threadId, authority.userId, undefined)
+    );
+  }
+
+  /**
+   * Give a conversation the name a person chose, or clear it (`undefined`) so
+   * the automatic title shows again, and tell every client that can read it.
+   * False when `authority` may not rename it. Returns the title now shown.
+   */
+  renameConversation(
+    conversationId: string,
+    name: string | undefined,
+    authority: SessionReadAuthority,
+  ): { title: string } | undefined {
+    if (!this.canUserRenameConversation(conversationId, authority))
+      return undefined;
+    const store = this.options.eventStore!;
+    store.setConversationName(conversationId, name);
+    const threads = store
+      .conversationSessions(conversationId)
+      .map((linked) => linked.sessionId);
+    for (const threadId of threads.length > 0 ? threads : [conversationId])
+      this.options.eventBus.emit(
+        SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED,
+        { threadId },
+      );
+    return {
+      title:
+        store.conversationTitle([conversationId, ...threads]) ??
+        UNTITLED_CONVERSATION_TITLE,
+    };
+  }
+
+  /**
+   * A forked chat keeps its title in its own record until its first message
+   * starts an engine. A name given before then is kept here too, so that
+   * start does not lose it.
+   */
+  nameUnstartedFork(
+    conversationId: string,
+    name: string,
+    authority: SessionReadAuthority,
+  ): void {
+    this.initialize();
+    if (
+      !isHostedSessionReadAuthority(authority) &&
+      this.forkContexts.reference(conversationId, authority)?.state === 'ready'
+    )
+      this.options.eventStore?.setConversationName(conversationId, name);
   }
 
   async setLiveEngineMode(
@@ -13104,7 +13238,11 @@ export class OrchestrationService {
                         }
                         if (!providerInvoked && claimOutcome !== 'retain') {
                           const retired = boundary.notInvoked();
-                          if (retired.kind === 'applied') {
+                          // `unavailable`: the row could not be removed yet
+                          // (the database is locked). The boundary keeps that
+                          // removal and retries it; the engine was not called
+                          // either way, so this stays a clean refusal.
+                          if (retired.kind !== 'stale') {
                             claimOutcome = 'release';
                             throw error;
                           }
@@ -16701,9 +16839,16 @@ export class OrchestrationService {
           const normalizeLifecycle = (
             candidate: CanonicalRuntimeEvent,
           ): CanonicalRuntimeEvent => {
+            const stamped = withAdapterLifecycleStamp(candidate, adapterEvent);
+            // A text or reasoning delta moves no lifecycle unless its adapter
+            // stamped a state, so neither fold below can change it. Engines
+            // send one per token, ahead of the coalescer: the read was most
+            // of what a streamed token cost.
+            if (isCoalescableDelta(stamped) && !stamped.sessionState)
+              return stamped;
             // #6671: one bounded projection read serves both folds below. It
-            // is about twenty indexed lookups, and every consumed adapter
-            // event pays it; the two folds read the same synchronous state.
+            // is about twenty indexed lookups; the two folds read the same
+            // synchronous state.
             const projection =
               this.options.eventStore
                 ?.listSessionProjectionEvents(adapterEvent.threadId)
@@ -16728,7 +16873,7 @@ export class OrchestrationService {
             // the identical bounded projection.
             const turnIdentityAnchor = turnIdentityAnchorForEvents(projection);
             return normalizeCanonicalRuntimeEventLifecycle(
-              withAdapterLifecycleStamp(candidate, adapterEvent),
+              stamped,
               previousState,
               turnIdentityAnchor,
             );
@@ -19873,6 +20018,9 @@ export class OrchestrationService {
     excluded: ReadonlySet<string>,
   ): string[] {
     const folder = this.workspaceFolderKey(cwd);
+    // A start that never ran may still wait to give up its row. Reading does
+    // not retry that, and it must not keep the folder busy.
+    this.retryPendingStartsAtOnce();
     return this.activeWorkspaceWriters(excluded)
       .filter(
         ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
@@ -20013,6 +20161,26 @@ export class OrchestrationService {
         if (this.idleRestart === owner) this.idleRestart = undefined;
       },
     };
+  }
+
+  /** Called while reading, so it never waits for the database. */
+  private retryPendingStartsAtOnce(): void {
+    const retry = () => this.sessionStartBoundaries.retryPendingTransitions();
+    const store = this.options.eventStore;
+    if (store) store.withImmediateWriteAttempt(retry);
+    else retry();
+  }
+
+  /**
+   * False only when this Session's engine cannot have received a message: no
+   * start of one is open or unclear, and no turn was ever recorded.
+   */
+  mayHaveReachedEngine(threadId: string): boolean {
+    this.retryPendingStartsAtOnce();
+    return (
+      this.hasActiveTurn(threadId) ||
+      this.options.eventStore?.hasRecordedTurn(threadId) !== false
+    );
   }
 
   /** Read-only quiescence seam for derived projections that must not race a turn. */
@@ -20507,8 +20675,7 @@ export class OrchestrationService {
           sessionState: 'blocked',
           transitionSource: 'system_recovery',
           transitionReason: 'unknown',
-          reason:
-            'Station could not record how this turn ended. Check the result before sending more work.',
+          reason: TURN_OBSERVATION_LOST_MESSAGE,
           turnObservationLost: target,
         },
         () => {

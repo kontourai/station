@@ -1,0 +1,51 @@
+{
+  "revision": "413f9b9cf50fe828090ff4b2babed07e1c7e9974",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":[".veritas/README.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/development.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Added what the switch does to the slots, checked against scripts/lib/ci-runners.mjs.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Updated the capacity section to say the PR slots apply only while PR checks run on GitHub.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Updated the two passages that describe the slots as unconditional.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. When PR checks run on a paid provider, each run's static checks and test shards get their own group instead of the shared slots; on GitHub's runners the slots are unchanged. Searched this page for the slots; no statement on it is made wrong.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

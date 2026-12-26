@@ -1,0 +1,9 @@
+{
+  "revision": "a60f604fc80680466729114fb67fe53c73e95c30",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the Files panel's use of Station's read retry policy and the SDK hook that passes the configured retry through. This changes repeat requests after refusal. The read contract, hook signature and public entry points remain as documented.","inputs":["packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Files panel's use of Station's read retry policy and the SDK hook that passes the configured retry through. This changes repeat requests after refusal. The read contract, hook signature and public entry points remain as documented.","inputs":["packages/sdk/src/query-domains/chatRuntimeCoding.ts"]}
+  ]
+}

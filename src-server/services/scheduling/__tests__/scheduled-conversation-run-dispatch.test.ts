@@ -296,16 +296,7 @@ describe.each([
           submit: (input) => inbox.submit(input),
           entry: (conversationId, key) => inbox.entry(conversationId, key),
           turnTerminal: (sessionId, turnId) =>
-            readScheduledTurnTerminal(
-              store
-                .listTurnEventsByMethods(
-                  sessionId,
-                  turnId,
-                  SCHEDULED_TURN_TERMINAL_METHODS,
-                  SCHEDULED_TURN_TERMINAL_READ_LIMIT,
-                )
-                .map((stored) => stored.payload),
-            ),
+            readStoredScheduledTurnTerminal(store, sessionId, turnId),
           startDedicated: async () => {
             throw new Error('not a dedicated target');
           },
@@ -670,6 +661,41 @@ describe.each([
       await expect(run).resolves.toMatchObject({ outcome: 'completed' });
     });
 
+    test.runIf(engineName === 'codex')(
+      'Pause leaves the active turn to Chat Stop and preserves its failure after restart',
+      async () => {
+        await startChat();
+        const first = startScheduler();
+        await addAutomation(first);
+        const run = first.runJob(JOB);
+        await waitFor(prompts, (seen) => seen.length === 1, 'the running turn');
+        await first.disableJob(JOB);
+        expect(engine.stopped()).toBe(false);
+        expect(await first.getJobLogs(JOB)).toMatchObject([
+          { state: 'running' },
+        ]);
+        await service.interruptTurn(THREAD);
+        expect(engine.stopped()).toBe(true);
+        engine.settleInterrupt();
+        const receipt = await run;
+        expect(receipt.outcome).toBe('failed');
+        await first.stop();
+        schedulers.splice(schedulers.indexOf(first), 1);
+        const restarted = startScheduler();
+        expect(await restarted.listJobs()).toMatchObject([{ enabled: false }]);
+        const logs = await restarted.getJobLogs(JOB);
+        expect(logs).toMatchObject([
+          {
+            state: 'failed',
+            success: false,
+            error: expect.stringMatching(/stopped|cancelled/),
+          },
+        ]);
+        expect(receipt.runId).toBe(`schedule:built-in:${JOB}:${logs[0]!.id}`);
+        expect(prompts()).toHaveLength(1);
+      },
+    );
+
     test('a restart between the hand-off and settling yields exactly one turn', async () => {
       await startChat();
       const first = startScheduler();
@@ -722,6 +748,90 @@ describe.each([
   },
 );
 
+test('a confirmed Stop settles only its scheduled turn without an engine abort', async () => {
+  const root = makeTempDir('scheduled-turn-stop-');
+  const store = new EventStore(join(root, 'events.sqlite'));
+  try {
+    const stop = {
+      provider: 'station-agent',
+      threadId: 'review-chat',
+      method: 'session.stop-settled',
+      outcome: 'cooperative',
+      initiatedBy: 'user',
+      byPerson: true,
+      createdAt: '2026-10-28T00:01:00.000Z',
+    } as const;
+    store.appendEvent({ ...stop, eventId: 'other-stop', turnId: 'other' });
+    const terminal = () =>
+      readStoredScheduledTurnTerminal(store, 'review-chat', 'review-turn');
+    expect(terminal()).toBeUndefined();
+    store.appendEvent({ ...stop, eventId: 'stop', turnId: 'review-turn' });
+    expect(terminal()).toEqual({
+      kind: 'failed',
+      reason: 'The run’s turn was stopped.',
+    });
+    await expect(runStoredTurn(store)).resolves.toMatchObject({
+      kind: 'failed',
+      error: 'The run’s turn was stopped.',
+    });
+  } finally {
+    store.close();
+  }
+});
+
+test('a turn whose ending could not be stored settles as unknown until a real terminal arrives', async () => {
+  const root = makeTempDir('scheduled-turn-lost-');
+  const store = new EventStore(join(root, 'events.sqlite'));
+  try {
+    const change = {
+      provider: 'codex',
+      threadId: 'review-chat',
+      sessionId: 'review-chat',
+      turnId: 'review-turn',
+      method: 'session.state-changed',
+      from: 'running',
+      to: 'review_pending',
+      createdAt: '2026-10-28T00:01:00.000Z',
+    } as const;
+    const terminal = () =>
+      readStoredScheduledTurnTerminal(store, 'review-chat', 'review-turn');
+    // Ordinary state changes fill the first page and decide nothing.
+    for (let i = 0; i < SCHEDULED_TURN_TERMINAL_READ_LIMIT; i++)
+      store.appendEvent({ ...change, eventId: `change-${i}` });
+    expect(terminal()).toBeUndefined();
+    store.appendEvent({
+      ...change,
+      eventId: 'turn-observation-lost:boundary',
+      turnObservationLost: {
+        boundaryId: 'boundary',
+        providerTurnId: 'review-turn',
+      },
+    });
+    // The receipt still counts when more state changes follow on a later page.
+    for (let i = 0; i < SCHEDULED_TURN_TERMINAL_READ_LIMIT; i++)
+      store.appendEvent({ ...change, eventId: `after-${i}` });
+    expect(terminal()).toEqual({ kind: 'unknown' });
+    await expect(runStoredTurn(store)).resolves.toEqual({
+      kind: 'indeterminate',
+      error:
+        'Station could not record how the run’s turn ended; open the conversation to check.',
+      conversationId: 'review-chat',
+    });
+    store.appendEvent({
+      eventId: 'completed-after-loss',
+      provider: 'codex',
+      threadId: 'review-chat',
+      turnId: 'review-turn',
+      method: 'turn.completed',
+      createdAt: '2026-10-28T00:02:00.000Z',
+      finishReason: 'stop',
+    } as never);
+    expect(terminal()).toEqual({ kind: 'completed' });
+  } finally {
+    store.close();
+  }
+});
+
 test('REVIEW: a completed turn after 50 deferred retry errors still settles', async () => {
   const root = makeTempDir('review-terminal-prefix-');
   const store = new EventStore(join(root, 'events.sqlite'));
@@ -759,39 +869,42 @@ test('REVIEW: a completed turn after 50 deferred retry errors still settles', as
           .map((row) => row.payload),
       ),
     ).toEqual({ kind: 'completed' });
-    const runner = new ScheduledConversationRuns({
-      submit: () =>
-        ({ outcome: 'queued', entry: { state: 'queued' } }) as never,
-      entry: () =>
-        ({
-          state: 'sent',
-          sessionId: 'review-chat',
-          turnId: 'review-turn',
-        }) as never,
-      turnTerminal: (sessionId, turnId) =>
-        readStoredScheduledTurnTerminal(store, sessionId, turnId),
-      startDedicated: async () => {
-        throw new Error('not dedicated');
-      },
-      isIndeterminateStart: () => false,
-      pollMs: 1,
-      deadlineMs: 10,
-    });
-    const outcome = await runner.run({
-      jobId: 'review-job',
-      jobName: 'review-job',
-      jobLabel: 'Review job',
-      runId: 'review-run',
-      prompt: 'x',
-      target: { kind: 'conversation', conversationId: 'review-chat' },
-      createdBy: { userId: OWNER },
-      lastSuccessAt: undefined,
-      onConversationStarted: () => {},
-      onHandedOff: () => {},
-      signal: new AbortController().signal,
-    });
+    const outcome = await runStoredTurn(store);
     expect(outcome).toMatchObject({ kind: 'completed' });
   } finally {
     store.close();
   }
 });
+
+function runStoredTurn(store: EventStore) {
+  const runner = new ScheduledConversationRuns({
+    submit: () => ({ outcome: 'queued', entry: { state: 'queued' } }) as never,
+    entry: () =>
+      ({
+        state: 'sent',
+        sessionId: 'review-chat',
+        turnId: 'review-turn',
+      }) as never,
+    turnTerminal: (sessionId, turnId) =>
+      readStoredScheduledTurnTerminal(store, sessionId, turnId),
+    startDedicated: async () => {
+      throw new Error('not dedicated');
+    },
+    isIndeterminateStart: () => false,
+    pollMs: 1,
+    deadlineMs: 10,
+  });
+  return runner.run({
+    jobId: 'review-job',
+    jobName: 'review-job',
+    jobLabel: 'Review job',
+    runId: 'review-run',
+    prompt: 'x',
+    target: { kind: 'conversation', conversationId: 'review-chat' },
+    createdBy: { userId: OWNER },
+    lastSuccessAt: undefined,
+    onConversationStarted: () => {},
+    onHandedOff: () => {},
+    signal: new AbortController().signal,
+  });
+}

@@ -314,6 +314,96 @@ describe('registry-backed enriched Agent routes', () => {
     expect(detail.data.deniedCommandCatalog.builtIn.length).toBeGreaterThan(0);
   });
 
+  describe('why a saved shared Task list can’t be served', () => {
+    const sharedTurns = {
+      version: 'station.agent-shared-turns/v1',
+      mode: 'model-only',
+      allowedModelIds: ['writer:7b', 'editor:7b'],
+    };
+    const shared = {
+      name: 'Shared',
+      prompt: 'Answer briefly.',
+      execution: { modelConnectionId: 'local', sharedTurns },
+    };
+    const local = {
+      id: 'local',
+      name: 'Local',
+      type: 'ollama',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {},
+    };
+    const metadata = ['first', 'second', 'personal'].map((slug) => ({
+      slug,
+      name: slug,
+    }));
+    function sharedSetup(listProviderConnections: () => unknown) {
+      const read = vi.fn(listProviderConnections);
+      const { app, deps } = setup({
+        listAgents: vi.fn().mockResolvedValue(metadata),
+        getDefaultAgentIds: vi.fn().mockResolvedValue(new Set()),
+        loadAgent: vi.fn(async (slug: string) =>
+          slug === 'personal' ? { name: slug, prompt: 'Write.' } : shared,
+        ),
+        listProviderConnections: read,
+      });
+      return { app, deps, read };
+    }
+
+    test('list and detail say so beside the stored settings, from one read each', async () => {
+      const { app, read } = sharedSetup(() => [{ ...local, enabled: false }]);
+      const list = await json(await app.request('/'));
+      expect(
+        list.data.map((agent: any) => [agent.slug, agent.sharedRequestsIssue]),
+      ).toEqual([
+        ['first', 'provider-off'],
+        ['second', 'provider-off'],
+        ['personal', undefined],
+      ]);
+      // An editor sends `execution` back to prove what it reviewed.
+      expect(list.data[0].execution).toEqual(shared.execution);
+      expect(read).toHaveBeenCalledTimes(1);
+
+      const detail = await json(await app.request('/first'));
+      expect(detail.data.sharedRequestsIssue).toBe('provider-off');
+      expect(detail.data.execution).toEqual(shared.execution);
+      expect(read).toHaveBeenCalledTimes(2);
+
+      await app.request('/personal');
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    test('follows the connections on the next read', async () => {
+      const connection = { ...local, enabled: false };
+      const { app } = sharedSetup(() => [connection]);
+      const issue = async () =>
+        (await json(await app.request('/first'))).data.sharedRequestsIssue;
+      expect(await issue()).toBe('provider-off');
+      connection.enabled = true;
+      expect(await issue()).toBeUndefined();
+    });
+
+    test('an unreadable connections file is unknown and never hides the catalog', async () => {
+      const { app, deps } = sharedSetup(() => {
+        throw new Error('Unreadable connections');
+      });
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const list = await json(response);
+      expect(
+        list.data.map((agent: any) => [agent.slug, agent.sharedRequestsIssue]),
+      ).toEqual([
+        ['first', 'provider-unreadable'],
+        ['second', 'provider-unreadable'],
+        ['personal', undefined],
+      ]);
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        'Failed to read connections for shared Task models',
+        { error: 'Unreadable connections' },
+      );
+    });
+  });
+
   test('retries past a transient runtime-generation change and serves a stable catalog', async () => {
     // Attempt 1 straddles a revision bump (7 → 8); attempt 2 reads under a
     // stable 8. The route must resolve this itself instead of telling the
@@ -1155,6 +1245,34 @@ describe('registry-backed enriched Agent routes', () => {
     // A connection with missing prerequisites is not usable, so the alias
     // must not offer one-click Enable over it (fix the connection first).
     expect(codexAlias.enable).toBeUndefined();
+  });
+
+  test('an expired sign-in is said, and the Agent may still be tried', async () => {
+    const { app } = setup({
+      loadAgent: vi.fn(async () => ({
+        name: 'Writer',
+        prompt: 'Write.',
+        execution: { agentConnectionId: engineConnectionId('codex') },
+      })),
+      getRuntimeConnections: vi.fn().mockResolvedValue([
+        {
+          id: 'codex',
+          type: 'codex',
+          name: 'Codex',
+          status: 'missing_prerequisites',
+          enabled: true,
+          engineId: 'codex',
+          signInRefused: true,
+        },
+      ]),
+    });
+    const { data } = await json(await app.request('/'));
+    const writer = data.find((agent: any) => agent.slug === 'writer');
+    expect(writer.available).not.toBe(false);
+    expect(writer.signInExpired).toEqual({
+      engineConnectionId: 'codex',
+      reason: 'Codex\u2019s sign-in has expired.',
+    });
   });
 
   // The opencode-delegate-readiness live defect: an ACP connection whose

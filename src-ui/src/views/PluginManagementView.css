@@ -17,16 +17,6 @@
   border-radius: 0.5rem;
   padding: 0.5rem;
 }
-.plugins__install-prefix {
-  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
-  font-family: var(--font-mono);
-  font-size: var(--st-body);
-  color: var(--accent-primary);
-  user-select: none;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
 .plugins__install-input {
   flex: 1;
   width: 100%;
@@ -42,48 +32,6 @@
   color: var(--text-muted);
   font-family: var(--font-sans);
 }
-.plugins__install-btn {
-  padding: 0.5rem 1.25rem;
-  font-size: var(--st-body);
-  font-weight: 600;
-  font-family: var(--font-sans);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: opacity var(--motion-fast);
-}
-.plugins__install-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.plugins__install-btn:hover:not(:disabled) {
-  opacity: 0.85;
-}
-.plugins__browse-btn {
-  padding: 0.5rem 0.75rem;
-  font-size: var(--st-prose);
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border-primary);
-  border-radius: 0.375rem;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition:
-    color var(--motion-fast),
-    border-color var(--motion-fast);
-}
-.plugins__browse-btn:hover:not(:disabled) {
-  color: var(--text-primary);
-  border-color: var(--text-muted);
-}
-.plugins__browse-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 /* ── Folder Picker ── */
 .plugins__folder-modal {
   max-width: 500px;
@@ -895,7 +843,9 @@
   /* Install bar: stack onto one column so nothing overflows 390px. The
      path-autocomplete wrapper must grow to full width when the row wraps. */
   .plugins__install {
+    --icon-button-size: 44px;
     flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .plugins__install .path-autocomplete {
@@ -906,10 +856,7 @@
   .plugins__install-input {
     width: 100%;
     min-width: 0;
-  }
-
-  .plugins__install-btn {
-    flex: 1 1 auto;
+    min-height: 44px;
   }
 
   .plugins__modal {
@@ -949,11 +896,6 @@
 
   /* archive#3783: `.editor-btn`'s touch floor is the primitive's
      (components/editor-controls.css), not this page's. */
-
-  .plugins__install-btn,
-  .plugins__browse-btn {
-    min-height: 44px;
-  }
 
   .plugins__update-all-btn {
     min-height: 44px;

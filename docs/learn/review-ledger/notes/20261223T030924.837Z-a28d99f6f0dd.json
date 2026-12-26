@@ -1,0 +1,7 @@
+{
+  "revision": "82bdbc5bdb04b4092a9bd3fae78fdfc7c75721f2",
+
+  "notes": [
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the added pointer to the Nightly channel decision against the unchanged port, home and launcher table in config/channel-ports.json, which still describes separate Stable and Nightly runtimes.","inputs":["docs/guides/release-channel-ports.md"]}
+  ]
+}

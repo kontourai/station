@@ -1,0 +1,9 @@
+{
+  "revision": "b493acdb22b184afc76386c8ece8c31559944ed1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Read the paragraph on accepting a chat proposal against seedDocument and the two acceptance tests: a brief that finds the document unavailable is repeated twice, then the recovery error is shown and a retry reuses the Task. Corrected the sentence, which named the error only.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the passage on proposal acceptance against BRIEF_SEED_PAUSES_MS (300 and 1,200 ms) and the acceptance tests for a lasting and a single failure. Corrected the sentence about the 503; the other answers in the passage are unchanged.","inputs":["docs/reference/api.md","src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts"]}
+  ]
+}

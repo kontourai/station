@@ -1,0 +1,19 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]},
+
+    {"path":"docs/decisions/revision-evidence-freeze-policy.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the review list, artifact and freshness claims. The list adds the optional lead and leadTurn facts described in the API reference; artifact resolution, counts and bounds are unchanged.","inputs":["src-server/services/projects/task-review-module.ts"]}
+  ]
+}

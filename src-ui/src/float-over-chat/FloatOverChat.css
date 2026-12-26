@@ -424,3 +424,29 @@
   flex: 1;
   min-height: 0;
 }
+
+/* The inline summary and the first device view share the right edge. Keep
+   the same live canvas mounted as Details opens, closes or switches tabs. */
+.chat-dock__workspace:has(> .chat-inspector[data-summary]):has(
+  .float-over-chat__player[data-auto-device]
+) {
+  contain: layout;
+  --device-slot: min(38%, 400px);
+  --device-left: auto;
+  --device-top: auto;
+  --device-height: var(--device-slot);
+  --device-width: auto;
+}
+
+.chat-dock__workspace:has(.float-over-chat__player[data-auto-device])
+  > .chat-inspector[data-summary] {
+  max-block-size: calc(100% - var(--device-slot) - 3 * var(--k-space-3));
+}
+
+.chat-dock__workspace:has(> .chat-inspector[data-summary])
+  .float-over-chat__player[data-auto-device] {
+  position: fixed;
+  inset-inline-end: var(--k-space-3);
+  inset-block-end: var(--k-space-3);
+  max-inline-size: calc(340px - 2 * var(--k-space-3));
+}

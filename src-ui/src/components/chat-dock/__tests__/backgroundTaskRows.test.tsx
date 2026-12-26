@@ -161,6 +161,7 @@ beforeEach(() => {
   useOrchestrationSessionActivityQuery.mockImplementation(() => {
     const detail = useOrchestrationSessionQuery();
     return {
+      refetch: vi.fn(),
       data: detail.data && {
         session: detail.data.session,
         events: detail.data.events.map((event: unknown, index: number) => ({

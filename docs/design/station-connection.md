@@ -345,7 +345,7 @@ the table, `:id` is one validated decoded segment, not an arbitrary suffix.
 | Foreground send and continue | POST orchestration `chat` and `chat/:id/continue` with receiver schemas reparsed and a mandatory current-Station target/environment. |
 | Commands | POST `commands` restricted to `interruptTurn`, `steerTurn`, `steerTurnOnce`, `inspectSteerInput`, `respondToRequest`, `stopSession` and `discardDraft`; GET exact command receipt(s). These are the actual wire discriminants. |
 | Transcript and requests | GET session content, request/content-binding, input-request and child-work transcript/instructions leaves required by shared readers. Child instructions write stays denied until separately admitted and tested. |
-| Checkpoints and usage | GET checkpoint history (its only query is the transcript's `revision`), restore history, usage-limit and usage-tree reads consumed by shared controls; POST exact restore-preview/restore only. No goal or other session mutation wildcard. The agent conversation-stats read is not admitted, so a relay chat does not request it. |
+| Checkpoints and usage | GET checkpoint history (its only query is the transcript's `revision`), restore history, usage-limit and usage-tree reads consumed by shared controls. No restore, goal or other session mutation wildcard. The agent conversation-stats read is not admitted, so a relay chat does not request it. |
 | Target choices | GET exact Projects list, agents list/detail, orchestration provider list/commands/models, `/api/connections/agents` and `/api/connections/models`. The exact `/api/settings/managed-policy` GET exposes the approval-policy summary. No secret/config indexes or model-inventory requiring inference scope. |
 | Attachments | GET exact attachment bytes and staging capability; POST staging prepare/reconcile, PUT one stage, DELETE one stage. Bound each body with its domain limit. |
 
@@ -358,7 +358,7 @@ Work map or open a developer trace, open the chat on the Station that owns
 it. These actions use that Station’s records.
 A relay uses the Project list and keeps the chat’s Project label. It skips
 Project detail, chat defaults and session continuity reads. The checkpoint
-history and restore routes remain available independently of live rewind.
+and restore history remain readable independently of live rewind.
 Relay chats keep editable drafts while withholding live rewind and MCP
 reconnect controls.
 The connection provider re-resolves a chat only when a profile fact it routes

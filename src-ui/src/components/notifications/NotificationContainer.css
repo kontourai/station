@@ -26,7 +26,24 @@
   right: var(--toast-right-offset, 20px);
   display: flex;
   width: min(400px, calc(100vw - 40px));
-  max-height: calc(100dvh - var(--notification-top) - 16px);
+  /* Above a bottom dock's bar, too (`--notice-dock-cap`, ChatDockHeader.css).
+     That cap already loses a Project bar's depth; a page's actions header can
+     push the stack's top lower still, and the cap loses the rest here. */
+  --notification-dock-cap: calc(
+    var(--notice-dock-cap, 100dvh) -
+    max(
+      0px,
+      var(--notification-page-edge) -
+      max(
+        var(--notification-toolbar-edge),
+        var(--notification-project-bar-edge, 0px)
+      )
+    )
+  );
+  max-height: min(
+    calc(100dvh - var(--notification-top) - 16px),
+    var(--notification-dock-cap)
+  );
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
@@ -566,7 +583,7 @@
   font-size: var(--st-meta);
 }
 
-.toast-card__action:disabled {
+.toast-card__action:is(:disabled, .is-unavailable) {
   cursor: wait;
   opacity: 0.7;
 }
@@ -604,7 +621,10 @@
     right: max(var(--k-space-2), var(--safe-right, 0px));
     left: max(var(--k-space-2), var(--safe-left, 0px));
     width: auto;
-    max-height: calc(100dvh - var(--notification-top) - 8px);
+    max-height: min(
+      calc(100dvh - var(--notification-top) - 8px),
+      var(--notification-dock-cap)
+    );
   }
 
   /* Keep the Inbox heading and settings reachable while an Undo is offered. */
@@ -624,7 +644,7 @@
 
   /* With Inbox open, leave room for the controls and its own scrolling list. */
   :root:has(.mobile-inbox:not([hidden])) .notification-container {
-    max-height: 45dvh;
+    max-height: min(45dvh, var(--notification-dock-cap));
   }
 
   .notification-approval-queue__panel {

@@ -6,6 +6,14 @@
   gap: var(--k-space-2);
 }
 
+.chat-inspector__panel--usage > .conversation-usage {
+  gap: var(--k-space-5);
+}
+
+.chat-inspector__panel--usage .conversation-usage {
+  line-height: var(--st-leading);
+}
+
 .conversation-usage h4,
 .conversation-usage p {
   margin: 0;
@@ -142,22 +150,6 @@
 .conversation-usage__comparison meter {
   grid-column: 1 / -1;
   inline-size: 100%;
-  block-size: var(--k-space-3);
-  accent-color: var(--st-accent);
-}
-
-.conversation-usage__comparison meter::-webkit-meter-bar {
-  border: 0;
-  background: var(--k-line-strong);
-}
-
-.conversation-usage__comparison meter::-webkit-meter-optimum-value {
-  background: var(--st-accent);
-  border-radius: var(--k-radius-sm);
-}
-
-.conversation-usage__comparison meter::-moz-meter-bar {
-  background: var(--st-accent);
 }
 
 .conversation-usage .chat-details-usage__totals {
@@ -178,15 +170,6 @@
 .conversation-usage .usage-chart__mark .usage-chart__track {
   grid-column: 1 / -1;
   grid-row: 2;
-}
-
-.conversation-usage__split {
-  border-radius: var(--k-radius-sm);
-  overflow: hidden;
-}
-
-.conversation-usage__split .usage-chart__bar {
-  border-radius: 0;
 }
 
 .conversation-usage__split + dl dt .usage-chart__bar {
@@ -213,7 +196,7 @@
 
 .conversation-usage__table th,
 .conversation-usage__table td {
-  padding: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
   text-align: start;
 }

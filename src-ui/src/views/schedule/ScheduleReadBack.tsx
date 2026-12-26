@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
+import { SkeletonBlock } from '../../components/state';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { runInstant } from '../../utils/runTime';
@@ -22,6 +23,7 @@ export function scheduleMoment(time: number, timezone?: string): string {
 interface ReadBackProps {
   schedule: SchedulerSchedule;
   paused?: boolean;
+  holdReason?: string;
   finished?: boolean;
   nextRun?: string;
   scope?: NonNullable<ClientRequestOptions['requestScope']> & {
@@ -42,7 +44,9 @@ export function ScheduleReadBack(props: ReadBackProps) {
 function HostScheduleReadBack(props: ReadBackProps) {
   const cron = props.schedule.kind === 'cron' ? props.schedule : undefined;
   const result = usePreviewSchedule(
-    props.previewEnabled === false ? null : (cron?.expr ?? null),
+    props.previewEnabled === false || props.holdReason
+      ? null
+      : (cron?.expr ?? null),
     cron?.timezone,
   );
   return <ReadBack {...props} result={result} />;
@@ -78,6 +82,7 @@ function ScopedScheduleReadBack(
 function ReadBack({
   schedule,
   paused = false,
+  holdReason,
   finished = false,
   nextRun,
   previewEnabled,
@@ -92,39 +97,48 @@ function ReadBack({
     .map((value) => Date.parse(value))
     .filter(Number.isFinite)
     .slice(0, 3);
-  const intervalStart =
-    nextRun === undefined
-      ? Date.now() + (schedule.kind === 'every' ? schedule.everyMs : 0)
-      : Date.parse(nextRun);
   const sentence = scheduleSentence(
     schedule,
     showScheduleZone ? timezone : browserTimeZone(),
   );
-  const resumeTime = schedule.kind === 'cron' ? dates[0] : undefined;
-  const detail = paused
-    ? `No runs while paused.${resumeTime === undefined ? '' : ` Resumes with the next ${scheduleMoment(resumeTime, timezone)}.`}`
-    : finished
-      ? undefined
-      : schedule.kind === 'at'
-        ? 'Runs once'
-        : schedule.kind === 'every'
-          ? Number.isFinite(intervalStart)
-            ? `${nextRun === undefined ? 'First run about' : 'Next run'} ${scheduleMoment(intervalStart)}, then ${sentence.toLowerCase()}`
-            : undefined
-          : dates.length
-            ? `Next: ${dates.map((time) => scheduleMoment(time, timezone)).join(' · ')}`
-            : previewEnabled !== false && isLoading
-              ? 'Checking next runs…'
-              : previewEnabled !== false && isError
-                ? 'Couldn’t read the next runs.'
-                : undefined;
+  function describeNextRun() {
+    if (holdReason) return holdReason;
+    if (paused) {
+      const resumeTime = schedule.kind === 'cron' ? dates[0] : undefined;
+      return resumeTime === undefined
+        ? 'No runs while paused.'
+        : `No runs while paused. Resumes with the next ${scheduleMoment(resumeTime, timezone)}.`;
+    }
+    if (finished) return undefined;
+    if (schedule.kind === 'at') return 'Runs once';
+    if (schedule.kind === 'every') {
+      const start =
+        nextRun === undefined
+          ? Date.now() + schedule.everyMs
+          : Date.parse(nextRun);
+      if (!Number.isFinite(start)) return undefined;
+      const label = nextRun === undefined ? 'First run about' : 'Next run';
+      return `${label} ${scheduleMoment(start)}, then ${sentence.toLowerCase()}`;
+    }
+    if (previewEnabled === false) return undefined;
+    if (dates.length)
+      return `Next: ${dates.map((time) => scheduleMoment(time, timezone)).join(' · ')}`;
+    if (isLoading) return <SkeletonBlock count={1} label="Loading next runs" />;
+    if (isError) return 'Couldn’t read the next runs.';
+    return undefined;
+  }
+  const detail = describeNextRun();
   return (
     <div className="schedule-read-back" aria-live="polite">
       <p className="schedule-read-back__rule">
         {sentence}
         {showScheduleZone && timezone && ` · ${timezone}`}
       </p>
-      {detail && <p className="schedule-read-back__next">{detail}</p>}
+      {typeof detail === 'string' ? (
+        <p className="schedule-read-back__next">{detail}</p>
+      ) : (
+        detail
+      )}
     </div>
   );
 }

@@ -2709,6 +2709,14 @@ test('switching chats before autosave keeps both messages after reload', async (
   expect((await storedDrafts())['chat-review'].text).toBe(
     'Second draft after switching',
   );
+  // After a reload the list holds a chat's change to "Working" for a moment
+  // (`useHeldLifecycles`). That timer has to end before the clock stands still.
+  // Home's rows, behind the chat, do not hold it.
+  await expect(
+    page
+      .locator('.mobile-inbox .chat-dock-inbox__row')
+      .filter({ hasText: 'Working' }),
+  ).toBeAttached();
   // Clearing cancels the pending edit. Neither a switch nor its old timer
   // may write it back after the user chose Clear message.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
@@ -4467,8 +4475,12 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 852, height: 393 });
+      // A live stream: without one the row stays to show Reconnecting, which
+      // the next test covers.
+      await installMockOrchestrationSse(page, { generalEvents: true });
       await mockChatShell(page);
       const textarea = await openComposer(page, true);
+      await waitForMockOrchestrationSse(page);
       await page.evaluate(
         (theme) => document.documentElement.setAttribute('data-theme', theme),
         theme,
@@ -5459,7 +5471,7 @@ test('right-dock composer spans the dock width (#1006)', async ({ page }) => {
   for (let i = 0; i < 3; i++) {
     const cls = (await chatDock.getAttribute('class')) ?? '';
     if (/chat-dock--right/.test(cls)) break;
-    await page.keyboard.press('Meta+Shift+M');
+    await page.keyboard.press('ControlOrMeta+Shift+M');
     await expect
       .poll(async () => (await chatDock.getAttribute('class')) ?? '')
       .not.toBe(cls);
@@ -8180,7 +8192,7 @@ async function queueSendForRetry(
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
-  ).toHaveAttribute('aria-label', /Can't connect/, { timeout: 30_000 });
+  ).toHaveAttribute('aria-label', /Offline/, { timeout: 30_000 });
   if (options.maximize) await expandMobileDock(page);
   await closeRunSetup(page);
   await textarea.fill('Message that has to be retried');
@@ -8292,16 +8304,10 @@ for (const [name, viewport, maximize] of [
       withHistory: !maximize,
     });
     // Short enough that the transcript cannot show its own Discard, so the
-    // composer carries it. The reconnect toast is dismissed first: it is
-    // unrelated to the queued send and covers the top of the transcript.
-    const reconnectWarning = page.getByTestId('toast-card').filter({
-      hasText: /lost\. Reconnecting/,
-    });
+    // composer carries it. The Station button alone says that Station is away,
+    // so no notice covers the top of the transcript.
     if (!maximize) {
-      await reconnectWarning
-        .getByRole('button', { name: 'Dismiss notification' })
-        .click();
-      await expect(reconnectWarning).toBeHidden();
+      await expect(page.getByTestId('toast-card')).toHaveCount(0);
       await setVisualViewport(page, HALF_DOCK_KEYBOARD_VIEWPORT);
     }
     await expect
@@ -8359,7 +8365,6 @@ for (const [name, viewport, maximize] of [
       });
       const scrollPosition = () =>
         transcript.evaluate((element) => element.scrollTop);
-      await expect(reconnectWarning).toBeHidden();
       await expect.poll(scrollPosition).toBeGreaterThan(120);
       await transcript.hover();
       const bottom = await scrollPosition();

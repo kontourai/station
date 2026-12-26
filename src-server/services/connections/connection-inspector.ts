@@ -73,6 +73,12 @@ type InspectedPublicConnection = {
 type ConnectionInspectionRequest = {
   kind: 'runtime-capability-inventory';
   signal?: AbortSignal;
+  /**
+   * One limit for every engine's readiness check in this read. When it ends,
+   * an engine that has not answered reads as "could not verify" and the
+   * engines that did keep their result. `signal` ends the whole read instead.
+   */
+  checkSignal?: AbortSignal;
   concurrency?: number;
   includeCommands?: boolean;
   /**
@@ -281,8 +287,12 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         async (config) =>
           [
             config.id,
-            await this.signInGateRows(acpAdapter!, config, request.signal, () =>
-              gatePartial.add(config.id),
+            await this.signInGateRows(
+              acpAdapter!,
+              config,
+              request.signal,
+              request.checkSignal,
+              () => gatePartial.add(config.id),
             ),
           ] as const,
         request.signal,
@@ -303,9 +313,9 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       const requiredMissing = enabled ? (gateRows.get(config.id) ?? []) : [];
       const status = !enabled
         ? 'disabled'
-        : requiredMissing.length > 0
+        : requiredMissing.length > 0 && !gatePartial.has(config.id)
           ? 'missing_prerequisites'
-          : liveStatus?.status === 'available'
+          : liveStatus?.status === 'available' && !gatePartial.has(config.id)
             ? 'ready'
             : 'degraded';
       const prerequisites: Prerequisite[] = [
@@ -422,6 +432,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       request.disableHostDiscovery === true &&
       engineIdForAdapter(adapter) !== 'station';
     let probePartial = false;
+    let unverified = false;
     // #4520: an engine the managed policy does not allow is never probed or
     // asked for its models: both can start the engine's program.
     const managedAllowed = engineAllowedByManagedPolicy(adapter.provider);
@@ -450,8 +461,10 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             adapter,
             engineIdValue,
             request.signal,
+            request.checkSignal,
             () => {
               probePartial = true;
+              unverified = true;
             },
             !mayStart,
           );
@@ -463,10 +476,12 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     });
     let liveCatalog: ProviderAdapterModelCatalog | undefined;
     let liveDiscoveryFailed = false;
+    // An engine that did not answer its check is not asked anything else.
     const discoverModels =
       !hostDiscoveryDisabled &&
       managedAllowed &&
       mayStart &&
+      !unverified &&
       request.includeModelCatalog !== false;
     if (discoverModels) {
       try {
@@ -536,6 +551,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     if (
       !hostDiscoveryDisabled &&
       mayStart &&
+      !unverified &&
       request.includeCommands !== false
     ) {
       try {
@@ -575,7 +591,9 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         engineId: engineIdForAdapter(adapter),
         inspectionPartial: probePartial,
         readinessState: readiness.state,
-        readinessReason: readiness.reason,
+        readinessReason: unverified
+          ? `Station could not verify ${adapter.metadata.displayName}.`
+          : readiness.reason,
       },
       setup: runtimeSetupState(
         appConfig,
@@ -600,7 +618,11 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         settings.credentialRecovery,
       ),
       prerequisites,
-      status: connectionStatusFromRuntimeReadiness(readiness),
+      // Not checked is neither ready nor missing something.
+      status:
+        unverified && enabled
+          ? 'degraded'
+          : connectionStatusFromRuntimeReadiness(readiness),
       lastCheckedAt: null,
     };
   }
@@ -609,24 +631,27 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     adapter: ProviderAdapterShape,
     engineIdValue: EngineId,
     signal: AbortSignal | undefined,
+    checkSignal: AbortSignal | undefined,
     partial: () => void,
     detectOnly: boolean,
   ): Promise<Prerequisite[]> {
+    const limit = eitherSignal(signal, checkSignal);
     try {
+      throwIfAborted(limit);
       const probe = this.observeAdapter(
         adapter,
         'prerequisites',
-        signal,
+        limit,
         () =>
           adapter.getPrerequisites?.({
-            signal,
+            signal: limit,
             ...(detectOnly ? { detectOnly } : {}),
           }) ?? Promise.resolve([]),
       );
       return getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
         adapter.metadata.abortSettlement === 'await'
-        ? await this.inspectWithSettlement(probe, signal)
-        : await raceWithSignal(probe, signal);
+        ? await this.inspectWithSettlement(probe, limit)
+        : await raceWithSignal(probe, limit);
     } catch {
       throwIfAborted(signal);
       partial();
@@ -636,7 +661,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
           name: `${adapter.metadata.displayName} inspection`,
           description:
             'Station could not verify this connection’s prerequisites. Retry inspection before using it.',
-          status: 'missing',
+          status: 'error',
           category: 'required',
         },
       ];
@@ -653,21 +678,24 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     acpAdapter: ProviderAdapterShape,
     config: ACPConnectionConfig,
     signal: AbortSignal | undefined,
+    checkSignal: AbortSignal | undefined,
     partial: () => void,
   ): Promise<Prerequisite[]> {
+    const limit = eitherSignal(signal, checkSignal);
     try {
+      throwIfAborted(limit);
       const rows = await raceWithSignal(
         this.observeAdapter(
           acpAdapter,
           `prerequisites:${config.id}`,
-          signal,
+          limit,
           () =>
             acpAdapter.getPrerequisites?.({
-              ...(signal ? { signal } : {}),
+              ...(limit ? { signal: limit } : {}),
               connectionId: config.id,
             }) ?? Promise.resolve([]),
         ),
-        signal,
+        limit,
       );
       return rows.filter(
         (row) => row.category === 'required' && row.status !== 'installed',
@@ -681,7 +709,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
           name: `${config.name || config.id} inspection`,
           description:
             'Station could not verify this engine’s prerequisites. Retry inspection before using it.',
-          status: 'missing',
+          status: 'error',
           category: 'required',
         },
       ];
@@ -711,6 +739,14 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       throw error;
     }
   }
+}
+
+/** A signal that ends with whichever of the two ends first. */
+function eitherSignal(
+  signal: AbortSignal | undefined,
+  other: AbortSignal | undefined,
+): AbortSignal | undefined {
+  return signal && other ? AbortSignal.any([signal, other]) : (signal ?? other);
 }
 
 function isTimeoutAbort(signal: AbortSignal | undefined): boolean {

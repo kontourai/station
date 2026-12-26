@@ -1,8 +1,8 @@
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
-  FORCED_STOP_REASON,
-  STALL_FORCED_STOP_REASON,
+  SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+  stoppedTurnReason,
   TURN_ENGINE_ENDED_CONTINUE_PROMPT,
   TURN_ENGINE_ENDED_MESSAGE,
   TURN_INTERRUPTED_MESSAGE,
@@ -10,6 +10,7 @@ import {
 } from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatMessage } from '../../../types';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
+import { oncePerMessage } from '../oncePerMessage';
 import {
   isToolCallPart,
   type RunBlock,
@@ -105,64 +106,23 @@ export function endedTurnMarker(
   return outcome === 'completed' ? 'No reply' : undefined;
 }
 
-/** A stop with no reason worth showing: the person's own Stop. */
-const PLAIN_STOP_REASONS = new Set([
-  'interrupted',
-  'stopped',
-  'cancelled',
-  'canceled',
-]);
-
-/** Short lines for the stop reasons engines and Station write as tokens. */
-const STOP_REASON_LINES: Record<string, string> = {
-  'engine-restarted': 'The agent restarted',
-  'engine-ended-before-start': 'The agent exited before starting',
-  superseded: 'Replaced by a newer message',
-  [TURN_INTERRUPTED_MESSAGE]: 'Station restarted mid-turn',
-};
-
-/**
- * Who stopped the turn: Station's record, or, for a forced Stop from before
- * that record existed, the reason the forced Stop wrote (the plain one is
- * only ever the person's).
- */
-function stoppedBy(
-  msg: Pick<ChatMessage, 'turnStoppedBy'>,
-  reason: string | undefined,
-): ChatMessage['turnStoppedBy'] {
-  if (msg.turnStoppedBy) return msg.turnStoppedBy;
-  if (reason === FORCED_STOP_REASON) return 'person';
-  if (reason === STALL_FORCED_STOP_REASON) return 'stall';
-  return undefined;
-}
-
 /**
  * Why a stopped turn with nothing to show stopped, when it was not the
- * person's own Stop: a second line under "Stopped". Station's own record of
- * who stopped it wins; otherwise the engine's reason, as a known short line
- * or as written, cut to one line (its full text is the tooltip).
+ * person's own Stop: a second line under "Canceled", in the words the
+ * transcript uses when a stopped turn has text (`stoppedTurnReason`).
  */
 export function endedTurnStopDetail(
   msg: Pick<ChatMessage, 'turnEnded' | 'turnEndedReason' | 'turnStoppedBy'>,
 ): { text: string; title?: string } | undefined {
   if (msg.turnEnded !== 'aborted') return;
-  const reason = msg.turnEndedReason?.trim();
-  const by = stoppedBy(msg, reason);
-  if (by === 'person') return;
-  const text =
-    by === 'stall'
-      ? 'No progress for too long'
-      : by === 'restart'
-        ? 'Station restarted mid-turn'
-        : reason && !PLAIN_STOP_REASONS.has(reason)
-          ? (STOP_REASON_LINES[reason] ?? reason)
-          : undefined;
+  const text = stoppedTurnReason(msg.turnEndedReason, msg.turnStoppedBy);
   if (!text) return;
-  // A reason with no short line of its own is the tooltip, in full.
-  return reason &&
+  // A sentence that a short line stands for is the tooltip, in full, unless
+  // the line already says all of it.
+  const reason = msg.turnEndedReason?.trim();
+  return reason?.includes(' ') &&
     reason !== text &&
-    !PLAIN_STOP_REASONS.has(reason) &&
-    !(reason in STOP_REASON_LINES)
+    reason !== TURN_INTERRUPTED_MESSAGE
     ? { text, title: reason }
     : { text };
 }
@@ -241,6 +201,12 @@ function interruptedContinuationNote(
   };
 }
 
+/** The prompt Continue sends after a sign-in; only its text tells it. */
+const continuesAfterSignIn = oncePerMessage(
+  (msg: Pick<ChatMessage, 'content'>) =>
+    msg.content?.trim() === SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+);
+
 /**
  * The marker for a message Station sent into the chat itself, or undefined
  * for any other row: the prompt Continue sends, a check-back the agent
@@ -264,6 +230,12 @@ export function stationSentNote(
   const continued = interruptedContinuationNote(msg);
   if (continued) return { kind: 'continued', ...continued };
   if (msg.role !== 'user') return;
+  if (continuesAfterSignIn(msg))
+    return {
+      kind: 'continued',
+      label: 'Continued after signing in',
+      summary: 'Station asked the agent to check its work first',
+    };
   if (msg.stationMemoryContinuation)
     return {
       kind: 'continued',

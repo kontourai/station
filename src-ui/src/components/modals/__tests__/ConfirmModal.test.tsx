@@ -74,11 +74,13 @@ describe('ConfirmModal focus contract (station#1110)', () => {
     );
 
     const confirm = screen.getByRole('button', { name: 'Remove' });
+    confirm.focus();
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledOnce();
     view.rerender(<TriggerHarness onConfirm={onConfirm} pending />);
     const pending = screen.getByRole('button', { name: 'Remove…' });
     expect(pending).toBe(confirm);
+    expect(document.activeElement).toBe(confirm);
     expect(pending).toHaveProperty('disabled', false);
     expect(pending.getAttribute('aria-busy')).toBe('true');
     expect(pending.getAttribute('aria-disabled')).toBe('true');

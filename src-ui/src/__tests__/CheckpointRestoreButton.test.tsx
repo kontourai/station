@@ -37,6 +37,7 @@ vi.mock('../contexts/ToastContext', () => ({
 }));
 
 import { CheckpointRestoreButton } from '../components/chat/CheckpointRestoreButton';
+import { ConversationConnectionContext } from '../components/conversation/ConversationConnectionContext';
 
 function mount() {
   const client = new QueryClient();
@@ -118,6 +119,24 @@ test('confirms the exact preview and explains a proven pre-effect refusal', asyn
     'turn-1',
     result,
     expect.objectContaining({ authorityKey: 'authority-1' }),
+  );
+});
+
+test('a chat in a folder Station cannot name is given as the reason', async () => {
+  confirm.mockRejectedValueOnce(
+    Object.assign(new Error('Workspace checkpoint restore failed'), {
+      status: 409,
+      reason: 'workspace_of_active_turn_unknown',
+    }),
+  );
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Restore workspace to here…' }),
+  );
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Another chat is working, and Station can’t tell in which folder. Wait until it has finished, then review a new preview. No files were changed.',
   );
 });
 
@@ -312,4 +331,26 @@ test('a late confirmation from an expired authority cannot invalidate or reopen 
   expect(invalidate).not.toHaveBeenCalled();
   expect(toast).not.toHaveBeenCalled();
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test.each([
+  ['another Station', 'direct-connection-required', 0],
+  ['a device without the permission', 'permission-required', 1],
+])('a chat reached through %s', (_name, reason, buttons) => {
+  const target = {
+    apiBase: 'http://station.test',
+    requestScope: { isCurrent: () => true },
+    station: {
+      isCurrent: () => true,
+      capabilities: { checkpointRestore: { state: 'denied', reason } },
+    },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConversationConnectionContext.Provider value={target as never}>
+        <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
+      </ConversationConnectionContext.Provider>
+    </QueryClientProvider>,
+  );
+  expect(screen.queryAllByRole('button')).toHaveLength(buttons);
 });

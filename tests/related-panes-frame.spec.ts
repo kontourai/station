@@ -133,7 +133,7 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
     const installed = await installPluginWithConsent(live.api, pluginDir, {
       env: stationEnv,
     });
-    expect(installed.success).toBe(true);
+    expect(installed.success, JSON.stringify(installed)).toBe(true);
 
     workspaceDir = mkdtempSync(join(tmpdir(), 'station-related-frame-'));
     const created = await authenticatedE2EFetch(

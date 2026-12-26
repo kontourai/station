@@ -1,0 +1,29 @@
+{
+  "revision": "38e534e583b1693a29704f88fa4e399f969f2c8e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the public Agent hooks, raw Agent client, HTTP authority resolver and editor through delayed create, enable and delete. Each scoped hook keeps its original Station and account across a scheduled mutation. Existing callers without a scope retain default connection lookup. The API tool catalog still uses agentQueries and useAgentToolsQuery. No transport format, route, UI export, theme, dialog or server persistence change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Traced the public Agent hooks, raw Agent client, HTTP authority resolver and editor through delayed create, enable and delete. Each scoped hook keeps its original Station and account across a scheduled mutation. Existing callers without a scope retain default connection lookup. The API tool catalog still uses agentQueries and useAgentToolsQuery. No transport format, route, UI export, theme, dialog or server persistence change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced the public Agent hooks, raw Agent client, HTTP authority resolver and editor through delayed create, enable and delete. Each scoped hook keeps its original Station and account across a scheduled mutation. Existing callers without a scope retain default connection lookup. The API tool catalog still uses agentQueries and useAgentToolsQuery. No transport format, route, UI export, theme, dialog or server persistence change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced the public Agent hooks, raw Agent client, HTTP authority resolver and editor through delayed create, enable and delete. Each scoped hook keeps its original Station and account across a scheduled mutation. Existing callers without a scope retain default connection lookup. The API tool catalog still uses agentQueries and useAgentToolsQuery. No transport format, route, UI export, theme, dialog or server persistence change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the public Agent hooks, raw Agent client, HTTP authority resolver and editor through delayed create, enable and delete. Each scoped hook keeps its original Station and account across a scheduled mutation. Existing callers without a scope retain default connection lookup. The API tool catalog still uses agentQueries and useAgentToolsQuery. No transport format, route, UI export, theme, dialog or server persistence change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the public Agent hooks, raw Agent client, HTTP authority resolver and editor through delayed create, enable and delete. Each scoped hook keeps its original Station and account across a scheduled mutation. Existing callers without a scope retain default connection lookup. The API tool catalog still uses agentQueries and useAgentToolsQuery. No transport format, route, UI export, theme, dialog or server persistence change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed Agent editor authority, selection changes, catalog reads, activation errors and the existing save path. Create, Delete and Enable require current host access and retain the original request scope. A late result must respect the current editor visit. This changes neither Agent tool admission nor the saved connection, credential or relay contract.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed Agent editor authority, selection changes, catalog reads, activation errors and the existing save path. Create, Delete and Enable require current host access and retain the original request scope. A late result must respect the current editor visit. This changes neither Agent tool admission nor the saved connection, credential or relay contract.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked credential recovery, profile refs, the editor form and the execution update payload. With no alternatives, an unpinned Agent displays the engine account as text. A missing saved selection remains visible and can be explicitly cleared. Loading or failed reads do not establish that a profile is absent. No sign-in or account switching performed.","inputs":["src-ui/src/views/agent-editor/AgentEditorCredentialProfile.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed the account selector and recovery after a Station or account change against the identity inventory. The Agent slug, engine identity and default selection rules are unchanged. A write that has reached the server may already have persisted.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the Agent editor write signatures with the root SDK exports and public integration guidance. Optional request scope uses the existing public identity type, keeps legacy calls valid and changes no package path or plugin dependency rule.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Compared the Agent editor write signatures with the root SDK exports and public integration guidance. Optional request scope uses the existing public identity type, keeps legacy calls valid and changes no package path or plugin dependency rule.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

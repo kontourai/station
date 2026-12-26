@@ -1,18 +1,14 @@
 import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
-import {
-  useApplyCredentialProfileMutation,
-  useCredentialRecoveryQuery,
-  useModelConnectionsQuery,
-} from '@kontourai/station-sdk';
-import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
+import { useModelConnectionsQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useEngineAccountSwitch } from '../../hooks/useEngineAccountSwitch';
+import { accountSwitchWarning } from '../../hooks/useEngineRecovery';
 import {
   deriveConnectionHealth,
   modelHealthInput,
@@ -68,17 +64,16 @@ export function EngineRunsThrough({
   feedback: ReactNode;
 }) {
   const id = useId();
-  const scope = useHostRequestAuthorityScope();
   const { data: providers = [] } = useModelConnectionsQuery();
-  // Without a scope the query is off, and the scope it would read is unused.
-  const accounts = useEngineAccountsQuery(
-    connection.id,
-    scope as NonNullable<typeof scope>,
-    !!scope,
-  );
-  const recovery = useCredentialRecoveryQuery(connection.id);
-  const apply = useApplyCredentialProfileMutation();
-  const [account, setAccount] = useState<string | null>(null);
+  const {
+    known,
+    active,
+    canSwitch,
+    apply,
+    selected: account,
+    choose,
+    confirm,
+  } = useEngineAccountSwitch(connection.id);
 
   const selected =
     typeof connection.config.proxyConnectionId === 'string'
@@ -152,9 +147,7 @@ export function EngineRunsThrough({
     : [];
 
   const own = engine ? subscriptionName(engine) : 'Your account';
-  const known = accounts.data?.accounts ?? [];
-  const active = accounts.data?.activeProfileRef ?? null;
-  const canSwitch = recovery.data?.application?.capability === 'restart_resume';
+  const activeAccount = known.find((entry) => entry.ref === active);
   const showAccount = !selected && !custom && known.length > 0;
 
   function chooseProvider(value: string) {
@@ -218,22 +211,32 @@ export function EngineRunsThrough({
             </label>
             <Select
               id={`${id}-account`}
-              value={account ?? active ?? ''}
+              value={account?.ref ?? activeAccount?.ref ?? ''}
               disabled={!canSwitch || saving || apply.isPending}
-              onChange={(event) => setAccount(event.target.value || null)}
+              onChange={(event) => choose(event.target.value || null)}
             >
-              {known.map((entry) => (
-                <option
-                  key={entry.ref ?? 'default'}
-                  value={entry.ref ?? ''}
-                  // The default account is the engine's own sign-in: there is
-                  // nothing to apply, so it is only ever the one in use.
-                  disabled={entry.ref === null && active !== null}
-                >
-                  {entry.label}
-                  {entry.ref === active ? ' · in use' : ''}
+              {!activeAccount && (
+                <option value="" disabled>
+                  Current account unavailable
                 </option>
-              ))}
+              )}
+              {known
+                .filter(
+                  (entry) => entry.ref !== null || entry === activeAccount,
+                )
+                .map((entry) => (
+                  <option
+                    key={entry.ref ?? 'default'}
+                    value={entry.ref ?? ''}
+                    disabled={
+                      entry.ref !== active &&
+                      entry.authState !== 'authenticated'
+                    }
+                  >
+                    {entry.label}
+                    {entry.ref === active ? ' · in use' : ''}
+                  </option>
+                ))}
             </Select>
           </div>
         )}
@@ -297,11 +300,9 @@ export function EngineRunsThrough({
           Changing providers clears this engine's saved environment variables.
         </p>
       )}
-      {/* Whatever Provider and Account are set to, a change here reaches every
-          chat on the engine, so the warning is always in view before one. */}
       <p className="engine-runs-through__note">
-        Changing this affects every {engineName} chat on this Station, including
-        ones already open.
+        Changing providers affects every {engineName} chat on this Station,
+        including ones already open.
       </p>
       <InlineLink
         to="/customize/providers"
@@ -311,30 +312,19 @@ export function EngineRunsThrough({
       </InlineLink>
       {apply.isError && (
         <p className="engine-runs-through__note" role="alert">
-          Station couldn't switch the account. {engineName} is still on the
-          account that was in use.
+          Station couldn't confirm the switch. Check the current account before
+          retrying.
         </p>
       )}
       <ConfirmModal
-        isOpen={account !== null}
-        title="Switch to this account"
-        message="One engine turn checks this account first and may be billed. If the check fails, the current account stays active."
+        isOpen={!!account && showAccount}
+        title={`Use ${account?.label ?? 'this account'} for ${engineName}?`}
+        message={accountSwitchWarning}
         confirmLabel="Check and switch"
         cancelLabel="Cancel"
         variant="warning"
-        onCancel={() => setAccount(null)}
-        onConfirm={() => {
-          if (account === null) return;
-          setAccount(null);
-          apply.mutate(
-            { id: connection.id, ref: account, confirmed: true },
-            {
-              onSuccess: () => {
-                void accounts.refetch();
-              },
-            },
-          );
-        }}
+        onCancel={() => choose(null)}
+        onConfirm={confirm}
       />
     </PageSection>
   );

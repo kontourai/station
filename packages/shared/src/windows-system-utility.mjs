@@ -31,6 +31,20 @@ export function windowsSystemUtilityPath(utility, env = process.env) {
   }
 }
 
+/**
+ * A program for Windows PowerShell that loads only the modules Windows ships.
+ *
+ * A process started from PowerShell 7 inherits its `PSModulePath`, where
+ * Windows PowerShell finds modules it cannot load, so commands such as
+ * `Get-Acl` or `ConvertFrom-Json` can fail. The first statement points the
+ * path at the shell's own folder. It changes that one process, whoever starts
+ * it, and never the caller's environment or a person's own shell. It also
+ * keeps a module in the person's folders from standing in for a built-in one.
+ */
+export function windowsPowerShellProgram(program) {
+  return `$env:PSModulePath = $PSHOME + '\\Modules'; ${program}`;
+}
+
 function localAbsoluteDirectory(value) {
   return typeof value === 'string' &&
     win32.isAbsolute(value) &&

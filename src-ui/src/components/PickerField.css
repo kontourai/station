@@ -1,0 +1,104 @@
+/* A time or date field: the kit's input, with Station's own icon at its end. */
+.picker-field {
+  position: relative;
+  display: inline-grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.picker-field > .control {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline-end: calc(var(--k-space-6) + var(--k-space-3));
+}
+.picker-field__icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--k-space-3);
+  display: grid;
+  place-items: center;
+  color: var(--k-text-muted);
+  pointer-events: none;
+}
+.picker-field__icon > svg {
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+}
+/* The browser's calendar and a phone's wheel follow Station's theme. */
+[data-theme="dark"] .picker-field > input {
+  color-scheme: dark;
+}
+/* The browser's own mark is not drawn, but still opens its picker where
+   Station's icon is. */
+.picker-field > .control::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: calc(var(--k-space-6) + var(--k-space-4));
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+/* A phone's time: Station writes the value, the phone's wheel changes it. */
+.picker-field__native {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+}
+.picker-field:has(> .picker-field__native:focus-visible) > .control {
+  outline: 2px solid var(--k-focus, var(--k-brand));
+  outline-offset: 2px;
+}
+.picker-field:has(> .picker-field__native:disabled) > .control {
+  opacity: 0.58;
+}
+.picker-field__face {
+  display: flex;
+  align-items: center;
+}
+.picker-field__face[data-empty] {
+  color: var(--k-text-muted);
+}
+/* An iPhone gives a date its own width and centres its text, whatever the
+   field says, until its own look is switched off. */
+.picker-field > :is([type="date"], [type="datetime-local"]) {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.picker-field > .control::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: start;
+}
+/* The browser insets each part of a date by a pixel; this lines its text up
+   with the fields around it. */
+.picker-field > .control::-webkit-datetime-edit {
+  margin-inline-start: -1px;
+  padding: 0;
+}
+.picker-field__times {
+  max-block-size: 15rem;
+  padding: var(--k-space-1);
+}
+/* With the panel's own padding, a time starts under the field's text. */
+.picker-field__time,
+.picker-field__hint {
+  padding: var(--k-space-1) var(--k-space-2);
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text);
+  font-size: var(--st-prose);
+}
+.picker-field__time {
+  cursor: pointer;
+}
+.picker-field__time:hover {
+  background: var(--st-hover);
+}
+.picker-field__time[aria-selected="true"] {
+  background: var(--st-selected);
+}
+.picker-field__hint {
+  color: var(--k-text-muted);
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the pages that cite this journey. It adds the ordinary-lead case and holds the signed-in Claude case for a decision; the coverage matrix and manifest say so. The comment, clip and capture cases are unchanged.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the pages that cite this journey. It adds the ordinary-lead case and holds the signed-in Claude case for a decision; the coverage matrix and manifest say so. The comment, clip and capture cases are unchanged.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the pages that cite this journey. It adds the ordinary-lead case and holds the signed-in Claude case for a decision; the coverage matrix and manifest say so. The comment, clip and capture cases are unchanged.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the pages that cite this journey. It adds the ordinary-lead case and holds the signed-in Claude case for a decision; the coverage matrix and manifest say so. The comment, clip and capture cases are unchanged.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the pages that cite this journey. It adds the ordinary-lead case and holds the signed-in Claude case for a decision; the coverage matrix and manifest say so. The comment, clip and capture cases are unchanged.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

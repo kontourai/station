@@ -685,6 +685,24 @@ export function runDiff(options, { log = console.log } = {}) {
   // scope is the same shape and gets the same refusal; a genuinely empty
   // scope (`rows.length === 0`, nothing to check at all) is not — there is
   // nothing to have silently skipped.
+  //
+  // One shape is not vacuous: the PR check names a few screens and a healthy
+  // baseline has no entry for any of them. No reference picture exists to
+  // compare, so it passes and says which screens a person has to look at.
+  const withoutReference =
+    options.reportOnly &&
+    Boolean(options.screens) &&
+    baseline.screens.length > 0 &&
+    rows.length > 0 &&
+    newCount === rows.length;
+  if (withoutReference) {
+    log(
+      `[screenshot-diff] NOTHING TO COMPARE: none of the ${newCount} selected ` +
+        `screen(s) has a reference picture, so inspect them by eye: ` +
+        `${rows.map((row) => row.name).join(', ')}`,
+    );
+    return { exitCode: 0, rows, comparisons, failing: [] };
+  }
   if (comparisons === 0 && rows.length > 0) {
     log(
       `[screenshot-diff] REFUSED: 0 actual comparisons across ${rows.length} ` +

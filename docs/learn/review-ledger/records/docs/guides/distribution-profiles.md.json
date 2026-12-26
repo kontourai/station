@@ -28,7 +28,15 @@
 
     "src-ui/src/components/app-views/AddViewMenu.tsx",
 
-    "src-ui/src/views/project-settings/ViewsSection.tsx"
+    "src-ui/src/views/project-settings/ViewsSection.tsx",
+
+    "src-server/runtime/bootstrap/runtime-http.ts",
+
+    "src-server/runtime/bootstrap/__tests__/runtime-http.test.ts",
+
+    "src-ui/src/hooks/useServerEventsListener.ts",
+
+    "src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"
   ],
 
   "checks": [

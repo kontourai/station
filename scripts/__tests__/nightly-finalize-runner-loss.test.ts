@@ -420,7 +420,7 @@ describe.skipIf(process.platform === 'win32')(
       const { name: _d, needs: _e, if: _f, ...secondRest } = second;
       // Same image, environment, permissions, timeout, env and steps.
       expect(secondRest).toEqual(firstRest);
-      expect(second['runs-on']).toBe('macos-15');
+      expect(second['runs-on']).toBe('ubuntu-22.04');
       expect(second.needs).toEqual([
         ...(first.needs ?? []),
         'protected-finalize',

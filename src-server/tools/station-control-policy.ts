@@ -860,7 +860,11 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // operator-wide configuration, read at the same bound-operator tier.
   list_delegation_environments: {
     ...OPERATOR_READ,
-    routes: [get('/api/environments/ssh'), get('/api/environments/peers')],
+    routes: [
+      get('/api/environments/ssh'),
+      get('/api/environments/peers'),
+      get('/api/system/machine'),
+    ],
   },
   list_delegation_targets: {
     // Local discovery shares dispatch's Project scope. A saved Environment
@@ -919,6 +923,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/cancel-subscription')],
   },
+  watch_pull_request: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/watch-pull-request')],
+  },
   watch_pull_request_status: {
     assurance: 'any',
     role: 'project',
@@ -926,6 +938,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/watch-pull-request')],
+  },
+  watch_workflow_run: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/watch-workflow-run')],
   },
   interrupt_session: {
     assurance: 'any',

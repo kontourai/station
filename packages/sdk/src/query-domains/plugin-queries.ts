@@ -1,6 +1,8 @@
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
 import { _getApiBase } from '../api';
+import { apiErrorMessage } from '../api-core';
 import { hasCapability } from '../capability';
+import { authenticatedFetch } from '../client/http';
 import {
   checkPluginUpdates,
   type InstalledPluginRecord,
@@ -220,28 +222,6 @@ export function useRegistryPluginsQuery(config?: QueryConfig<any>) {
   );
 }
 
-import { authenticatedFetch } from '../client/http';
-
-// ── Workspace Home role (station#3122 stage 3) ─────────
-// The grant record is server-side; this build ships the read and revoke
-// legs only. The status DOES ride the shared TanStack Query cache (5-minute
-// staleTime through `useApiQuery`) — the honest authority rule is not "no
-// cache" but "a cached `granted` never survives the server being unable to
-// affirm it": `useWorkspaceHomeRoleStatus` (src-ui) consults `isError` and
-// renders the floor whenever the last read failed, and every payload is
-// reparsed fail-closed through the contract, so a value no server derived
-// can never mount anything. There is NO client-side write path: granting
-// awaits the distinct-origin consent surface, scoped separately.
-
-import {
-  parseWorkspaceHomeRoleStatus,
-  type WorkspaceHomeRoleStatus,
-} from '@kontourai/station-contracts/workspace-home-role';
-
-import { apiErrorMessage } from '../api-core';
-import { unlessDeadline } from '../client/request-deadline';
-export const WORKSPACE_HOME_ROLE_QUERY_KEY = ['workspace-home-role'] as const;
-
 export interface WorkspaceHomeRoleCandidateRecord {
   pluginName: string;
   paneId: string;
@@ -261,36 +241,6 @@ export interface WorkspaceHomeRoleRequestRecord {
    * runtime (review LOW).
    */
   reviewUrl?: string | null;
-}
-
-/**
- * The server's derived Home role standing, reparsed fail-closed by the
- * contract on the client — a malformed payload reads as `none` (the
- * built-in floor), never as a grant.
- */
-export async function fetchWorkspaceHomeRoleStatus(): Promise<WorkspaceHomeRoleStatus> {
-  const apiBase = await _getApiBase();
-  const response = await authenticatedFetch(`${apiBase}/api/plugins/home-role`);
-  const result = (await response.json()) as {
-    status?: unknown;
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(
-      apiErrorMessage(result, 'Failed to fetch the Home role status'),
-    );
-  }
-  return parseWorkspaceHomeRoleStatus(result.status);
-}
-
-export function useWorkspaceHomeRoleQuery(
-  config?: QueryConfig<WorkspaceHomeRoleStatus>,
-) {
-  return useApiQuery(
-    [...WORKSPACE_HOME_ROLE_QUERY_KEY],
-    fetchWorkspaceHomeRoleStatus,
-    config,
-  );
 }
 
 export async function fetchWorkspaceHomeRoleCandidates(): Promise<
@@ -375,25 +325,6 @@ export async function fetchWorkspaceHomeRoleRequest(
     throw new Error(apiErrorMessage(result, 'Home role request not found'));
   }
   return result.request;
-}
-
-/** Revocation: the built-in Home is what remains — the fail-closed direction. */
-export async function revokeWorkspaceHomeRoleGrant(): Promise<void> {
-  const apiBase = await _getApiBase();
-  const response = await authenticatedFetch(
-    `${apiBase}/api/plugins/home-role`,
-    { method: 'DELETE' },
-  );
-  if (!response.ok) {
-    const result = (await response
-      .json()
-      .catch(unlessDeadline(() => null))) as {
-      error?: string;
-    } | null;
-    throw new Error(
-      apiErrorMessage(result ?? {}, 'Failed to revoke the Home role'),
-    );
-  }
 }
 
 export async function requestPluginRecoveryPreview(name: string) {

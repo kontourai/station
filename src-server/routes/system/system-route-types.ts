@@ -15,6 +15,7 @@ import type { Context } from 'hono';
 import type { DeploymentCapabilities } from '../../capabilities/deployment-capabilities.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
 import type { SkillService } from '../../services/agents/skill-service.js';
+import type { MachineLoadProbe } from '../../services/infra/machine-load.js';
 import type { RuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
 import type { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
@@ -155,6 +156,11 @@ export interface SystemStatusDeps {
    */
   resourcePosture?: RuntimeResourcePostureProbe;
   stationStorage?: () => Promise<HostResourceSnapshot['storage']>;
+  machineLoad?: MachineLoadProbe;
+  /** The connected Station making this request, or nothing for anyone else. */
+  connectedStation?: (
+    request: Request,
+  ) => { sharesMachineLoad: boolean } | undefined;
   /**
    * The terminal surface's live PTY capability (#1244), wired to the
    * runtime PTY adapter's `probeCapability()`. Optional so older route hosts keep

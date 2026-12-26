@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
   type ProviderRuntimeEvent as CanonicalRuntimeEvent,
   ENGINE_MCP_ERROR_MAX_CHARS,
@@ -505,6 +506,8 @@ export function handleCodexNotification(
         const turnError = isRecord(turn.error) ? turn.error : undefined;
         const codexErrorInfo = extractString(turnError?.codexErrorInfo);
         const usageLimit = codexUsageLimitDetails(record, codexErrorInfo);
+        // Codex's own word for a login it can't use or refresh any more.
+        const signInRefused = codexErrorInfo === 'unauthorized';
         publish({
           eventId: crypto.randomUUID(),
           provider: 'codex',
@@ -512,7 +515,11 @@ export function handleCodexNotification(
           createdAt: nowIso(),
           method: 'runtime.error',
           ...providerFailure(
-            usageLimit ? 'quota_exhausted' : 'provider_error',
+            usageLimit
+              ? 'quota_exhausted'
+              : signInRefused
+                ? 'auth'
+                : 'provider_error',
             'failed',
             usageLimit?.resetAt,
           ),
@@ -527,7 +534,11 @@ export function handleCodexNotification(
           // `details` below); nothing here invents a classification the data
           // does not support.
           retriable: false,
-          ...(codexErrorInfo ? { code: codexErrorInfo } : {}),
+          ...(signInRefused
+            ? { code: ENGINE_SIGN_IN_REQUIRED_CODE }
+            : codexErrorInfo
+              ? { code: codexErrorInfo }
+              : {}),
           details: {
             additionalDetails: extractString(turnError?.additionalDetails),
             codexErrorInfo: turnError?.codexErrorInfo,
@@ -620,6 +631,9 @@ export function handleCodexNotification(
             record,
             extractString(notification.params.error.codexErrorInfo),
           );
+      const signInRefused =
+        !willRetry &&
+        notification.params.error.codexErrorInfo === 'unauthorized';
       publish({
         eventId: crypto.randomUUID(),
         provider: 'codex',
@@ -627,7 +641,11 @@ export function handleCodexNotification(
         createdAt: nowIso(),
         method: 'runtime.error',
         ...providerFailure(
-          usageLimit ? 'quota_exhausted' : 'provider_error',
+          usageLimit
+            ? 'quota_exhausted'
+            : signInRefused
+              ? 'auth'
+              : 'provider_error',
           'failed',
           usageLimit?.resetAt,
         ),
@@ -637,6 +655,7 @@ export function handleCodexNotification(
           extractString(notification.params.error.message) ??
           'Codex runtime error',
         retriable: willRetry,
+        ...(signInRefused ? { code: ENGINE_SIGN_IN_REQUIRED_CODE } : {}),
         details: {
           additionalDetails: extractString(
             notification.params.error.additionalDetails,

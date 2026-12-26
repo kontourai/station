@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/execution-recovery.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Explain an unfinished response in live and reloaded chats with abortReasonForDisplay from the shared conversation-message entry.",
+
+  "limits": "This records release intent. Publication and compatibility with downstream consumers remain unverified.",
+
+  "sources": [],
+
+  "checks": []
+}

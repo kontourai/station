@@ -113,11 +113,19 @@ function saved() {
   };
 }
 
+const shownChoice = (label: string) =>
+  screen.getByLabelText(label).getAttribute('aria-label')?.split(', ')[1];
+
+function chooseStore(view: Pick<typeof screen, 'getByLabelText'>) {
+  fireEvent.click(view.getByLabelText('Destination store'));
+  fireEvent.click(
+    screen.getByRole('menuitemradio', { name: root.displayName }),
+  );
+}
+
 test('invalid documents explain how to reselect before a single upload', async () => {
   render(<ProjectDocumentImport {...props} />);
-  fireEvent.change(screen.getByLabelText('Destination store'), {
-    target: { value: root.id },
-  });
+  chooseStore(screen);
   const choose = (...files: File[]) =>
     fireEvent.change(screen.getByLabelText('Documents'), { target: { files } });
   const malformed = new File([new Uint8Array([0xff])], 'private.md');
@@ -151,10 +159,7 @@ test('invalid documents explain how to reselect before a single upload', async (
 
 test('staged documents need a fresh choice after the same store ID is reconnected', async () => {
   const view = render(<ProjectDocumentImport {...props} />);
-  const choose = () =>
-    fireEvent.change(screen.getByLabelText('Destination store'), {
-      target: { value: root.id },
-    });
+  const choose = () => chooseStore(screen);
   choose();
   fireEvent.change(screen.getByLabelText('Documents'), {
     target: { files: [file('A policy')] },
@@ -190,9 +195,7 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
     throw new Error('Connection lost');
   });
   const view = render(<ProjectDocumentImport {...props} />);
-  fireEvent.change(screen.getByLabelText('Destination store'), {
-    target: { value: root.id },
-  });
+  chooseStore(screen);
   expect(screen.getByText(/Preview up to 8 Markdown/)).toBeTruthy();
   const text = '\ufeff\nOriginal confidential source\r\n';
   fireEvent.change(screen.getByLabelText('Documents'), {
@@ -372,9 +375,7 @@ test('an open retry never transfers to another saved import when a tab clears th
   );
   state.data = { ...state.data!, requestId };
   fireEvent(window, new StorageEvent('storage'));
-  expect(
-    (screen.getByLabelText('Saved imports') as HTMLSelectElement).value,
-  ).toBe(requestId);
+  expect(shownChoice('Saved imports')).toBe('research.md');
   expect(screen.getByText(requestId, { selector: 'code' })).toBeTruthy();
   expect(screen.queryByText(originalId, { selector: 'code' })).toBeNull();
   expect(
@@ -424,10 +425,9 @@ test('a saved import arriving during the file read waits for an explicit discard
   expect(window.location.pathname).toBe('/projects');
   view.unmount();
   render(<ProjectDocumentImport {...props} />);
-  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
-    'value',
-    state.data!.requestId,
-  );
+  expect(
+    screen.getByText(state.data!.requestId, { selector: 'code' }),
+  ).toBeTruthy();
   expect(state.upload).not.toHaveBeenCalled();
   expect(state.resume).not.toHaveBeenCalled();
 });
@@ -441,9 +441,7 @@ test('another tab starting an import preserves the local preview and navigation 
     [b, file('Other policy', 'other.md')],
   ] as const) {
     const tab = within(view.container);
-    fireEvent.change(tab.getByLabelText('Destination store'), {
-      target: { value: root.id },
-    });
+    chooseStore(tab);
     fireEvent.change(tab.getByLabelText('Documents'), {
       target: { files: [document] },
     });
@@ -460,10 +458,7 @@ test('another tab starting an import preserves the local preview and navigation 
   notifyOtherTab(otherKey);
   expect(unloadPrevented()).toBe(true);
   expect(screen.getByText('local.md · 12 bytes')).toBeTruthy();
-  expect(screen.getByLabelText('Destination store')).toHaveProperty(
-    'value',
-    root.id,
-  );
+  expect(shownChoice('Destination store')).toBe(root.displayName);
   const origin = window.location.pathname;
   act(() => navigationStore.navigate('/workspace-away'));
   expect(window.location.pathname).toBe(origin);
@@ -478,20 +473,14 @@ test('another tab starting an import preserves the local preview and navigation 
     { filename: 'local.md', contentBase64: btoa('Local policy') },
   ]);
   expect(local.requestId).not.toBe(otherId);
-  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
-    'value',
-    local.requestId,
-  );
+  expect(screen.getByText(local.requestId, { selector: 'code' })).toBeTruthy();
   expect(localStorage.getItem(otherKey)).toBe(newValue);
   expect(unloadPrevented()).toBe(false);
   fireEvent.click(
     screen.getByRole('button', { name: 'More saved import actions' }),
   );
   fireEvent.click(screen.getByRole('menuitem', { name: 'Set aside' }));
-  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
-    'value',
-    otherId,
-  );
+  expect(screen.getByText(otherId, { selector: 'code' })).toBeTruthy();
   expect(state.upload).toHaveBeenCalledTimes(2);
   expect(state.resume).not.toHaveBeenCalled();
 });
@@ -502,9 +491,7 @@ test('stale tabs retain separate import pointers and setting aside cannot delete
   const b = render(<ProjectDocumentImport {...props} />);
   for (const view of [a, b]) {
     const tab = within(view.container);
-    fireEvent.change(tab.getByLabelText('Destination store'), {
-      target: { value: root.id },
-    });
+    chooseStore(tab);
     fireEvent.change(tab.getByLabelText('Documents'), {
       target: { files: [file('Tab source')] },
     });
@@ -668,4 +655,29 @@ test('the source registration is not called unavailable while the sources are st
   expect(
     screen.getByText(/original source registration is unavailable/i),
   ).toBeTruthy();
+});
+
+test('saved imports of one file are told apart, and choosing one shows it', () => {
+  const ids = [
+    '22222222-2222-4222-8222-222222222222',
+    '33333333-3333-4333-8333-333333333333',
+  ];
+  for (const requestId of ids)
+    localStorage.setItem(
+      `${key}:${requestId}`,
+      JSON.stringify({
+        requestId,
+        rootId: root.id,
+        registrationId: root.registrationId,
+        files: [{ filename: 'research.md', sha256: 'a'.repeat(64) }],
+      }),
+    );
+  render(<ProjectDocumentImport {...props} />);
+  for (const requestId of ids) {
+    const name = `research.md · ${requestId.slice(0, 8)}`;
+    fireEvent.click(screen.getByLabelText('Saved imports'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name }));
+    expect(shownChoice('Saved imports')).toBe(name);
+    expect(screen.getByText(requestId, { selector: 'code' })).toBeTruthy();
+  }
 });

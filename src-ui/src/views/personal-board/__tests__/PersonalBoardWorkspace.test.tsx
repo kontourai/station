@@ -94,10 +94,17 @@ test('template sections can be edited, reordered and previewed before the exact 
   fireEvent.change(screen.getByLabelText('Board name'), {
     target: { value: 'My morning' },
   });
-  fireEvent.change(screen.getByLabelText('Note'), {
+  expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull();
+  const editNote = screen.getByRole('button', { name: 'Edit Note' });
+  fireEvent.click(editNote);
+  fireEvent.click(screen.getByRole('radio', { name: 'Full width' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
     target: { value: 'Review the release before lunch.' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Move Note up' }));
+  fireEvent.click(editNote);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Note' }), {
+    key: 'ArrowUp',
+  });
   fireEvent.click(screen.getByRole('button', { name: /^Preview$/ }));
   expect(state.mutate).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: 'My morning' })).toBeTruthy();
@@ -106,12 +113,32 @@ test('template sections can be edited, reordered and previewed before the exact 
   const input: PersonalBoardSaveInput = state.mutate.mock.calls[0][0];
   expect(input.revision).toBe('a'.repeat(64));
   expect(input.definition.name).toBe('My morning');
+  expect(input.definition.sections[2].width).toBe('full');
   expect(input.definition.sections.map((section) => section.kind)).toEqual([
     'attention',
     'tasks',
     'note',
     'recent-work',
   ]);
+});
+
+test('Project watch waits for the selected Project to be available after a failed refresh', () => {
+  const { rerender } = render(<PersonalBoardWorkspace slug="daily" />);
+  const watch = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: /^Project watch/ });
+  fireEvent.click(screen.getByRole('button', { name: /Choose a Project/ }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Demo' }));
+  expect(watch().disabled).toBe(false);
+  state.projectsError = true;
+  rerender(<PersonalBoardWorkspace slug="daily" />);
+  expect(screen.getByText('Selected Project unavailable')).toBeTruthy();
+  expect(watch().disabled).toBe(true);
+  state.projectsError = false;
+  rerender(<PersonalBoardWorkspace slug="daily" />);
+  expect(
+    screen.getByRole('button', { name: 'Project for a Project watch, Demo' }),
+  ).toBeTruthy();
+  expect(watch().disabled).toBe(false);
 });
 
 test('Retry Projects reloads the project list and preserves the board draft', () => {

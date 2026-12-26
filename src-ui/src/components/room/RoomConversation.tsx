@@ -597,16 +597,42 @@ export function RoomConversation({
   // the reader just pressed something in the list (Show more) and is reading it.
   useLayoutEffect(() => {
     const element = content.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const list = scroller.current;
+    if (!element || !list || typeof ResizeObserver === 'undefined') return;
+    const follow = () => {
       if (
         following.current &&
         performance.now() - pressedAt.current > READER_INPUT_MS
       )
         pin();
+    };
+    // So does a list that gets shorter: a notice above the room, or the phone
+    // keyboard lifting the composer. It follows once, when a frame passes
+    // without a change, not on every frame of the lift.
+    let height = list.clientHeight;
+    let frame = 0;
+    const whenStill = () => {
+      const next = list.clientHeight;
+      if (next === height) {
+        frame = 0;
+        follow();
+        return;
+      }
+      height = next;
+      frame = requestAnimationFrame(whenStill);
+    };
+    const growth = new ResizeObserver(follow);
+    const room = new ResizeObserver(() => {
+      if (!frame && list.clientHeight !== height)
+        frame = requestAnimationFrame(whenStill);
     });
-    observer.observe(element);
-    return () => observer.disconnect();
+    growth.observe(element);
+    room.observe(list);
+    return () => {
+      growth.disconnect();
+      room.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [pin]);
 
   const markReaderInput = useCallback(() => {

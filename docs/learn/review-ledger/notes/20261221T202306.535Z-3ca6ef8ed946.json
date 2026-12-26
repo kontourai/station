@@ -1,0 +1,11 @@
+{
+  "revision": "3e2049301bd5733c528c8d6bde3ffa899f77d610",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced narrowedCoverage in usage-rollup-service and the ProviderUsage and ProviderPage tests. Filtered matches are at most partial because they exclude receipts without connection attribution. Empty observations have unknown coverage. Even an HTTP 200 may carry an offline or stale source. The page identifies incomplete coverage above the values, keeps a reported zero, and withholds unavailable totals. The local free label remains independent of receipts.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ProviderPage.test.tsx","src-ui/src/views/providers/ProviderUsage.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The saved proxy usage paragraph now explains partial attribution and stale or offline sources. Checked the separate subregistry and machine relationship guidance. No discovery, tool access, credential or enrollment behavior changed.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The saved proxy usage paragraph now explains partial attribution and stale or offline sources. Checked the separate subregistry and machine relationship guidance. No discovery, tool access, credential or enrollment behavior changed.","inputs":["docs/guides/connections.md"]}
+  ]
+}

@@ -8,7 +8,7 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { CheckGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
+import { CheckGlyph, InfoGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
 import {
   useInboxPins,
@@ -215,7 +215,7 @@ export function MobileInboxSelection({
             <span>Mark done</span>
           </span>
         </Button>
-        {rowActionsEnabled && (
+        {rowActionsEnabled ? (
           <Button
             variant="ghost"
             className="mobile-inbox-selection__action"
@@ -227,6 +227,21 @@ export function MobileInboxSelection({
               <span>{allPinned ? 'Unpin' : 'Pin'}</span>
             </span>
           </Button>
+        ) : (
+          // One chat's sheet, so it goes when several are selected.
+          entries.length === 1 && (
+            <Button
+              variant="ghost"
+              className="mobile-inbox-selection__action"
+              disabled={pending}
+              onClick={() => details(entries[0].item)}
+            >
+              <span>
+                <InfoGlyph />
+                <span>Details</span>
+              </span>
+            </Button>
+          )
         )}
       </div>
       <div className="mobile-inbox-selection__meta">
@@ -256,7 +271,8 @@ export function MobileInboxSelection({
               actions={copyActions}
             />
           )}
-          {entries.length === 1 && (
+          {/* Pin has its place in the row above. */}
+          {rowActionsEnabled && entries.length === 1 && (
             <Button
               variant="ghost"
               disabled={pending}

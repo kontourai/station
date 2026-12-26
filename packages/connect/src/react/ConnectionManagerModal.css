@@ -60,7 +60,7 @@
 .station-connect-modal-title {
   min-width: 0;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--st-heading, 16px);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -296,7 +296,7 @@
   margin: 0;
   padding: 24px 0;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--k-text-sm, 13px);
   color: var(--text-secondary, #999);
 }
 
@@ -363,18 +363,8 @@
   pointer-events: auto;
 }
 
-/* #1170: this line mixes a truncatable name (`overflow: hidden`, so its
-   automatic flex-basis minimum is 0) with `.station-connect-chip` badges
-   that had no CSS anywhere in the repo. Unstyled, a chip is a plain <span>:
-   no `flex-shrink`/`white-space` of its own, so on a narrow, unwrapped flex
-   line the browser shrinks every item to fit — the name (min size 0) loses
-   first and the chips survive by wrapping their own text mid-word. At 390px
-   with a long device name plus two chips, the name collapsed to 0 width
-   while the chips held theirs, deleting the one thing that identifies the
-   device. `flex-wrap: wrap` here means an overflowing chip drops to its own
-   row instead of squeezing the name; `.station-connect-chip` below adds its
-   own bounds (`flex: 0 0 auto`, `white-space: nowrap`) so a chip is a stable
-   pill rather than a wrap-by-word blob even before the wrap point. */
+/* Let chips drop below a long name before they squeeze it out. A chip
+   can also wrap if its text alone exceeds the row at larger text sizes. */
 .station-connect-row__name-line {
   display: flex;
   flex-wrap: wrap;
@@ -388,20 +378,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: var(--k-text-md, 14px);
   font-weight: 600;
 }
 
 .station-connect-chip {
-  flex: 0 0 auto;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 2px 8px;
   border: 1px solid
     color-mix(in srgb, var(--border-primary, #333) 70%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-primary, #0a0a0a) 55%, transparent);
   color: var(--text-secondary, #999);
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
 }
 
 /* A saved Station still being checked: muted text where Switch will go. */
@@ -418,7 +408,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   color: var(--text-secondary, #999);
 }
 
@@ -428,13 +418,24 @@
 
 .station-connect-row__meta {
   margin-top: 3px;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   color: var(--text-secondary, #999);
 }
 
 .station-connect-row__meta--warning {
   margin-top: 4px;
   color: var(--warning-text, #fbbf24);
+}
+
+.station-connect-row__meta--warning:has(> .station-connect-btn) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2, 8px);
+}
+
+.station-connect-row__meta--warning .station-connect-btn {
+  margin-inline-start: auto;
 }
 
 /* A pending approval's countdown and its one action: one row under the
@@ -463,7 +464,7 @@
 
 .station-connect-row__state {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   color: var(--text-secondary, #999);
 }
 
@@ -477,11 +478,15 @@
   transition: opacity var(--motion-fast, 0.15s) ease;
 }
 
+/* The actions form a stacking context. Raise it above the next row's controls. */
+.station-connect-row__actions:has(.station-connect-row__menu) {
+  z-index: var(--layer-popover, 300);
+}
+
 .station-connect-row__menu {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: var(--layer-popover, 300);
   display: grid;
   min-width: 180px;
   padding: 4px;
@@ -556,7 +561,7 @@
 }
 
 .station-connect-section-title {
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -571,7 +576,7 @@
 
 .station-connect-panel__intro {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   line-height: 1.45;
   color: var(--text-secondary, #999);
 }
@@ -612,7 +617,7 @@
   min-height: 44px;
   padding: 10px 20px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--k-text-sm, 13px);
   font-weight: 500;
   border-radius: 8px;
   cursor: pointer;
@@ -690,11 +695,12 @@
   min-height: 32px;
   margin-left: 8px;
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
 }
 
 .station-connect-btn-row {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -704,7 +710,7 @@
   box-sizing: border-box;
   padding: 10px 12px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--k-text-sm, 13px);
   background: var(--bg-primary, #0a0a0a);
   border: 1px solid var(--border-primary, #333);
   border-radius: 8px;
@@ -727,7 +733,7 @@
     min-height: 44px;
   }
   .station-connect-input {
-    font-size: 16px;
+    font-size: max(16px, var(--k-text-md, 1rem));
   }
 }
 
@@ -747,7 +753,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   color: var(--text-secondary, #999);
 }
 
@@ -758,7 +764,7 @@
 
 .station-connect-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   line-height: 1.45;
   color: var(--text-secondary, #999);
 }
@@ -783,14 +789,14 @@
 
 .station-connect-compat__title {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--k-text-sm, 13px);
   font-weight: 700;
   color: var(--text-primary, #f9fafb);
 }
 
 .station-connect-compat__reason {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   line-height: 1.45;
   color: var(--text-secondary, #999);
 }
@@ -810,20 +816,51 @@
   gap: 8px;
 }
 
-.station-connect-footer__devices {
+.station-connect-methods {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--k-space-2, 8px);
+}
+
+.station-connect-methods button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--k-space-2, 8px);
   min-height: 44px;
-  padding: 6px;
+  padding: var(--k-space-3, 12px) var(--k-space-1, 4px);
   border: 0;
-  background: transparent;
-  color: var(--text-secondary, #999);
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-tertiary, #282828);
+  color: var(--text-primary, #eee);
   font: inherit;
-  font-size: 12px;
-  text-align: left;
+  font-size: var(--k-text-sm, 13px);
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.station-connect-footer__devices:hover {
-  color: var(--text-primary, #e5e5e5);
+.station-connect-methods svg {
+  color: var(--accent-primary, #60a5fa);
+}
+
+.station-connect-methods button:hover:not(:disabled) {
+  background: var(--bg-hover, #333);
+}
+
+.station-connect-methods button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 480px) {
+  .station-connect-methods:has(> :nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Mobile: pin to the visual viewport so the on-screen keyboard cannot hide
@@ -833,12 +870,11 @@
   .station-connect-modal-panel input,
   .station-connect-modal-panel select,
   .station-connect-modal-panel textarea {
-    font-size: max(16px, 1rem) !important;
+    font-size: max(16px, var(--k-text-md, 1rem)) !important;
   }
+}
 
-  /* Android audit: every touch target holds the 44px floor on mobile,
-     including the inline endpoint-verify affordance that is compact on
-     pointer devices. */
+@media (any-pointer: coarse), (max-width: 768px) {
   .station-connect-btn--inline {
     min-height: 44px;
   }
@@ -872,18 +908,18 @@
   align-items: baseline;
   cursor: pointer;
   display: flex;
-  font-size: 13px;
+  font-size: var(--k-text-sm, 13px);
   gap: 8px;
 }
 
 .station-connect-scope-editor__detail {
   display: block;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   opacity: 0.7;
 }
 
 .station-connect-scope-editor__elevated-header {
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   font-weight: 600;
   letter-spacing: 0.08em;
   opacity: 0.7;
@@ -891,7 +927,7 @@
 }
 
 .station-connect-scope-editor__notice {
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   line-height: 1.5;
   margin: 0;
   opacity: 0.8;
@@ -900,7 +936,7 @@
 .station-connect-scope-editor__elevated-tag {
   border: 1px solid currentColor;
   border-radius: 3px;
-  font-size: 12px;
+  font-size: var(--st-meta, 12px);
   letter-spacing: 0.04em;
   margin-left: 6px;
   opacity: 0.75;
@@ -917,13 +953,14 @@
 }
 .station-connect-footer__group h3 {
   margin: 0;
-  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  font-size: var(--st-heading, 0.95rem);
   color: var(--text-primary, #eee);
 }
 .station-connect-footer__group p {
   margin: 0 0 4px;
   color: var(--text-secondary, #aaa);
-  font-size: 0.8rem;
+  font-size: var(--k-text-sm, 0.8rem);
   line-height: 1.5;
 }
 
@@ -955,7 +992,7 @@
 
 .station-connect-open h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--st-heading, 1rem);
 }
 
 .station-connect-field {
@@ -966,13 +1003,13 @@
 
 .station-connect-field__label {
   color: var(--text-secondary, #a3a3a3);
-  font-size: 0.8125rem;
+  font-size: var(--k-text-sm, 0.8125rem);
 }
 
 .station-connect-open__steps {
   margin: 0;
   color: var(--text-secondary, #a3a3a3);
-  font-size: 0.875rem;
+  font-size: var(--k-text-md, 0.875rem);
 }
 
 .station-connect-link {
@@ -985,11 +1022,10 @@
   text-decoration: underline;
 }
 
-/* On the Station page the saved Stations are one bordered list with dividers,
-   like every other list on the page, not a stack of separate cards. */
+/* Round the outer rows directly. Clipping the list would hide the actions
+   menu and scroll its trigger away when the first item takes focus. */
 .station-connect-page .station-connect-list {
   gap: 0;
-  overflow: hidden;
   border: var(--k-border-thin, 1px) solid
     var(--k-line, var(--border-primary, #333));
   border-radius: var(--k-radius-md, 8px);
@@ -1002,7 +1038,14 @@
     var(--k-line, var(--border-primary, #333));
 }
 
+.station-connect-page .station-connect-row:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
 .station-connect-page .station-connect-row:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
   border-bottom: 0;
 }
 
@@ -1020,7 +1063,7 @@
 
 .station-connect-page .station-connect-field__label {
   color: var(--text-primary, #e5e5e5);
-  font-size: 0.875rem;
+  font-size: var(--k-text-md, 0.875rem);
   font-weight: 500;
 }
 
@@ -1070,11 +1113,11 @@
 
 .station-connect-choice__title {
   color: var(--text-primary, #e5e5e5);
-  font-size: 0.875rem;
+  font-size: var(--k-text-md, 0.875rem);
   font-weight: 600;
 }
 
 .station-connect-choice__detail {
   color: var(--text-secondary, #a3a3a3);
-  font-size: 13px;
+  font-size: var(--k-text-sm, 13px);
 }

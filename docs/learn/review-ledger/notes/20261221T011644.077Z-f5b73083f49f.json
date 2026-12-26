@@ -1,0 +1,7 @@
+{
+  "revision": "128e9a45d57e3e146d52ad73dc964107d143a445",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"api.md change only extends the Project delete refusal sentence (permission refusal returns 503); this page's claims about its own topics are unchanged; Project deletion still ends terminals after the record and Library removal.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]}
+  ]
+}

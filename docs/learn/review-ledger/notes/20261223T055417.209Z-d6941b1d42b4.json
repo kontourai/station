@@ -1,0 +1,13 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked message-link and scrolling claims. chat-composer.md now says a linked message that does not fit opens at its first line; no other citing page describes where a link lands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked message-link and scrolling claims. chat-composer.md now says a linked message that does not fit opens at its first line; no other citing page describes where a link lands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked message-link and scrolling claims. chat-composer.md now says a linked message that does not fit opens at its first line; no other citing page describes where a link lands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked message-link and scrolling claims. chat-composer.md now says a linked message that does not fit opens at its first line; no other citing page describes where a link lands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

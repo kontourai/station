@@ -1,0 +1,7 @@
+{
+  "revision": "02f01f6214247e15e3e928cbba9a2d8ede790d28",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"Verified all three allowed workflow-level FIFO groups and the two existing source-job queues against legacyActionlintSources and the rejection tests.","inputs":["docs/guides/releasing.md","scripts/__tests__/actionlint-gate.test.ts"]}
+  ]
+}

@@ -240,13 +240,17 @@ test('a readiness read that throws costs only that engine’s row: it reads coul
     'Kiro (KAS, no CLI)',
   ]);
   const bundle = rows.find((row) => row.name === 'Kiro (KAS, no CLI)');
-  expect(bundle?.status).toBe('missing_prerequisites');
+  // Not checked is not the same as missing something.
+  expect(bundle?.status).toBe('degraded');
   expect(bundle?.config.inspectionPartial).toBe(true);
   expect(
     rows.find((row) => row.name === 'Custom engine')?.config.inspectionPartial,
   ).toBeUndefined();
   expect(bundle?.prerequisites).toContainEqual(
-    expect.objectContaining({ id: 'kiro-kas-bundle-inspection' }),
+    expect.objectContaining({
+      id: 'kiro-kas-bundle-inspection',
+      status: 'error',
+    }),
   );
   expect(rows.find((row) => row.name === 'Custom engine')?.status).toBe(
     'ready',

@@ -464,3 +464,66 @@ posixOnly(
     });
   },
 );
+
+/** An engine program that is signed out, found only in `~/.local/bin`. */
+function writeSignedOutEngine(host: Host, name: string, answers: string) {
+  const dir = join(host.home, '.local', 'bin');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), `#!/bin/sh\n${answers}\n`);
+  chmodSync(join(dir, name), 0o755);
+}
+
+posixOnly(
+  'an engine found outside Station’s own PATH can be signed in from Station',
+  () => {
+    it.each([
+      ['claude', `echo '{"loggedIn":false,"authMethod":"none"}'; exit 1`],
+      ['codex', `echo 'Not logged in' >&2; exit 1`],
+      ['muse', `echo 'not logged in' >&2; exit 1`],
+    ] as const)('%s is asked where it was found', async (engine, answers) => {
+      const host = isolatedHost();
+      writeSignedOutEngine(host, engine, answers);
+      vi.resetModules();
+      const { verifyEnrolment } = await import(
+        '../../../services/connections/credential-enrolment.js'
+      );
+      expect(
+        (await verifyEnrolment(engine, join(host.home, 'profile'))).state,
+      ).toBe('unauthenticated');
+    });
+
+    it('and the sign-in starts there', async () => {
+      const host = isolatedHost();
+      writeSignedOutEngine(
+        host,
+        'claude',
+        [
+          'case "$*" in',
+          `  *--help*) echo '  --claudeai   Sign in with your Claude subscription';;`,
+          `  'auth status') echo '{"loggedIn":false,"authMethod":"none"}'; exit 1;;`,
+          '  *)',
+          `    echo 'https://claude.ai/oauth/authorize?code=true&state=S&code_challenge=C'`,
+          `    echo 'Paste code here if prompted >'`,
+          '    read -r code;;',
+          'esac',
+        ].join('\n'),
+      );
+      vi.resetModules();
+      const { BrowserCodeLoginManager } = await import(
+        '../../../services/connections/browser-code-login.js'
+      );
+      const manager = new BrowserCodeLoginManager();
+      const dir = join(host.home, 'profile');
+      mkdirSync(dir);
+      try {
+        await manager.start(dir, () => true);
+        await vi.waitFor(
+          () => expect(manager.get(dir)?.phase).toBe('awaiting-code'),
+          { timeout: 15_000 },
+        );
+      } finally {
+        manager.close();
+      }
+    });
+  },
+);

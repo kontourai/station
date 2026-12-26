@@ -62,20 +62,55 @@ const light = ({ depot, blacksmith }) => ({
   blacksmith: blacksmith.replace('-4vcpu-', '-2vcpu-'),
 });
 
-const usesProvider = (name) =>
-  `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`;
+const usesProvider = (name, scope) =>
+  ({
+    all: `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`,
+    beforeLanding: `(vars.STATION_CI_RUNNERS == '${name}' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`,
+    mergeQueue: `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue') && github.event_name == 'merge_group'`,
+  })[scope];
 
-export function runnerSwitch(githubImage, { small = false } = {}) {
+/**
+ * `scope` says where a provider may run the job; elsewhere it stays on GitHub.
+ * `mergeQueue` is for Windows, which a provider bills as four minutes each, and
+ * `beforeLanding` for the iOS build, a Mac job nobody waits for after landing.
+ */
+export function runnerSwitch(
+  githubImage,
+  { small = false, scope = 'all' } = {},
+) {
   const reviewed = REVIEWED_RUNNERS[githubImage];
   const { depot, blacksmith } = small ? light(reviewed) : reviewed;
-  return `\${{ ${usesProvider('depot')} && '${depot}' || ${usesProvider('blacksmith')} && '${blacksmith}' || '${githubImage}' }}`;
+  return `\${{ ${usesProvider('depot', scope)} && '${depot}' || ${usesProvider('blacksmith', scope)} && '${blacksmith}' || '${githubImage}' }}`;
 }
+
+/**
+ * The shared pull request slots in ci.yml are sized for GitHub's pool of
+ * twenty runners. A provider has no such pool, so there each run gets its own
+ * group and waits for no other pull request. The release-bot slot comes first
+ * and stays, because that pull request is pushed again on every landing.
+ */
+const paidPullRequestSlot = (group) =>
+  `(vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && ${group} ||`;
+export const PAID_PULL_REQUEST_SLOTS = Object.freeze({
+  'fast-checks-statics': paidPullRequestSlot(
+    "format('ci-pr-paid-statics-{0}', github.run_id)",
+  ),
+  'fast-checks-shard': paidPullRequestSlot(
+    "format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard)",
+  ),
+});
 
 /** Workflow source as it runs with STATION_CI_RUNNERS set to `github`. */
 export function resolveReviewedRunners(source) {
   let resolved = source;
+  for (const slot of Object.values(PAID_PULL_REQUEST_SLOTS))
+    resolved = resolved.replace(
+      new RegExp(`${slot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`),
+      '',
+    );
   for (const image of Object.keys(REVIEWED_RUNNERS)) {
-    resolved = resolved.replaceAll(runnerSwitch(image), image);
+    for (const scope of ['all', 'beforeLanding', 'mergeQueue'])
+      resolved = resolved.replaceAll(runnerSwitch(image, { scope }), image);
     if (image.startsWith('ubuntu-'))
       resolved = resolved.replaceAll(
         runnerSwitch(image, { small: true }),

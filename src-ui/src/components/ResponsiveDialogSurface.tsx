@@ -483,12 +483,14 @@ function ResponsiveDialogFrame({
   // (archive#1206, #1245). The panel node is read at mount, not in the cleanup:
   // React nulls refs as it tears the tree down.
   useEffect(() => {
-    if (!open || !restoreFocusOnClose) return;
-    // StrictMode replays effect cleanup while the dialog remains mounted.
-    // Cancel that provisional restore before it can pull focus out of the
-    // live dialog. A real unmount still schedules the normal return path.
+    if (!open) return;
+    // The cleanup also runs while the dialog stays open: StrictMode replays it,
+    // and a caller can turn the return off. Cancel that provisional restore
+    // before it can pull focus out of the live dialog. A real unmount still
+    // schedules the normal return path.
     if (restoreFrame.current !== null)
       cancelAnimationFrame(restoreFrame.current);
+    if (!restoreFocusOnClose) return;
     const panel = panelRef.current;
     const targets = returnFocusRef.current ?? [];
     return () => {

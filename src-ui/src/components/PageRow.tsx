@@ -76,6 +76,33 @@ export function PageRow({
   const statusElement = status && (
     <div className="page-row__status">{status}</div>
   );
+  const words = to ? (
+    <InlineLink
+      to={to}
+      className="page-row__link"
+      aria-describedby={describedBy}
+      onNavigate={onNavigate}
+    >
+      {heading}
+    </InlineLink>
+  ) : onSelect ? (
+    <button
+      type="button"
+      className="inline-link page-row__link"
+      aria-describedby={describedBy}
+      onClick={onSelect}
+    >
+      {heading}
+    </button>
+  ) : (
+    heading
+  );
+  const name = (
+    <>
+      {words}
+      {tag}
+    </>
+  );
   const asideStatus = statusPlacement === 'aside' && statusElement;
   return (
     <Row
@@ -89,29 +116,14 @@ export function PageRow({
           <div
             className={`page-row__label${rich ? ' page-row__label--rich' : ''}`}
           >
-            {icon}
-            {to ? (
-              <InlineLink
-                to={to}
-                className="page-row__link"
-                aria-describedby={describedBy}
-                onNavigate={onNavigate}
-              >
-                {heading}
-              </InlineLink>
-            ) : onSelect ? (
-              <button
-                type="button"
-                className="inline-link page-row__link"
-                aria-describedby={describedBy}
-                onClick={onSelect}
-              >
-                {heading}
-              </button>
+            {icon ? (
+              <>
+                <span className="page-row__icon">{icon}</span>
+                <div className="page-row__title">{name}</div>
+              </>
             ) : (
-              heading
+              name
             )}
-            {tag}
           </div>
           {statusPlacement === 'label' && statusElement}
         </div>

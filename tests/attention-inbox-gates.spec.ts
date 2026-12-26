@@ -108,7 +108,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     // Copy separation: the three gate kinds render distinct badge copy, and
     // none of it uses "approval" — a gate verdict evaluates evidence, it
-    // does not allow an action (root CONTEXT.md ~624).
+    // does not allow an action (docs/glossary.md, Evidence, reviews and gates).
     await expect(
       page
         .locator('.attention-item__type, .notification-history__eyebrow')

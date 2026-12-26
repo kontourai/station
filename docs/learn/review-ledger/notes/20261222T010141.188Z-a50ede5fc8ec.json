@@ -1,0 +1,7 @@
+{
+  "revision": "248cdceab42b54fad7bcb871665c97a2fc5fbb52",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked the desktop lifecycle decision against the Linux AppImage library path change. The sidecar and registry bridge keep host libraries. App-only host downloads, local service ownership and lifetime choices are unchanged.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]}
+  ]
+}

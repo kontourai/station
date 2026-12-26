@@ -9,6 +9,7 @@ import type {
 } from '@kontourai/station-contracts/tool-library';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
+import { AgentStewardshipRefusal } from '../services/agents/agent-stewardship-store.js';
 import {
   type AgentToolSourceIntent,
   assertToolSourceAvailable,
@@ -18,6 +19,10 @@ import {
 import { ProjectMembershipRefusal } from '../services/projects/project-membership-store.js';
 import { guardProjectResponse } from '../services/projects/project-response-guard.js';
 import { createLogger } from '../utils/logger.js';
+import {
+  type AgentStewardshipRouteDeps,
+  registerAgentStewardshipRoutes,
+} from './agent-stewardship.js';
 import { errorMessage } from './schemas/schema-validation.js';
 
 export interface ToolLibraryActor {
@@ -34,7 +39,11 @@ export interface ToolLibraryRouteDeps {
     c: Context,
     actor: ToolLibraryActor,
     operation: () => Promise<T>,
+    /** Project authority held while it runs. Defaults to `manage-members`. */
+    action?: 'view',
   ): Promise<T>;
+  /** #6397. Absent on a host that composes no Agent stewardship. */
+  stewardship?: AgentStewardshipRouteDeps;
   sources(): Promise<ToolLibrarySource[]>;
   discover?(
     actor: ToolLibraryActor,
@@ -97,6 +106,7 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
   app.onError((error, c) => {
     if (
       error instanceof ToolLibraryRefusal ||
+      error instanceof AgentStewardshipRefusal ||
       error instanceof ProjectMembershipRefusal
     )
       return c.json(
@@ -715,5 +725,16 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
     });
     return response(c, actor, { slug: saved });
   }
+  if (deps.stewardship)
+    registerAgentStewardshipRoutes(app, {
+      deps: deps.stewardship,
+      actor: deps.actor,
+      current,
+      withinProject: deps.withinProject,
+      listAgents: deps.listAgents,
+      getAgent: deps.getAgent,
+      body,
+      response,
+    });
   return app;
 }

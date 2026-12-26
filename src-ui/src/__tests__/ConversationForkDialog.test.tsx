@@ -136,6 +136,24 @@ describe('ConversationForkDialog', () => {
     });
   });
 
+  test('keeps the chat’s own model when the list loads after the dialog opens', () => {
+    const loaded = useNewChatSelectionModel();
+    useNewChatSelectionModel.mockReturnValue({
+      ...loaded,
+      modelsForAgent: () => [],
+      modelsLoading: true,
+    });
+    const { onFork } = renderFork();
+    useNewChatSelectionModel.mockReturnValue(loaded);
+    openPicker();
+    closePicker();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fork with Codex reviewer' }),
+    );
+    // Not the Agent's default, which is first in the list.
+    expect(onFork.mock.calls[0][1].modelOverride).toBe('gpt-6');
+  });
+
   test('forks to another Agent on that Agent’s default model', () => {
     const { onFork } = renderFork();
     openPicker();

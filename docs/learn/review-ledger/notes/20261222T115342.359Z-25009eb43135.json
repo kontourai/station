@@ -1,0 +1,37 @@
+{
+  "revision": "f84822cac12d4e443fd2eca877b30da905a6cca1",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the row icon change: a row's title and tags now share one column beside the icon, so a long title no longer drops under it on phones. Presentation only. No page that cites this stylesheet describes a row's icon placement, and labels, links, order and behaviour are unchanged.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

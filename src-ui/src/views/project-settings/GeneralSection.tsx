@@ -1,7 +1,7 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { projectLegacyRulesResolved } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
-import { type Dispatch, type SetStateAction, useState } from 'react';
+import { type Dispatch, type SetStateAction, useId, useState } from 'react';
 import {
   displayableProjectIcon,
   ProjectIcon,
@@ -35,6 +35,8 @@ export default function GeneralSection({
 }) {
   const showSurface = useShowSurface();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const iconLabelId = useId();
+  const iconPreviewId = useId();
   const iconCandidates = useProjectIconCandidatesQuery(
     project.workingDirectory,
     { enabled: iconPickerOpen },
@@ -55,20 +57,27 @@ export default function GeneralSection({
               <button
                 type="button"
                 className="project-settings__icon-button"
-                aria-label="Choose project icon"
+                // The name includes the visible initials, as the New Project
+                // form's icon button does (label-content-name-mismatch).
+                aria-labelledby={`${iconLabelId} ${iconPreviewId}`}
                 aria-expanded={iconPickerOpen}
                 onClick={() => setIconPickerOpen((open) => !open)}
               >
-                <ProjectIcon
-                  project={{
-                    name: form.name,
-                    icon: form.icon || undefined,
-                    derivedIcon: project?.derivedIcon,
-                    iconDisabled: form.iconDisabled,
-                  }}
-                  size={40}
-                  fallback="initials"
-                />
+                <span id={iconLabelId} hidden>
+                  Choose project icon
+                </span>
+                <span id={iconPreviewId} aria-hidden="true">
+                  <ProjectIcon
+                    project={{
+                      name: form.name,
+                      icon: form.icon || undefined,
+                      derivedIcon: project?.derivedIcon,
+                      iconDisabled: form.iconDisabled,
+                    }}
+                    size={40}
+                    fallback="initials"
+                  />
+                </span>
               </button>
               <input
                 id="project-name"

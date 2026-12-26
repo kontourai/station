@@ -1857,7 +1857,10 @@ describe('#2316 inline approval card', () => {
         screen.queryByRole('region', { name: 'Approvals waiting on you' }),
       ).toBeNull();
       // It says it never ran, rather than reading as a call with no result.
-      expect(screen.getByText('Canceled')).toBeTruthy();
+      // A stopped reply ends with the same word, in italics.
+      expect(
+        screen.getAllByText('Canceled').filter((node) => !node.closest('em')),
+      ).toHaveLength(1);
       expect(screen.queryByText('No result recorded')).toBeNull();
     },
   );

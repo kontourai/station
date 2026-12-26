@@ -1,0 +1,35 @@
+{
+  "revision": "180fc9f1c1d8d0a9883fc7f407febadb03582e56",
+
+  "notes": [
+    {"path":".changeset/execution-recovery.md","note":"Reviewed the named helper in the existing conversation-message subpath and its projection and chat consumers. The additive display helper leaves canonical events unchanged.","inputs":[".changeset/execution-recovery.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the conversation-message export, runtime replay, live handler and snapshot. The helper explains the unfinished stream token and passes other reasons through. Callers that need diagnostics still read the event.","inputs":["docs/reference/shared.md"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Station Agent end-of-stream path with interrupted-turn recovery and the Continue control. A committed abort closes the turn before restart and offers no restart action. The guide now distinguishes this outcome from recovery of an open turn.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the restart distinction against the supervisor, desktop lifecycle, Station trust, channel, efficiency and preview references. No change to shutdown order, automatic continuation eligibility, authority, preview inventory or the campaign routes.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the restart distinction against the supervisor, desktop lifecycle, Station trust, channel, efficiency and preview references. No change to shutdown order, automatic continuation eligibility, authority, preview inventory or the campaign routes.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the restart distinction against the supervisor, desktop lifecycle, Station trust, channel, efficiency and preview references. No change to shutdown order, automatic continuation eligibility, authority, preview inventory or the campaign routes.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the helper against the Session API, ADR, agent guidance and spilled event design. This is a presentation rule. The wire reason, interruption key, continuation message, payload storage and approval settlement stay unchanged.","inputs":["packages/shared/src/conversation-message.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the aborted row projection against the page, MCP preview, tool-policy and harness references. Only the text appended for an unfinished stream changes. Tool rows, eligibility, empty-row metadata and recovery notices keep their existing rules.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the aborted row projection against the page, MCP preview, tool-policy and harness references. Only the text appended for an unfinished stream changes. Tool rows, eligibility, empty-row metadata and recovery notices keep their existing rules.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked live turn closure and notification delivery against the module map and shared Task design. Both displays now use the same wording. Exact Session and turn matching, approval settlement and outbound delivery are unchanged.","inputs":["src-ui/src/hooks/orchestration/turnHandlers.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the Session summary through the tracked conversation match and reconnect update against the linked contracts and integration references. The existing optional abort reason is explained in the error field. Snapshot selection, tracker and Task identity, API shape, authority and queue reconciliation are unchanged.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the Session summary through the tracked conversation match and reconnect update against the linked contracts and integration references. The existing optional abort reason is explained in the error field. Snapshot selection, tracker and Task identity, API shape, authority and queue reconciliation are unchanged.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the Session summary through the tracked conversation match and reconnect update against the linked contracts and integration references. The existing optional abort reason is explained in the error field. Snapshot selection, tracker and Task identity, API shape, authority and queue reconciliation are unchanged.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the Session summary through the tracked conversation match and reconnect update against the linked contracts and integration references. The existing optional abort reason is explained in the error field. Snapshot selection, tracker and Task identity, API shape, authority and queue reconciliation are unchanged.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer design and empty assistant row. An incomplete stream gains a readable stop detail without exposing its token as a tooltip. A recorded person, stall or restart still determines the visible outcome.","inputs":["src-ui/src/components/chat/message-bubble/visibleContent.ts"]}
+  ]
+}

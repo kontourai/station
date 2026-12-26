@@ -164,6 +164,16 @@ temporaries at least 24 hours old that are not hard-linked as a lock and name
 no live owner. Results are counted as `station.file_mutation_lock.orphan_temporaries`
 and logged once when anything is found.
 
+A lock names a live owner, so no other process may clear it. If a release
+fails part-way (a full disk, a used-up quota, a refused permission), the owning
+process remembers the random token of the lock, guard or claim it could not
+remove. Its next acquisition takes that file back, and a background retry frees
+it for other processes, at most one second apart. Only an exact token match
+allows this: another live process's lock, or one written under a reused process
+id, is never touched. The failure is logged once with the file name and the
+system error code. If the process exits first, its files name a dead owner and
+any acquirer reclaims them.
+
 A caller-supplied `maxBytes` limits the serialized document; there is no default
 byte cap. Serialization happens before that size check. Schema validation,
 path/root authority and appropriate input limits remain with the owning service.
@@ -423,7 +433,16 @@ production workspace reauthorization boundary after admission.
 [Stream route tests](../../../src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts)
 exercise principal isolation, reconnect replay, fresh `/chat` production
 composition, accepted-request disconnect and the UI status consumer.
-Keep CPU classification observational; do not make high load a hidden product
+[Machine load](../../../src-server/services/infra/machine-load.ts) builds on
+the same CPU sample for people to look at. It adds available memory, free
+space on the Station volume, and a level for each. The level comes from
+waiting work (Linux pressure files, or load per CPU while the CPUs are busy)
+or short space, not from a high percentage. macOS reports its own memory
+pressure. Viewers share a two-second sample, and nothing samples while nobody
+asks. [Load tests](../../../src-server/services/infra/__tests__/machine-load.test.ts)
+pin the levels.
+
+Keep CPU and load classification observational; do not make high load a hidden product
 refusal, require an override token or import verification scheduling into the
 application.
 

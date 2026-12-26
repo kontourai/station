@@ -1,0 +1,23 @@
+{
+  "revision": "a2f3be6d802ba5432f938351cd6c63a641a80234",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Compared Subtasks in Overview and Details in the isolated Station. The shared section title now owns both headings. Field and action geometry changed, with the same navigation, connection and confirmation flow.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared Subtasks in Overview and Details in the isolated Station. The shared section title now owns both headings. Field and action geometry changed, with the same navigation, connection and confirmation flow.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared Subtasks in Overview and Details in the isolated Station. The shared section title now owns both headings. Field and action geometry changed, with the same navigation, connection and confirmation flow.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Compared Subtasks in Overview and Details in the isolated Station. The shared section title now owns both headings. Field and action geometry changed, with the same navigation, connection and confirmation flow.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared Subtasks in Overview and Details in the isolated Station. The shared section title now owns both headings. Field and action geometry changed, with the same navigation, connection and confirmation flow.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared Subtasks in Overview and Details in the isolated Station. The shared section title now owns both headings. Field and action geometry changed, with the same navigation, connection and confirmation flow.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the shared form against the phone and desktop layouts. The action stays at the trailing edge when the label and field take a line of their own.","inputs":["src-ui/src/views/task-workspace/TaskOverview.css"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The same readable, unlinked conversations populate the chooser and determine when Link chat is available. A manual link survived reload and its removal returned the conversation to the chooser. Neither action changed the Task status. Subtask creation continues to use the original parent and operation ID.","inputs":["src-ui/src/views/task-workspace/TaskRelationships.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The same readable, unlinked conversations populate the chooser and determine when Link chat is available. A manual link survived reload and its removal returned the conversation to the chooser. Neither action changed the Task status. Subtask creation continues to use the original parent and operation ID.","inputs":["src-ui/src/views/task-workspace/TaskRelationships.tsx"]}
+  ]
+}

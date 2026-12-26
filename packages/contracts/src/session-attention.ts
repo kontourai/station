@@ -28,9 +28,8 @@ import type { SessionLifecycleState } from './session-lifecycle.js';
  *    `lifecycleState` (event-fold outcome) are independent, so a runtime that
  *    crashes and then has its connection torn down (`status: 'closed'`) must
  *    read Failed, never Completed (station#1296 review).
- * 2. finished — `completed`/`canceled`, or a session the board explicitly
- *    closed (`status: 'closed'`), can never need attention: a stale sticky
- *    flag must not outrank a session that has actually ended.
+ * 2. A recorded loss of this turn's outcome survives a closed connection.
+ *    Otherwise a finished or closed session outranks stale sticky flags.
  * 3. awaiting — `pendingReview`, or a `needs_input`/`review_pending`/
  *    `blocked` lifecycleState: the session is waiting on the user. `via`
  *    names which door it came through, in the server's established
@@ -56,6 +55,10 @@ import type { SessionLifecycleState } from './session-lifecycle.js';
  *   Both are true, both are pinned by their own tests.
  */
 export interface SessionAttentionSubject {
+  /** Reduced notification facts carry only presence, never turn identifiers. */
+  turnObservationLost?:
+    | OrchestrationSessionSummary['turnObservationLost']
+    | true;
   lifecycleState?: SessionLifecycleState;
   status?: ProviderSession['status'];
   pendingReview?: boolean;
@@ -94,6 +97,8 @@ export function sessionAttentionDisposition(
   if (subject.lifecycleState === 'failed' || isFirstSendFailure(subject)) {
     return { state: 'failed' };
   }
+  if (subject.lifecycleState === 'blocked' && subject.turnObservationLost)
+    return { state: 'awaiting', via: 'blocked' };
   // #2540: `idle` is a finished turn on a live, reusable session — the same
   // "done" to anyone reading attention as the terminal `completed` it
   // replaced for ordinary turns.
@@ -198,7 +203,9 @@ export function orchestrationLifecycleLabel(
     case 'finished':
       return 'Completed';
     case 'awaiting':
-      return session.answerability.answerable
+      // The person can inspect the result even when this engine cannot resume.
+      return session.answerability.answerable ||
+        (disposition.via === 'blocked' && session.turnObservationLost)
         ? 'Needs attention'
         : 'Unanswerable';
     case 'active':
@@ -239,6 +246,7 @@ export function sessionAttentionKind(
     | 'pendingReview'
     | 'terminalAttribution'
     | 'transitionReason'
+    | 'turnObservationLost'
   > &
     Partial<
       Pick<

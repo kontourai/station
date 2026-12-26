@@ -236,9 +236,10 @@ If the CSS ceiling needs more room, raise it in 1,000-byte steps to restore
 
 The local hook intentionally does not require a branch to contain the current
 `origin/main`. GitHub's required merge queue synthesizes the candidate from the
-latest protected base and runs `fast-checks`, CodeQL, dependency review, and
+latest protected base and runs `fast-checks`, dependency review, and
 the Windows portable floor, plus the stable iOS verification context, on that
-exact merge-group SHA. A contributor can therefore push one reviewed branch
+exact merge-group SHA (heavy CodeQL runs post-merge on `main` pushes and daily
+schedule). A contributor can therefore push one reviewed branch
 identity while `main` keeps moving; the server-side queue, not repeated local
 merges and test runs, owns composition freshness.
 
@@ -406,8 +407,9 @@ lifecycle content and contract examples. Veritas readiness also selects the
 full `docs:truth:gate` as required evidence, including recorded review
 freshness for source-only changes: a stale record blocks when the change's own
 diff touches it ([keep reviews fresh](documentation-review-ledger.md#keep-reviews-fresh)).
-The separate **Repository source scans** job remains non-required and only
-reports freshness. It installs the pinned Chromium on GitHub Actions because
+The separate **Repository source scans** job is not a required check on a pull
+request. In the merge queue the required `Merge-queue regression` check fails
+when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
 the overlay scan measures every discovered dialog panel in a real browser.
 For a local run, use `npm run install:playwright` before `npm run test:repo-scans`
 or point `PLAYWRIGHT_BROWSERS_PATH` at an existing matching installation.

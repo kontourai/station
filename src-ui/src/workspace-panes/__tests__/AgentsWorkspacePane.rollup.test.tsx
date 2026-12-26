@@ -1,0 +1,560 @@
+// @vitest-environment jsdom
+
+/**
+ * #5780 and the "This chat" rollup, over the real stores. The chat is the
+ * ordinary divergent one: its store key, its execution session and its
+ * conversation are three different ids. Events arrive as the server stamps
+ * them: a tool call on the execution session, a delegate under its parent
+ * conversation.
+ */
+
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
+import type {
+  ConversationListItem,
+  OrchestrationSessionSummary,
+} from '@kontourai/station-contracts/orchestration';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+let activeChat: string | null = null;
+let sessions: Partial<OrchestrationSessionSummary>[] = [];
+let inventory: Partial<ConversationListItem>[] = [];
+let replies: Record<string, unknown[]> = {};
+const showSurface = vi.fn();
+const inventoryConfig = vi.fn();
+const refetchActivity = vi.fn();
+
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigation: (
+    selector: (state: { activeChat: string | null }) => unknown,
+  ) => selector({ activeChat }),
+}));
+vi.mock('../../contexts/useShowSurface', () => ({
+  useShowSurface: () => showSurface,
+}));
+vi.mock('../../hooks/orchestration/ensureOrchestrationEventStream', () => ({
+  ensureOrchestrationEventStream: () => () => {},
+}));
+vi.mock('../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Fixture Station',
+}));
+vi.mock('../../contexts/AgentsContext', () => ({
+  useAgents: () => [
+    { name: 'Release reviewer', slug: 'reviewer', engineId: 'codex' },
+  ],
+}));
+vi.mock('../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useQueryClient: () => ({}),
+}));
+vi.mock('@kontourai/station-sdk', () => {
+  const mutation = () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+    isSuccess: false,
+    isError: false,
+  });
+  return {
+    useOrchestrationSessionActivityQuery: (threadId: string) => ({
+      data: replies[threadId]
+        ? { events: replies[threadId].map((event) => ({ event })) }
+        : undefined,
+      refetch: refetchActivity,
+    }),
+    useOrchestrationSessionsQuery: () => ({ data: sessions }),
+    useOrchestrationSessionQuery: () => ({ data: undefined }),
+    useConversationInventoryQuery: (config: unknown) => {
+      inventoryConfig(config);
+      return { data: inventory };
+    },
+    useInterruptDelegatedTaskMutation: mutation,
+    useStopProviderTaskMutation: mutation,
+  };
+});
+
+import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
+import { stationPartitionKey } from '../../connections/station-state';
+import { activeChatsStore } from '../../contexts/active-chats-store';
+import { backgroundTasksStore } from '../../contexts/background-tasks-store';
+import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
+import {
+  useChatBackgroundTasksLimited,
+  useChatBackgroundTasksRunningCount,
+} from '../../hooks/useBackgroundTasks';
+import { AgentsWorkspacePane } from '../AgentsWorkspacePane';
+import { latestReplyText } from '../agents/chatRollup';
+
+const API = 'http://station.test';
+const STORE_KEY = 'claude-agent:1700000000000';
+const EXECUTION = 'exec-5780';
+const CONVERSATION = 'conv-5780';
+const OTHER_KEY = 'claude-agent:1800000000000';
+const at = (second: number) =>
+  new Date(Date.UTC(2026, 11, 20, 0, 0, second)).toISOString();
+
+type Event = Parameters<typeof backgroundTasksStore.ingest>[0];
+const ingest = (event: Record<string, unknown>, partition = API) =>
+  backgroundTasksStore.ingest(
+    { provider: 'codex', createdAt: at(1), ...event } as Event,
+    partition,
+  );
+
+function tool(threadId: string, toolCallId: string, description: string) {
+  ingest({
+    threadId,
+    method: 'tool.started',
+    itemId: toolCallId,
+    toolCallId,
+    toolName: 'Bash',
+    arguments: { description },
+  });
+}
+
+function delegate(
+  id: string,
+  title: string,
+  end?: 'turn.completed' | 'turn.aborted' | 'runtime.error',
+  parentTaskId = CONVERSATION,
+) {
+  ingest({
+    threadId: id,
+    method: 'session.started',
+    sessionId: id,
+    metadata: { taskId: id, parentTaskId, delegationTitle: title },
+  });
+  if (end)
+    ingest({
+      threadId: id,
+      method: end,
+      createdAt: at(30),
+      turnId: `${id}-turn`,
+      ...(end === 'runtime.error' ? { message: 'Sandbox refused' } : {}),
+    });
+}
+
+function BadgeProbe() {
+  const count = useChatBackgroundTasksRunningCount(STORE_KEY, API);
+  const limited = useChatBackgroundTasksLimited(STORE_KEY, API);
+  return <output data-testid="badge">{`${count}${limited ? '+' : ''}`}</output>;
+}
+
+function openChat(
+  key: string,
+  ids: { conversationId: string; currentSessionId: string },
+) {
+  activeChatsStore.initChat(key, {
+    agentSlug: 'claude-agent',
+    agentName: 'Claude',
+    title: key,
+    conversationId: ids.conversationId,
+  });
+  activeChatsStore.updateChat(key, {
+    currentSessionId: ids.currentSessionId,
+    orchestrationProvider: 'claude',
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  backgroundTasksStore.reset();
+  childWorkGlobalStore.reset();
+  sessions = [];
+  inventory = [];
+  replies = {};
+  activeChat = CONVERSATION;
+  openChat(STORE_KEY, {
+    conversationId: CONVERSATION,
+    currentSessionId: EXECUTION,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  activeChatsStore.removeChat(STORE_KEY);
+  activeChatsStore.removeChat(OTHER_KEY);
+  vi.clearAllMocks();
+});
+
+test('#5780: tools, delegates and the badge agree when the store key, session and conversation differ', () => {
+  tool(EXECUTION, 'call-1', 'Run the focused tests');
+  delegate('del-1', 'Audit the dependencies');
+  render(
+    <>
+      <BadgeProbe />
+      <AgentsWorkspacePane />
+    </>,
+  );
+  expect(screen.queryByText('No subagents running')).toBeNull();
+  expect(screen.getByText('Run the focused tests')).toBeTruthy();
+  expect(screen.getByText('Audit the dependencies')).toBeTruthy();
+  expect(screen.getByTestId('badge').textContent).toBe('2');
+});
+
+test('#5780: work of an earlier execution session stays with its chat; another chat’s does not join it', () => {
+  // The snapshot binds every session of the conversation to the chat.
+  backgroundTasksStore.bindProviderReporter(API, 'exec-earlier', STORE_KEY);
+  openChat(OTHER_KEY, {
+    conversationId: 'conv-other',
+    currentSessionId: 'exec-other',
+  });
+  tool('exec-earlier', 'call-earlier', 'Still building');
+  tool('exec-other', 'call-other', 'Somebody else’s tool');
+  delegate('del-other', 'Somebody else’s delegate', undefined, 'conv-other');
+  render(
+    <>
+      <BadgeProbe />
+      <AgentsWorkspacePane />
+    </>,
+  );
+  expect(screen.getByText('Still building')).toBeTruthy();
+  expect(screen.queryByText(/Somebody else/)).toBeNull();
+  expect(screen.getByTestId('badge').textContent).toBe('1');
+});
+
+test('#5780: omitted tool rows are noted for the chat whose session dropped them', () => {
+  for (let index = 0; index < 101; index += 1)
+    tool(EXECUTION, `call-${index}`, `Tool ${index}`);
+  render(
+    <>
+      <BadgeProbe />
+      <AgentsWorkspacePane />
+    </>,
+  );
+  expect(screen.getByTestId('badge').textContent).toBe('100+');
+  expect(screen.getByText(/Older tool rows are omitted/)).toBeTruthy();
+});
+
+const session = (
+  threadId: string,
+  facts: Partial<OrchestrationSessionSummary> = {},
+): Partial<OrchestrationSessionSummary> => ({
+  threadId,
+  provider: 'codex',
+  status: 'running',
+  lifecycleState: 'running',
+  hasActiveTurn: true,
+  controlMode: 'station-owned',
+  answerability: { answerable: true },
+  lastEventAt: at(40),
+  assignedAgentSlug: agentId('reviewer'),
+  ...facts,
+});
+
+const awaitingApproval = {
+  lifecycleState: 'review_pending',
+  pendingReview: true,
+} as const;
+
+const pullRequest = (
+  ref: string,
+  checks: 'passing' | 'failing',
+): ConversationPullRequestLinkObservation => ({
+  provider: 'github',
+  host: 'github.com',
+  repository: { owner: 'acme', name: 'widgets' },
+  ref,
+  source: 'explicit',
+  observedAt: at(40),
+  status: {
+    state: 'current',
+    title: `Change ${ref}`,
+    pullRequestState: 'OPEN',
+    checks,
+  },
+});
+
+const reply = (threadId: string, itemId: string, delta: string) => ({
+  threadId,
+  method: 'content.text-delta',
+  itemId,
+  delta,
+});
+
+const headings = () =>
+  screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent);
+const summary = (container: HTMLElement) =>
+  [...container.querySelectorAll('.agents-pane__summary > span')].map(
+    (node) => node.textContent,
+  );
+const row = (title: string) =>
+  screen.getByText(title).closest('li') as HTMLElement;
+
+test('the rollup counts children by state and puts the one waiting on the reader first', () => {
+  delegate('del-run', 'Port the parser');
+  delegate('del-ask', 'Publish the package');
+  delegate('del-fail', 'Migrate the schema', 'runtime.error');
+  delegate('del-done', 'Audit the dependencies', 'turn.completed');
+  delegate('del-stop', 'Rename the module', 'turn.aborted');
+  tool(EXECUTION, 'call-1', 'Run the focused tests');
+  sessions = [
+    session('del-run'),
+    session('del-ask', awaitingApproval),
+    session('del-fail', { lifecycleState: 'failed', hasActiveTurn: false }),
+    session('del-done', { lifecycleState: 'idle', hasActiveTurn: false }),
+    session('del-stop', { lifecycleState: 'canceled', hasActiveTurn: false }),
+  ];
+  replies = {
+    'del-run': [
+      {
+        threadId: 'del-run',
+        method: 'tool.started',
+        turnId: 'turn-1',
+        toolName: 'Read',
+      },
+    ],
+  };
+  const { container } = render(<AgentsWorkspacePane />);
+
+  // A running delegate names its agent beside what it is doing.
+  expect(row('Port the parser').textContent).toMatch(
+    /Release reviewer\s·\s.*Read/,
+  );
+  // The tool call is listed, not counted as a child; a stop is not a finish.
+  expect(summary(container)).toEqual([
+    '1 needs you',
+    '1 running',
+    '1 failed',
+    '1 finished',
+    '1 stopped',
+  ]);
+  expect(headings()).toEqual([
+    'Needs you · 1 agent',
+    'Working · 1 agent · 1 tool',
+    'Failed · 1 agent',
+    'Finished · 2 agents',
+  ]);
+  const ask = row('Publish the package');
+  expect(within(ask).getByText('Needs approval')).toBeTruthy();
+  expect(within(ask).queryByText('Working')).toBeNull();
+  expect(container.querySelector('li')).toBe(ask);
+});
+
+test('a delegate row names its agent, its last reply and its pull request’s checks, and opens the child', () => {
+  delegate('del-done', 'Audit the dependencies', 'turn.completed');
+  sessions = [
+    session('del-done', {
+      conversationId: 'conv-del-done',
+      lifecycleState: 'idle',
+      hasActiveTurn: false,
+    }),
+  ];
+  inventory = [
+    { id: 'conv-del-done', pullRequests: [pullRequest('42', 'failing')] },
+    { id: 'conv-somebody', pullRequests: [pullRequest('7', 'passing')] },
+  ];
+  replies = {
+    'del-done': [
+      reply('del-done', 'text-1', 'I will read the lockfile first.'),
+      reply('del-done', 'text-2', '**Two** packages '),
+      reply('del-done', 'text-2', 'are outdated.\n\nDetails follow.'),
+    ],
+  };
+  render(<AgentsWorkspacePane />);
+  const done = row('Audit the dependencies');
+  expect(within(done).getByText(/^Release reviewer · /)).toBeTruthy();
+  expect(within(done).getByText('Two packages are outdated.')).toBeTruthy();
+  expect(within(done).queryByText(/lockfile/)).toBeNull();
+  expect(within(done).getByText('#42')).toBeTruthy();
+  expect(within(done).getByText('Checks failing')).toBeTruthy();
+  expect(screen.queryByText('#7')).toBeNull();
+
+  const open = within(done).getByRole('button', {
+    name: 'Open Audit the dependencies',
+    description: /Run finished.*Two packages are outdated.*checks failing/,
+  });
+  fireEvent.click(open);
+  expect(showSurface).toHaveBeenCalledWith('chat', {
+    session: CONVERSATION,
+    childSessionId: 'del-done',
+    childTitle: 'Audit the dependencies',
+  });
+  // Read from the cache the chat list keeps; the pane requests nothing.
+  expect(inventoryConfig).toHaveBeenCalled();
+  for (const [config] of inventoryConfig.mock.calls)
+    expect(config).toMatchObject({ enabled: false });
+});
+
+test('one child stays calm: no count line, and facts nobody holds are left out', () => {
+  delegate('del-1', 'Audit the dependencies', 'turn.completed');
+  const { container } = render(<AgentsWorkspacePane />);
+  expect(headings()).toEqual(['Finished · 1 agent']);
+  expect(summary(container)).toEqual([]);
+  expect(container.querySelector('.agents-pane__result')).toBeNull();
+  expect(container.querySelector('.agents-pane__pull-request')).toBeNull();
+});
+
+test('a failed delegate says why, in the words its own chat uses', () => {
+  delegate('del-fail', 'Migrate the schema', 'runtime.error');
+  sessions = [
+    session('del-fail', {
+      lifecycleState: 'failed',
+      hasActiveTurn: false,
+      blockedReason: 'The sandbox refused the write.',
+    }),
+  ];
+  render(<AgentsWorkspacePane />);
+  expect(
+    within(row('Migrate the schema')).getByText(
+      'The sandbox refused the write.',
+    ),
+  ).toBeTruthy();
+});
+
+test('a session list older than a delegate’s end does not still ask for the reader', () => {
+  delegate('del-1', 'Publish the package', 'turn.completed');
+  sessions = [session('del-1', { ...awaitingApproval, lastEventAt: at(10) })];
+  const view = render(<AgentsWorkspacePane />);
+  expect(headings()).toEqual(['Finished · 1 agent']);
+  view.unmount();
+  // A request recorded after that end is current.
+  sessions = [session('del-1', { ...awaitingApproval, lastEventAt: at(50) })];
+  render(<AgentsWorkspacePane />);
+  expect(headings()).toEqual(['Needs you · 1 agent']);
+});
+
+test('fifty children keep the ones to act on ahead of the finished ones', () => {
+  for (let index = 0; index < 48; index += 1)
+    delegate(`del-${index}`, `Finished work ${index}`, 'turn.completed');
+  delegate('del-ask-1', 'Approve the release');
+  delegate('del-ask-2', 'Answer the question');
+  sessions = [
+    session('del-ask-1', awaitingApproval),
+    session('del-ask-2', {
+      lifecycleState: 'needs_input',
+      transitionReason: 'input_requested',
+    }),
+  ];
+  const { container } = render(<AgentsWorkspacePane />);
+  expect(summary(container)).toEqual(['2 need you', '48 finished']);
+  const rows = [...container.querySelectorAll('li')];
+  expect(rows).toHaveLength(50);
+  expect(rows[0]?.textContent).toContain('Needs approval');
+  expect(rows[1]?.textContent).toContain('Needs input');
+});
+
+test('#5780: a peer chat’s sheet, outside its conversation, shows that peer’s work and not this host’s', () => {
+  const peer = conversationConnection('relay');
+  // The phone sheets mount the pane without the conversation's provider.
+  activeChatsStore.initChat(OTHER_KEY, {
+    agentSlug: 'claude-agent',
+    agentName: 'Claude',
+    title: 'Peer chat',
+    conversationId: 'conv-peer',
+    stationBinding: peer.binding,
+  });
+  activeChatsStore.updateChat(
+    OTHER_KEY,
+    { currentSessionId: 'exec-peer', orchestrationProvider: 'claude' },
+    peer,
+  );
+  const started = (toolCallId: string, description: string) => ({
+    threadId: 'exec-peer',
+    method: 'tool.started',
+    itemId: toolCallId,
+    toolCallId,
+    toolName: 'Bash',
+    arguments: { description },
+  });
+  ingest(started('call-peer', 'Build on the peer'), stationPartitionKey(peer));
+  ingest(started('call-host', 'Build on this host'));
+  render(<AgentsWorkspacePane station={peer} runningFor="conv-peer" />);
+  expect(screen.getByText('Build on the peer')).toBeTruthy();
+  expect(screen.queryByText('Build on this host')).toBeNull();
+});
+
+test('a delegate that ends while the pane is open is read once more, until its end is held', () => {
+  delegate('del-1', 'Audit the dependencies');
+  // What the last poll before the end returned.
+  const midTurn = reply('del-1', 'text-1', 'Still reading.');
+  replies = { 'del-1': [midTurn] };
+  const view = render(<AgentsWorkspacePane />);
+  expect(refetchActivity).not.toHaveBeenCalled();
+  act(() =>
+    ingest({
+      threadId: 'del-1',
+      method: 'turn.completed',
+      createdAt: at(30),
+      turnId: 'del-1-turn',
+    }),
+  );
+  expect(headings()).toEqual(['Finished · 1 agent']);
+  expect(refetchActivity).toHaveBeenCalledTimes(1);
+  view.unmount();
+
+  // Once the end is held, opening the pane again asks for nothing more.
+  replies = {
+    'del-1': [midTurn, { threadId: 'del-1', method: 'turn.completed' }],
+  };
+  render(<AgentsWorkspacePane />);
+  expect(refetchActivity).toHaveBeenCalledTimes(1);
+});
+
+test('the last reply is the latest turn’s own message', () => {
+  const event = (fields: Record<string, unknown>) =>
+    ({ threadId: 'd', createdAt: at(1), ...fields }) as unknown as Parameters<
+      typeof latestReplyText
+    >[0][number];
+  const text = (turnId: string, delta: string, itemId?: string) =>
+    event({ method: 'content.text-delta', turnId, delta, itemId });
+  // An engine that names no item: only the unbroken run is one message.
+  expect(
+    latestReplyText(
+      [
+        text('t1', 'I will look first.'),
+        event({ method: 'tool.started', turnId: 't1', toolName: 'Read' }),
+        text('t1', 'All '),
+        text('t1', 'good.'),
+      ],
+      'd',
+    ),
+  ).toBe('All good.');
+  // A long reply arrives as its tail only; the turn's end holds the opening.
+  const ended = (outputText: string) =>
+    event({ method: 'turn.completed', turnId: 't1', outputText });
+  expect(
+    latestReplyText(
+      [
+        text('t1', '26 of the work', 'i1'),
+        ended('Plan ready. Part 26 of the work'),
+      ],
+      'd',
+    ),
+  ).toBe('Plan ready. Part 26 of the work');
+  // With an earlier message in the read, the last one is known to be whole.
+  expect(
+    latestReplyText(
+      [
+        text('t1', 'I will look first.', 'i1'),
+        text('t1', 'All good.', 'i2'),
+        ended('I will look first.\n\nAll good.'),
+      ],
+      'd',
+    ),
+  ).toBe('All good.');
+  // A newer turn that reported only its output outranks older text.
+  expect(
+    latestReplyText(
+      [
+        text('t1', 'Old answer', 'i1'),
+        event({
+          method: 'turn.completed',
+          turnId: 't2',
+          outputText: 'New answer',
+        }),
+      ],
+      'd',
+    ),
+  ).toBe('New answer');
+});

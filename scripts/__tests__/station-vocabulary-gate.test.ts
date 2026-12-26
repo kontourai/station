@@ -108,4 +108,25 @@ describe('station-vocabulary-gate', () => {
     expect(result.scanned).toEqual(['docs/a.md', 'src/a.ts']);
     expect(result.findings).toHaveLength(1);
   });
+
+  it('skips line splitting when no retired phrase appears while still matching EOL flags', () => {
+    const clean = 'Line one\nLine two\r\nUse --station=local.\n';
+    const origSplit = String.prototype.split;
+    let splits = 0;
+    String.prototype.split = function (...args) {
+      splits += 1;
+      return Reflect.apply(origSplit, this, args);
+    };
+    try {
+      expect(scanVocabularyContent('docs/clean.md', clean)).toEqual([]);
+      expect(splits).toBe(0);
+    } finally {
+      String.prototype.split = origSplit;
+    }
+
+    const eolFlag = `first line\r\nrun station ${retired('--', 'profile')}\r\nlast`;
+    expect(scanVocabularyContent('docs/flag.md', eolFlag)).toMatchObject([
+      { code: 'legacy-target-flag', line: 2 },
+    ]);
+  });
 });

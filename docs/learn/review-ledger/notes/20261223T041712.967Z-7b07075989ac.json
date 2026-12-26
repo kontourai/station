@@ -1,0 +1,7 @@
+{
+  "revision": "a37d425d517a75b98809444a71203fc43270fb88",
+
+  "notes": [
+    {"path":"docs/guides/release-rings.md","note":"Checked the added warning: v0.2.0-rc.1 to rc.4 were tagged by 2026-11-24, and tagged and Nightly desktop builds still read one updater key. The rest of the candidate procedure is unchanged.","inputs":["docs/guides/release-rings.md"]}
+  ]
+}

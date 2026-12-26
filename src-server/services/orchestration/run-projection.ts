@@ -9,10 +9,6 @@ function encodeRunPart(value: string): string {
   return encodeURIComponent(value);
 }
 
-function decodeRunPart(value: string): string {
-  return decodeURIComponent(value);
-}
-
 export function createScheduleRunId(
   providerId: string,
   jobName: string,
@@ -27,11 +23,15 @@ export function parseScheduleRunId(
   const [source, providerId, jobName, logId, ...rest] = runId.split(':');
   if (source !== 'schedule' || !providerId || !jobName || !logId || rest.length)
     return null;
-  return {
-    providerId: decodeRunPart(providerId),
-    jobName: decodeRunPart(jobName),
-    logId: decodeRunPart(logId),
-  };
+  try {
+    return {
+      providerId: decodeURIComponent(providerId),
+      jobName: decodeURIComponent(jobName),
+      logId: decodeURIComponent(logId),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function createOrchestrationRunId(
@@ -145,6 +145,7 @@ export function projectSchedulerLogToRun(
       durationSecs: log.durationSecs,
       legacyLogId: log.id,
       ...(log.state ? { schedulerState: log.state } : {}),
+      ...(log.failureCode ? { failureCode: log.failureCode } : {}),
       // A late occurrence recorded missed: not a failure, and not a run.
       ...(log.skipped ? { skipped: log.skipped } : {}),
     },

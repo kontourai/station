@@ -541,6 +541,9 @@ test('touch Send keeps focus through mobile submit concealment and keyboard Send
 
     for (const key of ['Enter', 'Space']) {
       await draft.fill(key);
+      // Send is disabled until the previous submission has settled and this
+      // draft has rendered; a disabled button takes neither focus nor the key.
+      await expect.poll(() => send.isEnabled()).toBe(true);
       await send.focus();
       await page.keyboard.press(key);
       await expect.poll(() => sent.textContent()).toBe(key);

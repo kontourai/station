@@ -1,0 +1,7 @@
+{
+  "revision": "a37d425d517a75b98809444a71203fc43270fb88",
+
+  "notes": [
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Checked the release rings guide's new warning against this decision: same-byte promotion is unchanged, and early candidates are excluded because of the updater key they carry, not their provenance.","inputs":["docs/decisions/rc-promotion-provenance.md","docs/guides/release-rings.md"]}
+  ]
+}

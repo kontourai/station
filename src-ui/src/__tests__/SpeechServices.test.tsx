@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { voiceRegistry } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { SpeechServices } from '../views/providers/SpeechServices';
 
@@ -70,7 +76,9 @@ test('only a deliberate download installs the missing component on the selected 
   const button = await screen.findByRole('button', {
     name: 'Download 1.0 MiB on Studio',
   });
-  expect(screen.getAllByText('Already on host')).toHaveLength(2);
+  const components = within(screen.getByRole('list'));
+  expect(components.getAllByRole('listitem')).toHaveLength(3);
+  expect(components.getAllByText('Already on host')).toHaveLength(2);
   expect(download).not.toHaveBeenCalled();
   fireEvent.click(button);
   await screen.findByText('Ready for dictation');

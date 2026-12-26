@@ -159,6 +159,13 @@ async function mockRootRouteHarness(
       await route.fulfill(json({ success: true, data: [] }));
       return;
     }
+    // The shell counts these items, so the empty list below is not a read.
+    if (path === '/api/attention') {
+      await route.fulfill(
+        json({ success: true, data: { items: [], pendingCount: 0 } }),
+      );
+      return;
+    }
 
     if (path === '/api/projects' && method === 'GET') {
       await delay(projectsDelayMs);

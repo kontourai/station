@@ -1,0 +1,7 @@
+{
+  "revision": "4eec0c86a62e1fa02d0aff4b391f67f325cdf2b8",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The list of event settings that tests drop gained the browser smoke base. Checked the passage that explains the scrub: it names no full list, so it still holds.","inputs":["docs/guides/testing.md","scripts/lib/ci-event-environment.mjs"]}
+  ]
+}

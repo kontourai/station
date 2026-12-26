@@ -1,7 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { devicePaneStorage } from '../../workspace-panes/devicePaneStateStorage';
-import { Button } from '../Button';
+import { DisclosureToggle } from '../DisclosureToggle';
+import { SettingsGlyph } from '../icons/Glyph';
+import { SectionLayoutEditor } from '../SectionLayoutEditor';
 
+const previews = {
+  running: 'identity',
+  lineage: 'timeline',
+  usage: 'meter',
+  checks: 'checklist',
+} as const;
 const STORAGE_KEY = 'station.chat-inspector.sections';
 export const detailLabels = {
   running: 'Now running',
@@ -13,9 +21,9 @@ export type DetailSectionId = keyof typeof detailLabels;
 type SectionPreference = { id: DetailSectionId; shown: boolean };
 const defaults: SectionPreference[] = [
   { id: 'running', shown: true },
+  { id: 'checks', shown: true },
   { id: 'lineage', shown: true },
   { id: 'usage', shown: true },
-  { id: 'checks', shown: false },
 ];
 
 function readSections(): SectionPreference[] {
@@ -65,61 +73,42 @@ export function ChatInspectorCustomization({
   storageFailed,
 }: ReturnType<typeof useChatInspectorCustomization>) {
   const [open, setOpen] = useState(false);
-  const move = (index: number, offset: -1 | 1) => {
-    const next = [...sections];
-    [next[index], next[index + offset]] = [next[index + offset], next[index]];
-    save(next);
-  };
+  const group = useRef<HTMLFieldSetElement>(null);
 
   return (
     <div className="chat-inspector__customization">
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+      <DisclosureToggle
+        expanded={open}
+        onToggle={() => {
+          setOpen(!open);
+          if (!open)
+            requestAnimationFrame(() =>
+              group.current?.scrollIntoView?.({ block: 'nearest' }),
+            );
+        }}
       >
-        Customize
-      </Button>
+        <SettingsGlyph /> Customize
+      </DisclosureToggle>
       {open && (
-        <fieldset className="chat-inspector__section-picker">
-          <legend>Details sections</legend>
-          {sections.map(({ id, shown }, index) => (
-            <div className="chat-inspector__section-option" key={id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={shown}
-                  onChange={() =>
-                    save(
-                      sections.map((section) =>
-                        section.id === id ? { id, shown: !shown } : section,
-                      ),
-                    )
-                  }
-                />
-                {detailLabels[id]}
-              </label>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Move ${detailLabels[id]} up`}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-              >
-                ↑
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Move ${detailLabels[id]} down`}
-                disabled={index === sections.length - 1}
-                onClick={() => move(index, 1)}
-              >
-                ↓
-              </Button>
-            </div>
-          ))}
+        <fieldset ref={group} className="chat-inspector__section-picker">
+          <legend className="sr-only">Details sections</legend>
+          <SectionLayoutEditor
+            items={sections}
+            describe={({ id, shown }) => ({
+              id,
+              shown,
+              label: detailLabels[id],
+              preview: previews[id],
+            })}
+            onReorder={save}
+            onToggle={({ id }, shown) =>
+              save(
+                sections.map((section) =>
+                  section.id === id ? { id, shown } : section,
+                ),
+              )
+            }
+          />
           {storageFailed && (
             <p role="status">Couldn’t save these choices on this device.</p>
           )}

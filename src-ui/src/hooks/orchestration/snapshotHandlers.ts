@@ -4,6 +4,7 @@ import {
   providerSessionBindingEnded,
   readProviderDurabilityProfile,
 } from '@kontourai/station-contracts/provider';
+import { abortReasonForDisplay } from '@kontourai/station-shared/conversation-message';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   chatBelongsToStation,
@@ -641,7 +642,7 @@ function planSnapshot(
                 ? { error: session.lastRuntimeErrorMessage }
                 : {}
               : lastTurnEndMethod === 'turn.aborted'
-                ? { error: session.lastTurnAbortReason }
+                ? { error: abortReasonForDisplay(session.lastTurnAbortReason) }
                 : { error: undefined }),
           // #3157: the server's verdict, so a reload or reconnect holds the
           // queue exactly as the live usage-limit `runtime.error` did.

@@ -1,7 +1,37 @@
-import type { FormEvent } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef } from 'react';
 import { errorText, type RunSummary, refusalText } from './api';
+import { useHostTheme } from './theme';
+
+type Tone = 'plain' | 'done' | 'failed';
+
+/**
+ * The one line a card keeps for what it has to say. It is always there and
+ * always the same height, so a message that arrives moves nothing.
+ */
+function CardMessage({
+  tone = 'plain',
+  children,
+}: {
+  tone?: Tone;
+  children: string;
+}) {
+  return (
+    // One lasting region whose text changes: a region that arrives already
+    // filled is not announced reliably.
+    <p className="fieldwork-review__message" data-tone={tone} role="status">
+      {/* A new message is a new element, so it fades in. */}
+      <span key={`${tone}:${children}`}>
+        {tone === 'plain' ? null : (
+          <b aria-hidden="true">{tone === 'failed' ? '!' : '✓'}</b>
+        )}
+        {children}
+      </span>
+    </p>
+  );
+}
 
 export function LaunchCard({
+  error,
   pending,
   sourcePath,
   taskPath,
@@ -9,6 +39,7 @@ export function LaunchCard({
   setTaskPath,
   submit,
 }: {
+  error: unknown;
   pending: boolean;
   sourcePath: string;
   taskPath: string;
@@ -18,7 +49,7 @@ export function LaunchCard({
 }) {
   return (
     <section
-      className="fieldwork-review__card"
+      className="fieldwork-review__card fieldwork-review__launch"
       aria-labelledby="fieldwork-launch-title"
     >
       <h3 id="fieldwork-launch-title">Start a review</h3>
@@ -35,7 +66,9 @@ export function LaunchCard({
           />
         </label>
         <label htmlFor="fieldwork-source-path">
-          Source file <span>(optional)</span>
+          <span className="fieldwork-review__label">
+            Source file <span>(optional)</span>
+          </span>
           <input
             id="fieldwork-source-path"
             data-testid="fieldwork-source-path"
@@ -48,6 +81,9 @@ export function LaunchCard({
           {pending ? 'Starting…' : 'Start review'}
         </button>
       </form>
+      <CardMessage tone={error ? 'failed' : 'plain'}>
+        {error ? errorText(error) : 'Use files inside this Project.'}
+      </CardMessage>
     </section>
   );
 }
@@ -75,10 +111,11 @@ function RunList({
             onClick={() => selectRun(run.id)}
             aria-pressed={run.id === selectedRunId}
           >
-            <span>
-              {run.proposalCount} item{run.proposalCount === 1 ? '' : 's'}
-            </span>
-            <small>{new Date(run.createdAt).toLocaleString()}</small>
+            <span>{run.name ?? 'Review'}</span>
+            <small>
+              {run.proposalCount} item{run.proposalCount === 1 ? '' : 's'} ·{' '}
+              {new Date(run.createdAt).toLocaleString()}
+            </small>
           </button>
         </li>
       ))}
@@ -87,12 +124,14 @@ function RunList({
 }
 
 export function RunsCard({
+  error,
   loading,
   refresh,
   runs,
   selectedRunId,
   selectRun,
 }: {
+  error: unknown;
   loading: boolean;
   refresh: () => void;
   runs: RunSummary[] | undefined;
@@ -114,12 +153,15 @@ export function RunsCard({
           Refresh
         </button>
       </div>
-      {loading ? <p>Loading reviews…</p> : null}
-      {!loading && runs?.length === 0 ? (
-        <p className="fieldwork-review__muted">
-          No reviews yet. Task and source files must be inside this Project.
-        </p>
-      ) : null}
+      <CardMessage tone={error ? 'failed' : 'plain'}>
+        {error
+          ? errorText(error)
+          : loading
+            ? 'Loading reviews…'
+            : runs?.length
+              ? `${runs.length} in this Project`
+              : 'No reviews yet.'}
+      </CardMessage>
       <RunList
         runs={runs}
         selectedRunId={selectedRunId}
@@ -130,8 +172,25 @@ export function RunsCard({
 }
 
 function ReviewFrame({ reviewUrl }: { reviewUrl: string | null }) {
+  const loaded = useRef<HTMLIFrameElement | null>(null);
+  const theme = useHostTheme();
+  // The review opens in the current theme. This keeps an open one in step,
+  // without reloading it over a decision in progress.
+  const sendTheme = useCallback(() => {
+    if (reviewUrl)
+      loaded.current?.contentWindow?.postMessage(
+        { kind: 'FieldworkHostTheme', theme },
+        new URL(reviewUrl).origin,
+      );
+  }, [reviewUrl, theme]);
+  useEffect(sendTheme, [sendTheme]);
   return reviewUrl ? (
     <iframe
+      key={reviewUrl}
+      onLoad={(event) => {
+        loaded.current = event.currentTarget;
+        sendTheme();
+      }}
       className="fieldwork-review__frame"
       data-testid="fieldwork-review-frame"
       src={reviewUrl}
@@ -156,6 +215,8 @@ export function ReviewCard({
   outputAvailable,
   close,
   closePending,
+  error,
+  notice,
   open,
   openPending,
   reviewUrl,
@@ -167,6 +228,8 @@ export function ReviewCard({
   outputAvailable: boolean;
   close: () => void;
   closePending: boolean;
+  error: unknown;
+  notice: string | null;
   open: () => void;
   openPending: boolean;
   reviewUrl: string | null;
@@ -181,6 +244,24 @@ export function ReviewCard({
         : outputAvailable
           ? 'Reviewed output is available.'
           : 'Reviewed output has not been checked.';
+  const message: { tone: Tone; text: string } = error
+    ? { tone: 'failed', text: errorText(error) }
+    : notice
+      ? { tone: 'done', text: notice }
+      : { tone: outputError ? 'failed' : 'plain', text: status };
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewing = reviewUrl !== null;
+  const wasReviewing = useRef(reviewing);
+  // Opening and closing each remove the button just pressed, which would leave
+  // keyboard focus nowhere. On a phone the opened review also comes to the top.
+  useEffect(() => {
+    if (wasReviewing.current === reviewing) return;
+    wasReviewing.current = reviewing;
+    if (document.activeElement === document.body)
+      heading.current?.focus({ preventScroll: true });
+    if (reviewing && window.matchMedia?.('(max-width: 760px)').matches)
+      heading.current?.scrollIntoView({ block: 'start' });
+  }, [reviewing]);
   return (
     <section
       className="fieldwork-review__card fieldwork-review__review"
@@ -188,24 +269,28 @@ export function ReviewCard({
     >
       <div className="fieldwork-review__section-heading">
         <div>
-          <h3 id="fieldwork-review-title">Review</h3>
-          <p className="fieldwork-review__muted" role="status">
-            {status}
-          </p>
+          <h3 id="fieldwork-review-title" ref={heading} tabIndex={-1}>
+            {selectedRun?.name ?? 'Review'}
+          </h3>
+          <CardMessage tone={message.tone}>{message.text}</CardMessage>
         </div>
         {selectedRun ? (
           <div className="fieldwork-review__actions">
-            <button type="button" onClick={open} disabled={openPending}>
-              {openPending ? 'Opening…' : 'Open review'}
-            </button>
-            <button
-              type="button"
-              className="fieldwork-review__secondary"
-              onClick={close}
-              disabled={closePending || !(reviewUrl || selectedRun.open)}
-            >
-              Close review
-            </button>
+            {reviewing ? null : (
+              <button type="button" onClick={open} disabled={openPending}>
+                {openPending ? 'Opening…' : 'Open review'}
+              </button>
+            )}
+            {reviewing || selectedRun.open ? (
+              <button
+                type="button"
+                className="fieldwork-review__secondary"
+                onClick={close}
+                disabled={closePending}
+              >
+                Close review
+              </button>
+            ) : null}
             <button
               type="button"
               className="fieldwork-review__secondary"
@@ -220,28 +305,4 @@ export function ReviewCard({
       <ReviewFrame reviewUrl={reviewUrl} />
     </section>
   );
-}
-
-export function Feedback({
-  mutationError,
-  notice,
-  runsError,
-}: {
-  mutationError: unknown;
-  notice: string | null;
-  runsError: unknown;
-}) {
-  // One outcome at a time: a failure replaces the message before it.
-  const error = mutationError || runsError;
-  if (error)
-    return (
-      <p className="fieldwork-review__error" role="alert">
-        {errorText(error)}
-      </p>
-    );
-  return notice ? (
-    <p className="fieldwork-review__notice" role="status">
-      {notice}
-    </p>
-  ) : null;
 }

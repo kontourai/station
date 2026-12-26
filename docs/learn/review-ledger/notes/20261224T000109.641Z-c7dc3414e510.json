@@ -1,0 +1,13 @@
+{
+  "revision": "7df29f13cf298869a1c9924ab51c49d126eaa43a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The palette asks regionSurfaceToOpen instead of importing the pane inventory, so Home starts no extra script. Entries, availability, keys and what opens are unchanged, and the page's palette claims hold.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The palette asks regionSurfaceToOpen instead of importing the pane inventory, so Home starts no extra script. Entries, availability, keys and what opens are unchanged, and the page's palette claims hold.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The palette asks regionSurfaceToOpen instead of importing the pane inventory, so Home starts no extra script. Entries, availability, keys and what opens are unchanged, and the page's palette claims hold.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The palette asks regionSurfaceToOpen instead of importing the pane inventory, so Home starts no extra script. Entries, availability, keys and what opens are unchanged, and the page's palette claims hold.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

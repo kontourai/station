@@ -392,6 +392,17 @@ export async function createJob(
   return unwrapSchedulerResponse<SchedulerCreateResponse>(response);
 }
 
+function jobMutationUrl(
+  apiBase: string,
+  target: string,
+  jobId?: string,
+  action?: 'enable' | 'disable' | 'monitor/restart',
+) {
+  const path = `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}`;
+  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
+  return `${path}${action ? `/${action}` : ''}${query}`;
+}
+
 /** `PUT /scheduler/jobs/:target` — update a scheduled job. */
 export async function updateJob(
   apiBase: string,
@@ -400,14 +411,8 @@ export async function updateJob(
   opts?: ClientRequestOptions,
   jobId?: string,
 ): Promise<SchedulerMutationResponse> {
-  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<SchedulerMutationResponse>(
-    await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}${query}`,
-      'PUT',
-      opts,
-      body,
-    ),
+    await mutateJson(jobMutationUrl(apiBase, target, jobId), 'PUT', opts, body),
   );
 }
 
@@ -418,10 +423,9 @@ async function mutateJobAction(
   opts?: ClientRequestOptions,
   jobId?: string,
 ): Promise<unknown> {
-  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<unknown>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/${action}${query}`,
+      jobMutationUrl(apiBase, target, jobId, action),
       'PUT',
       opts,
     ),
@@ -451,10 +455,11 @@ export async function restartJobMonitor(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<SchedulerMutationResponse> {
   return unwrapSchedulerResponse<SchedulerMutationResponse>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/monitor/restart`,
+      jobMutationUrl(apiBase, target, jobId, 'monitor/restart'),
       'POST',
       opts,
     ),
@@ -485,13 +490,10 @@ export async function deleteJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
   return unwrapSchedulerResponse<unknown>(
-    await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}`,
-      'DELETE',
-      opts,
-    ),
+    await mutateJson(jobMutationUrl(apiBase, target, jobId), 'DELETE', opts),
   );
 }
 

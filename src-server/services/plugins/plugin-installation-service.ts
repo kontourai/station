@@ -119,6 +119,17 @@ function same(
         a.artifact.digest === b.artifact.digest;
 }
 
+function matchesSelection(
+  pointer: PluginMaterialization | null,
+  selected: PluginInstallationRevision | null,
+): boolean {
+  return pointer === null || selected === null
+    ? pointer === selected
+    : pointer.reference === selected.materialization &&
+        pointer.dataScope === selected.dataScope &&
+        pointer.artifact.digest === selected.artifact.digest;
+}
+
 /** Publication is a saga across state and execution materialization. The
  * old selection remains retained; uncertain results never imply reclamation. */
 export class PluginInstallationService {
@@ -179,16 +190,7 @@ export class PluginInstallationService {
         'Plugin activation plan does not match the expected installation',
       );
     const prior = await this.materializations.current(input.installation);
-    if (
-      (prior?.reference ?? null) !== (input.expected?.materialization ?? null)
-    )
-      throw new PluginInstallationConflict();
-    if (
-      prior &&
-      input.expected &&
-      (prior.artifact.digest !== input.expected.artifact.digest ||
-        prior.dataScope !== input.expected.dataScope)
-    )
+    if (!matchesSelection(prior, input.expected))
       throw new PluginInstallationConflict();
     if (
       input.expected &&
@@ -375,7 +377,19 @@ export class PluginInstallationService {
         .current(expected.installation)
         .catch(() => undefined);
       if (observed !== undefined && same(observed, expected)) {
-        await this.materializations.select(expected.installation, prior, null);
+        // Clearing the pointer can fail either side of publication. Only
+        // restore an absent pointer, and never reopen a different selection.
+        const pointer = await this.materializations.current(
+          expected.installation,
+        );
+        if (!matchesSelection(pointer ?? prior, expected))
+          throw new PluginInstallationConflict();
+        if (!pointer)
+          await this.materializations.select(
+            expected.installation,
+            prior,
+            null,
+          );
         await fence.cancel();
       }
       throw error;

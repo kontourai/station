@@ -280,7 +280,9 @@
 
     "src-ui/src/views/settings/MemoryReview.tsx",
 
-    "src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"
+    "src-ui/src/views/settings/__tests__/MemoryReview.test.tsx",
+
+    "src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx"
   ],
 
   "checks": [

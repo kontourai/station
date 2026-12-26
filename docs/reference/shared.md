@@ -11,7 +11,10 @@ If you need a server-only provider interface such as `IBrandingProvider`, `IAuth
 
 For runtime helpers, use explicit subpaths:
 
+- `@kontourai/station-shared/conversation-message` — `abortReasonForDisplay` explains an unfinished response in live and replayed chats. Use the original event reason for diagnostics.
 - `@kontourai/station-shared/agent-message-frame` — agent-message framing and its read-side inverse; every message line is quoted under a fixed header. The server-recorded `clientOrigin.sender`, rather than framed text, identifies the sender. This grants no Session read, invocation or person authority.
+- `@kontourai/station-shared/conversation-message` — message and part shapes, streamed item matching and tool result files. Live streams can use these helpers without loading the transcript projector.
+- `@kontourai/station-shared/runtime-event-projection` — turns runtime events into messages and exposes `currentTurnObservationLoss` for the latest unresolved receipt. The existing part helper exports remain available here.
 - `@kontourai/station-shared/parsers`
 - `@kontourai/station-shared/delegation-files` — coded file-delivery refusals and batch name/size/data checks for CLI preflight and server materialization; validation supplies no staging or execution authority
 - `@kontourai/station-shared/build`
@@ -659,6 +662,7 @@ interface KnowledgeDocumentMeta {
   source: 'upload' | 'directory-scan' | 'sync';
   chunkCount: number;
   contentHash?: string;
+  textLost?: true;
   sourceHash?: string;
   createdAt: string;
   updatedAt?: string;
@@ -924,6 +928,8 @@ interface SchedulerJob {
   schedule?: SchedulerSchedule;
   agent?: string;
   target?: SchedulerAutomationTarget; // runs in a conversation, any engine
+  projectId?: string;                  // alternative to a conversation target
+  projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off'; // read-only
   createdBy?: { userId: string };      // read-only
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only
@@ -1383,6 +1389,8 @@ interface MCPConnection {
   close: () => Promise<void>;
   disconnect: () => Promise<void>;
   isUsable?: () => boolean;
+  /** The server's current catalog; undefined while other work is under way. */
+  readTools?: (timeoutMs: number) => Promise<MCPToolInfo[] | undefined>;
 }
 
 interface MCPManagerOptions {

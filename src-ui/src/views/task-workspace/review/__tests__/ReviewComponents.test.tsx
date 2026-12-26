@@ -960,7 +960,7 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
   const props = {
     ...actions(),
     onSend: send,
-    delivery: { agentName: 'Claude Code', working: true },
+    lead: { agentName: 'Claude Code', canReply: true },
   };
   const { rerender } = render(
     <ReviewThreadCard thread={threads[3]} {...props} />,

@@ -575,7 +575,7 @@ export async function runSessionsDigest(
   }
   const { session } = page;
   console.log(
-    `${session.title ?? session.sessionId} — ${session.status}, ${session.turnCount} turn(s), ${session.engine}${session.projectSlug ? `, Project ${session.projectSlug}` : ''}`,
+    `${printable(session.title ?? session.sessionId)} — ${session.status}, ${session.turnCount} turn(s), ${session.engine}${session.projectSlug ? `, Project ${session.projectSlug}` : ''}`,
   );
   for (const turn of page.turns) {
     const request =
@@ -747,7 +747,7 @@ export async function runSessionsSearch(
   }
   for (const hit of projected.results)
     console.log(
-      `${hit.sessionId ?? '?'}${hit.messageId ? ` (message ${hit.messageId})` : ''}: ${hit.title ?? ''}${hit.snippet ? ` — ${hit.snippet}` : ''}`,
+      `${hit.sessionId ?? '?'}${hit.messageId ? ` (message ${hit.messageId})` : ''}: ${printable(hit.title ?? '')}${hit.snippet ? ` — ${hit.snippet}` : ''}`,
     );
   if (projected.results.length === 0) console.log('No matches.');
   for (const source of projected.incompleteSources)
@@ -816,7 +816,7 @@ export async function runActivityCommand(
         ? ` ${row.workingDirectory}`
         : '';
     console.log(
-      `${row.sessionId}  ${row.status}${row.turnRunning ? ' (turn running)' : ''}  ${row.projectSlug ?? 'global'}  ${row.title ?? ''}${where}`,
+      `${row.sessionId}  ${row.status}${row.turnRunning ? ' (turn running)' : ''}  ${row.projectSlug ?? 'global'}  ${printable(row.title ?? '')}${where}`,
     );
     for (const claim of row.claims ?? [])
       console.log(

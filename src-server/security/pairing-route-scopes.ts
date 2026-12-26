@@ -151,7 +151,7 @@ export function isDeviceAccessManagementLeaf(request: {
     // Reading the allowed addresses only: changing them stays with the operator.
     (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name|machine-load)$/u.test(
         path,
       )) ||
     (method === 'DELETE' &&
@@ -2295,6 +2295,13 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
   // relationship disclosure. `localOnly=1` is a request option, not a second
   // route capability, so it cannot lower the route's pairing floor.
   {
+    id: '/api/analytics/landing-tax:manage',
+    method: 'GET',
+    prefix: '/api/analytics/landing-tax',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/analytics/usage-rollup:manage',
     method: 'GET',
     prefix: '/api/analytics/usage-rollup',
@@ -2986,6 +2993,7 @@ export interface PairingScopeCredentialResolver {
   /** The paired device (or personal token) a credential identifies, if any. */
   identifyDevice(credential: string):
     | {
+        kind?: string;
         principalBinding?: { readonly kind?: string } | object;
         credentialKind?: string;
       }
@@ -3001,12 +3009,16 @@ export interface PairingScopeCredentialResolver {
  * session runs outside the HTTP gates (no account check, Project membership
  * or Agent audience), so admitting either would bypass them. The terminal
  * socket ticket mint applies the same refusal on every check (#3994).
+ *
+ * Another Station's connection opens none either, for the same reason: what it
+ * may call is a list of HTTP routes, so a socket stays closed to it by default.
  */
 export function refusedOnWebSocket(
   device: ReturnType<PairingScopeCredentialResolver['identifyDevice']>,
 ): boolean {
   if (!device) return false;
   if (device.credentialKind === 'personal-token') return true;
+  if (device.kind === 'delegation') return true;
   const binding = device.principalBinding;
   return (
     binding !== undefined &&
@@ -3667,6 +3679,17 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       reason: 'named HMAC inbound webhook token',
     },
     {
+      // Native GitHub push webhook intake (`X-Hub-Signature-256` verified by
+      // `@kontourai/telltale` per-source secret + replay + flood budget).
+      id: 'webhook-token:github',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/api/webhooks/github/:sourceId',
+      match: 'exact',
+      capability: 'webhook-token',
+      reason: 'GitHub X-Hub-Signature-256 webhook delivery',
+    },
+    {
       // The stage grant is complete authority for exactly one short-lived
       // upload. This leaf deliberately bypasses durable Station credentials;
       // its handler validates the stage/method/expiry-bound bearer itself.
@@ -4186,6 +4209,17 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     {
       method: 'POST',
       path: '/api/orchestration/station-control/declare-pull-request',
+    },
+    // Reactive event-driven watches (`watch_pull_request`, `watch_workflow_run`).
+    // Internal-only at the route (404 otherwise) and bound to the verified
+    // station-control caller's own conversation.
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/watch-pull-request',
+    },
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/watch-workflow-run',
     },
     // Epic #4003 `get_task_brief`'s REST side. Internal-only at the route
     // (404 otherwise) and keyed on the verified station-control caller's own
@@ -4799,6 +4833,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'POST', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'PUT', path: '/api/tool-library/projects/:slug/agents/:agent' },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/stewardship' },
+    {
+      method: 'POST',
+      path: '/api/tool-library/projects/:slug/agents/:agent/stewardship',
+    },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'POST', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'DELETE', path: '/api/tool-library/projects/:slug/teams/:team' },
     { method: 'GET', path: '/agents' },
     { method: 'POST', path: '/agents' },
     // Find-or-create the ONE Agent definition bound to a locally-detected
@@ -6171,6 +6213,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // data, no mutation — no more sensitive than the surrounding `/api/system`
     // reads it inherits the family tier from.
     { method: 'GET', path: '/api/system/resource-posture' },
+    // How this machine is coping, for a connected Station. The read tier
+    // admits it; the owner's own choice for that connection decides.
+    { method: 'GET', path: '/api/system/machine-load' },
+    // Stable OS, architecture, total memory and CPU count of this Station's
+    // own computer: less than the resource-posture read above reports.
+    { method: 'GET', path: '/api/system/machine' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

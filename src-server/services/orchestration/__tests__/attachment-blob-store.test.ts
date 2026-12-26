@@ -6,14 +6,16 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   AttachmentBlobStore,
+  AttachmentRefusedError,
   isAttachmentBlobRef,
 } from '../attachment-blob-store.js';
 
@@ -41,9 +43,12 @@ describe('AttachmentBlobStore', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'attachment-blobs-'));
     root = join(dir, 'attachments');
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', undefined);
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', undefined);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -101,6 +106,143 @@ describe('AttachmentBlobStore', () => {
     expect(store.read(ref)).toBeUndefined();
   });
 
+  /** `days` since the blob was last stored or read. */
+  const lastUsed = (ref: string, days: number, now: number) => {
+    const digest = ref.slice('sha256-'.length);
+    const when = new Date(now - days * DAY_MS);
+    utimesSync(join(root, digest.slice(0, 2), digest), when, when);
+  };
+  /** Takes no room on disk, but counts with its full size. */
+  const bigBlob = (bytes: number) => {
+    const digest = 'ab'.repeat(32);
+    mkdirSync(join(root, 'ab'), { recursive: true });
+    writeFileSync(join(root, 'ab', digest), '');
+    truncateSync(join(root, 'ab', digest), bytes);
+    return `sha256-${digest}`;
+  };
+
+  test.each([
+    ['unset', undefined],
+    ['not a number', 'ninety'],
+    ['zero', '0'],
+  ])('without a limit (%s) nothing is removed by age or size', (_, limit) => {
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', limit);
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', limit);
+    const now = Date.parse('2026-12-24T00:00:00.000Z');
+    const store = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const old = store.write(base64Of('a picture nobody opened since June'))!;
+    lastUsed(old, 200, now);
+    lastUsed(bigBlob(600 * 1024 * 1024), 200, now);
+
+    // The next day's first write is where a limit would be applied.
+    const later = new AttachmentBlobStore({
+      rootDir: root,
+      now: () => now + DAY_MS,
+    });
+    later.write(base64Of('a new picture'));
+    later.applyRetention({ force: true });
+
+    expect(blobFiles(root)).toHaveLength(3);
+    expect(later.read(old)).toBe(
+      base64Of('a picture nobody opened since June'),
+    );
+  });
+
+  test('a number of days somebody set still removes older files, whatever their size', () => {
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', '30');
+    const now = Date.parse('2026-12-24T00:00:00.000Z');
+    const store = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const old = store.write(base64Of('old'))!;
+    lastUsed(old, 31, now);
+    lastUsed(bigBlob(600 * 1024 * 1024), 29, now);
+    store.applyRetention({ force: true });
+    expect(store.read(old)).toBeUndefined();
+    expect(blobFiles(root)).toHaveLength(1);
+  });
+
+  test('at a size somebody set new files are refused by its name, and none is removed', () => {
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', '500000000');
+    const store = new AttachmentBlobStore({
+      rootDir: root,
+      disk: () => plenty,
+    });
+    expect(store.refusal(400_000_000)).toBeUndefined();
+    bigBlob(400_000_000);
+    expect(store.refusal(100_000_000)).toBeUndefined();
+    const refusal = store.refusal(100_000_001);
+    expect(refusal).toBeInstanceOf(AttachmentRefusedError);
+    expect(refusal).toMatchObject({
+      code: 'attachment_limit_reached',
+      message: expect.stringMatching(
+        /at most 500 MB of files, set with STATION_ATTACHMENT_MAX_BYTES\./,
+      ),
+    });
+    store.applyRetention({ force: true });
+    expect(blobFiles(root)).toHaveLength(1);
+  });
+
+  const GB = 1000 ** 3;
+  const plenty = { totalBytes: 500 * GB, freeBytes: 100 * GB };
+  test.each([
+    ['plenty of room', plenty, false],
+    [
+      '2 GB left after it',
+      { totalBytes: 500 * GB, freeBytes: 2 * GB + 10 },
+      false,
+    ],
+    [
+      'less than 2 GB left',
+      { totalBytes: 500 * GB, freeBytes: 2 * GB + 9 },
+      true,
+    ],
+    // 5% of 20 GB is 1 GB.
+    [
+      'more than 5% of a small disk',
+      { totalBytes: 20 * GB, freeBytes: 1.2 * GB },
+      false,
+    ],
+    [
+      'less than 5% of a small disk',
+      { totalBytes: 20 * GB, freeBytes: 0.9 * GB },
+      true,
+    ],
+    ['a disk that can’t be read', undefined, false],
+  ])('with %s a new file is refused: %s', (_, disk, refused) => {
+    const store = new AttachmentBlobStore({ rootDir: root, disk: () => disk });
+    // However much is stored already: there is no fixed total.
+    bigBlob(600 * 1024 * 1024);
+    expect(store.refusal(10)?.code).toBe(
+      refused ? 'attachment_disk_low' : undefined,
+    );
+  });
+
+  test('the disk is read where the files are, also before the first one', () => {
+    const store = new AttachmentBlobStore({
+      rootDir: join(root, 'not', 'there', 'yet'),
+    });
+    // More than any disk holds: refused only because its size was read.
+    expect(store.refusal(Number.MAX_SAFE_INTEGER)?.code).toBe(
+      'attachment_disk_low',
+    );
+  });
+
+  test('unused blobs go after a week; one in use stays at any age', () => {
+    const now = Date.parse('2026-12-24T00:00:00.000Z');
+    const store = new AttachmentBlobStore({ rootDir: root, now: () => now });
+    const [used, leftBehind, justStored] = ['used', 'left', 'new'].map(
+      (text) => store.write(base64Of(text))!,
+    ) as [string, string, string];
+    lastUsed(used, 200, now);
+    lastUsed(leftBehind, 8, now);
+    lastUsed(justStored, 6, now);
+
+    expect(store.removeUnused((ref) => ref === used)).toBe(1);
+
+    expect(store.read(leftBehind)).toBeUndefined();
+    expect(store.read(used)).toBeDefined();
+    expect(store.read(justStored)).toBeDefined();
+  });
+
   test('retention reclaims blobs older than the age ceiling and keeps the rest', () => {
     const now = Date.parse('2026-08-19T00:00:00.000Z');
     const store = new AttachmentBlobStore({
@@ -120,32 +262,6 @@ describe('AttachmentBlobStore', () => {
 
     expect(store.read(oldRef)).toBeUndefined();
     expect(store.read(freshRef)).toBeDefined();
-  });
-
-  test('retention reclaims oldest-first once the store exceeds its byte ceiling', () => {
-    const now = Date.parse('2026-08-19T00:00:00.000Z');
-    const store = new AttachmentBlobStore({
-      rootDir: root,
-      retention: { maxAgeDays: 3650, maxBytes: 250 },
-      now: () => now,
-    });
-    const refs = ['oldest', 'middle', 'newest'].map(
-      (label) => store.write(base64Of(label.padEnd(200, '.')))!,
-    );
-    for (const [index, ref] of refs.entries()) {
-      const digest = ref.slice('sha256-'.length);
-      const when = new Date(now - (refs.length - index) * DAY_MS);
-      utimesSync(join(root, digest.slice(0, 2), digest), when, when);
-    }
-
-    store.applyRetention({ force: true });
-
-    // Three 200-byte blobs under a 250-byte ceiling: the two oldest go and
-    // the newest stays. A sweep that reclaimed everything, or nothing, would
-    // also satisfy a "did it shrink" assertion, so name the survivor.
-    expect(store.read(refs[0])).toBeUndefined();
-    expect(store.read(refs[1])).toBeUndefined();
-    expect(store.read(refs[2])).toBeDefined();
   });
 
   test('a dedup hit re-dates the blob, so re-attaching an old image keeps it (#3374 fix round)', () => {
@@ -186,23 +302,6 @@ describe('AttachmentBlobStore', () => {
     clock += 1;
     store.applyRetention({ force: true });
 
-    expect(store.read(ref)).toBeDefined();
-  });
-
-  test('never returns a reference its own sweep just reclaimed', () => {
-    // A byte ceiling smaller than the blob: sweeping after the write would
-    // reclaim it and hand back a reference to nothing.
-    const store = new AttachmentBlobStore({
-      rootDir: root,
-      retention: { maxAgeDays: 3650, maxBytes: 1 },
-      now: () => Date.parse('2026-08-19T00:00:00.000Z'),
-    });
-
-    const ref = store.write(
-      base64Of('larger than the ceiling'.padEnd(200, '.')),
-    )!;
-
-    expect(ref).toMatch(/^sha256-[0-9a-f]{64}$/);
     expect(store.read(ref)).toBeDefined();
   });
 

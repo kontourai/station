@@ -7,6 +7,7 @@ import {
   resolveMobileDockSnap,
   TAP_MOVE_THRESHOLD,
 } from '../components/chat-dock/dockSnap';
+import { captureDragPointer } from '../lib/captureDragPointer';
 
 const INTERACTIVE_DOCK_TARGET = [
   'a',
@@ -199,13 +200,11 @@ export function useChatDockVerticalDrag({
 
       cleanupRef.current?.();
 
-      const pointerId = event.pointerId;
       const startY = event.clientY;
       const startTime = event.timeStamp;
       let lastY = startY;
       let lastTime = startTime;
       let moved = false;
-      let settled = false;
       /**
        * A press that begins on a passthrough control might still be a tap.
        * The first shape of this gesture deferred pointer CAPTURE until
@@ -236,15 +235,12 @@ export function useChatDockVerticalDrag({
         pressedControl && target.contains(pressedControl)
           ? pressedControl
           : null;
-      target.setPointerCapture?.(pointerId);
       let dragAnnounced = false;
       const announceDrag = () => {
         if (dragAnnounced) return;
         dragAnnounced = true;
         onDragStateChange(true);
       };
-      let rafId: number | null = null;
-      let pendingY: number | null = null;
 
       /**
        * Snapshotted once per gesture, deliberately: reading
@@ -284,44 +280,21 @@ export function useChatDockVerticalDrag({
         moved = true;
         onLiveHeight(heightFor(clientY));
       };
-      const flush = () => {
-        rafId = null;
-        if (pendingY !== null) applyLiveHeight(pendingY);
-      };
       const onMove = (moveEvent: PointerEvent) => {
-        if (moveEvent.pointerId !== pointerId) return;
         // Once this is a drag rather than a tap, stop the browser scrolling or
         // selecting underneath it.
         if (Math.abs(moveEvent.clientY - startY) >= TAP_MOVE_THRESHOLD) {
-          // Capture and announce the drag the moment it stops being a tap —
-          // synchronously, not inside the rAF-coalesced height update, so the
-          // dock's dragging state lands on this event rather than a frame late.
-          // Neither may happen on pointerdown: capture retargets the follow-up
-          // events at this surface, and flipping dragging state re-renders the
-          // dock between mousedown and mouseup. Both swallowed the click of a
-          // passthrough control the press started on.
+          // Announce before the next frame, even if the pointer lifts first.
           announceDrag();
           if (startedOnTapTarget) armClickSuppression();
           if (moveEvent.cancelable) moveEvent.preventDefault();
         }
-        pendingY = moveEvent.clientY;
         lastY = moveEvent.clientY;
         lastTime = moveEvent.timeStamp;
-        if (rafId === null) rafId = requestAnimationFrame(flush);
       };
 
       const finish = (release: PointerEvent | null) => {
-        if (settled) return;
-        settled = true;
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onCancel);
-        target.removeEventListener('lostpointercapture', onLostCapture);
-        if (target.hasPointerCapture?.(pointerId)) {
-          target.releasePointerCapture?.(pointerId);
-        }
-        if (cleanupRef.current === cancel) cleanupRef.current = null;
+        cleanupRef.current = null;
         if (dragAnnounced) onDragStateChange(false);
         onLiveHeight(null);
 
@@ -375,28 +348,17 @@ export function useChatDockVerticalDrag({
           }),
         );
       };
-      const onUp = (upEvent: PointerEvent) => {
-        if (upEvent.pointerId === pointerId) finish(upEvent);
-      };
-      const onCancel = (cancelEvent: PointerEvent) => {
-        if (cancelEvent.pointerId === pointerId) finish(null);
-      };
-      const onLostCapture = () => finish(null);
-      const cancel = () => finish(null);
-
-      cleanupRef.current = cancel;
+      cleanupRef.current = captureDragPointer(event, {
+        onMove,
+        onFrame: (move) => applyLiveHeight(move.clientY),
+        onFinish: finish,
+      });
       // Always prevented: with capture taken and the click replayed manually,
       // the browser has no remaining role in this gesture — leaving the
       // default in place only re-opens the door to native gesture handling
       // (the on-device failure this shape exists to close).
       event.preventDefault();
       if (!startedOnTapTarget) announceDrag();
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onCancel);
-      target.addEventListener('lostpointercapture', onLostCapture, {
-        once: true,
-      });
     },
     [
       armClickSuppression,

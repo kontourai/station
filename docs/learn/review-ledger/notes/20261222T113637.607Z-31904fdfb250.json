@@ -1,0 +1,13 @@
+{
+  "revision": "386204fc514453c00bba68761e4468cc794a427b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The action inventory gained the pull request check log's paging row, dropped the pull request list's removed filter toolbar and corrected the review panel entry's bar and decision order. The pages that cite it describe what the inventory is for and how its ratchet finds action rows; none quotes these entries.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The action inventory gained the pull request check log's paging row, dropped the pull request list's removed filter toolbar and corrected the review panel entry's bar and decision order. The pages that cite it describe what the inventory is for and how its ratchet finds action rows; none quotes these entries.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The action inventory gained the pull request check log's paging row, dropped the pull request list's removed filter toolbar and corrected the review panel entry's bar and decision order. The pages that cite it describe what the inventory is for and how its ratchet finds action rows; none quotes these entries.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The action inventory gained the pull request check log's paging row, dropped the pull request list's removed filter toolbar and corrected the review panel entry's bar and decision order. The pages that cite it describe what the inventory is for and how its ratchet finds action rows; none quotes these entries.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

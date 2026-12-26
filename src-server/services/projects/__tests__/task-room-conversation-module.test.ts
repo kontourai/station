@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { rm, writeFile } from 'node:fs/promises';
+import { readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { inspect } from 'node:util';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { parseProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
@@ -34,7 +33,6 @@ import {
   continueDelegatedTask,
   delegateTask,
 } from '../../../tools/station-control-delegation.js';
-import { isSqliteContentionError } from '../../../utils/sqlite-wal.js';
 import { FileDelegationAttemptClaimStore } from '../../orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
@@ -259,6 +257,7 @@ async function fixture(observe = true) {
   let room: ProjectTaskRoomRuntime;
   const historyOpens = vi.fn();
   let heldMessageWrite: { entered(): void; wait: Promise<void> } | undefined;
+  let messageWriteChecks = 0;
   let releaseMessageWrite = () => {};
   const holdNextMessageWrite = () => {
     let enter!: () => void;
@@ -270,6 +269,7 @@ async function fixture(observe = true) {
       release = resolve;
     });
     releaseMessageWrite = release;
+    messageWriteChecks = 0;
     heldMessageWrite = { entered: enter, wait };
     return { entered, release };
   };
@@ -294,30 +294,17 @@ async function fixture(observe = true) {
         capabilities: {
           resolve: async (input) => {
             const resolution = await authority.capabilities.resolve(input);
+            // The first two checks of an append are the main process's own;
+            // from the third on the worker asks, ready to write.
             if (
               heldMessageWrite &&
               input.required === 'message-write' &&
-              resolution.kind === 'granted'
+              ++messageWriteChecks === 3
             ) {
-              const probe = new DatabaseSync(join(directory, 'events.sqlite'), {
-                timeout: 0,
-              });
-              let locked = false;
-              try {
-                probe.exec('BEGIN IMMEDIATE');
-                probe.exec('ROLLBACK');
-              } catch (error) {
-                if (!isSqliteContentionError(error)) throw error;
-                locked = true;
-              } finally {
-                probe.close();
-              }
-              if (locked) {
-                const held = heldMessageWrite;
-                heldMessageWrite = undefined;
-                held.entered();
-                await held.wait;
-              }
+              const held = heldMessageWrite;
+              heldMessageWrite = undefined;
+              held.entered();
+              await held.wait;
             }
             return resolution;
           },
@@ -1194,6 +1181,65 @@ test.each(['initial', 'reply'] as const)(
   },
 );
 
+test('an agent that answers at once, while the request is still being posted, is never reported as failed', async () => {
+  const f = await fixture();
+  const send = f.adapter.sendTurn.bind(f.adapter);
+  vi.spyOn(f.adapter, 'sendTurn').mockImplementation(async (input) => {
+    const turn = await send(input);
+    // The whole answer is there before the start even returns.
+    f.adapter.answer(input.threadId, turn.turnId, 'Instant answer');
+    return turn;
+  });
+  // The request's own message waits for its permission meanwhile.
+  const post = f.holdNextMessageWrite();
+  let longest = 0;
+  let last = performance.now();
+  const pulse = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 20);
+  try {
+    const asked = requestAgent(f);
+    asked.catch(() => {});
+    await post.entered;
+    await vi.waitFor(() =>
+      expect(
+        f.sessions
+          .listActiveTurnThreadIds()
+          .filter((id) => id.startsWith('task:')),
+      ).toEqual([]),
+    );
+    post.release();
+    const sessionId = await asked;
+    await f.conversation.reconcile(f.task.id);
+    expect(
+      f.store
+        .listEvents(sessionId)
+        .some((event) => event.payload.method === 'turn.completed'),
+    ).toBe(true);
+    const records = await f.history();
+    const position = (text: string) =>
+      records.findIndex(
+        ({ body }) => body.kind === 'human-message' && body.text === text,
+      );
+    expect(position('**@researcher** Investigate')).toBeGreaterThan(-1);
+    expect(position('Instant answer')).toBeGreaterThan(
+      position('**@researcher** Investigate'),
+    );
+    expect(JSON.stringify(records)).not.toContain('"failed"');
+    expect(inspect(f.warnings.mock.calls, { depth: 6 })).not.toMatch(
+      /database is locked/,
+    );
+    // Nobody else had to wait for it.
+    expect(longest).toBeLessThan(2_000);
+  } finally {
+    clearInterval(pulse);
+    post.release();
+    vi.restoreAllMocks();
+    await f.close();
+  }
+}, 20_000);
+
 test.each([undefined, 'room-reply:forged-dock-send'])(
   'the second turn from the private dock stays private, including a forged room tag (%s)',
   async (clientTurnId) => {
@@ -1471,12 +1517,14 @@ test('canonical initial answers remain readable without a reply journal, while c
   try {
     const sessionId = await requestAgent(f);
     await f.complete(sessionId, 'turn-1', 'Initial canonical answer');
-    await rm(f.workFile);
+    const requests = f.workFile.replace(/\.json$/, '');
+    const [journal] = await readdir(requests);
+    await rm(join(requests, journal));
     const input = { sessionId, ownerOperatorId: f.principal.id };
     await expect(f.conversation.answers(input)).resolves.toMatchObject([
       { turnId: 'turn-1', text: 'Initial canonical answer' },
     ]);
-    await writeFile(f.workFile, '{corrupt');
+    await writeFile(join(requests, journal), '{corrupt');
     await expect(f.conversation.answers(input)).rejects.toThrow();
   } finally {
     await f.close();
@@ -1667,7 +1715,6 @@ test('an image reply remains durably posted when its room write overlaps provide
   let releaseWrite = () => {};
   let deliverStart: (() => boolean) | undefined;
   let pending: Promise<Response> | undefined;
-  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
   const push = f.adapter.events.push.bind(f.adapter.events);
   const events = vi.spyOn(f.adapter.events, 'push');
   try {
@@ -1709,18 +1756,18 @@ test('an image reply remains durably posted when its room write overlaps provide
       }),
     );
     await commit.entered;
-    // Hold past both short observed-event retry delays: publication must wait
-    // for write availability, while leaving this authorization release runnable.
-    releaseTimer = setTimeout(commit.release, 300);
     if (!deliverStart) throw Error('Provider start prerequisite');
     deliverStart();
     deliverStart = undefined;
+    // The room write still waits for its permission, and must not hold the
+    // database meanwhile: the turn's start is stored before it is released.
+    await f.started(sessionId, 'turn-2');
+    commit.release();
     const response = await pending;
     expect(response.status).toBe(200);
     expect(await readJson(response)).toMatchObject({
       data: { taskRoomReplyDelivery: 'posted' },
     });
-    await f.started(sessionId, 'turn-2');
     expect(f.adapter.turns[1]?.attachments).toEqual([image]);
     expect(await f.history()).toEqual(
       expect.arrayContaining([
@@ -1730,7 +1777,6 @@ test('an image reply remains durably posted when its room write overlaps provide
       ]),
     );
   } finally {
-    if (releaseTimer) clearTimeout(releaseTimer);
     releaseWrite();
     deliverStart?.();
     await pending?.catch(() => {});

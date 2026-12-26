@@ -24,6 +24,7 @@ import {
 import type { NativePlatformAdapter } from '../platform/native/types';
 import { log } from '../utils/logger';
 import { ensurePluginSharedRuntimeReady } from './pluginSharedRuntime';
+import type { PluginTurnOff } from './pluginTurnOff';
 import {
   isLoopbackPluginOrigin,
   remotePluginConsentRequired,
@@ -276,6 +277,11 @@ function unloadDraftBundle(registrationKey: string): void {
 
 export class PluginRegistry {
   private layouts = new Map<string, RegisteredPluginLayout>();
+  /**
+   * Turn-off tracking (authority model E-7), loaded the first time a Station
+   * lists a plugin, so a Station without plugins never pays for it.
+   */
+  declare turnOff?: PluginTurnOff;
   private pluginMeta = new Map<string, any>();
   private pluginDisposers = new Map<string, PluginDisposer>();
   private reloadInFlight: Promise<PluginRegistrySettledLoadState> | undefined;
@@ -293,9 +299,10 @@ export class PluginRegistry {
   private failedPluginNames: string[] = [];
   private failure: PluginRegistryFailure | undefined;
   /**
-   * Set only when the settled load failed `registry-unavailable` on a read
-   * that may succeed later (timeout, transport failure, 5xx), not on a
-   * refusal or an abort.
+   * Set only when the settled load failed for a reason that may pass: a
+   * `registry-unavailable` read (timeout, transport failure, 5xx, not a
+   * refusal or an abort), or Station's own withdrawal-tracking module that
+   * could not be fetched (`bundle-load-failure` for every plugin).
    */
   private inventoryRetryable = false;
   /** Healthy probes still to skip before the next inventory re-read. */
@@ -430,13 +437,26 @@ export class PluginRegistry {
       if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)) {
         return 'ready';
       }
-
       let allBundlesLoaded = true;
       const installable = (plugin: any) =>
         plugin.hasBundle &&
         plugin.browserDisabled !== true &&
         (plugin.installationReadiness === undefined ||
           plugin.installationReadiness?.state === 'ready');
+      try {
+        if (plugins.length)
+          this.turnOff ??= (await import('./pluginTurnOff')).default(this);
+      } catch {
+        // Fail closed: without withdrawal tracking no plugin code runs here.
+        // Name what could not load, and let a later pass try again.
+        this.failedPluginNames = plugins
+          .filter(installable)
+          .map((plugin) => plugin.name);
+        this.failure = 'bundle-load-failure';
+        this.inventoryRetryable = true;
+        return 'degraded';
+      }
+      this.turnOff?.listed(plugins, apiBase, signal);
       const prefetchedCss =
         remoteBrowserIsolation || remoteNativeIsolation
           ? new Map<string, PrefetchedStylesheet>()
@@ -497,7 +517,8 @@ export class PluginRegistry {
    * `loading` across attempts. Returns the status of a refused read; throws
    * when the last attempt fails or the load is aborted.
    */
-  private async readInventory(
+  /** Also how turn-off tracking re-reads the inventory on reconnect. */
+  async readInventory(
     apiBase: string,
     signal: AbortSignal,
   ): Promise<{ plugins: any[] } | { refusedStatus: number }> {
@@ -704,6 +725,8 @@ export class PluginRegistry {
       );
 
       const bundleUrl = await assetUrl('bundle.js');
+      // From here the browser may run it, even after this load gives up.
+      this.turnOff?.ran(pluginMeta);
 
       // Whatever is already on the window before this load begins. A bundle
       // the registry disowned (timeout, abort, error) still executes, and it
@@ -724,6 +747,7 @@ export class PluginRegistry {
       );
       if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration))
         return true;
+      this.turnOff?.ran(pluginMeta, observedRegistration);
 
       // Admitted only when THIS load was observed to produce it: the value is
       // read at the instant the browser reported the script executed, and it
@@ -1148,8 +1172,8 @@ export class PluginRegistry {
       this.setLoadStatus('paused');
       return 'paused';
     }
-    if (this.failure !== 'registry-unavailable')
-      this.resetHealthyProbeBackoff();
+    // A failure that may pass keeps its re-read backoff.
+    if (!this.inventoryRetryable) this.resetHealthyProbeBackoff();
     // A pass queued behind a background re-read reports the outcome; showing
     // this one's first would flash the old failure between two loads.
     if (background && this.reloadQueued) return loadState;

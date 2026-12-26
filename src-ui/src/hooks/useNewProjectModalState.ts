@@ -4,13 +4,15 @@ import {
   type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { forgetOpener } from './sectionFocusIntent';
 import { useNewProjectDraft } from './useNewProjectDraft';
 import {
   type ProjectNameConflict,
@@ -74,6 +76,8 @@ export function useNewProjectModalState(
   onCreated?: (slug: string) => void,
 ) {
   const completionActive = useRef(isOpen);
+  // The form is leaving for the Project it made, whose page takes focus.
+  const [opensProject, setOpensProject] = useState(false);
   useEffect(() => {
     completionActive.current = isOpen;
     return () => {
@@ -165,12 +169,17 @@ export function useNewProjectModalState(
             'Project created. Try again to select it in the draft.',
           );
         onCreated(slug);
-      } else if (intent === 'knowledge' || intent === 'connections') {
+      } else {
+        // Committed before the route unmounts the form: only Cancel returns
+        // focus to the control that opened it.
+        flushSync(() => setOpensProject(true));
+        forgetOpener();
         setProject(slug);
-        navigate(`/projects/${slug}/edit`, {
-          section: intent === 'knowledge' ? 'resources' : 'tools',
-        });
-      } else setProject(slug);
+        if (intent === 'knowledge' || intent === 'connections')
+          navigate(`/projects/${slug}/edit`, {
+            section: intent === 'knowledge' ? 'resources' : 'tools',
+          });
+      }
       onClose();
       // The Overview's ready card says the Project is there; a draft or a
       // settings section does not.
@@ -204,5 +213,12 @@ export function useNewProjectModalState(
     );
   }, [isOpen, pending, partition, draft]);
 
-  return { apiBase, draft, iconCandidates, nameAdvisory, submission };
+  return {
+    apiBase,
+    draft,
+    iconCandidates,
+    nameAdvisory,
+    opensProject,
+    submission,
+  };
 }

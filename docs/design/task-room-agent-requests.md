@@ -119,7 +119,7 @@ the server's closed admission validator, a synchronous check of the original sta
 authorized reader of published content. The journal does not grant access.
 
 The first reservation promotes the same file to `station.task-room-work-store/v5`.
-It preserves personal records and holds shared rows outside personal lists,
+It holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
 looks up the submitted request digest first. For new work it compares the
@@ -136,11 +136,11 @@ leaves the outcome unconfirmed.
 
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
-All rows and padding count toward the existing 4 MiB and 256-request limits.
-New shared requests can use up to half the bytes and rows left by personal
-work. One Project can use at most 1 MiB and 64 rows for shared work. With
-an empty journal, at most five requests per Project and ten across Projects
-can wait at a time. Personal work can use all remaining space.
+All rows and padding count toward the 4 MiB and 256-row limits of
+`task-room-work.json`, which holds shared requests only. New ones can use up to
+half of what is left. One Project can use at most 1 MiB and 64 rows. With an
+empty journal, at most five requests per Project and ten across Projects can
+wait at a time. A Station's own requests take none of this space.
 
 Placement and settlement replace reserved space with actual bytes. Withdrawal
 or refusal before placement releases unused inference space. The journal
@@ -198,8 +198,11 @@ must not assume durable request support without this versioned response.
 This path is mounted in the personal runtime. GET retains the existing
 orchestration read grant and POST the existing operate/admission gates. The
 composer refreshes the journal before a fresh request and after its
-acknowledgement. Room SSE refreshes history and Task status; there is no
-five-second polling card. Reconciliation is coalesced. Completed-answer
+acknowledgement. Room SSE refreshes history and Task status. When the
+request settles, the SDK also refreshes the open Task graph. For an
+In progress Task without a lead Session, a readable confirmed dispatch
+clears **Not started** from the header. The status control shows progress
+once. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
@@ -234,8 +237,9 @@ attachment ID grants no access. An image's bytes must start with its declared im
 type's signature (a prefix check, not a full decode). Room history and durable
 agent requests store only `TaskRoomAttachment` descriptors. Each binding protects
 its content-addressed bytes from age and size reclamation. Upload can reclaim
-bytes only when a complete binding scan proves they are unbound. If the batch's
-new unique bytes would exceed the store's size budget, upload returns 409.
+bytes only when a complete binding scan proves they are unbound. If the operator
+set a size limit and the batch's new unique bytes would exceed it, or the disk is
+almost full, upload returns 409.
 Earlier eviction can still leave a history descriptor with unavailable bytes.
 See [attachment storage settings](../reference/config.md#chat-attachments).
 
@@ -302,7 +306,7 @@ private dock follow-ups on a room-bound Session stay private. Their origin survi
 restart through the canonical turn client identity and the private journal's admitted
 reply operation IDs. Each admission stores a server-generated client turn ID scoped
 to the request's Session; a client-supplied `room-reply:` prefix alone grants no
-publication. The bounded admission list is omitted from browser request views. Each room agent request holds at most 256 reply admissions; once it is full,
+publication. The bounded admission list is omitted from browser request views. Each request holds at most 1,000 reply admissions; once it is full,
 further replies in that thread are refused.
 Older binaries reject journal rows carrying this additive private field. These completed turns publish
 their answer text through the existing agent-publish append path. The private principal binds the exact Session; the
@@ -396,7 +400,8 @@ fingerprint, Send pauses before uploading files or delegating. **Use updated
 brief** accepts that version without sending. Closing keeps the previous choice.
 **Leave out brief** removes the attachment and resets the choice. The next Send
 still checks the saved version. Without a preview, Send uses the latest saved brief
-by default. This check applies to the initial request composer. Thread replies
+by default. **Include brief** shows once the message asks an agent, picked or
+named by hand; other messages carry no brief. This check applies to the initial request composer. Thread replies
 use their separate attachment choice.
 
 Connection or recipient changes retire an in-flight read. Unknown acknowledgements
@@ -450,10 +455,14 @@ reserved and passed to delegation; it remains in the work record after restart.
 `starting` means the request is durable but execution is not confirmed. It does
 not prove a process is alive. `dispatched` records the delegation return against
 the reserved identity; it is not Task completion or customer acceptance.
-`indeterminate` means delegation did not produce a trustworthy acknowledgement;
-it can also retain a provider-effect refusal after delegation was entered.
-`refused` means the earlier post-reservation authority check refused before
-entering delegation. No stored row automatically
+`indeterminate` means the message may have reached the agent: delegation gave no
+trustworthy acknowledgement and Station's own records cannot rule it out.
+`refused` means it surely did not. Either the post-reservation authority check
+refused before entering delegation, or the start failed while the Session has
+no open or unclear turn start and no recorded turn. The response then carries
+`folder-busy`, `own-copy` or `not-started` instead of a record. The log names
+the failure's class, code and functions, never its message, prompt or paths.
+No stored row automatically
 starts another execution. A settlement write failure remains an error rather
 than a successful receipt, and lookup/replay does not invoke the provider.
 
@@ -466,8 +475,13 @@ execution binding using the Task room's exact stored Project identity. This
 preserves source-seal provider refusal and pending-execution joins without
 changing the Task's current-session association. Lists distinguish refused access from an empty authorized history.
 Corruption, excessive bytes, duplicate identities and capacity pressure fail
-closed. The Station-wide `task-room-work.json` store retains at most 256 requests / 4 MiB and never silently
-evicts them. Production retention/window protocols remain unfinished. This is
+closed. Each Task keeps its requests in a file of its own under `task-room-work/`
+([store](../../src-server/services/projects/task-room-request-store.ts)): up to
+1,000 requests or 8 MiB, with each Brief stored once per revision. Nothing is
+evicted, because the Task's chat and its threads show every one of them, and a
+full Task holds up no other. Requests that an earlier Station kept for all Tasks
+in `task-room-work.json` move there by themselves before the first use. A move
+that is cut off is repeated without losing or doubling one. This is
 not an exactly-once guarantee against destroyed storage or archive rollback.
 
 ## Shared data
@@ -494,7 +508,7 @@ Send refreshes readiness and negotiates the versioned journal route before
 creating work. The composer binds draft ownership to connection authority and
 Task incarnation. A changed connection cannot receive the old draft. A failed
 preflight retains an editable draft; a lost create acknowledgement freezes the
-intent and reuses its operation for an explicit retry. A later retry preflight
+intent and reuses its operation for every later try. A later retry preflight
 failure preserves the original uncertainty and operation. Ordinary message
 writes use captured request authority and send the expected Task creation time;
 the history grant rereads that incarnation and scope after principal resolution,
@@ -502,17 +516,44 @@ immediately before returning commit admission. A late response
 cannot clear the draft after its captured authority expires. Unsaved navigation and
 close guards protect local drafts. The composer saves bounded drafts and exact
 uncertain operations in this browser tab's session storage. A reload offers
-explicit restoration; it never sends, retries, or treats a missing receipt as
+explicit restoration; it never sends or retries, and one missing receipt is no
 proof of failure. Agent retries preserve the original operation ID, recipient,
 prompt and context digest. Room-message retries preserve proposal ID, text and
 occurrence time; a new server-default timestamp would conflict with the original
 proposal. Saved operations are written before dispatch, and storage refusal
 prevents a new attempt. A refused retry leaves the original unknown operation
 locked and saved; refusal of a new attempt does not establish that an earlier
-attempt failed. Concurrent views compare their last saved snapshot before a
-write or removal, so a stale composer cannot overwrite newer uncertain intent.
-Explicit Discard removes only the local copy, not work
-that may already be running. Cancel keeps the saved copy.
+attempt failed. The exceptions are `folder-busy`, `own-copy`, `not-started`,
+`capacity` and `input`: Station looks for the operation before it can answer
+with one of them, so the original never ran. The composer keeps the
+text and the files, also of a request restored after a reload, and the next
+send is a new request. A retry that finds the first try still `starting` changes
+nothing: the composer keeps both and asks again by itself until the state is known.
+A request gets its number at the press on Send, and the draft is saved with it.
+Sent again unchanged, also after a reload or from a duplicated tab, it keeps the
+number, so whatever may still arrive runs once. Send works from the first moment:
+lists that are not loaded yet are read then, for at most fifteen seconds each.
+Without an answer the text is back and nothing goes out later by itself. A
+sending ends ten minutes after the press at the latest.
+
+From the press on, opening another page asks nothing and does not stop the
+request, also while its files upload. The window remembers by number what it is
+still sending, until the sending itself has ended. A box that opens for the same
+draft looks its request up: sent clears the saved copy; refused gives text and
+files back, with who has the folder when this window heard it; an unclear end
+(`indeterminate`) clears the copy and says so. Station lists every request it
+has, so one that this window no longer sends and that is missing in six looks
+over about fifteen seconds was dropped with its page; text and uploaded files
+come back. After thirty seconds the person can restore or discard the copy, also
+while no reading ends, so no box stays locked. Either choice also stops what the
+page that was left still prepares or waits with, for example for the connection,
+so nothing goes out later by itself. One case is left: a request that was
+already handed over and arrives after that, when the person has changed the text
+meanwhile, runs beside the new one. Concurrent views compare their last saved
+snapshot before a write or removal, so a stale composer cannot overwrite newer
+uncertain intent. Discard says that a request already sent may still run: it
+removes the local copy and ends the sending, not work Station has. Cancel keeps
+the saved copy.
 
 Recovery partitions include the saved Station connection, API origin, current
 authorization generation, Project, Task ID and Task creation time, plus applicable
@@ -631,11 +672,29 @@ the active tab.
 The room and thread share Enter-to-send behavior with Shift+Enter for newlines
 and IME composition preserved.
 
-After a confirmed or duplicate human-message send, the composer restores typing
-focus only if the original textarea, connection authority and Task incarnation
-remain current and the input has unlocked. Focus deliberately moved to another
-connected control takes precedence. Refused or uncertain sends retain their
-existing draft and retry behavior.
+The room and thread boxes stay open while a message is sent. Text written
+meanwhile waits: Enter puts it in line, and each message goes once the one
+before was taken in, so none overtakes another. Pressing Send keeps the focus in
+the box, so a phone's keyboard stays open. If Station answers that it did not
+take a room message in (a 4xx other than 408), the text returns in front of what
+was written since, with the reason.
+
+Without an answer the composer settles the send itself
+([untilAnswered](../../src-ui/src/workspace-panes/until-answered.ts)): it sends
+the same proposal or operation again after 1, 3, 8, 20 and then every 30 seconds,
+and at once when the connection returns. The server recognises the repeat, so
+nothing is posted or started twice. After six seconds one line above the box says
+that Station isn't answering yet, with **Discard**. Later messages wait behind it.
+After ten minutes, or a refusal of a later try, nothing goes out by itself any
+more: the box holds that exact message until it is sent again or discarded, and
+later text returns after that. The clock is read before every try, so a device
+that wakes up hours later sends nothing old. Offline, no try is made. A reload
+still only offers the saved message.
+
+After an uncertain message settles, the composer restores typing focus only if
+the original textarea, connection authority and Task incarnation remain current
+and the input has unlocked. Focus deliberately moved to another connected
+control takes precedence.
 
 Only the message scroller follows new messages;
 readers above the newest message can jump back. Hidden presence facts do not

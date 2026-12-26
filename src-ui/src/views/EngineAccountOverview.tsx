@@ -18,11 +18,11 @@ import {
   useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
 import { InlineLink } from '../components/InlineLink';
@@ -37,13 +37,14 @@ import {
   useRetainedReadFailure,
 } from '../components/state';
 import { WarningNote } from '../components/state/WarningNote';
+import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
 import {
-  clockTime,
+  formatDateTime,
   formatDuration,
   relativeTimeAgoFromIso,
 } from '../utils/relativeTime';
@@ -235,12 +236,12 @@ function AccountCard({
       </PageSection>
     );
   const signedIn = account?.authState === 'authenticated';
-  const readAt = usage.data?.fetchedAt;
+  const checked = relativeTimeAgoFromIso(usage.data?.fetchedAt, now);
   const plan = usage.data?.planLabel;
   const description = !engineOn
     ? undefined
-    : readAt
-      ? `${plan ? `${plan} · checked` : 'Checked'} ${relativeTimeAgoFromIso(readAt)}`
+    : checked
+      ? `${plan ? `${plan} · checked` : 'Checked'} ${checked}`
       : undefined;
   return (
     <PageSection
@@ -326,7 +327,9 @@ function AccountCard({
           <div className="engine-account-overview__account">
             <strong>
               {account.authState === 'unauthenticated'
-                ? 'Signed out'
+                ? account.signInExpired
+                  ? 'Sign-in expired'
+                  : 'Signed out'
                 : engineOn
                   ? 'Status unavailable'
                   : 'Not checked'}
@@ -374,36 +377,30 @@ function AccountCard({
           ))}
         {allowance && (
           <div className="engine-account-card__allowance">
-            <label>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={allowance.enabled}
-                checked={allowance.enabled}
-                disabled={
-                  !canChangeProviderAllowance ||
-                  providerAllowanceMutation.isPending
-                }
-                aria-describedby={allowanceNoticeId}
-                onChange={(event) => {
-                  providerAllowanceMutation.mutate(
-                    {
-                      accountKey: allowance.accountKey,
-                      noticeRevision: event.target.checked
-                        ? allowance.noticeRevision
-                        : null,
+            <Toggle
+              checked={allowance.enabled}
+              disabled={
+                !canChangeProviderAllowance ||
+                providerAllowanceMutation.isPending
+              }
+              describedBy={allowanceNoticeId}
+              onChange={(enabled) => {
+                providerAllowanceMutation.mutate(
+                  {
+                    accountKey: allowance.accountKey,
+                    noticeRevision: enabled ? allowance.noticeRevision : null,
+                  },
+                  {
+                    onSuccess: () => {
+                      void accounts.refetch();
+                      if (engineOn) void usage.refetch();
                     },
-                    {
-                      onSuccess: () => {
-                        void accounts.refetch();
-                        if (engineOn) void usage.refetch();
-                      },
-                    },
-                  );
-                }}
-              />
+                  },
+                );
+              }}
+            >
               Show allowance from {allowance.provider}
-            </label>
+            </Toggle>
             <p id={allowanceNoticeId}>{allowance.notice}</p>
             {providerAllowanceMutation.isError && (
               <p role="alert">
@@ -497,7 +494,8 @@ function AccountLimits({
     );
   if (usage.isLoading)
     return <SkeletonBlock count={1} label="Loading allowance" />;
-  if (lastReading)
+  if (lastReading) {
+    const observed = formatDateTime(lastReading.fetchedAt);
     return (
       <>
         {!hidden && (
@@ -506,18 +504,19 @@ function AccountLimits({
             onRetry={refresh}
             retrying={usage.isFetching}
           >
-            {`${accountName}'s allowance couldn't be read. Showing its last reading, from ${clockTime(Date.parse(lastReading.fetchedAt), now)}.`}
+            {`${accountName}'s allowance couldn't be read. Showing its last reading${observed ? `, from ${observed}` : ''}.`}
             {reason && <span> {reason}</span>}
           </WarningNote>
         )}
         {hidden && (
           <p className="engine-account-card__note">
-            Last reading · {clockTime(Date.parse(lastReading.fetchedAt), now)}
+            Last reading · {observed || 'Time not reported'}
           </p>
         )}
         <AccountWindows windows={lastReading.windows} now={now} />
       </>
     );
+  }
   if (current && current.windows.length > 0)
     return (
       <>
@@ -588,7 +587,6 @@ function ActivitySection({
   const [days, setDays] = useState<7 | 30>(7);
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = useId();
-  const scopeId = useId();
   const now = useCoarseNow(undefined, {
     intervalMs: 60_000,
     enabled: canManage,
@@ -634,23 +632,16 @@ function ActivitySection({
       }
     >
       <div className="engine-account-overview">
-        <div>
-          <label className="editor-label" htmlFor={scopeId}>
-            Activity for
-          </label>
-          <Select
-            id={scopeId}
-            value={activityScope}
-            onChange={(event) =>
-              setActivityScope(
-                event.target.value === 'engine' ? 'engine' : 'account',
-              )
-            }
-          >
-            <option value="account">Selected account</option>
-            <option value="engine">All engine accounts</option>
-          </Select>
-        </div>
+        <ChoiceMenu<'account' | 'engine'>
+          label="Activity for"
+          showLabel
+          value={activityScope}
+          onChange={setActivityScope}
+          options={[
+            { id: 'account', label: 'Selected account' },
+            { id: 'engine', label: 'All engine accounts' },
+          ]}
+        />
         <small>
           {activityScope === 'engine'
             ? 'This Station · this engine · all accounts'
@@ -1119,6 +1110,7 @@ function AllowanceHistory({
   const id = windows.has(selected) ? selected : windows.keys().next().value;
   const observations = points.map((point) => ({
     fetchedAt: point.fetchedAt,
+    observed: formatDateTime(point.fetchedAt, 'Not reported'),
     window:
       point.status === 'ok'
         ? point.windows.find((window) => historyWindowKey(window) === id)
@@ -1126,20 +1118,14 @@ function AllowanceHistory({
   }));
   return (
     <div className="engine-account-overview__history">
-      {windows.size > 0 && (
-        <label>
-          Limit
-          <select
-            value={id}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            {[...labels].map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+      {id !== undefined && (
+        <ChoiceMenu
+          label="Limit"
+          showLabel
+          value={id}
+          onChange={setSelected}
+          options={[...labels].map(([id, label]) => ({ id, label }))}
+        />
       )}
       {history.status === 'unavailable' ? (
         <p role="status">
@@ -1178,7 +1164,7 @@ function AllowanceHistory({
                     height={Math.max(2, remaining)}
                     data-unreported={!point.window || undefined}
                   >
-                    <title>{`${new Date(point.fetchedAt).toLocaleString()}: ${point.window ? `${remainingPercent(point.window.usedPercent)}% remaining` : 'Not reported'}`}</title>
+                    <title>{`${point.observed}: ${point.window ? `${remainingPercent(point.window.usedPercent)}% remaining` : 'Not reported'}`}</title>
                   </rect>
                 );
               })}
@@ -1223,16 +1209,17 @@ function AllowanceHistory({
                       .slice(0, visibleCount)
                       .map((point) => (
                         <tr key={point.fetchedAt}>
-                          <td>{new Date(point.fetchedAt).toLocaleString()}</td>
+                          <td>{point.observed}</td>
                           <td>
                             {point.window
                               ? `${remainingPercent(point.window.usedPercent)}%`
                               : 'Not reported'}
                           </td>
                           <td>
-                            {point.window?.resetsAt
-                              ? new Date(point.window.resetsAt).toLocaleString()
-                              : 'Not reported'}
+                            {formatDateTime(
+                              point.window?.resetsAt,
+                              'Not reported',
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1411,19 +1398,13 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
           ))}
       </fieldset>
       {costAvailable && currencies.length > 1 && (
-        <label>
-          Currency
-          <select
-            value={chartCurrency}
-            onChange={(event) => setCurrency(event.target.value)}
-          >
-            {currencies.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ChoiceMenu
+          label="Currency"
+          showLabel
+          value={chartCurrency}
+          onChange={setCurrency}
+          options={currencies.map((id) => ({ id, label: id }))}
+        />
       )}
       {costAvailable && !chartCosts.length && (
         <small>No {costSource} cost observations in this period.</small>
@@ -1436,7 +1417,7 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         <div
           className="engine-account-overview__chart"
           role="img"
-          aria-label={`${engine} daily ${costAvailable ? `${costSource} cost` : 'tokens'} from ${data.window.from} to ${data.window.to}`}
+          aria-label={`${engine} daily ${costAvailable ? `${costSource} cost` : 'tokens'} from ${data.window.from} to ${data.window.to} UTC`}
         >
           {chartRows.map(({ day }, index) => (
             <span
@@ -1451,6 +1432,7 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
         </div>
         <div className="engine-account-overview__axis">
           <span>{data.window.from}</span>
+          <span>UTC</span>
           <span>{data.window.to}</span>
         </div>
       </figure>
@@ -1516,7 +1498,10 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
             rows={[
               ['Capture status', coverage.state],
               ['Source freshness', coverage.freshness],
-              ['Source observed through', coverage.observedThrough],
+              [
+                'Source observed through',
+                formatDateTime(coverage.observedThrough, 'Not reported'),
+              ],
               ['Source observed turns', coverage.observedTurnCount],
               ['Source turns with usage', coverage.usageReportedTurnCount],
               ['Source reason', coverage.reason],
@@ -1528,7 +1513,10 @@ function Activity({ data, engine }: { data: UsageRollup; engine: string }) {
                   ['Observed turns', provider.observedTurnCount],
                   ['Turns with usage', provider.usageReportedTurnCount],
                   ['Freshness', provider.freshness],
-                  ['Observed through', provider.observedThrough],
+                  [
+                    'Observed through',
+                    formatDateTime(provider.observedThrough, 'Not reported'),
+                  ],
                   ['Reason', provider.reason],
                 ]) ?? []),
             ]}

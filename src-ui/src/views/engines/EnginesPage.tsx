@@ -1,6 +1,5 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
-  useConnectAndMaterializeEngineMutation,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useReconnectACPConnectionMutation,
@@ -10,7 +9,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
@@ -33,18 +32,17 @@ import {
   useACPConnections,
   useUnregisteredACPConnections,
 } from '../../hooks/useACPConnections';
+import { useAddFoundEngine } from '../../hooks/useAddFoundEngine';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { allowancePercent } from '../../lib/accountAllowance';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
-import {
-  describeEngineSetupFailure,
-  describeStationFailure,
-} from '../../utils/stationFailure';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { NewChatDefaultLine } from '../customize/NewChatDefaultLine';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
@@ -122,17 +120,20 @@ function AccountLeft({
 }) {
   const now = useCoarseNow(undefined, { intervalMs: 60_000, enabled: true });
   const accounts = useEngineAccountsQuery(engineId, scope, true);
-  const activeRef = accounts.data?.activeProfileRef ?? null;
-  const active =
-    accounts.data?.accounts.find((account) => account.ref === activeRef) ??
-    accounts.data?.accounts[0];
+  const active = accounts.isSuccess
+    ? accounts.data.accounts.find(
+        (account) => account.ref === accounts.data.activeProfileRef,
+      )
+    : undefined;
+  const enabled = engine !== 'muse' && active?.authState === 'authenticated';
   const usage = useEngineAccountUsageQuery(
     engineId,
     active?.ref ?? null,
     scope,
-    accounts.isSuccess && engine !== 'muse',
+    enabled,
   );
-  const allowance = accountAllowance(usage.data);
+  const allowance =
+    enabled && !usage.isError ? accountAllowance(usage.data) : undefined;
   const reset = resetWords(allowance?.resetsAt, now);
   return (
     <>
@@ -148,7 +149,7 @@ function AccountLeft({
         <span className="engines-page__left">
           <AllowanceMeter left={allowance.left} label={allowance.windowLabel} />
           <span>
-            {allowance.left}% left{reset ? ` · ${reset}` : ''}
+            {allowancePercent(allowance.left)} left{reset ? ` · ${reset}` : ''}
           </span>
         </span>
       ) : null}
@@ -230,8 +231,8 @@ function EngineRow({
   onAdd: (row: EngineRowModel) => void;
   policyLocked: boolean;
 }) {
-  const reconnect = useReconnectACPConnectionMutation();
-  const recheck = useTestAgentConnectionMutation();
+  const reconnect = useReconnectACPConnectionMutation({ requestScope: scope });
+  const recheck = useTestAgentConnectionMutation({ requestScope: scope });
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
   const policyReason = row.policy
@@ -295,7 +296,7 @@ function EngineRow({
         found ? (
           <Button
             size="sm"
-            pending={addingId === row.id}
+            pending={addingId === row.registryEntryId}
             aria-label={`Add ${row.name}`}
             onClick={() => onAdd(row)}
           >
@@ -315,13 +316,13 @@ function EngineRow({
             {retry && (
               <Button
                 size="sm"
-                disabled={pending}
+                disabled={pending || !scope}
                 aria-label={`Retry check, ${row.name}`}
-                onClick={() =>
-                  retry === 'acp'
-                    ? reconnect.mutate(row.id)
-                    : row.connection && recheck.mutate(row.connection.id)
-                }
+                onClick={() => {
+                  if (!scope?.isCurrent()) return;
+                  if (retry === 'acp') reconnect.mutate(row.id);
+                  else if (row.connection) recheck.mutate(row.connection.id);
+                }}
               >
                 {pending ? 'Checking…' : 'Retry check'}
               </Button>
@@ -394,9 +395,10 @@ export function EnginesPage() {
   const managedStateFor = useManagedEngineStateFor();
   const defaultEngineId = useNewChatDefaultEngineId();
   const hostName = useDevicePresentation()?.hostName;
-  const add = useConnectAndMaterializeEngineMutation();
-  const [addingId, setAddingId] = useState<string | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
+  const { add, addingId, addError } = useAddFoundEngine(hostName, () => {
+    void connections.refetch();
+    void status.refetch();
+  });
 
   const rows = useMemo(
     () =>
@@ -434,19 +436,7 @@ export function EnginesPage() {
       return;
     }
     const entry = registry.find((item) => item.id === row.registryEntryId);
-    setAddingId(row.id);
-    setAddError(null);
-    add.mutate(row.registryEntryId, {
-      onSuccess: () => {
-        void connections.refetch();
-        void status.refetch();
-      },
-      onError: (error) =>
-        setAddError(
-          `${entry?.name ?? row.name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
-        ),
-      onSettled: () => setAddingId(null),
-    });
+    add(row.registryEntryId, entry?.name ?? row.name);
   }
 
   if (connections.isLoading)

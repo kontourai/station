@@ -1,0 +1,15 @@
+{
+  "revision": "a56034b560e19489e9255c48e17132390ac44705",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The hydration test now opens the Chat section menu and waits for Usage to load. Module ownership and navigation are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The revised hydration assertions cover the existing Chat inspector on both layouts. The chat placement rules and plugin boundary still apply.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Chats and dock cases for opening Usage. No dock control, plugin caller or navigation API changed.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked ActionOverflowMenu placement against the documented viewport gutters and fold behavior. The browser case now opens the menu with nonzero system insets and checks focus return.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Details, Context and Usage labels and three-session history ranges still match the guide. Their new choice menu preserves each destination.","inputs":["docs/user/getting-started.md","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]}
+  ]
+}
