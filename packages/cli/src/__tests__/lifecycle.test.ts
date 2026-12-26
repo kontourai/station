@@ -7114,6 +7114,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     backendNavigationPrefixes?: string[];
     readinessFile?: string;
     startRecordFile?: string;
+    updateRecord?: { file: string; id: string };
     identity?: {
       instanceId: string;
       sha: string;
@@ -7155,6 +7156,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         lifecycle.UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
       readinessFile: opts?.readinessFile,
       startRecordFile: opts?.startRecordFile,
+      updateRecord: opts?.updateRecord,
       identity: opts?.identity,
       internalApiToken:
         opts?.internalApiToken ?? 'test-only-internal-api-token',
@@ -7791,6 +7793,63 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       expect(page).toContain('<p>It stood still at &#60;tasks&#62;.</p>');
       writeFileSync(startRecordFile, 'not json');
       expect(await said()).toBeUndefined();
+    }, 15_000);
+
+    it('names the update it is on trial for, on the readiness answer alone', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(answerIdentityAfter(0));
+      const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+      const file = join(uiDir, 'service-state.json');
+      const write = (update: object) =>
+        writeFileSync(file, JSON.stringify({ protocol: 1, update }));
+      const pending = {
+        id,
+        requestId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        fromVersion: '1.0.0',
+        targetVersion: '1.1.0',
+        status: 'pending',
+        phase: 'trial',
+        attempts: 1,
+        startedAt: '2026-12-26T19:18:20.081Z',
+        lastStart: 'It ended by itself.',
+      };
+      write(pending);
+      serverModule = await startServer({
+        readinessFile,
+        identity,
+        updateRecord: { file, id },
+      });
+      const update = {
+        requestId: pending.requestId,
+        fromVersion: '1.0.0',
+        targetVersion: '1.1.0',
+        phase: 'trial',
+        attempts: 1,
+      };
+      // It answers already, and is not final yet.
+      expect(await (await readiness()).json()).toEqual({
+        ready: true,
+        status: 'ready',
+        update,
+      });
+      await new Promise<void>((r) => {
+        upstream!.close(() => r());
+        (upstream as import('node:http').Server).closeAllConnections();
+      });
+      upstream = null;
+      // Exactly these five: no reason, time or path without a sign-in.
+      expect(
+        ((await (await readiness()).json()) as { update: object }).update,
+      ).toEqual(update);
+      for (const other of [
+        { ...pending, status: 'committed' },
+        { ...pending, id: pending.requestId },
+      ]) {
+        write(other);
+        expect(await (await readiness()).json()).not.toHaveProperty('update');
+      }
+      writeFileSync(file, 'not json');
+      expect(await (await readiness()).json()).not.toHaveProperty('update');
     }, 15_000);
 
     it('says recovering, not starting, once the host has answered', async () => {

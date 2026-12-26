@@ -98,7 +98,11 @@ import {
   liteTelemetryTerminalLines,
 } from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
-import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
+import {
+  readServiceLauncherContext,
+  SERVICE_LAUNCHER_ENV,
+  serviceUpdatePaths,
+} from '@kontourai/station-shared/service-launcher-protocol';
 import {
   type StoreIntegrityReport,
   type StoreIntegrityResult,
@@ -302,6 +306,8 @@ interface UiServerDeps {
   readinessFile?: string;
   /** What the supervisor writes about failed starts (`start-record.ts`). */
   startRecordFile?: string;
+  /** The launcher's record, and which update in it this process belongs to. */
+  updateRecord?: { file: string; id: string };
   /**
    * The boot identity the backend must answer with. `supervised`: the backend
    * runs under the process supervisor, whose handoffs may serve a rebuilt
@@ -410,6 +416,7 @@ function createUiRequestHandler(
     backendNavigationPrefixes = [],
     readinessFile,
     startRecordFile,
+    updateRecord,
     identity,
     internalApiToken,
     trustedTailscaleServeOrigin,
@@ -727,6 +734,30 @@ function createUiRequestHandler(
         : undefined;
     } catch {
       return undefined;
+    }
+  };
+  /**
+   * The update that this version is on trial for, for the readiness answer
+   * alone. That answer asks nobody who they are: no reason, time or path.
+   */
+  const updateUnderWay = () => {
+    if (!updateRecord) return {};
+    try {
+      const { update } = JSON.parse(fs.readFileSync(updateRecord.file, 'utf8'));
+      if (update.id !== updateRecord.id || update.status !== 'pending')
+        return {};
+      const { requestId, fromVersion, targetVersion, phase, attempts } = update;
+      return {
+        update: {
+          requestId: requestId ?? null,
+          fromVersion,
+          targetVersion,
+          phase,
+          attempts,
+        },
+      };
+    } catch {
+      return {};
     }
   };
   const unavailableBody = () => {
@@ -1308,6 +1339,7 @@ function createUiRequestHandler(
   const unavailable = (
     res: import('node:http').ServerResponse,
     html: boolean,
+    more: object = {},
   ) => {
     if (res.headersSent || res.writableEnded || res.destroyed) return;
     res.writeHead(503, {
@@ -1323,7 +1355,7 @@ function createUiRequestHandler(
               .replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)
               .replace(/^(.+)$/, '<p>$1</p>') +
             '</main>'
-        : JSON.stringify(unavailableBody()),
+        : JSON.stringify({ ...unavailableBody(), ...more }),
     );
   };
   return (
@@ -1377,8 +1409,9 @@ function createUiRequestHandler(
       if (pathname === '/api/system/readiness') {
         checkLiveReady(tenantId, readinessBudgetMs(req), res, (state) => {
           if (res.headersSent || res.writableEnded || res.destroyed) return;
+          const update = updateUnderWay();
           if (state === 'unavailable') {
-            unavailable(res, false);
+            unavailable(res, false, update);
             return;
           }
           // #263: 'degraded' keeps `ready: false` AND a 503. Identity was not
@@ -1394,8 +1427,8 @@ function createUiRequestHandler(
           res.end(
             JSON.stringify(
               state === 'ready'
-                ? { ready: true, status: 'ready' }
-                : { ready: false, status: 'degraded' },
+                ? { ready: true, status: 'ready', ...update }
+                : { ready: false, status: 'degraded', ...update },
             ),
           );
         });
@@ -1546,6 +1579,8 @@ export function buildUiServerScript(opts: {
   host?: string;
   readinessFile?: string;
   startRecordFile?: string;
+  /** The launcher's record, and which update in it this process belongs to. */
+  updateRecord?: { file: string; id: string };
   identity?: SupervisedBootIdentity;
   hostedTenantAuthorities?: Record<string, string>;
   /** Exit when the IPC channel from the launcher that started it closes. */
@@ -1569,7 +1604,7 @@ export function buildUiServerScript(opts: {
   return `
     ${nameHelperShim}
     const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path');
-    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,startRecordFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
+    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,startRecordFile,updateRecord,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
       {
         dir: opts.uiDir,
         mime: UI_MIME_TYPES,
@@ -1581,6 +1616,7 @@ export function buildUiServerScript(opts: {
         immutableAssetPattern: UI_IMMUTABLE_ASSET_PATTERN.source,
         readinessFile: opts.readinessFile,
         startRecordFile: opts.startRecordFile,
+        updateRecord: opts.updateRecord,
         identity: opts.identity,
         guardFallbackDirectory: import.meta.dirname,
         stagedGuard:
@@ -1607,7 +1643,7 @@ export function buildUiServerScript(opts: {
     const classifyMediaUpload=${mediaUploadPolicy.toString()};
     const uploadPolicy=(method,path)=>classifyMediaUpload(method,path,mediaUploadPolicies);
     const uiRequestHandler=(deps)=>(${createUiRequestHandler.toString()})(deps,uploadPolicy);
-    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,startRecordFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
+    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,startRecordFile,updateRecord,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
     server.once('close',()=>readinessReader?.close());
     process.once('exit',()=>readinessReader?.close());
     (${configureHttpReceive.toString()})(server,uploadPolicy,mediaUploadPolicies.walkthrough.totalMs);
@@ -5337,6 +5373,7 @@ export async function start(requested: StartOptions = {}): Promise<void> {
             (fsConstants.O_NOFOLLOW ?? 0),
         )
       : null;
+    const trial = readServiceLauncherContext();
     // The production listener reads its source from stdin (`node -`), not
     // `-e`: the serialized script is ~32k characters, and Windows refuses a
     // command line over 32,767 (CreateProcess -> `spawn ENAMETOOLONG`) once
@@ -5356,6 +5393,14 @@ export async function start(requested: StartOptions = {}): Promise<void> {
                   supervisorRunDir(projectHome),
                   instanceId,
                 ),
+              }
+            : {}),
+          ...(trial?.role === 'trial' && trial.updateId
+            ? {
+                updateRecord: {
+                  file: serviceUpdatePaths(trial.installRoot).state,
+                  id: trial.updateId,
+                },
               }
             : {}),
           identity: {
