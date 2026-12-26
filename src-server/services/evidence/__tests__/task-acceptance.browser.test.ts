@@ -123,6 +123,19 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     const choose = page.getByRole('button', { name: 'Check requirements' });
     const run = page.getByRole('button', { name: 'Run check' });
     const results = page.getByRole('button', { name: /Requirement check/ });
+    const checkout = page.getByRole('button', {
+      name: 'Checkout and comparison',
+    });
+    await checkout.tap();
+    const head = page.locator('.task-code-review__details code');
+    expect(await head.textContent()).toBe(await f.git('rev-parse', 'HEAD'));
+    const base = page.getByRole('textbox', { name: 'Base commit' });
+    for (const revision of [head, base]) {
+      expect(
+        await revision.evaluate((el) => getComputedStyle(el).fontFamily),
+      ).toMatch(/^"JetBrains Mono"/);
+    }
+    await checkout.tap();
     await choose.tap();
     expect(
       (

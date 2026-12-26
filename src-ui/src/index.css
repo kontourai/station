@@ -1,7 +1,9 @@
 @import url("./fonts.css");
 @import url("./tokens.css");
 @import url("@kontourai/station-sdk/action-control.css");
-/* Station owns the font stacks and density scale in tokens.css. */
+/* Load the kit fonts and tokens before the shared component styles. Station
+   sets the density-sensitive --k-text-sm value in tokens.css. */
+@import url("@kontourai/ui/fonts.css");
 @import url("@kontourai/ui/tokens.css");
 @import url("@kontourai/ui/react/styles.css");
 @import url("./styles/control-recipes.css");

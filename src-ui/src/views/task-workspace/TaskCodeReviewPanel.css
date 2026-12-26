@@ -43,6 +43,14 @@
   color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
+.task-code-review__details code,
+.task-code-review__details .task-code-review__base,
+.task-requirements__details > code {
+  font-family: var(--k-font-mono);
+}
+.task-code-review__details code {
+  font-size: var(--st-body);
+}
 .task-code-review :is(p, dd, li, code) {
   overflow-wrap: anywhere;
 }

@@ -308,17 +308,26 @@ export function TaskCodeReviewPanel({
               <dt>Path</dt>
               <dd>{view.workspace.path ?? 'Unavailable'}</dd>
             </div>
-            <div>
-              <dt>Branch</dt>
-              <dd>{view.workspace.branch ?? 'Unavailable'}</dd>
-            </div>
+            {!view.workspace.branch && (
+              <div>
+                <dt>Branch</dt>
+                <dd>Unavailable</dd>
+              </div>
+            )}
             <div>
               <dt>Head commit</dt>
-              <dd>{view.workspace.headSha ?? 'Unavailable'}</dd>
+              <dd>
+                {view.workspace.headSha ? (
+                  <code>{view.workspace.headSha}</code>
+                ) : (
+                  'Unavailable'
+                )}
+              </dd>
             </div>
           </dl>
           <Field label="Base commit" htmlFor={`${id}-base`}>
             <Input
+              className="task-code-review__base"
               id={`${id}-base`}
               value={selectedBase}
               onChange={(event) => setBase(event.target.value)}
