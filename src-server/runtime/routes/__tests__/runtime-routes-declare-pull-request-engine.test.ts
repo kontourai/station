@@ -14,6 +14,7 @@
  * fake provider that reports each pull request's state) and the repository
  * the workspace is.
  */
+
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -30,6 +31,7 @@ import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { registerPullRequestProvider } from '../../../providers/registries/registry.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
@@ -59,6 +61,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
+import { orchestrationUsageRefFor } from '../../bootstrap/orchestration-usage-ref.js';
 import {
   __resetStationControlMcpTokensForTests,
   mintStationControlMcpToken,
@@ -414,6 +417,30 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       locality: 'home-possession',
       mintKind: 'local-grant',
     }).credential;
+    const mintOwner = () => {
+      const offer = pairing.createOffer({
+        endpoint: 'https://station.example.test',
+      });
+      const pairRequest = pairing.requestPairing({
+        requesterPosition: 'off-box',
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Local owner',
+      });
+      pairing.confirmRequest(
+        pairRequest.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: pairRequest.matchNumber, mayDeny: true },
+      );
+      return pairing.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: pairRequest.requestId,
+        locality: 'home-possession',
+        mintKind: 'local-grant',
+      }).credential;
+    };
     const logger = createLogger({
       name: 'pull-request-route-test',
       level: 'error',
@@ -433,6 +460,10 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       });
     const context = deepStub({
       runtimeSearch,
+      usageAggregator: new UsageAggregator(
+        homeDir,
+        orchestrationUsageRefFor(() => orchestration),
+      ),
       featurePreviews,
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -478,7 +509,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
           credential === OPERATOR_CREDENTIAL,
         resolveGrantedScope: (credential: string) =>
           credential === OPERATOR_CREDENTIAL
-            ? 'orchestration:read orchestration:operate'
+            ? 'orchestration:read orchestration:operate access:manage'
             : pairing.identifyDevice(credential)?.scope,
         identifyDevice: (credential: string) =>
           pairing.identifyDevice(credential),
@@ -633,6 +664,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
     return {
       homeDir,
+      mintOwner,
+      asCredential,
       featurePreviews,
       tool,
       asVisitor,
@@ -890,6 +923,83 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     );
     return task;
   }
+
+  test('landing overhead joins kept PR timestamps and authorized usage over HTTP, without counting cumulative restatements', async () => {
+    const e = await setup();
+    e.states['kontourai/station#7'] = 'OPEN';
+    const task = await declaredAndKept(e);
+    expect(e.taskGraph.listKeptDeclaredPullRequests(task.id)).toHaveLength(1);
+    const path = '/api/analytics/landing-tax?days=7';
+    const owner = e.mintOwner();
+    expect((await e.asCredential(owner, 'GET', path)).status).toBe(404);
+    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    const opened = Date.now() - 60_000;
+    const observedAt = new Date().toISOString();
+    const store = new PullRequestFeedbackStore(
+      pullRequestFeedbackStorePath(e.homeDir),
+    );
+    try {
+      store.writeObservation(pullRequestFeedbackKey(PR), {
+        observation: {
+          identity: PR,
+          url: 'https://forge.test/kontourai/station/pull/7',
+          state: 'OPEN',
+          draft: false,
+          headSha: 'head',
+          baseSha: 'base',
+          headRefName: 'fix',
+          baseRefName: 'main',
+          mergeable: 'unknown',
+          checks: [],
+          checksTruncated: false,
+          threads: [],
+          threadsTotal: 0,
+          reviews: [],
+          observedAt,
+          snapshot: {
+            title: 'Private title',
+            pullRequestState: 'OPEN',
+            createdAt: new Date(opened).toISOString(),
+            observedAt,
+          },
+        },
+        observedAt,
+        unchangedSince: observedAt,
+        digest: PR.ref,
+      });
+    } finally {
+      store.close();
+    }
+    e.emit({ method: 'session.configured', metadata: { taskId: task.id } });
+    for (const [provider, offset, promptTokens] of [
+      ['claude', -1000, 25],
+      ['claude', 1000, 5],
+      ['codex', 2000, 400],
+    ] as const) {
+      e.emit({
+        method: 'token-usage.updated',
+        provider,
+        createdAt: new Date(opened + offset).toISOString(),
+        turnId: `turn-${offset}`,
+        promptTokens,
+        completionTokens: 5,
+      });
+    }
+    const response = await e.asCredential(owner, 'GET', path);
+    expect(response.status, JSON.stringify(response.json)).toBe(200);
+    expect(response.json.data).toMatchObject({
+      attributedReceipts: 2,
+      unsupportedReceipts: 1,
+      prePrOpenTokens: 30,
+      postPrOpenTokens: 10,
+      landingTaxRatio: 0.25,
+    });
+    expect(JSON.stringify(response.json)).not.toContain('Private title');
+    expect((await e.asOperator('GET', path)).status).toBe(403);
+    expect((await e.asReader('GET', path)).status).toBe(403);
+    await e.featurePreviews.setEnabled('pull-request-agent-feedback', false);
+    expect((await e.asCredential(owner, 'GET', path)).status).toBe(404);
+  });
 
   // #4507: a Task whose Project isolates Sessions in worktrees runs them in
   // the Task's own worktree. Keeping their pull request compares the

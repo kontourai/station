@@ -2295,6 +2295,13 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
   // relationship disclosure. `localOnly=1` is a request option, not a second
   // route capability, so it cannot lower the route's pairing floor.
   {
+    id: '/api/analytics/landing-tax:manage',
+    method: 'GET',
+    prefix: '/api/analytics/landing-tax',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/analytics/usage-rollup:manage',
     method: 'GET',
     prefix: '/api/analytics/usage-rollup',

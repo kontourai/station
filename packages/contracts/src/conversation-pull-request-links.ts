@@ -51,6 +51,8 @@ export interface LinkedPullRequestSnapshot {
   /** The forge explicitly reports that its merge requirements are satisfied. */
   reviewGateSatisfied?: true;
   mergeability?: 'mergeable' | 'conflicting' | 'unknown';
+  /** Forge creation time, independent of the time Station linked this PR. */
+  createdAt?: string;
   mergedAt?: string;
   closedAt?: string;
   updatedAt?: string;
