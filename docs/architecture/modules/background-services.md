@@ -24,6 +24,7 @@ defines the words.
 | Responsibility | Owner | Reading |
 | --- | --- | --- |
 | Knowledge storage, retrieval, and context | [KnowledgeService](../../../src-server/services/knowledge/knowledge-service.ts) | [Knowledge](../../guides/knowledge.md) |
+| Signed GitHub events and durable watches | [Webhook intake](../../../src-server/services/automation/github-webhook-intake.ts) and [watches](../../../src-server/services/automation/reactive-watch-service.ts) | [Webhook guide](../../guides/inbound-webhooks.md) and separate observations and actions previews |
 | Observe-only GitHub intake and delivery history | [GitHub poller](../../../src-server/services/automation/github-poll.ts) | [Automation preview](../../design/automations.md#observe-only-github-preview); no Task dispatch or model invocation |
 | Bounded GitHub Task actions | [Automation actions runtime](../../../src-server/runtime/automation-actions-runtime.ts) | [Bounded Task actions](../../design/automations.md#bounded-task-actions); separate preview and source grant, no automatic publication |
 | Isolated GitHub repair proposals and draft publication | [Isolated repair controller](../../../src-server/services/automation/repair-controller.ts) | [Operator setup/review/grants](../../guides/agent-efficiency.md#run-an-isolated-github-repair); separate execution, exact operator review and one publication grant, never automatic merge |

@@ -1,5 +1,25 @@
 # Inbound webhooks
 
+GitHub event subscriptions use a separate route. For an enabled
+`github-webhook` automation source, send GitHub deliveries to
+`POST /api/webhooks/github/:sourceId` with the source's signing secret.
+After confirming a source, the operator can find its `id` and `secret` in
+the matching source entry in the Station home’s private
+`security/automations.json`. The creation response includes the secret once.
+The chat card omits it. Never paste the file or secret in chat. In the GitHub
+repository webhook settings, use the HTTPS endpoint with the source id,
+JSON content type and that secret. Select only the events you need from
+workflow runs, check suites, pull requests and issues. A push subscription
+alone does not deliver these events.
+Keep GitHub automation observations enabled. The managed webhook policy
+also applies here. GitHub signs the raw body in `X-Hub-Signature-256`.
+An accepted delivery records an observation. A matching watch can place
+a message in its registering conversation when GitHub automation Tasks
+are enabled. The response does not confirm that a model started.
+See [GitHub automation previews](../design/automations.md#observe-only-github-preview).
+
+## Named inbound tokens
+
 An inbound webhook lets another program start a Station turn with a signed
 HTTP request: a CI job, a script or an internal service can ask a named Agent
 to work on a message. Each caller gets its own named token and secret, and each

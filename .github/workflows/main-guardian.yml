@@ -1,0 +1,142 @@
+name: "Main: Guardian"
+
+on:
+  workflow_run:
+    workflows: ["PR: CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Completed PR: CI run ID on main to collect and record"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: main-guardian-main
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  record-failure:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          ((github.event.workflow_run.conclusion == 'failure' ||
+            github.event.workflow_run.conclusion == 'timed_out') &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Prepare inert managed dependencies
+        run: npm run dependencies:ci
+        timeout-minutes: 10
+      - name: Collect bounded ci-incident/v1 packet and update lease issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          INCIDENT_OUTPUT_PATH: ${{ runner.temp }}/main-guardian-incident.json
+        run: node scripts/main-guardian-incident.mjs record-failure
+      - name: Upload ci-incident/v1 packet artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-guardian-incident-${{ github.event.workflow_run.id || inputs.run_id }}
+          path: ${{ runner.temp }}/main-guardian-incident.json
+          if-no-files-found: error
+          retention-days: 14
+
+  record-green:
+    if: >-
+      ${{ github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: open-incidents
+        name: "Check for open Main: Guardian incident issues"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARDIAN_INCIDENT_LABEL: plumb:ci-incident
+        run: |
+          node --input-type=module <<'EOF'
+            import { appendFileSync } from "node:fs";
+            const repo = process.env.GITHUB_REPOSITORY;
+            const label = process.env.GUARDIAN_INCIDENT_LABEL || "plumb:ci-incident";
+            let nextUrl = `https://api.github.com/repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100`;
+            let hasOpen = false;
+            for (let page = 0; page < 10 && nextUrl && !hasOpen; page += 1) {
+              const res = await fetch(nextUrl, {
+                headers: {
+                  Accept: "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "station-main-guardian",
+                  Authorization: `Bearer ${process.env.GH_TOKEN}`,
+                },
+              });
+              if (!res.ok) {
+                console.error(`Failed to check open incident issues (HTTP ${res.status})`);
+                process.exit(1);
+              }
+              const issues = await res.json();
+              if (!Array.isArray(issues)) throw new Error("Invalid incident issue listing");
+              if (issues.some(
+                (issue) => issue && !issue.pull_request && typeof issue.body === "string" && issue.body.includes("<!-- plumb:ci-incident/v1 ")
+              )) {
+                hasOpen = true;
+                break;
+              }
+              const link = res.headers.get("link") || "";
+              const nextMatch = /<([^>]+)>;\s*rel="next"/.exec(link);
+              nextUrl = nextMatch ? nextMatch[1] : "";
+              if (nextUrl && new URL(nextUrl).origin !== "https://api.github.com") {
+                throw new Error("Unexpected incident pagination origin");
+              }
+            }
+            if (!hasOpen && nextUrl) throw new Error("Incomplete incident issue listing");
+            appendFileSync(process.env.GITHUB_OUTPUT, `has_open=${hasOpen}\n`);
+          EOF
+      - name: Setup pinned pnpm
+        if: steps.open-incidents.outputs.has_open == 'true'
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      - name: Prepare inert managed dependencies
+        if: steps.open-incidents.outputs.has_open == 'true'
+        run: npm run dependencies:ci
+        timeout-minutes: 10
+      - name: Close open CI incident issues as verified-green
+        if: steps.open-incidents.outputs.has_open == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GREEN_SHA: ${{ github.event.workflow_run.head_sha }}
+          GREEN_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          WORKFLOW_PATH: ${{ github.event.workflow_run.path }}
+        run: node scripts/main-guardian-incident.mjs record-green
