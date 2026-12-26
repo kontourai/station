@@ -87,6 +87,7 @@ export function HomeBoard({
     (!missed || incomplete) &&
     (!sessionsPending || sessionsFailure !== null);
   const waiting = needs.length;
+  const elsewhere = waitsElsewhere(lanes.needsYou);
   const working = lanes.running.length;
   const loose = rows.length - projects.length;
   const done = finished.length;
@@ -118,6 +119,7 @@ export function HomeBoard({
   const expectedProjects = projectsPending ? held.projects + held.loose : 0;
   const sizes = [
     Math.max(waiting, expected),
+    elsewhere.length,
     Math.max(working, expectedWorking),
     Math.max(done, expectedFinished),
     Math.max(rows.length, expectedProjects),
@@ -132,7 +134,7 @@ export function HomeBoard({
         <PartBoundary name="needs" title="Needs you">
           <HomeNeeds
             needs={needs}
-            elsewhere={waitsElsewhere(lanes.needsYou)}
+            elsewhere={elsewhere}
             expected={expected}
             lanes={lanes}
             model={model}

@@ -96,6 +96,47 @@ const JOBS = [
   job('weekly', 'Weekly changelog', ['worked', 'skipped']),
 ];
 
+/** The bell's items: each chat that asks, a device and a paused automation. */
+const at = new Date(now - 20 * 60_000).toISOString();
+const ASKS = [
+  {
+    id: 'device-pairing:ipad',
+    kind: 'device-pairing',
+    title: 'Kitchen iPad asks to connect',
+    source: { requestId: 'ipad' },
+    createdAt: at,
+    updatedAt: at,
+  },
+  {
+    id: 'automation-stopped:sorting',
+    kind: 'automation-stopped',
+    title: 'Sort new issues',
+    source: { jobName: 'sorting' },
+    openHref: '/automations?job=sorting',
+    createdAt: at,
+    updatedAt: at,
+  },
+];
+const attention = (
+  sessions: readonly unknown[],
+  asks: readonly unknown[] = ASKS,
+) => [
+  ...(sessions as typeof SESSIONS)
+    .filter((one) => one.lifecycleState === 'needs_input')
+    .map((one) => ({
+      id: `needs_input:${one.threadId}`,
+      kind: 'needs_input',
+      title: one.displayTitle,
+      sessionId: one.threadId,
+      source: { threadId: one.threadId },
+      openHref: `/chats/${one.threadId}`,
+      projectSlug: one.projectSlug,
+      createdAt: one.createdAt,
+      updatedAt: one.updatedAt,
+    })),
+  ...asks,
+];
+
 /** Fourteen days: engine tokens on some, nothing recorded on the rest. */
 function usage(url: URL): UsageRollup {
   const provider = url.searchParams.get('provider');
@@ -165,6 +206,8 @@ async function openHome(
     projects?: readonly unknown[];
     tasks?: readonly unknown[];
     jobs?: readonly SchedulerJob[];
+    /** What asks something and is no chat. */
+    asks?: readonly unknown[];
     usageFails?: () => boolean;
     /** Holds the usage answer back until it settles. */
     usageWaits?: Promise<void>;
@@ -193,6 +236,10 @@ async function openHome(
       route.fulfill(json([])),
     );
   }
+  await page.route('**/api/attention', (route) => {
+    const items = attention(options.sessions ?? SESSIONS, options.asks);
+    return route.fulfill(json({ items, pendingCount: items.length }));
+  });
   await page.route('**/scheduler/jobs', (route) =>
     route.fulfill(json(options.jobs ?? JOBS)),
   );
@@ -281,6 +328,7 @@ const calmWork = {
   sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
   tasks: TASKS.filter(({ status }) => status !== 'blocked'),
   jobs: [JOBS[1]],
+  asks: [],
 };
 
 for (const width of [390, 834, 1440, 2200]) {
@@ -365,12 +413,30 @@ for (const width of [390, 834, 1440, 2200]) {
         if (width === 390)
           for (const target of await page
             .locator('.home-board')
-            .locator('button, [role="slider"], .home-board__link')
+            // The "i" has its target around it (`InfoTip.css`).
+            .locator(
+              'button:not(.info-tip__trigger), [role="slider"], .home-board__link',
+            )
             .all())
             expect(
               (await box(target)).height,
               (await target.textContent()) ?? '',
             ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        if (width === 390)
+          expect(
+            await page
+              .locator('.home-board .info-tip__trigger')
+              .evaluate((node) => {
+                const { width: wide, height } = getComputedStyle(
+                  node,
+                  '::before',
+                );
+                return Math.min(
+                  Number.parseFloat(wide),
+                  Number.parseFloat(height),
+                );
+              }),
+          ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         await page.screenshot({
           path: testInfo.outputPath(`home-${width}-${theme}.png`),
           fullPage: true,
@@ -563,6 +629,28 @@ for (const width of [390, 1440]) {
     expect(reads).toEqual([]);
   });
 }
+
+test('Needs you says the number the bell and the panel say', async ({
+  page,
+}) => {
+  await openHome(page, { width: 1440 });
+  await expect(part(page, 'Needs you 6')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /, 6 need you$/ }),
+  ).toBeVisible();
+  // Its parts: four are chats, all of one Project.
+  const panel = page.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(
+    panel.getByRole('button', { name: 'Chats, 4 need you' }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole('button', { name: /^Station.*Needs you: 4/ }),
+  ).toBeVisible();
+  // A blocked Task waits at its Project.
+  await expect(
+    part(page, 'Your projects').getByText('1 waiting'),
+  ).toBeVisible();
+});
 
 test('a chat marked done in the list leaves Finished', async ({ page }) => {
   await openHome(page, { width: 1440 });

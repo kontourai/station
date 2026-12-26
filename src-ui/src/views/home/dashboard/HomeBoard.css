@@ -102,7 +102,7 @@
 /* On another Station, so not in the number above. */
 .home-board__elsewhere {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--k-space-1);
   margin: 0;
   padding-inline: var(--k-space-4);
@@ -221,9 +221,13 @@ span.home-projects__days {
 /* Blocked or ready for review: the Project's to look at. */
 .home-projects__waiting {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--k-space-1);
   color: var(--st-warning-ink);
+
+  & > svg {
+    align-self: center;
+  }
 }
 .home-projects__tasks > a:hover {
   text-decoration: underline;
@@ -283,7 +287,7 @@ span.home-projects__days {
   .home-projects__names,
   .home-projects__row {
     display: grid;
-    grid-template: none / minmax(8rem, 1fr) 11rem 7rem minmax(0, 2.4fr);
+    grid-template: none / minmax(8rem, 1fr) 11rem 8.5rem minmax(0, 2.4fr);
     align-items: center;
     gap: var(--k-space-5);
     padding: 0 var(--k-space-4);
