@@ -1,0 +1,27 @@
+{
+  "revision": "02f01f6214247e15e3e928cbba9a2d8ede790d28",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the third FIFO workflow allowlist entry and rejection tests. Only Main Guardian gains its fixed queue group. Existing release, runner, delegation and security policies retain their prior checks.","inputs":["scripts/actionlint-gate.mjs"]}
+  ]
+}
