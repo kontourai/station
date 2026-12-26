@@ -302,9 +302,12 @@ first: a label of the form `provider-or-route/model` reads as its model
 accessible name, the hover title and the panel's Model row. The route stays
 in the label too when another model the list offers has the same name, because
 it is then what tells them apart, and a label of any other form is not
-shortened. A reply's Agent & model label and a phone chat's identity line
-under its title read the same rule
-([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)). A name
+shortened. A reply's Agent & model label, a phone chat's identity line
+under its title and the lines under its answers read the same rule
+([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)) from the
+same list. A provider's own name wins; an offered name that only repeats the
+id is made readable (`scripted-long` is **Scripted Long**), and an id with a
+tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks

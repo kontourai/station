@@ -722,7 +722,9 @@ show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
-  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). On
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
+  model without a name of its own shows its ID in readable words, the same on
+  every screen. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
