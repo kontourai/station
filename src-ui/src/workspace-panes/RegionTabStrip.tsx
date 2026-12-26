@@ -221,7 +221,7 @@ export function RegionTabStrip({
     <div
       ref={stripRef}
       role="tablist"
-      aria-label="Region panes"
+      aria-label="Tabs of this panel"
       className="region-tabs"
       data-dock-toggle-shield=""
     >

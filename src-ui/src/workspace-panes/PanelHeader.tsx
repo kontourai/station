@@ -319,7 +319,7 @@ export function PanelHeader({
       <div
         ref={strip}
         role="tablist"
-        aria-label="Region panes"
+        aria-label={`Tabs of the ${panelName.toLowerCase()}`}
         className="panel-header__tabs"
         hidden={tabs.length === 0}
       >

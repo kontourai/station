@@ -248,7 +248,9 @@ test('a region holding Chat and Agents renders two tabs above the selected pane'
   await renderJoined();
 
   expect(document.querySelectorAll('.chat-dock')).toHaveLength(1);
-  const strip = within(shell()).getByRole('tablist', { name: 'Region panes' });
+  const strip = within(shell()).getByRole('tablist', {
+    name: 'Tabs of this panel',
+  });
   expect(tabs()).toEqual([
     ['Chat', 'false'],
     ['Agents', 'true'],

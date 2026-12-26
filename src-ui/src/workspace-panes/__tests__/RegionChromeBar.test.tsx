@@ -527,7 +527,7 @@ describe('the region bar control set', () => {
 describe('the tab strip writes the model', () => {
   test('a tab click selects; the pressed tab is the selected pane', () => {
     renderBar({ selected: 'workspace-agents' });
-    const strip = screen.getByRole('tablist', { name: 'Region panes' });
+    const strip = screen.getByRole('tablist', { name: 'Tabs of this panel' });
     expect(
       within(strip)
         .getAllByRole('tab')

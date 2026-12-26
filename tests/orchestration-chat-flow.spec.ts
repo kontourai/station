@@ -1458,4 +1458,46 @@ test.describe('Orchestration Chat Flow', () => {
     expect(typography.features).toContain('"calt" 0');
     expect(typography.features).toContain('"liga" 0');
   });
+
+  test.describe('on a wide touch tablet', () => {
+    test.use({
+      viewport: { width: 1440, height: 1000 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('a tool opens beside the chat, and another takes its place', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/layouts/code?chat=conv-1');
+      await expect(page).toHaveURL(isDevConversationRoute, {
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      const answer = page.getByText('Ready.', { exact: true });
+      await expect(answer).toBeVisible();
+      // This device draws no dock here, so it offers no menu for one.
+      await expect(
+        page.getByRole('button', { name: 'Regions', exact: true }),
+      ).toHaveCount(0);
+      await page
+        .locator('#chat-workspace-pane')
+        .getByRole('button', { name: 'More', exact: true })
+        .tap();
+      await page.getByRole('menuitem', { name: /^Details/ }).tap();
+      const picker = page.getByRole('button', { name: /^Chat inspector/ });
+      for (const tool of ['Files', 'Changes']) {
+        await picker.tap();
+        await page.getByRole('menuitemradio', { name: tool }).tap();
+        await expect(picker).toHaveAccessibleName(new RegExp(tool));
+        // Beside the chat, which stays in view, not over it.
+        await expect(answer).toBeInViewport();
+        const chat = (await answer.boundingBox())!;
+        expect((await picker.boundingBox())!.x).toBeGreaterThan(
+          chat.x + chat.width,
+        );
+      }
+    });
+  });
 });

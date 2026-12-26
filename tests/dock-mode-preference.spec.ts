@@ -413,39 +413,6 @@ test.describe('Dock Mode Preference', () => {
     await expect(page).not.toHaveURL(/\/projects\/dev/);
   });
 
-  test.describe('a wide touch tablet', () => {
-    test.use({
-      viewport: { width: 1440, height: 1000 },
-      hasTouch: true,
-      isMobile: true,
-    });
-
-    test('opens a tool beside the chat and switches to another', async ({
-      page,
-    }) => {
-      await enableChatWorkspacePreview(page);
-      await page.goto('/chats/conv-1');
-      const box = page.locator('[data-surface="composer"] textarea').first();
-      await expect(box).toBeVisible({ timeout: 20_000 });
-      // One dock and no dock here: a menu for it would be empty.
-      await expect(
-        page.getByRole('button', { name: 'Regions', exact: true }),
-      ).toHaveCount(0);
-      await page.getByRole('button', { name: 'More', exact: true }).tap();
-      await page.getByRole('menuitem', { name: /^Details/ }).tap();
-      const picker = page.getByRole('button', { name: /^Chat inspector/ });
-      for (const tool of ['Files', 'Changes']) {
-        await picker.tap();
-        await page.getByRole('menuitemradio', { name: tool }).tap();
-        await expect(picker).toHaveAccessibleName(new RegExp(tool));
-        // Beside the chat, not over it.
-        const chat = (await box.boundingBox())!;
-        const bar = (await picker.boundingBox())!;
-        expect(bar.x).toBeGreaterThan(chat.x + chat.width);
-      }
-    });
-  });
-
   // The current inbox toggle contract unmounts the panel when closed and
   // restores the same landmark when reopened from the tab bar.
   test('bottom-mode inbox collapses without widening and opens again', async ({

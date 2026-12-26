@@ -997,6 +997,8 @@ same for every tool:
   and at the narrowest the row keeps the open tab and lists the rest behind one
   button.
 - The last tab closes too. The panel stays open and offers its tools.
+- Escape with the focus in a panel closes what is open there, a menu or a
+  field's own. It never leaves the page, whichever tool the panel holds.
 
 Phones, touch tablets and windows with a single panel keep the region bar
 described above, its arrow included. So does Chat's phone layer below.
