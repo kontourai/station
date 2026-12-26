@@ -184,7 +184,7 @@ test('a second question ends the snooze while the first is still open', async ()
       conversationId: 'chat',
       provider: 'claude',
       controlMode: 'station-owned',
-      answerability: { state: 'answerable' },
+      answerability: { answerable: true },
       lifecycleState: 'needs_input',
       // It has asked since before the snooze, and that does not change.
       lifecycleChangedAt: '2026-12-26T09:00:00.000Z',
