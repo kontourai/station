@@ -38,6 +38,7 @@ import {
 } from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
 import { sharedUntrustedContentLedger } from '../../../services/plugins/untrusted-content-policy.js';
@@ -324,7 +325,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   // Created first, so its directories go after the stores below close.
   const makeTempDir = trackTempDirs();
   const stores: EventStore[] = [];
-  afterEach(() => {
+  const rooms: { close(): Promise<void> }[] = [];
+  afterEach(async () => {
+    // Windows removes no directory that holds an open database.
+    await Promise.all(rooms.splice(0).map((room) => room.close()));
     for (const store of stores.splice(0)) store.close();
     sharedUntrustedContentLedger.attachDurableMarks(undefined);
     basisSession.current = RULE;
@@ -463,6 +467,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const context = deepStub({
       deploymentAuthentication: undefined,
       app,
+      eventBus: new EventBus(),
       port: 4321,
       appConfig: {},
       featurePreviews,
@@ -643,6 +648,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    rooms.push(result.projectRoomRuntime);
     await result.kitLifecycleReady;
     await featurePreviews.setEnabled('github-automation-new-items', previewOn);
     expect(
