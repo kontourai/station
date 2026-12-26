@@ -668,18 +668,18 @@ export function readStoredScheduledTurnTerminal(
       cursor,
     );
     const terminal = readScheduledTurnTerminal(rows.map((row) => row.payload));
-    if (
-      terminal?.kind === 'failed' &&
-      terminal.stoppedAt &&
-      endedUnanswered(
+    if (terminal?.kind === 'failed' && terminal.stoppedAt) {
+      const { stoppedAt, ...stopped } = terminal;
+      return endedUnanswered(
         store
           .listEventsByMethods(sessionId, UNANSWERED_END_METHODS)
           .map(({ payload }) => payload),
         turnId,
-        terminal.stoppedAt,
+        stoppedAt,
       )
-    )
-      return { ...terminal, reason: NOBODY_ANSWERED };
+        ? { ...stopped, reason: NOBODY_ANSWERED }
+        : stopped;
+    }
     if (terminal && terminal.kind !== 'unknown') return terminal;
     lost ||= terminal !== undefined;
     if (rows.length < SCHEDULED_TURN_TERMINAL_READ_LIMIT)

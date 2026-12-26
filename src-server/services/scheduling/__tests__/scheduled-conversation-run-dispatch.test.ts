@@ -440,8 +440,8 @@ describe.each([
       await addAutomation(scheduler);
       for (let run = 0; run < 3; run += 1)
         await expect(scheduler.runJob(JOB)).resolves.toMatchObject({
-          outcome: 'not-invoked',
-          error: expect.stringContaining('still busy'),
+          outcome: 'failed',
+          message: expect.stringContaining('still busy'),
         });
       const logs = await scheduler.getJobLogs(JOB);
       expect(logs.map((log) => log.skipped)).toEqual([
