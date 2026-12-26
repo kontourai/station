@@ -192,6 +192,7 @@ describe('GitHub feedback observation', () => {
   it('keeps check and review feedback when the host does not support merge queue fields', async () => {
     const answer = JSON.parse(recorded);
     answer.data.repository.pullRequest.title = 'Fix the unit test';
+    answer.data.repository.pullRequest.createdAt = '2026-11-01T12:00:00Z';
     const { github, calls } = provider(async (args) => {
       if (args.includes(`query=${GITHUB_FEEDBACK_QUERY}`))
         return { stdout: JSON.stringify(answer) };
@@ -209,7 +210,11 @@ describe('GitHub feedback observation', () => {
     expect(result).toMatchObject({
       state: 'observed',
       observation: {
-        snapshot: { title: 'Fix the unit test', landing: undefined },
+        snapshot: {
+          title: 'Fix the unit test',
+          createdAt: '2026-11-01T12:00:00Z',
+          landing: undefined,
+        },
         checks: expect.arrayContaining([
           expect.objectContaining({ conclusion: 'FAILURE' }),
         ]),

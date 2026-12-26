@@ -451,6 +451,32 @@ describe('fast-checks aggregate verdict', () => {
     expect(findings).toContain("shard 2/4 reported 'failed'");
   });
 
+  test('says how many planned files have a result, and which group has none', () => {
+    const { findings, notes } = verify({
+      overrides: {
+        2: {
+          status: 'failed',
+          passed: false,
+          filesRun: 1,
+          groupsNotRun: [
+            { resourceGroup: 'process-heavy', files: 1, reason: 'not started' },
+          ],
+        },
+      },
+    });
+    expect(findings).toContain("shard 2/4 reported 'failed'");
+    expect(notes.join('\n')).toContain(
+      'shard 2/4: failed, 1 of 2 file(s) (not run: process-heavy, 1 file(s), not started)',
+    );
+  });
+
+  test('refuses a passing receipt that did not run every planned file', () => {
+    const { findings } = verify({ overrides: { 2: { filesRun: 1 } } });
+    expect(findings.join('\n')).toContain(
+      'a passing shard must have run every planned file',
+    );
+  });
+
   test('fails on a missing receipt', () => {
     const { findings } = verify({
       mutateReceipts: (receipts) => receipts.filter((_, index) => index !== 3),
@@ -490,7 +516,7 @@ describe('fast-checks aggregate verdict', () => {
     [
       'ran a different slice',
       { 1: { files: ['a/b.test.ts', 'b/e.test.ts'] } },
-      'shard 1/4 ran 2 file(s), not its 2-file slice of the plan',
+      'shard 1/4 was given 2 file(s), not its 2-file slice of the plan',
     ],
     [
       'ran another plan',

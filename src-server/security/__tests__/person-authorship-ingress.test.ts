@@ -124,6 +124,10 @@ const TURN_INGRESS: Record<string, [Classification, string]> = {
     'never-person',
     "Project/Task room agent turn composed from several authors' room messages.",
   ],
+  'src-server/runtime/routes/github-watch-composition.ts': [
+    'never-person',
+    'Reactive watch wake inbox entry.',
+  ],
   'src-server/runtime/routes/workspace-pane-host-actions.ts': [
     'never-person',
     'Plugin pane action.',

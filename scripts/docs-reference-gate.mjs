@@ -18,7 +18,6 @@ export const LIVE_DOC_DIRECTORIES = [
   'docs/architecture',
   'docs/patterns',
   'docs/design',
-  'docs/contexts',
   'docs/adr',
   'docs/decisions',
 ];
@@ -36,7 +35,6 @@ export const LIVE_DOC_FILES = [
   'docs/README.md',
   'README.md',
   'AGENTS.md',
-  'CONTEXT.md',
   'CONTEXT-MAP.md',
   'SECURITY.md',
   'CONTRIBUTING.md',

@@ -54,7 +54,12 @@ import {
   ENVIRONMENT_ACCESS_ACTIONS,
   environmentAccessRoute,
 } from '../environment-access-actions.js';
-import { normalizeEnvironmentArgsForParsing } from './cli-runtime-state.js';
+import {
+  LOCAL_FILES_HOME_ADVICE,
+  normalizeEnvironmentArgsForParsing,
+  refuseRuntimeSelectors,
+  STATION_TARGET_ADVICE,
+} from './cli-runtime-state.js';
 import {
   type ApiBaseSource,
   configureApiCredential,
@@ -324,6 +329,15 @@ export async function runEnvironmentCommand(
   // Keep stderr injectable as part of the command's explicit no-secret I/O
   // boundary even though expected command paths currently do not write to it.
   void stderr;
+
+  const local = parseCoreArgs(args);
+  const [verb, detail] = local.positionals;
+  const usesFiles =
+    verb === 'credential' || verb === 'reset' || (verb === 'show' && !detail);
+  refuseRuntimeSelectors(
+    local.flags,
+    usesFiles ? LOCAL_FILES_HOME_ADVICE : STATION_TARGET_ADVICE,
+  );
 
   if (args.length === 1 && args[0] === 'show') {
     const snapshot = await readOwnRecord(dependencies);
@@ -1899,7 +1913,10 @@ async function openLocalOperatorChannel(
               targetProfile.name,
               targetProfile.localService.baseDir,
             )
-          : readOwnRecord({ ...dependencies, projectHome: serviceProjectHome });
+          : readOwnRecord(
+              { ...dependencies, projectHome: serviceProjectHome },
+              resolved.source === 'api-base-flag' ? apiBase : undefined,
+            );
       })()
     : readExistingEnvironmentSecurityRecord(serviceProjectHome);
   const handshake = await request(apiBase, '/.well-known/station/v1');
@@ -2742,6 +2759,8 @@ function requireSecurityService(
  */
 async function readOwnRecord(
   dependencies: EnvironmentCommandDependencies,
+  /** The address the person named: a Station may well run there. */
+  namedAddress?: string,
 ): Promise<EnvironmentSecuritySnapshot> {
   const service = requireSecurityService(dependencies);
   try {
@@ -2750,7 +2769,9 @@ async function readOwnRecord(
     const home = dependencies.projectHome;
     if (existsSync(join(home, 'security', 'environment.json'))) throw error;
     throw new Error(
-      `This Station has no identity yet: it gets one when it first starts. Start it, then run this again. (Home: ${terminalSafeText(home)})`,
+      namedAddress
+        ? `This command proves itself to ${terminalSafeText(namedAddress)} with the identity in that Station's data folder, and ${terminalSafeText(home)} has none. If the Station there uses another folder, name it: STATION_HOME=<folder> station … If it has never run, start it first.`
+        : `This Station has no identity yet: it gets one when it first starts. Start it, then run this again. (Home: ${terminalSafeText(home)})`,
       { cause: error },
     );
   }

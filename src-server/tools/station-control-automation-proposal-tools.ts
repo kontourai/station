@@ -32,10 +32,7 @@ const PROPOSALS_PATH =
 const grantSchema = z.object({
   projectId: z.string().min(1).describe('The Project id (not its slug).'),
   agentId: z.string().min(1).describe('The Agent slug.'),
-  actions: z
-    .array(z.literal('dispatch-task'))
-    .min(1)
-    .describe('Only dispatch-task may be proposed.'),
+  actions: z.array(z.enum(['dispatch-task', 'post-to-thread'])).min(1),
 });
 
 /** A type's fields, its own prefix written once: `issue.{id, number}`. */
@@ -73,14 +70,32 @@ const rationale = z
   .optional()
   .describe('One line on why, shown to the person.');
 
+const proposalBudgetSchema = z.object({
+  maxTurns: z
+    .number()
+    .int()
+    .min(1)
+    .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxTurns),
+  maxTokens: z
+    .number()
+    .int()
+    .min(1)
+    .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxTokens),
+  maxWallRuntimeMs: z
+    .number()
+    .int()
+    .min(1)
+    .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxWallRuntimeMs),
+});
+
 export function registerAutomationProposalTools(
   registry: StationControlToolRegistry,
 ) {
   registry.tool(
     'propose_automation_source',
-    `Ask the person to add an Automation source that polls a GitHub repository (no stored credential). They see a card in this chat describing what it watches and which agents its rules may start; nothing is created until they confirm, and it starts disabled unless they turn it on. Grants may name only dispatch-task, for Project/Agent pairs this chat could start work for itself. Returns the proposal id; once confirmed, list_automation_proposals shows the created source id. At most ${AUTOMATION_PROPOSAL_LIMITS.maxOpenPerConversation} waiting at once.`,
+    `Propose a disabled GitHub source for human confirmation. Poll without stored credentials or use signed webhooks with a Station-managed secret. Grant only Project/Agent pairs this chat can start. Use list_automation_proposals for confirmed IDs. Limit ${AUTOMATION_PROPOSAL_LIMITS.maxOpenPerConversation} pending.`,
     {
-      kind: z.literal('github-poll'),
+      kind: z.enum(['github-poll', 'github-webhook']),
       name: z.string().min(1).max(AUTOMATION_EXECUTION_LIMITS.maxNameLength),
       repository: z.string().min(1).describe('owner/repo'),
       pollIntervalMs: z
@@ -88,7 +103,7 @@ export function registerAutomationProposalTools(
         .int()
         .optional()
         .describe(
-          `Between ${AUTOMATION_EXECUTION_LIMITS.minPollIntervalMs} and ${AUTOMATION_EXECUTION_LIMITS.maxPollIntervalMs}; default ${AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs}.`,
+          `For github-poll only. Between ${AUTOMATION_EXECUTION_LIMITS.minPollIntervalMs} and ${AUTOMATION_EXECUTION_LIMITS.maxPollIntervalMs}; default ${AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs}.`,
         ),
       grants: z.array(grantSchema).optional(),
       rationale,
@@ -104,7 +119,7 @@ export function registerAutomationProposalTools(
 
   registry.tool(
     'propose_automation_rule',
-    'Ask the person to add an Automation rule: when a matching GitHub event arrives on a source, open a Task for an Agent with your instructions. They see a card in this chat describing what it watches, what it opens, which agent it wakes and with what limits; nothing is created until they confirm, and it starts observing (recording, never acting) unless they set it live. Name an existing sourceId, or the sourceProposalId of a source this chat proposed (confirm order: source first). It always asks before tool calls and never has full access; the Project/Agent must be one this chat could start work for itself, and the source must grant it.',
+    'Propose a GitHub rule to open a Task or post to a thread. Requires human confirmation and observes until set live. Supply sourceId or sourceProposalId (confirm source first). Use a granted Project/Agent pair this chat can start. Tool calls require approval.',
     {
       name: z.string().min(1).max(AUTOMATION_EXECUTION_LIMITS.maxNameLength),
       sourceId: z.string().min(1).optional(),
@@ -124,71 +139,82 @@ export function registerAutomationProposalTools(
         .describe(
           'Workflow runs only. Group recurring failures: one Task per episode until closeOn matches.',
         ),
-      action: z.object({
-        kind: z.literal('dispatch-task'),
-        projectId: z.string().min(1),
-        agentId: z.string().min(1),
-        instructions: z
-          .string()
-          .min(1)
-          .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength),
-        budget: z.object({
-          maxTurns: z
-            .number()
-            .int()
+      action: z.discriminatedUnion('kind', [
+        z.object({
+          kind: z.literal('dispatch-task'),
+          projectId: z.string().min(1),
+          agentId: z.string().min(1),
+          instructions: z
+            .string()
             .min(1)
-            .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxTurns),
-          maxTokens: z
-            .number()
-            .int()
-            .min(1)
-            .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxTokens),
-          maxWallRuntimeMs: z
-            .number()
-            .int()
-            .min(1)
-            .max(AUTOMATION_EXECUTION_LIMITS.maxBudget.maxWallRuntimeMs),
+            .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength),
+          budget: proposalBudgetSchema,
+          steps: z
+            .array(
+              z.object({
+                id: z.string().min(1).describe('A short lowercase slug.'),
+                instructions: z
+                  .string()
+                  .min(1)
+                  .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength),
+                ask: z
+                  .object({
+                    question: z
+                      .string()
+                      .min(1)
+                      .max(AUTOMATION_EXECUTION_LIMITS.maxStepQuestionLength),
+                    choices: z
+                      .array(
+                        z.object({
+                          id: z.string().min(1),
+                          label: z
+                            .string()
+                            .min(1)
+                            .max(
+                              AUTOMATION_EXECUTION_LIMITS.maxStepChoiceLabelLength,
+                            ),
+                          next: z.enum(['continue', 'stop']),
+                        }),
+                      )
+                      .min(1)
+                      .max(AUTOMATION_EXECUTION_LIMITS.maxStepChoices),
+                  })
+                  .optional(),
+              }),
+            )
+            .min(2)
+            .max(AUTOMATION_EXECUTION_LIMITS.maxSteps)
+            .optional()
+            .describe(
+              'Requires Automation steps preview. Every step except the last needs ask. Only continue advances. Allow at least one turn per step.',
+            ),
         }),
-        steps: z
-          .array(
-            z.object({
-              id: z.string().min(1).describe('A short lowercase slug.'),
-              instructions: z
-                .string()
-                .min(1)
-                .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength),
-              ask: z
-                .object({
-                  question: z
-                    .string()
-                    .min(1)
-                    .max(AUTOMATION_EXECUTION_LIMITS.maxStepQuestionLength),
-                  choices: z
-                    .array(
-                      z.object({
-                        id: z.string().min(1),
-                        label: z
-                          .string()
-                          .min(1)
-                          .max(
-                            AUTOMATION_EXECUTION_LIMITS.maxStepChoiceLabelLength,
-                          ),
-                        next: z.enum(['continue', 'stop']),
-                      }),
-                    )
-                    .min(1)
-                    .max(AUTOMATION_EXECUTION_LIMITS.maxStepChoices),
-                })
-                .optional(),
-            }),
-          )
-          .min(2)
-          .max(AUTOMATION_EXECUTION_LIMITS.maxSteps)
-          .optional()
-          .describe(
-            'Optional ordered steps. Only with the Automation steps preview on at this Station: while it is off, a proposal that names steps is refused. Every step but the last needs ask: the Task stops there and a person chooses; only a continue choice starts the next step. The last step has no ask. budget.maxTurns must be at least the number of steps.',
-          ),
-      }),
+        z.object({
+          kind: z.literal('post-to-thread'),
+          projectId: z.string().min(1),
+          agentId: z.string().min(1),
+          threadId: z
+            .string()
+            .min(1)
+            .max(AUTOMATION_EXECUTION_LIMITS.maxIdLength)
+            .describe(
+              'Existing persistent conversation/thread id to post alerts into.',
+            ),
+          instructions: z
+            .string()
+            .min(1)
+            .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength),
+          closeMessage: z
+            .string()
+            .min(1)
+            .max(AUTOMATION_EXECUTION_LIMITS.maxInstructionsLength)
+            .optional()
+            .describe(
+              'Optional message posted in-place when episode.closeOn fires.',
+            ),
+          budget: proposalBudgetSchema,
+        }),
+      ]),
       rateLimit: z.object({
         maxStartsPerHour: z
           .number()

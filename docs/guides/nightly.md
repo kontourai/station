@@ -250,7 +250,7 @@ $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontoura
 The installer is not otherwise part of the signed release. Each versioned
 release also carries the `install.sh` and `install.ps1` of its source SHA,
 which the publish job reads back byte for byte. See the
-[archive install contract](release-channel-ports.md#prebuilt-archives-and-source-releases).
+[archive install contract](release-channel-ports.md#prebuilt-archives).
 
 The `publish` job is the only one with `contents: write` and the only one that
 reads the Nightly signing secret. Planning uses the run's read-only GitHub
@@ -423,7 +423,7 @@ releases on GitHub** reaches older entries. Rolling release pointers are not
 presented as a particular historical version. Missing notes, network errors,
 and retry actions remain separate from the update controls.
 
-After an installed app version increases, **Updated to Station …** opens once
+After an installed app version increases, **Station updated to …** opens once
 on that device. The first observed installation records a baseline without a
 popup; downgrades and repeated launches do not show one. **Show changelog after
 updates** is enabled by default and can be changed in that dialog, Updates, or

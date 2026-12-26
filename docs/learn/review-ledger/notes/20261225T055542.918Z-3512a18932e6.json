@@ -1,0 +1,9 @@
+{
+  "revision": "fe5b4e182c07e26eb5a6baacfb2d09875f907b94",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test file was added to the expected list of tests that read workflow files (publish-package-releases.test.ts). testing.md describes how a changed workflow selects its readers, not the list itself, and the fixture README describes the fixtures; neither names a count or an entry.","inputs":["scripts/__tests__/changed-verification.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"One test file was added to the expected list of tests that read workflow files (publish-package-releases.test.ts). testing.md describes how a changed workflow selects its readers, not the list itself, and the fixture README describes the fixtures; neither names a count or an entry.","inputs":["scripts/__tests__/changed-verification.test.ts"]}
+  ]
+}

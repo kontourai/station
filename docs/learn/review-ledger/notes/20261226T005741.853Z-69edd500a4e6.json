@@ -1,0 +1,255 @@
+{
+  "revision": "031de3f964a23f67b3d100fa81adea5281130fd9",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the managed webhook guard, signature verification, separate observation and action controls, accepted inbox delivery and offline limits against the listening Station MCP test and SQLite restart test.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/automation-actions-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/scheduling/monitor-task-supervisor.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the managed webhook guard, signature verification, separate observation and action controls, accepted inbox delivery and offline limits against the listening Station MCP test and SQLite restart test.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts","src-server/routes/orchestration/automation-proposals.ts","src-server/routes/webhooks/inbound-webhooks.ts","src-server/runtime/automation-actions-runtime.ts","src-server/runtime/routes/runtime-route-support.ts","src-server/services/automation/automation-config-validation.ts","src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the managed webhook guard, signature verification, separate observation and action controls, accepted inbox delivery and offline limits against the listening Station MCP test and SQLite restart test.","inputs":["docs/guides/inbound-webhooks.md","src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the managed webhook guard, signature verification, separate observation and action controls, accepted inbox delivery and offline limits against the listening Station MCP test and SQLite restart test.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts","packages/contracts/src/usage-rollup.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the managed webhook guard, signature verification, separate observation and action controls, accepted inbox delivery and offline limits against the listening Station MCP test and SQLite restart test.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/automation/automation-config-validation.ts","src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the new signed webhook capability and internal caller-scoped watches through the two existing GitHub preview selectors and inbox composition. Existing browser, device, deployment and unrelated API authorization paths retain their previous requirements.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/routes/orchestration/automation-proposals.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the additional signed GitHub source, watch registration, owner-bound wake delivery and budgeted existing-thread action. Proposals still require operator confirmation and grants. The new source does not change existing scheduler, task or named webhook behavior.","inputs":["src-server/routes/orchestration/automation-proposals.ts"]}
+  ]
+}

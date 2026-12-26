@@ -367,7 +367,11 @@ import {
   uiSessionBoardLoadDuration,
 } from '../../telemetry/metrics.js';
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
-import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
+import {
+  awaitSettlementWithin,
+  raceWithSignal,
+  throwIfAborted,
+} from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
@@ -1112,6 +1116,8 @@ class DraftDiscardRefusedError extends Error {
 
 /** #2312 verifier M2: cap on waiting for a discarded engine's exit. */
 const DRAFT_DISCARD_EXIT_WAIT_MS = 2_000;
+/** How long shutdown lets a recovery end before it stops the engines. */
+const RECOVERY_HEAD_START_MS = 500;
 /** #2540: a park stopped the engine a send resolved; restart and retry once. */
 class EngineParkedDuringDispatchError extends Error {
   constructor() {
@@ -5986,9 +5992,10 @@ export class OrchestrationService {
     // archive#2959: never leave a watchdog timer outliving this service.
     this.turnProgress.dispose();
     this.conversationActivity?.dispose();
-    const recoveryResults = await Promise.allSettled(
-      this.recoveryCoordinator ? [this.recoveryCoordinator.dispose()] : [],
-    );
+    // A recovery under way ends before its engine is stopped. One that hangs
+    // in an engine only ends by that stop, so it is joined beside it.
+    const recovery = this.recoveryCoordinator?.dispose();
+    if (recovery) await awaitSettlementWithin(recovery, RECOVERY_HEAD_START_MS);
     const currentAdapters = this.options.adapterRegistry.list();
     const currentSessions = new Map(
       currentAdapters.map((adapter) => [
@@ -5998,6 +6005,7 @@ export class OrchestrationService {
     );
     this.stopEventConsumption();
     const cleanupResults = await Promise.allSettled([
+      ...(recovery ? [recovery] : []),
       ...(transcriptRetirement
         ? [
             transcriptRetirement.then(() => {
@@ -6028,7 +6036,6 @@ export class OrchestrationService {
       ...cascadeResults,
       ...openStopResults,
       ...roomParkingResults,
-      ...recoveryResults,
       ...cleanupResults,
     ].flatMap((result) =>
       result.status === 'rejected' ? [result.reason] : [],

@@ -304,6 +304,7 @@ import {
   AUTOMATION_RULE_SESSION_STARTS_SCHEMA,
   type AutomationRuleSessionStart,
   clearAutomationRuleSessionStart,
+  promoteAutomationRuleSession,
   readAutomationRuleSessionStart,
   readAutomationRuleSessionStartsSince,
   recordAutomationRuleSessionStart,
@@ -4482,6 +4483,11 @@ export class EventStore extends SessionListingReader {
   /** #5869: forgets a rule's start that never reached the Agent. */
   clearAutomationRuleSessionStart(sessionId: string, intentId: string): void {
     clearAutomationRuleSessionStart(this.db, sessionId, intentId);
+  }
+
+  /** Marks that an authenticated human promoted/replied in this automation Session. */
+  promoteAutomationRuleSession(sessionId: string): void {
+    promoteAutomationRuleSession(this.db, sessionId);
   }
 
   /** #5869: the rule start recorded for this Session, if any. */

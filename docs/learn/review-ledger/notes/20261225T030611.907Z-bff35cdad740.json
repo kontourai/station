@@ -1,0 +1,69 @@
+{
+  "revision": "c4e344cbd96590420ebcb9f4b35e757c10c28c7d",
+
+  "notes": [
+    {"path":"README.md","note":"The install section names only the Nightly command, which is unchanged, and points to Getting started for Stable. The linked headings exist.","inputs":["README.md","docs/guides/release-channel-ports.md","install.sh","packages/cli/src/commands/lifecycle.ts","docs/guides/nightly.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"D3 matches the installers now: only signed manifests, no GitHub sign-in, no source build. Added why a manifest has no maximum age. The Context section describes the earlier state on purpose.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","install.sh","packages/cli/src/commands/lifecycle.ts","packages/shared/src/prebuilt-archive.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read the references to the changed pages from here: the linked headings exist, and nothing on this page repeats the old install steps.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/decisions/managed-policy.md","note":"The mirror rules match install.sh: manifest and archives only from the mirror, no Node.js download. The mention of the removed GitHub path is gone.","inputs":["docs/decisions/managed-policy.md"]},
+
+    {"path":"docs/decisions/nightly-is-a-channel.md","note":"Read the references to the changed pages from here: the linked headings exist, and nothing on this page repeats the old install steps.","inputs":["docs/decisions/nightly-is-a-channel.md","docs/adr/0020-distribution-two-trains-channels-as-pointers.md"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Compared with the publication workflow: a candidate and its final release still carry the same bytes and provenance. The installers read the manifest of the tag asked for, which fits.","inputs":["docs/decisions/rc-promotion-provenance.md","docs/adr/0020-distribution-two-trains-channels-as-pointers.md","docs/guides/release-rings.md","install.sh","packages/shared/src/prebuilt-archive.ts"]},
+
+    {"path":"docs/design/cli-product.md","note":"Rewrote the part on the installed server: prebuilt, signed, own Node.js, no account, versions/<version>.","inputs":["docs/design/cli-product.md","install.sh","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Read the references to the changed pages from here: the linked headings exist, and nothing on this page repeats the old install steps.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/android-build.md","install.sh","packages/cli/src/commands/service-run.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/desktop-build.md","install.sh","packages/cli/src/commands/service-run.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/desktop-tray.md","install.sh","packages/cli/src/commands/service-run.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The page cites the manifest test corpus only as the place of the shared cases. The corpus still runs through all verifiers; they now agree on the old source format.","inputs":["docs/guides/development.md","packages/cli/src/commands/lifecycle.ts","scripts/__tests__/release-manifest-vectors.test.ts"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Compared with both installers, the generator and the dry run: installers read only signed manifests, and the dry run renders the cask without installing.","inputs":["docs/guides/ecosystem-packaging.md","install.sh","packaging/manifest/README.md","scripts/__tests__/release-manifest-vectors.test.ts","scripts/exercise-ecosystem-packaging-dry-run.sh","scripts/install-script-generated.mjs"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/mobile-release.md",".github/workflows/publish-release.yml","install.sh","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Compared with the installers and the publication workflow: no installer builds a source release; the new step for fixed download names runs after the release is public.","inputs":["docs/guides/native-releases.md",".github/workflows/publish-release.yml","install.sh","packages/cli/src/commands/lifecycle.ts","scripts/__tests__/release-manifest-vectors.test.ts","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Nightly's install, manifest and publication steps are unchanged; only the link to the archive contract follows its new heading.","inputs":["docs/guides/nightly.md",".github/workflows/publish-release.yml","install.sh","packages/cli/src/commands/lifecycle.ts","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Compared with install.sh, install.ps1 and the generator: default manifest for every channel, exact versions from their own release, no other path, schema 4 state.","inputs":["docs/guides/release-channel-ports.md","install.sh","packages/cli/src/commands/lifecycle.ts","scripts/install-script-generated.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Compared with the installers, the publication workflow and the package releases: pins, trust boundary, the first release's three one-time options and the checks after it.","inputs":["docs/guides/release-rings.md",".github/workflows/publish-packages.yml",".github/workflows/publish-release.yml","install.sh","scripts/__tests__/release-manifest-vectors.test.ts","scripts/__tests__/release-workflow.test.ts","scripts/lib/public-release-locations.mjs","scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/releasing.md","note":"Compared the package publication with its workflow: the package releases are now created by their own step, never as the latest release. The promotion steps are unchanged.","inputs":["docs/guides/releasing.md",".github/workflows/publish-packages.yml",".github/workflows/publish-release.yml","scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/store-entry.md",".github/workflows/publish-release.yml","install.sh","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Read each mention of the installers here. They describe the signed archive install or link to its owner, which stays; none describes the removed path through GitHub sign-in or a build on the person's computer.","inputs":["docs/guides/store-listing.md",".github/workflows/publish-release.yml","install.sh","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The page does not describe the removed source smoke test or its file server. The rules for test resources and repository scans are unchanged; only entries were added.","inputs":["docs/guides/testing.md","scripts/__tests__/install-smoke-file-server.test.ts","scripts/__tests__/path-read-pin-boundary.test.ts","scripts/install-smoke-file-server.mjs","scripts/test-impact-manifest.mjs","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"A dated design. Its decisions on the pinned Node.js, the signed manifest and the core still hold; the messages it does not quote changed.","inputs":["docs/plans/2675-slice-w-install-ps1.md",".github/workflows/install-smoke.yml","docs/guides/release-channel-ports.md","install.ps1","packages/cli/src/commands/service-launcher-link.ts","packages/shared/src/installer/download.ts","packages/shared/src/installer/install.ts","packages/shared/src/installer/manifest.ts","packages/shared/src/prebuilt-archive.ts","scripts/__tests__/install-ps1.test.ts","scripts/__tests__/release-manifest-vectors.test.ts","scripts/install-script-generated.mjs","scripts/smoke-install-ps1.mjs"]},
+
+    {"path":"docs/reference/cli.md","note":"Compared the native installation section with install.sh: one command, no GitHub account, no build, exact versions by STATION_VERSION, versions/<version>.","inputs":["docs/reference/cli.md",".github/workflows/publish-release.yml","install.sh","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the install steps with both installers and the fixed desktop names with their list. The command was tried in an empty folder without Node.js: a clear sentence while no Stable exists.","inputs":["docs/user/getting-started.md","docs/guides/release-channel-ports.md","install.ps1","install.sh","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Read the references to the changed pages from here: the linked headings exist, and nothing on this page repeats the old install steps.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"packages/monument/README.md","note":"The page names the publishing workflow only for the trusted publisher, which is unchanged.","inputs":["packages/monument/README.md",".github/workflows/publish-packages.yml"]},
+
+    {"path":"packaging/homebrew/README.md","note":"The cask is still rendered from the v1 manifest, which this change does not touch.","inputs":["packaging/homebrew/README.md","packaging/manifest/README.md"]},
+
+    {"path":"packaging/manifest/README.md","note":"Compared the table of consumers with the verifiers: the installers refuse the old source manifest, the manifest tool and the cask still read it.","inputs":["packaging/manifest/README.md",".github/workflows/install-smoke.yml","install.sh","scripts/__tests__/release-manifest-vectors.test.ts","scripts/exercise-ecosystem-packaging-dry-run.sh","scripts/install-smoke-file-server.mjs","scripts/smoke-install-prebuilt-archive.sh"]},
+
+    {"path":"scripts/AGENTS.md","note":"The rules on test resources are unchanged; one entry was replaced.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The installer row still names the generator, the smoke tests and install.sh; the source smoke test it did not name is gone.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

@@ -42,6 +42,8 @@ const LEDGER_ONLY_SHA = 'dfdfb17cda142ceb2ad5e540ab3d6c83742e4e99';
 const REPOSITORY = 'kontourai/station';
 const runsPath = (sha: string) =>
   `repos/${REPOSITORY}/actions/workflows/ci.yml/runs?event=merge_group&head_sha=${sha}&per_page=100`;
+const pushRunsPath = (sha: string) =>
+  `repos/${REPOSITORY}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${sha}&per_page=100`;
 const jobsPath = (id: number, attempt = 1) =>
   `repos/${REPOSITORY}/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`;
 
@@ -83,6 +85,31 @@ function source(
   } as Routes;
 }
 
+function pushSource(
+  mutate: (
+    run: Json,
+    jobs: Json[],
+    statics: Json,
+    listing: Json,
+    jobListing: Json,
+  ) => void = () => {},
+) {
+  const { runs, jobs } = realSources()[SHA];
+  const run = runs.workflow_runs[0];
+  run.event = 'push';
+  run.head_branch = 'main';
+  for (const job of jobs.jobs) job.head_branch = 'main';
+  const statics = jobs.jobs.find(
+    (job: Json) => job.name === 'fast-checks statics',
+  );
+  mutate(run, jobs.jobs, statics, runs, jobs);
+  return {
+    [runsPath(SHA)]: { total_count: 0, workflow_runs: [] },
+    [pushRunsPath(SHA)]: runs,
+    [jobsPath(RUN_ID)]: jobs,
+  } as Routes;
+}
+
 describe('findSourceGateReceipt on real listings', () => {
   it('accepts the merge queue run of each of the six recent Nightly sources', async () => {
     const sources = realSources();
@@ -109,14 +136,42 @@ describe('findSourceGateReceipt on real listings', () => {
     ]);
   });
 
-  it('refuses a deploy-ledger-only commit, which has no merge queue run of its own', async () => {
+  it('accepts an exact-SHA main-push ci.yml run when no merge_group run exists', async () => {
+    const result = await decide(pushSource());
+    expect(result).toMatchObject({
+      accepted: true,
+      reason: `main-push-run:${RUN_ID}/attempt:1`,
+      runId: RUN_ID,
+      runAttempt: 1,
+    });
+    expect(result.seen).toEqual([
+      runsPath(SHA),
+      pushRunsPath(SHA),
+      jobsPath(RUN_ID),
+    ]);
+  });
+
+  it('refuses a deploy-ledger-only commit when it has neither a merge_group nor a push statics pass', async () => {
     const result = await decide(
-      { [runsPath(LEDGER_ONLY_SHA)]: ledgerOnlyRuns() },
+      {
+        [runsPath(LEDGER_ONLY_SHA)]: ledgerOnlyRuns(),
+        [pushRunsPath(LEDGER_ONLY_SHA)]: { total_count: 0, workflow_runs: [] },
+      },
       LEDGER_ONLY_SHA,
     );
     expect(result).toMatchObject({
       accepted: false,
-      reason: 'no-merge-group-run',
+      reason: 'no-source-gate-run',
+    });
+
+    const skippedPush = await decide(
+      pushSource((_run, _jobs, statics) => {
+        statics.conclusion = 'skipped';
+      }),
+    );
+    expect(skippedPush).toMatchObject({
+      accepted: false,
+      reason: 'statics-job-completed-skipped',
     });
   });
 });
@@ -286,6 +341,62 @@ describe('findSourceGateReceipt refusals', () => {
     ).toBe(`statics-step-count-0:${RECEIPT_STEPS[1]}`);
   });
 
+  it('refuses a push run that is non-main, failed, duplicated, truncated, or missing statics steps', async () => {
+    for (const branch of ['feature', 'release/v1', 'main-copy', ''])
+      expect(
+        await refusal(
+          pushSource((run) => {
+            run.head_branch = branch;
+          }),
+        ),
+      ).toBe('unrecognized-push-branch');
+    for (const [status, conclusion] of [
+      ['completed', 'failure'],
+      ['completed', 'cancelled'],
+      ['in_progress', null],
+    ])
+      expect(
+        await refusal(
+          pushSource((run) => {
+            run.status = status;
+            run.conclusion = conclusion;
+          }),
+        ),
+      ).toBe(`push-run-${status}-${conclusion}`);
+    expect(
+      await refusal(
+        pushSource((run, _jobs, _statics, listing) => {
+          listing.workflow_runs.push({ ...run, id: run.id + 1 });
+          listing.total_count = 2;
+        }),
+      ),
+    ).toBe('push-runs-2');
+    expect(
+      await refusal(
+        pushSource((_run, _jobs, _statics, listing) => {
+          listing.total_count = 101;
+        }),
+      ),
+    ).toBe('run-listing-truncated');
+    expect(
+      await refusal(
+        pushSource((run) => {
+          run.head_repository.full_name = 'fork/station';
+        }),
+      ),
+    ).toBe('unexpected-run-in-listing');
+    expect(
+      await refusal(
+        pushSource((_run, _jobs, statics) => {
+          const step = statics.steps.find(
+            (item: Json) => item.name === RECEIPT_STEPS[1],
+          );
+          step.conclusion = 'skipped';
+        }),
+      ),
+    ).toBe(`statics-step-skipped:${RECEIPT_STEPS[1]}`);
+  });
+
   it('propagates an API error to its caller rather than answering', async () => {
     await expect(decide({ [runsPath(SHA)]: 502 })).rejects.toThrow('502');
   });
@@ -340,6 +451,23 @@ describe('runReceiptStep (fails toward running the gate)', () => {
       `accepted=true\nreason=merge-group-run:${RUN_ID}/attempt:1\nrun_url=${url}\n`,
     );
     expect(lines.join('\n')).toContain(`::notice title=Nightly source gate::`);
+    expect(readFileSync(summary, 'utf8')).toContain(url);
+  });
+
+  it('writes accepted=true and names main-push ci.yml when accepted from a main push receipt', async () => {
+    const { output, summary } = files();
+    const lines: string[] = [];
+    const result = await runReceiptStep({
+      env: { ...env(output), GITHUB_STEP_SUMMARY: summary },
+      log: (line: string) => lines.push(line),
+      fetchImpl: serve(pushSource()),
+    });
+    expect(result.accepted).toBe(true);
+    const url = `https://github.com/kontourai/station/actions/runs/${RUN_ID}/attempts/1`;
+    expect(readFileSync(output, 'utf8')).toBe(
+      `accepted=true\nreason=main-push-run:${RUN_ID}/attempt:1\nrun_url=${url}\n`,
+    );
+    expect(lines.join('\n')).toContain('main-push ci.yml fast-checks statics');
     expect(readFileSync(summary, 'utf8')).toContain(url);
   });
 
@@ -436,7 +564,7 @@ describe('the Nightly source gate workflow', () => {
 
   it('looks up the receipt after binding the source and before any check', () => {
     expect(receipt).toMatchObject({
-      name: "Accept the merge queue's source gate for this exact SHA",
+      name: 'Accept the verified ci.yml source gate for this exact SHA',
       run: 'node scripts/nightly-source-gate-receipt.mjs',
       'continue-on-error': true,
       env: {
@@ -473,9 +601,10 @@ describe('the Nightly source gate workflow', () => {
       expect(steps.find((step) => step.name === name)?.if).toBeUndefined();
   });
 
-  it('accepts only checks the merge queue’s statics job runs on the same tree with the same settings', () => {
+  it('accepts only checks ci.yml’s statics job runs on the same tree with the same settings', () => {
     const ci = workflow('ci.yml');
     expect(ci.on).toHaveProperty('merge_group');
+    expect(ci.on).toHaveProperty('push', { branches: ['main'] });
     const statics = ci.jobs['fast-checks-statics'];
     expect(statics.name).toBe(STATICS_JOB);
     const ciSteps = statics.steps ?? [];
@@ -493,7 +622,7 @@ describe('the Nightly source gate workflow', () => {
     expect(journeys?.env).toMatchObject({
       STATION_UI_BUNDLE_BUDGET: 'enforce',
       STATION_REQUIRED_SOURCE_SHA: expect.stringContaining(
-        'github.event.merge_group.head_sha',
+        'github.event.merge_group.head_sha || github.sha',
       ),
     });
     // Chromium is installed before either step, as in the Nightly gate.

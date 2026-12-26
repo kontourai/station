@@ -453,8 +453,15 @@ describe('owned isolated Task search', () => {
     expect(
       await owned.provider.search(request, new AbortController().signal),
     ).toEqual(unavailable);
-    expect(await owned.close()).toEqual({ state: 'winding-down' });
-    expect(await owned.close()).toEqual({ state: 'winding-down' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      for (const closing of [owned.close(), owned.close()]) {
+        await vi.runAllTimersAsync();
+        expect(await closing).toEqual({ state: 'winding-down' });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
     expect(terminate).toHaveBeenCalledTimes(1);
     expect(owned.inspect()).toEqual({ phase: 'retiring' });
     cleanup.resolve(await worker!.terminate());

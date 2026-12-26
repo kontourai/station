@@ -7,6 +7,7 @@
  * for the runtime-contracts family), and the required governance gate must
  * stay wired. See docs/strategy/veritas/migration-0.5-record.md.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 // @ts-expect-error -- @kontourai/veritas ships untyped ESM
@@ -499,42 +500,43 @@ describe('veritas repo map (1.5)', () => {
  * finishing (#1888).
  *
  * The formatter is the mechanism, so the formatter is where this is closed:
- * Zone 1 is excluded in `biome.json`, and this test holds that exclusion in
- * place. It is deliberately a property of the config rather than a reformat-
- * and-diff check, because running the formatter to prove it would need the
- * exclusion not to exist.
+ * Zone 1 is excluded in `biome.json`. The test asks Biome itself, without
+ * `--write`, whether it would touch each file. It does not pin the spelling of
+ * the exclusion: a pinned one went red on `main` twice (#1930, #7016) after
+ * Biome's own fix had reworded it, once with the protection intact.
  */
 describe('Veritas protected standards are not formatter-owned', () => {
-  const biome = readJson('biome.json');
-  const includes: string[] = biome?.files?.includes ?? [];
+  // Biome answers for itself: `!!.veritas` and `!!.veritas/**` both exclude the
+  // folder, and Biome's own fix rewrites the second into the first.
+  const formatterIgnores = (path: string) => {
+    const { status, stdout, stderr, error } = spawnSync(
+      resolve(rootDir, 'node_modules/.bin/biome'),
+      ['format', path],
+      { cwd: rootDir, encoding: 'utf8', windowsHide: true },
+    );
+    if (error) throw error;
+    const output = `${stdout}${stderr}`;
+    if (/paths were provided but ignored/.test(output)) return true;
+    expect(output, `Biome did not read ${path} (exit ${status})`).toMatch(
+      /Checked 1 file/,
+    );
+    return false;
+  };
 
-  it.each(['!!.veritas/**', '!!veritas.claims.json'])(
-    'excludes %s from the formatter',
-    (pattern) => {
-      expect(includes).toContain(pattern);
-    },
-  );
-
-  it('keeps every attestation-bound path behind an exclusion', () => {
+  it.each([
     // The Zone 1 list from .veritas/GOVERNANCE.md. AGENTS.md and CLAUDE.md are
     // omitted deliberately: they are Markdown the formatter does not rewrite in
     // a hash-breaking way, and excluding them would stop lint:check reading
     // them at all.
-    const zoneOne = [
-      '.veritas/repo-map.json',
-      '.veritas/repo-standards/default.repo-standards.json',
-      'veritas.claims.json',
-    ];
-    for (const path of zoneOne) {
-      expect(existsSync(resolve(rootDir, path))).toBe(true);
-      const covered = includes.some(
-        (pattern) =>
-          pattern === `!!${path}` ||
-          (pattern.startsWith('!!') &&
-            pattern.endsWith('/**') &&
-            path.startsWith(pattern.slice(2, -3))),
-      );
-      expect(covered, `${path} is not excluded from the formatter`).toBe(true);
-    }
+    '.veritas/repo-map.json',
+    '.veritas/repo-standards/default.repo-standards.json',
+    'veritas.claims.json',
+  ])('Biome leaves %s alone', (path) => {
+    expect(existsSync(resolve(rootDir, path))).toBe(true);
+    expect(formatterIgnores(path)).toBe(true);
+  });
+
+  it('Biome still formats an ordinary file', () => {
+    expect(formatterIgnores('biome.json')).toBe(false);
   });
 });

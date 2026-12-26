@@ -28,6 +28,7 @@ import {
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import {
+  checkSuiteSemanticKey,
   issueSemanticKey,
   pullRequestSemanticKey,
   workflowRunSemanticKey,
@@ -444,6 +445,22 @@ export function automationStepMessage(
   return `[Station Automation notice] A person answered “${previous.ask.question}” with “${choice.label}”.\n\n${stepBlock(steps, stepIndex)}`;
 }
 
+/**
+ * The in-place resolution notice posted into a persistent thread when a
+ * `post-to-thread` rule's `closeOn` matcher closes an open episode.
+ */
+export function automationThreadCloseMessage(
+  rule: AutomationRule,
+  event: AutomationEvent,
+  episodeId: string,
+): string {
+  const custom =
+    rule.action.kind === 'post-to-thread' && rule.action.closeMessage
+      ? `${rule.action.closeMessage}\n\n`
+      : '';
+  return `${custom}[Station Automation resolved — episode ${episodeId} closed by ${event.type}]\n${JSON.stringify(event.fields)}\n[/Station Automation resolved]`;
+}
+
 /** The immutable start snapshot a Task keeps (#4511). */
 export function automationMandate(
   intent: AutomationActionIntent,
@@ -540,6 +557,56 @@ function newItemIdentity(type: GitHubNewItemEventType): RetainedEventIdentity {
 
 const pullIdentity = newItemIdentity('github.pull_request.opened');
 
+function checkSuiteIdentity(
+  fields: Readonly<Record<string, string>>,
+  semanticKey: string,
+  occurredAt: number,
+): void {
+  const id = fields['check_suite.id'];
+  if (
+    !GITHUB_REPOSITORY.test(fields.repository) ||
+    !DECIMAL_ID.test(id) ||
+    !HEAD_SHA.test(fields['check_suite.head_sha']) ||
+    Date.parse(fields['check_suite.updated_at']) !== occurredAt ||
+    semanticKey !== checkSuiteSemanticKey(id)
+  )
+    throw new Error('Invalid retained Automation check suite');
+}
+
+function webhookPullRequestIdentity(
+  action: 'synchronize' | 'closed' | 'reopened' | 'ready_for_review',
+): RetainedEventIdentity {
+  return (fields, semanticKey) => {
+    const id = fields['pull_request.id'];
+    const number = fields['pull_request.number'];
+    if (
+      !GITHUB_REPOSITORY.test(fields.repository) ||
+      !DECIMAL_ID.test(id) ||
+      !DECIMAL_ID.test(number) ||
+      !GITHUB_ASSOCIATION.test(fields['pull_request.author_association']) ||
+      !HEAD_SHA.test(fields['pull_request.head_sha']) ||
+      !['true', 'false'].includes(fields['pull_request.draft']) ||
+      !['true', 'false'].includes(fields['pull_request.cross_repository']) ||
+      semanticKey !== pullRequestSemanticKey(id, action) ||
+      fields['pull_request.html_url'] !==
+        `https://github.com/${fields.repository}/pull/${number}`
+    )
+      throw new Error('Invalid retained Automation webhook pull request');
+  };
+}
+
+const WEBHOOK_PR_REQUIRED = [
+  'repository',
+  'pull_request.id',
+  'pull_request.number',
+  'pull_request.html_url',
+  'pull_request.author_association',
+  'pull_request.created_at',
+  'pull_request.draft',
+  'pull_request.head_sha',
+  'pull_request.cross_repository',
+] as const;
+
 const RETAINED_EVENT_TYPES: Record<
   AutomationEventType,
   {
@@ -560,6 +627,17 @@ const RETAINED_EVENT_TYPES: Record<
     ],
     validate: workflowRunIdentity,
   },
+  'github.check_suite.completed': {
+    required: [
+      'repository',
+      'check_suite.id',
+      'check_suite.status',
+      'check_suite.conclusion',
+      'check_suite.head_sha',
+      'check_suite.updated_at',
+    ],
+    validate: checkSuiteIdentity,
+  },
   'github.issue.opened': {
     required: githubNewItemRequiredFields('github.issue.opened'),
     validate: newItemIdentity('github.issue.opened'),
@@ -575,6 +653,22 @@ const RETAINED_EVENT_TYPES: Record<
       )
         throw new Error('Invalid retained Automation pull request');
     },
+  },
+  'github.pull_request.synchronize': {
+    required: WEBHOOK_PR_REQUIRED,
+    validate: webhookPullRequestIdentity('synchronize'),
+  },
+  'github.pull_request.closed': {
+    required: [...WEBHOOK_PR_REQUIRED, 'pull_request.merged'],
+    validate: webhookPullRequestIdentity('closed'),
+  },
+  'github.pull_request.reopened': {
+    required: WEBHOOK_PR_REQUIRED,
+    validate: webhookPullRequestIdentity('reopened'),
+  },
+  'github.pull_request.ready_for_review': {
+    required: WEBHOOK_PR_REQUIRED,
+    validate: webhookPullRequestIdentity('ready_for_review'),
   },
 };
 
@@ -618,6 +712,7 @@ export function decodeAutomationActionIntent(
     ].includes(String(value.state)) ||
     !isAutomationAction(value.action) ||
     (value.action.kind !== 'dispatch-task' &&
+      value.action.kind !== 'post-to-thread' &&
       value.action.kind !== 'isolated-repair') ||
     !record(value.event)
   )
@@ -636,8 +731,7 @@ export function decodeAutomationActionIntent(
     (event.sourceKind !== 'github-poll' &&
       event.sourceKind !== 'github-webhook') ||
     (isGitHubNewItemEventType(event.type) &&
-      (event.sourceKind !== 'github-poll' ||
-        value.action.kind !== 'dispatch-task')) ||
+      value.action.kind === 'isolated-repair') ||
     !text(event.eventId, 128) ||
     !text(event.semanticKey, 256) ||
     !text(occurredAtText) ||
@@ -1026,6 +1120,7 @@ function decodeMandate(
     (m.action.kind === 'dispatch-task' && !!m.action.responsibility) !==
       (m.teamRun !== undefined) ||
     (m.action.kind !== 'dispatch-task' &&
+      m.action.kind !== 'post-to-thread' &&
       m.action.kind !== 'isolated-repair') ||
     !isRecordValue(event) ||
     event.type !== retainedEvent.type ||

@@ -186,6 +186,13 @@ function createRecord(
   };
 }
 
+/**
+ * The locks this process holds or asks for now. A lock that names our pid but
+ * is not among them was left by a former process with the same number, which in
+ * a container is every process before this one.
+ */
+const ownLockNonces = new Set<string>();
+
 function defaultIsProcessAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -956,8 +963,20 @@ export class EnvironmentSecurityService {
   }
 
   async #withExclusiveLock<T>(operation: () => Promise<T>): Promise<T> {
-    const deadline = this.#now() + this.#lockTimeoutMs;
     const nonce = randomUUID();
+    ownLockNonces.add(nonce);
+    try {
+      return await this.#withLockNonce(nonce, operation);
+    } finally {
+      ownLockNonces.delete(nonce);
+    }
+  }
+
+  async #withLockNonce<T>(
+    nonce: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const deadline = this.#now() + this.#lockTimeoutMs;
     const lock: EnvironmentSecurityLockRecord = {
       pid: process.pid,
       nonce,
@@ -1150,11 +1169,14 @@ export class EnvironmentSecurityService {
     if (recordAge < this.#staleLockAgeMs || fileAge < this.#staleLockAgeMs) {
       return;
     }
-    // Host mismatch and a live PID are both ambiguous (including PID reuse),
-    // so they are deliberately never stolen.
+    // Host mismatch and another live PID are both ambiguous (including PID
+    // reuse), so they are deliberately never stolen. Our own PID is not: this
+    // process knows its locks.
     if (
       lock.record.host !== this.#hostIdentity ||
-      this.#isProcessAlive(lock.record.pid)
+      (lock.record.pid === process.pid
+        ? ownLockNonces.has(lock.record.nonce)
+        : this.#isProcessAlive(lock.record.pid))
     ) {
       return;
     }

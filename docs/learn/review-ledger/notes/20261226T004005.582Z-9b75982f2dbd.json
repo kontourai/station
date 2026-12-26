@@ -1,0 +1,19 @@
+{
+  "revision": "02f01f6214247e15e3e928cbba9a2d8ede790d28",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the Main Guardian section against the workflow, exact-source receipt checks and live issue lifecycle. No change to the other verification lanes, agent instructions or release qualification.","inputs":["docs/guides/testing.md"]}
+  ]
+}

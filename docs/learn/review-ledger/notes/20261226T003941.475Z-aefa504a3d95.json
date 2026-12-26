@@ -1,0 +1,7 @@
+{
+  "revision": "02f01f6214247e15e3e928cbba9a2d8ede790d28",
+
+  "notes": [
+    {"path":"docs/decisions/ci-guardian.md","note":"Checked intake, proof of recovery and the hosted incident exercise against the workflow and caller tests. Real incident observation, rollback and independent kit adoption remain future gates.","inputs":["docs/decisions/ci-guardian.md",".github/workflows/main-guardian.yml","scripts/__tests__/main-guardian-incident.test.ts","scripts/main-guardian-incident.mjs"]}
+  ]
+}

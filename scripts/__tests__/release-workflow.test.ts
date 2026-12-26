@@ -939,6 +939,7 @@ describe('native release workflow topology', () => {
         // #2959: the host-stream manifest signer and its publication checks.
         'scripts/ecosystem-manifest.mjs',
         'scripts/lib/deploy-ledger-commit.mjs',
+        'scripts/lib/stable-desktop-downloads.mjs',
         'scripts/lib/tauri-updater-manifest.mjs',
         'scripts/native-update-feed.mjs',
         'scripts/portable-release-publication.mjs',

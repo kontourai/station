@@ -1,9 +1,8 @@
 # Public ecosystem manifest
 
-[install.sh](../../install.sh) uses the ecosystem-manifest path when
-`STATION_INSTALL_PUBLIC_MANIFEST_URL` is set, and for `STATION_CHANNEL=nightly`,
-which defaults it to the rolling `portable-nightly` manifest. Otherwise it
-uses the GitHub release/attestation path. The manifest is a JSON envelope containing a payload,
+[install.sh](../../install.sh) and [install.ps1](../../install.ps1) install only
+from this manifest: the channel's rolling `portable-<channel>` one, or the one
+`STATION_INSTALL_PUBLIC_MANIFEST_URL` names. The manifest is a JSON envelope containing a payload,
 key ID and detached Ed25519 signature over the canonical payload; the installer
 checks the selected portable archive against the signed hash before promotion.
 
@@ -50,7 +49,7 @@ shape is no longer accepted by the installer or manifest CLI.
 
 | Signed payload | Producer or fixture | Current consumer |
 | --- | --- | --- |
-| v1: `artifacts.macos` and `artifacts.portable`, legacy Stable/preview | Manifest CLI `create` for Stable; legacy preview requires an explicit fixture key | CLI `verify`/`cask`; `install.sh` selects `station-portable.tar.gz` |
+| v1: `artifacts.macos` and `artifacts.portable`, legacy Stable/preview | Manifest CLI `create` for Stable; legacy preview requires an explicit fixture key | CLI `verify`/`cask`; refused by the installers |
 | Former v2: `artifacts.portable`, including Nightly | Historical installer fixtures | Refused by current `install.sh` and manifest CLI |
 | Platform v2: `artifacts[]` with OS, architecture, format, size and digest; `nodeVersion`; `launcherProtocol` | CLI `assemble` then `create`; owner-gated portable Nightly workflow | CLI `verify`, shared verifier, macOS/Linux `install.sh` host selection, and the Windows `install.ps1` core; no cask rendering |
 | Platform v3 with `minClientProtocol` | Stable and Nightly signing via `create --client-manifest-output` | Shared verifier, CLI, shell installer and Windows core |
@@ -79,8 +78,7 @@ The [archive workflow](../../.github/workflows/portable-server-archives.yml)
 builds, smokes and uploads CI artifacts. The separate
 [portable Nightly publication workflow](../../docs/guides/nightly.md#portable-server-nightly)
 assembles v2 and can publish its signed rolling manifest only behind the owner
-gate. For Nightly the installers default to that rolling manifest; other
-channels need an explicit public manifest URL.
+gate. The installers default to each channel's rolling manifest.
 
 The server archive may contain a source-matched `telemetry-companion/` build
 candidate. Its bytes are covered by the archive's existing signed size/hash;
@@ -89,7 +87,7 @@ descriptor to installation authority. A companion lifecycle consumer still
 needs companion-specific runtime qualification before installing or starting it.
 
 The [ecosystem dry-run](../../scripts/exercise-ecosystem-packaging-dry-run.sh)
-uses v1 through a disposable local endpoint. The separate
+renders the cask from a v1 manifest. The separate
 [prebuilt installer smoke](../../scripts/smoke-install-prebuilt-archive.sh)
 uses two locally built Stable archives and fixture signing keys to exercise
 install, start, upgrade and uninstall without Node.js on the installer's PATH.
@@ -99,5 +97,5 @@ a systemd user service that runs the fixed service launcher, and checks that
 and commits it before the service serves it.
 These source definitions are
 not executed receipts or public-release proof. See the
-[archive install contract](../../docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
+[archive install contract](../../docs/guides/release-channel-ports.md#prebuilt-archives)
 for layout, runtime, upgrade and service boundaries.

@@ -1,0 +1,21 @@
+{
+  "revision": "64e34cda8ad893d28f3531420c6d3af88761b707",
+
+  "notes": [
+    {"path":"docs/design/private-cloud-environment.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The smoke run waits for the credential and prints why it could not be read; no page describes that step.","inputs":["scripts/container-smoke.sh"]}
+  ]
+}

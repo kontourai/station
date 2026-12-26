@@ -91,7 +91,12 @@ const REARM_MIN_WAIT_MS = 60_000;
 const MAX_CONSECUTIVE_REARMS = 3;
 
 const DEFAULT_MAX_ATTEMPTS = 1;
-const RECOVERY_SHUTDOWN_SETTLEMENT_MS = 250;
+/**
+ * How long shutdown waits for work already under way. It ends at once, but a
+ * busy computer can take a while over it. Work that never ends must still
+ * leave the rest of a shutdown time: `station stop` kills after 5 s.
+ */
+export const RECOVERY_SHUTDOWN_SETTLEMENT_MS = 3_000;
 const CANCELLATION_RETRY_MS = 100;
 
 /**
@@ -334,16 +339,19 @@ export class SessionRecoveryCoordinator {
     }
     for (const controller of this.dispatchControllers.values())
       controller.abort();
-    if (this.inFlight.size > 0) {
-      await this.awaitInFlightSettlement();
-    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, RECOVERY_SHUTDOWN_SETTLEMENT_MS);
+    });
+    await this.awaitInFlightSettlement(limit);
     this.disposed = true;
     for (const timer of this.cancellationRetryTimers.values())
       clearTimeout(timer);
     this.cancellationRetryTimers.clear();
     this.activeByThread.clear();
     this.completingFingerprints.clear();
-    if (this.inFlight.size > 0) await this.awaitInFlightSettlement();
+    await this.awaitInFlightSettlement(limit);
+    clearTimeout(timer);
     if (this.inFlight.size === 0) {
       this.lifecycleByFingerprint.clear();
     }
@@ -1711,20 +1719,9 @@ export class SessionRecoveryCoordinator {
     }
   }
 
-  private async awaitInFlightSettlement(): Promise<void> {
-    const operations = Promise.allSettled([...this.inFlight]);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await Promise.race([
-        operations,
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, RECOVERY_SHUTDOWN_SETTLEMENT_MS);
-          timer.unref?.();
-        }),
-      ]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+  private async awaitInFlightSettlement(limit: Promise<void>): Promise<void> {
+    if (this.inFlight.size === 0) return;
+    await Promise.race([Promise.allSettled([...this.inFlight]), limit]);
   }
 
   /**

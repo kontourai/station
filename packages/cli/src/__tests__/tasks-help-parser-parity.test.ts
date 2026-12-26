@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
+import { RUNTIME_SELECTORS } from '../commands/cli-runtime-state.js';
 import { commandHelpText } from '../help.js';
 
 /**
@@ -324,9 +325,22 @@ describe('tasks help agrees with the tasks parser', () => {
       ).resolves.toBeUndefined();
       expect(fetchMock.mock.calls.length).toBeGreaterThan(0);
       const unadvertised = [...flagReads].filter(
-        (flag) => !advertisedFlags.has(flag) && !GLOBAL_FLAGS.includes(flag),
+        (flag) =>
+          !advertisedFlags.has(flag) &&
+          !GLOBAL_FLAGS.includes(flag) &&
+          !RUNTIME_SELECTORS.some((selector) => selector === flag),
       );
       expect(unadvertised, `${action} reads flags its help omits`).toEqual([]);
+
+      // Help omits these too, because they are read only to be refused, before
+      // any Station is asked.
+      fetchMock.mockClear();
+      for (const selector of RUNTIME_SELECTORS)
+        await expect(
+          runCoreCommand('tasks', [...args, `--${selector}=elsewhere`]),
+          `${action} --${selector}`,
+        ).rejects.toThrow(`This command doesn't take --${selector}.`);
+      expect(fetchMock).not.toHaveBeenCalled();
     },
   );
 });

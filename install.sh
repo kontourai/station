@@ -9,8 +9,7 @@
 set -eu
 
 REPOSITORY="kontourai/station"
-ASSET_NAME="station-portable.tar.gz"
-CHECKSUM_NAME="${ASSET_NAME}.sha256"
+RELEASES_PAGE="https://github.com/$REPOSITORY/releases"
 INSTALL_ROOT_MARKER='.station-portable-install-root'
 DATA_ROOT_MARKER='.station-portable-data-root'
 INSTALL_ROOT_SIGNATURE='station-portable-install-root-v1'
@@ -25,7 +24,7 @@ PREBUILT_ARCHIVE_SIGNATURE='station-prebuilt-archive-v1'
 # A signed manifest names the protocol range its release supports.
 INSTALLER_LAUNCHER_PROTOCOL=1
 # The oldest host Node.js this script uses to verify and extract a prebuilt
-# archive. (A source release is built on the host and needs Node.js 24.)
+# archive.
 MINIMUM_VERIFIER_NODE_MAJOR=20
 
 # Public-manifest signing keys, pinned into this script so `curl | sh` needs no
@@ -108,9 +107,10 @@ pinned_node_distribution() {
 # scripts/lib/public-release-locations.mjs. Do not edit by hand.
 # Prints the signed rolling manifest a runtime channel installs from when
 # STATION_INSTALL_PUBLIC_MANIFEST_URL is unset; fails for a channel with
-# none (it keeps the authenticated GitHub-release path).
+# none.
 default_public_manifest_url() {
   case "$1" in
+    stable) printf '%s\n' 'https://github.com/kontourai/station/releases/download/portable-stable/station-portable-stable-manifest.json' ;;
     nightly) printf '%s\n' 'https://github.com/kontourai/station/releases/download/portable-nightly/station-portable-nightly-manifest.json' ;;
     *) return 1 ;;
   esac
@@ -342,15 +342,14 @@ fail() {
 }
 
 require_command() {
-  command -v "$1" >/dev/null 2>&1 || fail "required command not found: $1"
+  command -v "$1" >/dev/null 2>&1 || \
+    fail "Station's installer needs $1, which this computer does not have; install $1 and run this command again"
 }
 
 default_bin_dir() {
   printf '%s/.local/bin\n' "$HOME"
 }
 
-install_root_was_requested=false
-if [ -n "${STATION_INSTALL_ROOT+x}" ]; then install_root_was_requested=true; fi
 requested_runtime_channel="${STATION_CHANNEL:-stable}"
 # `preview` is a ring, not a runtime; it was once accepted as a runtime name.
 if [ "$requested_runtime_channel" = preview ] || [ "$requested_runtime_channel" = beta ]; then
@@ -358,15 +357,14 @@ if [ "$requested_runtime_channel" = preview ] || [ "$requested_runtime_channel" 
 fi
 channel_constants "$requested_runtime_channel" || \
   fail "STATION_CHANNEL must be one of: $INSTALLABLE_RUNTIME_CHANNELS"
-# A channel with a signed rolling manifest (nightly) needs nothing else:
-# STATION_CHANNEL=nightly alone installs from it. An explicit
-# STATION_INSTALL_PUBLIC_MANIFEST_URL still wins, and either manifest is
-# verified against the pinned signing keys below. Set before the verifier
-# Node.js is chosen, which depends on it. Not exported: the URL reaches the
-# install state, and a Station started here does not inherit it.
-if [ -z "${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}" ] && \
-  default_manifest_url=$(default_public_manifest_url "$requested_runtime_channel"); then
-  STATION_INSTALL_PUBLIC_MANIFEST_URL=$default_manifest_url
+# Every channel installs from its signed rolling manifest and from nothing
+# else. An explicit STATION_INSTALL_PUBLIC_MANIFEST_URL still wins, and either
+# manifest is verified against the pinned signing keys below. Not exported:
+# the URL reaches the install state, and a Station started here does not
+# inherit it.
+if [ -z "${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}" ]; then
+  STATION_INSTALL_PUBLIC_MANIFEST_URL=$(default_public_manifest_url "$requested_runtime_channel") || \
+    fail "no signed release manifest is known for STATION_CHANNEL=$requested_runtime_channel"
 fi
 
 # A managed mirror (#4522). `station upgrade` and the service launcher set
@@ -376,8 +374,7 @@ fi
 # $RELEASE_DOWNLOAD_BASE<tag>/<asset> is downloaded from
 # <mirror>/<tag>/<asset> instead; its signed size and sha256 still bind the
 # bytes. The manifest itself must come from the mirror, and nothing is
-# downloaded from anywhere else: not the authenticated GitHub path, and not
-# the pinned Node.js.
+# downloaded from anywhere else, the pinned Node.js included.
 RELEASE_DOWNLOAD_BASE="https://github.com/$REPOSITORY/releases/download/"
 mirror_url="${STATION_INSTALL_MIRROR_URL:-}"
 if [ -n "$mirror_url" ]; then
@@ -438,28 +435,25 @@ mirror_canonical_url() {
 # included, must pass mirror_canonical_url, and curl fetches only the
 # canonical URL it prints, so a mirror cannot hand a download to another
 # server. Neither URL is printed, since a mirror URL may carry a path token.
+#
+# Without a mirror, a failure prints nothing here; it leaves curl's exit
+# status and the HTTP status for fail_download, which says it in words.
 MIRROR_MAX_REDIRECTS=5
+download_http_status=000
 fetch_release_file() {
   fr_destination=$1
   fr_max=$2
   fr_url=$3
   if [ -z "$mirror_url" ]; then
-    if [ -n "$fr_max" ]; then
-      curl -fsSL --retry 3 --retry-connrefused --connect-timeout 10 --max-filesize "$fr_max" -o "$fr_destination" -- "$fr_url"
-    else
-      curl -fsSL --retry 3 --retry-connrefused --connect-timeout 10 -o "$fr_destination" -- "$fr_url"
-    fi
-    return
+    fr_status=0
+    download_http_status="$(curl -fsL --retry 3 --retry-connrefused --connect-timeout 10 --max-filesize "$fr_max" -o "$fr_destination" -w '%{http_code}' -- "$fr_url")" || fr_status=$?
+    return "$fr_status"
   fi
   fr_hops=0
   fr_url="$(mirror_canonical_url "$mirror_url" "$fr_url")" || \
     fail "a download URL is outside the managed policy's mirror or is not a plain URL; STATION_INSTALL_MIRROR_URL allows downloads only from the mirror's own origin"
   while :; do
-    if [ -n "$fr_max" ]; then
-      fr_meta="$(curl -fsS --retry 3 --retry-connrefused --connect-timeout 10 --max-filesize "$fr_max" -o "$fr_destination" -w '%{http_code} %{redirect_url}' -- "$fr_url")" || return
-    else
-      fr_meta="$(curl -fsS --retry 3 --retry-connrefused --connect-timeout 10 -o "$fr_destination" -w '%{http_code} %{redirect_url}' -- "$fr_url")" || return
-    fi
+    fr_meta="$(curl -fsS --retry 3 --retry-connrefused --connect-timeout 10 --max-filesize "$fr_max" -o "$fr_destination" -w '%{http_code} %{redirect_url}' -- "$fr_url")" || return
     case "${fr_meta%% *}" in
       3??) ;;
       *) return 0 ;;
@@ -472,6 +466,25 @@ fetch_release_file() {
       fail "a download redirected outside the managed policy's mirror or to a URL that is not plain; STATION_INSTALL_MIRROR_URL allows redirects only within the mirror's own origin"
     fr_hops=$((fr_hops + 1))
   done
+}
+
+# Ends the install after a failed download of <what>, given curl's exit
+# status: one sentence with the reason and what to do. A mirror's address is
+# not named, since it may carry a path token.
+fail_download() {
+  fd_what=$1
+  fd_status=$2
+  if [ -n "$mirror_url" ]; then
+    fail "$fd_what could not be downloaded from your organization's mirror (curl exit $fd_status); check the connection to it, or ask whoever runs it, then run this command again"
+  fi
+  case "$fd_status:$download_http_status" in
+    5:*|6:*|7:*|28:*|35:*|52:*|55:*|56:*|18:*)
+      fail "$fd_what could not be downloaded because the connection failed; check your internet connection and run this command again" ;;
+    60:*|77:*)
+      fail "$fd_what could not be downloaded because this computer does not trust the server's certificate; check the computer's clock and its certificates, then run this command again" ;;
+    *)
+      fail "$fd_what could not be downloaded (curl exit $fd_status, HTTP status $download_http_status); wait a few minutes and run this command again" ;;
+  esac
 }
 
 sha256_of() {
@@ -490,26 +503,31 @@ host_target() {
   case "$(uname -s)" in
     Darwin) host_os=darwin ;;
     Linux) host_os=linux ;;
-    *) fail "unsupported operating system: $(uname -s)" ;;
+    MINGW*|MSYS*|CYGWIN*)
+      fail "on Windows, install Station from PowerShell instead: irm https://raw.githubusercontent.com/$REPOSITORY/main/install.ps1 | iex" ;;
+    *) fail "Station does not run on $(uname -s); install it on a computer with macOS, Linux or Windows" ;;
   esac
   case "$(uname -m)" in
     x86_64|amd64) host_arch=x64 ;;
     arm64|aarch64) host_arch=arm64 ;;
-    *) fail "unsupported processor architecture: $(uname -m)" ;;
+    *) fail "Station does not run on this processor ($(uname -m)); install it on a computer with a 64-bit Intel, AMD or ARM processor" ;;
   esac
   # A shell translated by Rosetta reports x86_64 on Apple silicon.
   if [ "$host_os" = darwin ] && [ "$host_arch" = x64 ] && \
     [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
     host_arch=arm64
   fi
+  # The archives' Node.js is built against glibc. Alpine and other musl
+  # systems have its loader and no GNU_LIBC_VERSION.
+  if [ "$host_os" = linux ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1 && \
+    ls /lib/ld-musl-* >/dev/null 2>&1; then
+    fail 'Station does not run on this Linux, which uses musl instead of glibc (Alpine, for example); install it on a Linux such as Ubuntu, Debian or Fedora'
+  fi
   printf '%s-%s\n' "$host_os" "$host_arch"
 }
 
 tmp_root="$(mktemp -d "${TMPDIR:-/tmp}/station-install.XXXXXX")"
 state_stage=""
-gh_config_dir="$tmp_root/gh-config"
-build_home="$tmp_root/build-home"
-mkdir -m 700 "$gh_config_dir" "$build_home"
 cleanup() {
   if [ -n "$state_stage" ]; then
     rm -f "$state_stage"
@@ -517,9 +535,7 @@ cleanup() {
   if [ -n "${staged_launcher:-}" ]; then
     rm -f "$staged_launcher"
   fi
-  # The release build intentionally receives an inaccessible GitHub config.
-  # Restore owner traversal only inside our private temporary root so the trap
-  # can remove it without weakening the build-time credential boundary.
+  # An extracted archive can hold read-only directories.
   chmod -R u+rwx "$tmp_root" 2>/dev/null || true
   rm -rf "$tmp_root"
 }
@@ -536,10 +552,7 @@ trap cleanup EXIT HUP INT TERM
 #            download;
 #   pinned   the official Node.js distribution pinned above by sha256,
 #            downloaded into the private temporary directory and used only to
-#            verify and extract. Only uninstall and the public-manifest path
-#            (which can install a prebuilt archive) download it.
-# A source release is different: it is built on this host and later run by
-# the host Node.js, so that path requires the host Node.js 24 (checked below).
+#            verify and extract.
 node_is_adequate() {
   node_probe_major="$("$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || return 1
   case "$node_probe_major" in ''|*[!0-9]*) return 1 ;; esac
@@ -557,10 +570,11 @@ download_pinned_node() {
   node_distribution="$tmp_root/$pinned_node_file"
   printf 'Downloading Node.js %s to verify this install (no Node.js %s or newer on PATH)...\n' \
     "$PINNED_NODE_VERSION" "$MINIMUM_VERIFIER_NODE_MAJOR"
-  curl -fsSL --retry 3 --retry-connrefused --connect-timeout 10 -o "$node_distribution" -- \
-    "$PINNED_NODE_ORIGIN$pinned_node_file" || fail "could not download $pinned_node_file"
+  # Bounded well above the size of any Node.js distribution.
+  fetch_release_file "$node_distribution" 268435456 "$PINNED_NODE_ORIGIN$pinned_node_file" || \
+    fail_download "Node.js $PINNED_NODE_VERSION, which verifies the install," "$?"
   [ "$(sha256_of "$node_distribution")" = "$pinned_node_sha256" ] || \
-    fail "$pinned_node_file does not match its pinned sha256"
+    fail "$pinned_node_file does not match its pinned sha256, so nothing was installed; run this command again, and on another network if it repeats"
   node_directory="${pinned_node_file%.tar.gz}"
   mkdir -m 700 "$tmp_root/node"
   tar -xzf "$node_distribution" -C "$tmp_root/node" "$node_directory/bin/node" || \
@@ -568,10 +582,98 @@ download_pinned_node() {
   rm -f "$node_distribution"
   PATH="$tmp_root/node/$node_directory/bin:$PATH"
   export PATH
-  node_is_adequate node || fail "the pinned Node.js $PINNED_NODE_VERSION does not run on this host"
+  node_is_adequate node || \
+    fail "Node.js $PINNED_NODE_VERSION, which Station runs on, does not start on this computer; update its operating system and run this command again"
 }
 
-verifier_node_source=host
+# STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a TEST-ONLY override for
+# fixtures that cannot hold a pinned private key. It is refused unless
+# STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1. It substitutes only the
+# verification key bytes: the envelope's keyId must still name a pinned key,
+# and that key's channel authorization still applies.
+test_key_url="${STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL:-}"
+allow_test_urls="${STATION_INSTALL_ALLOW_INSECURE_TEST_URLS:-0}"
+if [ -n "$test_key_url" ] && [ "$allow_test_urls" != 1 ]; then
+  fail 'STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a test-only override and requires STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1; public installs verify against the pinned signing keys'
+fi
+
+# The signed manifest: the channel's rolling one, or, for an exact version,
+# the one that version's own release carries. Both sit in the same release
+# tree, on GitHub and on a mirror (<tree>/<release tag>/<manifest name>), so
+# the pin only changes the tag. The rolling address stays the recorded one: a
+# later `station upgrade` moves forward from a pinned version.
+public_manifest_url="$STATION_INSTALL_PUBLIC_MANIFEST_URL"
+version="${STATION_VERSION:-latest}"
+manifest_file="$tmp_root/station-ecosystem-manifest.json"
+download_signed_manifest() {
+  [ ! -f "$manifest_file" ] || return 0
+  manifest_fetch_url="$public_manifest_url"
+  manifest_name="station-portable-$runtime_release_channel-manifest.json"
+  if [ "$version" != latest ]; then
+    case "$version" in
+      v[0-9]*) ;;
+      *) fail "invalid STATION_VERSION: $version" ;;
+    esac
+    case "$version" in *[!0-9a-z.-]*) fail "invalid STATION_VERSION: $version" ;; esac
+    # The ring it names, before anything is downloaded; its exact shape is
+    # checked once there is a Node.js.
+    case "$version" in
+      *-rc.*) version_ring=stable ;;
+      *-*) version_ring="${version#*-}"; version_ring="${version_ring%%.*}" ;;
+      *) version_ring=stable ;;
+    esac
+    case " $INSTALLABLE_RUNTIME_CHANNELS " in
+      *" $version_ring "*) ;;
+      *) fail "invalid STATION_VERSION: $version" ;;
+    esac
+    [ "$version_ring" = "$runtime_release_channel" ] || \
+      fail "STATION_VERSION $version is a $version_ring release; it cannot be installed as STATION_CHANNEL=$requested_runtime_channel"
+    case "$public_manifest_url" in
+      */"portable-$runtime_release_channel/$manifest_name")
+        manifest_fetch_url="${public_manifest_url%/portable-*}/$version/$manifest_name" ;;
+    esac
+  fi
+  case "$manifest_fetch_url" in
+    https://*) ;;
+    http://*|file://*)
+      [ "${STATION_INSTALL_ALLOW_INSECURE_TEST_URLS:-0}" = 1 ] || \
+        fail 'the public manifest URL must use HTTPS' ;;
+    *) fail 'the public manifest URL must use HTTPS' ;;
+  esac
+  # A signed manifest is a few kilobytes. curl 8.4.0 and newer stop at
+  # 1 MiB; older curl, and some builds for file:// URLs, enforce the cap only
+  # on a declared Content-Length, so the size is also checked after the fact.
+  fetch_release_file "$manifest_file" 1048576 "$manifest_fetch_url" || {
+    download_status=$?
+    rm -f "$manifest_file"
+    [ "$download_status" != 63 ] || fail 'the public ecosystem manifest is larger than 1 MiB'
+    # Never another channel instead: what is missing is said, and stays so.
+    if [ -z "$mirror_url" ] && [ "$download_http_status" = 404 ]; then
+      if [ "$manifest_fetch_url" != "$public_manifest_url" ]; then
+        fail "there is no signed Station release $version; look up the version at $RELEASES_PAGE and run this command again"
+      fi
+      if [ "$requested_runtime_channel" = stable ]; then
+        fail "there is no Stable release of Station yet, so nothing was installed; watch $RELEASES_PAGE and run this command again once it is out"
+      fi
+      fail "there is no signed Station release for STATION_CHANNEL=$requested_runtime_channel right now; look at $RELEASES_PAGE and run this command again later"
+    fi
+    fail_download "Station's signed release manifest" "$download_status"
+  }
+  [ "$(wc -c <"$manifest_file" | tr -d ' ')" -le 1048576 ] || \
+    fail 'the public ecosystem manifest is larger than 1 MiB'
+}
+
+# Before any Node.js is looked for or downloaded: whether Station runs here,
+# and whether there is a release at all. A mirror's address needs Node.js to
+# be checked, so its manifest is read later.
+if [ "${1:-install}" = install ]; then
+  for command_name in curl tar; do
+    require_command "$command_name"
+  done
+  manifest_host_target="$(host_target)"
+  [ -n "$mirror_url" ] || download_signed_manifest
+fi
+
 if ! command -v node >/dev/null 2>&1 || ! node_is_adequate node; then
   installed_node="${STATION_INSTALL_ROOT:-${STATION_ROOT:-$HOME/.station}/installs/$requested_runtime_channel}/current/runtime/bin/node"
   if [ -f "$installed_node" ] && [ -x "$installed_node" ] && node_is_adequate "$installed_node"; then
@@ -585,16 +687,8 @@ if ! command -v node >/dev/null 2>&1 || ! node_is_adequate node; then
     PATH="$tmp_root/installed-node:$PATH"
     export PATH
     node_is_adequate node || fail 'the installed Station Node.js does not run from its copy'
-    verifier_node_source=installed
-  elif [ "${1:-install}" = uninstall ] || \
-    { [ "${1:-install}" = install ] && [ -n "${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}" ]; }; then
-    download_pinned_node
-    verifier_node_source=pinned
   else
-    # The authenticated GitHub-release path installs only source releases,
-    # which need the host Node.js 24 anyway.
-    require_command node
-    fail "Node.js 24 is required; found $(node --version)"
+    download_pinned_node
   fi
 fi
 
@@ -619,9 +713,7 @@ configure_runtime_paths() {
 }
 
 # A verified release determines the runtime identity.  Once that identity is
-# known, use one port resolution for both the pre-promotion build and the
-# supervised start.  Keeping this here avoids producing assets for one port
-# pair and booting them with another.
+# known, one port resolution serves the coexistence check and the start.
 # An explicit port wins; otherwise the ports this install recorded (a custom
 # port survives an upgrade that does not repeat it, #2675), then the channel's.
 recorded_server_port=""
@@ -720,20 +812,17 @@ canonicalize_path() {
 # Freeze all persisted and launched roots before any later cwd change.
 normalize_runtime_paths
 
-# The owned launcher, in one of two exact texts: v1 runs a source release's
-# `<current>/station`, v2 a prebuilt archive's `<current>/bin/station`. Either
-# is recognized as this install's own, so an upgrade between the layouts and
-# uninstall both keep working; anything else is someone else's file.
+# The owned launcher's exact text. Anything else is someone else's file.
 LAUNCHER_TEXT_JS='
   const sq = String.fromCharCode(39);
   const q = (value) => sq + value.split(sq).join(`${sq}"${sq}"${sq}`) + sq;
-  const launcherText = (kind, channel, stationRoot, home, root, current) => [
-    "#!/bin/sh", kind === "archive" ? "# station-owned-launcher-v2" : "# station-owned-launcher-v1",
+  const launcherText = (channel, stationRoot, home, root, current) => [
+    "#!/bin/sh", "# station-owned-launcher-v2",
     `export STATION_CHANNEL=${q(channel)}`,
     `export STATION_ROOT=${q(stationRoot)}`,
     `export STATION_HOME=${q(home)}`,
     `export STATION_INSTALL_ROOT=${q(root)}`,
-    `exec ${q(kind === "archive" ? `${current}/bin/station` : `${current}/station`)} "$@"`, ""
+    `exec ${q(`${current}/bin/station`)} "$@"`, ""
   ].join("\n");
 '
 
@@ -743,7 +832,7 @@ launcher_is_owned() {
     const fs = require("node:fs");
     const [path, ...identity] = process.argv.slice(1);
     const text = fs.readFileSync(path, "utf8");
-    if (!["source", "archive"].some((kind) => text === launcherText(kind, ...identity))) process.exit(1);
+    if (text !== launcherText(...identity)) process.exit(1);
   ' "$launcher" "$runtime_channel" "$station_root" "$station_home" "$install_root" "$current_link"
 }
 
@@ -758,12 +847,12 @@ write_staged_launcher() {
   rm -f "$staged_launcher"
   node -e "$LAUNCHER_TEXT_JS"'
     const fs = require("node:fs");
-    const [path, kind, ...identity] = process.argv.slice(1);
-    const text = launcherText(kind, ...identity);
+    const [path, ...identity] = process.argv.slice(1);
+    const text = launcherText(...identity);
     fs.writeFileSync(path, text, { encoding: "utf8", mode: 0o755, flag: "wx" });
     fs.chmodSync(path, 0o755);
     const fd = fs.openSync(path, "r"); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  ' "$staged_launcher" "$release_kind" "$runtime_channel" "$station_root" "$station_home" "$install_root" "$current_link" || \
+  ' "$staged_launcher" "$runtime_channel" "$station_root" "$station_home" "$install_root" "$current_link" || \
     fail 'could not stage the channel launcher'
 }
 
@@ -933,15 +1022,11 @@ safe_remove_tree() {
   rm -rf "$target"
 }
 
-# The active release's own CLI: bin/station in a prebuilt archive, station in
-# a source release.
+# The active release's own CLI.
 try_stop_installed_station() {
-  for installed_entry in "$current_link/bin/station" "$current_link/station"; do
-    [ -f "$installed_entry" ] && [ -x "$installed_entry" ] || continue
-    PATH="$current_link/node_modules/.bin:$PATH" \
-      "$installed_entry" stop --base="$station_home" || return 1
-    return 0
-  done
+  installed_entry="$current_link/bin/station"
+  [ -f "$installed_entry" ] && [ -x "$installed_entry" ] || return 0
+  "$installed_entry" stop --base="$station_home"
 }
 
 stop_installed_station() {
@@ -953,7 +1038,7 @@ start_installed_station() {
   set -- start --base="$station_home" \
     "--port=$resolved_server_port" \
     "--ui-port=$resolved_ui_port"
-  PATH="$current_link/node_modules/.bin:$PATH" "$launcher" "$@"
+  "$launcher" "$@"
 }
 
 # Station user services that run this install root's `current` (#2675
@@ -1297,8 +1382,6 @@ case "${1:-install}" in
   *) fail "usage: install.sh [install|uninstall [--purge-data] [--include-kept-data]]" ;;
 esac
 
-public_manifest_url="${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}"
-
 # Stage-only mode (#2675 slice D). A service that runs through the fixed
 # launcher updates itself: its running version runs THIS script with
 # STATION_INSTALL_STAGE_ONLY=1 to download, verify, extract, self-check and
@@ -1315,19 +1398,8 @@ public_manifest_url="${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}"
 # the download's progress.
 stage_only=false
 if [ "${STATION_INSTALL_STAGE_ONLY:-0}" = 1 ]; then
-  [ -n "$public_manifest_url" ] || \
-    fail 'STATION_INSTALL_STAGE_ONLY=1 stages only from a signed public manifest (STATION_INSTALL_PUBLIC_MANIFEST_URL)'
   stage_only=true
 fi
-# Nightly is published only as a signed public manifest (#2675), which the
-# channel default above always supplies. The authenticated gh path below
-# resolves `v*` GitHub releases, verifies attestations from release.yml, and
-# maps only stable/preview tags; a nightly build is none of those, so that
-# path cannot serve it and must not guess if the default is ever lost.
-if [ "$requested_runtime_channel" = nightly ] && [ -z "$public_manifest_url" ]; then
-  fail 'STATION_CHANNEL=nightly installs only from a signed public manifest; set STATION_INSTALL_PUBLIC_MANIFEST_URL (the authenticated GitHub-release path serves stable and beta only)'
-fi
-
 # Nightly coexistence (#2675). The Station Nightly desktop app defaults to the
 # same runtime identity as a portable nightly install: the home
 # $STATION_ROOT/instances/nightly and ports 38141/38000. The two are one
@@ -1381,478 +1453,236 @@ assert_nightly_coexistence() {
 resolve_runtime_flags
 assert_nightly_coexistence
 
-# A source release (the authenticated GitHub-release path, or a schema 1
-# public manifest) installs its dependencies and builds on this host, then runs
-# on the host Node.js, so it needs the host's Node.js 24 and npm. A prebuilt
-# archive needs neither.
-require_source_toolchain() {
-  [ "$verifier_node_source" = host ] || \
-    fail 'this release is a source release that is built on this host; it needs Node.js 24 and npm on PATH'
-  require_command npm
-  node_major="$(node -p 'process.versions.node.split(".")[0]')"
-  [ "$node_major" = 24 ] || fail "Node.js 24.x is required; found $(node --version)"
-}
-
-if [ -n "$public_manifest_url" ]; then
-  required_commands='curl tar'
-else
-  required_commands='curl tar gh'
-fi
-for command_name in $required_commands; do
-  require_command "$command_name"
-done
-if [ -z "$public_manifest_url" ]; then
-  require_source_toolchain
-fi
-
-export GH_CONFIG_DIR="$gh_config_dir"
-
 previous_state_backup="$tmp_root/previous-release-state.json"
 previous_launcher_backup="$tmp_root/previous-launcher"
 previous_launcher_present=false
 release_channel="$runtime_release_channel"
-version="${STATION_VERSION:-latest}"
+# The release an exact version names: a candidate vX.Y.Z-rc.N holds the bytes
+# of vX.Y.Z, and its manifest names that version.
+requested_release_tag="$version"
 if [ "$version" != latest ]; then
   # An exact pin names its ring: vX.Y.Z-<ring>.N for a prerelease ring,
   # vX.Y.Z for the unlabelled one. Every ring accepts exact pins, since a
   # rollback (STATION_INSTALL_ALLOW_ROLLBACK=1) needs an exact target.
-  version_release_channel="$(node -e '
+  node -e '
     const [version, ringsJson] = process.argv.slice(1);
     const rings = JSON.parse(ringsJson);
     const match = /^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-([a-z]+)\.([1-9][0-9]*))?$/.exec(version);
     const ring = !match ? undefined : match[1] === undefined || (match[1] === "rc" && Number(match[2]) <= 98)
       ? Object.keys(rings).find((name) => !rings[name].prerelease)
       : Object.hasOwn(rings, match[1]) && rings[match[1]].prerelease ? match[1] : undefined;
-    if (!ring) process.exit(1);
-    process.stdout.write(ring);
-  ' "$version" "$RELEASE_RINGS_JSON")" || fail "invalid STATION_VERSION: $version"
-  [ "$version_release_channel" = "$runtime_release_channel" ] || \
-    fail "STATION_VERSION $version is a $version_release_channel release; it cannot be installed as STATION_CHANNEL=$requested_runtime_channel"
+    if (ring !== process.argv[3]) process.exit(1);
+  ' "$version" "$RELEASE_RINGS_JSON" "$runtime_release_channel" || fail "invalid STATION_VERSION: $version"
+  case "$version" in *-rc.*) requested_release_tag="${version%%-rc.*}" ;; esac
 fi
 
-if [ -n "$public_manifest_url" ]; then
-  # Trust comes from the signing keys pinned above plus the sha256 that the
-  # signed payload carries for the archive. A valid signature proves WHO
-  # published a manifest (a holder of a pinned key, for a channel that key is
-  # allowed to sign) and that the archive bytes are the ones they named. It
-  # does NOT prove that this is the release you should get now: a host can
-  # withhold updates or replay any older manifest that was ever signed. The
-  # checks below bind the requested channel and refuse to move an existing
-  # install backwards, past its active release or the newest release its
-  # install root ever accepted, but nothing bounds how stale a manifest may
-  # be, so a fresh install (no install root yet) can still be served an old
-  # one.
-  # Because origins add nothing to that, this path neither requires the
-  # manifest, key, and archive to live on distinct origins nor downloads its
-  # verification key.
-  #
-  # TODO(#2960): decide on freshness before this path becomes the default for
-  # every channel: enforce a maximum age on the signed publishedAt (which means
-  # periodically re-signing stable) or record why not.
-  #
-  # STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a TEST-ONLY override for
-  # fixtures that cannot hold a pinned private key. It is refused unless
-  # STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1. It substitutes only the
-  # verification key bytes: the envelope's keyId must still name a pinned key,
-  # and that key's channel authorization still applies.
-  test_key_url="${STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL:-}"
-  allow_test_urls="${STATION_INSTALL_ALLOW_INSECURE_TEST_URLS:-0}"
-  if [ -n "$test_key_url" ] && [ "$allow_test_urls" != 1 ]; then
-    fail 'STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL is a test-only override and requires STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1; public installs verify against the pinned signing keys'
-  fi
-  node -e '
-    const allowTest = process.env.STATION_INSTALL_ALLOW_INSECURE_TEST_URLS === "1";
-    for (const value of process.argv.slice(1)) {
-      if (!value) continue;
-      const url = new URL(value);
-      if (url.protocol !== "https:" && !(allowTest && ["http:", "file:"].includes(url.protocol))) process.exit(1);
-    }
-  ' "$public_manifest_url" "$test_key_url" || \
-    fail 'the public manifest URL must use HTTPS'
-  manifest_file="$tmp_root/station-ecosystem-manifest.json"
-  test_key_file=""
-  # A signed manifest is a few kilobytes. curl 8.4.0 and newer stop at
-  # 1 MiB; older curl, and some builds for file:// URLs, enforce the cap only
-  # on a declared Content-Length, so the size is also checked after the fact.
-  fetch_release_file "$manifest_file" 1048576 "$public_manifest_url" || {
-    download_status=$?
-    [ "$download_status" != 63 ] || fail 'the public ecosystem manifest is larger than 1 MiB'
-    fail 'could not download public ecosystem manifest'
+# Trust comes from the signing keys pinned above plus the sha256 that the
+# signed payload carries for the archive. A valid signature proves WHO
+# published a manifest (a holder of a pinned key, for a channel that key is
+# allowed to sign) and that the archive bytes are the ones they named. It
+# does NOT prove that this is the release you should get now: a host can
+# withhold updates or replay any older manifest that was ever signed. The
+# checks below bind the requested channel and refuse to move an existing
+# install backwards, past its active release or the newest release its
+# install root ever accepted, but nothing bounds how stale a manifest may
+# be, so a fresh install (no install root yet) can still be served an old
+# one.
+# Because origins add nothing to that, this path neither requires the
+# manifest, key, and archive to live on distinct origins nor downloads its
+# verification key.
+#
+# There is no maximum age on purpose (#2960). A Stable release is often
+# months old and still the newest one, so a limit would need the release key
+# in a scheduled job, and an install would stop working when that job does.
+# What a stale manifest can do is bounded instead: it is read over HTTPS from
+# GitHub or a managed mirror, and an existing install never moves backwards.
+node -e '
+  const allowTest = process.env.STATION_INSTALL_ALLOW_INSECURE_TEST_URLS === "1";
+  for (const value of process.argv.slice(1)) {
+    if (!value) continue;
+    const url = new URL(value);
+    if (url.protocol !== "https:" && !(allowTest && ["http:", "file:"].includes(url.protocol))) process.exit(1);
   }
-  [ "$(wc -c <"$manifest_file" | tr -d ' ')" -le 1048576 ] || \
-    fail 'the public ecosystem manifest is larger than 1 MiB'
-  if [ -n "$test_key_url" ]; then
-    test_key_file="$tmp_root/station-ecosystem-manifest-test-key.pem"
-    curl -fsSL --retry 3 --retry-connrefused --connect-timeout 10 -o "$test_key_file" -- "$test_key_url" || \
-      fail 'could not download the test-only manifest verification key'
-  fi
-  # The verifier below mirrors packages/shared/src/release-manifest.mjs (the
-  # signer's and the supervisor's copy) check for check and message for
-  # message; scripts/__tests__/release-manifest-vectors.test.ts runs one golden
-  # corpus through all three. It prints its reason on stderr and exits:
-  #   2 unknown keyId, 3 key not authorized for the payload channel,
-  #   4 signature did not verify, 5 artifact URL not a plain canonical URL,
-  #   6 no archive for this host, 7 launcher protocol not supported,
-  #   8 signed channel is not the requested one, anything else malformed.
-  # Schema 2 names prebuilt per-platform server archives. Schema 1 is the
-  # stable/preview source release (station-portable.tar.gz, built on the
-  # host), kept as the fallback for rings that publish no archive yet; the
-  # shared verifier does not accept it. Each verified value is written to its
-  # own file, so no signed string can shift into another field on the way back
-  # to the shell.
-  manifest_values="$tmp_root/manifest-values"
-  manifest_host_target="$(host_target)"
-  node -e '
-    const crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:path");
-    const [manifestFile,pinnedKeysJson,testKeyFile,valuesDir,ringsJson,targetsJson,hostTarget,expectedChannel,launcherProtocolText]=process.argv.slice(1);
-    const allowTest=process.env.STATION_INSTALL_ALLOW_INSECURE_TEST_URLS==="1";
-    class Refusal extends Error { constructor(message,code){ super(message); this.code=code; } }
-    const refuse=(message,code=1)=>{ throw new Refusal(message,code); };
-    const isObject=(v)=>Boolean(v)&&typeof v==="object"&&!Array.isArray(v);
-    const exact=(v,keys)=>isObject(v)&&JSON.stringify(Object.keys(v).sort())===JSON.stringify(keys);
-    const canonical=(v)=>Array.isArray(v)?`[${v.map(canonical).join(",")}]`:isObject(v)?`{${Object.keys(v).sort().map(k=>`${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`:JSON.stringify(v);
-    // A URL that is exactly its own canonical href, with no control
-    // characters, spaces, userinfo, query or fragment: new URL() silently
-    // strips tabs and newlines, so anything else could fetch something other
-    // than the signed string. HTTPS only, except under the test-only flag.
-    const plainUrl=(value)=>{
-      if (typeof value!=="string"||[...value].some((c)=>c<=" "||c==="\u007f")) return false;
-      let url; try { url=new URL(value); } catch { return false; }
-      return url.href===value&&(url.protocol==="https:"||(allowTest&&["http:","file:"].includes(url.protocol)))&&url.username===""&&url.password===""&&!value.includes("?")&&!value.includes("#");
-    };
-    const release="(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)";
-    const rings=JSON.parse(ringsJson);
-    const shapes=Object.fromEntries(Object.entries(rings).map(([ring,entry])=>[ring,new RegExp(`^${release}${entry.prerelease?`-${ring}\\.([1-9][0-9]*)`:""}$`)]));
-    const targets=JSON.parse(targetsJson);
-    const values={};
-    const common=(p)=>{
-      if (typeof p.sourceSha!=="string"||!/^[a-f0-9]{40}$/.test(p.sourceSha)) refuse("invalid source SHA");
-      if (typeof p.publishedAt!=="string"||Number.isNaN(new Date(p.publishedAt).getTime())||new Date(p.publishedAt).toISOString()!==p.publishedAt) refuse("invalid publication timestamp");
-    };
-    const verifyV1=(p)=>{
-      if (!exact(p,["artifacts","channel","publishedAt","releaseTag","schemaVersion","sourceSha","version"])) refuse("manifest payload has an unexpected shape");
-      if (!["stable","preview"].includes(p.channel)) refuse("invalid manifest channel");
-      if (typeof p.version!=="string"||!shapes[p.channel].test(p.version)) refuse("manifest channel does not match release tag");
-      if (p.releaseTag!==`v${p.version}`) refuse("release tag does not match version");
-      common(p);
-      if (!exact(p.artifacts,["macos","portable"])) refuse("invalid artifact set");
-      const a=p.artifacts.portable;
-      if (!exact(a,["name","sha256","url"])||a.name!=="station-portable.tar.gz"||typeof a.sha256!=="string"||!/^[a-f0-9]{64}$/.test(a.sha256)) refuse("invalid portable artifact descriptor");
-      if (!plainUrl(a.url)) refuse("portable artifact url is not a canonical HTTPS URL",5);
-      Object.assign(values,{kind:"source",url:a.url,sha256:a.sha256});
-    };
-    const verifyHost=(p)=>{
-      const keys=["artifacts","channel","launcherProtocol","nodeVersion","publishedAt","releaseTag","schemaVersion","sourceSha","version"];
-      if (p.schemaVersion===3) keys.splice(3,0,"minClientProtocol");
-      if (!exact(p,keys)) refuse("manifest payload has an unexpected shape");
-      if (p.schemaVersion===3&&(!Number.isSafeInteger(p.minClientProtocol)||p.minClientProtocol<1||p.minClientProtocol>9999)) refuse("invalid minimum client protocol");
-      if (typeof p.channel!=="string"||!Object.hasOwn(shapes,p.channel)) refuse("invalid manifest channel");
-      if (typeof p.version!=="string") refuse("invalid manifest version");
-      if (!shapes[p.channel].test(p.version)) refuse("manifest channel does not match version");
-      if (p.releaseTag!==`v${p.version}`) refuse("release tag does not match version");
-      common(p);
-      if (typeof p.nodeVersion!=="string"||!new RegExp(`^${release}$`).test(p.nodeVersion)) refuse("invalid Node.js version");
-      const lp=p.launcherProtocol;
-      if (!exact(lp,["max","min"])||!Number.isSafeInteger(lp.min)||!Number.isSafeInteger(lp.max)||lp.min<1||lp.max<lp.min) refuse("invalid launcher protocol range");
-      if (!Array.isArray(p.artifacts)||p.artifacts.length===0) refuse("invalid artifact set");
-      const ids=p.artifacts.map((a,index)=>{
-        if (!exact(a,["arch","format","name","os","sha256","size","url"])||typeof a.os!=="string"||typeof a.arch!=="string") refuse(`platform artifact ${index} has an unexpected shape`);
-        const id=`${a.os}-${a.arch}`;
-        const target=targets.find((t)=>t.os===a.os&&t.arch===a.arch);
-        if (!target) refuse(`platform artifact ${id} is not a supported target`);
-        if (a.format!==target.format) refuse(`platform artifact ${id} format must be ${target.format}`);
-        const name=`station-server-${id}.${target.format}`;
-        if (a.name!==name) refuse(`platform artifact ${id} name must be ${name}`);
-        if (!plainUrl(a.url)) refuse(`platform artifact ${id} url is not a canonical HTTPS URL`,5);
-        if (typeof a.sha256!=="string"||!/^[a-f0-9]{64}$/.test(a.sha256)) refuse(`platform artifact ${id} sha256 is invalid`);
-        if (!Number.isSafeInteger(a.size)||a.size<=0) refuse(`platform artifact ${id} size is invalid`);
-        return id;
-      });
-      const seen=new Set();
-      for (const id of ids) { if (seen.has(id)) refuse(`duplicate platform artifact ${id}`); seen.add(id); }
-      for (let index=1;index<p.artifacts.length;index+=1) {
-        const previous=p.artifacts[index-1],current=p.artifacts[index];
-        if (previous.os>current.os||(previous.os===current.os&&previous.arch>current.arch)) refuse("platform artifacts are not sorted by os, then arch");
-      }
-    };
-    try {
-      let envelope;
-      try { envelope=JSON.parse(fs.readFileSync(manifestFile,"utf8")); } catch { refuse("manifest is not JSON"); }
-      if (!exact(envelope,["algorithm","keyId","payload","schemaVersion","signature"])||envelope.schemaVersion!==1||envelope.algorithm!=="ed25519"||typeof envelope.keyId!=="string"||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(envelope.keyId)||typeof envelope.signature!=="string"||!/^[A-Za-z0-9+/]+={0,2}$/.test(envelope.signature)) refuse("manifest envelope has an unexpected shape");
-      const keyTable=JSON.parse(pinnedKeysJson);
-      if (!exact(keyTable,["keys"])||!Array.isArray(keyTable.keys)) refuse("signing-key table has an unexpected shape");
-      const keys=new Map();
-      for (const entry of keyTable.keys) {
-        if (!exact(entry,["algorithm","channels","keyId","publicKeySpkiPem"])||entry.algorithm!=="ed25519"||typeof entry.keyId!=="string"||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(entry.keyId)||keys.has(entry.keyId)||!Array.isArray(entry.channels)||entry.channels.length===0||!entry.channels.every((channel)=>typeof channel==="string"&&Object.hasOwn(shapes,channel))||typeof entry.publicKeySpkiPem!=="string") refuse("signing-key table has an invalid entry");
-        const key=crypto.createPublicKey(entry.publicKeySpkiPem);
-        if (key.asymmetricKeyType!=="ed25519") refuse("signing-key table has an invalid entry");
-        keys.set(entry.keyId,{channels:[...entry.channels],key});
-      }
-      const pinned=keys.get(envelope.keyId);
-      if (!pinned) refuse(`manifest signing key ${envelope.keyId} is not pinned`,2);
-      const p=envelope.payload;
-      if (typeof p?.channel!=="string") refuse("invalid manifest channel");
-      if (!pinned.channels.includes(p.channel)) refuse(`signing key ${envelope.keyId} is not authorized for channel ${p.channel}`,3);
-      const key=testKeyFile?crypto.createPublicKey(fs.readFileSync(testKeyFile,"utf8")):pinned.key;
-      if (!crypto.verify(null,Buffer.from(canonical(p)),key,Buffer.from(envelope.signature,"base64"))) refuse("manifest signature did not verify",4);
-      if (!isObject(p)) refuse("manifest payload has an unexpected shape");
-      if (p.schemaVersion===1) verifyV1(p);
-      else if (p.schemaVersion===2||p.schemaVersion===3) verifyHost(p);
-      else refuse("unsupported manifest schema");
-      if (p.channel!==expectedChannel) refuse(`manifest channel ${p.channel} does not match the expected channel ${expectedChannel}`,8);
-      Object.assign(values,{channel:p.channel,releaseTag:p.releaseTag,version:p.version,sourceSha:p.sourceSha});
-      process.stdout.write(`Verified the signed release manifest for Station ${p.releaseTag} (${p.channel}).\n`);
-      if (p.schemaVersion===2||p.schemaVersion===3) {
-        const artifact=p.artifacts.find((a)=>`${a.os}-${a.arch}`===hostTarget);
-        if (!artifact) refuse(`the release manifest has no server archive for ${hostTarget}`,6);
-        const protocol=Number(launcherProtocolText);
-        if (protocol<p.launcherProtocol.min||protocol>p.launcherProtocol.max) refuse(`${p.releaseTag} supports launcher protocols ${p.launcherProtocol.min}-${p.launcherProtocol.max}; this installer writes protocol ${protocol}`,7);
-        Object.assign(values,{kind:"archive",url:artifact.url,sha256:artifact.sha256,size:String(artifact.size),name:artifact.name,format:artifact.format,nodeVersion:p.nodeVersion});
-      }
-    } catch (error) {
-      process.stderr.write(`Station manifest verification: ${error instanceof Error ? error.message : String(error)}\n`);
-      process.exit(error instanceof Refusal ? error.code : 1);
+' "$public_manifest_url" "$test_key_url" || \
+  fail 'the public manifest URL must use HTTPS'
+test_key_file=""
+download_signed_manifest
+if [ -n "$test_key_url" ]; then
+  test_key_file="$tmp_root/station-ecosystem-manifest-test-key.pem"
+  curl -fsSL --retry 3 --retry-connrefused --connect-timeout 10 -o "$test_key_file" -- "$test_key_url" || \
+    fail 'could not download the test-only manifest verification key'
+fi
+# The verifier below mirrors packages/shared/src/release-manifest.mjs (the
+# signer's and the supervisor's copy) check for check and message for
+# message; scripts/__tests__/release-manifest-vectors.test.ts runs one golden
+# corpus through all three. It prints its reason on stderr and exits:
+#   2 unknown keyId, 3 key not authorized for the payload channel,
+#   4 signature did not verify, 5 artifact URL not a plain canonical URL,
+#   6 no archive for this host, 7 launcher protocol not supported,
+#   8 signed channel is not the requested one, anything else malformed.
+# Each verified value is written to its own file, so no signed string can
+# shift into another field on the way back to the shell.
+manifest_values="$tmp_root/manifest-values"
+node -e '
+  const crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:path");
+  const [manifestFile,pinnedKeysJson,testKeyFile,valuesDir,ringsJson,targetsJson,hostTarget,expectedChannel,launcherProtocolText]=process.argv.slice(1);
+  const allowTest=process.env.STATION_INSTALL_ALLOW_INSECURE_TEST_URLS==="1";
+  class Refusal extends Error { constructor(message,code){ super(message); this.code=code; } }
+  const refuse=(message,code=1)=>{ throw new Refusal(message,code); };
+  const isObject=(v)=>Boolean(v)&&typeof v==="object"&&!Array.isArray(v);
+  const exact=(v,keys)=>isObject(v)&&JSON.stringify(Object.keys(v).sort())===JSON.stringify(keys);
+  const canonical=(v)=>Array.isArray(v)?`[${v.map(canonical).join(",")}]`:isObject(v)?`{${Object.keys(v).sort().map(k=>`${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`:JSON.stringify(v);
+  // A URL that is exactly its own canonical href, with no control
+  // characters, spaces, userinfo, query or fragment: new URL() silently
+  // strips tabs and newlines, so anything else could fetch something other
+  // than the signed string. HTTPS only, except under the test-only flag.
+  const plainUrl=(value)=>{
+    if (typeof value!=="string"||[...value].some((c)=>c<=" "||c==="\u007f")) return false;
+    let url; try { url=new URL(value); } catch { return false; }
+    return url.href===value&&(url.protocol==="https:"||(allowTest&&["http:","file:"].includes(url.protocol)))&&url.username===""&&url.password===""&&!value.includes("?")&&!value.includes("#");
+  };
+  const release="(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)";
+  const rings=JSON.parse(ringsJson);
+  const shapes=Object.fromEntries(Object.entries(rings).map(([ring,entry])=>[ring,new RegExp(`^${release}${entry.prerelease?`-${ring}\\.([1-9][0-9]*)`:""}$`)]));
+  const targets=JSON.parse(targetsJson);
+  const values={};
+  const common=(p)=>{
+    if (typeof p.sourceSha!=="string"||!/^[a-f0-9]{40}$/.test(p.sourceSha)) refuse("invalid source SHA");
+    if (typeof p.publishedAt!=="string"||Number.isNaN(new Date(p.publishedAt).getTime())||new Date(p.publishedAt).toISOString()!==p.publishedAt) refuse("invalid publication timestamp");
+  };
+  const verifyHost=(p)=>{
+    const keys=["artifacts","channel","launcherProtocol","nodeVersion","publishedAt","releaseTag","schemaVersion","sourceSha","version"];
+    if (p.schemaVersion===3) keys.splice(3,0,"minClientProtocol");
+    if (!exact(p,keys)) refuse("manifest payload has an unexpected shape");
+    if (p.schemaVersion===3&&(!Number.isSafeInteger(p.minClientProtocol)||p.minClientProtocol<1||p.minClientProtocol>9999)) refuse("invalid minimum client protocol");
+    if (typeof p.channel!=="string"||!Object.hasOwn(shapes,p.channel)) refuse("invalid manifest channel");
+    if (typeof p.version!=="string") refuse("invalid manifest version");
+    if (!shapes[p.channel].test(p.version)) refuse("manifest channel does not match version");
+    if (p.releaseTag!==`v${p.version}`) refuse("release tag does not match version");
+    common(p);
+    if (typeof p.nodeVersion!=="string"||!new RegExp(`^${release}$`).test(p.nodeVersion)) refuse("invalid Node.js version");
+    const lp=p.launcherProtocol;
+    if (!exact(lp,["max","min"])||!Number.isSafeInteger(lp.min)||!Number.isSafeInteger(lp.max)||lp.min<1||lp.max<lp.min) refuse("invalid launcher protocol range");
+    if (!Array.isArray(p.artifacts)||p.artifacts.length===0) refuse("invalid artifact set");
+    const ids=p.artifacts.map((a,index)=>{
+      if (!exact(a,["arch","format","name","os","sha256","size","url"])||typeof a.os!=="string"||typeof a.arch!=="string") refuse(`platform artifact ${index} has an unexpected shape`);
+      const id=`${a.os}-${a.arch}`;
+      const target=targets.find((t)=>t.os===a.os&&t.arch===a.arch);
+      if (!target) refuse(`platform artifact ${id} is not a supported target`);
+      if (a.format!==target.format) refuse(`platform artifact ${id} format must be ${target.format}`);
+      const name=`station-server-${id}.${target.format}`;
+      if (a.name!==name) refuse(`platform artifact ${id} name must be ${name}`);
+      if (!plainUrl(a.url)) refuse(`platform artifact ${id} url is not a canonical HTTPS URL`,5);
+      if (typeof a.sha256!=="string"||!/^[a-f0-9]{64}$/.test(a.sha256)) refuse(`platform artifact ${id} sha256 is invalid`);
+      if (!Number.isSafeInteger(a.size)||a.size<=0) refuse(`platform artifact ${id} size is invalid`);
+      return id;
+    });
+    const seen=new Set();
+    for (const id of ids) { if (seen.has(id)) refuse(`duplicate platform artifact ${id}`); seen.add(id); }
+    for (let index=1;index<p.artifacts.length;index+=1) {
+      const previous=p.artifacts[index-1],current=p.artifacts[index];
+      if (previous.os>current.os||(previous.os===current.os&&previous.arch>current.arch)) refuse("platform artifacts are not sorted by os, then arch");
     }
-    fs.mkdirSync(valuesDir,{mode:0o700});
-    for (const [name,value] of Object.entries(values))
-      fs.writeFileSync(path.join(valuesDir,name),value,{flag:"wx",mode:0o600});
-  ' "$manifest_file" "$PINNED_MANIFEST_SIGNING_KEYS" "$test_key_file" "$manifest_values" "$RELEASE_RINGS_JSON" "$PORTABLE_SERVER_TARGETS_JSON" "$manifest_host_target" "$runtime_release_channel" "$INSTALLER_LAUNCHER_PROTOCOL" || {
-    manifest_status=$?
-    case "$manifest_status" in
-      2) fail 'public ecosystem manifest is signed by a key this installer does not pin' ;;
-      3) fail 'public ecosystem manifest signing key is not authorized for the manifest channel' ;;
-      4) fail 'public ecosystem manifest signature did not verify' ;;
-      5) fail 'public ecosystem manifest artifact URL is not in canonical form' ;;
-      6) fail "public ecosystem manifest publishes no server archive for this host ($manifest_host_target)" ;;
-      7) fail 'the release needs a newer installer: its launcher protocol is not one this installer writes' ;;
-      # The signed channel must equal the requested one, and an unset
-      # STATION_CHANNEL requests stable. Otherwise a manifest host could
-      # answer a default `curl | sh` with a (validly signed) preview manifest
-      # and install the beta runtime in its place.
-      8) fail 'requested channel does not match public ecosystem manifest' ;;
-      *) fail 'public ecosystem manifest is invalid' ;;
-    esac
+  };
+  try {
+    let envelope;
+    try { envelope=JSON.parse(fs.readFileSync(manifestFile,"utf8")); } catch { refuse("manifest is not JSON"); }
+    if (!exact(envelope,["algorithm","keyId","payload","schemaVersion","signature"])||envelope.schemaVersion!==1||envelope.algorithm!=="ed25519"||typeof envelope.keyId!=="string"||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(envelope.keyId)||typeof envelope.signature!=="string"||!/^[A-Za-z0-9+/]+={0,2}$/.test(envelope.signature)) refuse("manifest envelope has an unexpected shape");
+    const keyTable=JSON.parse(pinnedKeysJson);
+    if (!exact(keyTable,["keys"])||!Array.isArray(keyTable.keys)) refuse("signing-key table has an unexpected shape");
+    const keys=new Map();
+    for (const entry of keyTable.keys) {
+      if (!exact(entry,["algorithm","channels","keyId","publicKeySpkiPem"])||entry.algorithm!=="ed25519"||typeof entry.keyId!=="string"||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(entry.keyId)||keys.has(entry.keyId)||!Array.isArray(entry.channels)||entry.channels.length===0||!entry.channels.every((channel)=>typeof channel==="string"&&Object.hasOwn(shapes,channel))||typeof entry.publicKeySpkiPem!=="string") refuse("signing-key table has an invalid entry");
+      const key=crypto.createPublicKey(entry.publicKeySpkiPem);
+      if (key.asymmetricKeyType!=="ed25519") refuse("signing-key table has an invalid entry");
+      keys.set(entry.keyId,{channels:[...entry.channels],key});
+    }
+    const pinned=keys.get(envelope.keyId);
+    if (!pinned) refuse(`manifest signing key ${envelope.keyId} is not pinned`,2);
+    const p=envelope.payload;
+    if (typeof p?.channel!=="string") refuse("invalid manifest channel");
+    if (!pinned.channels.includes(p.channel)) refuse(`signing key ${envelope.keyId} is not authorized for channel ${p.channel}`,3);
+    const key=testKeyFile?crypto.createPublicKey(fs.readFileSync(testKeyFile,"utf8")):pinned.key;
+    if (!crypto.verify(null,Buffer.from(canonical(p)),key,Buffer.from(envelope.signature,"base64"))) refuse("manifest signature did not verify",4);
+    if (!isObject(p)) refuse("manifest payload has an unexpected shape");
+    if (p.schemaVersion!==2&&p.schemaVersion!==3) refuse("unsupported manifest schema");
+    verifyHost(p);
+    if (p.channel!==expectedChannel) refuse(`manifest channel ${p.channel} does not match the expected channel ${expectedChannel}`,8);
+    Object.assign(values,{channel:p.channel,releaseTag:p.releaseTag,version:p.version,sourceSha:p.sourceSha});
+    process.stdout.write(`Verified the signed release manifest for Station ${p.releaseTag} (${p.channel}).\n`);
+    const artifact=p.artifacts.find((a)=>`${a.os}-${a.arch}`===hostTarget);
+    if (!artifact) refuse(`the release manifest has no server archive for ${hostTarget}`,6);
+    const protocol=Number(launcherProtocolText);
+    if (protocol<p.launcherProtocol.min||protocol>p.launcherProtocol.max) refuse(`${p.releaseTag} supports launcher protocols ${p.launcherProtocol.min}-${p.launcherProtocol.max}; this installer writes protocol ${protocol}`,7);
+    Object.assign(values,{url:artifact.url,sha256:artifact.sha256,size:String(artifact.size),name:artifact.name,format:artifact.format,nodeVersion:p.nodeVersion});
+  } catch (error) {
+    process.stderr.write(`Station manifest verification: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(error instanceof Refusal ? error.code : 1);
   }
-  release_kind="$(cat "$manifest_values/kind")"
-  release_channel="$(cat "$manifest_values/channel")"
-  release_tag="$(cat "$manifest_values/releaseTag")"
-  release_version="$(cat "$manifest_values/version")"
-  release_sha="$(cat "$manifest_values/sourceSha")"
-  asset_url="$(cat "$manifest_values/url")"
-  if [ -n "$mirror_url" ]; then
-    case "$asset_url" in
-      "$RELEASE_DOWNLOAD_BASE"?*) asset_url="$mirror_url${asset_url#"$RELEASE_DOWNLOAD_BASE"}" ;;
-      *) fail 'the signed manifest names an archive outside the release download tree, which the mirror does not serve' ;;
-    esac
-  fi
-  expected_checksum="$(cat "$manifest_values/sha256")"
-  [ "$version" = latest ] || [ "$version" = "$release_tag" ] || fail 'requested version does not match public ecosystem manifest'
-  [ "$release_channel" = "$runtime_release_channel" ] || \
-    fail 'requested channel does not match public ecosystem manifest'
-  if [ "$release_kind" = archive ]; then
-    archive_name="$(cat "$manifest_values/name")"
-    archive_size="$(cat "$manifest_values/size")"
-    archive_node_version="$(cat "$manifest_values/nodeVersion")"
-    [ "$(cat "$manifest_values/format")" = tar.gz ] || \
-      fail "$archive_name is not a tar.gz archive; this installer extracts tar.gz only"
-  else
-    require_source_toolchain
-    archive_name="$ASSET_NAME"
-  fi
-  archive="$tmp_root/$archive_name"
-  checksum_file="$tmp_root/$archive_name.sha256"
-  if [ "$release_kind" = archive ] && [ "$stage_only" = true ]; then
-    printf 'STATION_STAGE_DOWNLOAD_SIZE=%s\nSTATION_STAGE_DOWNLOAD_FILE=%s\nSTATION_STAGE_PHASE=downloading\n' \
-      "$archive_size" "$archive"
-  fi
-  if [ "$release_kind" = archive ]; then
-    # The signed size bounds the download itself where curl can enforce it:
-    # curl 8.4.0 and newer stop any transfer at one byte past it (exit 63);
-    # older curl (Ubuntu 22.04's 7.81, Debian 12's 7.88) only refuses a
-    # response whose Content-Length exceeds it, so a chunked response is
-    # unbounded there. The size and sha256 checks below refuse it either way.
-    fetch_release_file "$archive" "$archive_size" "$asset_url" || {
-      download_status=$?
-      [ "$download_status" != 63 ] || \
-        fail "$archive_name is larger than the $archive_size bytes the signed manifest says"
-      fail "could not download $archive_name"
-    }
-  else
-    fetch_release_file "$archive" '' "$asset_url" || fail "could not download $archive_name"
-  fi
-  if [ "$release_kind" = archive ]; then
-    downloaded_size="$(wc -c <"$archive" | tr -d ' ')"
-    [ "$downloaded_size" -le "$archive_size" ] || \
-      fail "$archive_name is larger than the $archive_size bytes the signed manifest says"
-    [ "$downloaded_size" = "$archive_size" ] || \
-      fail "$archive_name is $downloaded_size bytes; the signed manifest says $archive_size"
-  fi
-  printf '%s  %s\n' "$expected_checksum" "$archive_name" > "$checksum_file"
-else
-  # The authenticated GitHub-release path serves source releases only.
-  release_kind=source
-  [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ] || \
-    fail 'GH_TOKEN or GITHUB_TOKEN is required; use the documented authenticated bootstrap command'
-  gh auth status --hostname github.com >/dev/null 2>&1 || fail 'authenticated GitHub CLI access is required for signed releases'
-  gh attestation verify --help >/dev/null 2>&1 || fail 'GitHub CLI attestation verification support is required'
-
-if [ "$version" = latest ]; then
-  release_metadata="$(gh api "repos/$REPOSITORY/releases?per_page=100")" || fail 'could not resolve signed GitHub releases'
-  release_metadata="$(printf '%s' "$release_metadata" | node -e '
-    const fs = require("node:fs"); const channel = process.argv[1]; const releases = JSON.parse(fs.readFileSync(0,"utf8"));
-    const stable = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
-    const preview = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-preview\.([1-9]\d*)$/;
-    const candidates = releases.filter((r) => !r?.draft && typeof r.tag_name === "string" && (channel === "stable" ? !r.prerelease && stable.test(r.tag_name) : r.prerelease && preview.test(r.tag_name)));
-    if (!candidates.length) process.exit(1);
-    const parts = (tag) => tag.match(/\d+/g).map(Number);
-    candidates.sort((a,b) => { const ap=parts(a.tag_name), bp=parts(b.tag_name); for(let i=0;i<4;i++){const d=(bp[i]||0)-(ap[i]||0);if(d)return d;} return 0; });
-    process.stdout.write(JSON.stringify(candidates[0]));
-  ' "$release_channel")" || fail "no published $release_channel release is available"
-else
-  release_metadata="$(gh api "repos/$REPOSITORY/releases/tags/$version")" || fail "could not resolve release $version"
-fi
-
-release_tag="$(printf '%s' "$release_metadata" | node -e 'const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(0,"utf8"));if(typeof v.tag_name!=="string"||typeof v.target_commitish!=="string")process.exit(1);process.stdout.write(v.tag_name)')" || fail 'release metadata is incomplete'
-[ "$version" = latest ] || [ "$version" = "$release_tag" ] || fail 'requested version does not match the selected GitHub release'
-release_object="$(gh api "repos/$REPOSITORY/git/ref/tags/$release_tag")" || fail "could not resolve immutable source SHA for $release_tag"
-release_object_type="$(printf '%s' "$release_object" | node -e 'const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(0,"utf8"));if(!["commit","tag"].includes(v?.object?.type)||typeof v.object.sha!=="string")process.exit(1);process.stdout.write(v.object.type)')" || fail 'release tag ref is malformed'
-release_sha="$(printf '%s' "$release_object" | node -e 'const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(0,"utf8"));process.stdout.write(v.object.sha)')"
-if [ "$release_object_type" = tag ]; then
-  annotated_tag="$(gh api "repos/$REPOSITORY/git/tags/$release_sha")" || fail "could not peel annotated tag $release_tag"
-  release_sha="$(printf '%s' "$annotated_tag" | node -e '
-    const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(0,"utf8"));
-    if (v?.object?.type !== "commit" || typeof v.object.sha !== "string") process.exit(1);
-    process.stdout.write(v.object.sha);
-  ')" || fail "annotated tag $release_tag does not resolve directly to a commit"
-fi
-case "$release_sha" in *[!0-9a-fA-F]*|'') fail 'release source SHA is malformed' ;; esac
-[ "${#release_sha}" = 40 ] || fail 'release source SHA must be full length'
-case "$release_tag" in
-  v[0-9]*-preview.[1-9]*) actual_channel=preview ;;
-  v[0-9]*.*.*) actual_channel=stable ;;
-  *) fail 'release tag does not match a supported ring' ;;
-esac
-[ "$actual_channel" = "$release_channel" ] || fail 'requested channel does not match the selected release tag'
-printf '%s' "$release_metadata" | node -e '
-  const fs=require("node:fs"); const [channel, tag]=process.argv.slice(1); const v=JSON.parse(fs.readFileSync(0,"utf8"));
-  const candidate = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-rc\.([1-9]\d*)$/.exec(tag);
-  if (candidate && Number(candidate[1]) > 98) process.exit(1);
-  if (v.draft || v.tag_name !== tag || Boolean(v.prerelease) !== (channel === "preview" || Boolean(candidate))) process.exit(1);
-' "$release_channel" "$release_tag" || fail 'release metadata channel/prerelease policy is invalid'
-
-resolve_asset_url() {
-  printf '%s' "$release_metadata" | node -e '
-    const fs=require("node:fs"); const name=process.argv[1]; const v=JSON.parse(fs.readFileSync(0,"utf8"));
-    const asset=Array.isArray(v.assets) ? v.assets.find((x)=>x?.name===name) : null;
-    if (!asset || typeof asset.url!=="string" || !asset.url.startsWith("https://api.github.com/repos/kontourai/station/releases/assets/")) process.exit(1);
-    process.stdout.write(asset.url);
-  ' "$1"
+  fs.mkdirSync(valuesDir,{mode:0o700});
+  for (const [name,value] of Object.entries(values))
+    fs.writeFileSync(path.join(valuesDir,name),value,{flag:"wx",mode:0o600});
+' "$manifest_file" "$PINNED_MANIFEST_SIGNING_KEYS" "$test_key_file" "$manifest_values" "$RELEASE_RINGS_JSON" "$PORTABLE_SERVER_TARGETS_JSON" "$manifest_host_target" "$runtime_release_channel" "$INSTALLER_LAUNCHER_PROTOCOL" || {
+  manifest_status=$?
+  case "$manifest_status" in
+    2) fail "this release is signed with a key this installer does not know, so nothing was installed; get the current installer with the command at https://github.com/$REPOSITORY#one-command-server-install" ;;
+    3|4) fail "the release's signature is not valid, so nothing was installed; run this command again, and report it at https://github.com/$REPOSITORY/security if it repeats" ;;
+    6) fail "this release has no download for this computer ($manifest_host_target), so nothing was installed; $RELEASES_PAGE lists what each release offers" ;;
+    7) fail "this release needs a newer installer, so nothing was installed; get it with the command at https://github.com/$REPOSITORY#one-command-server-install" ;;
+    # The signed channel must equal the requested one, and an unset
+    # STATION_CHANNEL requests stable. Otherwise a manifest host could
+    # answer a default `curl | sh` with a (validly signed) nightly manifest
+    # and install that in its place.
+    8) fail "the release offered is not a $requested_runtime_channel release, so nothing was installed; run this command again, and report it at https://github.com/$REPOSITORY/issues if it repeats" ;;
+    *) fail "the release's signed manifest is damaged, so nothing was installed; run this command again, and report it at https://github.com/$REPOSITORY/issues if it repeats" ;;
+  esac
 }
-ring_manifest_name="station-release-ring-$release_channel.json"
-manifest_url="${STATION_INSTALL_MANIFEST_URL:-$(resolve_asset_url "$ring_manifest_name")}" || fail "release is missing $ring_manifest_name"
-asset_url="${STATION_INSTALL_ASSET_URL:-$(resolve_asset_url "$ASSET_NAME")}" || fail "release is missing $ASSET_NAME"
-checksum_url="${STATION_INSTALL_CHECKSUM_URL:-$(resolve_asset_url "$CHECKSUM_NAME")}" || fail "release is missing $CHECKSUM_NAME"
-download_release_file() {
-  url="$1" destination="$2"
-  case "$url" in https://api.github.com/repos/$REPOSITORY/releases/assets/*) gh api -H 'Accept: application/octet-stream' "$url" >"$destination" ;; *) curl -fsSL --retry 3 --retry-connrefused --connect-timeout 10 -o "$destination" -- "$url" ;; esac
-}
-artifact_source_tag="$release_tag"
-promotion_receipt=""
-has_promotion_receipt="$(printf '%s' "$release_metadata" | node -e '
-  const fs=require("node:fs"); const value=JSON.parse(fs.readFileSync(0,"utf8"));
-  process.stdout.write(String(Array.isArray(value.assets) && value.assets.some((asset)=>asset.name==="station-release-promotion.json")));
-')" || fail 'could not inspect promotion metadata'
-if [ "$has_promotion_receipt" = true ]; then
-  promotion_receipt="$tmp_root/station-release-promotion.json"
-  promotion_url="$(resolve_asset_url station-release-promotion.json)" || fail 'promotion receipt asset is missing'
-  download_release_file "$promotion_url" "$promotion_receipt" || fail 'could not download promotion receipt'
-  promotion_identity="$(node -e '
-    const fs=require("node:fs"), crypto=require("node:crypto");
-    const [file,tag,sha]=process.argv.slice(1);
-    if(fs.statSync(file).size>1048576)process.exit(1);
-    const receipt=JSON.parse(fs.readFileSync(file,"utf8"));
-    const git=(value)=>typeof value==="string"&&/^[0-9a-f]{40}$/.test(value);
-    const digest=(value)=>typeof value==="string"&&/^[0-9a-f]{64}$/.test(value);
-    const source=typeof receipt.producerTag==="string" ? /^v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))-rc\.([1-9][0-9]*)$/.exec(receipt.producerTag):null;
-    if(receipt.kind!=="station.release-promotion/v1"||receipt.state!=="assets-verified"||!source||Number(source[2])>98||receipt.publicationTag!==tag||tag!==`v${source[1]}`||receipt.version!==source[1]||receipt.sourceSha!==sha||!git(receipt.sourceSha)||!git(receipt.workflowSha)||!git(receipt.policySha)||!digest(receipt.storeAuthoritySha256)||!Array.isArray(receipt.assets)||receipt.assets.length<3||receipt.assets.length>128)process.exit(1);
-    const names=new Set();
-    for(const asset of receipt.assets){
-      if(!asset||typeof asset.name!=="string"||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/.test(asset.name)||names.has(asset.name)||!digest(asset.sha256)||!Number.isSafeInteger(asset.size)||asset.size<1||Object.keys(asset).sort().join(",")!=="name,sha256,size")process.exit(1);
-      names.add(asset.name);
-    }
-    for(const name of ["station-portable.tar.gz","station-portable.tar.gz.sha256","station-release-ring-stable.json"])if(!names.has(name))process.exit(1);
-    if(receipt.assets.find((asset)=>asset.name==="station-release-store-authority.json")?.sha256!==receipt.storeAuthoritySha256)process.exit(1);
-    const canonical=(value)=>Array.isArray(value)?`[${value.map(canonical).join(",")}]`:value&&typeof value==="object"?`{${Object.keys(value).sort().map((key)=>`${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`:JSON.stringify(value);
-    const transfer={producerTag:receipt.producerTag,publicationTag:receipt.publicationTag,sourceSha:receipt.sourceSha,version:receipt.version,assets:receipt.assets};
-    if(crypto.createHash("sha256").update(canonical(transfer)).digest("hex")!==receipt.transferDigest)process.exit(1);
-    process.stdout.write(`${receipt.producerTag}\n${receipt.workflowSha}\n${receipt.policySha}`);
-  ' "$promotion_receipt" "$release_tag" "$release_sha")" || fail 'promotion receipt does not bind this final release and source'
-  promotion_source_tag="$(printf '%s\n' "$promotion_identity" | sed -n '1p')"
-  promotion_workflow_sha="$(printf '%s\n' "$promotion_identity" | sed -n '2p')"
-  promotion_policy_sha="$(printf '%s\n' "$promotion_identity" | sed -n '3p')"
-  gh attestation verify "$promotion_receipt" --repo "$REPOSITORY" --signer-workflow "$REPOSITORY/.github/workflows/publish-release.yml" --source-ref refs/heads/main --source-digest "$promotion_workflow_sha" --cert-identity-regex "^https://github.com/$REPOSITORY/\.github/workflows/publish-release\.yml@refs/heads/main$" --cert-oidc-issuer https://token.actions.githubusercontent.com --deny-self-hosted-runners || fail 'promotion receipt attestation verification failed'
-  for revision in "$promotion_workflow_sha" "$promotion_policy_sha"; do
-    comparison="$(gh api "repos/$REPOSITORY/compare/$revision...main")" || fail 'could not verify promotion publisher history'
-    printf '%s' "$comparison" | node -e '
-      const fs=require("node:fs"); const value=JSON.parse(fs.readFileSync(0,"utf8"));
-      if(value.base_commit?.sha!==process.argv[1]||!["ahead","identical"].includes(value.status))process.exit(1);
-    ' "$revision" || fail 'promotion publisher revision is not on trusted main history'
-  done
-  artifact_source_tag="$promotion_source_tag"
+release_channel="$(cat "$manifest_values/channel")"
+release_tag="$(cat "$manifest_values/releaseTag")"
+release_version="$(cat "$manifest_values/version")"
+release_sha="$(cat "$manifest_values/sourceSha")"
+asset_url="$(cat "$manifest_values/url")"
+if [ -n "$mirror_url" ]; then
+  case "$asset_url" in
+    "$RELEASE_DOWNLOAD_BASE"?*) asset_url="$mirror_url${asset_url#"$RELEASE_DOWNLOAD_BASE"}" ;;
+    *) fail 'the signed manifest names an archive outside the release download tree, which the mirror does not serve' ;;
+  esac
 fi
-verify_promotion_asset() {
-  [ -n "$promotion_receipt" ] || return 0
-  node -e '
-    const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
-    const [receiptFile,file]=process.argv.slice(1);
-    const receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));
-    const expected=receipt.assets.find((asset)=>asset.name===path.basename(file));
-    if(!expected||fs.statSync(file).size!==expected.size)process.exit(1);
-    (async()=>{const hash=crypto.createHash("sha256");for await(const bytes of fs.createReadStream(file))hash.update(bytes);if(hash.digest("hex")!==expected.sha256)process.exit(1);})().catch(()=>process.exit(1));
-  ' "$promotion_receipt" "$1" || fail 'promoted asset bytes differ from the authenticated transfer receipt'
-}
-verify_attestation() {
-  artifact="$1"
-  gh attestation verify "$artifact" --repo "$REPOSITORY" --signer-workflow "$REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/$artifact_source_tag" --source-digest "$release_sha" --cert-oidc-issuer 'https://token.actions.githubusercontent.com' --deny-self-hosted-runners || fail "attestation verification failed for $(basename "$artifact")"
-  verify_promotion_asset "$artifact"
-}
-manifest_file="$tmp_root/$ring_manifest_name"
-download_release_file "$manifest_url" "$manifest_file" || fail "could not download $ring_manifest_name"
-verify_attestation "$manifest_file"
-manifest_values="$(node -e '
-  const fs=require("node:fs");const [p,channel,tag,sha]=process.argv.slice(1);const v=JSON.parse(fs.readFileSync(p,"utf8"));
-  const keys=Object.keys(v);const expected=["schemaVersion","channel","prerelease","ref","sha","createdAt","archive","checksum"];
-  if (JSON.stringify(keys)!==JSON.stringify(expected)||v.schemaVersion!==1||v.channel!==channel||v.prerelease!==(channel==="preview")||v.ref!==tag||v.sha!==sha||typeof v.createdAt!=="string"||new Date(v.createdAt).toISOString()!==v.createdAt||v.archive?.name!=="station-portable.tar.gz"||! /^[0-9a-f]{64}$/i.test(v.archive?.sha256)||v.checksum?.name!=="station-portable.tar.gz.sha256"||! /^[0-9a-f]{64}$/i.test(v.checksum?.sha256))process.exit(1);process.stdout.write(`${v.archive.sha256}\n${v.checksum.sha256}`);
-' "$manifest_file" "$release_channel" "$artifact_source_tag" "$release_sha")" || fail 'signed release-ring manifest is malformed or does not match the selected release'
-archive_manifest_digest="$(printf '%s\n' "$manifest_values" | sed -n '1p')"
-checksum_manifest_digest="$(printf '%s\n' "$manifest_values" | sed -n '2p')"
-archive="$tmp_root/$ASSET_NAME" checksum_file="$tmp_root/$CHECKSUM_NAME"
-download_release_file "$checksum_url" "$checksum_file" || fail "could not download $CHECKSUM_NAME"
-verify_attestation "$checksum_file"
-download_release_file "$asset_url" "$archive" || fail "could not download $ASSET_NAME"
-verify_attestation "$archive"
-# The verifier token and configured gh path are permitted only while resolving,
-# downloading, and verifying immutable artifacts. Signed Station code executes
-# as the current user; this prevents normal credential inheritance, not access
-# to other user-readable files and is not an OS sandbox.
-unset GH_TOKEN GITHUB_TOKEN
-rm -rf "$gh_config_dir"
-mkdir -m 000 "$gh_config_dir"
-file_digest() { node -e 'const fs=require("node:fs"),c=require("node:crypto");process.stdout.write(c.createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"))' "$1"; }
-[ "$(file_digest "$checksum_file")" = "$checksum_manifest_digest" ] || fail 'checksum bytes do not match signed manifest'
-[ "$(file_digest "$archive")" = "$archive_manifest_digest" ] || fail 'archive bytes do not match signed manifest'
-
+expected_checksum="$(cat "$manifest_values/sha256")"
+[ "$version" = latest ] || [ "$requested_release_tag" = "$release_tag" ] || fail 'requested version does not match public ecosystem manifest'
+[ "$release_channel" = "$runtime_release_channel" ] || \
+  fail 'requested channel does not match public ecosystem manifest'
+archive_name="$(cat "$manifest_values/name")"
+archive_size="$(cat "$manifest_values/size")"
+archive_node_version="$(cat "$manifest_values/nodeVersion")"
+[ "$(cat "$manifest_values/format")" = tar.gz ] || \
+  fail "$archive_name is not a tar.gz archive; this installer extracts tar.gz only"
+archive="$tmp_root/$archive_name"
+if [ "$stage_only" = true ]; then
+  printf 'STATION_STAGE_DOWNLOAD_SIZE=%s\nSTATION_STAGE_DOWNLOAD_FILE=%s\nSTATION_STAGE_PHASE=downloading\n' \
+    "$archive_size" "$archive"
 fi
+# The signed size bounds the download itself where curl can enforce it:
+# curl 8.4.0 and newer stop any transfer at one byte past it (exit 63);
+# older curl (Ubuntu 22.04's 7.81, Debian 12's 7.88) only refuses a
+# response whose Content-Length exceeds it, so a chunked response is
+# unbounded there. The size and sha256 checks below refuse it either way.
+fetch_release_file "$archive" "$archive_size" "$asset_url" || {
+  download_status=$?
+  [ "$download_status" != 63 ] || \
+    fail "$archive_name is larger than the $archive_size bytes the signed manifest says"
+  fail_download "Station $release_tag ($archive_name)" "$download_status"
+}
+downloaded_size="$(wc -c <"$archive" | tr -d ' ')"
+[ "$downloaded_size" -le "$archive_size" ] || \
+  fail "$archive_name is larger than the $archive_size bytes the signed manifest says"
+[ "$downloaded_size" = "$archive_size" ] || \
+  fail "$archive_name is $downloaded_size bytes; the signed manifest says $archive_size"
 
 [ "$stage_only" = false ] || printf 'STATION_STAGE_PHASE=verifying\n'
-expected_checksum="$(awk 'NR == 1 { print $1 }' "$checksum_file")"
-case "$expected_checksum" in
-  ''|*[!0-9A-Fa-f]*) fail 'release checksum is malformed' ;;
-esac
-[ "${#expected_checksum}" = 64 ] || fail 'release checksum must be SHA-256'
-
 actual_checksum="$(sha256_of "$archive")"
-[ "$actual_checksum" = "$expected_checksum" ] || fail 'release checksum did not match'
+[ "$actual_checksum" = "$expected_checksum" ] || \
+  fail 'the download does not match the signed release, so nothing was installed; run this command again, and on another network if it repeats'
 
 tar -tvzf "$archive" | awk '
   {
@@ -1870,75 +1700,19 @@ tar -tzf "$archive" | awk '
   END { if (count == 0 || valid == 0) exit 1 }
 ' || fail 'release archive contains an unsafe path'
 
-if [ "$release_kind" = archive ]; then
-  # A prebuilt archive is several hundred megabytes unpacked, so it is
-  # extracted once, straight into the install root, after the root is claimed
-  # below. Its marker and provenance are read from the verified archive now,
-  # before anything on disk changes.
-  candidate="$tmp_root/archive-identity"
-  mkdir -m 700 "$candidate"
-  tar -xzf "$archive" -C "$candidate" --strip-components=1 \
-    "station/.station-release.json" "station/$PREBUILT_ARCHIVE_MARKER" 2>/dev/null || \
-    fail 'release archive is not a prebuilt Station archive (it has no marker or provenance)'
-  [ -f "$candidate/$PREBUILT_ARCHIVE_MARKER" ] && [ ! -L "$candidate/$PREBUILT_ARCHIVE_MARKER" ] && \
-    [ "$(cat "$candidate/$PREBUILT_ARCHIVE_MARKER")" = "$PREBUILT_ARCHIVE_SIGNATURE" ] && \
-    [ "$(wc -c <"$candidate/$PREBUILT_ARCHIVE_MARKER" | tr -d ' ')" = "$((${#PREBUILT_ARCHIVE_SIGNATURE} + 1))" ] || \
-    fail 'release archive marker is invalid'
-else
-extract_root="$tmp_root/extract"
-mkdir -p "$extract_root"
-tar -xzf "$archive" -C "$extract_root"
-candidate="$extract_root/station"
-[ -x "$candidate/station" ] || fail 'release archive is missing the Station launcher'
-# Select the dependency contract from the verified archive, not this installer's
-# revision. Older signed releases still own an npm-based lifecycle runner.
-[ -f "$candidate/package.json" ] || fail 'release archive is missing package.json'
-dependency_contract="$(node -e '
-  const fs = require("node:fs");
-  try {
-    const manifest = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest))
-      throw new Error("release package.json must be an object");
-    let manager = manifest.packageManager;
-    const engineManager = manifest.devEngines?.packageManager;
-    if (engineManager !== undefined) {
-      if (!engineManager || typeof engineManager !== "object" ||
-          typeof engineManager.name !== "string" || typeof engineManager.version !== "string")
-        throw new Error("release has invalid package-manager metadata");
-      const enginePin = `${engineManager.name}@${engineManager.version}`;
-      if (manager !== undefined && manager !== enginePin)
-        throw new Error("release has conflicting package-manager declarations");
-      manager = enginePin;
-    }
-    if (typeof manifest.scripts?.["dependencies:ci"] !== "string" ||
-        !manifest.scripts["dependencies:ci"].trim())
-      throw new Error("release is missing its managed dependencies:ci runner");
-    if (manager === undefined || (typeof manager === "string" && /^npm@[0-9]+\.[0-9]+\.[0-9]+$/.test(manager))) {
-      process.stdout.write("npm");
-    } else if (typeof manager === "string" && /^pnpm@11\.[0-9]+\.[0-9]+$/.test(manager)) {
-      process.stdout.write("pnpm");
-    } else {
-      throw new Error("release packageManager must pin supported pnpm 11 or legacy npm");
-    }
-  } catch (error) {
-    console.error(error.message);
-    process.exit(1);
-  }
-' "$candidate/package.json")" || fail 'release archive has unsupported dependency metadata'
-case "$dependency_contract" in
-  pnpm)
-    [ -f "$candidate/pnpm-lock.yaml" ] || fail 'release archive is missing pnpm-lock.yaml'
-    [ -f "$candidate/pnpm-workspace.yaml" ] || fail 'release archive is missing pnpm-workspace.yaml'
-    [ ! -e "$candidate/package-lock.json" ] || fail 'release archive has ambiguous dependency lockfiles'
-    ;;
-  npm)
-    [ -f "$candidate/package-lock.json" ] || fail 'legacy release archive is missing package-lock.json'
-    [ ! -e "$candidate/pnpm-lock.yaml" ] && [ ! -e "$candidate/pnpm-workspace.yaml" ] ||
-      fail 'legacy release archive has undeclared pnpm dependency configuration'
-    ;;
-  *) fail 'release archive has unsupported dependency metadata' ;;
-esac
-fi
+# A prebuilt archive is several hundred megabytes unpacked, so it is
+# extracted once, straight into the install root, after the root is claimed
+# below. Its marker and provenance are read from the verified archive now,
+# before anything on disk changes.
+candidate="$tmp_root/archive-identity"
+mkdir -m 700 "$candidate"
+tar -xzf "$archive" -C "$candidate" --strip-components=1 \
+  "station/.station-release.json" "station/$PREBUILT_ARCHIVE_MARKER" 2>/dev/null || \
+  fail 'release archive is not a prebuilt Station archive (it has no marker or provenance)'
+[ -f "$candidate/$PREBUILT_ARCHIVE_MARKER" ] && [ ! -L "$candidate/$PREBUILT_ARCHIVE_MARKER" ] && \
+  [ "$(cat "$candidate/$PREBUILT_ARCHIVE_MARKER")" = "$PREBUILT_ARCHIVE_SIGNATURE" ] && \
+  [ "$(wc -c <"$candidate/$PREBUILT_ARCHIVE_MARKER" | tr -d ' ')" = "$((${#PREBUILT_ARCHIVE_SIGNATURE} + 1))" ] || \
+  fail 'release archive marker is invalid'
 [ -f "$candidate/.station-release.json" ] || fail 'release archive is missing provenance'
 candidate_identity="$(node -e '
   const fs = require("node:fs");
@@ -1973,7 +1747,7 @@ candidate_identity="$(node -e '
 ' "$candidate/.station-release.json" "$release_sha" "$release_tag" "$release_channel" "$RELEASE_RINGS_JSON")" || fail 'release provenance is invalid'
 
 # The release ring is authenticated above. Only now translate its public
-# stable/preview/nightly protocol into the local runtime's stable/beta/nightly
+# channel into the local runtime's
 # identity and its exact, concurrent-safe roots.
 runtime_channel="$(printf '%s\n' "$candidate_identity" | sed -n '1p')"
 candidate_release_channel="$(printf '%s\n' "$candidate_identity" | sed -n '2p')"
@@ -1997,10 +1771,7 @@ if [ -e "$state_file" ] || [ -L "$state_file" ]; then
     if (!s.isFile() || s.isSymbolicLink() || (typeof process.getuid === "function" && s.uid !== process.getuid()) || (s.mode & 0o077) !== 0) process.exit(1);
     const v = JSON.parse(fs.readFileSync(p, "utf8"));
     const rings = JSON.parse(ringsJson);
-    // Schema 4 adds the public manifest URL (null for the authenticated
-    // GitHub-release path) so a packaged `station upgrade` needs no
-    // environment; schema 3 installs are upgraded in place.
-    if (![3, 4].includes(v?.schemaVersion) || (v.schemaVersion === 4 && v.manifestUrl !== null && typeof v.manifestUrl !== "string") || typeof v.releaseChannel !== "string" || !Object.hasOwn(rings, v.releaseChannel) || v.channel !== rings[v.releaseChannel].runtimeChannel || typeof v.installRoot !== "string" || typeof v.stationHome !== "string" || typeof v.stationRoot !== "string") process.exit(1);
+    if (v?.schemaVersion !== 4 || typeof v.manifestUrl !== "string" || typeof v.releaseChannel !== "string" || !Object.hasOwn(rings, v.releaseChannel) || v.channel !== rings[v.releaseChannel].runtimeChannel || typeof v.installRoot !== "string" || typeof v.stationHome !== "string" || typeof v.stationRoot !== "string") process.exit(1);
     const savedRuntime = v.channel;
     const savedRelease = v.releaseChannel;
     if (savedRuntime !== runtimeChannel || savedRelease !== releaseChannel || (v.installRoot && v.installRoot !== installRoot) || (v.stationRoot && v.stationRoot !== stationRoot) || (v.stationHome && v.stationHome !== stationHome)) process.exit(3);
@@ -2086,10 +1857,8 @@ record_accepted_release() {
 # AND setting STATION_INSTALL_ALLOW_ROLLBACK=1. One flag covers both cases on
 # purpose: each replaces the running release with one the caller did not get
 # by moving forward, so each needs the same deliberate "I want exactly this".
-# The authenticated gh path is unchanged: there, STATION_VERSION already
-# selects an exact signed release.
 explicit_replacement_requested() {
-  [ "${STATION_INSTALL_ALLOW_ROLLBACK:-0}" = 1 ] && [ "$version" = "$release_tag" ]
+  [ "${STATION_INSTALL_ALLOW_ROLLBACK:-0}" = 1 ] && [ "$requested_release_tag" = "$release_tag" ]
 }
 check_public_manifest_version() {
   [ -L "$current_link" ] || return 0
@@ -2148,19 +1917,7 @@ check_public_manifest_version() {
         [ "$stage_only" = false ] || printf 'STATION_STAGED_VERSION=%s\n' "$release_version"
         exit 0
       fi
-      # The same version in the other layout (a source release built on
-      # this host, or a prebuilt archive) is a change of packaging, not a
-      # republish of the same artifact: no bytes of it are installed to be
-      # replaced. Accepted: a replayed old signed manifest can therefore swap
-      # a source vX for a previously published archive vX without a flag;
-      # both are legitimately signed vX.
-      if [ "$(dirname -- "$(readlink "$current_link")")" != "$releases_dir" ]; then
-        if [ "$release_kind" = archive ]; then
-          printf 'Moving Station %s from its source release to the prebuilt archive of the same version.\n' "$release_tag"
-        else
-          printf 'Moving Station %s from its prebuilt archive to the source release of the same version.\n' "$release_tag"
-        fi
-      elif explicit_replacement_requested; then
+      if explicit_replacement_requested; then
         printf 'Replacing the installed Station %s with different bytes published as the same version (STATION_INSTALL_ALLOW_ROLLBACK=1).\n' "$release_tag"
       else
         fail "refusing to replace the installed Station $installed_tag with different bytes published as the same version; to replace it deliberately, set STATION_VERSION=$release_tag and STATION_INSTALL_ALLOW_ROLLBACK=1"
@@ -2176,25 +1933,13 @@ check_public_manifest_version() {
     *) fail 'could not compare release versions' ;;
   esac
 }
-# A source release is addressed by its archive digest, since it is built in
-# place. A prebuilt archive is addressed by its signed version: the directory
-# is final when extracted, and rendered into service units later (#2675).
-if [ "$release_kind" = archive ]; then
-  releases_dir="$install_root/versions"
-  release_dir="$releases_dir/$release_version"
-  release_entry=bin/station
-else
-  releases_dir="$install_root/releases"
-  release_dir="$releases_dir/$actual_checksum"
-  release_entry=station
-fi
-if [ "$stage_only" = true ] && [ "$release_kind" != archive ]; then
-  fail 'STATION_INSTALL_STAGE_ONLY=1 stages only prebuilt archives'
-fi
-if [ -n "$public_manifest_url" ]; then
-  check_public_manifest_version
-  check_accepted_release
-fi
+# A prebuilt archive is addressed by its signed version: the directory is
+# final when extracted, and rendered into service units later (#2675).
+releases_dir="$install_root/versions"
+release_dir="$releases_dir/$release_version"
+release_entry=bin/station
+check_public_manifest_version
+check_accepted_release
 prepare_owned_root "$install_root" "$INSTALL_ROOT_MARKER" "$INSTALL_ROOT_SIGNATURE" reject >/dev/null || \
   fail "STATION_INSTALL_ROOT is not an empty or installer-owned directory: $install_root"
 data_root_state="$(prepare_owned_root "$station_home" "$DATA_ROOT_MARKER" "$DATA_ROOT_SIGNATURE" preserve)" || \
@@ -2203,9 +1948,7 @@ if [ "$data_root_state" = preserved ]; then
   printf 'Using existing Station data without claiming purge ownership: %s\n' "$station_home"
 fi
 prepare_safe_directory "$releases_dir"
-if [ -n "$public_manifest_url" ]; then
-  record_accepted_release || fail 'could not record the newest release this install accepted'
-fi
+record_accepted_release || fail 'could not record the newest release this install accepted'
 prepare_safe_directory "$bin_dir"
 assert_launcher_safe
 previous_release=""
@@ -2282,7 +2025,7 @@ shell_word() {
 # unfinished since the check above (a registered unit that started on its
 # own meanwhile): one writer, one lock, one staleness rule (#2675 D review F9).
 record_launcher_active_version() {
-  [ "$release_kind" = archive ] && [ -f "$launcher_state" ] || return 0
+  [ -f "$launcher_state" ] || return 0
   # Through the environment, not argv: the launcher runs itself as a program
   # when argv[1] names it, which `node -e <script> <launcher>` would.
   STATION_RECORD_LAUNCHER="$install_root/runtime/station-launcher.mjs" \
@@ -2307,8 +2050,6 @@ if [ "$stage_only" = false ]; then
 archive_services="$(list_archive_services $(explicit_port_arguments))" || \
   fail "cannot switch this install around the Station services in $station_home/service (see above); nothing was changed"
 if [ -n "$archive_services" ]; then
-  [ "$release_kind" = archive ] || \
-    fail "Station service(s) $archive_services run this install's prebuilt archive, which a source release cannot replace; uninstall them first (station service uninstall --instance=<name>)"
   for service_id in $archive_services; do
     service_state="$(service_unit_state "$service_id")" || \
       fail "could not determine whether Station service $service_id is running; nothing was changed (inspect it with: station service status --instance=$service_id --base=$station_home)"
@@ -2332,7 +2073,7 @@ fi
 launcher_state="$install_root/runtime/service-state.json"
 launcher_handoff=false
 unsettled_update=false
-if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && \
+if [ "$stage_only" = false ] && \
   { [ -f "$launcher_state" ] || [ -d "$install_root/runtime/update-backups" ]; }; then
   node -e '
     const fs = require("node:fs");
@@ -2430,7 +2171,7 @@ seal_archive_version() {
   chmod -R a-w "$1"
 }
 
-if [ "$release_complete" = false ] && [ "$release_kind" = archive ]; then
+if [ "$release_complete" = false ]; then
   if [ -e "$release_dir" ] || [ -L "$release_dir" ]; then
     if [ "$previous_release" = "$release_dir" ]; then
       # Only an explicit, exact replacement reaches here with the active
@@ -2479,39 +2220,6 @@ if [ "$release_complete" = false ] && [ "$release_kind" = archive ]; then
       fail 'could not place the verified release'
     fi
   fi
-elif [ "$release_complete" = false ]; then
-  if [ -e "$release_dir" ] || [ -L "$release_dir" ]; then
-    [ "$previous_release" != "$release_dir" ] || \
-      fail 'the active release cache is incomplete; refusing to replace running files'
-    safe_remove_tree "$release_dir"
-  fi
-  printf 'Installing Station dependencies...\n'
-  (cd "$candidate" && HOME="$build_home" GH_CONFIG_DIR="$gh_config_dir" npm run dependencies:ci)
-  release_stage="$install_root/releases/.stage.$$"
-  if [ -e "$release_stage" ] || [ -L "$release_stage" ]; then
-    safe_remove_tree "$release_stage"
-  fi
-  mv "$candidate" "$release_stage"
-  node -e '
-    const fs = require("node:fs");
-    fs.renameSync(process.argv[1], process.argv[2]);
-  ' "$release_stage" "$release_dir"
-  # Build in the directory the release runs from (#2703). Without --instance,
-  # the lifecycle names a build after its code root, home, and ports, so a
-  # build made in the extraction candidate was named after a directory that no
-  # longer exists and the first start rebuilt with the user's real HOME.
-  # Until the completion marker below is written this release is incomplete,
-  # and the next install replaces it.
-  printf 'Building Station...\n'
-  if ! (cd "$release_dir" && \
-    HOME="$build_home" GH_CONFIG_DIR="$gh_config_dir" \
-    STATION_CHANNEL="$runtime_channel" STATION_ROOT="$station_root" STATION_HOME="$station_home" \
-    ./station build --base="$station_home" \
-      "--port=$resolved_server_port" "--ui-port=$resolved_ui_port"); then
-    safe_remove_tree "$release_dir"
-    fail 'the release build failed'
-  fi
-  printf '%s\n' "$actual_checksum" >"$release_dir/.station-install-complete"
 else
   printf 'Station release already installed; reusing verified files.\n'
 fi
@@ -2554,21 +2262,16 @@ fi
 write_staged_launcher
 state_stage="$install_root/.station-release-state.$$"
 umask 077
-# Schema 4 records the public manifest URL this install came from, so a
+# The state records the public manifest URL this install came from, so a
 # packaged `station upgrade` re-runs the same verified path without the
-# caller's environment (#2675). The authenticated GitHub-release path has no
-# manifest URL and keeps writing schema 3, which released CLIs and installers
-# (they accept schema 3 only) can still read. Both record the ports this run
-# resolved (those Station was started on, or would be under
-# STATION_INSTALL_NO_START=1), so an upgrade that does not name ports keeps
-# them; readers ignore fields they do not know.
+# caller's environment (#2675), and the ports this run resolved (those Station
+# was started on, or would be under STATION_INSTALL_NO_START=1), so an upgrade
+# that does not name ports keeps them; readers ignore fields they do not know.
 node -e '
   const fs = require("node:fs");
   const [path, channel, releaseChannel, installRoot, stationRoot, stationHome, manifestUrl, server, ui] = process.argv.slice(1);
   const ports = { serverPort: Number(server), uiPort: Number(ui) };
-  const state = manifestUrl
-    ? { schemaVersion: 4, channel, releaseChannel, installRoot, stationRoot, stationHome, manifestUrl, ...ports }
-    : { schemaVersion: 3, channel, releaseChannel, installRoot, stationRoot, stationHome, ...ports };
+  const state = { schemaVersion: 4, channel, releaseChannel, installRoot, stationRoot, stationHome, manifestUrl, ...ports };
   if (!Object.values(ports).every((port) => Number.isInteger(port) && port >= 1 && port <= 65535)) process.exit(1);
   fs.writeFileSync(path, `${JSON.stringify(state)}\n`, { mode: 0o600, flag: "wx" });
   const fd = fs.openSync(path, "r");
@@ -2634,10 +2337,10 @@ if [ "${STATION_INSTALL_NO_START:-0}" != 1 ]; then
     fail_with_rollback 'the new release did not start'
   fi
   # Keep the active release and the one it replaced (the rollback target),
-  # in either layout, and remove every other one, including stages a crashed
+  # and remove every other one, including stages a crashed
   # install left behind. (A supervisor's pending version arrives with #2675
   # slice D; until then nothing else is pending.)
-  for installed_release in "$install_root"/releases/* "$install_root"/versions/* \
+  for installed_release in "$install_root"/versions/* \
     "$install_root"/versions/.stage.* "$install_root"/versions/.incoming.*; do
     [ -d "$installed_release" ] && [ ! -L "$installed_release" ] || continue
     if [ "$installed_release" != "$release_dir" ] && \

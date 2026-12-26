@@ -1112,8 +1112,6 @@ describe('CI verification workflow contracts', () => {
     // Reason strings are the contract. "Publishes" means there is nothing to
     // verify before merge; "reduced PR lane" names where the PR signal lives.
     const declared: Record<string, string> = {
-      '.github/workflows/main-qualification.yml':
-        'coalesced exhaustive qualification of merged main; bounded affected tests and browser/static integration run in PR CI',
       '.github/workflows/pages.yml':
         'publishes GitHub Pages from merged main; nothing to pre-verify',
       '.github/workflows/publish-packages.yml':
@@ -3673,7 +3671,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
       matrix: { browser: ['chromium', 'webkit'] },
     });
     expect(job.steps).toContainEqual({
-      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+      run: `node scripts/e2e-public-log.mjs npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
     });
     expect(
       job.steps.find((step) =>
@@ -3686,6 +3684,65 @@ describe('every pinned Playwright image matches the lockfile', () => {
         'if-no-files-found': 'error',
       },
     });
+  });
+
+  it('runs every daily-driver check after a red one, stays red, and keeps what failed', () => {
+    type Step = {
+      id?: string;
+      name?: string;
+      run?: string;
+      if?: string;
+      'continue-on-error'?: boolean;
+      with?: Record<string, unknown>;
+    };
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    const { steps } = jobs.baseline;
+    const ready = steps.findIndex((step) => step.id === 'ready');
+    const checks = steps
+      .slice(ready + 1)
+      .filter(
+        (step) => step.run && !/^(Require|Collect) /.test(step.name ?? ''),
+      );
+    expect(checks.length).toBeGreaterThanOrEqual(6);
+    for (const step of checks)
+      expect(step.if, step.name).toBe(
+        "${{ !cancelled() && steps.ready.outcome == 'success' }}",
+      );
+    // Only uploads may fail without turning the job red.
+    for (const step of steps.filter((candidate) => candidate.run))
+      expect(step['continue-on-error'], step.name).toBeUndefined();
+    for (const job of ['baseline', 'ui-journeys']) {
+      const names = jobs[job].steps.map((step) => step.name);
+      const collect = names.indexOf(
+        'Collect what may be shown of failed specs',
+      );
+      expect(jobs[job].steps[collect]).toMatchObject({
+        if: '${{ failure() }}',
+        run: 'node scripts/e2e-public-failures.mjs test-results "$RUNNER_TEMP/failed-specs"',
+      });
+      expect(jobs[job].steps[collect + 1]).toMatchObject({
+        name: 'Keep screenshots and traces of what failed',
+        if: '${{ failure() }}',
+        with: { path: '${{ runner.temp }}/failed-specs/' },
+      });
+      // The job log is public as well.
+      for (const step of jobs[job].steps)
+        if (
+          /test:(e2e:(product|smoke-live|extended)|ui:journeys)/.test(
+            step.run ?? '',
+          )
+        )
+          expect(step.run, step.name).toMatch(
+            /^node scripts\/e2e-public-log\.mjs npm run /,
+          );
+      // The raw results hold every area's pictures and the Station log.
+      for (const step of jobs[job].steps)
+        expect(String(step.with?.path ?? ''), step.name).not.toContain(
+          'test-results',
+        );
+    }
   });
 
   it('checks macOS speech and Keychain weekly and limits paid voice to manual runs on main', () => {
@@ -3719,7 +3776,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
         (step) =>
           step.if === "matrix.check == 'keychain'" &&
           step.run ===
-            'npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
+            'node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
       ),
     ).toBe(true);
     const live = steps.filter((step) => step.env?.OPENAI_API_KEY);
@@ -4843,19 +4900,14 @@ describe('hosted qualification workflow covers the full regression', () => {
       expect(text).not.toContain('--exclude-quarantined');
   });
 
-  it('qualifies UI-only main pushes and reconciles health after qualification and Nightly', () => {
+  it('runs main qualification on schedule and manual dispatch and reconciles health after qualification and Nightly', () => {
     const qualification = load(workflow('main-qualification.yml')) as {
       name: string;
-      on: { push: unknown };
+      on: { push?: unknown; schedule?: unknown; workflow_dispatch?: unknown };
     };
-    expect(qualification.on.push).toEqual({
-      branches: ['main'],
-      'paths-ignore': [
-        'docs/reference/deploy-ledger.json',
-        'docs/reference/deploy-ledger.md',
-        'docs/user/whats-new.md',
-      ],
-    });
+    expect(qualification.on.push).toBeUndefined();
+    expect(qualification.on.schedule).toEqual([{ cron: '17 */6 * * *' }]);
+    expect(qualification.on.workflow_dispatch).toBeDefined();
     expect(qualification).toMatchObject({
       jobs: {
         qualification: {

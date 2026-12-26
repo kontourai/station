@@ -30,6 +30,7 @@ const HEAD_QUERY = `query($owner: String!, $name: String!, $number: Int!, $curso
       number
       title
       author { login }
+      createdAt
       updatedAt
       mergedAt
       closedAt
@@ -420,6 +421,7 @@ export function normalizeGitHubFeedbackObservation(
             checks: snapshotChecks(rollup, contextNodes),
             reviewDecision,
             mergeability: mergeable,
+            createdAt: text(pr.createdAt),
             updatedAt: text(pr.updatedAt),
             mergedAt: text(pr.mergedAt),
             closedAt: text(pr.closedAt),

@@ -1,0 +1,17 @@
+{
+  "revision": "f604374892d0430ad7b6f4a0a753957083af9628",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Verified the published Plumb 0.3.3 snapshot and tarball integrity. Only the CI development dependency changes. It adds no transitive packages, runtime collection, Android permissions or production advisories.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Verified the published Plumb 0.3.3 snapshot and tarball integrity. Only the CI development dependency changes. It adds no transitive packages, runtime collection, Android permissions or production advisories.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Verified the published Plumb 0.3.3 snapshot and tarball integrity. Only the CI development dependency changes. It adds no transitive packages, runtime collection, Android permissions or production advisories.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Compared the manifest change with the AI SDK and harness documents. The only updated pin is the Guardian development tool Plumb 0.3.3. Engine dependencies, runtime peer declarations, scripts and transport APIs are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Compared the manifest change with the AI SDK and harness documents. The only updated pin is the Guardian development tool Plumb 0.3.3. Engine dependencies, runtime peer declarations, scripts and transport APIs are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Compared the manifest change with the AI SDK and harness documents. The only updated pin is the Guardian development tool Plumb 0.3.3. Engine dependencies, runtime peer declarations, scripts and transport APIs are unchanged.","inputs":["package.json"]}
+  ]
+}
