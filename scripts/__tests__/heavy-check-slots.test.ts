@@ -196,6 +196,72 @@ describe('heavy-check host pressure', () => {
     return env;
   }
 
+  test('spaces starts across Mac pools after release and on the exact boundary', async () => {
+    const { slotDir } = workspace();
+    let now = 1000;
+    const host = {
+      platform: 'darwin' as const,
+      sharedRoot: slotDir,
+      cpus: 15,
+      load: () => 1,
+      memoryPressure: () => 1,
+    };
+    const take = (suffix: string) =>
+      acquireHeavyCheckSlot({
+        env: poolEnv(slotDir + suffix, {
+          STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+        }),
+        host,
+        now: () => now,
+        log: () => {},
+      });
+    const first = await take('-reserved');
+    const record = readFileSync(slotPath(first.dir, first.index), 'utf8');
+    first.release();
+    expect(JSON.parse(record).startGapMs).toBe(20_000);
+    await expect(take('')).rejects.toThrow('20s gap');
+    now += 19_999;
+    await expect(take('-third')).rejects.toThrow('20s gap');
+    expect(existsSync(slotPath(`${slotDir}-third`, 0))).toBe(false);
+    expect(readdirSync(join(`${slotDir}-third`, 'queue'))).toEqual([]);
+    now++;
+    (await take('')).release();
+    await expect(take('-reserved')).rejects.toThrow('20s gap');
+  });
+
+  test('a contended start lock leaves the ticket queued without occupying a slot', async () => {
+    const { slotDir } = workspace();
+    const shared = join(slotDir, 'starts');
+    holdSlot(shared);
+    let now = 0;
+    const log: string[] = [];
+    const slot = await acquireHeavyCheckSlot({
+      env: pressureEnv(`${slotDir}-reserved`),
+      host: {
+        platform: 'darwin',
+        sharedRoot: slotDir,
+        cpus: 15,
+        load: () => 1,
+        memoryPressure: () => 1,
+      },
+      now: () => now,
+      log: (message) => log.push(message),
+      sleep: async () => {
+        expect(existsSync(slotPath(`${slotDir}-reserved`, 0))).toBe(false);
+        const queue = join(`${slotDir}-reserved`, 'queue');
+        const names = readdirSync(queue);
+        expect(names).toHaveLength(1);
+        const ticket = readFileSync(join(queue, names[0]), 'utf8');
+        expect(JSON.parse(ticket).startGapMs).toBe(20_000);
+        rmSync(slotPath(shared, 0));
+        now += 1000;
+      },
+    });
+    slot.release();
+    expect(log[0]).toContain('another check is claiming a start');
+    expect(now).toBe(1000);
+  });
+
   test('keeps the original ticket and no slot through high load and memory pressure, then admits', async () => {
     const { slotDir } = workspace();
     const queue = join(slotDir, 'queue');
