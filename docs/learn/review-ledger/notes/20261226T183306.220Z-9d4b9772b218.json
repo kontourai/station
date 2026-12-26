@@ -1,0 +1,7 @@
+{
+  "revision": "5d65b318db69f6d3d1fa4d3143f63a1102dc3b04",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only a test changed: it now waits until the list of Task references has loaded. The page describes requests to agents and says nothing about loading that list; no sentence is affected.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx"]}
+  ]
+}
