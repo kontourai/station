@@ -1,0 +1,45 @@
+{
+  "revision": "edbdb944a32b00e53caa336b5be4acee7dc79103",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Compared the section on Station's Linux sandbox with bubblewrap.ts and its tests: at most 1,000 entries come back, folders and links always, then files with a dot first; more than 1,000 folders and links refuse the start by name; a probe that runs out of time is tried once more and asked again after five minutes. Corrected the section to say so.","inputs":["docs/design/approval-posture-server-ordered.md","packages/contracts/src/execution-confinement.ts","src-server/providers/__tests__/claude-adapter-seatbelt.test.ts","src-server/security/confinement/__tests__/bubblewrap.test.ts","src-server/security/confinement/bubblewrap.ts","src-server/security/confinement/confinement-provider.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the paragraph on a crowded home folder against bubblewrap.ts: which entries come back, what a session can't read, and that only more than 1,000 folders and links refuse a start. Leftover single files no longer do.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added the record's leftOutFiles field. Checked the other fields of the confinement record against observedConfinementRecord and readConfinementRecord; none changed.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The row for execution-confinement describes the record as content-free and points to its fields. The new optional number of left-out files names no file, so the row stays true.","inputs":["docs/reference/contracts.md","packages/contracts/src/execution-confinement.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the table of protections, the agents item and S4: the sandbox still hides the Station home, the credential store and the session bus. Leaving more files out only hides more.","inputs":["docs/design/local-host-trust.md","src-server/providers/adapters/claude-adapter.ts","src-server/security/confinement/__tests__/confinement-provider.test.ts","src-server/security/confinement/bubblewrap.ts","src-server/security/confinement/confinement-provider.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"The page names the confinement provider contract for a future microVM. The contract gains one optional reader; no provider or level changes.","inputs":["docs/design/hosted-execution-isolation.md","src-server/security/confinement/confinement-provider.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the list of confinement by harness. Claude still gets Seatbelt or bubblewrap and a configuration folder of Station's own. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked where a confined Claude session reads its settings from; unchanged. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the requirements for the Linux sandbox (path, version, user namespace, AppArmor); none changed. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The page says which module owns the Claude adapter; ownership is unchanged. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The page describes module ownership, not the confinement record. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The page cites the adapter for questions and approvals; those paths are untouched. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The page cites the adapter for how Claude is started and with which environment; both unchanged. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The page cites the adapter for agent settings, none of which changed. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The page cites the adapter for tool delivery and approvals; unchanged. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the sentence that a starter runs confined to its folder; still true. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The example starts no confined session and makes no claim about one. The Claude adapter now hands the sandbox's number of left-out files to the confinement record of the start.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The page points to the approval posture design for approval levels. The Linux sandbox section changed there; the levels an automation runs at did not.","inputs":["docs/design/automations.md","docs/design/approval-posture-server-ordered.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The page cites the Connections guide for connecting tool servers. The changed paragraph is about the Linux sandbox and a crowded home folder.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The page points to the Connections guide for setup and saved addresses; those sections are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}
