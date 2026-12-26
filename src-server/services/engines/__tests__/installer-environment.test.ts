@@ -106,6 +106,17 @@ describe('the installer environment', () => {
     expect(JSON.stringify(env)).not.toMatch(/ghp_|sk-fixture|sentinel-value/);
   });
 
+  test('leaves out the module folders of the PowerShell that started Station', () => {
+    // From PowerShell 7; Windows PowerShell then cannot load Get-FileHash.
+    const env = build('win32', {
+      ...WINDOWS_SOURCE,
+      PSModulePath: 'C:\\program files\\powershell\\7\\Modules',
+    });
+    expect(
+      Object.keys(env).filter((name) => /^psmodulepath$/i.test(name)),
+    ).toEqual([]);
+  });
+
   test('points npm at empty config it owns, the public registry and foreground scripts', () => {
     const env = build('linux', POSIX_SOURCE);
     expect(env.npm_config_registry).toBe('https://registry.npmjs.org/');

@@ -53,21 +53,27 @@ describe('the program behind a Windows launcher', () => {
     });
   });
 
-  test('a vendor launcher that hands over to the script beside it', () => {
-    const target = windowsLauncherTarget(
-      'C:\\cursor-agent\\cursor-agent.cmd',
-      CURSOR,
-    );
-    expect(target?.command).toMatch(
-      /\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/,
-    );
-    expect(target?.args).toEqual([
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      'C:\\cursor-agent\\cursor-agent.ps1',
-    ]);
+  test('Cursor: the newest version beside its launcher, without PowerShell', () => {
+    const start = (names: string[]) =>
+      windowsLauncherTarget(
+        'C:\\cursor-agent\\cursor-agent.cmd',
+        CURSOR,
+        () => names,
+      );
+    const newest = 'C:\\cursor-agent\\versions\\2026.12.23-045d656';
+    expect(
+      start([
+        '2026.9.30-aaaaaaa',
+        '2026.12.23-045d656',
+        '2026.12.3-bbbbbbb',
+        'extract-1',
+      ]),
+    ).toEqual({
+      command: `${newest}\\node.exe`,
+      args: [`${newest}\\index.js`],
+      entry: `${newest}\\index.js`,
+    });
+    expect(start(['extract-1'])).toBeNull();
   });
 
   test.each([
@@ -78,10 +84,6 @@ describe('the program behind a Windows launcher', () => {
       forProgram('node_modules\\..\\..\\other.exe'),
     ],
     ['a variable in the path', forScript('node_modules\\%USERNAME%\\x.js')],
-    [
-      'a script folder it does not set itself',
-      CURSOR.replace('set "SCRIPT_DIR=%~dp0"', 'REM'),
-    ],
     ['an unknown text', '@echo off\r\nstart something %*\r\n'],
   ])('refuses %s', (_name, text) => {
     expect(windowsLauncherTarget(LAUNCHER, text)).toBeNull();

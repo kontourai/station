@@ -8224,7 +8224,8 @@ retained installation after a reload. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read
-names the kinds this client knows (`failureKinds`), and the preview list drops
+names the kinds this client knows (`failureKinds`). `installed` says that an
+installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
 The installer hook reads the reviewed command and existing terminal, starts

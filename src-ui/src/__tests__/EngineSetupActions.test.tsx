@@ -93,6 +93,13 @@ afterEach(() => {
   scope = owner;
   vi.unstubAllGlobals();
 });
+/** Program output is a detail: after a failure it stands behind its heading. */
+function openOutput() {
+  expect(screen.queryByTestId('terminal')).toBeNull();
+  fireEvent.click(
+    screen.getByRole('button', { name: /^What the installer printed/ }),
+  );
+}
 function mount(component: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -124,7 +131,12 @@ function serve({
   startEnds?: { exitCode: number; failure?: Record<string, unknown> };
   /** The host refuses to start: nothing runs and the terminal stays as it was. */
   refuseStart?: boolean;
-  failedInstaller?: { exitCode: number; failure?: Record<string, unknown> };
+  failedInstaller?: {
+    exitCode: number;
+    failure?: Record<string, unknown>;
+    /** The program is there and starts, so it counts as installed. */
+    installed?: boolean;
+  };
   repairNeeded?: boolean;
   loseInstallResponse?: boolean;
   /** The host refuses the installer view to anyone but the operator. */
@@ -230,6 +242,7 @@ function serve({
                 canStop: true,
                 terminal,
                 ...(failure ? { failure } : {}),
+                ...(failedInstaller?.installed ? { installed: true } : {}),
               }
             : { terminal };
       } else if (path.endsWith('/station-tools')) {
@@ -428,7 +441,9 @@ test('a turned-off engine whose registered binary went missing offers no install
       onFinished={vi.fn()}
     />,
   );
-  await screen.findByTestId('terminal');
+  await screen.findByRole('button', { name: /^What the installer printed/ });
+  openOutput();
+  expect(screen.getByTestId('terminal')).toBeTruthy();
   for (const name of [
     'Retry installation',
     'Try again',
@@ -554,6 +569,7 @@ test('a failure kind this client has never heard of reads as the installer stopp
       'Google Antigravity wasn’t installed: the installer stopped (exit 9)',
     ),
   ).toBeTruthy();
+  openOutput();
   expect(screen.getByTestId('terminal')).toBeTruthy();
 });
 
@@ -563,7 +579,9 @@ test('output Station did not keep in full is said so, and none kept hides the pa
     failedInstaller: { exitCode: 3, failure: { kind: 'stopped', exitCode: 3 } },
   });
   mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
-  expect(await screen.findByText('Earlier output wasn’t kept.')).toBeTruthy();
+  await screen.findByRole('alert');
+  openOutput();
+  expect(screen.getByText('Earlier output wasn’t kept.')).toBeTruthy();
   expect(screen.getByTestId('terminal')).toBeTruthy();
   cleanup();
   serve({
@@ -637,7 +655,8 @@ test('an installer that failed says why, offers three ways forward and keeps wha
   expect(within(notice).queryByRole('button')).toBeNull();
   const tryAgain = screen.getByRole('button', { name: 'Try again' });
   expect(tryAgain.className).toContain('button--primary');
-  // What the installer printed stays in the terminal below the reason.
+  // What the installer printed is one click away, below the reason.
+  openOutput();
   expect(screen.getByTestId('terminal')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Get Node.js' }));
@@ -656,6 +675,28 @@ test('an installer that failed says why, offers three ways forward and keeps wha
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(/reviewed-installer/)).toBeTruthy();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+test('an installer that ended badly but installed its program counts as installed', async () => {
+  serve({
+    completedTerminal: true,
+    failedInstaller: { exitCode: 1, installed: true },
+    docsUrl: 'https://example.test/install',
+  });
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      onFinished={vi.fn()}
+      lookup={{ looking: true, checkAgain: vi.fn() }}
+    />,
+  );
+  // Station looks for the engine, as after any good install.
+  expect(
+    await screen.findByText(/Looking for Google Antigravity/),
+  ).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/exit code/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Retry|Try again/ })).toBeNull();
 });
 
 test('an installer that stopped for no reason Station knows says so with its exit code', async () => {
@@ -898,6 +939,7 @@ test('a failed install from Home gives its reason and steps in the dialog, and c
     name: 'Install Google Antigravity',
   });
   expect(await within(dialog).findByRole('alert')).toBeTruthy();
+  openOutput();
   expect(within(dialog).getByTestId('terminal')).toBeTruthy();
   // The dialog already says what it is for: no "Review and run" line sits over the notice.
   expect(
@@ -1079,6 +1121,7 @@ test('a retry that starts and ends between two reads leaves the review and shows
       'Station will download and run Google Antigravity’s official installer on Studio Mac:',
     ),
   ).toBeNull();
+  openOutput();
   expect(within(dialog).getByTestId('terminal')).toBeTruthy();
   expect(within(dialog).queryByRole('button', { name: 'Install' })).toBeNull();
   expect(

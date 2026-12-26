@@ -5318,7 +5318,9 @@ terminal-operate authority, and the read reports `allowed` and `canStop` only
 for what the pairing tier of the start and stop routes would admit. The read
 accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
 does not name (other than the five every released client knows) is returned as
-`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+`stopped` with its exit code. `installed: true` in place of a failure means the
+installer ended badly, but its program was missing before, is there now and
+starts. Guided engine setup was a Feature Preview; the
 feature-preview list still carries a `transitional` entry for it, marked on, so
 a client released before it graduated keeps its installer and Station-tool
 controls. The station-tools

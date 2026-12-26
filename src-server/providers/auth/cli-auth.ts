@@ -106,6 +106,7 @@ export function wellKnownInstallDirCandidates(): string[] {
     '/usr/local/bin',
     `${home}/.local/bin`,
     `${home}/.opencode/bin`,
+    `${home}/.kilo/bin`,
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
     ...prefixBin,

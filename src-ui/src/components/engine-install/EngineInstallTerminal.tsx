@@ -167,6 +167,11 @@ function ScopedInstaller({
   const terminal = view?.terminal;
   const running =
     terminal?.status === 'running' || terminal?.status === 'starting';
+  // The installer ended well, or badly but with its program there and starting.
+  const finishedWell =
+    !running &&
+    ((terminal?.status === 'exited' && terminal.exitCode === 0) ||
+      (Boolean(terminal) && view?.installed === true));
   // Try again in the dialog returns to its review instead of stacking a second
   // dialog. It remembers which attempt was on screen when it was pressed, and
   // the review lasts for exactly that attempt: a different one (running, or
@@ -196,8 +201,8 @@ function ScopedInstaller({
   useEffect(() => {
     if (running && terminal) activeTerminal.current = terminal.terminalId;
     if (
-      terminal?.status === 'exited' &&
-      terminal.exitCode === 0 &&
+      terminal &&
+      finishedWell &&
       (activeTerminal.current === terminal.terminalId ||
         request.current === terminal.operationId)
     ) {
@@ -205,7 +210,7 @@ function ScopedInstaller({
       request.current = null;
       onFinished?.();
     }
-  }, [terminal, running, onFinished]);
+  }, [terminal, running, finishedWell, onFinished]);
   const errorReconcile = useBackgroundStatusReconciliation({
     active: Boolean(start.error || stop.error),
     resetKey: `${scope.apiBase}:${scope.authorityKey}:${id}:${Boolean(start.error)}:${Boolean(stop.error)}`,
@@ -225,12 +230,7 @@ function ScopedInstaller({
       return 'pending';
     },
   });
-  const attempt =
-    Boolean(lookup) &&
-    terminal?.status === 'exited' &&
-    terminal.exitCode === 0 &&
-    !running &&
-    installNeeded;
+  const attempt = Boolean(lookup) && finishedWell && installNeeded;
   useInstallStepMode(
     !query.isError && (running || attempt) ? 'managed' : 'offer',
   );
@@ -250,8 +250,7 @@ function ScopedInstaller({
   if (!installNeeded && !running && !terminal) return null;
   // The installer's own end, said in words. A host that does not classify
   // what the installer printed sends nothing here, and the old line stands.
-  const failure =
-    !running && terminal?.exitCode !== 0 ? view.failure : undefined;
+  const failure = !running && !finishedWell ? view.failure : undefined;
   const explained = Boolean(failure) && view.allowed;
   const chooseAnother =
     onChooseAnother ?? (() => navigate('/customize/engines'));
@@ -313,7 +312,7 @@ function ScopedInstaller({
       />
       {!installNeeded && !running && terminal ? (
         <>
-          {installedButFailing && terminal.exitCode === 0 ? (
+          {installedButFailing && finishedWell ? (
             <InstalledButFailing
               engineName={view.name}
               hostName={hostName}
@@ -324,7 +323,7 @@ function ScopedInstaller({
           <InstallerOutput
             terminal={terminal}
             output={view.output}
-            exitCode={terminal.exitCode}
+            exitCode={finishedWell ? null : terminal.exitCode}
             collapsed
             pageLevel={pageLevel}
           />
@@ -425,15 +424,18 @@ function ScopedInstaller({
                 <p role="status">
                   {running
                     ? 'Installing…'
-                    : terminal.exitCode === 0
+                    : finishedWell
                       ? 'Installer finished.'
                       : 'Installation ended. Review the terminal before retrying.'}
                 </p>
               )}
               <InstallerOutput
+                // Open while it runs; the notice says what matters after that.
+                key={failure ? 'failed' : 'open'}
                 terminal={terminal}
                 output={view.output}
                 exitCode={failure ? terminal.exitCode : null}
+                folded={Boolean(failure)}
               />
             </>
           ) : null}
@@ -607,6 +609,7 @@ function InstallerOutput({
   output,
   exitCode,
   collapsed = false,
+  folded = collapsed,
   pageLevel = false,
 }: {
   terminal: {
@@ -618,11 +621,14 @@ function InstallerOutput({
   output: 'complete' | 'truncated' | 'unavailable' | undefined;
   /** Named in the caption when the installer ended badly. */
   exitCode: number | null;
+  /** After a good install: folded, and output that wasn't kept says nothing. */
   collapsed?: boolean;
+  /** Starts closed behind its heading. */
+  folded?: boolean;
   /** A page-level disclosure: its toggle is a direct child of `.page-disclosure`. */
   pageLevel?: boolean;
 }) {
-  const [open, setOpen] = useState(!collapsed);
+  const [open, setOpen] = useState(!folded);
   const label = 'What the installer printed';
   const heading =
     exitCode === null || exitCode === 0
@@ -632,12 +638,13 @@ function InstallerOutput({
   // After a good install nothing was asked about the output, so output Station
   // did not keep says nothing: there is no pane to open and no line to read.
   if (collapsed && output === 'unavailable') return null;
-  const notice =
-    output === 'unavailable'
-      ? notDirect
-      : output === 'truncated'
-        ? 'Earlier output wasn’t kept.'
-        : null;
+  if (output === 'unavailable')
+    return (
+      <div className="engine-install-output">
+        <p className="editor-help">{notDirect}</p>
+      </div>
+    );
+  const notice = output === 'truncated' ? 'Earlier output wasn’t kept.' : null;
   return (
     <div
       className={
@@ -646,7 +653,7 @@ function InstallerOutput({
           : 'engine-install-output'
       }
     >
-      {collapsed ? (
+      {folded ? (
         <DisclosureToggle
           {...(pageLevel ? {} : { className: 'engine-install-output__toggle' })}
           expanded={open}
@@ -659,10 +666,8 @@ function InstallerOutput({
         <p className="editor-help">{heading}</p>
       )}
       {/* Folded, the notice describes the pane, so it shows with the pane. */}
-      {notice && (!collapsed || open) ? (
-        <p className="editor-help">{notice}</p>
-      ) : null}
-      {open && output !== 'unavailable' ? (
+      {notice && open ? <p className="editor-help">{notice}</p> : null}
+      {open ? (
         <div
           className="engine-sign-in__terminal"
           id="engine-install-output-pane"

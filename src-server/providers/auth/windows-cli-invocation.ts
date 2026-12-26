@@ -1,12 +1,12 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { platform } from 'node:os';
 import { win32 } from 'node:path';
 
 /**
- * A `.cmd` or `.bat` that starts one program, read as text. Node.js refuses to
- * start one without a shell (`spawn EINVAL`), and `cmd.exe` would interpret the
- * arguments, so the program behind it is started instead. Three forms are
- * known; any other is refused, never guessed.
+ * A `.cmd` or `.bat` that starts one program. Node.js refuses to start one
+ * without a shell (`spawn EINVAL`), so the program behind it is started
+ * instead, where its text says which one that is. Any other is refused, never
+ * guessed: `cmd.exe` would interpret the arguments.
  */
 const LAUNCHERS = {
   /**
@@ -19,14 +19,13 @@ const LAUNCHERS = {
   nodeProgram: /^\s*SET\s+"_prog=node"\s*$/imu,
   /** npm's launcher for a package that ships a program (`bin/opencode.exe`). */
   program: /^"%dp0%\\(node_modules\\[^"\r\n]+\.exe)"\s+%\*\s*$/imu,
-  /**
-   * A vendor's own launcher that only hands over to the PowerShell script
-   * beside it (Cursor's `cursor-agent.cmd`).
-   */
-  powershell:
-    /^%SystemRoot%\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\\([\w-]+\.ps1)" %\*\s*$/imu,
-  ownDirectory: /^set "SCRIPT_DIR=%~dp0"\s*$/imu,
+  /** Cursor's launcher, whose script starts the newest version beside it. */
+  cursor: /-File "%SCRIPT_DIR%\\cursor-agent\.ps1" %\*\s*$/imu,
 };
+
+/** Cursor's version folders: `2026.12.23-045d656`, some with a build time. */
+const CURSOR_VERSION =
+  /^(\d{4})\.(\d{1,2})\.(\d{1,2})(-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/u;
 
 /** The file a launcher names, below the launcher's own folder. */
 function besideLauncher(launcher: string, relative: string): string | null {
@@ -40,11 +39,40 @@ function besideLauncher(launcher: string, relative: string): string | null {
   return win32.join(win32.dirname(launcher), relative);
 }
 
+export interface WindowsLauncherTarget {
+  command: string;
+  args: string[];
+  /** The file that must be there for this to start. */
+  entry: string;
+}
+
+/** The newest of Cursor's versions, as its own script chooses it. */
+export function newestCursorVersion(names: readonly string[]): string | null {
+  const dated = names.flatMap((name) => {
+    const [, year, month, day, time] = name.match(CURSOR_VERSION) ?? [];
+    return year && month && day
+      ? [
+          {
+            name,
+            at: `${year}${month.padStart(2, '0')}${day.padStart(2, '0')}${time ?? ''}`,
+          },
+        ]
+      : [];
+  });
+  dated.sort((a, b) => b.at.localeCompare(a.at));
+  return dated[0]?.name ?? null;
+}
+
 /** What a launcher's text starts, or null for a form Station does not know. */
 export function windowsLauncherTarget(
   launcher: string,
   text: string,
-): { command: string; args: string[]; entry: string } | null {
+  /** The folders in a folder; a seam for tests on other systems. */
+  foldersIn: (path: string) => string[] = (path) =>
+    readdirSync(path, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => name),
+): WindowsLauncherTarget | null {
   const script = text.match(LAUNCHERS.script);
   if (script?.[1]) {
     const named = /\.(?:js|mjs|cjs)$/iu.test(script[1]);
@@ -58,24 +86,23 @@ export function windowsLauncherTarget(
     const entry = besideLauncher(launcher, program);
     return entry ? { command: entry, args: [], entry } : null;
   }
-  const powershell = text.match(LAUNCHERS.powershell)?.[1];
-  if (powershell && LAUNCHERS.ownDirectory.test(text)) {
-    const entry = besideLauncher(launcher, powershell);
-    return entry
-      ? {
-          command: win32.join(
-            process.env.SystemRoot ?? 'C:\\Windows',
-            'System32\\WindowsPowerShell\\v1.0\\powershell.exe',
-          ),
-          args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', entry],
-          entry,
-        }
-      : null;
+  if (LAUNCHERS.cursor.test(text)) {
+    // Not through PowerShell: without a console it does not hand the engine's
+    // input and output on, and the connection closes at once.
+    const versions = win32.join(win32.dirname(launcher), 'versions');
+    const version = newestCursorVersion(foldersIn(versions));
+    if (!version) return null;
+    const entry = win32.join(versions, version, 'index.js');
+    return {
+      command: win32.join(versions, version, 'node.exe'),
+      args: [entry],
+      entry,
+    };
   }
   return null;
 }
 
-/** Follow a Windows launcher without passing arguments through cmd.exe. */
+/** What to start for a program found on the search path, with its arguments. */
 export function cliInvocation(
   command: string,
   args: readonly string[],
