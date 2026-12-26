@@ -499,8 +499,10 @@
 
 /* With the bar hidden: one quiet handle to bring it back. */
 .live-surface .live-surface__immersive-reveal {
-  background: rgb(0 0 0 / 0.55);
-  border-radius: var(--k-radius-sm);
+  /* The only way back by touch: its edge shows on black and on any page. */
+  background: rgb(0 0 0 / 0.75);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: var(--st-radius-pill);
   color: #fff;
   min-height: 44px;
   min-width: 44px;
@@ -508,6 +510,9 @@
   right: calc(env(safe-area-inset-right, 0px) + var(--k-space-1));
   top: calc(env(safe-area-inset-top, 0px) + var(--k-space-1));
   z-index: 3;
+}
+.live-surface__immersive-reveal svg {
+  font-size: var(--st-title);
 }
 
 /*
