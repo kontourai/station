@@ -558,6 +558,9 @@ Connect's root exports `savePendingExchange` alongside `loadPendingExchange`
 and `clearPendingExchange`. A host can retain the verified destination, target
 connection and activation policy before transferring the request into persistent
 approval chrome. These are Device-flow records, not the server-held peer journal.
+When a request for access runs out, the panel says so and offers **Ask again**,
+also when it is opened again within a day. `hasExpiredRequest` answers that from
+the time and the account alone; the proof, the request and its number are gone.
 
 Pairing offers and pending requests can disclose `kind: 'device' | 'delegation'`;
 absence in an older response means Device. A server's requested delegation kind
@@ -898,7 +901,9 @@ or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. Stopping clears that request's number from the toolbar,
 even during a check. A newer request for the same Station keeps its number.
 If a check was already sent and its outcome is unknown, the device keeps
-the attempt for review. A hidden or offline page waits until it is visible
+the attempt for review. A signed-in guest's own request is asked again
+instead, after a second: the Station spends a request once and refuses it
+afterwards. A hidden or offline page waits until it is visible
 and online to start the next check. Once the Station refuses cookie delivery
 for an added address, subsequent checks for this request use bearer delivery
 directly. On approval during a normal wait, the device connects

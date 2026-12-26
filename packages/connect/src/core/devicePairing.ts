@@ -174,6 +174,8 @@ export interface PendingPairingExchange {
   requiredAccountBinding?: DeviceAccountBindingCandidate;
   /** Server acknowledgment that exchange cannot mint a personal Device. */
   requireAccountBinding?: true;
+  /** The signed-in account that asked. Only that account's page resumes it. */
+  accountId?: string;
   /** Exact saved Station row that owns this request once it leaves the chooser. */
   targetConnectionId?: string;
   /** Snapshot of that row's user-facing label, retained across active-host changes. */
@@ -269,12 +271,79 @@ export function savePendingExchange(
       }
     }
     selectedStorage?.setItem(key, JSON.stringify(exchange));
+    if (exchange.requestKind === 'direct')
+      forgetExpiredRequest(exchange.endpoint, storage);
     notifyPendingExchangeChanged();
   } catch {
     // Storage can be unavailable in private/restricted browser contexts. The
     // exchange still proceeds for this session; it just cannot survive an
     // unmount the way it would with storage available — the pre-fix
     // behavior for this one session, not a crash.
+  }
+}
+
+const EXPIRED_REQUEST_STORAGE_PREFIX = 'station-pairing-expired-request:v1:';
+const EXPIRED_REQUEST_SHOWN_MS = 24 * 60 * 60_000;
+const expiredRequestStorageKey = (endpoint: string) =>
+  `${EXPIRED_REQUEST_STORAGE_PREFIX}${new URL(endpoint).origin}`;
+
+/**
+ * Remembers that a request for access ran out, so that a page opened later can
+ * say so. It keeps nothing that could still be used: not the proof, the
+ * request or its number.
+ */
+export function noteExpiredRequest(
+  pending: PendingPairingExchange,
+  storage?: PairingStorage,
+): void {
+  if (pending.requestKind !== 'direct') return;
+  try {
+    (storage ?? globalThis.localStorage)?.setItem(
+      expiredRequestStorageKey(pending.endpoint),
+      JSON.stringify({
+        accountId: pending.accountId,
+        expiresAt: pending.expiresAt,
+      }),
+    );
+  } catch {
+    // Without storage the page still says it while it is open.
+  }
+}
+
+/** Whether the last request from here, by this account if any, ran out today. */
+export function hasExpiredRequest(
+  endpoint: string,
+  accountId?: string,
+  storage?: PairingStorage,
+): boolean {
+  try {
+    const raw = (storage ?? globalThis.localStorage)?.getItem(
+      expiredRequestStorageKey(endpoint),
+    );
+    if (!raw) return false;
+    const expired = JSON.parse(raw) as {
+      accountId?: string;
+      expiresAt?: number;
+    };
+    return (
+      expired.accountId === accountId &&
+      Date.now() - Number(expired.expiresAt) < EXPIRED_REQUEST_SHOWN_MS
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function forgetExpiredRequest(
+  endpoint: string,
+  storage?: PairingStorage,
+): void {
+  try {
+    (storage ?? globalThis.localStorage)?.removeItem?.(
+      expiredRequestStorageKey(endpoint),
+    );
+  } catch {
+    // Best-effort, matching the writes above.
   }
 }
 
@@ -347,6 +416,8 @@ export function loadPendingExchange(
       !validPendingTarget(parsed) ||
       (parsed.deviceName !== undefined &&
         typeof parsed.deviceName !== 'string') ||
+      (parsed.accountId !== undefined &&
+        typeof parsed.accountId !== 'string') ||
       (parsed.operatorCli !== undefined &&
         knownOperatorCli(parsed.operatorCli) === undefined)
     ) {
@@ -355,6 +426,7 @@ export function loadPendingExchange(
     }
     if (parsed.expiresAt <= Date.now() && parsed.exchangeAttempt !== true) {
       selectedStorage?.removeItem?.(key);
+      noteExpiredRequest(parsed as PendingPairingExchange, storage);
       return null;
     }
     return parsed as PendingPairingExchange;

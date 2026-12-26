@@ -3729,7 +3729,20 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/account-auth',
     createDeploymentAuthenticationRoutes(
-      context.deploymentAuthentication,
+      context.deploymentAuthentication && {
+        ...context.deploymentAuthentication,
+        stationName: () => {
+          try {
+            return (
+              context.configLoader.readAppConfigSync().stationName?.trim() ||
+              undefined
+            );
+          } catch {
+            // Settings that can't be read must not end anybody's sign-in.
+            return undefined;
+          }
+        },
+      },
       context.projectMembership && context.deploymentAuthentication
         ? (request, token, environment) =>
             context.projectMembership!.accept(token, {

@@ -896,6 +896,10 @@ describe('invitation entry through real account SDK requests', () => {
     expect(screen.getByText(/only with the Station owner/)).toBeTruthy();
     expect(screen.queryByText('Approve using a terminal')).toBeNull();
     expect(screen.queryByText('Where to approve it')).toBeNull();
+    // Its address is said once, under Account.
+    expect(
+      screen.getByText(new URL(apiBase).origin).closest('details')?.textContent,
+    ).toContain('Account ·');
     expect(
       await screen.findByRole(
         'button',
@@ -970,6 +974,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       calls.find((call) => call.path.endsWith('/pairing/access-request'))?.body,
     ).toMatchObject({ requireAccountBinding: true });
+  });
+
+  test('names the Station for somebody signed in, and its address for anybody else', async () => {
+    const page = mount({});
+    expect(await screen.findByText(new URL(apiBase).origin)).toBeTruthy();
+    page.unmount();
+    signedIn = true;
+    sessionAccount = { ...account, stationName: 'Studio' } as typeof account;
+    mount({});
+    expect(await screen.findByText('Studio')).toBeTruthy();
+    expect(screen.queryByText(new URL(apiBase).origin)).toBeNull();
   });
 
   test('provider uncertainty offers retry instead of Device approval', async () => {

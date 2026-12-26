@@ -483,6 +483,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
               'notice' in effectiveResolution
                 ? effectiveResolution.notice
                 : undefined,
+            stationAnswered: effectiveResolution.kind === 'access-required',
             onSessionEstablished: handleSessionEstablished,
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
