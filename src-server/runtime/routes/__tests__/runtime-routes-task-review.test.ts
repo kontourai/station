@@ -26,6 +26,10 @@ import { TaskGraphService } from '../../../services/projects/task-graph-service.
 import { TaskOutputModule } from '../../../services/projects/task-output-module.js';
 import { TASK_REVIEW_ITEM_MAX_BYTES } from '../../../services/projects/task-review-module.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
 import { execGit } from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
@@ -92,6 +96,7 @@ test('Task capture refuses operator-device Browser view standing', async () => {
     localProjectIdFor: () => 'alpha',
     authorizeProject: async () => ({ kind: 'operator-device' }),
     isStationInternalRequest: () => false,
+    isAgentRequest: () => false,
     isRequestPrincipalCurrent: () => true,
   });
   const response = await app.request('/task/review/capture-sessions');
@@ -1643,6 +1648,39 @@ describe('Task review through configureRuntimeRoutes', () => {
     expect(opened.status, JSON.stringify(opened.json)).toBe(201);
     const session = opened.json.data;
     expect(session.projectId).toBe(PROJECT_ID);
+    // It may be given to a chat of one's own, and to nobody else's.
+    for (const [chat, owner] of [
+      ['my-chat', LOCAL_OPERATOR_PRINCIPAL_ID],
+      ['their-chat', 'another-person'],
+    ] as const) {
+      e.store.upsertSession({
+        provider: 'claude',
+        threadId: chat,
+        status: 'closed',
+        createdAt: AT,
+        updatedAt: AT,
+      });
+      e.store.appendEvent({
+        eventId: randomUUID(),
+        threadId: chat,
+        sessionId: chat,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: AT,
+        metadata: { userId: owner },
+      });
+    }
+    const giveTo = async (conversationId: string | null) => {
+      const answer = await e.asOperator(
+        'PUT',
+        `/api/browser/sessions/${session.browserSessionId}/chat`,
+        { conversationId },
+      );
+      return [answer.status, answer.json.code ?? answer.json.data.threadId];
+    };
+    expect(await giveTo('their-chat')).toEqual([404, 'chat-not-found']);
+    expect(await giveTo('my-chat')).toEqual([200, 'my-chat']);
+    expect(await giveTo(null)).toEqual([200, undefined]);
     const picker = await e.asOperator(
       'GET',
       `${e.reviewPath}/capture-sessions`,
@@ -1650,6 +1688,15 @@ describe('Task review through configureRuntimeRoutes', () => {
     expect(picker.json.data.sessions).toEqual([
       expect.objectContaining({ browserSessionId: session.browserSessionId }),
     ]);
+    // An agent tool's request is refused here.
+    const marked = await fetch(`${e.base}${e.reviewPath}/capture-sessions`, {
+      headers: {
+        authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+        [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+      },
+    });
+    expect(marked.status).toBe(404);
+    expect(await marked.text()).not.toContain(session.browserSessionId);
     const saved = await e.asOperator('POST', `${e.reviewPath}/captures`, {
       sourceKind: 'browser',
       sourceSessionId: session.browserSessionId,

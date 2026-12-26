@@ -120,6 +120,8 @@ describe('runtime routes: Browser pane personal-host gate', () => {
       '/api/browser',
       '/api/browser-agent',
       '/api/browser/*',
+      // Only binds who is asking, for the check that they may read the chat.
+      '/api/browser/sessions/:browserSessionId/chat',
     ]);
   });
 });

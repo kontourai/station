@@ -1,0 +1,9 @@
+{
+  "revision": "7ae2dc43e5142bda1c5a04fcc80317b1495eae9f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Only the layout of the three choices changed; their names and what they do are as described.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/RepositoryProviderPicker.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the layout of the three choices changed; the page doesn't describe it.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/RepositoryProviderPicker.tsx"]}
+  ]
+}

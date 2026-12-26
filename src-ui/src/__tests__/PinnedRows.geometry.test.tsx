@@ -166,11 +166,16 @@ describe.skipIf(!chromiumAvailable)('pinned items, in a real engine', () => {
             tools: top('tools'),
             engines: top('engines'),
             menuPosition: menu ? getComputedStyle(menu).position : null,
+            rowHeights: [...document.querySelectorAll('[data-pinned-id]')].map(
+              (row) => row.getBoundingClientRect().height,
+            ),
           };
         });
       };
       const before = await rows(closed);
       const during = await rows(open);
+      // A pin's menu stands beside its name: a row is one control high.
+      expect(before.rowHeights).toEqual([32, 32, 32]);
       expect(before.menuPosition).toBeNull();
       expect(during.menuPosition).toBe('fixed');
       expect(during.providers).toBe(before.providers);

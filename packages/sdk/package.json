@@ -83,6 +83,7 @@
     "./pull-request-review": "./src/client/pull-request-review.ts",
     "./conversation-pull-request-links": "./src/client/conversation-pull-request-links.ts",
     "./project-worktrees": "./src/client/project-worktrees.ts",
+    "./folder-reads": "./src/query-domains/folderReads.ts",
     "./worktree-settlement": "./src/client/worktree-settlement.ts",
     "./pull-request-feedback": "./src/client/pull-request-feedback.ts",
     "./pull-request-watch": "./src/client/pull-request-watch.ts",

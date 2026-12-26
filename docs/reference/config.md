@@ -127,7 +127,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `defaultEmbeddingProvider` | string | — | Not currently applied. Typed and settable, but no project-creation path reads it — new projects do not pick up this value. |
 | `defaultEmbeddingModel` | string | — | Not currently applied. Typed and settable, but no project-creation path reads it — new projects do not pick up this value. |
 | `defaultVectorDbProvider` | string | — | Not currently applied. Typed and settable, but no project-creation path reads it — new projects do not pick up this value. |
-| `terminalShell` | string | — | Shell to use for terminal sessions (e.g. `/bin/zsh`); a paired device needs the `coding:exec` grant to change it |
+| `terminalShell` | string | — | Shell to use for terminal sessions (e.g. `/bin/zsh`). On macOS and Linux a shell that isn't installed is passed over for `SHELL`, then `/bin/zsh`, `/bin/bash` and `/bin/sh`; a paired device needs the `coding:exec` grant to change it |
 | `terminalHistoryEnabled` | boolean | `true` | Whether terminals opened afterwards write their output to disk. Off keeps only the in-memory tail. See [Journal](../design/terminal.md#journal). |
 | `terminalHistoryDirectory` | absolute path | `<home>/terminal-journals` | Where terminal history is kept. Ended terminals' history moves there on the next open, usage read or start; a running one moves after it ends. A relative path is refused, and an agent cannot change it. On Windows, a location where Station cannot keep history private to its user (a drive without Windows permissions) is refused. |
 | `terminalHistoryMaxAgeDays` | integer 1–3650 | `30` | Days after a terminal ends before its history is deleted. |

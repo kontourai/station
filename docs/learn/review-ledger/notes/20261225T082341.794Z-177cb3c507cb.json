@@ -1,0 +1,21 @@
+{
+  "revision": "7d8a9f5f045d214ba4bd9bbfa121f637305220c2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the change in ChatDockInboxPanel.css (44px status filter, one inset with the search field) and searched this page for the sidebar, icons and the inbox filter: the scope and status filters are as described, no statement names their size.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Read the changed row measurements in QuietSidebar.test.tsx and the paragraph on the collapsed rail: destinations and their order, with Updates before the account control, are as described.","inputs":["docs/design/pane-relationships.md","src-ui/src/__tests__/QuietSidebar.test.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Read ProjectSidebarFooter.css and the footer paragraph: labelled Customize and Settings rows, an icon-only Updates control and the profile button; collapsed, each row stays an icon. Only spacing and icon size changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/project-sidebar/ProjectSidebarFooter.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Added the rule for the panel's icons and checked it against ProjectSidebar.css, ProjectSidebarRow.tsx, ProjectSidebarApps.tsx and the measured widths in narrow-panel.geometry.test.tsx.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Read ProjectSidebarApps.tsx: the section still shows a hint and Discover when expanded with no Boards and loads its row menus from ProjectSidebarBoards.tsx. Only Discover's mark on the collapsed rail changed.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read ProjectSidebar.css and ProjectSidebarBoards.css and searched this page for sidebar, rail, icon and glyph: its sizes are those of pane headers and the dock, not of the left panel. No statement is affected.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/project-sidebar/ProjectSidebar.css","src-ui/src/components/project-sidebar/ProjectSidebarBoards.css"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Dated review record. Read ProjectSidebarRow.tsx: a collapsed project still opens its views without navigating. The change replaces the rail's number by a dot; the record's statements stand.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Read ProjectSidebarApps.tsx: Discover is still where apps are added, Apps has no plus of its own, and a failed read shows Retry or the rail's warning mark, as this page says.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]}
+  ]
+}

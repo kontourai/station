@@ -6,6 +6,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -88,6 +89,30 @@ describe('choosing what to commit', () => {
       { path: 'new.md', change: 'new', staged: false },
       { path: 'staged.ts', change: 'changed', staged: true },
     ]);
+  });
+
+  it('refuses in another copy that holds the very same change', async () => {
+    const shown = repository();
+    const other = join(realpathSync(temp('station-commit-copy-')), 'copy');
+    shown.git('worktree', 'add', '-q', '-b', 'copy', other);
+    // A deleted file leaves nothing on the disk that could tell them apart.
+    unlinkSync(join(shown.root, 'deleted.ts'));
+    unlinkSync(join(other, 'deleted.ts'));
+    const { revision, files } = await shown.list();
+    expect(files).toEqual([
+      { path: 'deleted.ts', change: 'deleted', staged: false },
+    ]);
+    expect(
+      await commitRepository(
+        other,
+        'Meant for the other folder',
+        { paths: ['deleted.ts'], revision },
+        { projectRoot: other },
+      ),
+    ).toMatchObject({ ok: false, refusal: { code: 'changes-moved' } });
+    expect(await shown.save(['deleted.ts'], revision)).toMatchObject({
+      ok: true,
+    });
   });
 
   it('commits everything that was listed when everything is chosen', async () => {

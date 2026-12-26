@@ -391,6 +391,7 @@ async function loadLifecycleModule(
     // test's childProcessMock keeps owning the sha a build records.
     const childProcess = await import('node:child_process');
     return {
+      gitCommand: () => 'git',
       readGitHeadSha: (cwd: string) =>
         String(
           childProcess.execSync('git rev-parse HEAD', {

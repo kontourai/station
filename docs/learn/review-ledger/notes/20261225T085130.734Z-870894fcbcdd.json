@@ -1,0 +1,7 @@
+{
+  "revision": "2d0b38d647156b29cb8f8e14306ce5052a085715",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Described the trains' shard and statics buckets, checked against ci.yml and the job graph test. Ordinary buckets, the release bot and merge groups are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
