@@ -326,9 +326,11 @@ describe('a phone’s Back to chats says what the chats behind this one are doin
     expect(mark).toHaveLength(1);
     expect(
       Array.from(mark[0].children).map((child) => child.className),
-    ).toEqual(['working-mark', 'count-pill count-pill--attention']);
+    ).toEqual(['working-mark', 'chats-back__unread']);
     expect(count()).toBe('4');
-    expect(described()).toBe('2 other chats are working, 4 unread');
+    // Grey: only what needs the person has the caution colour.
+    expect(back().querySelector('.count-pill--attention')).toBeNull();
+    expect(described()).toBe('2 other chats are working, 4 unread chats');
   });
 
   test('a computer’s toggle turns for every working chat and says how many, without a number', () => {

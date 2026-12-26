@@ -972,9 +972,9 @@ its title in the bar; tap the title to resume it.
 A collapsed Chats list still offers Chats and New chat.
 In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
 or, when reading a subagent, to its parent. Back wears one mark about the chats
-behind the one on screen: it turns while any of them is working, and its place is
-kept while none is, so nothing moves. After it stands the number with unread
-replies. The same facts are its description.
+behind the one on screen: it turns while any of them is working. After it stands
+the number of unread chats, in grey, since it asks for nothing. Both places are
+kept, so the title never moves. The same facts are its description.
 The first time a chat opens, its title, the line under it and Back show while the
 rest of the bar loads
 ([`PendingMobileHeader`](../../src-ui/src/components/chat-dock/PendingMobileHeader.tsx)).

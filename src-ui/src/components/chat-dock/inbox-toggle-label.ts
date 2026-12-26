@@ -2,6 +2,10 @@
 export const chatsWorking = (count: number, other = '') =>
   `${count} ${other}${count === 1 ? 'chat is' : 'chats are'} working`;
 
+/** "3 unread chats": what the number beside a phone's way back counts. */
+const chatsUnread = (count: number) =>
+  `${count} unread ${count === 1 ? 'chat' : 'chats'}`;
+
 /**
  * The inbox toggle's name, the one control that shows and hides the inbox
  * for a keyboard or a screen reader. It carries what the inbox is holding —
@@ -24,7 +28,7 @@ export function inboxToggleLabel(
     !isInboxOpen && needsYou > 0
       ? `${needsYou} need${needsYou === 1 ? 's' : ''} you`
       : null,
-    unread > 0 ? `${unread} unread` : null,
+    unread > 0 ? chatsUnread(unread) : null,
   ].filter(Boolean);
   const verb = isInboxOpen ? 'Hide chats' : 'Show chats';
   return facts.length > 0 ? `${verb}, ${facts.join(', ')}` : verb;
@@ -45,7 +49,7 @@ export function chatsBehind(
   const behind = Math.max(0, working - (frontWorking ? 1 : 0));
   const facts = [
     behind > 0 ? chatsWorking(behind, 'other ') : '',
-    unread > 0 ? `${unread} unread` : '',
+    unread > 0 ? chatsUnread(unread) : '',
   ].filter(Boolean);
   return {
     working: behind,
@@ -64,7 +68,7 @@ export function workingChatsLabel(
 ): string | undefined {
   const facts = [
     working > 0 ? chatsWorking(working) : '',
-    unread > 0 ? `${unread} unread` : '',
+    unread > 0 ? chatsUnread(unread) : '',
   ].filter(Boolean);
   return facts.length > 0 ? facts.join(', ') : undefined;
 }

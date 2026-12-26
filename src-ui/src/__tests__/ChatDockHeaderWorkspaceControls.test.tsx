@@ -570,7 +570,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
   test('the inbox toggle shows the working count and names it', async () => {
     renderWorking({ isInboxOpen: false, inboxNeedsYouCount: 1 }, 2);
     const toggle = await screen.findByRole('button', {
-      name: 'Show chats, 2 chats are working, 1 needs you, 2 unread',
+      name: 'Show chats, 2 chats are working, 1 needs you, 2 unread chats',
     });
     expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
       '2',
@@ -627,7 +627,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     renderWorking({ showInboxToggle: false }, 1);
     await screen.findByRole('button', { name: /^More dock actions/ });
     const trigger = screen.getByRole('button', {
-      name: 'More dock actions — 2 chats are working, 1 unread',
+      name: 'More dock actions — 2 chats are working, 1 unread chat',
     });
     expect(
       trigger.querySelector('.action-overflow__status-dot'),

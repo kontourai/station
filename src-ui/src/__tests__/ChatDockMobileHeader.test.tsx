@@ -415,9 +415,9 @@ describe('mobile conversation focus', () => {
     const back = screen.getByRole('button', { name: 'Chats' });
     // The name is unchanged; what the mark means is the description, for a
     // screen reader, and the tooltip, for a pointer.
-    expect(describedBy(back)).toBe('2 other chats are working, 3 unread');
+    expect(describedBy(back)).toBe('2 other chats are working, 3 unread chats');
     expect(back.getAttribute('title')).toBe(
-      'Back to chats, 2 other chats are working, 3 unread',
+      'Back to chats, 2 other chats are working, 3 unread chats',
     );
     // One mark, drawn for the eye only: the working dot, then the count.
     const marks = back.querySelectorAll('.chats-back__behind');
@@ -425,8 +425,9 @@ describe('mobile conversation focus', () => {
     expect(marks[0].getAttribute('aria-hidden')).toBe('true');
     expect(
       Array.from(marks[0].children).map((child) => child.className),
-    ).toEqual(['working-mark', 'count-pill count-pill--attention']);
+    ).toEqual(['working-mark', 'chats-back__unread']);
     expect(back.querySelector('.count-pill')?.textContent).toBe('3');
+    expect(back.querySelector('.count-pill--attention')).toBeNull();
     // Chat actions no longer wears a mark of its own.
     const actions = screen.getByRole('button', { name: 'Chat actions' });
     expect(actions.getAttribute('aria-describedby')).toBeNull();
@@ -462,7 +463,7 @@ describe('mobile conversation focus', () => {
     renderHeader({ unreadCount: 12 });
     const back = screen.getByRole('button', { name: 'Chats' });
     expect(back.querySelector('.count-pill')?.textContent).toBe('9+');
-    expect(describedBy(back)).toBe('12 unread');
+    expect(describedBy(back)).toBe('12 unread chats');
   });
 
   test('nothing waiting means no mark and no description', () => {

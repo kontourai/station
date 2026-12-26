@@ -152,6 +152,12 @@
   margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-2);
 }
 
+/* Room for "9+". */
+.chats-back__unread {
+  display: inline-flex;
+  inline-size: 24px;
+}
+
 /* The inbox toggle carries the working chats' count, and a dot for unread
    replies; both facts are also in its name. */
 .chat-dock__inbox-toggle {

@@ -803,12 +803,16 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         expect(m.arrowBox!.width, label).toBe(44);
         expect(m.arrow!.left, label).toBe(quiet.arrow!.left);
         expect(m.marks, label).toBe(1);
-        expect(m.backSays, label).toBe('1 other chat is working, 3 unread');
+        expect(m.backSays, label).toBe(
+          '1 other chat is working, 3 unread chats',
+        );
         expect(m.countText, label).toBe('3');
         expect(Math.abs(m.count!.middle - m.arrow!.middle), label).toBeLessThan(
           0.75,
         );
         expect(m.dot!.left, label).toBe(working.dot!.left);
+        // The number's place was kept, so the title stands where it stood.
+        expect(m.titleStart, label).toBe(quiet.titleStart);
         expect(m.count!.left, label).toBe(m.dot!.right + 4);
         expect(m.count!.right, label).toBeLessThanOrEqual(m.back!.right);
 
