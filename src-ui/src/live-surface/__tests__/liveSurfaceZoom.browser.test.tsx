@@ -84,7 +84,13 @@ async function layOut(markup: string, size = { width: 400, height: 250 }) {
           height: rect.height,
         };
       };
-      return { canvas: box('canvas'), stage: box('.live-surface__stage') };
+      return {
+        canvas: box('canvas'),
+        stage: box('.live-surface__stage'),
+        fullScreen: document.querySelector('.live-surface__fullscreen')
+          ? box('.live-surface__fullscreen')
+          : null,
+      };
     });
   } finally {
     await page.close();
@@ -138,8 +144,11 @@ test.each([
   async (_name, size, left) => {
     layoutStage(size);
     const h = canvasHarness();
-    const { container } = await renderCanvas(h, { pageAtTop: true });
-    const { canvas, stage } = await layOut(
+    const { container } = await renderCanvas(h, {
+      pageAtTop: true,
+      fullScreenButton: true,
+    });
+    const { canvas, stage, fullScreen } = await layOut(
       (container.querySelector('.live-surface') as HTMLElement).outerHTML,
       size,
     );
@@ -149,6 +158,11 @@ test.each([
       width: 400,
       height: 250,
     });
+    // Full screen is inside the page's corner, as far from one edge as the other.
+    const right = (box: typeof canvas) => box.left + box.width;
+    const bottom = (box: typeof canvas) => box.top + box.height;
+    expect(right(canvas) - right(fullScreen!)).toBe(8);
+    expect(bottom(canvas) - bottom(fullScreen!)).toBe(8);
     // The mapping takes the canvas for the page: its corners are the page's.
     const frame = { width: 1280, height: 800, deviceScaleFactor: 2 };
     expect(

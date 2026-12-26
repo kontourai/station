@@ -426,9 +426,10 @@
 }
 
 .live-surface .live-surface__assist,
+/* In the corner of the page, not of the space around it. */
 .live-surface .live-surface__fullscreen {
   border-radius: var(--st-radius-pill);
-  bottom: var(--k-space-2);
+  bottom: calc(var(--k-space-2) + var(--page-below, 0px));
 }
 .live-surface .live-surface__assist {
   left: var(--k-space-2);
@@ -442,7 +443,7 @@
   transform: rotate(18deg) scale(1.15);
 }
 .live-surface__fullscreen {
-  right: var(--k-space-2);
+  right: calc(var(--k-space-2) + var(--page-beside, 0px));
 }
 
 /* On a fine pointer the pane's Full screen waits for hover or focus (the

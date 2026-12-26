@@ -1864,6 +1864,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       <div
         className={`live-surface__stage${fitting ? ' live-surface__stage--fit' : ''}`}
         ref={stageRef}
+        style={
+          pageBox && stageBox
+            ? ({
+                '--page-below': `${stageBox.height - pageBox.height}px`,
+                '--page-beside': `${(stageBox.width - pageBox.width) / 2}px`,
+              } as CSSProperties)
+            : undefined
+        }
         data-zoomed={zoom.scale > 1 ? '' : undefined}
       >
         {immersive && chromeShown ? null : inputNotice}
