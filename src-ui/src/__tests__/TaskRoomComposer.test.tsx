@@ -320,6 +320,8 @@ test('adding a Task reference keeps the request editable until the user sends it
     await screen.findByRole('button', { name: 'Task references' }),
   );
   fireEvent.click(screen.getByRole('menuitem', { name: 'Task context' }));
+  // The list is a file of its own, and a busy computer takes its time.
+  await act(() => vi.dynamicImportSettled());
   fireEvent.click(
     await screen.findByRole('checkbox', { name: /Agreed brief/ }),
   );
