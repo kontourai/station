@@ -277,8 +277,13 @@ test.describe('Inbox with persisted Station updates', () => {
     const restore = await preferencesToRestore(authenticatedRequest);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+    // Needs attention lists the request; All lists the update too.
+    await expect(listRow(page, APPROVAL_TITLE)).toBeVisible();
+    await views(page).getByRole('tab', { name: 'All', exact: true }).click();
+    await expect(listRow(page, UPDATE_TITLE)).toBeVisible();
+    await views(page)
+      .getByRole('tab', { name: /^Needs attention/ })
+      .click();
     await capture('inbox-before-1440.png');
     try {
       const details = page.getByRole('region', {
@@ -406,7 +411,8 @@ test.describe('Inbox with persisted Station updates', () => {
     const title = 'Report completed during startup';
     try {
       await page.goto('/inbox');
-      await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+      await views(page).getByRole('tab', { name: 'All', exact: true }).click();
+      await expect(listRow(page, UPDATE_TITLE)).toBeVisible();
       await expect.poll(() => waiting).toBe(true);
       const created = await authenticatedRequest.post(`${API}/notifications`, {
         data: { category: 'info', title, priority: 'high' },
@@ -427,7 +433,7 @@ test.describe('Inbox with persisted Station updates', () => {
     } finally {
       release();
     }
-    await expect(updatesRegion(page).getByText(title)).toBeVisible();
+    await expect(listRow(page, title)).toBeVisible();
     await expect(
       page.getByTestId('toast-card').filter({ hasText: title }),
     ).toHaveCount(0);

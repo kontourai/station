@@ -36,6 +36,9 @@ const stationData: Plugin = {
         "export const useThisStationName = () => 'Studio';",
       '../../hooks/useSurfaceVisibilityFlags':
         'export const useSurfaceVisibilityFlags = () => new Set();',
+      // One Station: no Fleet row, as before the preview retired.
+      '../../hooks/useSecondStation':
+        'export const useFleetVisible = () => false;',
       '../settings/StationNameControl':
         'export const StationNameControl = () => null;',
       './PendingAccessRequests':

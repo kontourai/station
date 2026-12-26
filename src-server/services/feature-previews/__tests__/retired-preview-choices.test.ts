@@ -231,10 +231,11 @@ describe('one lift over the whole table', () => {
   });
 
   test('GitHub automation webhooks, watches and chat posts stay off for a home that never turned their previews on', async () => {
-    for (const saved of [
+    const homes: Record<string, boolean>[] = [
       {},
       { 'coordinator-session': true, 'github-automation-actions': false },
-    ]) {
+    ];
+    for (const saved of homes) {
       const { dir, configLoader } = await home(saved);
       await lift(dir, configLoader);
       expect(
