@@ -74,7 +74,6 @@
 }
 
 .flow-run-console__run-id {
-  font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
@@ -115,7 +114,6 @@
 
 .flow-run-console__detail-title {
   margin: 0;
-  font-family: var(--k-font-mono);
   font-size: var(--k-text-lg);
   color: var(--k-text);
   overflow-wrap: anywhere;
@@ -241,6 +239,71 @@
   flex-wrap: wrap;
 }
 
+/* How a check stands wraps below its name on a phone, on the same edge. */
+.flow-run-console .flow-gate-card__header {
+  justify-content: space-between;
+}
+
+.flow-run-console .flow-gate-card__attempt {
+  margin-inline-start: 0;
+}
+
+/* What is missing is said in words, unlike the ids in the details. */
+.flow-run-console .flow-gate-card__missing--words li {
+  font-family: inherit;
+}
+
+/* Both parts that open look the same and stand apart from the actions. */
+.flow-run-console .disclosure-toggle {
+  justify-self: start;
+  align-self: flex-start;
+  min-height: max(32px, var(--touch-target-min, 0px));
+  font-size: var(--k-text-sm);
+}
+
+.flow-run-console .flow-gate-card .disclosure-toggle {
+  margin-top: var(--k-space-2);
+}
+
+.flow-run-console .flow-gate-card .disclosure-toggle + div:not([hidden]) {
+  padding-top: var(--k-space-2);
+}
+
+.flow-run-console__more {
+  display: grid;
+  gap: var(--k-space-4);
+}
+
+.flow-run-console__more[hidden] {
+  display: none;
+}
+
+.flow-accept-exception {
+  display: grid;
+  gap: var(--k-space-4);
+}
+
+/* The label is a word like the others in this form, not a code. */
+.flow-accept-exception .field__label {
+  font-family: inherit;
+  text-transform: none;
+}
+
+/* What counts as passed and what is missing read as one statement. */
+.flow-accept-exception__effect {
+  display: grid;
+  gap: var(--k-space-2);
+}
+
+.flow-accept-exception p,
+.flow-accept-exception ul {
+  margin: 0;
+}
+
+.flow-accept-exception ul {
+  padding-inline-start: var(--k-space-4);
+}
+
 /* Narrow panes, including phones, use one scroll region. The empty detail
    has no keyboard control of its own. */
 @container flow-console (max-width: 768px) {
@@ -257,6 +320,11 @@
 
   .flow-run-console__detail {
     padding: var(--k-space-3);
+  }
+
+  /* Room to scroll a linked run to the top while it is still loading. */
+  .flow-run-console__detail--linked {
+    min-height: 100dvh;
   }
 }
 

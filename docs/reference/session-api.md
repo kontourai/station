@@ -2916,12 +2916,26 @@ the two that used to be reachable only from `/review-queue`:
 - `kind: 'proposed-change'` — one pending proposed change, derived from
   `status: 'pending'` on the proposed-change store. Its `source.proposedChangeId`
   is what the existing `POST /api/proposed-changes/:id/approve|reject` routes
-  act on; the projection itself decides nothing.
+  act on; the projection itself decides nothing. Each change is approved on its
+  own: `POST /api/proposed-changes/bulk/reject` rejects several at once, and no
+  address approves several.
 - `kind: 'gate-review'` — one Survey/Flow gate review session with items awaiting
   a recorded decision, derived from `pendingDecisions > 0` on the same aggregate
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
+
+`kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
+reads the runs in each Project's folder and projects one item for every gate
+that is out of attempts and has no accepted exception. Such an item has no
+`source.threadId`. A caller is sent it only when it may read the Project and is
+a person whom the run's exception route admits; the item then carries
+`viewerCanAccept: true`. Project members, agents, paired Stations, unknown
+callers and hosted tenant reads are sent none. A run does not record who started
+it, so that person is not told apart. `step`, `run` and `missing` carry the
+definition's own words, and `stoppedAt` says when the last attempt failed. A
+decision made through this Station shows on the next read, one made by another
+tool within ten seconds.
 
 `pendingDecisions` is counted by the review service. It is not
 `summary.unresolved`: an escalated or resolved item can still lack a decision
