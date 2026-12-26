@@ -4,7 +4,7 @@ import {
   LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS,
   localUiSessionIdentityDeadlineMs,
 } from './local-ui-session-retry';
-import { isStationUiProxyUnavailableResponse } from './station-ui-proxy';
+import { readStationUiProxyUnavailable } from './station-ui-proxy';
 
 const FRAGMENT_KEY = 'station-ui-bootstrap';
 const capturedTokens = new Set<string>();
@@ -33,8 +33,20 @@ export type LocalUiAccessNotice =
 
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }
-  | { kind: 'host-unavailable' }
+  /** `starting`: the Station has not answered anybody since it was started. */
+  | { kind: 'host-unavailable'; starting?: true; failedStarts?: string }
   | { kind: 'access-required'; notice?: LocalUiAccessNotice };
+
+function hostUnavailable(
+  state: Exclude<
+    Awaited<ReturnType<typeof readStationUiProxyUnavailable>>,
+    false
+  >,
+): Extract<LocalUiSessionResolution, { kind: 'host-unavailable' }> {
+  return state === 'away'
+    ? { kind: 'host-unavailable' }
+    : { kind: 'host-unavailable', ...state };
+}
 
 /**
  * Which attempt of `LOCAL_UI_SESSION_ATTEMPT_LIMIT` is in flight, as a
@@ -114,9 +126,8 @@ async function exchangeLauncherToken(
         body: JSON.stringify({ token }),
       },
     );
-    if (await isStationUiProxyUnavailableResponse(response)) {
-      return { kind: 'host-unavailable' };
-    }
+    const unavailable = await readStationUiProxyUnavailable(response);
+    if (unavailable) return hostUnavailable(unavailable);
     return response.ok
       ? { kind: 'authenticated' }
       : {
@@ -186,12 +197,13 @@ async function readLocalUiIdentity(
             signal: controller.signal,
           },
     );
-    if (await isStationUiProxyUnavailableResponse(response)) {
+    const unavailable = await readStationUiProxyUnavailable(response);
+    if (unavailable) {
       // The Station-owned UI proxy answered, but its sibling host could not.
       // That says nothing about whether this browser's existing HttpOnly
       // session is valid, so preserve the access context rather than
       // demoting the browser to first-run pairing.
-      return { kind: 'host-unavailable' };
+      return hostUnavailable(unavailable);
     }
     return response.ok
       ? { kind: 'authenticated' }
@@ -245,6 +257,8 @@ export function resolveLocalUiSession(
           identityTarget?.(),
         );
         if (resolution.kind !== 'host-unavailable') return resolution;
+        // Nothing to hurry: the gate says so and asks again until it answers.
+        if (resolution.starting) return resolution;
         // Superseded: answer whatever the last real observation was and stop.
         if (generation !== resolutionGeneration) return resolution;
         const retryIn = LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS[retry];

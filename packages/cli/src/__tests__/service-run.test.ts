@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   claimHostOwner,
+  type InstanceConfig,
   readInstanceRegistry,
   removeInstance,
   upsertInstance,
@@ -19,6 +20,8 @@ import {
 } from '@kontourai/station-shared/instance-registry';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { supervisorRunDir } from '@kontourai/station-supervisor/protocol';
+import { recordFailedStart } from '@kontourai/station-supervisor/start-record';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
@@ -30,7 +33,9 @@ import type {
   InstanceStateRecord,
   StartOptions,
 } from '../commands/lifecycle.js';
+import type { ServiceLauncherLink } from '../commands/service-launcher-link.js';
 import { superviseService } from '../commands/service-run.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 
 // The real reader, observable: one test leaves `hostPressure` uninjected to
 // prove the supervisor's production default is this module's reader.
@@ -61,6 +66,8 @@ const SERVICE_BASE = join(SERVICE_TEMP_ROOT, 'station-service');
 afterAll(() => {
   rmSync(SERVICE_TEMP_ROOT, { force: true, recursive: true });
 });
+
+const makeTempDir = trackTempDirs();
 
 const lifecycle = {
   baseDir: SERVICE_BASE,
@@ -200,6 +207,10 @@ function makeSupervisor(options: {
   };
 }
 
+// Each step asks this computer about processes, and a busy one is late.
+const eventually = (check: () => void) =>
+  vi.waitFor(check, { timeout: 10_000 });
+
 describe('service supervisor', () => {
   test('maintains the desktop companion only while its owned service remains alive', async () => {
     const collect = vi
@@ -219,6 +230,126 @@ describe('service supervisor', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
+
+  test('waits for the Station that uses the folder, says so once, writes nothing meanwhile, then goes on by itself', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const order: string[] = [];
+    let locked = true;
+    let looks = 0;
+    await superviseService(lifecycle, {
+      exit: vi.fn(),
+      collect: vi
+        .fn()
+        .mockResolvedValue(instanceStatus(okChild(11), okChild(12))) as never,
+      desktopCompanion: { check: vi.fn() },
+      processIsAlive: () => true,
+      onSignal: vi.fn(),
+      publishServiceLiveness: () => order.push('publish'),
+      claimServiceHost: () => {
+        order.push('claim');
+        return { won: true, published: false };
+      },
+      serviceHostIsOwned: () => true,
+      homeIsLocked: () => {
+        looks += 1;
+        if (looks < 6) expect(order).toEqual([]);
+        locked = looks < 6;
+        return locked;
+      },
+      // Only the looks at the folder: the watch that follows never ends.
+      setTimer: (callback) => {
+        if (locked) queueMicrotask(callback);
+        return 1 as never;
+      },
+      start: async () => {
+        order.push('start');
+      },
+      stop: vi.fn(),
+    }).catch(() => {});
+    expect(order.slice(0, 2)).toEqual(['claim', 'start']);
+    expect(
+      log.mock.calls.filter(([line]) => /already running/.test(String(line))),
+    ).toHaveLength(1);
+  });
+
+  test('somebody else who was quicker is waited for, and is no failed start', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = vi.fn();
+    // Free, then taken by the other one, then free again.
+    const locked = [false, true, true, false];
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('did not start'))
+      .mockResolvedValue(undefined);
+    const supervision = superviseService(lifecycle, {
+      exit,
+      collect: vi
+        .fn()
+        .mockResolvedValue(instanceStatus(okChild(11), okChild(12))) as never,
+      desktopCompanion: { check: vi.fn() },
+      processIsAlive: () => true,
+      onSignal: vi.fn(),
+      publishServiceLiveness: vi.fn(),
+      claimServiceHost: () => ({ won: true, published: false }),
+      serviceHostIsOwned: () => true,
+      homeIsLocked: () => locked.shift() ?? false,
+      setTimer: (callback, ms) => {
+        if (ms <= 1_000) queueMicrotask(callback);
+        return 1 as never;
+      },
+      start,
+      stop: vi.fn(),
+    });
+    await supervision;
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(exit).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalledWith(
+      expect.stringContaining('start failed'),
+      expect.anything(),
+    );
+  });
+
+  test.each([
+    { failures: 0, pause: 5_000 },
+    { failures: 2, pause: 5_000 },
+    { failures: 3, pause: 15_000 },
+    { failures: 6, pause: 120_000 },
+    { failures: 40, pause: 900_000 },
+  ])(
+    'after $failures failed starts in a row the next try waits $pause ms',
+    async ({ failures, pause }) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const baseDir = makeTempDir('service-run-pause-');
+      const runDir = supervisorRunDir(baseDir);
+      mkdirSync(runDir, { recursive: true });
+      // Written by the supervisors of earlier runs of the service.
+      for (let n = 0; n < failures; n += 1)
+        recordFailedStart(runDir, 'service-test', { reason: 'exited' }, 1_000);
+      const exit = vi.fn();
+      const setTimer = vi.fn((callback: () => void, _ms: number) => {
+        callback();
+        return 1 as never;
+      });
+      await superviseService(
+        { ...lifecycle, baseDir },
+        {
+          exit,
+          now: () => 1_000,
+          onSignal: vi.fn(),
+          publishServiceLiveness: vi.fn(),
+          claimServiceHost: () => ({ won: true, published: false }),
+          serviceHostIsOwned: () => true,
+          setTimer,
+          start: vi.fn().mockRejectedValue(new Error('did not start')),
+          stop: vi.fn(),
+        },
+      );
+      expect(setTimer.mock.calls[0]?.[1]).toBe(pause);
+      // It gives this run up, never the service: the manager starts it again.
+      expect(exit).toHaveBeenCalledWith(1);
+    },
+  );
 
   test('waits for an in-flight start to publish before SIGTERM cleanup exits', async () => {
     let finishStart: (() => void) | undefined;
@@ -1348,7 +1479,6 @@ describe('service supervisor', () => {
  * ever wrote a live service record.
  */
 describe('supervised service liveness (station#3064)', () => {
-  const makeTempDir = trackTempDirs();
   const serviceLifecycle = (baseDir: string) => ({
     baseDir,
     homeSource: '--base' as const,
@@ -1405,6 +1535,135 @@ describe('supervised service liveness (station#3064)', () => {
     // #1983: origin policy is the installer's, and every liveness write
     // must preserve it — an UPDATE, not a claim.
     expect(entry.env).toEqual({ ALLOWED_ORIGINS: 'https://paired.example' });
+  });
+
+  const live = (type: InstanceConfig['type'], more = {}) => ({
+    port: 3242,
+    type,
+    status: 'running',
+    pid: process.ppid,
+    birth: lookupProcessBirthFingerprint(process.ppid)!,
+    ...more,
+  });
+  const launcher = () =>
+    ({
+      context: {},
+      onReady: vi.fn(),
+      tick: vi.fn(),
+    }) as unknown as ServiceLauncherLink;
+
+  /** How often it looked before it started; the entry goes with the third. */
+  async function looksBeforeStart(
+    id: string,
+    entry: InstanceConfig,
+    launcherLink: ServiceLauncherLink | null = null,
+  ) {
+    const home = makeTempDir('station-svc-whose-');
+    upsertInstance(id, entry, home);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let looks = 0;
+    let started: { looks: number; homeIsTaken: boolean } | undefined;
+    await superviseService(serviceLifecycle(home), {
+      collect: readyCollect() as never,
+      exit: vi.fn(),
+      launcherLink,
+      needsBuildForInstance: () => false,
+      onSignal: vi.fn(),
+      processIsAlive: () => true,
+      setTimer: (callback) => {
+        if (!started) {
+          looks += 1;
+          if (looks === 3) removeInstance(id, home);
+          queueMicrotask(callback);
+        }
+        return 1 as never;
+      },
+      start: async (opts) => {
+        // What the start itself asks before it opens the home.
+        started = { looks, homeIsTaken: opts!.homeIsTaken!() };
+      },
+      stop: vi.fn(),
+    });
+    return started;
+  }
+
+  test.each([
+    ['one started by hand', 'default', live('inline')],
+    ['an earlier process of this service', 'service-test', live('service')],
+  ])(
+    'waits for an older Station that holds no lock: %s',
+    async (_, id, entry) => {
+      expect(await looksBeforeStart(id, entry)).toEqual({
+        looks: 3,
+        homeIsTaken: false,
+      });
+    },
+  );
+
+  test.each([
+    [
+      'the installer that reserved it',
+      live('service', { status: 'installing' }),
+      null,
+    ],
+    ['the launcher that started it', live('service'), launcher()],
+    [
+      'a process that is gone',
+      live('service', { birth: 'another start' }),
+      null,
+    ],
+    ['nobody that can be proven', live('service', { birth: undefined }), null],
+  ])(
+    'takes its own entry over at once: it names %s',
+    async (_, entry, link) => {
+      expect(await looksBeforeStart('service-test', entry, link)).toEqual({
+        looks: 0,
+        homeIsTaken: false,
+      });
+    },
+  );
+
+  test('an entry nobody can prove leaves the last word to the lock of the folder', async () => {
+    const home = makeTempDir('station-svc-whose-');
+    const other = await holdStationHome(home);
+    const entry = live('service', { pid: other.pid, birth: undefined });
+    upsertInstance('service-test', entry, home);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let looks = 0;
+    const start = vi.fn(async (_opts?: StartOptions) => {
+      expect(other.signalCode).toBe('SIGKILL');
+    });
+    const supervision = superviseService(serviceLifecycle(home), {
+      collect: readyCollect() as never,
+      exit: vi.fn(),
+      launcherLink: null,
+      needsBuildForInstance: () => false,
+      onSignal: vi.fn(),
+      processIsAlive: () => true,
+      setTimer: (callback) => {
+        if (start.mock.calls.length === 0) {
+          looks += 1;
+          // While the other one lives, it is neither started beside nor
+          // written over.
+          if (looks <= 3)
+            expect(
+              readInstanceRegistry(home).instances['service-test'],
+            ).toMatchObject({ pid: other.pid });
+          if (looks === 3) {
+            other.once('exit', callback);
+            other.kill('SIGKILL');
+          } else setTimeout(callback, 5);
+        }
+        return 1 as never;
+      },
+      start,
+      stop: vi.fn(),
+    });
+    await supervision;
+    expect(looks).toBeGreaterThanOrEqual(3);
+    expect(start).toHaveBeenCalledOnce();
+    // The start asks the same once more before it opens the folder.
+    expect(start.mock.calls[0]![0]!.homeIsTaken!()).toBe(false);
   });
 
   test('retracts liveness on shutdown without disturbing policy', async () => {
@@ -1521,7 +1780,7 @@ describe('supervised service liveness (station#3064)', () => {
     // Poll for the retract to have RUN (the supervisor exits), rather than
     // sleeping a fixed budget — the adjacent shutdown test's idiom, and this
     // host's load history is exactly why a wall-clock budget is a bad bet.
-    await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+    await eventually(() => expect(exit).toHaveBeenCalled());
 
     const entry = readInstanceRegistry(home).instances['service-test'];
     expect(entry.pid).toBe(newerPid);
@@ -1561,17 +1820,17 @@ describe('supervised service liveness (station#3064)', () => {
       },
     });
     for (let i = 0; i < 6; i++) {
-      await vi.waitFor(() => expect(ticks.length).toBe(1));
+      await eventually(() => expect(ticks.length).toBe(1));
       ticks.shift()!();
     }
-    await vi.waitFor(() => expect(delays).toHaveLength(7));
+    await eventually(() => expect(delays).toHaveLength(7));
     expect(delays).toEqual([5000, 10000, 20000, 30000, 30000, 30000, 30000]);
     expect(errors).toHaveBeenCalledTimes(1);
     expect(start).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
     signals.get('SIGTERM')!();
     await supervision;
-    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+    await eventually(() => expect(exit).toHaveBeenCalledWith(0));
     expect(
       stop,
       'waiting must never stop the foreign owner',
@@ -1667,7 +1926,7 @@ describe('supervised service liveness (station#3064)', () => {
           return 1 as never;
         },
       });
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(stop).toHaveBeenCalledWith({
         instanceName: 'service-test',
         stateHome: home,
@@ -1685,7 +1944,7 @@ describe('supervised service liveness (station#3064)', () => {
         'refused publication must reap the running host',
       ).toBe(true);
       ticks.shift()!();
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(start).toHaveBeenCalledTimes(1);
       upsertInstance(
         'other-desktop',
@@ -1818,8 +2077,8 @@ describe('supervised service liveness (station#3064)', () => {
             sameIdReplacement ? 'service-test' : 'replacement'
           ];
         ticks.shift()!();
-        await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
-        await vi.waitFor(() => expect(ticks).toHaveLength(1));
+        await eventually(() => expect(stop).toHaveBeenCalledOnce());
+        await eventually(() => expect(ticks).toHaveLength(1));
         expect(
           retiredHost.exitCode !== null || retiredHost.signalCode !== null,
           'ownership loss must reap the running host',
@@ -1842,7 +2101,7 @@ describe('supervised service liveness (station#3064)', () => {
         ).toEqual(replacementEntry);
         for (let tick = 0; tick < 3; tick++) {
           ticks.shift()!();
-          await vi.waitFor(() => expect(ticks).toHaveLength(1));
+          await eventually(() => expect(ticks).toHaveLength(1));
         }
         expect(start).toHaveBeenCalledOnce();
         expect(stop).toHaveBeenCalledOnce();
@@ -1857,14 +2116,14 @@ describe('supervised service liveness (station#3064)', () => {
         if (!sameIdReplacement) removeInstance('service-test', home);
         if (loss === 'id') removeInstance('renamed-owner', home);
         ticks.shift()!();
-        await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
-        await vi.waitFor(() => expect(ticks).toHaveLength(1));
+        await eventually(() => expect(start).toHaveBeenCalledTimes(2));
+        await eventually(() => expect(ticks).toHaveLength(1));
         expect(
           readInstanceRegistry(home).instances['service-test'],
         ).toMatchObject({ pid: process.pid, status: 'running' });
         expect(exit).not.toHaveBeenCalled();
         signals.get('SIGTERM')!();
-        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+        await eventually(() => expect(exit).toHaveBeenCalledWith(0));
       } finally {
         await reap(host);
         await reap(replacement);
@@ -1898,7 +2157,7 @@ describe('supervised service liveness (station#3064)', () => {
       const registryBytes = readFileSync(path);
       writeFileSync(path, '{unreadable');
       ticks.shift()!();
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(warnings).toHaveBeenCalledWith(
         expect.stringContaining('continuing until a successful read'),
       );
@@ -1906,7 +2165,7 @@ describe('supervised service liveness (station#3064)', () => {
       expect(exit).not.toHaveBeenCalled();
       writeFileSync(path, registryBytes);
       ticks.shift()!();
-      await vi.waitFor(() => expect(ticks).toHaveLength(1));
+      await eventually(() => expect(ticks).toHaveLength(1));
       expect(start).toHaveBeenCalledOnce();
       expect(stop).not.toHaveBeenCalled();
       expect(exit).not.toHaveBeenCalled();
@@ -1970,7 +2229,6 @@ describe('supervised service liveness (station#3064)', () => {
 });
 
 describe('supervisor generation cleanup through real lifecycle stop (#2961)', () => {
-  const makeTempDir = trackTempDirs();
   test.each(['loss tick', 'readiness refusal', 'SIGTERM'] as const)(
     '%s reaps only its spawned child and preserves the replacement records',
     async (trigger) => {
@@ -2167,7 +2425,7 @@ describe('supervisor generation cleanup through real lifecycle stop (#2961)', ()
           signals.get('SIGTERM')!();
           await supervision;
         }
-        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+        await eventually(() => expect(exit).toHaveBeenCalledWith(0));
       } finally {
         for (const child of children) {
           if (child.exitCode === null && child.signalCode === null) {
