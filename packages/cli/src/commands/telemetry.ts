@@ -390,7 +390,7 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
           : value.reason === 'DNT'
             ? '; Do Not Track is on, so nothing is shared'
             : name === 'kontour' && value.endpointConfigured === false
-              ? '; This build has no Station usage destination, so nothing is sent to Kontour'
+              ? '; This build has no Station usage destination, so no usage reports are sent to Kontour'
               : value.reason === 'disclosure'
                 ? plugin
                   ? "; Detailed plugin sharing is waiting for this publisher's confirmation"

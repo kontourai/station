@@ -128,7 +128,7 @@ describe('telemetry commands', () => {
       '--api-base=http://127.0.0.1:43129',
     ]);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (anonymous); This build has no Station usage destination, so nothing is sent to Kontour',
+      'Kontour: Anonymous usage counts (anonymous); This build has no Station usage destination, so no usage reports are sent to Kontour',
     );
     expect(consoleLog.mock.calls.flat().join(' ')).not.toContain(
       'waiting for your review',

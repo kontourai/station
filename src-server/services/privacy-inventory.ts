@@ -5,11 +5,22 @@ type StoreDataType =
   | 'Device ID'
   | 'Other User Content'
   | 'Other Usage Data'
-  | 'Performance and Diagnostics';
+  | 'Performance and Diagnostics'
+  | 'Photos or Videos'
+  | 'Emails or Text Messages'
+  | 'User ID'
+  | 'Name'
+  | 'Email Address';
 
 export type PrivacyInventoryEntry = {
   id: string;
+  /** Apple's category; it also names the row in the policy. */
   storeDataType: StoreDataType;
+  /** Google's own names, and whether people can use the app without it. */
+  play: {
+    dataType: string;
+    collection: 'Required' | 'Optional' | 'Not collected';
+  };
   // Keep both values representable; declarations must not be fixed by the type.
   linkedToIdentity: boolean;
   usedForTracking: boolean;
@@ -29,18 +40,23 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'product-usage-telemetry',
     storeDataType: 'Other Usage Data',
+    play: {
+      dataType: 'App interactions, Other actions',
+      collection: 'Optional',
+    },
     linkedToIdentity: false,
     usedForTracking: false,
     purpose: 'Analytics',
     collection:
-      'Versioned event IDs and producer timestamps rounded down to the UTC minute, inventory revision and monthly-rotating pseudonymous installation hash, allowlisted app version/platform/architecture and optional full Git hash with provenance source, release channel and build-stamp dirty flag on every event; Station startup metadata, classified session-recovery outcomes (failure category, recovery decision, and result), and engine-turn terminal outcomes (engine family and completed/aborted/failed result). Full delivery is independently admitted for each publisher only with a configured destination, resolved Full tier, empty/0 DO_NOT_TRACK and its current inventory disclosure receipt. The operator uses the saved address or STATION_PRODUCT_TELEMETRY_ENDPOINT (legacy alias STATION_TELEMETRY_ENDPOINT). Per-publisher Off/Lite/Full settings preselect Lite. Built-in product telemetry waits for an explicit choice. Lite daily aggregates use the shared field catalog and carry a random event ID without an installation key. They include coarse daily token buckets per engine from conversations run in Station; outside CLI use is excluded, including read-only-attached and followed transcripts. The shared cacheInclusivePromptTokens rule adds cache reads and writes for declared disjoint providers; other providers retain reported input, with Codex cache inclusivity still unverified. Output is added once; reasoning is not added separately. Cumulative resets or corrections can undercount daily tokens because earlier dated figures become unallocated. Every repeated cumulative-engine session start, including a fresh start after a lost native session, establishes a new baseline. An initially recorded native resume withholds the whole first reported figure of each token component too; only later increases count. This baselining excludes inherited outside usage and can undercount the whole first turn when the engine reports once per turn, or part of it when it reports more often. Conversations taken over from an outside Codex CLI session currently contribute no tokens, because their usage updates are withheld entirely. Empty or unavailable throughput is omitted; an accounting-read failure does not suppress the remaining ping. Missing usage is not a measured zero. They send only for the completed previous UTC day with observed activity, at most once per UTC day per publisher after confirmation. Headless starts explain how to confirm. The independent author sink requires a nonempty build-time address; operator configuration never disables or replaces it. Server-owned plugin lifecycle, settings-category and authenticated reported-surface connection events join the existing Full observations. Lite channel, distribution and layout-customization facts use explicit unknown values; Full sends only a stable, preview, nightly, dev or source-checkout channel and omits any other value, including the retired beta channel. Missing producers and unverified catalog values remain conservative custom/zero values; see the usage-telemetry reference. Explicit fixed-enum feedback is identifier-free and publisher-scoped. A tier-change reason sends once before applying a lower choice, including Off. Standalone reasons require a recorded lowering within 10 minutes. Inline and standalone reasons share a limit of one per publisher per UTC day. DO_NOT_TRACK suppresses both paths. A local payload ledger records sent attempts and coalesces dropped observations by publisher, reason and UTC day, bounded to 30 days and 5 MiB.',
+      'Versioned event IDs and producer timestamps rounded down to the UTC minute, inventory revision and monthly-rotating pseudonymous installation hash, allowlisted app version/platform/architecture and optional full Git hash with provenance source, release channel and build-stamp dirty flag on every event; Station startup metadata, classified session-recovery outcomes (failure category, recovery decision, and result), and engine-turn terminal outcomes (engine family and completed/aborted/failed result). Full delivery is independently admitted for each publisher only with a configured destination, resolved Full tier, empty/0 DO_NOT_TRACK and its current inventory disclosure receipt. The operator uses the saved address or STATION_PRODUCT_TELEMETRY_ENDPOINT (legacy alias STATION_TELEMETRY_ENDPOINT). Per-publisher Off/Lite/Full settings preselect Lite. Built-in product telemetry waits for an explicit choice. Lite daily aggregates use the shared field catalog and carry a random event ID without an installation key. They include coarse daily token buckets per engine from conversations run in Station; outside CLI use is excluded, including read-only-attached and followed transcripts. The shared cacheInclusivePromptTokens rule adds cache reads and writes for declared disjoint providers; other providers retain reported input, with Codex cache inclusivity still unverified. Output is added once; reasoning is not added separately. Cumulative resets or corrections can undercount daily tokens because earlier dated figures become unallocated. Every repeated cumulative-engine session start, including a fresh start after a lost native session, establishes a new baseline. An initially recorded native resume withholds the whole first reported figure of each token component too; only later increases count. This baselining excludes inherited outside usage and can undercount the whole first turn when the engine reports once per turn, or part of it when it reports more often. Conversations taken over from an outside Codex CLI session currently contribute no tokens, because their usage updates are withheld entirely. Empty or unavailable throughput is omitted; an accounting-read failure does not suppress the remaining ping. Missing usage is not a measured zero. They send only for the completed previous UTC day with observed activity, at most once per UTC day per publisher after confirmation, and only for days after the one on which sharing was turned on. Headless starts explain how to confirm. The independent author sink requires a nonempty build-time address; operator configuration never disables or replaces it. Server-owned plugin lifecycle, settings-category and authenticated reported-surface connection events join the existing Full observations. Lite channel, distribution and layout-customization facts use explicit unknown values; Full sends only a stable, preview, nightly, dev or source-checkout channel and omits any other value, including the retired beta channel. Missing producers and unverified catalog values remain conservative custom/zero values; see the usage-telemetry reference. Explicit fixed-enum feedback is identifier-free and publisher-scoped. A tier-change reason sends once before applying a lower choice, including Off. Standalone reasons require a recorded lowering within 10 minutes. Inline and standalone reasons share a limit of one per publisher per UTC day. DO_NOT_TRACK suppresses both paths. A local payload ledger records sent attempts and coalesces dropped observations by publisher, reason and UTC day, bounded to 30 days and 5 MiB.',
     destination:
-      'The operator-configured product destination from Settings or STATION_PRODUCT_TELEMETRY_ENDPOINT (legacy alias STATION_TELEMETRY_ENDPOINT). SHA-256 of a random per-install UUID concatenated with publisher ID and UTC YYYY-MM rotates monthly; it is pseudonymous, not anonymous, and is never linked to an account by Station. The independent author build constant is empty in source; its sender is inert when empty and cannot inherit operator credentials. The existing Full receipt authorizes only the operator; author Full uses a separate receipt bound to Kontour, the current inventory and the displayed build destination.',
+      'The operator-configured product destination from Settings or STATION_PRODUCT_TELEMETRY_ENDPOINT (legacy alias STATION_TELEMETRY_ENDPOINT). SHA-256 of a random per-install UUID concatenated with publisher ID and UTC YYYY-MM rotates monthly; it is pseudonymous, not anonymous, and is never linked to an account by Station. The independent author build constant is empty in source; its sender is inert when empty and cannot inherit operator credentials. The existing Full receipt authorizes only the operator; author Full uses a separate receipt bound to Kontour, the current inventory and the displayed build destination. Every receiver sees the network address a report arrives from. For Lite, the Kontour receiver stores only a keyed hash of it (IPv4 address or IPv6 /48) with a random key for that UTC day, and erases both after the day closes; the Cloudflare storage history can hold them for up to 30 days.',
     evidence: [
       'src-server/services/usage-telemetry-inventory.ts',
       'src-server/services/usage-telemetry-service.ts',
       'src-server/services/telemetry-publisher-service.ts',
       'src-server/services/telemetry-local-state.ts',
+      'deploy/telemetry-worker/src/receiver.ts',
     ],
     usageTelemetry: [
       { event: 'station_started', properties: ['version', 'platform', 'arch'] },
@@ -66,12 +82,16 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'opt-in-installation-analytics',
     storeDataType: 'Other Usage Data',
+    play: {
+      dataType: 'App interactions, Other actions',
+      collection: 'Optional',
+    },
     // A persistent code links this home's reports even without an account.
     linkedToIdentity: true,
     usedForTracking: false,
     purpose: 'Analytics',
     collection:
-      'Optional installation analytics replaces anonymous reports to Kontour while active. A separate explicit choice in the disabled-by-default preview links daily outcomes across days with a random pseudonymous code. Reports include a random event ID, UTC day, enrollment flag, group, OS, version, channel and bounded completed, failed and aborted turn counts. No provider credentials, accounts, prompts, paths or device names. Keep the local deletion secret private. Stop linked reports or delete them under Privacy & sharing → Advanced.',
+      'Optional installation analytics replaces the daily Lite reports to Kontour while active. A separate explicit choice in the disabled-by-default preview links daily outcomes across days with a random pseudonymous code. Reports include a random event ID, UTC day, enrollment flag, group, OS, version, channel and bounded completed, failed and aborted turn counts. No provider credentials, accounts, prompts, paths or device names. Keep the local deletion secret private. Stop linked reports or delete them under Privacy & sharing → Advanced.',
     destination:
       'Kontour installation receiver only. Activity days are retained for 90 UTC days including today. Deletion removes live reports and blocks late retries. Cloudflare recovery history may persist up to 30 days. The receiver sees transport metadata.',
     evidence: [
@@ -83,6 +103,10 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'plugin-publisher-analytics',
     storeDataType: 'Other Usage Data',
+    play: {
+      dataType: 'App interactions, Other actions',
+      collection: 'Optional',
+    },
     linkedToIdentity: false,
     usedForTracking: false,
     purpose: 'Analytics',
@@ -101,10 +125,11 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'otel-observability',
     storeDataType: 'Performance and Diagnostics',
-    // archive#2484 replaced the hostname/user-derived custom ID with a random
-    // installation hash. SDK resource detection is separate; review the full
-    // exported payload before treating this declaration as substantiated.
-    linkedToIdentity: false,
+    play: { dataType: 'Diagnostics', collection: 'Optional' },
+    // The custom ID is a random installation hash (archive#2484), but the SDK
+    // also detects host and process attributes, so the whole payload is not
+    // shown to be non-identifying: declared linked.
+    linkedToIdentity: true,
     usedForTracking: false,
     purpose: 'Analytics',
     collection:
@@ -113,9 +138,134 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
     evidence: ['src-server/telemetry.ts', 'src-server/telemetry/metrics.ts'],
   },
   {
+    id: 'agent-messages',
+    storeDataType: 'Other User Content',
+    play: { dataType: 'Other in-app messages', collection: 'Required' },
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Messages a person writes to an agent go to their Station over their authenticated connection and are kept there with the chat.',
+    destination:
+      'The storage of the Station and the Provider or engine that chat uses, together with the context it needs.',
+    evidence: [
+      'src-server/routes/orchestration/orchestration.ts',
+      'src-server/services/orchestration/event-store.ts',
+    ],
+  },
+  {
+    id: 'messages-between-people',
+    storeDataType: 'Emails or Text Messages',
+    play: { dataType: 'Other in-app messages', collection: 'Optional' },
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Messages people write to each other in Task rooms and Project channels go to the Station over their authenticated connection and are kept there with their author. Other members of the Task or Project can read them, and an agent asked there receives them as context.',
+    destination:
+      'The storage of the Station, the other members, and the Provider or engine of an agent that is asked there.',
+    evidence: [
+      'src-server/services/projects/project-room-service.ts',
+      'src-server/services/orchestration/project-task-room-runtime.ts',
+    ],
+  },
+  {
+    id: 'account-user-id',
+    storeDataType: 'User ID',
+    play: { dataType: 'User IDs', collection: 'Optional' },
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Only when the operator enables accounts. The username and an opaque account ID identify the person on that Station. Sign-in sessions can also hold the IP address and user-agent of the request.',
+    destination:
+      'The authentication store of the Station and, when the operator configures one, the external sign-in provider.',
+    evidence: [
+      'src-server/services/identity/local-account-provider.ts',
+      'src-server/services/identity/local-account-passkeys.ts',
+    ],
+  },
+  {
+    id: 'account-name',
+    storeDataType: 'Name',
+    play: { dataType: 'Name', collection: 'Optional' },
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Only when the operator enables accounts. A Station set up for email accounts asks for a name; an external sign-in provider can supply one.',
+    destination:
+      'The authentication store of the Station and, when the operator configures one, the external sign-in provider.',
+    evidence: [
+      'src-server/services/identity/local-account-provider.ts',
+      'src-server/services/identity/local-account-passkeys.ts',
+    ],
+  },
+  {
+    id: 'account-email',
+    storeDataType: 'Email Address',
+    play: { dataType: 'Email address', collection: 'Optional' },
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Only when the operator enables accounts. A Station set up for email accounts asks for an email address; an external sign-in provider can supply one. A Station set up for usernames asks for none.',
+    destination:
+      'The authentication store of the Station and, when the operator configures one, the external sign-in provider.',
+    evidence: [
+      'src-server/services/identity/local-account-provider.ts',
+      'src-server/services/identity/local-account-passkeys.ts',
+    ],
+  },
+  {
+    id: 'attached-files',
+    storeDataType: 'Other User Content',
+    play: { dataType: 'Files and docs', collection: 'Optional' },
+    // Sent over the person's authenticated connection to their Station.
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Files a person attaches to a chat, Task or Project channel, or adds to a Project Library, go to their Station over their authenticated connection. Attachments stay as long as the chat, Task or channel message they belong to. Library files stay until they are removed or the Project is deleted. Deleting a Project deletes its channels with their messages and files, and keeps its Tasks and chats with theirs. The operator can set STATION_ATTACHMENT_RETENTION_DAYS: chat files not used for that many days are then removed although the chat remains. It is unset by default and does not apply to Tasks or channels. STATION_ATTACHMENT_MAX_BYTES removes no file a chat or Task still uses; it refuses new ones.',
+    destination:
+      "The user's Station storage. A file sent to an agent also reaches the Provider or engine that chat uses.",
+    evidence: [
+      'src-server/services/orchestration/attachment-blob-store.ts',
+      'src-server/services/orchestration/event-store.ts',
+      'src-server/services/projects/task-room-attachments.ts',
+      'src-server/services/projects/project-room-service.ts',
+      'src-server/services/projects/project-room-deletion.ts',
+      'src-server/services/projects/project-library-uploads.ts',
+      'src-server/routes/projects/projects.ts',
+    ],
+  },
+  {
+    id: 'attached-photos-and-videos',
+    storeDataType: 'Photos or Videos',
+    play: { dataType: 'Photos, Videos', collection: 'Optional' },
+    // Sent over the person's authenticated connection to their Station.
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Photos a person attaches to a chat, Task or Project channel, and photos or videos added to a Project Library, go to their Station over their authenticated connection. Attachments stay as long as the chat, Task or channel message they belong to. Library files stay until they are removed or the Project is deleted. Deleting a Project deletes its channels with their messages and files, and keeps its Tasks and chats with theirs. The operator can set STATION_ATTACHMENT_RETENTION_DAYS: chat files not used for that many days are then removed although the chat remains. It is unset by default and does not apply to Tasks or channels. STATION_ATTACHMENT_MAX_BYTES removes no file a chat or Task still uses; it refuses new ones.',
+    destination:
+      "The user's Station storage. A file sent to an agent also reaches the Provider or engine that chat uses.",
+    evidence: [
+      'src-server/services/orchestration/attachment-blob-store.ts',
+      'src-server/services/orchestration/event-store.ts',
+      'src-server/services/projects/task-room-attachments.ts',
+      'src-server/services/projects/project-room-service.ts',
+      'src-server/services/projects/project-room-deletion.ts',
+      'src-server/services/projects/project-library-uploads.ts',
+      'src-server/routes/projects/projects.ts',
+    ],
+  },
+  {
     id: 'knowledge-content',
     storeDataType: 'Other User Content',
-    linkedToIdentity: false,
+    play: { dataType: 'Files and docs', collection: 'Optional' },
+    linkedToIdentity: true,
     usedForTracking: false,
     purpose: 'App Functionality',
     collection:
@@ -134,6 +284,7 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'private-memory',
     storeDataType: 'Other User Content',
+    play: { dataType: 'Other user-generated content', collection: 'Optional' },
     linkedToIdentity: true,
     usedForTracking: false,
     purpose: 'App Functionality',
@@ -153,6 +304,7 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'voice-audio',
     storeDataType: 'Audio Data',
+    play: { dataType: 'Voice or sound recordings', collection: 'Optional' },
     linkedToIdentity: false,
     usedForTracking: false,
     purpose: 'App Functionality',
@@ -168,7 +320,8 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'agent-activity-push',
     storeDataType: 'Other User Content',
-    linkedToIdentity: false,
+    play: { dataType: 'Other in-app messages', collection: 'Optional' },
+    linkedToIdentity: true,
     usedForTracking: false,
     purpose: 'App Functionality',
     collection:
@@ -187,7 +340,8 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
   {
     id: 'station-notification-push',
     storeDataType: 'Other User Content',
-    linkedToIdentity: false,
+    play: { dataType: 'Other in-app messages', collection: 'Optional' },
+    linkedToIdentity: true,
     usedForTracking: false,
     purpose: 'App Functionality',
     collection:
@@ -203,8 +357,31 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
     ],
   },
   {
+    id: 'push-gateway-records',
+    storeDataType: 'Device ID',
+    play: { dataType: 'Device or other IDs', collection: 'Optional' },
+    linkedToIdentity: true,
+    usedForTracking: false,
+    purpose: 'App Functionality',
+    collection:
+      'Only for a phone registered for push. The gateway uses the push token and registration ID to deliver a message and writes neither, nor the sealed content, to its records. For iOS Live Activities it keeps a hash of the push-to-start token with the number of starts that UTC day, for that day and the next, and for each delivery channel its Apple channel ID, app ID, environment, a hash of the Station push key and the creation time, for 12 hours. A cleanup runs every three minutes. It counts requests per network address, Station key and hashed token in one-minute windows. Its error log holds fixed sentences, known error codes, app IDs and counts, never a push token, registration ID or content; request logs are off. Cloudflare documents a maximum log retention of 7 days (read 24 December 2026). On Android the Firebase Cloud Messaging library also creates an installation ID, once push is turned on.',
+    destination:
+      'The Kontour push gateway on Cloudflare (or the one configured with STATION_PUSH_GATEWAY_URL), then Google Firebase Cloud Messaging or Apple Push Notification service, which have their own retention rules.',
+    evidence: [
+      'deploy/push-gateway/src/gateway.ts',
+      'deploy/push-gateway/src/channel-ledger.ts',
+      'deploy/push-gateway/src/log-safe.ts',
+      'deploy/push-gateway/wrangler.jsonc',
+      'src-desktop/plugins/agent-activity/android/src/main/java/io/kontourai/station/agentactivity/AgentActivityPlugin.kt',
+    ],
+  },
+  {
     id: 'camera-qr-pairing',
     storeDataType: 'Other User Content',
+    play: {
+      dataType: 'None: processed on the device',
+      collection: 'Not collected',
+    },
     linkedToIdentity: false,
     usedForTracking: false,
     purpose: 'App Functionality',
@@ -231,6 +408,11 @@ const APPLE_DATA_TYPE: Record<StoreDataType, string> = {
   'Other Usage Data': 'NSPrivacyCollectedDataTypeOtherUsageData',
   'Performance and Diagnostics':
     'NSPrivacyCollectedDataTypeOtherDiagnosticData',
+  'Photos or Videos': 'NSPrivacyCollectedDataTypePhotosorVideos',
+  'Emails or Text Messages': 'NSPrivacyCollectedDataTypeEmailsOrTextMessages',
+  'User ID': 'NSPrivacyCollectedDataTypeUserID',
+  Name: 'NSPrivacyCollectedDataTypeName',
+  'Email Address': 'NSPrivacyCollectedDataTypeEmailAddress',
 };
 const APPLE_PURPOSE = {
   Analytics: 'NSPrivacyCollectedDataTypePurposeAnalytics',
@@ -297,13 +479,12 @@ ${collected}
 export function renderPlayDataSafety(
   inventory: readonly PrivacyInventoryEntry[] = PRIVACY_INVENTORY,
 ): string {
-  const anyLinked = inventory.some((entry) => entry.linkedToIdentity);
   const anyTracking = inventory.some((entry) => entry.usedForTracking);
-  return `# Google Play Data Safety — Station\n\nGenerated from the declared inventory in \`src-server/services/privacy-inventory.ts\`, which also produces \`${IOS_PRIVACY_PATH}\`. These are draft answers derived from the declared inventory, not an approval or a complete data-flow assessment. Review the operational gaps in the [privacy policy](../privacy-policy.md#review-scope) before any submission. Do not edit this generated file by hand.\n\n## Declared answers\n\n- **Does the app collect or share any required user data types?** Yes, conditionally: configured telemetry/OTLP exporters, remote embedding providers, voice sessions, and agent-activity push to a registered phone can transmit the data listed below. Local-only behavior does not transmit data.\n- **Does this inventory declare any data as used for tracking?** ${anyTracking ? 'Yes.' : 'No.'}\n- **Does this inventory declare any data as linked to a user identity?** ${anyLinked ? 'Yes. Entries marked Linked below are declared linked; review their collection conditions and destinations.' : 'No.'}\n\n| Inventory entry | Play data type | Collected | Shared/destination | Declared purpose | Declared linkage | Declared tracking |\n| --- | --- | --- | --- | --- | --- | --- |\n${inventory.map((entry) => `| \`${entry.id}\` | ${entry.storeDataType} | Conditional as described | ${entry.destination} | ${entry.purpose} | ${entry.linkedToIdentity ? 'Yes' : 'No'} | ${entry.usedForTracking ? 'Yes' : 'No'} |`).join('\n')}\n\n## Inventory mapping and evidence\n\n| Inventory entry | Data type | Declared linkage | Declared tracking | Declared purpose | Collection and condition | Destination | Code evidence |\n| --- | --- | --- | --- | --- | --- | --- |\n${inventoryRows(inventory)}\n\n## Owner action\n\nReview completeness, the shipped features, configured providers, and store classifications before approving these answers. Reconcile any approved changes with the inventory, generated artifacts, and public policy. Console submission is a separate owner action; generation does not perform it.\n`;
+  return `# Google Play Data Safety — Station\n\nGenerated from the declared inventory in \`src-server/services/privacy-inventory.ts\`, which also produces \`${IOS_PRIVACY_PATH}\`. These are draft answers derived from the declared inventory, not an approval or a complete data-flow assessment. Review the operational gaps in the [privacy policy](../privacy-policy.md#review-scope) before any submission. Do not edit this generated file by hand.\n\n## Declared answers\n\n- **Does the app collect or share any required user data types?** Yes. What a person sends to their Station leaves the phone, and so does the data listed below under its conditions.\n- **Does this inventory declare any data as used for tracking?** ${anyTracking ? 'Yes.' : 'No.'}\n- **Is all of it encrypted in transit?** No. The Android app allows a plain HTTP connection to a Station, see [Encryption in transit](../privacy-policy.md#review-scope).\n- **Is any of it processed ephemerally only?** No.\n- **Is any of it shared?** No. Google exempts service providers and transfers a person starts and reasonably expects; the push providers and the services a person chooses are declared on that basis.\n\nFor the username, name and email address, also choose the purpose Account management in the form: this table has room for one purpose per row.\n\nThe Play form has no question about linkage; the [privacy policy](../privacy-policy.md#data-inventory) lists it for Apple.\n\n| Inventory entry | Play data type | Required or optional | Destination | Declared purpose | Declared tracking |\n| --- | --- | --- | --- | --- | --- |\n${inventory.map((entry) => `| \`${entry.id}\` | ${entry.play.dataType} | ${entry.play.collection} | ${entry.destination} | ${entry.purpose} | ${entry.usedForTracking ? 'Yes' : 'No'} |`).join('\n')}\n\n## Conditions and evidence\n\n| Inventory entry | Collection and condition | Code evidence |\n| --- | --- | --- |\n${inventory.map((entry) => `| \`${entry.id}\` | ${entry.collection} | ${entry.evidence.map((path) => `\`${path}\``).join(', ')} |`).join('\n')}\n\n## Owner action\n\nReview completeness, the shipped features, configured providers, and store classifications before approving these answers. Reconcile any approved changes with the inventory, generated artifacts, and public policy. Console submission is a separate owner action; generation does not perform it.\n`;
 }
 
 export function renderPrivacyPolicy(): string {
-  return `# Station Privacy Policy\n\n*Generated working copy from Station's declared privacy inventory. Code and tests establish only the operational facts and checks described here. Store classifications, completeness, provider practices, and publication status require separate review.*\n\nStation can run on a user's own machine or an operator's server. Networked features send data according to their configuration, registration, and use. Built-in Lite daily aggregates are identifier-free. Plugin Lite is opt-in and contains plugin-chosen counts which can encode identifiers; Station adds no identifier. Full product-usage telemetry is pseudonymous: it uses a publisher-specific monthly-rotating hash of a random installation secret, never linked to an account by Station. It is not anonymous; this does not describe every field in OpenTelemetry exports. Desktop builds with an updater contact their configured release feed. Agent execution sends messages, supported attachments, tool results, and selected context to the chosen Provider or engine. A local executable may use hosted inference or external tools; its service configuration and privacy practices still apply.\n\nThe operator can opt in to account allowance reads from an undocumented Anthropic or OpenAI endpoint. Station sends that account’s saved sign-in token only to its named provider endpoint for this read. Each account starts with this choice off. See [Provider honesty](decisions/provider-honesty.md).\n\n## Data inventory\n\nThe linkage, tracking, and purpose columns below are declarations in the source inventory. They are not conclusions derived by the generator. The rows do not yet cover every data flow listed in the review scope.\n\n| Inventory entry | Data type | Declared linkage | Declared tracking | Declared purpose | Collection and condition | Destination | Code evidence |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n${inventoryRows()}\n\n## Review scope\n\nThe audit identified these additional flows and classification questions. They must be reconciled with the store declarations before those declarations can be treated as complete:\n\n- **OpenTelemetry resource attributes.** Station supplies a random installation hash and OS type, but the pinned SDK also detects environment, process, and host attributes. Its complete output depends on configuration and dependency defaults. Review the exported fields and destination; the custom identifier alone does not substantiate the inventory's linkage declaration. See [Monitoring](guides/monitoring.md).\n- **Optional local accounts and external sign-in.** When local accounts are enabled, Station stores account and session information for authentication and recovery. With the Member passkeys preview on, it also stores each passkey's public key, credential ID, signature counter, name and authenticator details (model identifier, whether it is synced); never a private key or biometric data. A configured OIDC provider is contacted for discovery at startup and exchanges login and identity data during sign-in. Returned account, token, and session records are retained in the operator's authentication store. Available request headers can supply session IP address and user-agent. Authentication is separate from Device and Project authorization. See [Deployment authentication](guides/deployment-authentication.md) and the local-account provider and runtime in the server's identity directory.\n- **Browser Web Push.** After permission and paired-device registration, Station retains the subscription endpoint and encryption keys with the device. Selected notifications are encrypted for that browser's push service; content hiding replaces title/body but retains routing and deep-link fields. The push infrastructure still receives destination and transport metadata, timing, and size. This is separate from native phone push and is disabled in the normal hosted-tenant wiring. See [Web Push](guides/web-push-notifications.md).\n\nThe audit inspected source and pinned dependencies, with synthetic tests for selected paths. It did not exercise real identity-provider login, resource export, browser/phone delivery, or store submission. A matching generated artifact proves consistency with this inventory, not a complete assessment of collection or a legal classification.\n\n## Your choices\n\n- Product-usage telemetry has per-publisher Off/Lite/Full choices. First run preselects Lite, and Off is one choice away. Station waits for confirmation and sends Lite only for active days to a configured address. Headless operators can confirm with station telemetry confirm, station config set telemetryTier, or STATION_TELEMETRY_TIER. Full requires that publisher's current disclosure. Do Not Track and managed Off override a sharing choice. The author build address is empty in source, so source builds send nothing to Kontour. Identifier-free explicit feedback targets only its publisher. A lowering can send its optional reason before applying Off; standalone reasons require a recent recorded lowering and a daily limit. DNT suppresses feedback. Choose usage sharing in Settings → Privacy & sharing. Inspect the local 30-day/5-MiB payload ledger there under What was sent, or with station telemetry outbox. Nothing here enables a real endpoint.\n- Installation analytics is a separate opt-in. The persistent code links activity from everyone using this Station home. The linked-data declaration reflects this continuity. Under Privacy & sharing → Advanced, inspect recent acknowledged days, stop linked reports or delete them. Don't share stops automatic product reporting. Keep the Station home until deletion succeeds.\n- Station initializes OTel export only when a saved collector address or an environment OTLP endpoint is configured. Saved collector changes activate after restart. Review dependency resource detection and instrument attributes as well as Station's explicit fields.\n- Knowledge delivery follows the configured storage, embedding, and vector providers; review remote provider settings before adding content.\n- The QR pairing scanner reads camera frames while it is open. The selected voice adapter controls microphone capture and its transport; these statements do not certify every possible extension's use of a device.\n- Native push requires device registration and current delivery eligibility. Removing registration prevents future selection; it does not recall a message already sent or displayed.\n- While browser notification permission is granted, turning off Push notifications in Settings or choosing Unsubscribe asks the browser to unsubscribe and Station to remove the registration. Revoking browser permission first can leave the Station registration in place.\n\n## Contact and public URL\n\n- Public policy URL: https://kontourai.io/privacy/station/\n- Contact: hello@kontourai.io\n\nPublic text should preserve the approved facts while omitting contributor-oriented source paths. A fingerprint mismatch identifies differing versions; review both the inventory and the approved public text before changing either. Regeneration does not publish the page or update a store listing.\n`;
+  return `# Station Privacy Policy\n\n*Generated working copy from Station's declared privacy inventory. Code and tests establish only the operational facts and checks described here. Store classifications, completeness, provider practices, and publication status require separate review.*\n\nStation can run on a user's own machine or an operator's server. Networked features send data according to their configuration, registration, and use. Built-in Lite daily aggregates carry no name, account or installation identifier; the receiver still sees the network address they arrive from. Plugin Lite is opt-in and contains plugin-chosen counts which can encode identifiers; Station adds no identifier. Full product-usage telemetry is pseudonymous: it uses a publisher-specific monthly-rotating hash of a random installation secret, never linked to an account by Station. It is not anonymous; this does not describe every field in OpenTelemetry exports. Desktop builds with an updater contact their configured release feed. Agent execution sends messages, supported attachments, tool results, and selected context to the chosen Provider or engine. A local executable may use hosted inference or external tools; its service configuration and privacy practices still apply.\n\nThe operator can opt in to account allowance reads from an undocumented Anthropic or OpenAI endpoint. Station sends that account’s saved sign-in token only to its named provider endpoint for this read. Each account starts with this choice off. See [Provider honesty](decisions/provider-honesty.md).\n\n## Data inventory\n\nThe linkage, tracking, and purpose columns below are declarations in the source inventory. They are not conclusions derived by the generator. The rows do not yet cover every data flow listed in the review scope.\n\n| Inventory entry | Data type | Declared linkage | Declared tracking | Declared purpose | Collection and condition | Destination | Code evidence |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n${inventoryRows()}\n\n## Review scope\n\nThe audit identified these additional flows and classification questions. They must be reconciled with the store declarations before those declarations can be treated as complete:\n\n- **OpenTelemetry resource attributes.** Station supplies a random installation hash and OS type, but the pinned SDK also detects environment, process, and host attributes. Its complete output depends on configuration and dependency defaults. Review the exported fields and destination; the custom identifier alone does not substantiate the inventory's linkage declaration. See [Monitoring](guides/monitoring.md).\n- **Optional local accounts and external sign-in.** When local accounts are enabled, Station stores account and session information for authentication and recovery. With the Member passkeys preview on, it also stores each passkey's public key, credential ID, signature counter, name and authenticator details (model identifier, whether it is synced); never a private key or biometric data. A configured OIDC provider is contacted for discovery at startup and exchanges login and identity data during sign-in. Returned account, token, and session records are retained in the operator's authentication store. Available request headers can supply session IP address and user-agent. Authentication is separate from Device and Project authorization. See [Deployment authentication](guides/deployment-authentication.md) and the local-account provider and runtime in the server's identity directory.\n- **Encryption in transit.** The Android release build allows plain HTTP, because people reach a Station in their own network by IP address and Android can limit plain HTTP only by domain name. iOS allows it for local networks. So the Play answer is No. A Yes would need Stations addressed by name with certificates, or encryption inside the app's own connection.\n- **Browser Web Push.** After permission and paired-device registration, Station retains the subscription endpoint and encryption keys with the device. Selected notifications are encrypted for that browser's push service; content hiding replaces title/body but retains routing and deep-link fields. The push infrastructure still receives destination and transport metadata, timing, and size. This is separate from native phone push and is disabled in the normal hosted-tenant wiring. See [Web Push](guides/web-push-notifications.md).\n\nThe audit inspected source and pinned dependencies, with synthetic tests for selected paths. It did not exercise real identity-provider login, resource export, browser/phone delivery, or store submission. A matching generated artifact proves consistency with this inventory, not a complete assessment of collection or a legal classification.\n\n## Your choices\n\n- Product-usage telemetry has per-publisher Off/Lite/Full choices. First run preselects Lite, and Off is one choice away. Station waits for confirmation and sends Lite only for active days to a configured address. Headless operators can confirm with station telemetry confirm, station config set telemetryTier, or STATION_TELEMETRY_TIER. Full requires that publisher's current disclosure. Do Not Track and managed Off override a sharing choice. The author build address is empty in source, so source builds send nothing to Kontour. Identifier-free explicit feedback targets only its publisher. A lowering can send its optional reason before applying Off; standalone reasons require a recent recorded lowering and a daily limit. DNT suppresses feedback. Choose usage sharing in Settings → Privacy & sharing. Inspect the local 30-day/5-MiB payload ledger there under What was sent, or with station telemetry outbox. Nothing here enables a real endpoint.\n- Installation analytics is a separate opt-in. The persistent code links activity from everyone using this Station home. The linked-data declaration reflects this continuity. Under Privacy & sharing → Advanced, inspect recent acknowledged days, stop linked reports or delete them. Don't share stops automatic product reporting. Keep the Station home until deletion succeeds.\n- Station initializes OTel export only when a saved collector address or an environment OTLP endpoint is configured. Saved collector changes activate after restart. Review dependency resource detection and instrument attributes as well as Station's explicit fields.\n- Knowledge delivery follows the configured storage, embedding, and vector providers; review remote provider settings before adding content.\n- The QR pairing scanner reads camera frames while it is open. The selected voice adapter controls microphone capture and its transport; these statements do not certify every possible extension's use of a device.\n- Native push requires device registration and current delivery eligibility. Removing registration prevents future selection; it does not recall a message already sent or displayed.\n- While browser notification permission is granted, turning off Push notifications in Settings or choosing Unsubscribe asks the browser to unsubscribe and Station to remove the registration. Revoking browser permission first can leave the Station registration in place.\n\n## Contact and public URL\n\n- Public policy URL: https://kontourai.io/privacy/station/\n- Contact: hello@kontourai.io\n\nPublic text should preserve the approved facts while omitting contributor-oriented source paths. A fingerprint mismatch identifies differing versions; review both the inventory and the approved public text before changing either. Regeneration does not publish the page or update a store listing.\n`;
 }
 
 export const PRIVACY_RENDERED_ARTIFACTS = {

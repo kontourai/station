@@ -1,6 +1,7 @@
 // FCM HTTP v1 sender. Authenticates as the station-push-gateway service
 // account, whose only role is Firebase Cloud Messaging API Admin.
 
+import { faultForLog, GatewayFault, tokenErrorForLog } from './log-safe.ts';
 import type { SendRequest } from './send-request.ts';
 import { base64UrlEncode } from './station-auth.ts';
 
@@ -129,18 +130,17 @@ export class FcmSender {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
-      // Google's error code (e.g. invalid_grant) names the cause; the body
-      // never contains the key or the assertion.
+      // Google's error code (e.g. invalid_grant) names the cause.
       const detail = (await response.json().catch(() => null)) as {
         error?: unknown;
       } | null;
-      throw new Error(
-        `token exchange failed with ${response.status} ${String(detail?.error ?? '')}`.trim(),
+      throw new GatewayFault(
+        `token exchange failed with ${response.status}: ${tokenErrorForLog(detail?.error)}`,
       );
     }
     const body = (await response.json()) as { access_token?: unknown };
     if (typeof body.access_token !== 'string')
-      throw new Error('token exchange returned no access_token');
+      throw new GatewayFault('token exchange returned no access_token');
     this.cached = {
       token: body.access_token,
       expiresAt: now + ACCESS_TOKEN_REUSE_SECONDS,
@@ -163,10 +163,7 @@ export class FcmSender {
     try {
       accessToken = await this.accessToken();
     } catch (error) {
-      console.error(
-        'fcm access token unavailable:',
-        error instanceof Error ? error.message : 'unknown error',
-      );
+      console.error('fcm access token unavailable:', faultForLog(error));
       return { kind: 'unavailable', status: 503 };
     }
     const response = await this.fetchImpl(

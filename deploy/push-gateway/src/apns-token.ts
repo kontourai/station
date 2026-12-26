@@ -10,6 +10,7 @@
 
 import { p256 } from '@noble/curves/nist.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { GatewayFault } from './log-safe.ts';
 import { base64UrlEncode } from './station-auth.ts';
 
 /** APNs accepts a token for 60 minutes; the whole fleet rolls every 45. */
@@ -72,10 +73,10 @@ async function signingScalar(pem: string): Promise<Uint8Array> {
   );
   const jwk = await crypto.subtle.exportKey('jwk', key);
   if (jwk.crv !== 'P-256' || typeof jwk.d !== 'string')
-    throw new Error('APNs key is not a P-256 private key');
+    throw new GatewayFault('APNs key is not a P-256 private key');
   const scalar = base64UrlToBytes(jwk.d);
   if (scalar.length !== 32)
-    throw new Error('APNs key scalar has the wrong length');
+    throw new GatewayFault('APNs key scalar has the wrong length');
   return scalar;
 }
 
