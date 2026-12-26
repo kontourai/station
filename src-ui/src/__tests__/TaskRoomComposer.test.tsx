@@ -830,8 +830,11 @@ describe('writing on while a message is sent', () => {
     try {
       render(<TaskRoomComposer {...props} />);
       askInWords();
+      // The second counts from the lost answer, not from pressing Send.
+      await act(async () => {
+        await vi.waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+      });
       await act(() => vi.advanceTimersByTimeAsync(900));
-      expect(mocks.agent).toHaveBeenCalledOnce();
       expect(screen.queryByText(/hasn’t confirmed this request/)).toBeNull();
       await act(() => vi.advanceTimersByTimeAsync(200));
       expect(screen.getByText(/hasn’t confirmed this request/)).toBeTruthy();

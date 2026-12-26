@@ -271,6 +271,8 @@ export const PROVIDER_FAILURE_KINDS = {
   [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
   [PARALLEL_WRITER_REFUSED_CODE]: 'permission_denied',
   [RESOURCE_ENGINE_START_CAPACITY_CODE]: 'busy',
+  // Just after a start; the same send succeeds once the Agents are loaded.
+  agent_catalog_refreshing: 'busy',
   [RESOURCE_ENGINE_START_CANCELLED_CODE]: 'cancelled',
   [ADOPTION_CONTINUATION_IN_PROGRESS_CODE]: 'busy',
   // The current Session still has a turn running; the handoff waits for it.
