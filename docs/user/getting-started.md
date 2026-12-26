@@ -919,7 +919,8 @@ goal and checklist, and beside them the one thing that is next:
 
 - **Ask an agent**, while nobody is working on the Task.
 - The agent at work, what it is doing, **Open chat** and **Stop**.
-- Its question or approval request, to answer in place.
+- Its question, to answer in place, or **See the request** for an approval.
+  When several agents are on the Task, the one that needs you comes first.
 - What came of it: answers, files and pull requests.
 
 On a phone this comes first as soon as an agent is on the Task. **Chats** lists

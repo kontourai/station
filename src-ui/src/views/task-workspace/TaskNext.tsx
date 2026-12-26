@@ -1,3 +1,4 @@
+import { sessionAttentionKind } from '@kontourai/station-contracts/session-attention';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   shownTaskWorkNow,
@@ -49,6 +50,7 @@ export function TaskNext({
   agents,
   scope,
   results,
+  everyChatRead,
   onAsk,
 }: {
   task: TaskRecord;
@@ -60,6 +62,8 @@ export function TaskNext({
   scope?: Scope;
   /** What was kept; `null` when nothing was, `undefined` until it is read. */
   results: ReactNode;
+  /** Only then can it be said that nobody is on it. */
+  everyChatRead: boolean;
   onAsk(): void;
 }) {
   const now = derivation && shownTaskWorkNow(derivation);
@@ -80,10 +84,21 @@ export function TaskNext({
   );
   if (now?.kind === 'answer' || now?.kind === 'working') {
     const run = sessions.get(now.run.threadId);
+    const mine =
+      !!run?.answerability.answerable &&
+      run.controlMode !== 'read-only-attached';
+    // One box, for the one that matters most. The others are one line in it.
+    const others =
+      now.kind === 'working' ? now.count - 1 : (now.alsoWorking ?? 0);
+    const one = now.kind === 'working' ? { ...now, count: 1 } : now;
     return (
       <>
         <NextBox
-          title={taskWorkNowWords(now, agent).text}
+          title={
+            now.kind === 'answer' && run && !mine
+              ? `${agent} waits for an answer`
+              : taskWorkNowWords(one, agent).text
+          }
           look={now.kind === 'answer' ? 'attention' : 'active'}
         >
           {run && (
@@ -92,9 +107,17 @@ export function TaskNext({
               run={run}
               agent={agent}
               working={now.kind === 'working'}
+              mine={mine}
               detail={detail}
               scope={scope}
             />
+          )}
+          {others > 0 && (
+            <p className="task-next__others">
+              {others === 1
+                ? 'One more is working.'
+                : `${others} more are working.`}
+            </p>
           )}
         </NextBox>
         {kept}
@@ -112,7 +135,11 @@ export function TaskNext({
   if (results === undefined)
     return <SkeletonBlock label="Loading what is next" />;
   return (
-    <NextBox title="Nobody is working on it yet">
+    <NextBox
+      title={
+        everyChatRead ? 'Nobody is working on it yet' : 'Who should work on it?'
+      }
+    >
       <Button variant="primary" onClick={onAsk}>
         Ask an agent
       </Button>
@@ -141,16 +168,20 @@ function AgentRun({
   run,
   agent,
   working,
+  mine,
   detail,
   scope,
 }: {
   run: OrchestrationSessionSummary;
   agent: string;
   working: boolean;
+  /** Whether it can be answered and stopped from here. */
+  mine: boolean;
   detail?: string;
   scope?: Scope;
 }) {
   const [closed, setClosed] = useState(false);
+  const [opened, setOpened] = useState(false);
   const progress = useTaskPlanProgress(run.threadId, { running: working });
   // The same read as the plan's; it knows when this turn began.
   const activity = useOrchestrationSessionActivityQuery(
@@ -164,8 +195,7 @@ function AgentRun({
         event.method === 'turn.started' && event.turnId === run.activeTurnId,
     )
     .at(-1)?.createdAt;
-  const mine =
-    run.answerability.answerable && run.controlMode !== 'read-only-attached';
+  const approval = !working && sessionAttentionKind(run) === 'approval';
   return (
     <>
       <div className="task-next__agent">
@@ -176,8 +206,16 @@ function AgentRun({
         </p>
       </div>
       {working && progress && <TaskPlanProgressLine progress={progress} />}
-      {!working && <TaskPendingApproval session={run} scope={scope} />}
+      {/* A question is answered here. An approval is opened first, whole. */}
+      {!working && mine && (!approval || opened) && (
+        <TaskPendingApproval session={run} scope={scope} />
+      )}
       <div className="task-next__actions">
+        {approval && mine && !opened && (
+          <Button size="sm" variant="primary" onClick={() => setOpened(true)}>
+            See the request
+          </Button>
+        )}
         <Button
           size="sm"
           onClick={async () => {

@@ -86,6 +86,7 @@ export function TaskRoomHeader({
   projectId,
   collaborationEnabled,
   presentation,
+  saysWhatHappens = true,
   onDetails,
   workMap,
 }: {
@@ -94,6 +95,8 @@ export function TaskRoomHeader({
   projectId: string;
   collaborationEnabled?: boolean;
   presentation?: TaskStatusPresentation;
+  /** Not on the Overview: what happens now has its own place there. */
+  saysWhatHappens?: boolean;
   onDetails(): void;
   /** Only where the Work map can be shown. */
   workMap?: { shown: boolean; toggle(): void };
@@ -224,7 +227,7 @@ export function TaskRoomHeader({
         >
           <TaskStatusControl
             task={task}
-            now={presentation?.beside}
+            now={saysWhatHappens ? presentation?.beside : undefined}
             tone={presentation?.tone}
           />
           <ProjectTaskRoomPresence

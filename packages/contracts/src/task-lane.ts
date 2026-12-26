@@ -337,7 +337,8 @@ export interface TaskChatWork {
  * agent that needs an answer, then one at work, then one still waiting.
  */
 export type TaskWorkNow =
-  | { kind: 'answer'; run: TaskSessionFact }
+  /** `alsoWorking`: how many others are at work meanwhile, when any are. */
+  | { kind: 'answer'; run: TaskSessionFact; alsoWorking?: number }
   | { kind: 'working'; run: TaskSessionFact; count: number }
   | ({ kind: 'waiting' } & TaskAgentWaiting)
   | { kind: 'nobody' };
@@ -363,8 +364,13 @@ export function describeTaskWorkNow(
   const labelled = (label: string) =>
     runs.filter((run) => orchestrationLifecycleLabel(run) === label);
   const [asking] = labelled('Needs attention');
-  if (asking) return { kind: 'answer', run: asking };
   const working = labelled('Running');
+  if (asking)
+    return {
+      kind: 'answer',
+      run: asking,
+      ...(working.length ? { alsoWorking: working.length } : {}),
+    };
   if (working[0])
     return { kind: 'working', run: working[0], count: working.length };
   const [waiting] = chatWork?.waiting ?? [];

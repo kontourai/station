@@ -1043,7 +1043,7 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByRole('textbox', { name: 'Plan' })).toBe(editor);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     expect(
-      screen.getByRole('region', { name: 'Nobody is working on it yet' }),
+      screen.getByRole('region', { name: 'Who should work on it?' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByText('Raw room history')).toBeTruthy();
@@ -1686,7 +1686,7 @@ describe('TaskWorkspaceView', () => {
     const unassigned = { sessionId: undefined, agentId: undefined };
     queryResult.data = graph(unassigned);
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
-      openDetails: false,
+      openDetails: true,
     });
     const status = (words: string) =>
       screen.getByRole('button', { name: `Status: ${words}. Change status` });
@@ -3496,9 +3496,12 @@ describe('TaskWorkspaceView', () => {
         });
         expect(
           screen.getByRole('button', {
-            name: /^Status: .* · Claude Code needs your approval/,
+            name: 'Status: In progress. Change status',
           }),
         ).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'See the request' }),
+        );
         if (source === 'unrelated') {
           expect(
             screen.queryByRole('region', { name: 'Approvals waiting on you' }),
@@ -3555,6 +3558,13 @@ describe('TaskWorkspaceView', () => {
 
   test('a Task nobody works on offers an agent, and leads to the chat to ask one', () => {
     queryResult.data = graph({ sessionId: undefined });
+    projectTasks = [
+      {
+        ...queryResult.data.task,
+        workChatConversationIds: [],
+        allWorkChatsReadable: true,
+      },
+    ];
     render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
     const next = screen.getByRole('region', {
       name: 'Nobody is working on it yet',
@@ -3623,6 +3633,59 @@ describe('TaskWorkspaceView', () => {
       ).toBe(phone);
     },
   );
+
+  test('of several agents, the one that needs an answer has the box; the others are one line', () => {
+    queryResult.data = graph({ status: 'in_progress', sessionId: undefined });
+    const running = {
+      ...completed,
+      status: 'running' as const,
+      lifecycleState: 'running' as const,
+      hasActiveTurn: true,
+    };
+    taskSessionSummaries = [
+      { ...running, threadId: 'first' },
+      { ...running, threadId: 'second' },
+      {
+        ...running,
+        threadId: 'asks',
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+      },
+    ];
+    projectTasks = [
+      {
+        ...queryResult.data.task,
+        workChatConversationIds: ['first', 'second', 'asks'],
+      },
+    ];
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    const next = screen.getByRole('region', {
+      name: 'Claude Code needs your approval',
+    });
+    expect(within(next).getByText('2 more are working.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    // Not one this Station can answer: the same box, without the buttons.
+    taskSessionSummaries = taskSessionSummaries.map((session) => ({
+      ...session,
+      answerability: {
+        answerable: false,
+        qualification: 'provider_absent',
+        observedBy: 'fixture',
+        observedAt: '2026-07-19T00:04:00.000Z',
+      } as never,
+    }));
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    const seen = screen.getByRole('region', {
+      name: 'Claude Code waits for an answer',
+    });
+    expect(
+      within(seen)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Open chat']);
+  });
 
   test('what an agent handed in is there to look at: answers, files and pull requests', async () => {
     taskSessionSummaries = [completed];

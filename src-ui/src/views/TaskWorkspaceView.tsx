@@ -797,6 +797,7 @@ function TaskWorkspaceContent({
       agents={agents}
       scope={requestScope ?? undefined}
       results={results}
+      everyChatRead={allWorkChatsReadable === true}
       onAsk={() => setTab('Chat')}
     />
   );
@@ -842,6 +843,7 @@ function TaskWorkspaceContent({
         projectSlug={projectSlug}
         projectId={projectId}
         presentation={model.presentations.get(taskId)}
+        saysWhatHappens={tab !== 'Overview'}
         onDetails={() => setTab('Details')}
         workMap={
           flags.has('work-follow-up')

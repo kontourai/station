@@ -46,6 +46,11 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
-.task-next__failed {
+.task-next__failed,
+.task-next__others {
   margin: 0;
+}
+.task-next__others {
+  color: var(--text-muted);
+  font-size: var(--st-meta);
 }

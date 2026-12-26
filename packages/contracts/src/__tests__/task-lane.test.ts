@@ -905,7 +905,11 @@ describe('who is working on a Task now', () => {
     expect(now({ chatWork: { runs, waiting } })).toMatchObject({
       kind: 'answer',
       run: { threadId: 'chat-b' },
+      alsoWorking: 1,
     });
+    expect(now({ chatWork: { runs: runs.slice(1) } })).not.toHaveProperty(
+      'alsoWorking',
+    );
     expect(
       now({ chatWork: { runs: runs.slice(0, 1), waiting } }),
     ).toMatchObject({ kind: 'working' });
