@@ -1068,7 +1068,7 @@ A held claim writes its reason to the delivery row as `suppressed(reason)`:
 `rate-limited`, `rule-active-limit`, `concurrency-limit` or `episode-active`
 while the action waits (the row moves on when it starts), and
 `episode-exhausted` or `episode-indeterminate` when it never will. A refused
-intent keeps its own reason on the row (`policy_changed`, `stale_event`,
+intent keeps its own reason on the row (`policy_changed`, `stale_event`, `no_turn`,
 `admission_refused`), never a generic `policy_unavailable`. A pending intent
 whose rule names a Project that no longer exists is refused as
 `project_unavailable` (the row's decision keeps the Project value), and the
