@@ -74,6 +74,14 @@ export function useNotificationOpen(
     SCHEDULER_CATEGORIES.includes(notification.category) &&
     declared?.id === 'view-scheduler'
   ) {
+    // Named only for a reader who may open it, with the link to that run.
+    const automation = notification.metadata?.link;
+    if (
+      typeof automation === 'string' &&
+      automation !== '/automations' &&
+      parseOpenTarget(automation)
+    )
+      return link(automation, 'View automation');
     const live =
       notification.status === 'pending' || notification.status === 'delivered';
     return live

@@ -7,13 +7,10 @@ import { ArrowDownGlyph } from '../../../components/icons/Glyph';
 import { ProjectIcon } from '../../../components/icons/ProjectIcon';
 import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
-import {
-  HeldReadNote,
-  SkeletonBlock,
-  useRetainedReadFailure,
-} from '../../../components/state';
+import { HeldReadNote, SkeletonBlock } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
+import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../../hooks/useProjectAccents';
 import { relativeTime } from '../../../utils/relativeTime';
 import { HOME_LIST_ROWS } from '../home-card-sizes';
@@ -22,6 +19,7 @@ import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice, USAGE_READ } from './HomeStats';
 import type { HomeProject } from './home-board-model';
 import { DASHBOARD_DAYS } from './home-dashboard-model';
+import { useOwnReadFailure } from './useOwnReadFailure';
 
 const DAY_MS = 86_400_000;
 const COLUMNS = [
@@ -93,9 +91,10 @@ export function HomeProjects({
     .slice(0, HOME_LIST_ROWS)
     .flatMap(({ slug }) => (slug ? [slug] : []));
   const turns = useProjectTurns(slugs);
-  const tasksFailure = useRetainedReadFailure(tasks, { held: true });
+  const tasksFailure = useOwnReadFailure(tasks, { held: true });
+  const turnsFailed = useOwnFailure(turns.isError);
   useKeepTrying(tasksFailure?.retryable === true, () => void tasks.refetch());
-  useKeepTrying(turns.isError, () => void turns.refetch());
+  useKeepTrying(turnsFailed, () => void turns.refetch());
   useKeepTrying(model.projectsFailed, model.retryProjects);
   return (
     <section
@@ -114,7 +113,7 @@ export function HomeProjects({
             ) : (
               <CardNotice text="Couldn't load Tasks" inRows />
             )
-          ) : turns.isError ? (
+          ) : turnsFailed ? (
             <CardNotice text="Couldn't load activity" inRows />
           ) : (
             <p>Pick up where you left off</p>
@@ -182,7 +181,7 @@ export function HomeProjects({
                 )}
               </div>
               {row.slug ? (
-                turns.isError && !turns.data ? (
+                turnsFailed && !turns.data ? (
                   <span className="home-projects__days">
                     Activity not loaded
                   </span>

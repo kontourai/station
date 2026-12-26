@@ -40,6 +40,8 @@ interface RuntimeStartupContext {
     import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
     'reconcileInterrupted'
   >;
+  /** After the clones, which an interrupted Project may have been made from. */
+  finishProjectCreations?: () => Promise<void>;
   projectHomeDir: string;
   appConfig: {
     disableDefaultSkillRegistries?: boolean;
@@ -318,6 +320,7 @@ export async function prepareRuntimeStartup(
     context.sweepOrphanedMutationTemporaries,
   );
   await context.repositoryAcquisitions?.reconcileInterrupted();
+  await context.finishProjectCreations?.();
   await seedRuntimeDefaultProviderConnection(context);
 
   return usageAggregator;

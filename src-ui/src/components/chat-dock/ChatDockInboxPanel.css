@@ -137,6 +137,11 @@
   cursor: pointer;
 }
 
+/* Without the arrow (during a search) a heading starts where its rows do. */
+.chat-dock-inbox .chat-dock-inbox__group-label {
+  padding-inline-start: calc(var(--k-space-3) + var(--k-border-thin));
+}
+
 /* #2312: the older-drafts disclosure sits among rows, not group headings. */
 .chat-dock-inbox__older-drafts {
   font-weight: 500;
@@ -146,7 +151,8 @@
 
 /* Row anatomy lives in components/inbox-row/InboxRow.css (#3043): one row
  * for this panel, the mobile sheet, Home and the sidebar. */
-.chat-dock-inbox__row + .chat-dock-inbox__row {
+:is(.chat-dock-inbox__row, .task-inbox)
+  + :is(.chat-dock-inbox__row, .task-inbox) {
   margin-top: 2px;
 }
 
@@ -262,7 +268,6 @@
 }
 .chat-dock-inbox__scope--inline select {
   width: 100%;
-  padding-inline-start: var(--k-space-2);
   text-overflow: ellipsis;
 }
 

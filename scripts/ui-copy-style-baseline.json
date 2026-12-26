@@ -436,9 +436,6 @@
     "src-ui/src/components/home/EngineChoice.tsx": {
       "title-case": 2
     },
-    "src-ui/src/components/home/HomeRecentWorkSection.tsx": {
-      "em-dash": 2
-    },
     "src-ui/src/components/home/HomeStartComposer.tsx": {
       "title-case": 1
     },

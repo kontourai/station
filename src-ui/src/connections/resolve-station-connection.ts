@@ -263,6 +263,8 @@ export async function resolveStationConnection(
           'childInstruction',
           'sharedHistoryRead',
           'uiBlockActions',
+          // It puts back the whole folder, with what others changed there.
+          'checkpointRestore',
         ]);
         for (const name of Object.keys(
           capabilities,

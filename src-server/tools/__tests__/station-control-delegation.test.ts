@@ -2379,6 +2379,29 @@ describe('Station Control canonical Environment + Agent execution', () => {
     });
   });
 
+  test('a further message to a chat on another Station says that the chat is there', async () => {
+    const path = '/api/orchestration/chat/conversation-1/continue';
+    installRemoteStationFetch(path, foregroundHandle(), {
+      workingDirectory: '/srv/station',
+      existingSessionCwd: '/srv/station',
+    });
+    const { continueExecutionTargetMessage } = await import(
+      '../station-control-delegation.js'
+    );
+    await continueExecutionTargetMessage({
+      conversationId: 'conversation-1',
+      environment: { kind: 'saved', id: environmentId('environment-remote') },
+      message: 'And one more thing',
+    });
+    const sent = fetchMock.mock.calls.find(
+      ([url]) => String(url) === `${REMOTE_API}${path}`,
+    );
+    expect(bodyOf(sent!)).toMatchObject({
+      message: 'And one more thing',
+      environment: { kind: 'current' },
+    });
+  });
+
   test('requires a typed provider turn receipt for remote continuation', async () => {
     installRemoteStationFetch(
       '/api/orchestration/chat/conversation-1/continue',

@@ -203,16 +203,21 @@ describe.skipIf(!chromiumAvailable)(
           const { button, disclosure, handle } = rows[0];
           expect(disclosure).not.toBeNull();
           expect(disclosure!.right).toBeLessThanOrEqual(handle.left);
-          // With a mouse they lie over the row's end, and take the press.
           expect(disclosure!.centerHit).toBe(true);
           expect(handle.centerHit).toBe(true);
-          if (hasTouch) {
-            expect(button.right).toBeLessThanOrEqual(disclosure!.left);
-            for (const target of [button, disclosure!, handle]) {
-              expect(target.width).toBeGreaterThanOrEqual(44);
-              expect(target.height).toBeGreaterThanOrEqual(44);
-            }
+          // With a mouse they lie over the row's end; a finger needs them
+          // beside the name.
+          if (!hasTouch) continue;
+          expect(button.right).toBeLessThanOrEqual(disclosure!.left);
+          for (const target of [button, disclosure!, handle]) {
+            expect(target.width).toBeGreaterThanOrEqual(44);
+            expect(target.height).toBeGreaterThanOrEqual(44);
           }
+          // Another Project's is not drawn until its row is used: it takes
+          // neither room before the menu nor a press.
+          const other = rows[1];
+          expect(other.disclosure!.centerHit).toBe(false);
+          expect(other.button.right).toBeCloseTo(other.handle.left, 0);
         }
       }
     }, 120_000);

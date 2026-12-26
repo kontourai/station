@@ -31,6 +31,10 @@ Limits, refusal codes, network rules and evidence live in the
 4. **New tab** opens another session. Closing a tab asks before ending
    its session. **Reopen tab** starts a new session at the last address.
 
+Every tab that somebody watches or an agent works in stays live, also when they
+are open on different devices. A tab nobody uses pauses after a minute, like a
+background tab in any browser, and continues when you come back.
+
 Links that open a new window appear as new tabs. A phone-sized viewport
 (**⋯ → View for everyone watching → Viewport**) only resizes the page. To test a real app on a
 simulator, use the [Device pane](mobile-device-workspace.md).
@@ -216,6 +220,27 @@ can reach local and private addresses. A Project admin's profile can reach
 public sites and the local servers the operator shared with the Project.
 Station's own ports are always blocked. See
 [Profiles and network reach](../reference/browser-and-devices.md#profiles-and-network-reach).
+
+Closing a Browser keeps its cookies and logins for the next one. Deleting the
+Project closes its browsers and deletes every profile in it.
+
+## Which chat may use a Browser
+
+A Browser you open is yours: no agent can see or use it. The line under the
+address says so. To let an agent help with the page, open the chat and press
+**Let this chat use it**. While the chat is folded away, or another one has the
+Browser, the line names the chat instead. **Take it back** ends that at once,
+also while the agent is working on the page. If the agent was dragging
+something, the drag ends there. What the page had already changed stays. A
+Browser an agent opens belongs to its own chat, and other chats don't see it.
+
+The button is about this page. Other tabs you already had open stay yours. A
+page it opens from then on, such as a sign-in window, joins the same chat.
+**Take it back** on this page takes them all back together. On one of them, it
+takes back only that one and what it opened.
+
+Only the open pages are separate. Your chats in one Project share your cookies
+and logins there, so an agent that opens a page may already be signed in.
 
 ## Page dialogs
 

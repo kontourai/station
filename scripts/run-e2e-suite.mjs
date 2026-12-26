@@ -35,17 +35,22 @@ import {
 } from '../tests/e2e-manifest.mjs';
 import { changedPathsForGitRange } from './classify-ci-change.mjs';
 import {
-  ACCOUNT_DISABLED_HEADING,
-  ACCOUNT_DISABLED_REASON,
+  accountsAbsent,
   appendStepSummary,
   formatE2EDisabledLine,
   partitionAccountDependentSpecs,
+  REAL_TURNS_NOT_ASKED_REASON,
   renderAccountDisabledMarkdown,
 } from './lib/account-requirement.mjs';
 import {
   execFileSyncBounded,
   spawnSyncBounded,
 } from './lib/bounded-capture.mjs';
+import {
+  assertNoHostEngines,
+  assertNoHostSignIn,
+  hiddenHostEnginesEnv,
+} from './lib/e2e-host-engines.mjs';
 import { copyBoundedE2EEvidence } from './lib/e2e-latest-evidence.mjs';
 import {
   resolveE2ERunnerSelection,
@@ -2425,6 +2430,14 @@ export function establishedUserPlaywrightEnv(suite) {
     : { STATION_E2E_ESTABLISHED_USER: '1' };
 }
 
+/** Only the live smoke means to run the engines installed on this computer. */
+export function suiteUsesHostEngines(suite, selectedSpecs = undefined) {
+  return (
+    suite === 'smoke-live' &&
+    !isHumanOnlyTaskRecoverySelection(suite, selectedSpecs)
+  );
+}
+
 /** Isolate imported history without removing authentication from live engines. */
 export function e2eProviderConfigEnv(
   suite,
@@ -2432,9 +2445,7 @@ export function e2eProviderConfigEnv(
   inheritedEnv = process.env,
   selectedSpecs = undefined,
 ) {
-  const retainHostAuthentication =
-    suite === 'smoke-live' &&
-    !isHumanOnlyTaskRecoverySelection(suite, selectedSpecs);
+  const retainHostAuthentication = suiteUsesHostEngines(suite, selectedSpecs);
   return {
     STATION_EXTERNAL_CLAUDE_SOURCE_ROOT: roots.claude,
     STATION_EXTERNAL_CODEX_SOURCE_ROOT: roots.codex,
@@ -2537,7 +2548,8 @@ export function sweepInterruptedBuildDirs(
 
 /**
  * Drop specs that declare `requiresAccount` when this host has no account
- * (CI, until #2318) BEFORE any Station boots, and say so where a reader of
+ * (CI, until #2318), or that would send real turns nobody asked for, BEFORE
+ * any Station boots, and say so where a reader of
  * the run will look: the log, a machine line the coverage coordinator folds
  * into its report, and the job's step summary.
  */
@@ -2553,7 +2565,7 @@ export function selectAccountRunnableSpecs(
   );
   if (disabled.length > 0) {
     log(
-      `[e2e] ${suite}: ${disabled.length} spec(s) ${ACCOUNT_DISABLED_HEADING.toLowerCase()} — ${ACCOUNT_DISABLED_REASON}:`,
+      `[e2e] ${suite}: ${disabled.length} spec(s) not run — ${disabled[0].reason}:`,
     );
     for (const entry of disabled) {
       log(`[e2e]   DISABLED ${entry.path} (requires ${entry.requires})`);
@@ -2637,6 +2649,9 @@ async function main() {
   }
   const { runnable: specs } = selectAccountRunnableSpecs(suite, selectedSpecs);
   if (specs.length === 0) {
+    // Off CI this is a person naming the spec: exit 0 would read as a pass.
+    if (!accountsAbsent())
+      throw new Error(`Nothing ran: ${REAL_TURNS_NOT_ASKED_REASON}.`);
     console.log(
       `[e2e] ${suite}: every selected spec requires an account this host does not have; nothing to run.`,
     );
@@ -2712,6 +2727,9 @@ async function main() {
   const codexConfigDir = mkdtempSync(join(tmpdir(), `${instance}-codex-`));
   const openCodeDataDir = mkdtempSync(join(tmpdir(), `${instance}-opencode-`));
   const grokHomeDir = mkdtempSync(join(tmpdir(), `${instance}-grok-`));
+  const hiddenEngines = suiteUsesHostEngines(suite, specs)
+    ? null
+    : hiddenHostEnginesEnv();
   const suitePorts = E2E_SUITE_PORTS[suite];
   // station#1177: de-herd concurrent sessions off the shared preferred block.
   const jitter = portBiasJitter(Math.random, suite);
@@ -2778,6 +2796,7 @@ async function main() {
               // provider.
               env: {
                 ...process.env,
+                ...hiddenEngines?.env,
                 // Scrubbed, not merely assumed absent (#2091).
                 // `tests/device-pane.spec.ts` asserts that an UNCONFIGURED
                 // Station renders its setup card through the real route and
@@ -2918,6 +2937,8 @@ async function main() {
     rmSync(codexConfigDir, { recursive: true, force: true });
     rmSync(openCodeDataDir, { recursive: true, force: true });
     rmSync(grokHomeDir, { recursive: true, force: true });
+    if (hiddenEngines)
+      rmSync(hiddenEngines.remove, { recursive: true, force: true });
     // The coordinator supplies a unique root only for the full coverage run.
     // Retain each failed bucket's screenshots, traces, and bounded logs before
     // its runner-local cleanup can reclaim the instance directory.
@@ -2949,6 +2970,13 @@ async function main() {
       uiPort,
       operatorCredential,
     });
+    if (hiddenEngines) {
+      const station = `http://localhost:${serverPort}`;
+      const headers = e2eOperatorAuthorizationHeaders(operatorCredential);
+      // The sign-in first: its stand-ins are gone again when engines are sought.
+      await assertNoHostSignIn(station, headers, hiddenEngines.probe);
+      await assertNoHostEngines(station, headers);
+    }
     // Ordinary suites exercise an established, ready Station. Persist the
     // explicit Station-engine choice in their throwaway home. Playwright also
     // receives an established-user browser profile below because many product
@@ -3018,6 +3046,7 @@ async function main() {
           {
             env: {
               ...process.env,
+              ...hiddenEngines?.env,
               PLAYWRIGHT_JSON_OUTPUT_FILE: join(outputRoot, 'report.json'),
               PLAYWRIGHT_BROWSERS_PATH:
                 process.env.PLAYWRIGHT_BROWSERS_PATH ?? '0',
@@ -3131,6 +3160,8 @@ async function main() {
         rmSync(codexConfigDir, { recursive: true, force: true });
         rmSync(openCodeDataDir, { recursive: true, force: true });
         rmSync(grokHomeDir, { recursive: true, force: true });
+        if (hiddenEngines)
+          rmSync(hiddenEngines.remove, { recursive: true, force: true });
         if (!runFailure && cleanup.errors.length === 0) {
           try {
             removeE2ETestResults(process.cwd(), instance);

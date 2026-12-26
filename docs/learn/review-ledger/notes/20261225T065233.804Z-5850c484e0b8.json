@@ -1,0 +1,31 @@
+{
+  "revision": "e6e9a7b12d08151e9f8c151b343b073be9b19b17",
+
+  "notes": [
+    {"path":"README.md","note":"Read its telemetry and privacy links. Exporters still run only when configured; the linked policy names their fields more exactly now.","inputs":["README.md","docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Reread the source-Station qualification steps: they match on the persisted OTel identity, which is still sent. Nothing there reads a host or process field.","inputs":["deployment/telemetry/README.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reread the optional export passages: providers still register before instruments, and a log line is still no receipt.","inputs":["docs/architecture.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reread the monitoring review passage: synchronous registration, delayed identity and refused export did not change.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"No module changed.","inputs":["docs/architecture/module-map.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Reread section 7: Station still starts one NodeSDK for a configured destination, and spans reach it through the global API.","inputs":["docs/design/ai-sdk-engine.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reread the resource attribute section against telemetry.ts and the list that the real SDK sends to a loopback collector. The rest of the guide was not reread.","inputs":["docs/guides/monitoring.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Regenerated from the inventory. Reread the OpenTelemetry row, the resource attribute paragraph and the export paragraph against telemetry.ts.","inputs":["docs/privacy-policy.md","src-server/services/privacy-inventory.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reread the collector address and key rows: neither changed.","inputs":["docs/reference/config.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Added OTEL_RESOURCE_ATTRIBUTES and checked it and OTEL_SERVICE_NAME against telemetry.ts and the resource field test.","inputs":["docs/reference/env-vars.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Regenerated from the inventory. Reread the OpenTelemetry row against telemetry.ts; its store classification was not reassessed.","inputs":["docs/reference/play-data-safety.md","src-server/services/privacy-inventory.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reread the OTel passages: destination, key and restart rules did not change. Product telemetry is separate.","inputs":["docs/reference/usage-telemetry.md","src-server/telemetry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read its privacy policy reference. It still holds; only the policy's OpenTelemetry passages changed.","inputs":["docs/user/concepts.md","docs/privacy-policy.md"]}
+  ]
+}

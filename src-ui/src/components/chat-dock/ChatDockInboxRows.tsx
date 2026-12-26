@@ -1193,10 +1193,7 @@ export function InboxRow({
         swipe.onPointerCancel();
       }}
       onLostPointerCapture={swipe.onLostPointerCapture}
-      onClickCapture={(event) => {
-        swipe.onClickCapture(event);
-        if (!event.isPropagationStopped()) gesture.onClickCapture(event);
-      }}
+      onClickCapture={swipe.onClickCapture}
       onKeyDown={(event) => {
         if (
           ((chrome === 'hover' && rowActionsEnabled) || actionsOnHold) &&
@@ -1435,7 +1432,7 @@ export function InboxRow({
                 descriptionId={durationId}
               />
             ) : showRelativeTime ? (
-              <span className="inbox-row__time inbox-row__time--relative">
+              <span className="inbox-row__time">
                 {relativeTime(item.updatedAt, now)}
               </span>
             ) : null}

@@ -485,7 +485,7 @@ describe('a device asking for access, at the top of the page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Review' }));
       const dialog = screen.getByRole('dialog', { name: 'Confirm it’s you' });
       expect(
-        within(dialog).getByText(/type the number Phone · Safari shows/),
+        within(dialog).getByText(/Type the number shown on Phone · Safari/),
       ).toBeTruthy();
       fireEvent.click(
         within(dialog).getByRole('button', { name: 'Confirm with passkey' }),

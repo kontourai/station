@@ -11,6 +11,13 @@ import type { WorkingMemoryScope } from '../../domain/conversation-memory-storag
  */
 const WINDOWS_RESERVED_FILE_NAME_CHARS = /[%<>:"|?*]/g;
 
+/**
+ * In the agents folder: memory of chats nobody can be named for, one folder per
+ * Agent it was found under. No Agent id starts with a dot, so no Agent reads
+ * it. Deleting a chat (`FileMemoryAdapter.deleteConversation`) covers it.
+ */
+export const SET_ASIDE_AGENT_CHATS_DIR = '.set-aside';
+
 /** A conversation id whose file would resolve outside its directory. */
 export class ConversationPathEscapeError extends Error {
   constructor() {

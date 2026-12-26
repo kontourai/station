@@ -6,7 +6,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { needRows } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
-import { useRetainedReadFailure } from '../../../components/state/useRetainedReadFailure';
+import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { listRead } from '../../../lib/list-read';
 import { canContinue } from '../can-continue';
 import { finishedChats } from '../finished-chats';
@@ -22,6 +22,7 @@ import { homeProjects } from './home-board-model';
 import { DASHBOARD_DAYS, projectTaskRows } from './home-dashboard-model';
 import { KeepPlace } from './KeepPlace';
 import { PartBoundary } from './PartBoundary';
+import { useOwnReadFailure } from './useOwnReadFailure';
 import './HomeBoard.css';
 
 export interface HomeBoardProps {
@@ -50,21 +51,23 @@ export function HomeBoard({
   const {
     needs,
     answered: needsAnswered,
-    incomplete,
+    incomplete: missed,
   } = useNeeds({
     lanes,
     workFacts,
     projects,
   });
+  // Said once it is their own fault; until then they have not answered.
+  const incomplete = useOwnFailure(missed);
   // The reads Home already holds, by the same keys: no request of their own.
   const tasks = listRead(useTasksQuery());
   const sessions = listRead(useOrchestrationSessionsQuery());
   const inventory = listRead(useConversationInventoryQuery());
   // Only a read with nothing to show: then its rows are not known. One that is
   // refused has no rows for this person, so nothing waits for it.
-  const sessionsFailure = useRetainedReadFailure(sessions);
-  const inventoryFailure = useRetainedReadFailure(inventory);
-  const tasksFailure = useRetainedReadFailure(tasks);
+  const sessionsFailure = useOwnReadFailure(sessions);
+  const inventoryFailure = useOwnReadFailure(inventory);
+  const tasksFailure = useOwnReadFailure(tasks);
   const chatsMissing =
     sessionsFailure?.retryable === true || inventoryFailure?.retryable === true;
   const taskRows = useMemo(
@@ -83,6 +86,7 @@ export function HomeBoard({
     model;
   const answered =
     needsAnswered &&
+    (!missed || incomplete) &&
     (!sessionsPending || sessionsFailure?.retryable === false) &&
     (!tasksPending || tasksFailure?.retryable === false);
   const unchecked =

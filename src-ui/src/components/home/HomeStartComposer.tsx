@@ -71,8 +71,10 @@ import {
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
 import { describeReadFailure, SkeletonList } from '../state';
+import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
+import { useKeptStart } from './useKeptStart';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -386,10 +388,7 @@ export function HomeStartComposer({
   const homeInputRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = projectInputRef ?? homeInputRef;
   /** What happened to a draft sent to the dock, in a sentence. */
-  const [notice, setNotice] = useState<{
-    text: string;
-    tone: 'status' | 'alert';
-  } | null>(null);
+  const [notice, setNotice] = useState<AttachedNoticeMessage | null>(null);
   const restoreDraft = (first: string, rest: string[]) => {
     // Publish the new value before the synchronous store notification,
     // so another waiting draft cannot replace the one being restored.
@@ -397,7 +396,7 @@ export function HomeStartComposer({
     draftStore.set(rest);
     setNotice({
       text: 'Your draft is back from the chat dock.',
-      tone: 'status',
+      tone: 'info',
     });
   };
   // A draft that comes back goes into the field only while the field is
@@ -501,7 +500,7 @@ export function HomeStartComposer({
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
-      tone: 'alert',
+      tone: 'warning',
     });
 
   /**
@@ -537,7 +536,7 @@ export function HomeStartComposer({
     clearSent(prompt);
     setNotice({
       text: 'Your draft moved to the chat dock to finish there.',
-      tone: 'status',
+      tone: 'info',
     });
   };
 
@@ -740,6 +739,14 @@ export function HomeStartComposer({
       return;
     }
     if (inFlight.current) return;
+    // The chat may not be able to load, which would put the message out of
+    // sight, so it stays here and the box says so.
+    if (kept.away) {
+      if (bound) firstRun?.declineDefault();
+      setNotice(null);
+      kept.press();
+      return;
+    }
     // Whether the dock accepted the bound start and said so: after that the
     // default belongs to the record, and nothing here releases it.
     let committed = false;
@@ -817,6 +824,8 @@ export function HomeStartComposer({
 
   // Home's own box; a Project's and the first run's are always open.
   const line = compact && !projectSlug;
+  const kept = useKeptStart(() => startWith(agent));
+
   // The sign-in sheet says "Your message is kept" while there is one to keep.
   const hasMessage = Boolean(prompt.trim());
   const setMessageKept = firstRun?.setMessageKept;
@@ -881,7 +890,7 @@ export function HomeStartComposer({
     firstRun?.declineDefault();
     setNotice({
       text: `Signed in, but your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
-      tone: 'status',
+      tone: 'info',
     });
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
@@ -893,7 +902,7 @@ export function HomeStartComposer({
       firstRun?.declineDefault();
       setNotice({
         text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
-        tone: 'status',
+        tone: 'info',
       });
     }, 30_000);
     return () => clearTimeout(giveUp);
@@ -961,7 +970,7 @@ export function HomeStartComposer({
         compact={compact}
         placeholder={line ? 'What would you like to do?' : projectPrompt}
         rest={line ? 'line' : undefined}
-        keepOpen={Boolean(notice || feedback || held.length > 0)}
+        keepOpen={Boolean(kept.notice || notice || feedback || held.length > 0)}
         menuOpen={menu !== null}
         hideLocation={
           Boolean(projectSlug) || (firstSession && !stationChoice.choosable)
@@ -985,6 +994,7 @@ export function HomeStartComposer({
           setPrompt(value);
           if (feedback && !pending) setFeedback(null);
           if (notice) setNotice(null);
+          kept.clear();
         }}
         agent={agentChip}
         onOpenModel={(trigger) =>
@@ -1063,6 +1073,7 @@ export function HomeStartComposer({
           }
           startWith(agent);
         }}
+        notice={kept.notice ?? notice}
         signInFirst={!onShapeTask && Boolean(signInTarget)}
         note={signInNote}
       >
@@ -1078,7 +1089,6 @@ export function HomeStartComposer({
             an Agent to continue.
           </p>
         )}
-        {notice && <p role={notice.tone}>{notice.text}</p>}
         <p className="sr-only" aria-live="polite">
           {held.length > 0 ? heldAnnouncement : ''}
         </p>

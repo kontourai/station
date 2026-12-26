@@ -1,0 +1,13 @@
+{
+  "revision": "f6d204300bd4b6075724c44f88002c15c744bb86",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the added rows against the mapping and the retry constants.","inputs":["docs/reference/contracts.md","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Adds the code of a scheduled run that needed a tool nobody was there to allow. The code table in contracts.md is updated here. runtime-and-infra.md and sdk.md describe the mapping in general, not its entries; unchanged.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds the code of a scheduled run that needed a tool nobody was there to allow. The code table in contracts.md is updated here. runtime-and-infra.md and sdk.md describe the mapping in general, not its entries; unchanged.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds the code of a scheduled run that needed a tool nobody was there to allow. The code table in contracts.md is updated here. runtime-and-infra.md and sdk.md describe the mapping in general, not its entries; unchanged.","inputs":["packages/contracts/src/provider-failure.ts"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "a17f5302e6a0004a53b8116919422d33524a2ad4",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the sentence for a remote Station cannot push to changed; the refusal and its code are the same. The page's claims hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Only the sentence for a remote Station cannot push to changed; the refusal and its code are the same. The page's claims hold.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the sentence for a remote Station cannot push to changed; the refusal and its code are the same. The page's claims hold.","inputs":["docs/reference/sdk.md","src-server/routes/projects/coding.ts"]}
+  ]
+}

@@ -5,6 +5,7 @@ import { TaskRoomWorkNotSentError } from '@kontourai/station-sdk/project-task-ro
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render as renderView,
   screen,
@@ -12,7 +13,15 @@ import {
   within,
 } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 
 function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
@@ -25,21 +34,13 @@ function render(ui: Parameters<typeof renderView>[0]) {
   });
 }
 
+/** A phone closing its keyboard, or a page, takes the focus while it sends. */
 function moveFocusToBody(expected: HTMLElement) {
   expect(expected).toBeInstanceOf(HTMLTextAreaElement);
   expect(expected.isConnected).toBe(true);
-  expect(expected.matches(':disabled')).toBe(true);
-  const focused = document.activeElement;
-  // JSDOM can apply the browser's disable-driven blur on a later task.
-  // The caller proves focus before sending; accept that blur if it landed.
-  if (focused === document.body) return;
-  expect(focused).toBe(expected);
-  // If native blur has not landed yet, model it on this exact input.
-  const input = expected as HTMLTextAreaElement;
-  const disabled = input.disabled;
-  input.disabled = false;
-  input.blur();
-  input.disabled = disabled;
+  expect(expected.matches(':disabled'), 'open while sending').toBe(false);
+  expect(document.activeElement).toBe(expected);
+  expected.blur();
 }
 
 const previews = vi.hoisted(() => new Set<string>());
@@ -47,6 +48,8 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => previews,
 }));
 const mocks = vi.hoisted(() => ({
+  /** Off: one try and no answer is the end of it, as after ten minutes. */
+  keepsTrying: false,
   brief: {
     version: 'station.task-room-context/v1' as const,
     digest: 'a'.repeat(64),
@@ -57,11 +60,18 @@ const mocks = vi.hoisted(() => ({
   },
   people: [] as string[],
   researcherAvailable: true,
+  window: 0,
+  agentsLoaded: true,
+  readAgents: vi.fn(),
   refetch: vi.fn(),
   status: vi.fn(),
   agent: vi.fn(),
+  /** What ends the sending that was handed over last. */
+  sendingSignal: undefined as AbortSignal | undefined,
   message: vi.fn(),
   messagePending: false,
+  /** Whether another page opens without a question about unsaved text. */
+  leavesFreely: (): boolean => false,
   upload: vi.fn(),
   scope: {
     apiBase: 'http://station.test',
@@ -70,11 +80,47 @@ const mocks = vi.hoisted(() => ({
     isCurrent: (): boolean => true,
   },
 }));
+vi.mock('../workspace-panes/until-answered', async (original) => {
+  const real =
+    await original<typeof import('../workspace-panes/until-answered')>();
+  const once: typeof real.untilAnswered = (options) => {
+    if (mocks.keepsTrying) return real.untilAnswered(options);
+    return options.send().then(
+      (value) => ({ kind: 'answered', value, first: true }),
+      (error: unknown) =>
+        options.isRefusal(error, true)
+          ? { kind: 'refused', error, first: true }
+          : { kind: 'unanswered' },
+    );
+  };
+  return { ...real, untilAnswered: once };
+});
+// A request on its way is known to its window alone; a reload is a new one.
+vi.mock('../workspace-panes/task-room-request-sending', async (original) => {
+  const real =
+    await original<
+      typeof import('../workspace-panes/task-room-request-sending')
+    >();
+  const here = (operationId: string) => `${mocks.window} ${operationId}`;
+  return {
+    ...real,
+    startSending: (id: string) => real.startSending(here(id)),
+    isBeingSent: (id: string) => real.isBeingSent(here(id)),
+    stopSending: (id: string) => real.stopSending(here(id)),
+  };
+});
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => mocks.scope,
 }));
 vi.mock('../hooks/useUnsavedGuard', () => ({
-  useUnsavedGuard: () => ({ DiscardModal: () => null }),
+  useUnsavedGuard: (
+    _dirty: boolean,
+    _discard: unknown,
+    keeps: () => boolean,
+  ) => {
+    mocks.leavesFreely = keeps;
+    return { DiscardModal: () => null };
+  },
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useTaskMemoryQuery: () => ({ data: { taskId: 'task-1', records: [] } }),
@@ -101,8 +147,17 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
     mutateAsync: mocks.message,
     isPending: mocks.messagePending,
   }),
-  useSubmitTaskRoomAgentRequestMutation: () => ({
-    mutateAsync: mocks.agent,
+  useSubmitTaskRoomAgentRequestMutation: (
+    _task: unknown,
+    _created: unknown,
+    _project: unknown,
+    _scope: unknown,
+    signalOf: () => AbortSignal | undefined,
+  ) => ({
+    mutateAsync: (input: TaskRoomWorkInput) => {
+      mocks.sendingSignal = signalOf();
+      return mocks.agent(input);
+    },
     isPending: false,
   }),
   useTaskRoomAgentRequestsQuery: () => ({
@@ -116,7 +171,8 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
     refetch: mocks.refetch,
   }),
   useTaskRoomAgentOptionsQuery: () => ({
-    data: {
+    refetch: mocks.readAgents,
+    data: mocks.agentsLoaded && {
       targets: [
         {
           id: 'builder',
@@ -145,6 +201,10 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
 
 import { TaskRoomComposer } from '../workspace-panes/TaskRoomComposer';
 
+/** A saved request can only be asked about while its fate cannot be read. */
+const requestsCannotBeRead = () =>
+  mocks.refetch.mockResolvedValue({ isError: true, data: undefined });
+
 const props = {
   taskId: 'task-1',
   projectSlug: 'demo',
@@ -153,6 +213,7 @@ const props = {
   readable: true,
 };
 beforeEach(() => {
+  mocks.window += 1;
   previews.clear();
   window.sessionStorage.clear();
   mocks.upload.mockReset().mockResolvedValue([
@@ -169,6 +230,13 @@ beforeEach(() => {
   mocks.scope.draftRecoveryKey = 'home-a-authorization-1';
   mocks.people = [];
   mocks.researcherAvailable = true;
+  mocks.agentsLoaded = true;
+  mocks.readAgents.mockReset().mockResolvedValue({
+    isError: false,
+    data: {
+      targets: [{ id: 'researcher', name: 'Researcher', ready: true }],
+    },
+  });
   mocks.brief = {
     version: 'station.task-room-context/v1',
     digest: 'a'.repeat(64),
@@ -190,6 +258,7 @@ beforeEach(() => {
     isError: false,
   });
   mocks.messagePending = false;
+  mocks.keepsTrying = false;
   mocks.message.mockReset().mockResolvedValue({ kind: 'committed' });
 });
 
@@ -331,7 +400,7 @@ test('lost acknowledgement freezes intent and an explicit retry reuses the opera
     target: { value: 'Explore this', selectionStart: 12 },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   expect(textbox.matches(':disabled')).toBe(true);
   fireEvent.click(
     screen.getByRole('button', { name: 'Retry same agent request' }),
@@ -401,9 +470,7 @@ test('send attaches the latest saved brief by default and request-only is explic
   expect(mocks.agent.mock.calls[0][0].context.digest).toBe('b'.repeat(64));
   fireEvent.change(textbox, { target: { value: '@res', selectionStart: 4 } });
   fireEvent.keyDown(textbox, { key: 'Enter' });
-  fireEvent.click(
-    screen.getByRole('checkbox', { name: 'Brief attached to agent requests' }),
-  );
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Include brief' }));
   fireEvent.change(textbox, { target: { value: 'Request only' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
@@ -443,7 +510,9 @@ test('a reviewed brief survives reload and changes require a new choice before S
     isError: false,
   });
   render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   attachScreenshot(screen.getByRole('textbox'), 'drop');
   await screen.findByRole('img', { name: 'screen.png' });
   const send = screen.getByRole('button', { name: 'Ask Researcher' });
@@ -612,6 +681,381 @@ test('a message acknowledgement preserves text entered for the next message', as
   expect((textbox as HTMLTextAreaElement).value).toBe('Next thought');
 });
 
+/** Message sends that end when the test says so, in the order they were made. */
+function heldMessages() {
+  const sends: {
+    text: string;
+    finish(outcome: ProjectTaskRoomAppendOutcome): Promise<void>;
+    lose(why?: unknown): Promise<void>;
+  }[] = [];
+  mocks.message.mockImplementation(
+    (input: { text: string }) =>
+      new Promise<ProjectTaskRoomAppendOutcome>((resolve, reject) => {
+        sends.push({
+          text: input.text,
+          finish: (outcome) => act(async () => resolve(outcome)),
+          lose: (why: unknown = new Error('lost')) =>
+            act(async () => reject(why)),
+        });
+      }),
+  );
+  return sends;
+}
+const committed = { kind: 'committed' } as ProjectTaskRoomAppendOutcome;
+const refused = {
+  kind: 'rejected',
+  reason: 'unsupported',
+} as ProjectTaskRoomAppendOutcome;
+const messageBox = () =>
+  screen.getByRole('textbox', {
+    name: 'Message the Task',
+  }) as HTMLTextAreaElement;
+const write = (value: string) =>
+  fireEvent.change(messageBox(), { target: { value } });
+const enter = () => fireEvent.keyDown(messageBox(), { key: 'Enter' });
+
+describe('writing on while a message is sent', () => {
+  afterEach(() => mocks.message.mockReset());
+
+  test('Enter empties the box at once and later messages go one by one, in order', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    expect(messageBox().value).toBe('');
+    expect(messageBox().disabled).toBe(false);
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo note');
+    enter();
+    expect(messageBox().value).toBe('');
+    write('Charlie note');
+    enter();
+    write('Delta half');
+    expect(sends).toHaveLength(1);
+    await sends[0]!.finish(committed);
+    await waitFor(() => expect(sends).toHaveLength(2));
+    expect(messageBox().value).toBe('Delta half');
+    await sends[1]!.finish(committed);
+    await waitFor(() => expect(sends).toHaveLength(3));
+    await sends[2]!.finish(committed);
+    expect(sends.map(({ text }) => text)).toEqual([
+      'Alpha note',
+      'Bravo note',
+      'Charlie note',
+    ]);
+    expect(messageBox().value).toBe('Delta half');
+  });
+
+  test('a refused message comes back in front, and none overtakes it', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo note');
+    enter();
+    write('Charlie half');
+    await sends[0]!.finish(refused);
+    expect(messageBox().value).toBe('Alpha note\nBravo note\nCharlie half');
+    expect(sends).toHaveLength(1);
+    expect(screen.getByText('Message rejected. Draft retained.')).toBeTruthy();
+  });
+
+  test('an unknown outcome holds what was written since until it is settled', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo note');
+    enter();
+    write('Charlie half');
+    await sends[0]!.lose();
+    expect(messageBox().value).toBe('Alpha note');
+    expect(messageBox().disabled).toBe(true);
+    expect(
+      screen.getByText(/Station hasn’t confirmed this message/),
+    ).toBeTruthy();
+    expect(sends).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same room message' }),
+    );
+    await waitFor(() => expect(sends).toHaveLength(2));
+    await sends[1]!.finish({ kind: 'duplicate' } as typeof committed);
+    await waitFor(() => expect(sends).toHaveLength(3));
+    expect(sends.map(({ text }) => text)).toEqual([
+      'Alpha note',
+      'Alpha note',
+      'Bravo note',
+    ]);
+    await sends[2]!.finish(committed);
+    expect(messageBox().value).toBe('Charlie half');
+  });
+
+  test('a message on its way is not called unconfirmed', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    expect(
+      screen.queryByText(/Station hasn’t confirmed this message/),
+    ).toBeNull();
+    await sends[0]!.lose();
+    expect(
+      screen.getByText(/Station hasn’t confirmed this message/),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same room message' }),
+    );
+    await waitFor(() => expect(sends).toHaveLength(2));
+    await sends[1]!.lose(Object.assign(new Error('No.'), { status: 403 }));
+    // The refusal is about the retry; the first try may have arrived.
+    expect(
+      screen.getByText(/Station hasn’t confirmed this message/),
+    ).toBeTruthy();
+    expect(messageBox().disabled).toBe(true);
+  });
+
+  test.each([
+    [400, /didn’t take this message/],
+    [403, /can’t write in this Task/],
+    [404, /can’t find this Task/],
+    [409, /didn’t take this message/],
+    [413, /has no room for this message/],
+  ])(
+    'a plain refusal (%i) gives the text back and says why',
+    async (status, why) => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await waitFor(() => expect(sends).toHaveLength(1));
+      write('Bravo half');
+      await sends[0]!.lose(
+        Object.assign(new Error('This Task takes no messages.'), { status }),
+      );
+      expect(messageBox().value).toBe('Alpha note\nBravo half');
+      expect(messageBox().disabled).toBe(false);
+      expect(
+        screen.queryByText(/Station hasn’t confirmed this message/),
+      ).toBeNull();
+      expect(screen.getByText(why)).toBeTruthy();
+      expect(sends).toHaveLength(1);
+    },
+  );
+
+  test.each([408, 500, 503])(
+    'an answer that settles nothing (%i) stays unconfirmed',
+    async (status) => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await waitFor(() => expect(sends).toHaveLength(1));
+      await sends[0]!.lose(Object.assign(new Error('Unavailable'), { status }));
+      expect(
+        screen.getByText(/Station hasn’t confirmed this message/),
+      ).toBeTruthy();
+      expect(messageBox().disabled).toBe(true);
+    },
+  );
+
+  test('a message too long for the room stays in the box and says by how much', async () => {
+    render(<TaskRoomComposer {...props} />);
+    const text = 'x'.repeat(16 * 1024 + 7);
+    write(text);
+    enter();
+    expect(
+      await screen.findByText(/too long for a Task’s chat. Shorten it by 7 /),
+    ).toBeTruthy();
+    expect(messageBox().value).toBe(text);
+    expect(messageBox().disabled).toBe(false);
+    expect(mocks.message).not.toHaveBeenCalled();
+  });
+
+  test('pressing Send leaves the focus in the box', () => {
+    heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    messageBox().focus();
+    write('Alpha note');
+    const send = screen.getByRole('button', { name: 'Send to task room' });
+    // `false`: the press was kept from moving the focus.
+    expect(fireEvent.pointerDown(send)).toBe(false);
+    expect(fireEvent.mouseDown(send)).toBe(false);
+    messageBox().blur();
+    expect(fireEvent.mouseDown(send)).toBe(true);
+  });
+
+  test('the brief shows once an Agent is asked, picked or typed', () => {
+    render(<TaskRoomComposer {...props} />);
+    const brief = () =>
+      screen.queryByRole('checkbox', { name: 'Include brief' });
+    expect(brief()).toBeNull();
+    write('Which berths are free?');
+    expect(brief()).toBeNull();
+    write('@researcher which berths are free?');
+    expect(brief()).toBeTruthy();
+    write('@nobody which berths are free?');
+    expect(brief()).toBeNull();
+  });
+
+  describe('without an answer', () => {
+    beforeEach(() => {
+      mocks.keepsTrying = true;
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    test('the same message goes again by itself, and the later one after it', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo note');
+      enter();
+      write('Charlie half');
+      await sends[0]!.lose();
+      expect(messageBox().disabled).toBe(false);
+      await pass(1_000);
+      await sends[1]!.lose(Object.assign(new Error('down'), { status: 503 }));
+      expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
+      await pass(5_000);
+      expect(
+        screen.getByText(/keeps trying to send your message; the later ones/),
+      ).toBeTruthy();
+      expect(messageBox().value).toBe('Charlie half');
+      await sends[2]!.finish({ kind: 'duplicate' } as typeof committed);
+      await pass(0);
+      expect(sends.map(({ text }) => text)).toEqual([
+        'Alpha note',
+        'Alpha note',
+        'Alpha note',
+        'Bravo note',
+      ]);
+      const numbers = mocks.message.mock.calls.map(
+        ([input]) => (input as { proposalId: string }).proposalId,
+      );
+      expect(new Set(numbers.slice(0, 3)).size).toBe(1);
+      expect(numbers[3]).not.toBe(numbers[0]);
+      expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
+      expect(messageBox().value).toBe('Charlie half');
+    });
+
+    test('a no to a later try leaves the first one in doubt', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      await sends[0]!.lose();
+      await pass(1_000);
+      await sends[1]!.lose(Object.assign(new Error('No.'), { status: 403 }));
+      await pass(60_000);
+      expect(sends).toHaveLength(2);
+      expect(
+        screen.getByText(/Station hasn’t confirmed this message/),
+      ).toBeTruthy();
+      expect(messageBox().value).toBe('Alpha note');
+    });
+
+    test('Discard ends it at once and keeps what was written since', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo half');
+      await pass(6_000);
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Discard',
+        }),
+      );
+      await pass(120_000);
+      expect(sends).toHaveLength(1);
+      expect(messageBox().value).toBe('Bravo half');
+      expect(messageBox().disabled).toBe(false);
+      expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
+    });
+
+    test('leaving the Task ends it, and the message is offered again', async () => {
+      const sends = heldMessages();
+      const first = render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      await sends[0]!.lose();
+      first.unmount();
+      await pass(120_000);
+      expect(sends).toHaveLength(1);
+      render(<TaskRoomComposer {...props} />);
+      expect(
+        screen.getByRole('button', { name: 'Restore saved draft' }),
+      ).toBeTruthy();
+    });
+  });
+
+  test('discarding an unknown message keeps what was written since', async () => {
+    const sends = heldMessages();
+    render(<TaskRoomComposer {...props} />);
+    write('Alpha note');
+    enter();
+    await waitFor(() => expect(sends).toHaveLength(1));
+    write('Bravo half');
+    await sends[0]!.lose();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    expect(messageBox().value).toBe('Bravo half');
+    expect(messageBox().disabled).toBe(false);
+    expect(sends).toHaveLength(1);
+  });
+
+  test('a message written while an Agent is asked goes to the same Agent', async () => {
+    const requests: { prompt: string; done(value: unknown): void }[] = [];
+    mocks.agent.mockImplementation(
+      (input: { prompt: string }) =>
+        new Promise((done) => {
+          requests.push({ prompt: input.prompt, done });
+        }),
+    );
+    try {
+      render(<TaskRoomComposer {...props} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+      fireEvent.click(
+        screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
+      );
+      write('Explore this');
+      enter();
+      await waitFor(() => expect(requests).toHaveLength(1));
+      write('Then that');
+      enter();
+      expect(requests).toHaveLength(1);
+      await act(async () =>
+        requests[0]!.done({
+          kind: 'recorded',
+          record: { state: 'dispatched' },
+        }),
+      );
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests.map(({ prompt }) => prompt)).toEqual([
+        'Explore this',
+        'Then that',
+      ]);
+      expect(mocks.message).not.toHaveBeenCalled();
+    } finally {
+      mocks.agent.mockReset();
+    }
+  });
+});
+
 test.each(['committed', 'duplicate'] as const)(
   'returns to the original input after a %s Enter send and body focus loss',
   async (kind) => {
@@ -629,8 +1073,6 @@ test.each(['committed', 'duplicate'] as const)(
     fireEvent.change(textbox, { target: { value: 'Hello team' } });
     fireEvent.keyDown(textbox, { key: 'Enter' });
     await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
-    expect(textbox.matches(':disabled')).toBe(true);
-    // Observe or model focus falling to body while the input is pending.
     act(() => moveFocusToBody(textbox));
     expect(document.activeElement).toBe(document.body);
     await act(async () => acknowledge({ kind }));
@@ -640,7 +1082,7 @@ test.each(['committed', 'duplicate'] as const)(
   },
 );
 
-test('waits until the human mutation releases its pending lock before restoring focus', async () => {
+test('returns lost focus once the message was taken in, without waiting for the mutation flag', async () => {
   let acknowledge!: (value: { kind: 'committed' }) => void;
   mocks.message.mockImplementationOnce(
     () =>
@@ -658,11 +1100,8 @@ test('waits until the human mutation releases its pending lock before restoring 
   act(() => moveFocusToBody(textbox));
   mocks.messagePending = true;
   view.rerender(<TaskRoomComposer {...props} />);
-  await act(async () => acknowledge({ kind: 'committed' }));
-  expect(textbox.matches(':disabled')).toBe(true);
   expect(document.activeElement).toBe(document.body);
-  mocks.messagePending = false;
-  view.rerender(<TaskRoomComposer {...props} />);
+  await act(async () => acknowledge({ kind: 'committed' }));
   expect(textbox.matches(':disabled')).toBe(false);
   expect(document.activeElement).toBe(textbox);
 });
@@ -841,7 +1280,7 @@ test.each([
         if (timing === 'before acknowledgement') act(() => outside.remove());
       }
       await act(async () => acknowledge({ kind: 'committed' }));
-      expect(textbox.matches(':disabled')).toBe(true);
+      expect(textbox.matches(':disabled')).toBe(false);
       if (timing === 'during unlock wait') {
         act(() => outside.focus());
         expect(document.activeElement).toBe(outside);
@@ -913,7 +1352,7 @@ test('a revoked captured authority cannot restore focus after acknowledgement', 
   }
 });
 
-test('a pending restoration is canceled after an authority round trip before unlock', async () => {
+test('focus does not return after an authority round trip during the send', async () => {
   let acknowledge!: (value: { kind: 'committed' }) => void;
   mocks.message.mockImplementationOnce(
     () =>
@@ -929,15 +1368,11 @@ test('a pending restoration is canceled after an authority round trip before unl
   fireEvent.keyDown(textbox, { key: 'Enter' });
   await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
   act(() => moveFocusToBody(textbox));
-  mocks.messagePending = true;
-  view.rerender(<TaskRoomComposer {...props} />);
-  await act(async () => acknowledge({ kind: 'committed' }));
   mocks.scope.authorityKey = 'home-b';
   view.rerender(<TaskRoomComposer {...props} />);
   mocks.scope.authorityKey = 'home-a';
   view.rerender(<TaskRoomComposer {...props} />);
-  mocks.messagePending = false;
-  view.rerender(<TaskRoomComposer {...props} />);
+  await act(async () => acknowledge({ kind: 'committed' }));
   expect(document.activeElement).toBe(document.body);
 });
 
@@ -992,7 +1427,12 @@ test('slash status changes rely on the server system line without a second compo
   expect(screen.queryByText(/Status →/)).toBeNull();
 });
 
-test('dispatch acknowledgement is a compact transient status that clears after a few seconds', async () => {
+test('a dispatched request needs no notice, and one not confirmed as sent says so for a few seconds', async () => {
+  mocks.agent.mockImplementationOnce(async (input: TaskRoomWorkInput) => ({
+    kind: 'recorded',
+    record: { ...input, state: 'indeterminate' },
+    replayed: false,
+  }));
   vi.useFakeTimers();
   try {
     render(<TaskRoomComposer {...props} />);
@@ -1004,11 +1444,25 @@ test('dispatch acknowledgement is a compact transient status that clears after a
         screen.getByRole('button', { name: 'Send to task room' }),
       );
     });
-    expect(screen.getByText('Agent request dispatched.')).toBeTruthy();
+    expect(
+      screen.getByText('Agent request recorded. Execution is not confirmed.'),
+    ).toBeTruthy();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    expect(screen.queryByText('Agent request dispatched.')).toBeNull();
+    expect(
+      screen.queryByText('Agent request recorded. Execution is not confirmed.'),
+    ).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '@researcher Go on' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Send to task room' }),
+      );
+    });
+    expect(mocks.agent).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Agent request/)).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -1055,14 +1509,12 @@ test.each([
   },
 );
 
-test('a reload offers a draft for explicit restoration without sending or reattaching a different brief choice', () => {
+test('a reload offers a draft for explicit restoration without sending or reattaching a different brief choice', async () => {
   const first = render(<TaskRoomComposer {...props} />);
   fireEvent.change(screen.getByRole('textbox'), {
-    target: { value: 'A private unsent draft' },
+    target: { value: '@researcher private unsent draft' },
   });
-  fireEvent.click(
-    screen.getByRole('checkbox', { name: 'Brief attached to agent requests' }),
-  );
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Include brief' }));
   first.unmount();
   mocks.scope.authorityKey = 'new-page-boot';
   render(<TaskRoomComposer {...props} />);
@@ -1070,9 +1522,11 @@ test('a reload offers a draft for explicit restoration without sending or reatta
   expect(screen.getByRole('textbox').matches(':disabled')).toBe(true);
   expect(mocks.agent).not.toHaveBeenCalled();
   expect(mocks.message).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
-    'A private unsent draft',
+    '@researcher private unsent draft',
   );
   expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(
     false,
@@ -1102,11 +1556,14 @@ test('a reload during dispatch retains its exact uncertain operation before the 
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
   const original = mocks.agent.mock.calls[0][0];
   first.unmount();
+  requestsCannotBeRead();
   mocks.scope.authorityKey = 'new-boot';
   mocks.brief.digest = 'b'.repeat(64);
   render(<TaskRoomComposer {...props} />);
   expect(mocks.agent).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   expect(screen.getByRole('textbox').matches(':disabled')).toBe(true);
   fireEvent.click(
     screen.getByRole('button', { name: 'Check saved request status' }),
@@ -1159,9 +1616,10 @@ test.each([
     await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
     const original = mocks.agent.mock.calls[0][0];
     first.unmount();
+    requestsCannotBeRead();
     render(<TaskRoomComposer {...props} />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Restore saved draft' }),
+      await screen.findByRole('button', { name: 'Restore saved draft' }),
     );
     mocks.refetch.mockResolvedValueOnce({
       data: { records: [{ ...original, state }], context: mocks.brief },
@@ -1175,7 +1633,7 @@ test.each([
 
 test.each(['api', 'authorization', 'task', 'incarnation', 'project'])(
   'a saved draft never crosses a changed %s owner',
-  (changed) => {
+  async (changed) => {
     const first = render(<TaskRoomComposer {...props} />);
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Only original owner' },
@@ -1199,7 +1657,7 @@ test.each(['api', 'authorization', 'task', 'incarnation', 'project'])(
     mocks.scope.draftRecoveryKey = 'home-a-authorization-1';
     render(<TaskRoomComposer {...props} />);
     expect(
-      screen.getByRole('button', { name: 'Restore saved draft' }),
+      await screen.findByRole('button', { name: 'Restore saved draft' }),
     ).toBeTruthy();
     expect(mocks.message).not.toHaveBeenCalled();
   },
@@ -1212,7 +1670,7 @@ test('an uncertain room message reuses its exact proposal after reload and Cance
     target: { value: 'Hello exactly once' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Message acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this message/);
   const original = mocks.message.mock.calls[0][0];
   first.unmount();
   const second = render(<TaskRoomComposer {...props} />);
@@ -1221,9 +1679,11 @@ test('an uncertain room message reuses its exact proposal after reload and Cance
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
   );
   expect(
-    screen.getByRole('button', { name: 'Restore saved draft' }),
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   expect(mocks.message).toHaveBeenCalledOnce();
   fireEvent.click(
     screen.getByRole('button', { name: 'Retry same room message' }),
@@ -1272,11 +1732,14 @@ test('a saved agent cannot be silently replaced by a newly available recipient',
     target: { value: '@researcher Exact request' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   first.unmount();
+  requestsCannotBeRead();
   mocks.researcherAvailable = false;
   render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   await screen.findByText(/The saved agent is unavailable/);
   expect(mocks.agent).toHaveBeenCalledOnce();
   expect(mocks.message).not.toHaveBeenCalled();
@@ -1290,12 +1753,16 @@ test('confirmed discard removes reload recovery without claiming an uncertain re
     target: { value: '@researcher Exact request' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   first.unmount();
+  requestsCannotBeRead();
   const next = render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Discard saved draft' }));
+  // Only after Station has looked for the request itself.
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Discard saved draft' }),
+  );
   expect(screen.getByRole('dialog').textContent).toContain(
-    'An unconfirmed request may still be running',
+    'A request that was already sent may still run',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   next.unmount();
@@ -1328,7 +1795,9 @@ test('restoring an ordinary mention of a person cannot turn it into an agent req
   });
   first.unmount();
   render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
   await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
   expect(mocks.agent).not.toHaveBeenCalled();
@@ -1345,7 +1814,7 @@ test('a second mounted room composer cannot overwrite another view’s uncertain
     within(first.container).getByRole('button', { name: 'Send to task room' }),
   );
   await within(first.container).findByText(
-    /Request acknowledgement is unavailable/,
+    /Station hasn’t confirmed this request/,
   );
   const original = mocks.agent.mock.calls[0][0];
   fireEvent.change(within(second.container).getByRole('textbox'), {
@@ -1361,6 +1830,48 @@ test('a second mounted room composer cannot overwrite another view’s uncertain
   ).toContain(original.operationId);
 });
 
+test('a busy folder names its Task, keeps the text and sends again as a new request', async () => {
+  mocks.agent
+    .mockResolvedValueOnce({
+      kind: 'refused',
+      reason: 'folder-busy',
+      task: { id: 'task/2', title: 'Fix the checkout total' },
+    })
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+    });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  const link = await screen.findByRole('link', {
+    name: 'Fix the checkout total',
+  });
+  expect(link.getAttribute('href')).toBe('/tasks/task%2F2');
+  expect(link.closest('[role="status"]')?.textContent).toBe(
+    'Another agent is working in this Project’s folder: Fix the checkout total. Nothing was sent.',
+  );
+  expect(document.body.textContent).not.toMatch(/unknown outcome|confirm/i);
+  // As it was before sending: the text as typed, and no agent label.
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(screen.queryByRole('button', { name: 'Ask Researcher' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  const [first, second] = mocks.agent.mock.calls.map(([input]) => input);
+  expect(second.prompt).toBe(first.prompt);
+  expect(second.operationId).not.toBe(first.operationId);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: 'Fix the checkout total' }),
+    ).toBeNull(),
+  );
+});
+
 test('a refused retry does not erase the original unknown operation or unlock a replacement send', async () => {
   mocks.agent
     .mockRejectedValueOnce(new Error('lost'))
@@ -1370,11 +1881,14 @@ test('a refused retry does not erase the original unknown operation or unlock a 
     target: { value: '@researcher Keep original intent' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   const original = mocks.agent.mock.calls[0][0];
   first.unmount();
+  requestsCannotBeRead();
   const next = render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   fireEvent.click(
     screen.getByRole('button', { name: 'Retry same agent request' }),
   );
@@ -1384,7 +1898,8 @@ test('a refused retry does not erase the original unknown operation or unlock a 
   next.unmount();
   render(<TaskRoomComposer {...props} />);
   expect(
-    screen.getByRole('region', { name: 'Saved Task draft' }).textContent,
+    (await screen.findByRole('region', { name: 'Saved Task draft' }))
+      .textContent,
   ).toContain('unknown outcome');
   expect(mocks.agent).toHaveBeenCalledTimes(2);
 });
@@ -1405,7 +1920,7 @@ test.each([
       target: { value: '@researcher Exact request' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
-    await screen.findByText(/Request acknowledgement is unavailable/);
+    await screen.findByText(/Station hasn’t confirmed this request/);
     first.unmount();
     const key = 'station-task-room-draft-recovery-v1';
     const saved = JSON.parse(window.sessionStorage.getItem(key)!);
@@ -1499,19 +2014,938 @@ test('an image-only agent request survives lost acknowledgement and reload with 
     ).toBe(false),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
-  await screen.findByText(/Request acknowledgement is unavailable/);
+  await screen.findByText(/Station hasn’t confirmed this request/);
   const original = mocks.agent.mock.calls[0][0];
   expect(original).toMatchObject({
     prompt: 'See attached files.',
     attachments: await mocks.upload.mock.results[0].value,
   });
   view.unmount();
+  requestsCannotBeRead();
   render(<TaskRoomComposer {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
   fireEvent.click(
     screen.getByRole('button', { name: 'Retry same agent request' }),
   );
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
   expect(mocks.agent.mock.calls[1][0]).toEqual(original);
   expect(mocks.upload).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ['a busy folder', { kind: 'refused', reason: 'folder-busy' }],
+  [
+    'a replayed refusal',
+    { kind: 'recorded', record: { state: 'refused' }, replayed: true },
+  ],
+])('files of a restored request go again after %s', async (_name, refusal) => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('Lost acknowledgement'))
+    .mockResolvedValueOnce(refusal)
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+    });
+  const view = render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+  fireEvent.click(
+    screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
+  );
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  const ask = () => screen.getByRole('button', { name: 'Ask Researcher' });
+  await waitFor(() => expect(ask().matches(':disabled')).toBe(false));
+  fireEvent.click(ask());
+  await screen.findByText(/Station hasn’t confirmed this request/);
+  const original = mocks.agent.mock.calls[0][0];
+  // A reload forgets the chosen files; only the request knows them.
+  view.unmount();
+  requestsCannotBeRead();
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  const kept = await screen.findByRole('group', {
+    name: 'Files that go with your message',
+  });
+  expect(kept.textContent).toContain('screen.png');
+
+  // And over one more reload.
+  cleanup();
+  mocks.refetch.mockResolvedValue({
+    data: { records: [], context: mocks.brief },
+    isError: false,
+  });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
+  await waitFor(() => expect(ask().matches(':disabled')).toBe(false));
+  fireEvent.click(ask());
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(3));
+  const again = mocks.agent.mock.calls[2][0];
+  expect(again.attachments).toEqual(original.attachments);
+  expect(again.operationId).not.toBe(original.operationId);
+  expect(mocks.upload).toHaveBeenCalledOnce();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('group', {
+        name: 'Files that go with your message',
+      }),
+    ).toBeNull(),
+  );
+});
+
+test('a retry that is refused does not put the agent into its next request', async () => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'folder-busy' })
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+    });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await screen.findByText(/Station hasn’t confirmed this request/);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  await screen.findByText(/Another agent is working/);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(3));
+  const [first, , third] = mocks.agent.mock.calls.map(([input]) => input);
+  expect(third.prompt).toBe(first.prompt);
+  expect(third.agentId).toBe(first.agentId);
+});
+
+/** A request whose answer got lost, found again after a reload. */
+async function restoredRequest() {
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await screen.findByText(/Station hasn’t confirmed this request/);
+  view.unmount();
+  requestsCannotBeRead();
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
+  return mocks.agent.mock.calls[0][0];
+}
+const STARTING = {
+  kind: 'recorded',
+  record: { state: 'starting' },
+  replayed: true,
+};
+
+test('a request that is still starting keeps its text and files until its end is known', async () => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('Lost acknowledgement'))
+    .mockResolvedValueOnce(STARTING)
+    .mockResolvedValueOnce(STARTING)
+    .mockResolvedValueOnce({ kind: 'refused', reason: 'folder-busy' });
+  const original = await restoredRequest();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  expect(
+    await screen.findByText(
+      'The agent is still being started. Station looks again by itself.',
+    ),
+  ).toBeTruthy();
+  // The box is free for the next text meanwhile.
+  const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+  expect(box.value).toBe('');
+  expect(box.disabled).toBe(false);
+  // Asked again without a press, as the same request.
+  await screen.findByText(/Another agent is working/, {}, { timeout: 8_000 });
+  expect(mocks.agent).toHaveBeenCalledTimes(4);
+  expect(mocks.agent.mock.calls.slice(1).map(([input]) => input)).toEqual([
+    original,
+    original,
+    original,
+  ]);
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(
+    screen.getByRole('group', { name: 'Files that go with your message' })
+      .textContent,
+  ).toContain('screen.png');
+}, 15_000);
+
+test('a request that was still starting and then runs leaves an empty box', async () => {
+  mocks.agent
+    .mockRejectedValueOnce(new Error('Lost acknowledgement'))
+    .mockResolvedValueOnce(STARTING)
+    .mockResolvedValueOnce({
+      kind: 'recorded',
+      record: { state: 'dispatched' },
+      replayed: true,
+    });
+  await restoredRequest();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Retry same agent request' }),
+  );
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(3), {
+    timeout: 8_000,
+  });
+  await screen.findByRole('button', { name: 'Send to task room' });
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  expect(
+    screen.queryByRole('group', { name: 'Files that go with your message' }),
+  ).toBeNull();
+}, 15_000);
+
+/** Sends a request with a file and leaves the page before its answer. */
+async function leaveAfterSending() {
+  mocks.agent.mockImplementationOnce(() => new Promise(() => {}));
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  view.unmount();
+  return mocks.agent.mock.calls[0][0];
+}
+/** What Station's list of requests says, reading by reading. */
+function recorded(input: TaskRoomWorkInput, ...states: string[]) {
+  mocks.refetch.mockImplementation(async () => {
+    const state = states.length > 1 ? states.shift() : states[0];
+    return {
+      isError: false,
+      data: { records: state ? [{ ...input, state }] : [] },
+    };
+  });
+}
+
+test('coming back after leaving right away finds the box ready when the request was sent', async () => {
+  const input = await leaveAfterSending();
+  recorded(input, 'starting', 'dispatched');
+  render(<TaskRoomComposer {...props} />);
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Ask an agent' }).matches(':disabled'),
+    ).toBe(false),
+  );
+  expect(screen.queryByText(/unknown outcome/)).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Saved Task draft' })).toBeNull();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  // Nor does the next reload find anything.
+  cleanup();
+  render(<TaskRoomComposer {...props} />);
+  expect(screen.queryByRole('region', { name: 'Saved Task draft' })).toBeNull();
+  expect(mocks.agent).toHaveBeenCalledOnce();
+});
+
+test('coming back finds text and files when the request was refused meanwhile', async () => {
+  const input = await leaveAfterSending();
+  recorded(input, 'refused');
+  render(<TaskRoomComposer {...props} />);
+  expect(await screen.findByText(/nothing was sent/i)).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(
+    screen.getByRole('group', { name: 'Files that go with your message' })
+      .textContent,
+  ).toContain('screen.png');
+  expect(mocks.agent).toHaveBeenCalledOnce();
+});
+
+test('a request the closing page dropped comes back as text, and keeps its id when sent again', async () => {
+  const input = await leaveAfterSending();
+  mocks.window += 1;
+  recorded(input, '');
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    // Looked for first; the person is asked nothing.
+    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Saved Task draft' }),
+    ).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    await screen.findByText(/wasn’t sent when you left the page/),
+  ).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  mocks.refetch.mockResolvedValue({
+    data: { records: [], context: mocks.brief },
+    isError: false,
+  });
+  // Only the person sends it. Under its old id, so that a request which did
+  // arrive after all runs once.
+  expect(mocks.agent).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  expect(mocks.agent.mock.calls[1][0]).toMatchObject({
+    operationId: input.operationId,
+    prompt: input.prompt,
+    attachments: input.attachments,
+  });
+});
+
+test('a saved request is asked about while Station cannot be read, and resolves by itself', async () => {
+  const input = await leaveAfterSending();
+  let known = false;
+  mocks.refetch.mockImplementation(async () =>
+    known
+      ? {
+          isError: false,
+          data: { records: [{ ...input, state: 'dispatched' }] },
+        }
+      : { isError: true, data: undefined },
+  );
+  render(<TaskRoomComposer {...props} />);
+  expect(
+    await screen.findByRole('region', { name: 'Saved Task draft' }),
+  ).toBeTruthy();
+  known = true;
+  await waitFor(
+    () =>
+      expect(
+        screen.queryByRole('region', { name: 'Saved Task draft' }),
+      ).toBeNull(),
+    { timeout: 5_000 },
+  );
+  // Station only looks; it never sends anything by itself after a reload.
+  expect(mocks.agent).toHaveBeenCalledOnce();
+}, 10_000);
+
+test('a request is still sent when its page is left while the brief is read', async () => {
+  let read!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    read = resolve;
+  });
+  const answer = mocks.refetch.getMockImplementation()!;
+  mocks.refetch.mockImplementationOnce(async () => {
+    await gate;
+    return answer();
+  });
+  const view = render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  expect(mocks.leavesFreely()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  expect(mocks.agent).not.toHaveBeenCalled();
+  expect(mocks.leavesFreely()).toBe(true);
+  view.unmount();
+  await act(async () => read());
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0]).toMatchObject({
+    prompt: 'Check the crane times',
+  });
+  await waitFor(() => expect(mocks.leavesFreely()).toBe(false));
+});
+
+/** Comes back to the Task: a new box, with what Station's list says. */
+function comeBack() {
+  render(<TaskRoomComposer {...props} />);
+  return screen.getByRole('textbox') as HTMLTextAreaElement;
+}
+const askInWords = () => {
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@researcher Check the crane times' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+};
+
+test('coming back to a start with an unclear end leaves a usable box and says so', async () => {
+  const input = await leaveAfterSending();
+  recorded(input, 'indeterminate');
+  const box = comeBack();
+  expect(await screen.findByText(/isn’t clear whether the agent/)).toBeTruthy();
+  expect(box.value).toBe('');
+  expect(box.disabled).toBe(false);
+  expect(mocks.agent).toHaveBeenCalledOnce();
+});
+
+test.each(['starting', 'a state of a newer Station'])(
+  'a request that stays "%s" does not lock the box for good',
+  async (state) => {
+    const input = await leaveAfterSending();
+    recorded(input, state);
+    vi.useFakeTimers();
+    try {
+      comeBack();
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(25_000));
+      expect(
+        screen.getByRole('button', { name: 'Restore saved draft' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Discard saved draft' }),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+test('leaving while a file still uploads sends the request with the file', async () => {
+  let uploaded!: () => void;
+  const files = [
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      kind: 'image' as const,
+      name: 'screen.png',
+      mimeType: 'image/png',
+      size: 8,
+    },
+  ];
+  mocks.upload.mockReset().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        uploaded = () => resolve(files);
+      }),
+  );
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  askInWords();
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledOnce());
+  view.unmount();
+  // Back again before it went out: no false "not sent", no second one.
+  comeBack();
+  expect(
+    await screen.findByText(/finding out whether your request/),
+  ).toBeTruthy();
+  expect(screen.queryByText(/wasn’t sent/)).toBeNull();
+  await act(async () => uploaded());
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0]).toMatchObject({
+    prompt: 'Check the crane times',
+    attachments: files,
+  });
+});
+
+test.each([
+  ['text', /You can send it now/],
+  ['files', /Choose your files again/],
+] as const)(
+  'a reload while a request with %s is prepared gives the text back and says so',
+  async (kind, words) => {
+    mocks.refetch.mockImplementation(() => new Promise(() => {}));
+    const view = render(<TaskRoomComposer {...props} />);
+    if (kind === 'files') {
+      attachScreenshot(
+        screen.getByRole('textbox', { name: 'Message the Task' }),
+        'paste',
+      );
+      await screen.findByRole('img', { name: 'screen.png' });
+    }
+    askInWords();
+    await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce());
+    view.unmount();
+    mocks.window += 1;
+    const box = comeBack();
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(box.value).toBe('@researcher Check the crane times');
+    expect(mocks.agent).not.toHaveBeenCalled();
+  },
+);
+
+test('a request that ends unsent after its page was left comes back and says so', async () => {
+  let read!: (result: unknown) => void;
+  mocks.refetch.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        read = resolve;
+      }),
+  );
+  const view = render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce());
+  view.unmount();
+  // Reading the brief fails, and once more after that.
+  await act(async () => read({ isError: true }));
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalledTimes(2));
+  await act(async () => read({ isError: true }));
+  const box = comeBack();
+  expect(await screen.findByText(/wasn’t sent when you left/)).toBeTruthy();
+  expect(box.value).toBe('@researcher Check the crane times');
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
+test('a slow first sending is not called unsent, and goes out once', async () => {
+  let answer!: (outcome: unknown) => void;
+  mocks.agent.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  const view = render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  const input = mocks.agent.mock.calls[0][0];
+  view.unmount();
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    // Twelve seconds without a trace of it in Station's list.
+    await act(() => vi.advanceTimersByTimeAsync(12_000));
+    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
+    expect(screen.queryByText(/wasn’t sent/)).toBeNull();
+    recorded(input, 'dispatched');
+    await act(async () =>
+      answer({
+        kind: 'recorded',
+        record: { ...input, state: 'dispatched' },
+        replayed: false,
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(screen.queryByText(/finding out whether/)).toBeNull();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
+    false,
+  );
+  expect(mocks.agent).toHaveBeenCalledOnce();
+});
+
+test('a refusal that came after the page was left still names the busy Task', async () => {
+  let answer!: (outcome: unknown) => void;
+  mocks.agent.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  const view = render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  view.unmount();
+  recorded(mocks.agent.mock.calls[0][0], 'refused');
+  await act(async () =>
+    answer({
+      kind: 'refused',
+      reason: 'folder-busy',
+      task: { id: 'task-2', title: 'Fix the checkout total' },
+    }),
+  );
+  comeBack();
+  expect(
+    await screen.findByRole('link', { name: 'Fix the checkout total' }),
+  ).toBeTruthy();
+});
+
+test('Send works before the agents are loaded, also when the page is left', async () => {
+  mocks.agentsLoaded = false;
+  let loaded!: () => void;
+  const agents = mocks.readAgents.getMockImplementation()!;
+  mocks.readAgents.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
+    // Leaving cancels a page's own reading.
+    return { isError: false, data: undefined };
+  });
+  const view = render(<TaskRoomComposer {...props} />);
+  askInWords();
+  await waitFor(() => expect(mocks.readAgents).toHaveBeenCalledOnce());
+  expect(mocks.leavesFreely()).toBe(true);
+  expect(screen.queryByText(/Pick an agent/)).toBeNull();
+  view.unmount();
+  mocks.readAgents.mockImplementation(agents);
+  await act(async () => loaded());
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0]).toMatchObject({
+    agentId: 'researcher',
+    prompt: 'Check the crane times',
+  });
+});
+
+test('agents that cannot be read are said, and the text stays', async () => {
+  mocks.agentsLoaded = false;
+  mocks.readAgents.mockResolvedValue({ isError: true, data: undefined });
+  render(<TaskRoomComposer {...props} />);
+  askInWords();
+  expect(await screen.findByText(/Station didn’t answer/)).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
+  await waitFor(() => expect(mocks.leavesFreely()).toBe(false));
+});
+
+test('a reading that never ends gives the way out after thirty seconds', async () => {
+  await leaveAfterSending();
+  mocks.refetch.mockImplementation(() => new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText(/finding out whether your request/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(29_500));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    screen.getByRole('button', { name: 'Restore saved draft' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Discard saved draft' }),
+  ).toBeTruthy();
+});
+
+test('Send with a Station that never answers gives the text back, and nothing goes out later', async () => {
+  let answer!: (result: unknown) => void;
+  mocks.agentsLoaded = false;
+  mocks.readAgents.mockReset().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(7_000));
+    expect(screen.getByText(/Station isn’t answering yet/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    expect(
+      screen.getByText(/Station didn’t answer, so nothing was sent/),
+    ).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      '@researcher Check the crane times',
+    );
+    // An hour later the connection is back.
+    await act(() => vi.advanceTimersByTimeAsync(3_600_000));
+    await act(async () =>
+      answer({
+        isError: false,
+        data: {
+          targets: [{ id: 'researcher', name: 'Researcher', ready: true }],
+        },
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
+test('coming back during the upload and waiting past the handover, Discard still frees the box', async () => {
+  let uploaded!: () => void;
+  mocks.upload.mockReset().mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        uploaded = () =>
+          resolve([
+            {
+              id: '00000000-0000-4000-8000-000000000001',
+              kind: 'image',
+              name: 'screen.png',
+              mimeType: 'image/png',
+              size: 8,
+            },
+          ]);
+      }),
+  );
+  mocks.agent.mockImplementationOnce(() => new Promise(() => {}));
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  askInWords();
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledOnce());
+  view.unmount();
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(async () => uploaded());
+    await act(() => vi.advanceTimersByTimeAsync(40_000));
+    expect(mocks.agent).toHaveBeenCalledOnce();
+    expect(screen.getByText(/unknown outcome/)).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Discard saved draft' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // The page that was left had handed it over; what can still end, ends.
+  expect(mocks.sendingSignal?.aborted).toBe(true);
+  const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+  expect(box.disabled).toBe(false);
+  expect(box.value).toBe('');
+});
+
+test('a sending that takes over a minute is still not called unsent', async () => {
+  let answer!: (outcome: unknown) => void;
+  mocks.keepsTrying = true;
+  mocks.agent.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  // Before sending: its own minute has to pass in this time, too.
+  vi.useFakeTimers();
+  try {
+    const view = render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(mocks.agent).toHaveBeenCalledOnce();
+    const input = mocks.agent.mock.calls[0][0];
+    view.unmount();
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.queryByText(/wasn’t sent/)).toBeNull();
+    recorded(input, 'dispatched');
+    await act(async () =>
+      answer({
+        kind: 'recorded',
+        record: { ...input, state: 'dispatched' },
+        replayed: false,
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+  } finally {
+    vi.useRealTimers();
+    mocks.keepsTrying = false;
+  }
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
+    false,
+  );
+  expect(mocks.agent).toHaveBeenCalledOnce();
+});
+
+test('"was not sent" and one more reload: the unchanged text keeps its number', async () => {
+  const input = await leaveAfterSending();
+  mocks.window += 1;
+  recorded(input, '');
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(screen.getByText(/wasn’t sent when you left/)).toBeTruthy();
+  cleanup();
+  mocks.window += 1;
+  mocks.refetch.mockResolvedValue({
+    data: { records: [], context: mocks.brief },
+    isError: false,
+  });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restore saved draft' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
+  expect(mocks.agent.mock.calls[1][0].operationId).toBe(input.operationId);
+});
+
+test('a request that arrived after all is not started a second time', async () => {
+  const input = await leaveAfterSending();
+  mocks.window += 1;
+  recorded(input, '');
+  vi.useFakeTimers();
+  try {
+    comeBack();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  mocks.refetch.mockResolvedValue({
+    data: { records: [], context: mocks.brief },
+    isError: false,
+  });
+  mocks.agent.mockResolvedValueOnce({ kind: 'refused', reason: 'conflict' });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  expect(await screen.findByText(/isn’t clear whether the agent/)).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(
+    false,
+  );
+});
+
+describe('a request that waits for the connection after its page was left', () => {
+  const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const online = vi.spyOn(navigator, 'onLine', 'get');
+  /** Send while offline, leave, and come back for long enough to decide. */
+  async function leaveOfflineAndComeBack() {
+    mocks.keepsTrying = true;
+    online.mockReturnValue(false);
+    const view = render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await later(500);
+    const { operationId } = JSON.parse(
+      window.sessionStorage.getItem('station-task-room-draft-recovery-v1')!,
+    ).entries[0].unconfirmed;
+    view.unmount();
+    requestsCannotBeRead();
+    comeBack();
+    await later(31_000);
+    return {
+      operationId,
+      async connect() {
+        online.mockReturnValue(true);
+        window.dispatchEvent(new Event('online'));
+        await later(120_000);
+      },
+    };
+  }
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    online.mockReturnValue(true);
+  });
+  afterAll(() => online.mockRestore());
+
+  test('goes out by itself once the connection is back', async () => {
+    const { connect, operationId } = await leaveOfflineAndComeBack();
+    expect(mocks.agent).not.toHaveBeenCalled();
+    await connect();
+    expect(mocks.agent.mock.calls.map(([sent]) => sent.operationId)).toEqual([
+      operationId,
+    ]);
+  });
+
+  test('never goes out after Discard', async () => {
+    const { connect } = await leaveOfflineAndComeBack();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Discard saved draft' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await connect();
+    expect(mocks.agent).not.toHaveBeenCalled();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  test('waits for a press after Restore, and then goes out once', async () => {
+    const { connect, operationId } = await leaveOfflineAndComeBack();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Restore saved draft' }),
+    );
+    await connect();
+    expect(mocks.agent).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry same agent request' }),
+    );
+    await later(60_000);
+    expect(mocks.agent.mock.calls.map(([sent]) => sent.operationId)).toEqual([
+      operationId,
+    ]);
+  });
+});
+
+test('Discard while the brief is read leaves an empty box without a report', async () => {
+  mocks.refetch.mockImplementation(() => new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(7_000));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  expect(screen.queryByText(/didn’t answer|unavailable/)).toBeNull();
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
+test('a brief that cannot be read is said for as long as the text waits', async () => {
+  mocks.refetch.mockImplementation(() => new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    screen.getByText(/Station didn’t answer, so nothing was sent/),
+  ).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
+test('an upload that never ends is given up after ten minutes, with the text back', async () => {
+  mocks.upload.mockReset().mockImplementation(() => new Promise(() => {}));
+  render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  vi.useFakeTimers();
+  try {
+    askInWords();
+    await act(() => vi.advanceTimersByTimeAsync(601_000));
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(screen.getByText(/Station didn’t answer/)).toBeTruthy();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+    '@researcher Check the crane times',
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
 });

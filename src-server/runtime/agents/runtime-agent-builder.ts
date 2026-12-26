@@ -132,9 +132,12 @@ export async function prepareRuntimeAgentInstance(
   const rawPrompt = [context.appConfig.systemPrompt, spec.prompt]
     .filter(Boolean)
     .join('\n\n');
-  const skillCatalog = context.skillService.getSkillCatalogPrompt(spec.skills);
+  // Asked at every turn, never kept: an Agent lives for days, and a skill that
+  // was missing, edited or added meanwhile must reach it without saving it.
   const withSkills = (prompt: string) =>
-    [prompt, skillCatalog].filter(Boolean).join('\n\n');
+    [prompt, context.skillService.getSkillCatalogPrompt(spec.skills)]
+      .filter(Boolean)
+      .join('\n\n');
   const instructions = () =>
     withSkills(context.replaceTemplateVariables(rawPrompt));
   const templatePrompt = stationTemplatePrompt(
@@ -212,7 +215,9 @@ export async function prepareRuntimeAgentInstance(
       processedPrompt: instructions,
       templatePrompt: {
         ...templatePrompt,
-        instructions: withSkills(templatePrompt.instructions),
+        get instructions() {
+          return withSkills(templatePrompt.instructions);
+        },
       },
       memoryAdapter,
       configLoader: context.configLoader,

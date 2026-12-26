@@ -352,6 +352,157 @@ describe('SkillsView', () => {
     expect(navigateMock).toHaveBeenCalledWith('/skills/new', undefined);
   });
 
+  describe('a skill saved elsewhere while it is being edited', () => {
+    const opened = {
+      name: 'release-notes',
+      description: 'Write release notes.',
+      body: 'List what changed.',
+      category: 'writing',
+      revision: 'first',
+    };
+
+    function openEditor() {
+      selectionState.selectedId = opened.name;
+      localSkillsMock = [{ ...opened, origin: 'user', writable: true }];
+      editableSkillMock = opened;
+      const view = renderEditor();
+      const saveElsewhere = (changes: Record<string, unknown>) => {
+        editableSkillMock = {
+          ...editableSkillMock,
+          ...changes,
+          revision: 'second',
+        };
+        view.rerender(<SkillsView />);
+      };
+      return { ...view, saveElsewhere };
+    }
+    const field = (label: string) =>
+      screen.getByLabelText(label, {
+        selector: 'input, textarea',
+      }) as HTMLInputElement;
+    const type = (label: string, value: string) =>
+      fireEvent.change(field(label), { target: { value } });
+
+    test('keeps what was typed and takes the rest', async () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'List what changed, and thank people.');
+      saveElsewhere({ description: 'Write short release notes.' });
+
+      expect(field('Body').value).toBe('List what changed, and thank people.');
+      expect(field('Description').value).toBe('Write short release notes.');
+      expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(updateLocalSkillMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: 'List what changed, and thank people.',
+            description: 'Write short release notes.',
+            expectedRevision: 'second',
+          }),
+        ),
+      );
+    });
+
+    test('says so, and saves over the other version only once it was shown', async () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'Mine.');
+      saveElsewhere({ body: 'Theirs.' });
+
+      expect(field('Body').value).toBe('Mine.');
+      expect(
+        screen
+          .getByText(/This skill was changed elsewhere/)
+          .getAttribute('role'),
+      ).toBe('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateLocalSkillMock).not.toHaveBeenCalled();
+      const compare = screen.getByRole('alertdialog', {
+        name: 'Replace the newer skill?',
+      });
+      expect(within(compare).getByText('Mine.')).toBeTruthy();
+      expect(within(compare).getByText('Theirs.')).toBeTruthy();
+
+      fireEvent.click(
+        within(compare).getByRole('button', { name: 'Replace with mine' }),
+      );
+      expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+      await waitFor(() =>
+        expect(updateLocalSkillMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: 'Mine.',
+            expectedRevision: 'second',
+          }),
+        ),
+      );
+    });
+
+    test('going back saves nothing and keeps the text', () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'Mine.');
+      saveElsewhere({ body: 'Theirs.' });
+      fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(updateLocalSkillMock).not.toHaveBeenCalled();
+      expect(field('Body').value).toBe('Mine.');
+      expect(screen.getByRole('button', { name: 'Compare' })).toBeTruthy();
+    });
+
+    test('the other version replaces only what differs', () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'Mine.');
+      type('Description', 'My description.');
+      saveElsewhere({ body: 'Theirs.' });
+      fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use the newer one' }),
+      );
+      expect(field('Body').value).toBe('Theirs.');
+      expect(field('Description').value).toBe('My description.');
+      expect(screen.getByText('unsaved')).toBeTruthy();
+    });
+
+    test('a save Station refuses as out of date keeps the text and reads the new version', async () => {
+      openEditor();
+      type('Body', 'Mine.');
+      updateLocalSkillMock.mockRejectedValueOnce(
+        Object.assign(new Error('Nothing was saved.'), {
+          status: 409,
+          code: 'skill-changed',
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(refetchDetailMock).toHaveBeenCalledOnce());
+      expect(showToastMock).toHaveBeenCalledWith(
+        'This skill was changed elsewhere. Your text is kept.',
+      );
+      expect(field('Body').value).toBe('Mine.');
+    });
+
+    test("this form's own save coming back is not someone else's", async () => {
+      const { saveElsewhere } = openEditor();
+      type('Tags', 'notes,release');
+      let finish = () => {};
+      updateLocalSkillMock.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateLocalSkillMock).toHaveBeenCalledOnce());
+      saveElsewhere({ tags: ['notes', 'release'] });
+      finish();
+      await waitFor(() =>
+        expect(showToastMock).toHaveBeenCalledWith('Skill saved'),
+      );
+      expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+      expect(screen.queryByText('unsaved')).toBeNull();
+    });
+  });
+
   test('starts with a skill overview and guards returning from unsaved authoring', () => {
     selectionState.selectedId = 'plan-work';
     localSkillsMock = [
@@ -463,7 +614,7 @@ describe('SkillsView', () => {
     expect(about.getByText('Every agent')).toBeTruthy();
     expect(
       about.getByRole('link', { name: 'Station' }).getAttribute('href'),
-    ).toBe('/agents/station?tab=skills');
+    ).toBe('/agents/station/skills');
     expect(about.getByText('Added').nextElementSibling?.textContent).toMatch(
       /14/,
     );

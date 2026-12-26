@@ -37,10 +37,15 @@ export {
   type SkeletonListProps,
   type SkeletonProps,
 } from '../Skeleton';
+export {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  HeldReadNote,
+} from './AttachedNotice';
 export { Empty, type EmptyProps } from './Empty';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { FilteredEmpty } from './FilteredEmpty';
-export { HeldReadNote, ReadFailure } from './ReadFailure';
+export { ReadFailure } from './ReadFailure';
 export {
   readFailureRetryable,
   useRetainedReadFailure,

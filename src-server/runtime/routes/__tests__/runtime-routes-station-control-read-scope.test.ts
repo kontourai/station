@@ -112,6 +112,26 @@ import {
 } from '../../mcp/station-knowledge-native-tools.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
+
 vi.mock(
   '@kontourai/station-contracts/terminal-transport',
   async (importOriginal) => {
@@ -832,6 +852,47 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         },
       ],
     });
+
+    // The conversation has shells of its own, in the same folder, opened over
+    // HTTP the way a docked Terminal opens its first one.
+    const call = (
+      path: string,
+      body?: unknown,
+      authorization: string | null = `Bearer ${OPERATOR_CREDENTIAL}`,
+    ) =>
+      fetch(`${base}/api/projects/${path}`, {
+        ...(body === undefined
+          ? {}
+          : { method: 'POST', body: JSON.stringify(body) }),
+        headers: {
+          ...(authorization ? { authorization } : {}),
+          'content-type': 'application/json',
+        },
+      });
+    const shell = { cols: 80, rows: 24, bindingKey: 'conversation:a-chat' };
+    const opened = await call('a-project/terminal-sessions', shell);
+    expect(opened.status, await opened.clone().text()).toBe(200);
+    expect(await opened.json()).toMatchObject({
+      data: { cwd: await realpath(join(terminalA, 'chat-folder')) },
+    });
+    const scripts = 'terminal-scripts?bindingKey=conversation:a-chat';
+    expect((await call(`a-project/${scripts}`)).status).toBe(200);
+    // Another Project's page cannot reach it.
+    expect((await call('b-project/terminal-sessions', shell)).status).toBe(403);
+    expect((await call(`b-project/${scripts}`)).status).toBe(403);
+    // It takes what the Project's own terminal takes, and no less.
+    for (const bindingKey of ['project', 'conversation:a-chat'])
+      for (const nobody of [null, 'Bearer not-a-credential'])
+        expect(
+          (
+            await call(
+              'a-project/terminal-sessions',
+              { ...shell, bindingKey },
+              nobody,
+            )
+          ).status,
+          `${bindingKey} ${nobody}`,
+        ).toBeGreaterThanOrEqual(401);
   });
 
   // #492: the production restore resolves each binding as it is NOW. Project
@@ -934,7 +995,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     ['delegated', { kind: 'delegation' }],
   ] as const)(
     'production terminal ticket mint refuses a current %s device with terminal scope',
-    async (_name, difference) => {
+    async (name, difference) => {
+      stationGate.open = true;
       const { base, security } = await setup(true);
       vi.spyOn(security, 'verifyOperatorCredential').mockReturnValue(false);
       vi.spyOn(security, 'resolveGrantedScope').mockReturnValue(
@@ -951,7 +1013,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       present(own);
       expect((await mintTicket(base, OPERATOR_CREDENTIAL)).status).toBe(200);
       const device = { ...own, ...difference };
-      expect(refusedOnWebSocket(device as never)).toBe(false);
+      // A Station opens no socket at all; the route refuses it a ticket too.
+      expect(refusedOnWebSocket(device as never)).toBe(name === 'delegated');
       present(device);
       const response = await fetch(`${base}/api/terminal/tickets`, {
         method: 'POST',

@@ -497,6 +497,12 @@ export function DiscoverView() {
               !('status' in plugin) &&
               plugin.retainedOnRemoval === true,
           )}
+          bringsAgents={(pluginsQuery.data ?? []).some(
+            (plugin) =>
+              plugin.name === removeConfirm.plugin &&
+              !('status' in plugin) &&
+              Boolean(plugin.agents?.length),
+          )}
           onCancel={() => setRemoveConfirm(null)}
           onConfirm={(appSlugs) => {
             const { item, plugin, separate } = removeConfirm;

@@ -45,6 +45,8 @@ import {
 } from '../system/configuration-activation.js';
 import { engineLaunchWriteRefusal } from './engine-launch-write.js';
 import {
+  providerForStation,
+  providerToCheck,
   redactConnectionSecrets,
   restoreConnectionSecrets,
 } from './provider-secrets.js';
@@ -119,6 +121,8 @@ export function createConnectionRoutes(
      * engine's program is refused as the preview being off.
      */
     engineLaunchPreview?: FeaturePreviewSelector;
+    /** Whether another Station is asking. It is shown less. */
+    isStation?: (c: Context) => boolean;
   } = {},
 ) {
   const app = new Hono();
@@ -277,7 +281,11 @@ export function createConnectionRoutes(
         );
       return c.json({
         success: true,
-        data: connections.map(redactConnectionSecrets),
+        data: connections.map((connection) =>
+          options.isStation?.(c)
+            ? providerForStation(connection)
+            : redactConnectionSecrets(connection),
+        ),
         failures,
       });
     } catch (error: unknown) {
@@ -370,7 +378,11 @@ export function createConnectionRoutes(
           503,
         );
       }
-      if (read.status === 'absent') {
+      // Another Station asks only for an engine it wants to run work on.
+      if (
+        read.status === 'absent' ||
+        (read.connection.kind === 'model' && options.isStation?.(c))
+      ) {
         return c.json({ success: false, error: 'Connection not found' }, 404);
       }
       return c.json({
@@ -582,9 +594,10 @@ export function createConnectionRoutes(
    * settings with the create or update route, after a `passed` answer.
    *
    * The check uses only the key in the body. A saved provider's stored key is
-   * never read here (a saved provider is re-checked with its Test route, which
-   * reads its stored address too), and a marker that says a key exists is
-   * dropped, so this route cannot send a saved key anywhere.
+   * never used here (a saved provider is re-checked with its Test route), and a
+   * marker that says a key exists is dropped, so this route cannot send a saved
+   * key anywhere. Of what is saved under the body's id, only the hidden part of
+   * the address is put back, and only when the shown address is unchanged.
    *
    * The address is held to the check's destination policy: link-local and
    * cloud metadata addresses are refused, and a redirect is never followed.
@@ -620,10 +633,10 @@ export function createConnectionRoutes(
             400,
           );
         }
-        const candidate = restoreConnectionSecrets({
-          ...body,
-          id: 'unsaved-check',
-        });
+        const candidate = providerToCheck(
+          body,
+          connectionService.savedProvider(body.id),
+        );
         const data = await connectionService.checkBeforeSave(
           {
             id: candidate.id,

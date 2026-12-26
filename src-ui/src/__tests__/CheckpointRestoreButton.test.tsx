@@ -37,16 +37,16 @@ vi.mock('../contexts/ToastContext', () => ({
 }));
 
 import { CheckpointRestoreButton } from '../components/chat/CheckpointRestoreButton';
+import { ConversationConnectionContext } from '../components/conversation/ConversationConnectionContext';
 
 function mount() {
   const client = new QueryClient();
-  const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
     <QueryClientProvider client={client}>
       <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
     </QueryClientProvider>,
   );
-  return invalidate;
+  return { client };
 }
 
 function holdConfirmation() {
@@ -118,6 +118,24 @@ test('confirms the exact preview and explains a proven pre-effect refusal', asyn
     'turn-1',
     result,
     expect.objectContaining({ authorityKey: 'authority-1' }),
+  );
+});
+
+test('a chat in a folder Station cannot name is given as the reason', async () => {
+  confirm.mockRejectedValueOnce(
+    Object.assign(new Error('Workspace checkpoint restore failed'), {
+      status: 409,
+      reason: 'workspace_of_active_turn_unknown',
+    }),
+  );
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Restore workspace to here…' }),
+  );
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Another chat is working, and Station can’t tell in which folder. Wait until it has finished, then review a new preview. No files were changed.',
   );
 });
 
@@ -213,27 +231,29 @@ test('an unconfirmed validation refusal reads as its reason, not its field key',
   );
 });
 
-test('refreshes only captured workspace query families after confirmed success', async () => {
-  const invalidate = mount();
+test('refreshes every view of the restored folder, and only of that one, after confirmed success', async () => {
+  const { client } = mount();
+  const reads = (folder: string) => [
+    ['git-status', folder, 'harbor'],
+    ['git-log', folder, 5],
+    ['git-branches', folder],
+    ['coding-diff', folder, 'harbor', ''],
+    ['coding-files', folder, 'harbor', ''],
+  ];
+  const restored = reads('/repo');
+  const others = [...reads('/repo-old'), ['projects']];
+  for (const key of [...restored, ...others]) client.setQueryData(key, 'read');
+  const stale = (keys: unknown[][]) =>
+    keys.map((key) => client.getQueryState(key)?.isInvalidated);
   fireEvent.click(
     screen.getByRole('button', { name: 'Restore workspace to here…' }),
   );
   await screen.findByRole('alertdialog');
+  expect(stale(restored)).toEqual(restored.map(() => false));
   fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['coding-files', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['coding-diff', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['git-status', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['git-log', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledTimes(4);
+  expect(stale(restored)).toEqual(restored.map(() => true));
+  expect(stale(others)).toEqual(others.map(() => false));
 });
 
 test.each([
@@ -312,4 +332,26 @@ test('a late confirmation from an expired authority cannot invalidate or reopen 
   expect(invalidate).not.toHaveBeenCalled();
   expect(toast).not.toHaveBeenCalled();
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test.each([
+  ['another Station', 'direct-connection-required', 0],
+  ['a device without the permission', 'permission-required', 1],
+])('a chat reached through %s', (_name, reason, buttons) => {
+  const target = {
+    apiBase: 'http://station.test',
+    requestScope: { isCurrent: () => true },
+    station: {
+      isCurrent: () => true,
+      capabilities: { checkpointRestore: { state: 'denied', reason } },
+    },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConversationConnectionContext.Provider value={target as never}>
+        <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
+      </ConversationConnectionContext.Provider>
+    </QueryClientProvider>,
+  );
+  expect(screen.queryAllByRole('button')).toHaveLength(buttons);
 });

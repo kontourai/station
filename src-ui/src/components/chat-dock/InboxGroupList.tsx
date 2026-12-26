@@ -98,6 +98,8 @@ export interface InboxGroupListProps {
     order?: readonly InboxSectionId[];
     onReorder?: (order: InboxSectionId[]) => void;
   };
+  /** A search is on: every section is open, so that nothing found is hidden. */
+  searching?: boolean;
   /** Sheet chrome: each group label says how many ("Needs you · 2"). */
   showGroupCounts?: boolean;
   onCloseChat?: InboxRowProps['onCloseChat'];
@@ -177,6 +179,7 @@ export const InboxGroupList = memo(function InboxGroupList({
   activeChatSessionId,
   now,
   collapsible,
+  searching = false,
   showGroupCounts = false,
   onActivate,
   onOpenTaskQuestions,
@@ -246,11 +249,10 @@ export const InboxGroupList = memo(function InboxGroupList({
             ...group.older.filter((item) => holdsCurrent(group, item)),
           ]
       : group.items;
+  const folds = searching ? undefined : collapsible;
   const renderedItems = (group: MobileActivityGroup): HomeWorkItem[] => {
     const collapsed =
-      collapsible &&
-      group.id !== 'dismissed' &&
-      collapsible.sections[group.id] === false;
+      folds && group.id !== 'dismissed' && folds.sections[group.id] === false;
     const reachable = reachableItems(group);
     if (collapsed) return reachable.filter((item) => holdsCurrent(group, item));
     if (group.id === 'earlier' || group.id === 'settled')
@@ -451,9 +453,7 @@ export const InboxGroupList = memo(function InboxGroupList({
     />
   );
   const isGroupExpanded = (group: MobileActivityGroup) =>
-    group.id === 'dismissed' ||
-    !collapsible ||
-    collapsible.sections[group.id] !== false;
+    group.id === 'dismissed' || folds?.sections[group.id] !== false;
   const savedOrder = collapsible?.order ?? [];
   const orderWithPin: readonly InboxSectionId[] = savedOrder.includes('pinned')
     ? savedOrder
@@ -536,7 +536,7 @@ export const InboxGroupList = memo(function InboxGroupList({
       )}
       {visibleGroups.map((group) => {
         const collapsibleId: CollapsibleInboxSectionId | null =
-          collapsible && group.id !== 'dismissed' ? group.id : null;
+          folds && group.id !== 'dismissed' ? group.id : null;
         const isExpanded = isGroupExpanded(group);
         // Whether a count shows is this host's choice (`showGroupCounts`, and
         // a collapsed Snoozed always says how many it hides); how it reads is

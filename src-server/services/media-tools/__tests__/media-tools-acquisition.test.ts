@@ -6,9 +6,9 @@ import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
   restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
 } from '@kontourai/station-shared/station-home-archive';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createFfmpegDecoderProvider } from '../../devices/h264-jpeg-decoder.js';

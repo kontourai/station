@@ -1,0 +1,11 @@
+{
+  "revision": "a7a3ff3e2d7547ef33e00b9aa8af9870faf90428",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"coding.ts changed only the words of commit and push refusals: they name the computer Station runs on. Checked the Worktree diff and Commit chooser entries again; still accurate.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"docs/guides/development.md","note":"coding.ts changed only the words of commit and push refusals. The guide quotes none of them.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"coding.ts changed only the words of commit and push refusals. The commit entry lists codes, not sentences; still accurate.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

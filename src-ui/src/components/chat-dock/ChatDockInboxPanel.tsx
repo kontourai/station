@@ -341,6 +341,7 @@ function ChatDockInboxPanelImpl({
             chrome={coarsePointer ? 'touch' : 'hover'}
             actionsInDetails={coarsePointer}
             collapsible={collapsible}
+            searching={controller.searching}
             {...controller.rowActions}
           />
         )}

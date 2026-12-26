@@ -130,6 +130,11 @@
   margin: 0;
   justify-self: start;
 }
+/* Its words start where the label's do. */
+.empty.empty--compact.empty--glyph > .empty__action .button--link {
+  border-inline-start-width: 0;
+  padding-inline-start: 0;
+}
 
 .empty.empty--glyph > .empty__icon {
   width: var(--st-icon);

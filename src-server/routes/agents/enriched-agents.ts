@@ -73,6 +73,8 @@ export interface RuntimeConnectionSummary {
    * do not project it get the level-only refusal decision.
    */
   summaryNamesFailure?: boolean;
+  /** The engine refused a message because its login no longer works. */
+  signInRefused?: boolean;
 }
 
 /** A connection's static engine identity; see `getEngineConnectionIdentities`. */
@@ -162,6 +164,9 @@ export function runtimeConnectionSummary(connection: {
     summaryNamesFailure: evidenceSummaryNamesFailure(
       connection.readinessEvidence ?? {},
     ),
+    ...(connection.config.signInRefused === true
+      ? { signInRefused: true }
+      : {}),
     stateReason:
       typeof connection.config.readinessReason === 'string' &&
       connection.config.readinessReason.trim()
@@ -232,7 +237,7 @@ export function isHonestlyAvailableConnectedAgent(
   const connection = runtimeConnectionsById.get(agentConnectionId);
   return Boolean(
     connection?.enabled &&
-      connection.status === 'ready' &&
+      (connection.status === 'ready' || connection.signInRefused) &&
       isExternalEngineConnection(connection),
   );
 }
@@ -681,7 +686,18 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     // itself in round 1, which is precisely what left `/:slug/binding` and the
     // save-response validation reading the raw record.
 
+    const connection = spec.execution?.agentConnectionId
+      ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
+      : undefined;
     const payload = {
+      ...(connection?.enabled && connection.signInRefused
+        ? {
+            signInExpired: {
+              engineConnectionId: connection.id,
+              reason: `${connection.name}\u2019s sign-in has expired.`,
+            },
+          }
+        : {}),
       ...buildAgentPayload(
         metadata,
         spec,
@@ -701,9 +717,6 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
           }
         : {}),
     };
-    const connection = spec.execution?.agentConnectionId
-      ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
-      : undefined;
     const sessionAgentUnavailableReason = sessionAgentStartUnavailableReason({
       agentSlug: metadata.slug,
       // A successfully loaded authored spec and the narrow runtime-owned
@@ -800,6 +813,20 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    // What kept it from loading comes first: what follows looks at the
+    // engine and the model only.
+    if (payload.activationFailure)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: payload.activationFailure.reason,
+        unavailableFix: {
+          kind:
+            metadata.slug === 'station'
+              ? 'model-connection'
+              : 'agent-configuration',
+        },
+      };
     const externalConnectionUnavailable =
       runtimeConnectionAttributionAvailable &&
       spec.execution?.agentConnectionId &&

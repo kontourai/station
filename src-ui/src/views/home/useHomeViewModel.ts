@@ -7,6 +7,7 @@ import {
   useConversationInventoryQuery,
   useOrchestrationSessionsQuery,
   useRemoteSessionsQuery,
+  useSshEnvironmentsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import {
@@ -41,6 +42,7 @@ import {
   dockFoldsToOneRegion,
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { listRead } from '../../lib/list-read';
 import { pagePresses } from '../../lib/page-presses';
 import {
@@ -68,7 +70,8 @@ import {
 } from './work-item-open-policy';
 
 export interface HomeRemoteReadError {
-  description?: string;
+  /** This sign-in may not read it: nobody is signed in, or it lacks the access. */
+  refused?: 'signed-out' | 'scope';
   retry?: () => void;
   /**
    * What the failure is, for hiding it until it changes: the retained
@@ -170,15 +173,25 @@ function useHomeWorkData(): HomeWorkData {
   const remoteSessionsResult = remoteAccessRefused
     ? undefined
     : remoteSessions.data;
-  const remoteReadError =
+  // A refusal matters only if another computer is set up to be shown.
+  const environments = useSshEnvironmentsQuery({
+    enabled: remoteAccessRefused,
+  });
+  const refusalMatters =
+    environments.isError || Boolean(environments.data?.length);
+  const ownRemoteFailure = useOwnFailure(
+    remoteSessions.isError && !remoteAccessRefused,
+  );
+  const remoteReadError: HomeRemoteReadError | undefined =
     remoteSessions.isError &&
+    (remoteAccessRefused ? refusalMatters : ownRemoteFailure) &&
     !(remoteError instanceof StationHttpError && remoteError.status === 404)
       ? {
-          description: remoteAccessRefused
-            ? remoteError.status === 401
-              ? 'Sign in to this Station to see remote work.'
-              : 'Ask the Station operator for access to remote work.'
-            : undefined,
+          refused: !remoteAccessRefused
+            ? undefined
+            : remoteError.status === 401
+              ? 'signed-out'
+              : 'scope',
           retry: remoteAccessRefused
             ? undefined
             : () => void remoteSessions.refetch(),
@@ -260,6 +273,10 @@ function useHomeWorkData(): HomeWorkData {
       tasks.isError ||
       taskStatus.failed ||
       inventory.isError);
+  const ownWorkError = useOwnFailure(workError);
+  const ownProjectsFailure = useOwnFailure(
+    !projectsQuery.data && projectsQuery.isError,
+  );
   // Rows held from an earlier answer say how old they are. A read that failed
   // over held rows dates the rows by its own last answer; offline, by the
   // oldest of the three.
@@ -334,15 +351,16 @@ function useHomeWorkData(): HomeWorkData {
     apiBase,
     workItems,
     workFacts,
-    workLoading,
     projectsPending: !projectsQuery.data,
-    projectsFailed: !projectsQuery.data && projectsQuery.isError,
+    projectsFailed: ownProjectsFailure,
     retryProjects: () => void projectsQuery.refetch(),
     sessionsPending: !sessions.data,
     unreadPending: !sessions.data || !inventory.data,
     tasksPending: !tasks.data || taskStatus.pending,
+    // Quiet, not empty: until the failure is its own, the list still loads.
+    workLoading: workLoading || (workError && !ownWorkError),
     workDegraded: workQueryState === 'degraded',
-    workError,
+    workError: ownWorkError,
     workHeld,
     retryWork: () => void refreshWork.run(true),
     refreshWork,

@@ -486,7 +486,7 @@ export function AgentsViewEditorPane({
       <ConfirmModal
         isOpen={!editorUnavailable && !locked && showDeleteModal}
         title="Delete agent"
-        message={`Are you sure you want to delete "${form.name || selectedSlug}"? This cannot be undone.`}
+        message={`Delete "${form.name || selectedSlug}" for good, with what it remembers? Your chats with it stay.`}
         confirmLabel="Delete"
         onConfirm={onDelete}
         onCancel={() => setShowDeleteModal(false)}

@@ -64,10 +64,9 @@ export interface HomeSurfaceProps {
  * chat list's, a Task its Project's; Home does not keep a second list of them.
  */
 export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
-  // Derived ONCE, here, and handed down. `HomeRecentWorkSection` used to
-  // derive its own; a second `useHomeWorkLanes` instance carries its own
-  // snooze snapshot, so the counts and the list they caption could disagree
-  // about what is snoozed.
+  // Derived ONCE, here, and handed down: a second `useHomeWorkLanes` instance
+  // carries its own snooze snapshot, so the counts and the list they caption
+  // could disagree about what is snoozed.
   const lanes = useHomeWorkLanes(model.workItems, model.workFacts);
   const hasWork = model.workItems.length > 0;
   const hasEstablishedWork = hasWork || model.projects.length > 0;

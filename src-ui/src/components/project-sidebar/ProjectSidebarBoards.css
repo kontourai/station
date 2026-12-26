@@ -16,6 +16,12 @@
   align-items: center;
 }
 
+/* The row's menu, whether its trigger stands alone or in the shared menu's
+   own wrapper (a pinned item's does). */
+.sidebar__board-row-main > * + * {
+  grid-area: 1 / 2;
+}
+
 .sidebar__board-glyph {
   display: inline-flex;
   width: 22px;
@@ -46,7 +52,6 @@
 }
 
 .sidebar__board-menu-trigger {
-  grid-area: 1 / 2;
   flex: 0 0 auto;
   margin-right: 6px;
   display: inline-flex;

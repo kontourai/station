@@ -83,7 +83,7 @@
 
 :root.is-desktop-mac .sidebar--collapsed .sidebar__header {
   height: auto;
-  padding-left: 4px;
+  padding-inline: 4px;
   padding-top: 36px;
 }
 
@@ -201,9 +201,8 @@
    collapsed row keeps its button and drops only its text label. */
 .sidebar--collapsed .sidebar__section-label--projects {
   display: flex;
-  justify-content: center;
-  margin: var(--k-space-3) 0 var(--k-space-1);
-  padding: var(--k-space-1) 0;
+  margin: var(--k-space-2) 0 0;
+  padding: var(--k-space-2) 0 0;
 }
 
 .sidebar--collapsed .sidebar__section-label-text {
@@ -361,10 +360,6 @@
   padding: 0 var(--k-space-2);
 }
 
-.sidebar--collapsed .sidebar__row-placeholder {
-  padding: var(--k-space-2) 0;
-}
-
 /* New chat's outlined row: its border and the gap below it (QuietSidebar.css). */
 .sidebar__row-placeholder--new-chat {
   margin-bottom: var(--k-space-2);
@@ -380,11 +375,6 @@
 
 .sidebar__project-btn--active {
   font-weight: var(--st-w-medium);
-}
-
-.sidebar--collapsed .sidebar__project-btn {
-  justify-content: center;
-  padding: var(--k-space-2) 0;
 }
 
 .sidebar__project-name {
@@ -465,8 +455,13 @@
     --row-button-rest: 1;
   }
 
+  /* What is not drawn at rest takes no room and no press, so a Project's
+     number stands directly before its menu. */
   .sidebar__project-row-main:not(:hover, :focus-within)
-    .sidebar__project-actions:not(.sidebar__project-actions--touch) {
+    > :is(
+      .sidebar__project-actions:not(.sidebar__project-actions--touch),
+      .sidebar__project-disclosure[aria-expanded="false"]
+    ) {
     position: absolute;
     inset-inline-end: 0;
     pointer-events: none;
@@ -542,6 +537,7 @@
   border-left: 1px solid var(--k-line);
 }
 
+/* An icon a little wider than this keeps its middle, so the names stay. */
 .sidebar__layout-icon {
   display: inline-flex;
   align-items: center;
@@ -579,11 +575,6 @@
   width: var(--st-icon-sm);
   height: var(--st-icon-sm);
   flex: none;
-}
-
-.sidebar--collapsed .sidebar__project-attention-count {
-  right: auto;
-  left: 2px;
 }
 
 .sidebar__popover {
@@ -652,7 +643,7 @@
 
 /* NavRow renders a bare icon. Center it in the same column as Home and Projects. */
 .sidebar:not(.sidebar--collapsed) .sidebar__nav-btn > svg:first-child {
-  margin-inline: calc((var(--sidebar-icon-slot) - var(--st-icon)) / 2);
+  margin-inline: calc((var(--sidebar-icon-slot) - var(--panel-icon)) / 2);
 }
 
 .sidebar__nav-btn--pending {
@@ -677,21 +668,96 @@
   }
 }
 
-.sidebar--collapsed .sidebar__nav-btn {
+/* ── The rows' icons ──────────────────────────────────────────────────────
+   One rule for every row from New chat to Updates, in the wide panel and the
+   narrow one, so that no icon is sized by itself: one box, one line width and
+   one ink. `narrow-panel.geometry.test.tsx` measures both. */
+.sidebar,
+.sidebar__popover {
+  --panel-icon: 18px;
+  --panel-mark: var(--panel-icon);
+}
+
+.sidebar--collapsed {
+  --panel-icon: var(--st-icon-lg);
+}
+
+:is(.sidebar, .sidebar__popover)
+  :is(
+    .sidebar__nav-icon,
+    .sidebar__nav-btn,
+    .sidebar__layout-icon,
+    .conversation-list__add,
+    .sidebar__board-glyph,
+    .sidebar__section-add,
+    .updates-control__icon
+  )
+  > svg[stroke="currentColor"] {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--panel-icon);
+  height: var(--panel-icon);
+  color: var(--st-text-muted);
+  stroke-width: 1.5px;
+
+  & * {
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The set drawn on 24 units fills more of its box than the one on 16. */
+  &[viewBox="0 0 24 24"] {
+    padding: 1px;
+  }
+
+  :is([aria-current="page"], button:hover) & {
+    color: var(--st-text);
+  }
+}
+
+/* ── The narrow panel ───────────────────────────────────────────────────
+   A row has the control's height and its icon in the middle. */
+.sidebar--collapsed
+  :is(
+    .sidebar__project-btn,
+    .sidebar__nav-btn,
+    .sidebar__row-placeholder,
+    .sidebar__section-add,
+    .updates-control
+  ) {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
   justify-content: center;
+  width: 100%;
+  height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  min-height: 0;
   padding: 0;
 }
 
-.sidebar--collapsed .sidebar__nav-btn svg {
-  width: var(--st-icon-lg);
-  height: var(--st-icon-lg);
+/* A Project's tile is larger than an icon and keeps the same distance. */
+.sidebar--collapsed .sidebar__project-row {
+  --panel-mark: 28px;
 }
 
-/* The rail has no room beside the icon, which keeps its centre. */
-.sidebar--collapsed .sidebar__nav-btn .nav-row__dot {
+.sidebar--collapsed .sidebar__project-row .sidebar__project-btn {
+  height: max(40px, var(--touch-target-min, 0px));
+}
+
+/* On the corner of the icon's or the tile's box. */
+.sidebar--collapsed
+  :is(
+    .nav-row__dot,
+    .sidebar__quiet-dot,
+    .sidebar__pinned-dot,
+    .updates-control__indicator
+  ) {
   position: absolute;
-  inset-block-start: var(--k-space-1);
-  inset-inline-end: var(--k-space-2);
+  inset: calc(50% - var(--panel-mark) / 2 - 1px) auto auto
+    calc(50% + var(--panel-mark) / 2 + 1px);
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  margin: 0;
+  translate: -50% -50%;
 }
 
 .sidebar__nav-icon {
@@ -712,6 +778,11 @@
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   :root.is-desktop-mac .sidebar--collapsed ~ .app__main .app-toolbar {
     padding-left: max(14px, var(--titlebar-inset-left, 0px));
+  }
+
+  /* In one column with the rows' own menus under it. */
+  .sidebar__section-add {
+    margin-inline-end: calc(var(--k-space-2) * -1);
   }
 
   .sidebar {

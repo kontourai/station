@@ -31,7 +31,8 @@
 .chats-split .chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
   flex: 1 0 calc(50% - var(--k-space-2));
   min-inline-size: 9rem;
-  min-block-size: var(--touch-target-min, var(--k-space-6));
+  /* As high as the scope picker above it. */
+  min-block-size: 44px;
 }
 
 .chats-split__footer {

@@ -2,6 +2,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
+  PROJECT_ROOM_DISK_LOW_CODE,
   PROJECT_ROOM_FILES_UNAVAILABLE_CODE,
   PROJECT_ROOM_FORBIDDEN_CODE,
   PROJECT_ROOM_LIMITS,
@@ -106,6 +107,8 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
   RoomCoordinatorCard,
@@ -122,11 +125,20 @@ import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
+import { UnfinishedProjectSetup } from './UnfinishedProjectSetup';
 import { useFillPageHeight } from './useFillPageHeight';
+
+/** No answer about the room: the server failed or could not be reached. */
+const isRoomOutage = (error: unknown) =>
+  error instanceof StationHttpError
+    ? error.status >= 500
+    : isStationTransportFailure(error);
 
 export interface ProjectRoomProps {
   slug: string;
   projectId: string;
+  /** The Project's folder, for a reader who may know it. */
+  folder?: string;
   /** `draftRecoveryKey` is the shell's non-secret reload partition. */
   requestScope: ApiRequestScope & { draftRecoveryKey?: string };
   variant?: 'preview' | 'full';
@@ -547,6 +559,7 @@ function apply<T>(update: Update<T>, current: T): T {
 function ProjectRoomSession({
   slug,
   projectId,
+  folder,
   requestScope,
   variant = 'full',
   onOpenRoom,
@@ -1154,11 +1167,13 @@ function ProjectRoomSession({
       } catch (error) {
         // The room's file store is paused for repair (#4852): say so, and
         // that the text still sends without the files.
+        const code = error instanceof StationHttpError ? error.code : undefined;
         files.setError(
-          error instanceof StationHttpError &&
-            error.code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
+          code === PROJECT_ROOM_FILES_UNAVAILABLE_CODE
             ? 'Attachments are paused for now. Remove the files to send your message.'
-            : 'The files were not uploaded. Try sending again.',
+            : code === PROJECT_ROOM_DISK_LOW_CODE
+              ? 'The computer Station runs on is almost full, so the files weren’t added. Free up some space, or remove the files to send your message.'
+              : 'The files were not uploaded. Try sending again.',
           filesFor,
         );
         return;
@@ -1186,8 +1201,11 @@ function ProjectRoomSession({
       return;
     }
     if (!retry) {
-      // The message now lives in the conversation as a pending row.
-      setText('');
+      // The message now lives in the conversation as a pending row. What was
+      // typed while its files uploaded is the next one's.
+      setText((current) =>
+        current.startsWith(text) ? current.slice(text.length) : current,
+      );
       setPeople(undefined);
       setReplyTo(undefined);
       room.notifyTyping(false);
@@ -1323,23 +1341,35 @@ function ProjectRoomSession({
       }
     />
   );
-  if (room.discovery.isError)
+  // A room already on screen stays there, draft and all, through an outage.
+  // Only an answer about the room itself (gone, or no longer readable) ends it.
+  const outage = !!view && isRoomOutage(room.discovery.error);
+  if (room.discovery.isError && !outage)
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
-        <ErrorState
-          variant="compact"
-          title="Room unavailable. Check your connection and Project access."
-          action={
-            <Button
-              onClick={
-                view ? () => void room.discovery.refetch() : room.recover
-              }
-            >
-              Retry
-            </Button>
-          }
-        />
+        {isUnfinishedProject(room.discovery.error) ? (
+          <UnfinishedProjectSetup
+            scope={requestScope}
+            slug={slug}
+            folder={folder}
+            onFinished={room.recover}
+          />
+        ) : (
+          <ErrorState
+            variant="compact"
+            title="Room unavailable. Check your connection and Project access."
+            action={
+              <Button
+                onClick={
+                  view ? () => void room.discovery.refetch() : room.recover
+                }
+              >
+                Retry
+              </Button>
+            }
+          />
+        )}
         {followControl}
       </section>
     );
@@ -2008,7 +2038,7 @@ function ProjectRoomSession({
       )}
       {standbySetup}
       {followControl}
-      {room.streamError && (
+      {(room.streamError || outage) && (
         <p role="status" className="project-room__notice">
           Live updates are interrupted.{' '}
           <Button

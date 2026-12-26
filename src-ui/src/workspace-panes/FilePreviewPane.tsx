@@ -34,6 +34,7 @@ import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import { PageCallout } from '../components/PageCallout';
 import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
@@ -1221,11 +1222,13 @@ export function FilePreviewPane({
     query.data?.status === 'ready' &&
     ['source', 'text', 'markdown'].includes(query.data.renderKind);
   // The Changes toggle's pip needs the answer before the view is opened; the
-  // Changes view reads the same cached query.
+  // Changes view reads the same cached query. A file that is gone may have
+  // been deleted since the last commit, which still has what it held.
+  const missing = query.data?.status === 'missing';
   const changesQuery = useProjectWorkspaceFileChangesQuery(
     projectSlug,
     { path: state.path, ...(state.thread ? { thread: state.thread } : {}) },
-    { enabled: textual, staleTime: 15_000 },
+    { enabled: textual || missing, staleTime: 15_000 },
   );
   const changedLines =
     changesQuery.data?.state === 'changed'
@@ -1255,10 +1258,10 @@ export function FilePreviewPane({
   const directLink = intent
     ? openFilePreviewDirectLink(intent, selectedProjectLayout)
     : null;
-  const attachedToConversation = intent ? has(intent) : false;
+  const attachedToConversation = intent ? has(intent, state.thread) : false;
 
   const addToConversation = () => {
-    if (!intent || !query.data || !addFile(intent, query.data)) {
+    if (!intent || !query.data || !addFile(intent, query.data, state.thread)) {
       setContextNotice(
         'This preview cannot be added to the active conversation.',
       );
@@ -1269,7 +1272,7 @@ export function FilePreviewPane({
 
   const removeFromConversation = () => {
     if (!intent) return;
-    removeFile(intent);
+    removeFile(intent, state.thread);
     setContextNotice('Removed from the active conversation.');
   };
 
@@ -1571,6 +1574,24 @@ export function FilePreviewPane({
               Retry preview
             </button>
           </div>
+        ) : missing && changesQuery.isLoading ? (
+          // Said once, when it is known whether the last commit still has it.
+          <SkeletonBlock count={3} label="Loading preview" />
+        ) : missing && changesQuery.data?.state === 'changed' ? (
+          <PaneHeadSlotsContext.Provider value={null}>
+            <PageCallout
+              calloutId="file-deleted"
+              ariaLabel="Deleted file"
+              title="This file was deleted"
+            >
+              Below is what it held at the last commit.
+            </PageCallout>
+            <FilePreviewChanges
+              projectSlug={projectSlug}
+              path={state.path}
+              thread={state.thread}
+            />
+          </PaneHeadSlotsContext.Provider>
         ) : query.data && view === 'changes' ? (
           <PaneHeadSlotsContext.Provider value={null}>
             <FilePreviewChanges

@@ -481,12 +481,15 @@ export function CardNotice({
   text,
   trying = true,
   inRows = false,
+  help,
 }: {
   text: string;
   /** False for what trying again cannot change, such as a refusal. */
   trying?: boolean;
   /** The rows say it too, so a narrow heading keeps its room. */
   inRows?: boolean;
+  /** What the reader can do about it, behind an "i". */
+  help?: ReactNode;
 }) {
   return (
     <div
@@ -501,6 +504,7 @@ export function CardNotice({
         {text}
         {trying && <span className="home-board__trying"> · Trying again</span>}
       </span>
+      {help}
     </div>
   );
 }

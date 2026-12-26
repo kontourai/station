@@ -1,3 +1,5 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { InfoTip } from '../../../components/InfoTip';
 import { CheckGlyph } from '../../../components/icons/Glyph';
 import { NeedGroup } from '../../../components/needs/NeedGroup';
 import { NeedRow } from '../../../components/needs/NeedRow';
@@ -5,6 +7,8 @@ import type { Need } from '../../../components/needs/needs-model';
 import { useOpenNeed } from '../../../components/needs/useOpenNeed';
 import { HeldReadNote, SkeletonBlock } from '../../../components/state';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
+import { isLoopbackOrigin } from '../../../lib/accountSharingOrigin';
+import { usePlatformProfile } from '../../../platform/PlatformProfileContext';
 import type { HomeBoardProps } from './HomeBoard';
 import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice } from './HomeStats';
@@ -125,6 +129,25 @@ export function HomeNeeds({
   );
 }
 
+/**
+ * Advice the reader can follow: a browser on the Station's own computer. A
+ * phone, or a browser reaching it over the network, is on another one.
+ */
+function RefusedHelp({ apiBase }: { apiBase: string }) {
+  const { isMobile } = usePlatformProfile();
+  if (
+    isMobile ||
+    !isLoopbackOrigin(new URL(apiBase, window.location.href).origin)
+  )
+    return null;
+  return (
+    <InfoTip label="work elsewhere">
+      Run “station open” on {currentDeviceNoun().stationComputer} to see work on
+      your other Stations.
+    </InfoTip>
+  );
+}
+
 /** How far the work here can be trusted: its age, or a Station left out. */
 function WorkNotice({ model }: Pick<HomeBoardProps, 'model'>) {
   if (model.workHeld)
@@ -138,7 +161,19 @@ function WorkNotice({ model }: Pick<HomeBoardProps, 'model'>) {
     return model.remoteReadError.retry ? (
       <CardNotice text="Work elsewhere didn’t load" />
     ) : (
-      <CardNotice text="No access to work elsewhere" trying={false} />
+      <CardNotice
+        text={
+          model.remoteReadError.refused === 'signed-out'
+            ? 'Sign in to see work elsewhere'
+            : 'No access to work elsewhere'
+        }
+        trying={false}
+        help={
+          model.remoteReadError.refused === 'scope' && (
+            <RefusedHelp apiBase={model.apiBase} />
+          )
+        }
+      />
     );
   const named = (stations: readonly { environmentName: string }[]) =>
     stations.length === 1

@@ -1,0 +1,17 @@
+{
+  "revision": "a0376cbe23eac9864203794e63a657b6c039c058",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"attachedSessionsOutsideProjects: a missing value is off, Reset turns it off, and an older home without a value gets true written once at startup with its marker file. templateVariables: the seed is restored whenever the field is missing, not only on a new home. Checked against attachedSessionsOutsideProjectsEnabled, settleOutsideConversationsChoice and loadAppConfigFileInternal.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only a stored true follows unattributed transcripts; any other value, a missing one included, stops it from the next poll. Checked against attachedSessionsOutsideProjectsEnabled.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The row for Conversations outside projects now says that a missing value is off and that older homes get true written once.","inputs":["docs/design/settings-launch-triage.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Two rows changed, attachedSessionsOutsideProjects and templateVariables. Searched the citing pages; none makes a claim about either default. settings-architecture.md describes how instructions and variables are used, which is unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Two rows changed, attachedSessionsOutsideProjects and templateVariables. Searched the citing pages; none makes a claim about either default. settings-architecture.md describes how instructions and variables are used, which is unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Two rows changed, attachedSessionsOutsideProjects and templateVariables. Searched the citing pages; none makes a claim about either default. settings-architecture.md describes how instructions and variables are used, which is unchanged.","inputs":["docs/reference/config.md"]}
+  ]
+}

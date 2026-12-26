@@ -196,7 +196,8 @@
   line-height: 1;
 }
 
-/* Sidebar: nested under the Project, aligned with its layout chips. */
+/* Sidebar: nested under the Project, aligned with its layout chips. The
+   panel's icon rule sizes "New channel" there (ProjectSidebar.css). */
 .conversation-list--sidebar {
   gap: var(--k-space-2);
   margin: var(--k-space-1) 0 var(--k-space-2)

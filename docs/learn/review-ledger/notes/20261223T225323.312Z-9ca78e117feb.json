@@ -1,0 +1,41 @@
+{
+  "revision": "e29814950d3197c7bd6255966bf9364dadc4e907",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The UI still sends through useActiveChatSessionMessaging.ts to the same route. Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"No module owner or boundary changes; composer-outgoing.ts belongs to the composer hooks already listed. Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The Project room keeps its owner and stores; its composer only keeps text typed while files upload. The browser intake test it names still covers the saved draft.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied. The rule itself is on the offline outbound queue page.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Added how Enter takes the text, that quick messages wait for Station's answer in turn, what the saved draft holds meanwhile, and where a refused text returns. Checked against composer-outgoing.ts, useChatInput.ts, their tests, and three quick messages in a real Station.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The first-send caller it links to still settles preferences before the first send. Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"A command that runs takes its own line out of the box and leaves what was typed after it; one that cannot run still stays to be corrected, as described.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/slashCommands/dispatch.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Project room routes and flags are unchanged; only the room composer's text handling during an upload changed.","inputs":["docs/reference/api.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"No contract type changed. Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"No SDK export changed. Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Corrected where a refused composer send returns its text: in front of what was typed since. The whenBusy answers are unchanged.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"A visual skill still keeps its selection when a start is not confirmed; the text of that send now returns in front of later typing.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"No concept changed; the Queue action and review of an uncertain resend work as described.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"No SDK export changed. Checked against the change: Enter takes the composer's text at once, quick messages go one at a time, and a refused one comes back in front of later typing. This page's claims do not depend on when the box is emptied.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]}
+  ]
+}

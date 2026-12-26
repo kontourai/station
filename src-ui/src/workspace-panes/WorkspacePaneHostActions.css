@@ -88,7 +88,7 @@
 .workspace-host-actions .button {
   min-height: 44px;
 }
-.workspace-host-actions .button:disabled,
+.workspace-host-actions .button:is(:disabled, .is-unavailable),
 .workspace-host-actions .editor-select:disabled {
   color: var(--text-secondary);
   background: var(--bg-secondary);

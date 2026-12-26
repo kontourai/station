@@ -15,6 +15,9 @@ const PRIVATE_DIRECTORY_MODE = 0o700;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+/** How often a look may land on a record that was replaced meanwhile. */
+const REPLACED_RECORD_LOOKS = 6;
+
 export class EnvironmentSecurityRecordError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -69,12 +72,27 @@ function validateRecord(value: unknown): EnvironmentSecurityRecord {
   };
 }
 
+/**
+ * A writer puts a new file in the record's place. A look in that instant can
+ * still answer for the old file, which has no name left: 0 links. The next look
+ * finds the new one. More than one link is something else, a second name
+ * somebody gave the file, and is for the caller to refuse at once.
+ */
+function lookAtRecord(recordPath: string): Stats {
+  let status = lstatSync(recordPath);
+  for (let looks = 1; status.nlink === 0; looks += 1) {
+    if (looks === REPLACED_RECORD_LOOKS) break;
+    status = lstatSync(recordPath);
+  }
+  return status;
+}
+
 export function readEnvironmentSecurityRecord(
   recordPath: string,
 ): EnvironmentSecurityRecord {
   let status: Stats;
   try {
-    status = lstatSync(recordPath);
+    status = lookAtRecord(recordPath);
   } catch (error) {
     throw new EnvironmentSecurityRecordError(
       'Environment security record is missing',

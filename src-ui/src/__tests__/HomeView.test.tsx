@@ -3,7 +3,11 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -27,6 +31,7 @@ import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecov
 import { foundEnginesLede } from '../components/home/found-engines';
 import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
@@ -39,9 +44,13 @@ import { peerRecordSummary } from './fixtures/peer-delegation-record';
 // navigate to `{ type: 'activity' }` now reveals the region surface instead.
 // `useShowSurface` reaches the region model through a provider this file does
 // not mount, so the double is both the stand-in and what the assertions read.
-const platformRef = vi.hoisted(() => ({ mobile: false }));
+const platformRef = vi.hoisted(() => ({
+  mobile: false,
+  apiBase: 'http://station.test',
+}));
 beforeEach(() => {
   platformRef.mobile = false;
+  platformRef.apiBase = 'http://station.test';
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -85,7 +94,7 @@ const authorityRef = vi.hoisted(() => ({
 }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useApiBase: () => ({ apiBase: platformRef.apiBase }),
   useHostRequestAuthorityScope: () => authorityRef.current,
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
@@ -128,6 +137,23 @@ async function renderHomeView(
   await settleBoard();
   return rendered;
 }
+
+/** Another computer set up over SSH, and not connected. */
+const BUILD_BOX = {
+  profile: {
+    schemaVersion: 1,
+    id: 'build-box',
+    name: 'Build box',
+    hostAlias: 'build-box',
+    remoteProjectPath: '/srv/work',
+    remotePort: 3141,
+    launchMode: 'attach',
+    environmentId: null,
+    hostIdentity: null,
+    verifiedProjectPath: null,
+  },
+  state: { phase: 'idle' },
+};
 
 const fixtures = vi.hoisted(() => ({
   setupError: null as unknown,
@@ -178,6 +204,8 @@ const fixtures = vi.hoisted(() => ({
   tasksRefetch: vi.fn(),
   inventoryRefetch: vi.fn(),
   remoteSessionsError: null as Error | null,
+  /** Other computers set up on this Station. */
+  sshEnvironments: [] as unknown[] | undefined,
   remoteSessionsRefetch: vi.fn(),
   remoteSessionsResult: undefined as
     | {
@@ -270,7 +298,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // The composer's "Runs on" control reads where this caller may run work;
   // no other Station is listed here, so it stays plain text.
   useSshEnvironmentsQuery: () => ({
-    data: [],
+    data: fixtures.sshEnvironments,
     isSuccess: true,
     isError: false,
   }),
@@ -788,6 +816,91 @@ describe('HomeView', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /New Project/i }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
+  });
+
+  describe('while the Station cannot be reached', () => {
+    const KEPT = 'Station is offline. Your message is kept.';
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    const recheck = vi.fn();
+    beforeEach(() => {
+      opened.mockClear();
+      recheck.mockClear();
+      window.addEventListener('station:open-new-chat', opened);
+    });
+    afterEach(() => {
+      window.removeEventListener('station:open-new-chat', opened);
+      act(() => publishStationReachability(true));
+    });
+    const press = async () => {
+      await renderHomeView({ onNavigate: vi.fn() });
+      act(() => publishStationReachability(false, recheck));
+      const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Help me plan my day' } });
+      expect(screen.queryByText(KEPT)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      return field;
+    };
+
+    test('Start keeps the message, says so once and asks for the Station again', async () => {
+      const field = await press();
+      expect(recheck).toHaveBeenCalledTimes(1);
+      expect(opened).not.toHaveBeenCalled();
+      expect(field.value).toBe('Help me plan my day');
+      expect(screen.getAllByText(KEPT)).toHaveLength(1);
+    });
+
+    test('says how often it failed, and that the Station is back without sending', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const field = await press();
+        act(() => void vi.advanceTimersByTime(3_000));
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(recheck).toHaveBeenCalledTimes(2);
+        act(() => void vi.advanceTimersByTime(3_000));
+        expect(screen.getByText('Tried 2 times.')).toBeTruthy();
+
+        act(() => publishStationReachability(true));
+        expect(
+          screen.getByText('Connected again. You can press Start.'),
+        ).toBeTruthy();
+        expect(screen.queryByText(KEPT)).toBeNull();
+        expect(field.value).toBe('Help me plan my day');
+        expect(opened).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+        expect(opened).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test('starts the message once when the Station answers the press', async () => {
+      await press();
+      act(() => publishStationReachability(true));
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(KEPT)).toBeNull();
+    });
+
+    test('typing puts the notice away', async () => {
+      const field = await press();
+      fireEvent.change(field, { target: { value: 'Something else' } });
+      expect(screen.queryByText(KEPT)).toBeNull();
+      act(() => publishStationReachability(true));
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    test('says that this device is offline when it has no network', async () => {
+      act(() => onlineManager.setOnline(false));
+      try {
+        await press();
+        expect(
+          screen.getByText("You're offline. Your message is kept."),
+        ).toBeTruthy();
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
+    });
   });
 
   test('claims nothing about Agents while they load, and Start waits', async () => {
@@ -1573,6 +1686,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     fixtures.chats = {};
     fixtures.continueDecoy = false;
     fixtures.remoteSessionsError = null;
+    fixtures.sshEnvironments = [];
     fixtures.remoteSessionsRefetch.mockClear();
     fixtures.remoteSessionsResult = undefined;
   });
@@ -1674,6 +1788,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
   });
 
   test.each([
+    [401, 'Sign in to see work elsewhere', 0],
     [403, 'No access to work elsewhere', 0],
     [503, 'Work elsewhere didn’t load · Trying again', 1],
   ])(
@@ -1682,6 +1797,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       vi.useFakeTimers({ now: Date.parse('2026-07-28T14:01:00Z') });
       try {
         fixtures.sessions = [REMOTE_SESSION];
+        fixtures.sshEnvironments = [BUILD_BOX];
         fixtures.remoteSessionsError = new StationHttpError(status, undefined, {
           code: 'insufficient_scope',
         });
@@ -1700,10 +1816,54 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
           screen.queryByRole('button', { name: /Retry|Refresh/ }),
         ).toBeNull();
       } finally {
+        fixtures.sshEnvironments = [];
         vi.useRealTimers();
       }
     },
   );
+
+  test.each([
+    ["the Station's own computer", 'http://localhost:4100', false, true],
+    ['another computer', 'https://station.example', false, false],
+    ['a phone', 'http://127.0.0.1:4100', true, false],
+  ])(
+    'says how to see work elsewhere only where it works: %s',
+    async (_name, apiBase, mobile, helps) => {
+      platformRef.apiBase = apiBase;
+      platformRef.mobile = mobile;
+      fixtures.sshEnvironments = [BUILD_BOX];
+      fixtures.remoteSessionsError = new StationHttpError(403);
+      try {
+        await renderHomeView({ onNavigate: vi.fn() });
+        expect(screen.getByText('No access to work elsewhere')).toBeTruthy();
+        const help = screen.queryByRole('button', { name: /work elsewhere/ });
+        expect(Boolean(help)).toBe(helps);
+        if (!help) return;
+        fireEvent.click(help);
+        expect(
+          screen.getByText(
+            'Run “station open” on this computer to see work on your other Stations.',
+          ),
+        ).toBeTruthy();
+      } finally {
+        fixtures.sshEnvironments = [];
+      }
+    },
+  );
+
+  test.each([
+    ['none is set up', []],
+    ['it is not known yet', undefined],
+  ])('says nothing about other computers when %s', async (_name, computers) => {
+    fixtures.sshEnvironments = computers;
+    fixtures.remoteSessionsError = new StationHttpError(403);
+    try {
+      await renderHomeView({ onNavigate: vi.fn() });
+      expect(screen.queryByText(/work elsewhere/)).toBeNull();
+    } finally {
+      fixtures.sshEnvironments = [];
+    }
+  });
 
   test('AC2/R3: a Station that is away is named beside work from here', async () => {
     fixtures.sessions = [

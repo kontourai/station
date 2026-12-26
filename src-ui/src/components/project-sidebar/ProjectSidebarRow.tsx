@@ -19,6 +19,7 @@ import {
 } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { useProjectSearch } from '../../views/project-page/project-room-navigation';
 import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
@@ -84,6 +85,8 @@ export function ProjectSidebarRow({
   // paths before any consumer sees them); reading `window.location` here
   // instead meant depending on a whole-store subscription to refresh it.
   const pathname = useNavigation((state) => state.pathname);
+  // The channels are the Project's page with another section.
+  const inRoom = useProjectSearch().includes('section=room');
   // Which page the path names comes from the route parser, never from the
   // path's text: a project whose slug is `session-board` has its own page at
   // `/projects/session-board`, and that is not the Session Board.
@@ -136,10 +139,7 @@ export function ProjectSidebarRow({
     {
       key: 'shortcut:overview',
       name: 'Overview',
-      current:
-        isActive &&
-        routeView.type === 'project' &&
-        !window.location.search.includes('section=room'),
+      current: isActive && routeView.type === 'project' && !inRoom,
       activate: activate(() => setProject(project.slug)),
     },
     ...(member
@@ -241,9 +241,13 @@ export function ProjectSidebarRow({
   );
   const badge = rowCount > 0 && (
     <>
-      <span className="sidebar__project-attention-count" aria-hidden="true">
-        <Count quiet value={rowCount} />
-      </span>
+      {collapsed ? (
+        <span className="nav-row__dot" aria-hidden="true" />
+      ) : (
+        <span className="sidebar__project-attention-count" aria-hidden="true">
+          <Count quiet value={rowCount} />
+        </span>
+      )}
       <span className="sidebar__project-live-label">{attentionLabel}</span>
     </>
   );

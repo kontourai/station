@@ -1,0 +1,17 @@
+{
+  "revision": "19beed25e8f5b6228ac6a62fef916d495dd00591",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task message box and the Task room work client. It names owners only; none describes when a request gets its number or how long it is tried.","inputs":["docs/architecture/module-map.md","packages/sdk/src/query-domains/taskRoomWork.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Rewrote the paragraph on a request from the press on Send: its number, the time limits, what the window remembers, the looks at Station's list and the one case that is left. Checked against the message box, useSavedRequest and their tests.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/query-domains/taskRoomWork.ts","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/task-room-draft-recovery.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the lines on uncertain responses. They concern starter work and its own identity; the Task box's numbers are not described there.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Read the lines on draft and uncertain-operation recovery. The bounded journal in the tab stays; its entries now carry the request's number, and sending after a reload is still explicit.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/task-room-draft-recovery.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the Task room agent request section and added the optional signal of one sending and that the mutation fails at once while offline.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/taskRoomWork.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the Task chat paragraphs. Drafts per room and losing the connection without losing the draft still hold; the page does not describe the time limits of a request.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]}
+  ]
+}

@@ -92,6 +92,13 @@ let holdNextHistory: boolean;
 let heldHistory: (() => void) | undefined;
 /** When set, only a read starting `after` this sequence is held. */
 let holdOnlyAfter: number | undefined;
+/** What every room read and connection answers: a clear no, or an outage. */
+let roomAnswer: 200 | 401 | 403 | 503;
+let refusals: number;
+/** A browser approved for reading only cannot say it is here. */
+let presenceRefused: boolean;
+/** Connections still to be refused while the room itself stays readable. */
+let streamRefusals: number;
 
 beforeEach(async () => {
   db = new DatabaseSync(':memory:');
@@ -111,12 +118,29 @@ beforeEach(async () => {
   holdNextHistory = false;
   heldHistory = undefined;
   holdOnlyAfter = undefined;
+  roomAnswer = 200;
+  refusals = 0;
+  presenceRefused = false;
+  streamRefusals = 0;
   server = createServer(async (request, response) => {
     const url = new URL(request.url!, apiBase);
     const ok = (data: unknown) => {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ success: true, data }));
     };
+    if (streamRefusals > 0 && url.pathname.endsWith('/rooms/live')) {
+      streamRefusals -= 1;
+      refusals += 1;
+      response.writeHead(403, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: { code: 'project_room' } }));
+      return;
+    }
+    if (roomAnswer !== 200 && !url.pathname.endsWith('/presence')) {
+      response.writeHead(roomAnswer, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: { code: 'project_room' } }));
+      refusals += 1;
+      return;
+    }
     if (url.pathname.endsWith('/rooms/live')) {
       response.writeHead(200, { 'Content-Type': 'text/event-stream' });
       response.flushHeaders();
@@ -128,6 +152,11 @@ beforeEach(async () => {
     }
     if (url.pathname.endsWith('/presence')) {
       for await (const _ of request);
+      if (presenceRefused) {
+        response.writeHead(403, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ error: { code: 'insufficient_scope' } }));
+        return;
+      }
       ok([]);
       return;
     }
@@ -779,3 +808,83 @@ test('unmounting during an outlived read starts no re-read and leaves nothing ca
   );
   expect(reads.length).toBe(before);
 });
+
+test('a connection that drops never stops the room, even while the host cannot answer', async () => {
+  seed(3);
+  const hook = await openRoom();
+  roomAnswer = 503;
+  connections[0]!.response.end();
+  await waitFor(() => expect(hook.result.current.streamError).toBe(true));
+  await waitFor(() => expect(refusals).toBeGreaterThan(0), { timeout: 5_000 });
+  expect(hook.result.current.stopped).toBe(false);
+  expect(seqs(hook)).toEqual([1, 2, 3]);
+  // The host is back: the same room goes on.
+  roomAnswer = 200;
+  await waitFor(() => expect(connections).toHaveLength(2), { timeout: 10_000 });
+  append('After the outage');
+  push('subscribed', { key: roomId, roomId, lastSeq: 4, activity: 0 });
+  await waitFor(() => expect(seqs(hook)).toEqual([1, 2, 3, 4]));
+  expect(hook.result.current.stopped).toBe(false);
+  hook.unmount();
+}, 20_000);
+
+// 401: signed out. 403: no longer in the Project.
+test.each([401, 403] as const)(
+  'a reconnection that is refused (%s) stops the room, as losing access does',
+  async (refusal) => {
+    seed(3);
+    const hook = await openRoom();
+    roomAnswer = refusal;
+    connections[0]!.response.end();
+    await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
+      timeout: 5_000,
+    });
+    expect(hook.result.current.history.data).toBeUndefined();
+    hook.unmount();
+  },
+  20_000,
+);
+
+test('a refused reconnection is tried once more when the room turns out to be readable', async () => {
+  seed(3);
+  const hook = await openRoom();
+  streamRefusals = 1;
+  connections[0]!.response.end();
+  await waitFor(() => expect(connections).toHaveLength(2), { timeout: 5_000 });
+  expect(hook.result.current.stopped).toBe(false);
+  // It works again, so a later refusal gets its own second try.
+  push('subscribed', { key: roomId, roomId, lastSeq: 3, activity: 0 });
+  await waitFor(() => expect(hook.result.current.streamError).toBe(false));
+  // A host that keeps refusing the stream is not asked over and over.
+  streamRefusals = Number.POSITIVE_INFINITY;
+  refusals = 0;
+  connections[1]!.response.end();
+  await waitFor(() => expect(refusals).toBe(2), { timeout: 5_000 });
+  // real-time: a negative assertion, that no third connection follows.
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  expect(refusals).toBe(2);
+  expect(hook.result.current.stopped).toBe(false);
+  hook.unmount();
+}, 20_000);
+
+test('a browser that may only read still opens the room, and loses it only when reading is refused', async () => {
+  seed(3);
+  presenceRefused = true;
+  const hook = await openRoom();
+  // real-time: a negative assertion, past the refused presence.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(hook.result.current.stopped).toBe(false);
+  await waitFor(() => expect(seqs(hook)).toEqual([1, 2, 3]));
+  append('Still arriving');
+  push('append', {
+    key: roomId,
+    message: store.history(scope, 3, 1).messages[0]!,
+  });
+  await waitFor(() => expect(seqs(hook)).toEqual([1, 2, 3, 4]));
+  roomAnswer = 403;
+  connections[connections.length - 1]!.response.end();
+  await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
+    timeout: 5_000,
+  });
+  hook.unmount();
+}, 20_000);

@@ -335,7 +335,7 @@ interface AttachedSessionFollowServiceOptions {
    * (`AppConfig.attachedSessionsOutsideProjects`), read once per poll that
    * finds such a session, so turning it off takes effect on the next poll
    * without a restart. Applies only where `followUnattributed` allows them at
-   * all. Absent means on. Production passes
+   * all. Without this option they are followed. Production passes
    * {@link attachedSessionsOutsideProjectsEnabled} over the config loader.
    */
   outsideProjectsEnabled?: () => boolean | Promise<boolean>;
@@ -2597,7 +2597,8 @@ function validUsageAccumulator(value: unknown): boolean {
 
 /**
  * #3386 review F1: whether the operator lets Activity follow conversations
- * outside every project. Absent is on (`AppConfig.attachedSessionsOutsideProjects`);
+ * outside every project. Absent is off (`AppConfig.attachedSessionsOutsideProjects`;
+ * `outside-conversations-choice.ts` writes down the older homes' choice);
  * an unreadable configuration is OFF for this poll, so a broken file never
  * widens what Station reads.
  */
@@ -2605,7 +2606,7 @@ export async function attachedSessionsOutsideProjectsEnabled(
   loadAppConfig: () => Promise<AppConfig>,
 ): Promise<boolean> {
   try {
-    return (await loadAppConfig()).attachedSessionsOutsideProjects !== false;
+    return (await loadAppConfig()).attachedSessionsOutsideProjects === true;
   } catch {
     return false;
   }

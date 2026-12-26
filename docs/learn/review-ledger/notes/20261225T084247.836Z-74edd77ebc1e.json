@@ -1,0 +1,7 @@
+{
+  "revision": "cb4f623a7f3054be6a2ed73b6f36bf3d4444d226",
+
+  "notes": [
+    {"path":"docs/guides/private-runner-partition.md","note":"The slot counts now name the trains' own places; the provider switch is unchanged for them, because the paid group still comes first.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]}
+  ]
+}

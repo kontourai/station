@@ -8,9 +8,11 @@ import {
 } from '@kontourai/station-contracts/provider';
 import { MCP_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
+  engineNamedInRefusal,
   formatChatErrorDisplay,
   projectedRuntimeErrorRaw,
   STATION_AGENT_TURN_FAILED_CODE,
+  signedInAgainTranslation,
   translateChatError,
 } from './chatErrorTranslation';
 import { describeProviderDefaultFailure } from './providerDefaultFailure';
@@ -81,9 +83,16 @@ export function translateProjectedRuntimeError(
   const raw = projectedRuntimeErrorRaw(text);
   const match = /^⚠️ ([\s\S]*?)( \(repeated \d+×\))?$/.exec(text);
   const repeatSuffix = match?.[2] ?? '';
+  const translation = translateChatError({ message: raw, code: current.code });
   const display = formatChatErrorDisplay(
-    translateChatError({ message: raw, code: current.code }),
+    // The chat's own card offers the sign-in; a past one asks for nothing.
+    translation.signIn
+      ? signedInAgainTranslation(engineNamedInRefusal(raw), true)
+      : translation,
     callerAccess,
   );
-  return repeatSuffix ? `${display}\n${repeatSuffix.trim()}` : display;
+  // An engine may report one refused sign-in twice: that is not a repeat.
+  return repeatSuffix && !translation.signIn
+    ? `${display}\n${repeatSuffix.trim()}`
+    : display;
 }

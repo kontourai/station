@@ -205,7 +205,7 @@ test.each([390, 1440])(
       if (width === 390)
         for (const control of [
           offer,
-          dialog.getByRole('combobox', { name: 'Hand over to' }),
+          dialog.getByRole('button', { name: /^Hand over to/ }),
           dialog.getByRole('button', { name: 'Suspend…' }),
           dialog.getByRole('button', { name: 'Assign work' }),
           dialog.getByRole('button', { name: 'Invite to this Task' }),
@@ -236,9 +236,8 @@ test.each([390, 1440])(
       await dialog.getByRole('button', { name: 'Resume agent' }).click();
       await dialog.getByRole('button', { name: 'Assign work' }).waitFor();
 
-      await dialog
-        .getByRole('combobox', { name: 'Hand over to' })
-        .selectOption(ben.principalId);
+      await dialog.getByRole('button', { name: /^Hand over to/ }).click();
+      await page.getByRole('menuitemradio', { name: 'Ben Okafor' }).click();
       await offer.click();
       await dialog.getByText('Waiting for Ben Okafor to accept.').waitFor();
       // Still Maria's until Ben accepts.
@@ -469,9 +468,8 @@ test('a team saved for the Project is reused in another browser, and a changed A
   try {
     const { page, errors } = second;
     page.setDefaultTimeout(8000);
-    await page
-      .getByRole('combobox', { name: 'Saved team' })
-      .selectOption({ label: 'Triage' });
+    await page.getByRole('button', { name: /^Saved team/ }).click();
+    await page.getByRole('button', { name: 'Triage', exact: true }).click();
     await expect
       .poll(() => page.getByRole('checkbox', { name: /Reviewer/ }).isChecked())
       .toBe(true);

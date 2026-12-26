@@ -301,12 +301,16 @@ async function finish(host: Host, view: { unmount: () => void }) {
 /**
  * Count a day, then ask the host to send what is due, as it would the next
  * morning: Detailed events now, and yesterday's anonymous counts after the
- * clock moves on. What reached the transport is in `host.sent`.
+ * clock moves on. The host was already up the day before, when its own daily
+ * step confirms a saved choice: only the days after an answer are reported.
+ * What reached the transport is in `host.sent`.
  */
 async function deliver(host: Host) {
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
     const base = Date.UTC(2026, 10, 20, 10);
+    vi.setSystemTime(new Date(base - 86_400_000));
+    await host.service.flushDaily();
     vi.setSystemTime(new Date(base));
     await host.service.stationStarted();
     // A day with no observed use sends nothing, whatever is confirmed.

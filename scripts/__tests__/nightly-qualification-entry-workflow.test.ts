@@ -101,7 +101,6 @@ describe('independent scheduled delivery and full qualification', () => {
 
   it('concentrates full qualification every six hours without making Nightly wait', () => {
     expect(Object.keys(qualification.on).sort()).toEqual([
-      'push',
       'schedule',
       'workflow_dispatch',
     ]);
@@ -115,7 +114,7 @@ describe('independent scheduled delivery and full qualification', () => {
       'qualification',
     ]);
     expect(qualification.jobs['delivery-validation'].if).toBe(
-      "github.event_name != 'push' && needs.qualification.result == 'success'",
+      "needs.qualification.result == 'success'",
     );
     expect(qualification.jobs['delivery-validation'].uses).toBe(
       './.github/workflows/delivery-validation.yml',
@@ -264,7 +263,7 @@ describe('Nightly publication admission', () => {
         },
         'native-reservation': {
           result: 'success',
-          outputs: { build: 'true', version_code: '123' },
+          outputs: { build: 'true', version_code: '123', published: 'false' },
         },
       };
       expect(evaluate(job.if ?? '', needs, sha)).toBe(true);

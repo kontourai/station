@@ -1,0 +1,33 @@
+{
+  "revision": "ae54d76f5603a540c3e56f8e749f1f569c38f9d6",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/android-build.md","package.json#/scripts/build:ui"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/code-quality.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/development.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"scripts/evals/README.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["scripts/evals/README.md","package.json#/scripts"]}
+  ]
+}
