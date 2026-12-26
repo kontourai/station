@@ -21,6 +21,7 @@ import {
 import { createFlowRunRoutes } from '../../../routes/evidence/flow-runs.js';
 import { buildSyntheticTrustBundle } from '../../evidence/trust-bundle.js';
 import type { FlowEvaluationResult } from '../flow-run-service.js';
+import { writeFlowDefinition } from './helpers/stopped-flow-run.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   flowRunsStarted: { add: vi.fn() },
@@ -167,6 +168,24 @@ describe('FlowRunService', () => {
       expect(byId['test-flow'].valid).toBe(true);
       expect(byId['test-flow'].version).toBe('1');
       expect(byId.broken.valid).toBe(false);
+      // Only a definition's own words are names; there are none here.
+      expect(byId['test-flow']).not.toHaveProperty('steps');
+    });
+
+    test('names a definition and its steps in its own words', async () => {
+      const cwd = createWorkspace();
+      writeFlowDefinition(cwd, 'release-checks', {
+        title: 'Release checks',
+        label: 'Change and tests',
+      });
+      const { definitions } = await new FlowRunService().detectWorkspace(cwd);
+      expect(
+        definitions.find(({ id }) => id === 'release-checks'),
+      ).toMatchObject({
+        valid: true,
+        title: 'Release checks',
+        steps: [{ id: 'implement', label: 'Change and tests' }],
+      });
     });
   });
 

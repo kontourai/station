@@ -304,12 +304,13 @@ export interface ReviewPendingAttentionItem
 }
 
 /**
- * Common source for every Flow-gate-derived item: the session the gate's
- * run is bound to, the run itself, the gate, and the project workspace the
- * run lives in (the flow-console deep link needs all four).
+ * Common source for every Flow-gate-derived item: the run, the gate, and the
+ * project workspace the run lives in (the flow-console deep link needs all
+ * three), and the session the run is bound to.
  */
 export interface GateAttentionSource {
-  threadId: string;
+  /** Absent for a run found by its Project: no chat has to stand behind it. */
+  threadId?: string;
   runId: string;
   gateId: string;
   projectSlug: string;
@@ -352,6 +353,20 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
   source: GateAttentionSource;
   openHref: string;
   limitExceeded: true;
+  /** What the gate still asks for, in the Flow definition's own words. */
+  missing?: { description?: string; more: number };
+  /** `label` only when the definition names the step beyond its id. */
+  step?: { id: string; label?: string };
+  /** `title` and `subject` only when they say more than an id. */
+  run?: { id: string; title?: string; subject?: string };
+  /** When the last attempt failed. Absent when the run records no date. */
+  stoppedAt?: string;
+  /**
+   * Whether this reader is a person whom the run's exception route admits. A
+   * reader who may not accept is not sent the item. Absent means unknown:
+   * offer no decision.
+   */
+  viewerCanAccept?: boolean;
 }
 
 /**

@@ -22,6 +22,11 @@
   color: var(--k-negative);
 }
 
+/* A person decides: the accent a chat that needs you has. */
+.inbox-mark--decision {
+  background: color-mix(in oklab, var(--st-accent) 13%, transparent);
+  color: var(--st-accent);
+}
 .inbox-mark--active {
   background: var(--k-active-soft);
   color: var(--k-active);
