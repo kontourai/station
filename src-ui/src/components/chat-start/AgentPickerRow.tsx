@@ -98,7 +98,7 @@ function AgentPickerRow({
   const description =
     agent.description ||
     (isStationAgentIdentity(agent.slug)
-      ? 'Can set up Station for you'
+      ? 'Can set things up for you'
       : undefined);
   const chipEngine = engineQualifiedBy(engine, agent.name);
   const repeatsAgent =
@@ -155,26 +155,31 @@ function AgentPickerRow({
       >
         <div className="new-chat-modal__agent-header">
           <AgentIcon agent={agent} size="small" />
-          <span
-            className={`new-chat-modal__agent-name ${
-              // archive#3027(d). A row that cannot start drops its NAME
-              // a rung so absence reads as absence before the chip is read.
-              // TO REVERT: delete this conditional class — the dimming lives
-              // entirely in `.new-chat-modal__agent-name--dimmed`'s one
-              // `color:` declaration.
-              agent.available === false
-                ? 'new-chat-modal__agent-name--dimmed'
-                : ''
-            }`.trim()}
-          >
-            {agent.name}
-          </span>
-          {/* What runs it, as the quiet engine pill, right after the name. */}
-          {engineLabel && (
-            <span className="new-chat-modal__agent-engine" title={engineLabel}>
-              <Tag className="engine-chip__pill">{engineLabel}</Tag>
+          <span className="new-chat-modal__agent-title">
+            <span
+              className={`new-chat-modal__agent-name ${
+                // archive#3027(d). A row that cannot start drops its NAME
+                // a rung so absence reads as absence before the chip is read.
+                // TO REVERT: delete this conditional class — the dimming lives
+                // entirely in `.new-chat-modal__agent-name--dimmed`'s one
+                // `color:` declaration.
+                agent.available === false
+                  ? 'new-chat-modal__agent-name--dimmed'
+                  : ''
+              }`.trim()}
+            >
+              {agent.name}
             </span>
-          )}
+            {/* What runs it, as the quiet engine pill, right after the name. */}
+            {engineLabel && (
+              <span
+                className="new-chat-modal__agent-engine"
+                title={engineLabel}
+              >
+                <Tag className="engine-chip__pill">{engineLabel}</Tag>
+              </span>
+            )}
+          </span>
           {/* A state only when nothing else on the row says it. "Ready" is
               what an enabled row says by being choosable, and a row that
               cannot start is already disabled, dimmed, and carries its one

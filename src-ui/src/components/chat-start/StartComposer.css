@@ -607,16 +607,6 @@
   /* The Model column brings its own space, so the name line gets the rest. */
   padding: var(--k-space-3) 0 var(--k-space-3) var(--start-menu-inset);
 }
-/* Name, engine tag and Model do not fit one line on the narrowest phones:
-   the tag goes under the name whole instead of being cut beside it. */
-@media (max-width: 389px) {
-  .start-menu__list
-    .new-chat-modal__agent-header
-    > .new-chat-modal__agent-engine {
-    grid-row: 2;
-    grid-column: 2 / -1;
-  }
-}
 /* Under the name, not the avatar: a 24px avatar plus the header's 8px gap. */
 .new-chat-modal__agent-purpose {
   display: -webkit-box;

@@ -124,17 +124,17 @@ function claudeLoginPlace(env: NodeJS.ProcessEnv, home: string) {
     'NFC',
   );
   const storageOverride = env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
-  const storageDir =
+  const loginDir =
     storageOverride === undefined
       ? configDir
       : (storageOverride || join(home, '.claude')).normalize('NFC');
   return {
     configDir,
-    storageDir,
+    loginDir,
     keychain: () =>
       keychainEntry(
         env,
-        storageDir,
+        loginDir,
         storageOverride === undefined
           ? !env.CLAUDE_CONFIG_DIR && home === homedir()
           : storageOverride.length === 0,
@@ -148,12 +148,12 @@ export async function claudeLoginChangedAt(
   home: string = homedir(),
 ): Promise<Date | undefined> {
   if (!engineAllowedByManagedPolicy('claude')) return undefined;
-  const { storageDir, keychain } = claudeLoginPlace(env, home);
+  const { loginDir, keychain } = claudeLoginPlace(env, home);
   const entry = platform() === 'darwin' ? keychain() : undefined;
   return latest(
     await Promise.all([
       entry && readKeychainChangedAt(entry.service, entry.account),
-      fileChangedAt(join(storageDir, '.credentials.json')),
+      fileChangedAt(join(loginDir, '.credentials.json')),
     ]),
   );
 }
@@ -220,7 +220,7 @@ export async function detectClaudeAuthState(
     return 'authenticated';
   }
 
-  const { configDir, storageDir, keychain } = claudeLoginPlace(env, home);
+  const { configDir, loginDir, keychain } = claudeLoginPlace(env, home);
   if (platform() === 'darwin') {
     const entry = keychain();
     const secure = entry
@@ -234,7 +234,7 @@ export async function detectClaudeAuthState(
   }
   try {
     const parsed = JSON.parse(
-      await readFile(join(storageDir, '.credentials.json'), 'utf8'),
+      await readFile(join(loginDir, '.credentials.json'), 'utf8'),
     ) as ClaudeCredentials;
     const oauth = parsed.claudeAiOauth;
     if (
@@ -252,8 +252,8 @@ export async function detectClaudeAuthState(
       // would have created it, and a readiness read must create nothing.
       if (
         !probe ||
-        !(await isDirectory(storageDir)) ||
-        (storageDir !== configDir && !(await isDirectory(configDir)))
+        !(await isDirectory(loginDir)) ||
+        (loginDir !== configDir && !(await isDirectory(configDir)))
       )
         return 'unauthenticated';
       return parseClaudeAuthStatus(await probe().catch(() => null));

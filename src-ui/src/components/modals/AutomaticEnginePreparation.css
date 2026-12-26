@@ -2,7 +2,7 @@
 .new-chat-modal__engine-choice {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   border: 0;
