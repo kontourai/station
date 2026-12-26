@@ -15,11 +15,12 @@ import { useProjectAccents } from '../../../hooks/useProjectAccents';
 import { relativeTime } from '../../../utils/relativeTime';
 import { HOME_LIST_ROWS } from '../home-card-sizes';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
+import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice, USAGE_READ } from './HomeStats';
 import type { HomeProject } from './home-board-model';
 import { DASHBOARD_DAYS } from './home-dashboard-model';
 import { useOwnReadFailure } from './useOwnReadFailure';
+import type { Fit } from './useStanding';
 
 const DAY_MS = 86_400_000;
 const COLUMNS = [
@@ -72,6 +73,9 @@ function useProjectTurns(slugs: readonly string[]) {
 export function HomeProjects({
   rows,
   expected,
+  fit,
+  opened,
+  onToggle,
   tasks,
   model,
   now,
@@ -80,6 +84,10 @@ export function HomeProjects({
   rows: readonly HomeProject[];
   /** Rows to keep room for until the Projects have answered. */
   expected: number;
+  /** What fits in the room the list had when it could first be read. */
+  fit: Fit;
+  opened: boolean;
+  onToggle: () => void;
   tasks: ReturnType<typeof useTasksQuery>;
   now: number;
 }) {
@@ -120,6 +128,7 @@ export function HomeProjects({
           )
         }
       >
+        <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
         {model.projects.length > 0 && (
           <Button
             variant="ghost"
@@ -157,7 +166,11 @@ export function HomeProjects({
             )}
           </div>
         )}
-        <HomeRows rows={rows} all={(total) => `Show all ${total}`}>
+        <HomeRows
+          rows={rows}
+          limit={fit.limit}
+          all={(total) => `Show all ${total}`}
+        >
           {(row) => (
             <li key={row.slug ?? ''} className="home-projects__row">
               <div className="home-projects__name">

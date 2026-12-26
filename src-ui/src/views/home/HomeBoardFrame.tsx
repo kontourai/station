@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   HOME_CHARTS,
   HOME_FINISHED_ROWS,
@@ -14,6 +14,7 @@ import {
  */
 export function HomeBoardFrame({
   needs,
+  elsewhere,
   working,
   finished,
   projects,
@@ -22,6 +23,8 @@ export function HomeBoardFrame({
 }: {
   /** How many rows each list will have. */
   needs: number;
+  /** Lines about other Stations under the first list. */
+  elsewhere: number;
   working: number;
   finished: number;
   projects: number;
@@ -36,7 +39,9 @@ export function HomeBoardFrame({
       data-finished={finished > 0 || undefined}
       aria-hidden="true"
     >
-      <Part name="needs" title="Needs you" rows={needs} />
+      <Part name="needs" title="Needs you" rows={needs}>
+        <ElsewhereRoom lines={elsewhere} />
+      </Part>
       <Part name="working" title="Working now" rows={working} />
       {finished > 0 && (
         <Part
@@ -71,16 +76,25 @@ export function HomeBoardFrame({
   );
 }
 
+/** The place of lines about other Stations, which answer last. */
+export function ElsewhereRoom({ lines }: { lines: number }) {
+  return Array.from({ length: lines }, (_, index) => (
+    <p key={index} className="home-board__elsewhere" aria-hidden="true" />
+  ));
+}
+
 function Part({
   name,
   title,
   rows,
   none,
+  children,
 }: {
   name: 'needs' | 'working' | 'finished' | 'projects';
   title: string;
   rows: number;
   none?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <section className={`home-board__${name}`}>
@@ -98,6 +112,7 @@ function Part({
           } as CSSProperties
         }
       />
+      {children}
     </section>
   );
 }

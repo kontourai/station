@@ -19,6 +19,10 @@ export interface HomeCardSizes {
   projects: number;
   /** Whether chats of no Project had a row (0 or 1). */
   loose: number;
+  /** Lines about chats that waited on other Stations. */
+  elsewhere: number;
+  /** When it was last known what had finished, epoch ms; 0 for never. */
+  seenAt: number;
 }
 
 const key = (apiBase: string) => `station.home-card-sizes.v1:${apiBase}`;
@@ -38,6 +42,8 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     finished?: unknown;
     projects?: unknown;
     loose?: unknown;
+    elsewhere?: unknown;
+    seenAt?: unknown;
   } | null = null;
   try {
     kept = JSON.parse(localStorage.getItem(key(apiBase ?? '')) ?? 'null');
@@ -45,6 +51,7 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     // Start short.
   }
   const { charts, needs, working, finished, projects, loose } = kept ?? {};
+  const { elsewhere, seenAt } = kept ?? {};
   const count = (value: unknown) =>
     typeof value === 'number' && value > 0 && value < 1000
       ? Math.floor(value)
@@ -58,6 +65,8 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     finished: count(finished),
     projects: count(projects),
     loose: count(loose),
+    elsewhere: count(elsewhere),
+    seenAt: typeof seenAt === 'number' && seenAt > 0 ? seenAt : 0,
   };
 }
 
@@ -78,6 +87,8 @@ export function clearCardSizes(apiBase: string | undefined): void {
     finished: 0,
     projects: 0,
     loose: 0,
+    elsewhere: 0,
+    seenAt: 0,
   });
 }
 

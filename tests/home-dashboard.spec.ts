@@ -521,8 +521,92 @@ test('Finished leaves when its chat has been opened', async ({ page }) => {
   );
   await page.reload();
   await expect(part(page, 'Your projects')).toBeVisible();
+  await expect(
+    part(page, 'Finished 1').or(page.getByText('Checking what finished')),
+  ).toHaveCount(0);
+  // Its place goes with the next look, not from under somebody's finger.
+  await page.reload();
+  await expect(part(page, 'Your projects')).toBeVisible();
   await expect(part(page, /^Finished/)).toHaveCount(0);
 });
+
+/** Where everything stands that can be read or pressed under the box. */
+const readable = (page: Page) =>
+  page.evaluate(() => {
+    const places: Record<string, string> = {};
+    for (const node of document.querySelectorAll(
+      '.home-board :is(h2, a, button, .need-row__title, .home-board__calm)',
+    )) {
+      const { left, top, width, height } = node.getBoundingClientRect();
+      if (width < 2 || height < 2 || node.closest('[aria-hidden="true"]'))
+        continue;
+      const words = (node.textContent ?? '').replace(/\d+/g, '#').trim();
+      let name = `${node.tagName} ${words}`;
+      while (name in places) name += "'";
+      places[name] = `${Math.round(left)} ${Math.round(top)}`;
+    }
+    return places;
+  });
+const LATE = {
+  'what has been opened': '**/api/conversations?**',
+  'the chats': '**/api/orchestration/sessions/read-model',
+  'the bell': '**/api/attention',
+} as const;
+const ONE_CHAT = SESSIONS.filter(({ threadId }) => threadId === 's6');
+
+for (const width of [390, 1440])
+  test.describe(`${width}px, answers that come late`, () => {
+    test.use({ hasTouch: width < 768, isMobile: width < 768 });
+    for (const [chats, sessions] of [
+      ['no chat', []],
+      ['one chat', ONE_CHAT],
+      ['many chats', SESSIONS],
+    ] as const)
+      for (const [late, address] of Object.entries(LATE))
+        test(`${late} moves nothing that could be read, ${chats}, ${width}px`, async ({
+          page,
+        }) => {
+          let answer = () => {};
+          let waits: Promise<void> | undefined;
+          const hold = () => {
+            waits = new Promise((resolve) => {
+              answer = resolve;
+            });
+          };
+          hold();
+          await openHome(page, {
+            width,
+            sessions,
+            asks: [],
+            path: '/settings',
+          });
+          await page.route(address, async (route) => {
+            await waits;
+            await route.fallback();
+          });
+          for (const visit of ['first', 'return']) {
+            await page.goto('/');
+            await expect(
+              part(page, /^Your projects$/)
+                .getByRole('listitem')
+                .first(),
+            ).toBeVisible();
+            await expect(part(page, 'Automations')).toBeVisible();
+            const before = await readable(page);
+            const settled = page.waitForResponse(address);
+            answer();
+            await settled;
+            if (chats !== 'no chat')
+              await expect(part(page, 'Finished 1')).toBeVisible();
+            const after = await readable(page);
+            const moved = Object.entries(before).filter(
+              ([name, place]) => name in after && after[name] !== place,
+            );
+            expect(moved, visit).toEqual([]);
+            hold();
+          }
+        });
+  });
 
 for (const width of [390, 1440]) {
   test.describe(`${width}px in place`, () => {
@@ -709,7 +793,8 @@ test('a chat marked done in the list leaves Finished', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Mark done', exact: true }).click();
   await panel.getByRole('button', { name: 'Home', exact: true }).click();
   await expect(part(page, /^Needs you/)).toBeVisible();
-  await expect(part(page, /^Finished/)).toHaveCount(0);
+  await expect(part(page, 'Finished 1')).toHaveCount(0);
+  await expect(part(page, /^Finished/).getByText(title)).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) {

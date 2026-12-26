@@ -1,17 +1,25 @@
 import { WorkingRow } from '../../../components/needs/WorkingRow';
 import { SkeletonBlock } from '../../../components/state';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
+import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
+import type { Fit } from './useStanding';
 
 /** What is running, each with what it is doing and for how long. */
 export function HomeWorking({
   lanes,
   model,
   expected,
+  fit,
+  opened,
+  onToggle,
   failed,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
   /** Rows to keep room for until the chats have answered. */
   expected: number;
+  /** What fits in the room the list had when it could first be read. */
+  fit: Fit;
+  opened: boolean;
+  onToggle: () => void;
   /** They could not be read, which is not that nothing runs. */
   failed: boolean;
 }) {
@@ -24,10 +32,22 @@ export function HomeWorking({
         id="home-running-heading"
         title="Working now"
         count={lanes.running.length}
-      />
-      <div className="home-board__card" style={roomFor(expected)}>
+      >
+        {fit.rest !== undefined && (
+          <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
+        )}
+      </HomeHeading>
+      <div
+        className="home-board__card"
+        data-tight={fit.tight || undefined}
+        style={roomFor(expected)}
+      >
         {lanes.running.length > 0 ? (
-          <HomeRows rows={lanes.running} all={(total) => `Show all ${total}`}>
+          <HomeRows
+            rows={lanes.running}
+            limit={fit.limit}
+            all={(total) => `Show all ${total}`}
+          >
             {(item) => (
               <WorkingRow
                 key={item.stableId}

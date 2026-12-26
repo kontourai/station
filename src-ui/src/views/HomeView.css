@@ -210,6 +210,11 @@
 .home-board__card[data-none] {
   --home-names: calc(3.5rem + var(--k-border-thin));
 }
+/* A line under the first list, as high as the way out of it. */
+.home-board__elsewhere {
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  margin: 0;
+}
 /* A chart with figures has its full height; any other is one row. */
 .home-board__card.home-stats {
   display: grid;
@@ -228,6 +233,12 @@
 .home-stats__pane + .home-stats__pane {
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
+/* One row in the place of a single line. */
+@container home-board (inline-size < 46rem) {
+  .home-board__card[data-tight] {
+    --home-row: 3.5rem;
+  }
+}
 @container home-board (inline-size >= 46rem) {
   .home-board {
     --home-row: 4.125rem;
@@ -236,7 +247,12 @@
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
   .home-board
-    > :is(.home-board__finished, .home-board__projects, .home-board__stats) {
+    > :is(
+      .home-board__finished,
+      .home-board__projects,
+      .home-board__stats,
+      .home-board__late
+    ) {
     grid-column: 1 / -1;
   }
   /* Side by side, so one that is empty ends where one with a row does. */
@@ -271,7 +287,8 @@
   .home-board[data-finished] {
     grid-template-columns: minmax(0, 11fr) minmax(0, 5fr) minmax(0, 4fr);
   }
-  .home-board > :is(.home-board__finished, .home-board__projects) {
+  .home-board
+    > :is(.home-board__finished:not([data-late]), .home-board__projects) {
     grid-column: auto;
   }
   /* Beside the other two its rows are as high as theirs. */

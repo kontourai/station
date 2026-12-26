@@ -59,11 +59,17 @@ export function HomeFinished({
   lanes,
   model,
   expected,
+  room = HOME_FINISHED_ROWS,
+  late,
   failed,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
   chats: readonly HomeLaneItem[];
   /** Rows to keep room for until it is known what has been opened. */
   expected: number;
+  /** Rows it had a place for when what is below could first be read. */
+  room?: number;
+  /** It came without a place, so it stands at the end of the page. */
+  late: boolean;
   /** That could not be read. */
   failed: boolean;
 }) {
@@ -107,6 +113,7 @@ export function HomeFinished({
   return (
     <section
       className="home-board__finished"
+      data-late={late || undefined}
       aria-labelledby="home-finished-heading"
     >
       <HomeHeading
@@ -114,7 +121,7 @@ export function HomeFinished({
         title="Finished"
         count={chats.length}
       >
-        {chats.length > HOME_FINISHED_ROWS && (
+        {chats.length > room && (
           <InlineLink to="/inbox" className="home-board__link">
             Show all
           </InlineLink>
@@ -128,11 +135,14 @@ export function HomeFinished({
         {chats.length === 0 &&
           (failed ? (
             <p className="home-board__calm">Chats not loaded</p>
+          ) : !model.unreadPending ? (
+            // It had a place, and what is below it stays where it is.
+            <p className="home-board__calm">Nothing new</p>
           ) : (
             <SkeletonBlock count={1} label="Checking what finished" />
           ))}
         <ul>
-          {chats.slice(0, HOME_FINISHED_ROWS).map((item) => {
+          {chats.slice(0, room).map((item) => {
             const status = workStatus(
               item,
               lanes.now,

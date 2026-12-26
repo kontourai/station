@@ -14,6 +14,8 @@ const SHORT: HomeCardSizes = {
   finished: 0,
   projects: 0,
   loose: 0,
+  elsewhere: 0,
+  seenAt: 0,
 };
 
 afterEach(() => {
@@ -26,6 +28,7 @@ describe('what Home held last time', () => {
     writeCardSizes(A, { charts: ['automations', 'tokens'] });
     writeCardSizes(A, { needs: 4, working: 2, finished: 6 });
     writeCardSizes(A, { projects: 3, loose: 1 });
+    writeCardSizes(A, { elsewhere: 1, seenAt: 1_800_000_000_000 });
     expect(readCardSizes(A)).toEqual({
       charts: ['tokens', 'automations'],
       needs: 4,
@@ -33,6 +36,8 @@ describe('what Home held last time', () => {
       finished: 6,
       projects: 3,
       loose: 1,
+      elsewhere: 1,
+      seenAt: 1_800_000_000_000,
     });
     expect(readCardSizes('http://b.test')).toEqual(SHORT);
     expect(readCardSizes(undefined)).toEqual(SHORT);

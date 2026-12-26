@@ -3,18 +3,22 @@ import {
   useOrchestrationSessionsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { waitsElsewhere } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
 import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { listRead } from '../../../lib/list-read';
 import { canContinue } from '../can-continue';
-import { finishedChats } from '../finished-chats';
-import { type HomeCardSizes, writeCardSizes } from '../home-card-sizes';
+import { finishedChats, finishedRoom } from '../finished-chats';
+import {
+  HOME_FINISHED_ROWS,
+  type HomeCardSizes,
+  writeCardSizes,
+} from '../home-card-sizes';
 import type { useHomeViewModel } from '../useHomeViewModel';
 import type { HomeWorkLanes } from '../useHomeWorkLanes';
 import { HomeFinished } from './HomeFinished';
-import { HomeNeeds } from './HomeNeeds';
+import { HomeElsewhere, HomeNeeds } from './HomeNeeds';
 import { HomeProjects } from './HomeProjects';
 import { HomeStats } from './HomeStats';
 import { HomeWorking } from './HomeWorking';
@@ -23,6 +27,7 @@ import { DASHBOARD_DAYS, projectTaskRows } from './home-dashboard-model';
 import { KeepPlace } from './KeepPlace';
 import { PartBoundary } from './PartBoundary';
 import { useOwnReadFailure } from './useOwnReadFailure';
+import { fitIn, roomsBeside, useBoardLayout, useStanding } from './useStanding';
 import './HomeBoard.css';
 
 export interface HomeBoardProps {
@@ -74,7 +79,7 @@ export function HomeBoard({
     [tasks.data, sessions.data, projects],
   );
   const finished = finishedChats(lanes, workFacts);
-  const rows = homeProjects({
+  const latest = homeProjects({
     projects,
     known: !model.projectsPending,
     lanes,
@@ -89,7 +94,7 @@ export function HomeBoard({
   const waiting = needs.length;
   const elsewhere = waitsElsewhere(lanes.needsYou);
   const working = lanes.running.length;
-  const loose = rows.length - projects.length;
+  const loose = latest.length - projects.length;
   const done = finished.length;
   // Each is kept from an answer only: a read that failed says nothing about
   // how many there are, and the next start needs the room of the last answer.
@@ -109,33 +114,106 @@ export function HomeBoard({
       writeCardSizes(apiBase, { loose });
   }, [apiBase, sessionsPending, projectsPending, loose]);
   useEffect(() => {
-    if (!unreadPending) writeCardSizes(apiBase, { finished: done });
+    if (!unreadPending)
+      writeCardSizes(apiBase, { finished: done, seenAt: Date.now() });
   }, [apiBase, unreadPending, done]);
+  const elsewhereKnown = model.remoteRead?.answered;
+  useEffect(() => {
+    if (elsewhereKnown)
+      writeCardSizes(apiBase, { elsewhere: elsewhere.length });
+  }, [apiBase, elsewhereKnown, elsewhere.length]);
   const [full, setFull] = useState('');
   // The rows the list has room for until every read has answered.
   const expected = answered ? 0 : Math.max(waiting, held.needs);
   const expectedWorking = sessionsPending ? held.working : 0;
-  const expectedFinished = unreadPending ? held.finished : 0;
-  const expectedProjects = projectsPending ? held.projects + held.loose : 0;
+  const expectedFinished = unreadPending
+    ? finishedRoom(held, lanes, workFacts)
+    : 0;
+  // The chats of no Project have a row once the chats are known.
+  const expectedProjects = projectsPending
+    ? held.projects + held.loose
+    : sessionsPending
+      ? projects.length + held.loose
+      : 0;
+  const stands = useStanding({
+    scope: apiBase,
+    below: !projectsPending || working > 0 || done > 0,
+    rooms: {
+      needs: Math.max(waiting, expected),
+      elsewhere: Math.max(
+        elsewhere.length,
+        elsewhereKnown ? 0 : held.elsewhere,
+      ),
+      working: Math.max(working, expectedWorking),
+      finished: Math.min(HOME_FINISHED_ROWS, Math.max(done, expectedFinished)),
+    },
+    projects: projectsPending
+      ? undefined
+      : {
+          order: latest.map(({ slug }) => slug ?? ''),
+          rows: Math.max(latest.length, projects.length + held.loose),
+        },
+  });
+  const board = useRef<HTMLDivElement>(null);
+  const layout = useBoardLayout(board);
+  const rooms = stands.rooms && roomsBeside(stands.rooms, layout);
+  // Without a place among the lists, what comes late stands at the end.
+  const finishedAbove = rooms
+    ? rooms.finished > 0
+    : done > 0 || expectedFinished > 0;
+  const elsewhereAbove = rooms?.elsewhere ?? elsewhere.length;
+  const order = stands.projects?.order ?? [];
+  const placeOf = (slug: string | undefined) => {
+    const at = order.indexOf(slug ?? '');
+    return at < 0 ? (slug ? order.length : order.length + 1) : at;
+  };
+  const rows = [...latest].sort((a, b) => placeOf(a.slug) - placeOf(b.slug));
+  const limited = {
+    needs: fitIn(waiting, rooms?.needs, stands.opened('needs')),
+    working: fitIn(working, rooms?.working, stands.opened('working')),
+    projects: fitIn(
+      rows.length,
+      stands.projects?.rows,
+      stands.opened('projects'),
+    ),
+  };
+  const finishedPart = (
+    <PartBoundary name="finished" title="Finished">
+      <HomeFinished
+        chats={finished}
+        lanes={lanes}
+        model={model}
+        expected={expectedFinished}
+        room={finishedAbove ? rooms?.finished : undefined}
+        late={!finishedAbove}
+        failed={sessionsFailure !== null || inventoryFailure !== null}
+      />
+    </PartBoundary>
+  );
   const sizes = [
-    Math.max(waiting, expected),
-    elsewhere.length,
-    Math.max(working, expectedWorking),
-    Math.max(done, expectedFinished),
+    limited.needs.limit ?? Math.max(waiting, expected),
+    elsewhereAbove,
+    limited.working.limit ?? Math.max(working, expectedWorking),
+    finishedAbove && Math.max(done, expectedFinished),
     Math.max(rows.length, expectedProjects),
     full,
   ].join('|');
   return (
     <KeepPlace within=".home-view" sizes={sizes}>
       <div
+        ref={board}
         className="home-board"
-        data-finished={done > 0 || expectedFinished > 0 || undefined}
+        data-finished={finishedAbove || undefined}
       >
         <PartBoundary name="needs" title="Needs you">
           <HomeNeeds
             needs={needs}
             elsewhere={elsewhere}
+            elsewhereRoom={elsewhereAbove}
             expected={expected}
+            fit={limited.needs}
+            opened={stands.opened('needs')}
+            onToggle={() => stands.toggle('needs')}
             lanes={lanes}
             model={model}
             incomplete={incomplete}
@@ -148,24 +226,20 @@ export function HomeBoard({
             lanes={lanes}
             model={model}
             expected={expectedWorking}
+            fit={limited.working}
+            opened={stands.opened('working')}
+            onToggle={() => stands.toggle('working')}
             failed={sessionsFailure !== null}
           />
         </PartBoundary>
-        {(done > 0 || expectedFinished > 0) && (
-          <PartBoundary name="finished" title="Finished">
-            <HomeFinished
-              chats={finished}
-              lanes={lanes}
-              model={model}
-              expected={expectedFinished}
-              failed={sessionsFailure !== null || inventoryFailure !== null}
-            />
-          </PartBoundary>
-        )}
+        {finishedAbove && finishedPart}
         <PartBoundary name="projects" title="Your projects">
           <HomeProjects
             rows={rows}
             expected={expectedProjects}
+            fit={limited.projects}
+            opened={stands.opened('projects')}
+            onToggle={() => stands.toggle('projects')}
             tasks={tasks}
             model={model}
             now={lanes.now}
@@ -183,6 +257,15 @@ export function HomeBoard({
             onFull={setFull}
           />
         </PartBoundary>
+        {!finishedAbove && done > 0 && finishedPart}
+        {elsewhere.length > elsewhereAbove && (
+          <div className="home-board__late">
+            <HomeElsewhere
+              stations={elsewhere.slice(elsewhereAbove)}
+              onOpen={model.continueWork}
+            />
+          </div>
+        )}
       </div>
     </KeepPlace>
   );

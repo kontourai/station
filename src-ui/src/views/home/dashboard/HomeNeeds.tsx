@@ -14,15 +14,21 @@ import { useNavigationActions } from '../../../contexts/NavigationContext';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { isLoopbackOrigin } from '../../../lib/accountSharingOrigin';
 import { usePlatformProfile } from '../../../platform/PlatformProfileContext';
+import { ElsewhereRoom } from '../HomeBoardFrame';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRows, roomFor } from './HomeListCard';
+import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice } from './HomeStats';
+import type { Fit } from './useStanding';
 
 /** What asks something of the person: the bell's things, one row each. */
 export function HomeNeeds({
   needs,
   elsewhere,
+  elsewhereRoom,
   expected,
+  fit,
+  opened,
+  onToggle,
   answered,
   incomplete,
   missing,
@@ -32,8 +38,14 @@ export function HomeNeeds({
   /** One row for each thing the bell counts. */
   needs: readonly Need[];
   elsewhere: ReturnType<typeof waitsElsewhere>;
+  /** Lines of them that have a place here; the others stand at the end. */
+  elsewhereRoom: number;
   /** Rows to keep room for until every read has answered. */
   expected: number;
+  /** What fits in the room the list had when it could first be read. */
+  fit: Fit;
+  opened: boolean;
+  onToggle: () => void;
   answered: boolean;
   /** Something could not be read, so more may be waiting. */
   incomplete: boolean;
@@ -41,7 +53,6 @@ export function HomeNeeds({
   missing: boolean;
 }) {
   const open = useOpenNeed(model.continueWork);
-  const { navigate } = useNavigationActions();
   const snooze = useInboxSnooze();
   const failed = model.workError || model.workDegraded;
   // A Station that is away is asked again too, so its work comes back.
@@ -90,15 +101,24 @@ export function HomeNeeds({
             <WorkNotice model={model} />
           )
         }
-      />
+      >
+        {fit.rest !== undefined && (
+          <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
+        )}
+      </HomeHeading>
       <div
         className="home-board__card"
         data-list="needs"
         data-waiting={needs.length > 0 || undefined}
+        data-tight={fit.tight || undefined}
         style={roomFor(expected)}
       >
         {needs.length > 0 ? (
-          <HomeRows rows={needs} all={(total) => `Show all ${total}`}>
+          <HomeRows
+            rows={needs}
+            limit={fit.limit}
+            all={(total) => `Show all ${total}`}
+          >
             {(need) => (
               <NeedRow
                 key={need.key}
@@ -133,25 +153,39 @@ export function HomeNeeds({
           <SkeletonBlock count={1} label="Checking what needs you" />
         )}
       </div>
-      {elsewhere.map(({ id, name, chats }) => (
-        <p key={id} className="home-board__elsewhere">
-          {chats.length === 1 ? '1 waits' : `${chats.length} wait`} on{' '}
-          <Button
-            variant="ghost"
-            tone="link"
-            className="home-board__link"
-            onClick={() =>
-              chats.length === 1
-                ? model.continueWork(chats[0])
-                : navigate('/chats')
-            }
-          >
-            {name}
-          </Button>
-        </p>
-      ))}
+      <HomeElsewhere
+        stations={elsewhere.slice(0, elsewhereRoom)}
+        onOpen={model.continueWork}
+      />
+      <ElsewhereRoom lines={Math.max(0, elsewhereRoom - elsewhere.length)} />
     </section>
   );
+}
+
+/** Chats that wait on other Stations: how many, and the way there. */
+export function HomeElsewhere({
+  stations,
+  onOpen,
+}: {
+  stations: ReturnType<typeof waitsElsewhere>;
+  onOpen: HomeBoardProps['model']['continueWork'];
+}) {
+  const { navigate } = useNavigationActions();
+  return stations.map(({ id, name, chats }) => (
+    <p key={id} className="home-board__elsewhere">
+      {chats.length === 1 ? '1 waits' : `${chats.length} wait`} on{' '}
+      <Button
+        variant="ghost"
+        tone="link"
+        className="home-board__link"
+        onClick={() =>
+          chats.length === 1 ? onOpen(chats[0]) : navigate('/chats')
+        }
+      >
+        {name}
+      </Button>
+    </p>
+  ));
 }
 
 /**

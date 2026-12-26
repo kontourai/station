@@ -830,7 +830,7 @@ describe('the page keeps its shape', () => {
     await waitFor(() => expect(full('Tokens')).toBe(true));
     expect(full('Automations')).toBe(false);
     await waitFor(() =>
-      expect(readCardSizes(scope.apiBase)).toEqual({
+      expect(readCardSizes(scope.apiBase)).toMatchObject({
         charts: ['tokens'],
         needs: 0,
         working: 1,

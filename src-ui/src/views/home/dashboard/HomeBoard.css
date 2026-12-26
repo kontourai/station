@@ -102,9 +102,8 @@
 /* On another Station, so not in the number above. */
 .home-board__elsewhere {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--k-space-1);
-  margin: 0;
   padding-inline: var(--k-space-4);
   color: var(--k-text-muted);
   font-size: var(--st-body);
@@ -137,6 +136,17 @@
   block-size: 2.75rem;
   border-block-start: var(--k-border-thin) solid var(--k-line);
   border-radius: 0;
+}
+
+/* A row in the place of one line: one line of title, as in Finished. */
+@container home-board (inline-size < 46rem) {
+  .home-board__card[data-tight] .need-row {
+    min-block-size: 0;
+  }
+  .home-board__card[data-tight] .need-row > .need-row__text > * {
+    display: block;
+    white-space: nowrap;
+  }
 }
 
 /* ── Projects ── */
