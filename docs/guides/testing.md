@@ -3210,6 +3210,8 @@ whole test run.
   all of them. Releasing a slot early does not reset the timer. The
   interval shares the existing wait deadline. A separate custom path
   outside that family still checks host pressure but has no shared timer.
+  During rollout, `startGapMs: 20000` in a ticket or claim identifies a
+  process using both checks. Updating files leaves old processes unchanged.
 - Set `STATION_HEAVY_CHECK_MAX_LOAD` to a positive absolute load limit
   to override the Mac threshold or opt into the load check on Linux.
   For example, use `12` for a four-core Linux host. Windows does not

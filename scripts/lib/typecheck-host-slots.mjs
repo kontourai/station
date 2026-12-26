@@ -668,6 +668,9 @@ export async function acquireTypecheckSlot({
     start: start === undefined ? ownBirthFingerprint({ pid }) : start,
     nonce: randomUUID(),
     acquiredAt: now(),
+    // A running process can predate a worktree update. Record the actual
+    // admission policy in its ticket and claim so operators can see rollout.
+    ...(pacing && admissionBlock ? { startGapMs: pacing.gapMs } : {}),
     label,
     cwd: process.cwd(),
   };

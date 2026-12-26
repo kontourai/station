@@ -215,7 +215,10 @@ describe('heavy-check host pressure', () => {
         now: () => now,
         log: () => {},
       });
-    (await take('-reserved')).release();
+    const first = await take('-reserved');
+    const record = readFileSync(slotPath(first.dir, first.index), 'utf8');
+    first.release();
+    expect(JSON.parse(record).startGapMs).toBe(20_000);
     await expect(take('')).rejects.toThrow('20s gap');
     now += 19_999;
     await expect(take('-third')).rejects.toThrow('20s gap');
@@ -245,9 +248,11 @@ describe('heavy-check host pressure', () => {
       log: (message) => log.push(message),
       sleep: async () => {
         expect(existsSync(slotPath(`${slotDir}-reserved`, 0))).toBe(false);
-        expect(readdirSync(join(`${slotDir}-reserved`, 'queue'))).toHaveLength(
-          1,
-        );
+        const queue = join(`${slotDir}-reserved`, 'queue');
+        const names = readdirSync(queue);
+        expect(names).toHaveLength(1);
+        const ticket = readFileSync(join(queue, names[0]), 'utf8');
+        expect(JSON.parse(ticket).startGapMs).toBe(20_000);
         rmSync(slotPath(shared, 0));
         now += 1000;
       },
