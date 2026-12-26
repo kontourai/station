@@ -42,6 +42,10 @@
 }
 /* The code and its button on one row. The label above and the field's error
    below belong to the code alone, so the button stays level with the input. */
+/* A link on its own line starts at the window's edge, as the words do. */
+.engine-sign-in-sheet__links .button--link {
+  padding-inline: 0;
+}
 .engine-sign-in-sheet__code {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

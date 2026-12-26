@@ -119,6 +119,21 @@ export class ACPManager {
   }
 
   /**
+   * The person signed this engine in: contact it now, and register a saved
+   * one that never answered before, so its Agent is there without anybody
+   * pressing Retry check.
+   */
+  async contactAfterSignIn(config: ACPConnectionConfig): Promise<void> {
+    const known = this.probes.get(config.id);
+    const answeredBefore = (known?.getHandshakeObservedAt?.() ?? 0) > 0;
+    const answers = known
+      ? await this.reconnect(config.id)
+      : await this.addConnection(config);
+    if (answers && !answeredBefore)
+      this.firstHandshakeListener?.(this.configs.get(config.id) ?? config);
+  }
+
+  /**
    * Reads the CURRENT effective ACP switch (the persisted setting, never a
    * value captured at boot) before every periodic probe round. Probing runs
    * the engine's program, so while the switch is off the round starts

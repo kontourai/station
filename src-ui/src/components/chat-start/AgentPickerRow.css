@@ -8,23 +8,23 @@
   background: transparent;
 }
 
-/* The name line: avatar, name, the engine pill, then a state only when one
-   stops a start. A grid rather than the header's flex row, so the space goes
-   in priority order: the name grows to its full width before the engine's
-   flexible track gets any, so the engine pill is the first thing to give up
-   width, and a state badge keeps its own. (Weighted flex shrink clipped the
-   name while the engine kept half its text.) Doubled class: index.css's flex
-   rule has equal specificity, and this must not depend on load order. */
+/* The name line: avatar, name with the engine pill, then a state only when one
+   stops a start, which keeps its own width. Where name and pill don't fit one
+   line, the pill goes under the name whole instead of being cut beside it.
+   Doubled class: index.css's flex rule has equal specificity, and this must
+   not depend on load order. */
 .new-chat-modal__agent-header.new-chat-modal__agent-header {
   display: grid;
-  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
-.new-chat-modal__agent-header > .new-chat-modal__agent-name {
-  grid-column: 2;
+.new-chat-modal__agent-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--k-space-2);
+  min-width: 0;
 }
-.new-chat-modal__agent-header > .new-chat-modal__agent-engine {
-  grid-column: 3;
-  justify-self: start;
+.new-chat-modal__agent-engine {
   min-width: 0;
   max-width: 100%;
   /* A track squeezed to nothing must clip the pill's own padding too, or a
@@ -35,6 +35,7 @@
 .new-chat-modal__agent-engine > .engine-chip__pill {
   display: block;
   overflow: hidden;
+  line-height: 18px;
   text-overflow: ellipsis;
 }
 /* The default for new chats: an outlined tag on the purpose line under the
@@ -51,7 +52,7 @@
 }
 .new-chat-modal__agent-header
   > .agent-readiness__status.agent-readiness__status {
-  grid-column: 4;
+  grid-column: 3;
   /* The state keeps one line; doubled to outrank the caution tone's own
      white-space at equal specificity. */
   white-space: nowrap;

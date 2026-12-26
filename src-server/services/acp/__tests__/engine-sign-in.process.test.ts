@@ -460,7 +460,8 @@ describe.runIf(posix)('engine sign-in through a live handshake', () => {
       '--authenticate-delay-ms',
       '300',
     ]);
-    const service = new EngineSignInService({ terminal: null });
+    const onSignedIn = vi.fn();
+    const service = new EngineSignInService({ terminal: null, onSignedIn });
     const config = connection('droid', droid.command);
     const started = await service.startAgent(config, 'device-pairing');
     expect(started).toMatchObject({ kind: 'agent', state: 'running' });
@@ -473,6 +474,7 @@ describe.runIf(posix)('engine sign-in through a live handshake', () => {
       method: 'authenticate',
       methodId: 'device-pairing',
     });
+    expect(onSignedIn).toHaveBeenCalledExactlyOnceWith(config);
     expect(await engineSignInStatus(config)).toMatchObject({
       state: 'authenticated',
       source: 'sign-in',
@@ -550,12 +552,14 @@ describe.runIf(posix)('engine sign-in through a live handshake', () => {
     const droid = engineProgram('droid', 'factory-droid.json', [
       '--authenticate-fail',
     ]);
-    const service = new EngineSignInService({ terminal: null });
+    const onSignedIn = vi.fn();
+    const service = new EngineSignInService({ terminal: null, onSignedIn });
     const config = connection('droid', droid.command);
     await service.startAgent(config, 'device-pairing');
     const finished = await settle(service, 'droid');
     expect(finished.state).toBe('failed');
     expect(finished.message).toContain('Pairing was declined');
+    expect(onSignedIn).not.toHaveBeenCalled();
     expect((await engineSignInStatus(config)).state).toBe('unknown');
   });
 
@@ -632,6 +636,8 @@ describe.runIf(posix)('engine sign-in through a live handshake', () => {
         state: 'unauthenticated',
         source: 'refusal',
       });
+      // Said as what it is, so a surface can offer the sign-in.
+      expect(probe.lastError?.code).toBe('engine-sign-in-required');
     } finally {
       await probe.dispose();
     }

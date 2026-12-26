@@ -435,6 +435,7 @@ import {
   UNKNOWN_CLIENT_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
   type DevicePairingExchangeAccess,
@@ -520,10 +521,12 @@ import {
   servesTaskResume,
 } from '../../capabilities/station-capability-flags.js';
 import {
+  addSignedInEngine,
   loadOrCreateAgentRegistry,
   materializeEngineAgent,
   registerEngineConnection,
   replacePluginEngineConnections,
+  signedInEngineIsAdded,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
@@ -11025,6 +11028,14 @@ export function configureRuntimeRoutes(
   );
   // Sign-in terminals are server-owned TerminalSessions launches.
   const engineSignInService = new EngineSignInService({
+    onSignedIn: (config) => {
+      void context.acpBridge.contactAfterSignIn?.(config).catch((error) =>
+        context.logger.warn('Signed-in engine could not be contacted', {
+          id: config.id,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    },
     terminal: isPersonalHost
       ? {
           open: (input) => {
@@ -14081,6 +14092,32 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      engineSignedIn: async (engine) => {
+        const name = engineDisplayLabel(engine) ?? engine;
+        context.orchestrationService
+          .getProviderAdapter(engine)
+          ?.forgetSignInAnswer?.();
+        try {
+          if (
+            !(await signedInEngineIsAdded(context.configLoader, engine, name))
+          )
+            await context.applyAgentConfigurationMutation(
+              (beginMutation) => {
+                beginMutation();
+                return addSignedInEngine(context.configLoader, engine, name);
+              },
+              { resolveAgentSlug: ({ slug }) => slug },
+            );
+          // An Agent added before the sign-in can start from now on, too.
+          context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED);
+        } catch (error) {
+          context.logger.warn('A signed-in engine could not be added', {
+            engine,
+            error: errorMessage(error),
+          });
+          throw error;
+        }
+      },
       loadProviderAllowanceReceipts: async () =>
         (await context.configLoader.loadStoredAppConfig())
           .providerAllowanceReceipts,

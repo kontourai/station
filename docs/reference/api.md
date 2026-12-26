@@ -590,7 +590,8 @@ default, then the Station's, without the Project layer; the composer shows the
 same.
 
 "Last used" is what a successful start recorded
-(`<home>/project-chat-last-used.json`, per Project id and person); a failed
+(`<home>/project-chat-last-used.json`, per Project id and person: the Agent, its
+model and the approval mode); a failed
 start records nothing. Only a person's own interactive chat records or
 inherits it: the `/chat` route marks a request as one unless it may be an
 agent's, comes from a paired Station's delegation credential, carries a
@@ -603,7 +604,8 @@ that would exceed its 512 KiB bound drops the oldest entries first.
 
 `GET /api/projects/:slug/chat-defaults` returns the caller's
 `ProjectChatDefaultsView`: both selections, the recorded models (newest first,
-one per Agent), the recorded approval mode, and `approvalMode.resolved`, the
+one per Agent), `lastAgent` (the Agent they last started a chat with there, so
+every device offers the same one), the recorded approval mode, and `approvalMode.resolved`, the
 Project layer resolved for the caller, with `fallback: 'no-history'` or
 `'full-access-not-granted'` when `last-used` could not supply it. A shared
 member admitted to the Project reads it too, with only their own values,
@@ -4953,9 +4955,9 @@ The [route](../../src-server/routes/system/config.ts) records
 `AppConfig.newChatDefault`, the Agent new chats on this Station start with when
 nothing closer names one (`GET /config/app` reports it). The body has exactly
 `agent`, a clean Agent id, and `reason`: `first-signed-in` when Station picks
-the first engine whose sign-in it has verified, in the fixed order Claude Code,
-Codex, other engines by id (never Station's own engine); `chosen` when a
-person picks it. A
+the only engine that is ready, once it has verified its sign-in (never
+Station's own engine); `chosen` when a
+person picks it, in settings or because Station asked. A
 `first-signed-in` record is written only while none exists, checked inside the
 serialized config write: a later one answers 409 with the default that stands
 in `data`, and nothing changes. `chosen` always replaces it. A malformed body

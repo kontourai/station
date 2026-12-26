@@ -1,6 +1,9 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { EngineAccountLogin } from '@kontourai/station-contracts/engine-accounts';
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   spawnOwnedChild,
@@ -17,11 +20,12 @@ import {
   mechanismEvidence,
 } from './engine-login-capabilities.js';
 import {
+  afterSignIn,
   type LoginAttemptRegistry,
   type LoginPin,
   LoginRefusedError,
   loginAttempts,
-  type SignInAgain,
+  type SignInOutcome,
 } from './login-attempts.js';
 
 const logger = createLogger({ name: 'browser-code-login' });
@@ -92,7 +96,8 @@ function spawnOwnedLogin(
   args: string[],
   options: { env: NodeJS.ProcessEnv },
 ): ChildProcessWithoutNullStreams {
-  const { proc, release } = spawnOwnedChild(command, args, {
+  const start = cliProgramInvocation(command, args);
+  const { proc, release } = spawnOwnedChild(start.command, start.args, {
     env: options.env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -264,7 +269,7 @@ export class BrowserCodeLoginManager {
    * account passes the environment its sessions run under (nothing, when it has
    * no override), so Claude signs in where a chat will look for the credential.
    *
-   * `again`: Claude itself refused a message on this account for its sign-in.
+   * `outcome.refused`: Claude itself refused a message on this account for its sign-in.
    * Its status still answers "signed in" then, so that answer protects
    * nothing any more and doesn't stop the sign-in.
    */
@@ -274,7 +279,7 @@ export class BrowserCodeLoginManager {
     homeEnv?: Record<string, string>,
     attemptId?: string,
     pin?: LoginPin,
-    again?: SignInAgain,
+    outcome?: SignInOutcome,
   ) {
     const key = this.keyFor(dir, homeEnv);
     if (this.attempts.isCancelled(attemptId, key))
@@ -319,7 +324,7 @@ export class BrowserCodeLoginManager {
       const auth = await this.deps.verify('claude', dir, undefined, homeEnv);
       if (
         auth.state !== 'unauthenticated' &&
-        !(again && auth.state === 'authenticated')
+        !(outcome?.refused && auth.state === 'authenticated')
       )
         throw new LoginRefusedError(
           auth.state === 'authenticated'
@@ -443,7 +448,7 @@ export class BrowserCodeLoginManager {
             homeEnv,
           );
           if (code === 0 && verified.state === 'authenticated')
-            again?.onSignedIn();
+            await afterSignIn(outcome);
           this.finish(
             session,
             code === 0 && verified.state === 'authenticated'

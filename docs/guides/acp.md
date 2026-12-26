@@ -1822,6 +1822,12 @@ in: some engines refuse only at the first prompt. An `auth_required` refusal
 engine's sign-in panel but never gate readiness, because only a later answered
 prompt clears a refusal.
 
+A first contact the engine refuses for its sign-in ends with
+`lastError.code: 'engine-sign-in-required'`, so adding it opens the sign-in instead
+of reporting a failure. When a sign-in Station ran ends well, Station contacts the
+engine again by itself and registers one that never answered before, whichever
+screen started the sign-in.
+
 Some engines refuse to start at all when signed out: Kiro CLI prints "Not
 logged in. … run `kiro-cli login` first." on stderr and exits before
 answering `initialize`, so it never handshakes and never appears as an Agent.

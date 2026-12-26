@@ -165,6 +165,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   };
 });
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  EngineAccountRequestError: class extends Error {},
   useEngineAccountsQuery: () => ({
     data: {
       activeProfileRef: null,
@@ -2223,6 +2224,39 @@ test('an expired notification never overrides a matching live link from attentio
   ).toBeNull();
 });
 
+test.each([
+  ['a member, whose chat stopped', { engine: 'codex' }, 'Codex'],
+  [
+    'a connected engine after a restart',
+    { engine: 'cursor', engineName: 'Cursor' },
+    'Cursor',
+  ],
+])(
+  '%s: one row says the engine isn’t signed in, and the notice is not a second one',
+  (_, engine, name) => {
+    attention.items = [
+      failed('nightly', {
+        ...engine,
+        failureCode: 'engine-sign-in-required',
+        body: 'Sign-in required.',
+      }),
+    ];
+    notifications = [
+      stored({
+        title: 'Your agent needs a new sign-in',
+        category: 'turn-failed',
+        metadata: {
+          threadId: 'nightly',
+          failureCode: 'engine-sign-in-required',
+        },
+      }),
+    ];
+    mount();
+    expect(screen.getAllByText(`${name} isn't signed in.`)).toHaveLength(1);
+    expect(screen.queryByText('Your agent needs a new sign-in')).toBeNull();
+  },
+);
+
 test('the explained failure and the redacted scheduler notice offer their own steps', () => {
   allowedSignIn = true;
   attention.items = [
@@ -2242,9 +2276,7 @@ test('the explained failure and the redacted scheduler notice offer their own st
   ];
   mount();
   expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Sign in to Codex' }).getAttribute('href'),
-  ).toBe('/customize/engines/codex');
+  expect(screen.getByRole('button', { name: 'Sign in to Codex' })).toBeTruthy();
   expect(screen.getByText('An automation failed')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
   expect(genericAction).toHaveBeenCalledWith(

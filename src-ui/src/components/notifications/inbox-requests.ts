@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import { LIVE_NOTIFICATION_STATUSES } from '@kontourai/station-sdk';
 
 export function inboxRequestRows(items: readonly AttentionItem[]) {
@@ -21,6 +22,9 @@ export function inboxNotices(notifications: readonly Notification[]) {
   return notifications.flatMap((notice) => {
     const { category, source } = notice;
     if (
+      // The engine's own row stands for it, and goes once the sign-in works.
+      (category === 'turn-failed' &&
+        notice.metadata?.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE) ||
       category === 'approval-request' ||
       (category === 'pairing-request' && source === 'device-pairing')
     )

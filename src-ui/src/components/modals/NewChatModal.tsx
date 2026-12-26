@@ -118,6 +118,10 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import {
+  MENU_UNAVAILABLE,
+  StartPickerMenusOnDemand,
+} from '../chat-start/StartPickerMenusOnDemand';
+import {
   StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
@@ -144,15 +148,13 @@ import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
 import { HomeFolderLabel } from '../HomeFolderLabel';
+import { useHomeEngineAsk } from '../home/homeEngineAsk';
 import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import { ModelPickerDialogFrame } from '../session/ModelPickerDialogFrame';
 import { SkillExperiencePicker } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
-import {
-  AutomaticEnginePreparation,
-  preparationFeedbackText,
-} from './AutomaticEnginePreparation';
+import { AutomaticEnginePreparation } from './AutomaticEnginePreparation';
 import {
   GLOBAL_CONTEXT,
   modelPickerProviders,
@@ -193,11 +195,6 @@ const DelegationLauncher = React.lazy(() =>
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
     default: module.SessionModelPicker,
-  })),
-);
-const StartPickerMenus = React.lazy(() =>
-  import('../chat-start/StartPickerMenus').then((module) => ({
-    default: module.StartPickerMenus,
   })),
 );
 
@@ -348,6 +345,8 @@ interface NewChatModalProps {
   startBindingInvalid?: boolean;
   /** Called once, when the bound start has been checked and is about to start. */
   onBoundStart?: (result: 'verified' | 'refused') => void;
+  /** Says once whether the message this draft is about to send is in. */
+  onFirstSend?: (report: (result: 'verified' | 'refused') => void) => void;
   /** The dock already refused the bound start when it took the request. */
   startRefusal?: string;
   /**
@@ -420,6 +419,7 @@ export function NewChatModal({
   startBinding,
   startBindingInvalid = false,
   onBoundStart,
+  onFirstSend,
   startRefusal,
   onDraftChange,
   projectBindable = false,
@@ -651,6 +651,8 @@ export function NewChatModal({
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
+  // Several engines are ready and nobody chose one: Start asks.
+  const needsChoice = !draftAgent && defaultSelection?.needsChoice === true;
   const promptLinkActions = usePromptLinkActions({
     prompt,
     context: selectedContext,
@@ -672,6 +674,14 @@ export function NewChatModal({
         (station) => station.id === startEnvironmentId,
       )?.kind !== 'ssh',
   );
+  // Home, in view beside this draft, already asks for an engine: one question,
+  // and the box says where it is. An agent picked here, or a chat for another
+  // Station, is this draft's own matter.
+  const homeEngineAsk = useHomeEngineAsk();
+  const homeAsks =
+    targetStart.active || automaticMode || start.agentSource === 'picked'
+      ? undefined
+      : homeEngineAsk;
   const bindProject = useBindStartProject();
   // #3350: the dock names a project the list has not loaded yet. Until it
   // has, the chips wait and Start is unavailable. The same applies while
@@ -1710,7 +1720,22 @@ export function NewChatModal({
       else refusePinnedStart();
       return;
     }
-    const ready = defaultSelection?.agent;
+    const ready =
+      defaultSelection?.agent ??
+      // Several are ready, and this is the one the person just set up here.
+      (preparedEngineId
+        ? flatList.find(
+            (agent) =>
+              agent.engineId === preparedEngineId &&
+              agentRunnability(agent).runnable,
+          )
+        : undefined);
+    if (!ready && defaultSelection?.needsChoice) {
+      automaticStartAttempted.current = true;
+      // The draft shows "Choose agent", and its Start asks.
+      setShowChatOptions(true);
+      return;
+    }
     const prepare = ready
       ? undefined
       : flatList.find(
@@ -1744,6 +1769,8 @@ export function NewChatModal({
     selectedProject,
     projectsLoaded,
     defaultSelection?.agent,
+    defaultSelection?.needsChoice,
+    preparedEngineId,
     flatList,
     startBinding,
     startBindingInvalid,
@@ -1956,12 +1983,14 @@ export function NewChatModal({
     (!startSeveral || Boolean(prompt.trim())) &&
     !addedModelBlocked &&
     Boolean(
-      draftAgent &&
-        (agentRunnability(draftAgent).runnable ||
-          (targetStart.active &&
-            start.modelChoiceFor(draftAgent)?.executionAgentId &&
-            start.modelChoiceFor(draftAgent)?.expectedDefinitionFingerprint ===
-              draftAgent.definitionFingerprint)),
+      needsChoice ||
+        (draftAgent &&
+          (agentRunnability(draftAgent).runnable ||
+            (targetStart.active &&
+              start.modelChoiceFor(draftAgent)?.executionAgentId &&
+              start.modelChoiceFor(draftAgent)
+                ?.expectedDefinitionFingerprint ===
+                draftAgent.definitionFingerprint))),
     ) &&
     !contextPending &&
     selectedContextResolved &&
@@ -2029,59 +2058,61 @@ export function NewChatModal({
   const startPicker = showStart &&
     chipMenu &&
     (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
-      <React.Suspense fallback={null}>
-        <StartPickerMenus
-          menu={chipMenu}
-          setMenu={setChipMenu}
-          layer="popover"
-          selection={selectionModel}
-          start={start}
-          context={selectedContext}
-          search={agentSearch}
-          onSearch={setAgentSearch}
-          onFeedbackClear={() => setSelectFeedback(null)}
-          onSetup={(kind) =>
-            beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
-          }
-          onRepair={repairAgent}
-          enablePending={enableInFlight}
-          interactionDisabled={checkingSetup || setupReturn.pending}
-          onChooseProject={chooseContext}
-          addModel={chipMenu.kind === 'add-model' ? addModel : undefined}
-          projectOverride={
-            targetStart.active
-              ? {
-                  options: targetStart.options,
-                  context: targetStart.context ?? '',
-                  workspaceHint: targetStart.project?.workingDirectory
-                    ? {
-                        kind: 'unverified',
-                        path: targetStart.project.workingDirectory,
-                      }
-                    : {
-                        kind: 'unchecked',
-                        reason:
-                          'The selected Station chooses the folder when the chat starts.',
-                      },
-                  folderlessHint: {
-                    kind: 'unchecked',
-                    reason:
-                      'The selected Station chooses the folder when the chat starts.',
-                  },
-                  icons: new Map(
-                    (targetStart.projects.data ?? []).flatMap((project) =>
-                      project.icon ? [[project.slug, project.icon]] : [],
-                    ),
+      <StartPickerMenusOnDemand
+        onUnavailable={() => {
+          setChipMenu(null);
+          setSelectFeedback(MENU_UNAVAILABLE);
+        }}
+        menu={chipMenu}
+        setMenu={setChipMenu}
+        layer="popover"
+        selection={selectionModel}
+        start={start}
+        context={selectedContext}
+        search={agentSearch}
+        onSearch={setAgentSearch}
+        onFeedbackClear={() => setSelectFeedback(null)}
+        onSetup={(kind) =>
+          beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
+        }
+        onRepair={repairAgent}
+        enablePending={enableInFlight}
+        interactionDisabled={checkingSetup || setupReturn.pending}
+        onChooseProject={chooseContext}
+        addModel={chipMenu.kind === 'add-model' ? addModel : undefined}
+        projectOverride={
+          targetStart.active
+            ? {
+                options: targetStart.options,
+                context: targetStart.context ?? '',
+                workspaceHint: targetStart.project?.workingDirectory
+                  ? {
+                      kind: 'unverified',
+                      path: targetStart.project.workingDirectory,
+                    }
+                  : {
+                      kind: 'unchecked',
+                      reason:
+                        'The selected Station chooses the folder when the chat starts.',
+                    },
+                folderlessHint: {
+                  kind: 'unchecked',
+                  reason:
+                    'The selected Station chooses the folder when the chat starts.',
+                },
+                icons: new Map(
+                  (targetStart.projects.data ?? []).flatMap((project) =>
+                    project.icon ? [[project.slug, project.icon]] : [],
                   ),
-                  accents: NO_PROJECT_ACCENTS,
-                  onChoose: targetStart.choose,
-                }
-              : undefined
-          }
-          icons={projectIconBySlug}
-          accents={accents}
-        />
-      </React.Suspense>
+                ),
+                accents: NO_PROJECT_ACCENTS,
+                onChoose: targetStart.choose,
+              }
+            : undefined
+        }
+        icons={projectIconBySlug}
+        accents={accents}
+      />
     );
 
   if (setupReturn.suspended) return null;
@@ -2169,8 +2200,7 @@ export function NewChatModal({
                 setDiscoveryInProgress(false);
                 setPreparedEngineId(engineId);
                 setDiscoveryCompleted(true);
-                if (failure)
-                  setSelectFeedback(preparationFeedbackText(failure, notice));
+                if (failure) setSelectFeedback(failure);
                 else setStartingNotice(notice ?? null);
               }}
             />
@@ -2636,7 +2666,8 @@ export function NewChatModal({
             )}
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
-            ) : !draftAgent || !agentRunnability(draftAgent).runnable ? (
+            ) : needsChoice || homeAsks ? null : !draftAgent ||
+              !agentRunnability(draftAgent).runnable ? (
               <React.Suspense
                 fallback={
                   <SkeletonList count={1} label="Loading setup options" />
@@ -2836,6 +2867,12 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
+            startBlockedReason={
+              homeAsks &&
+              (homeAsks === 'choose'
+                ? 'Choose an engine on Home to start'
+                : 'Add an engine on Home to start')
+            }
             startUnavailableReason={
               memoryBlocked ??
               worktreeBaseNote ??
@@ -2861,8 +2898,24 @@ export function NewChatModal({
                 </Button>
               ) : undefined
             }
-            onStart={() => {
-              if (draftAgent) handleSelect(draftAgent, { composer: true });
+            onStart={(button) => {
+              if (needsChoice) {
+                setChipMenu({
+                  kind: 'agents',
+                  trigger: button ?? null,
+                  asking: true,
+                });
+                return;
+              }
+              if (!draftAgent) return;
+              // Saving it makes Station update its Agents, so not before the
+              // message is in.
+              if (start.agentSource === 'picked')
+                onFirstSend?.((result) => {
+                  if (result === 'verified')
+                    selectionModel.recordAnswer?.(draftAgent);
+                });
+              handleSelect(draftAgent, { composer: true });
             }}
             files={{
               list: startFiles,

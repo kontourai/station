@@ -140,6 +140,8 @@ const engineEvidence = new Map<
   string,
   { key: string; observation: Observation }
 >();
+/** When a refused engine's sign-in last worked again, by connection. */
+const workingSince = new Map<string, string>();
 let runner: StatusCommandRunner = defaultRunner;
 let now: () => number = Date.now;
 
@@ -158,6 +160,7 @@ export function resetEngineAuthStatus(): void {
   commandResults.clear();
   inFlight.clear();
   engineEvidence.clear();
+  workingSince.clear();
 }
 
 /**
@@ -186,6 +189,7 @@ export function recordEngineSignInRefused(connection: ConnectionLike): void {
     key: executionKey(connection),
     observation: { state: 'unauthenticated', source: 'refusal', at: now() },
   });
+  workingSince.delete(connection.id);
   invalidateEngineStatus(connection.id);
 }
 
@@ -195,7 +199,23 @@ export function recordEngineAuthenticated(connection: ConnectionLike): void {
     key: executionKey(connection),
     observation: { state: 'authenticated', source: 'sign-in', at: now() },
   });
+  workingSince.set(connection.id, new Date(now()).toISOString());
   invalidateEngineStatus(connection.id);
+}
+
+/**
+ * What became of a refused sign-in: it still stands, or since when it works
+ * again. Neither is known after a restart.
+ */
+export function engineSignInAfterRefusal(connectionId: string): {
+  refused: boolean;
+  workingSince?: string;
+} {
+  const since = workingSince.get(connectionId);
+  return {
+    refused: engineEvidence.get(connectionId)?.observation.source === 'refusal',
+    ...(since ? { workingSince: since } : {}),
+  };
 }
 
 /**
@@ -208,8 +228,10 @@ export function clearEngineSignInRefusal(connection: ConnectionLike): void {
   if (
     evidence?.key === executionKey(connection) &&
     evidence.observation.source === 'refusal'
-  )
+  ) {
     engineEvidence.delete(connection.id);
+    workingSince.set(connection.id, new Date(now()).toISOString());
+  }
 }
 
 /** Forget a cached status-command answer so the next read runs it again. */
@@ -222,6 +244,7 @@ export function invalidateEngineStatus(connectionId: string): void {
 export function forgetEngineAuthStatus(connectionId: string): void {
   invalidateEngineStatus(connectionId);
   engineEvidence.delete(connectionId);
+  workingSince.delete(connectionId);
 }
 
 async function statusCommandFor(

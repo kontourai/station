@@ -85,8 +85,9 @@ export function resetStartChoicesForTests() {
  * so a chip means the same thing on either:
  *
  * - **Agent**: this tab's choice for the context (shared, see
- *   `startChoices`), else the remembered one (`useContextAgent`, live), else
- *   the selection model's default. Only a pick from the Agent menu may be an
+ *   `startChoices`), else without a Project the remembered one
+ *   (`useContextAgent`, live), else the selection model's default, which in a
+ *   Project is the same on every device. Only a pick from the Agent menu may be an
  *   Agent that cannot start; the remembered one and the default always can.
  *   Choosing an Agent that can start also remembers it.
  * - **Model**: this tab's choice for the Agent (provider and runtime
@@ -115,7 +116,9 @@ export function useStartSelection(selection: SelectionModel, context: string) {
   const flatList = viewModel.flatList;
   const scopedAgents = viewModel.scopedAgents ?? [];
   const agentKey = JSON.stringify([namespace, context]);
-  const remembered = useContextAgent(namespace, context);
+  // In a Project, Station remembers it for every device (`projectAgentOrder`).
+  const inBrowser = useContextAgent(namespace, context);
+  const remembered = context === GLOBAL_CONTEXT ? inBrowser : undefined;
   const tabChoice = startChoices.agents.get(agentKey);
   const modelKey = (target: AgentData) =>
     JSON.stringify([namespace, modelChoiceKey(target)]);
@@ -164,7 +167,7 @@ export function useStartSelection(selection: SelectionModel, context: string) {
       }),
     );
     const target = findAgent(slug);
-    if (!target || !canStart(target)) return;
+    if (context !== GLOBAL_CONTEXT || !target || !canStart(target)) return;
     try {
       trackContextAgent(namespace, context, slug);
     } catch {

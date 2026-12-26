@@ -9,22 +9,14 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
 import {
   buildFirstRunEngineOptions,
+  type FirstRunEngineOption,
   isEngineStillStarting,
 } from '../first-run/first-run-engines';
 import { ErrorState, SkeletonList } from '../state';
-
-/**
- * The failure the new-chat dialog shows. A still-starting app from the same
- * pass is kept beside it: it is the one that may still work.
- */
-export function preparationFeedbackText(
-  failure: string,
-  startingNotice?: string,
-): string {
-  return startingNotice ? `${failure} ${startingNotice}` : failure;
-}
+import './AutomaticEnginePreparation.css';
 
 export function AutomaticEnginePreparation({
   agents,
@@ -62,22 +54,28 @@ export function AutomaticEnginePreparation({
       active.current = false;
     };
   }, []);
-  const prepare = useEffectEvent(async () => {
+  // More than one could do it and nobody chose: the person does.
+  const [choices, setChoices] = useState<readonly FirstRunEngineOption[]>();
+  const prepare = useEffectEvent(async (chosen?: FirstRunEngineOption) => {
     const current = () =>
       active.current && isCurrent() && requestScope?.isCurrent();
-    const candidates = buildFirstRunEngineOptions({
+    const found = buildFirstRunEngineOptions({
       engines: status.data?.externalEngines ?? [],
       agents,
     }).filter(
       (option) =>
         option.state === 'available' || option.state === 'detected_connect',
     );
-    let lastEngine: string | undefined;
+    if (!chosen && found.length > 1) {
+      setChoices(found);
+      return;
+    }
+    const candidate = chosen ?? found[0];
+    const engine = candidate?.engineId;
     let failureMessage: string | undefined;
     let startingNotice: string | undefined;
-    for (const candidate of candidates) {
+    if (candidate) {
       if (!current()) return;
-      lastEngine = candidate.engineId;
       setEngineName(
         engineDisplayLabel(candidate.engineId) ?? candidate.engineId,
       );
@@ -92,8 +90,8 @@ export function AutomaticEnginePreparation({
           await refresh();
           if (current()) {
             if (result.warnings?.length)
-              onComplete(lastEngine, result.warnings.join('\n'));
-            else onComplete(lastEngine);
+              onComplete(engine, result.warnings.join('\n'));
+            else onComplete(engine);
           }
           return;
         }
@@ -108,7 +106,7 @@ export function AutomaticEnginePreparation({
     }
     if (!current()) return;
     await refresh();
-    if (current()) onComplete(lastEngine, failureMessage, startingNotice);
+    if (current()) onComplete(engine, failureMessage, startingNotice);
   });
   useEffect(() => {
     if (
@@ -152,6 +150,26 @@ export function AutomaticEnginePreparation({
         }
         description={error ?? userFacingErrorMessage(status.error)}
       />
+    );
+  if (choices)
+    return (
+      <fieldset className="new-chat-modal__engine-choice">
+        <legend>Which engine should do this?</legend>
+        {choices.map((choice) => (
+          <Button
+            key={choice.engineId}
+            onClick={() => {
+              setChoices(undefined);
+              void prepare(choice).catch((failure) => {
+                if (active.current && isCurrent())
+                  setError(userFacingErrorMessage(failure));
+              });
+            }}
+          >
+            {choice.name}
+          </Button>
+        ))}
+      </fieldset>
     );
   return <SkeletonList count={1} label="Finding a working AI app" />;
 }

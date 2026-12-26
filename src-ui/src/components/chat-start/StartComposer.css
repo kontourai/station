@@ -550,7 +550,7 @@
    button padding, meets the inset the header's close button ends on. */
 .start-menu__list .new-chat-modal__agent-side .new-chat-modal__model-trigger {
   margin-right: calc(-1 * var(--k-space-2));
-  padding-inline: var(--k-space-2);
+  padding-inline: 0 var(--k-space-2);
 }
 .start-menu__list .new-chat-modal__group-label,
 .start-menu__list .new-chat-modal__compat-warning {
@@ -604,7 +604,8 @@
   color: var(--k-text-muted);
 }
 .start-menu__list .new-chat-modal__agent {
-  padding: var(--k-space-3) var(--start-menu-inset);
+  /* The Model column brings its own space, so the name line gets the rest. */
+  padding: var(--k-space-3) 0 var(--k-space-3) var(--start-menu-inset);
 }
 /* Under the name, not the avatar: a 24px avatar plus the header's 8px gap. */
 .new-chat-modal__agent-purpose {

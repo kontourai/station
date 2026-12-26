@@ -19,6 +19,8 @@ import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { createLocalKnowledgeSourceObservationPolicy } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { MonitoringEmitter } from '../../monitoring/emitter.js';
+import { claudeLoginChangedAt } from '../../providers/auth/claude-auth.js';
+import { codexLoginChangedAt } from '../../providers/auth/codex-auth.js';
 import {
   createProviderAdapterRegistry,
   providerAdapterLaunchabilitySource,
@@ -176,6 +178,12 @@ export function createRuntimeServiceBundle(
         persistPath: join(context.projectHomeDir, 'runtime-auth-health.json'),
         accountKeyOf: (threadId) =>
           context.orchestrationEventStore.readSessionAccountKey(threadId),
+        loginChangedAt: async (engine) =>
+          engine === 'claude'
+            ? claudeLoginChangedAt()
+            : engine === 'codex'
+              ? codexLoginChangedAt()
+              : undefined,
       });
   const getEngineReadiness = async (engineConnectionId: string) => {
     if (engineConnectionId === 'default') {

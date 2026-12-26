@@ -9,6 +9,7 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type {
@@ -73,6 +74,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
@@ -83,6 +85,7 @@ import {
 import {
   attentionKindMark,
   InboxMarkTile,
+  withEngineMark,
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
@@ -161,6 +164,8 @@ export function AttentionCard({
   markDoneAvailable?: boolean;
 }) {
   const cardRef = useRef<HTMLElement>(null);
+  const signInNeeded =
+    item.kind === 'session-failed' && item.signInNeeded ? item : undefined;
   const openOnly =
     item.kind === 'approval'
       ? !item.requestReference &&
@@ -177,7 +182,7 @@ export function AttentionCard({
   const dismissItems: RowMenuItem[] =
     menuMode &&
     markDoneAvailable &&
-    !isNeedsYouAttentionItem(item) &&
+    (!isNeedsYouAttentionItem(item) || Boolean(signInNeeded)) &&
     item.kind !== 'approval' &&
     isAcknowledgeableAttentionItem(item)
       ? [
@@ -203,12 +208,19 @@ export function AttentionCard({
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
     >
-      <InboxMarkTile mark={attentionKindMark(item.kind)} />
+      <InboxMarkTile
+        mark={
+          signInNeeded
+            ? withEngineMark(attentionKindMark(item.kind), signInNeeded.engine)
+            : attentionKindMark(item.kind)
+        }
+      />
       <header className="attention-item__header">
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {!confirmedDecision && attentionKindLabel(item.kind)}
+              {!confirmedDecision &&
+                (signInNeeded ? 'Sign-in' : attentionKindLabel(item.kind))}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>
@@ -219,8 +231,18 @@ export function AttentionCard({
               ) : null}
             </span>
           </div>
-          <div className="attention-item__message">{item.title}</div>
-          {item.kind === 'session-failed' ? (
+          <div className="attention-item__message">
+            {signInNeeded
+              ? `${signInNeededName(signInNeeded)} needs a sign-in`
+              : item.title}
+          </div>
+          {signInNeeded ? (
+            <div className="attention-item__detail">
+              {signInNeeded.earlierFailureCount
+                ? `Agents on it can't work. It stopped ${signInNeeded.earlierFailureCount + 1} times, last in: ${item.title}`
+                : `Agents on it can't work. It stopped: ${item.title}`}
+            </div>
+          ) : item.kind === 'session-failed' ? (
             <SessionFailedDetail
               item={item}
               showIdentity={context.length === 0}
@@ -236,7 +258,7 @@ export function AttentionCard({
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
           )}
-          <InboxContextLine parts={context} />
+          {!signInNeeded && <InboxContextLine parts={context} />}
         </div>
       </header>
       <div className="attention-item__footer">
@@ -272,6 +294,12 @@ export function AttentionCard({
     </article>
   );
 }
+
+const signInNeededName = (item: SessionFailedAttentionItem): string =>
+  item.engineName ??
+  engineDisplayLabel(item.engine ?? '') ??
+  item.engine ??
+  'An engine';
 
 /**
  * archive#3203: the cause and the identity of a failed session. The cause is
@@ -1139,6 +1167,18 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
   const { apiBase } = useApiBase();
   const mutation = useAcknowledgeAttentionItemMutation(apiBase);
   const { recovery } = explainSessionFailure(item);
+  // Opening the chat leaves the row: only the sign-in settles it.
+  if (item.signInNeeded && item.engine)
+    return (
+      <>
+        <EngineSignInButton
+          variant="primary"
+          engineId={item.engine}
+          engineName={signInNeededName(item)}
+        />
+        <OpenSessionLink href={item.openHref} label="Open chat" />
+      </>
+    );
   return (
     <>
       {/*

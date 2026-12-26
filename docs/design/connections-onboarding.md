@@ -607,8 +607,9 @@ for each engine. Choose **Sign in** for an installed engine that is signed
 out or **Add** for one that is detected but unconnected. Other rows show
 the engine’s status. The links below offer **Add a project** and **Connect
 something else**. Once a default for new chats is saved, **Change default**
-opens the same chooser as **New chats start on …** in Customize. Only
-selecting a new default saves a change. A default that no listed row carries (Station's own
+opens the same chooser as **New chats start on …** in Customize. A saved default
+changes only there; while none is saved, the only engine ready or the person's answer to
+**Who should do this?** is saved as the first one. A default that no listed row carries (Station's own
 assistant, or an Agent on a connection Station did not find) is
 named under the links instead of by the tag, and says when it cannot start. The
 line waits for the list: while it loads or could not be read, Station does not
@@ -668,6 +669,17 @@ ordinary first-signed-in rule leaves that engine (on that Station) alone only un
 a chat is next started on it, after which it applies again.
 **Use** on an engine whose sign-in Station cannot check starts with it
 without a sign-in.
+
+**Who makes the engine usable after a sign-in.** The server, whichever screen
+started the sign-in and whether it is still open: it registers the engine and
+its Agent through the configuration queue, forgets a signed-out answer from before,
+and announces the change. An added engine that refused its first contact for its
+sign-in is contacted again. Until its Agent can start, Home says **Getting … ready…**
+in place of the chips and looks again by itself.
+
+**A refused first contact is a step, not a failure.** The probe names it with the code
+`engine-sign-in-required`, so **Add** opens the sign-in instead of saying the engine
+couldn't be added.
 
 **A row never claims more than Station verified.** **Signed in** appears only
 when the engine's own sign-in check says so (its met `<command>-auth`

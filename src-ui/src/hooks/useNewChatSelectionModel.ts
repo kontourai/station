@@ -339,10 +339,10 @@ export function useNewChatSelectionModel({
       selectedProjectConfig?.agents,
     ],
   );
-  // The Station's default for new chats (#5401), recorded once from the
-  // fixed order and read after every closer default below.
+  // The Station's default for new chats (#5401), recorded once when a single
+  // engine is ready and read after every closer default below.
   const storedNewChatDefaultSlug = appConfig?.newChatDefault?.agent;
-  useRecordNewChatDefault({
+  const recordChosen = useRecordNewChatDefault({
     stored: appConfig ? appConfig.newChatDefault : null,
     agents: modalAgents,
     agentConnections,
@@ -371,16 +371,21 @@ export function useNewChatSelectionModel({
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
     preferredAgentSlug: firstStartableAgentSlug(
       listedAgents,
-      [
-        rememberedAgentSlug,
-        ...getRecentAgentSlugsForContext(
-          activeChatsSnapshot,
-          selectedContext,
-          [],
-        ),
-        selectedProjectConfig?.defaultAgent,
-        layout?.defaultAgent,
-      ],
+      selectedProjectSlug
+        ? projectAgentOrder({
+            projectDefault: selectedProjectConfig?.defaultAgent,
+            lastUsedHere: projectChatDefaults?.lastAgent,
+            layoutDefault: layout?.defaultAgent,
+          })
+        : [
+            rememberedAgentSlug,
+            ...getRecentAgentSlugsForContext(
+              activeChatsSnapshot,
+              selectedContext,
+              [],
+            ),
+            layout?.defaultAgent,
+          ],
       newChatDefaultSlug,
     ),
 
@@ -510,6 +515,21 @@ export function useNewChatSelectionModel({
     defaultSelection,
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
+    /**
+     * A chat was started on `agent`, which the person picked. When Station has
+     * no default and several are ready, that pick is its default from now on,
+     * so an engine that turns up later changes nothing. A default that only
+     * can't start right now is left as it is.
+     */
+    recordAnswer: (agent: AgentData) => {
+      if (
+        !selectedProjectSlug &&
+        appConfig &&
+        !appConfig.newChatDefault &&
+        defaultSelection.severalReady
+      )
+        recordChosen(agent);
+    },
     agentConnections,
     modelConnections,
     acpConnections,
@@ -559,6 +579,19 @@ export function useNewChatSelectionModel({
     modelChoiceKey,
     defaultEffectiveModelForAgent,
   };
+}
+
+/**
+ * Which Agent a new chat in a Project starts with, best first. The same on
+ * every device: the Project's own choice, then the one Station remembers this
+ * person used last in the Project. What a browser remembers has no say here.
+ */
+export function projectAgentOrder(choices: {
+  projectDefault?: string;
+  lastUsedHere?: string;
+  layoutDefault?: string;
+}): readonly (string | undefined)[] {
+  return [choices.projectDefault, choices.lastUsedHere, choices.layoutDefault];
 }
 
 /**

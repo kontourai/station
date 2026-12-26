@@ -1538,6 +1538,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     keptNewChatTextFor,
     reserveNewChatText,
     takeNewChatBoundStart,
+    onDraftFirstSend,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -7662,6 +7663,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startBindingInvalid:
                                     newChatRequest?.bindingInvalid === true,
                                   onBoundStart: newChatRequest?.onBoundStart,
+                                  onFirstSend: onDraftFirstSend,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   onProjectChosen: moveDraftToProject,
@@ -7686,9 +7688,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
-                                    const boundVerdict = newChatRequest?.binding
-                                      ? takeNewChatBoundStart()
-                                      : undefined;
+                                    const boundVerdict =
+                                      takeNewChatBoundStart();
                                     if (sessionId && newChatRequest?.binding)
                                       updateChat(sessionId, {
                                         expectedCredential: {
