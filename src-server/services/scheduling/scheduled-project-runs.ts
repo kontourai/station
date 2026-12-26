@@ -100,6 +100,7 @@ function scheduledProjectRunSummary(input: {
     case 'failed':
       return `Scheduled run of "${input.jobName}" failed at ${when}: ${input.outcome.error}`;
     case 'definitely-not-invoked':
+    case 'skipped':
       return `Scheduled run of "${input.jobName}" did not start: ${input.outcome.error}`;
     case 'indeterminate':
       return `Scheduled run of "${input.jobName}" did not report an outcome by ${when}: ${input.outcome.error}`;

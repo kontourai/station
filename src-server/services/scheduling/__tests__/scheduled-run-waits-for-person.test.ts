@@ -228,7 +228,7 @@ test('a run stopped because nobody answered says so, and only then', () => {
           events.filter(({ payload }) => methods.includes(payload.method)),
         listEventsByMethods: (_session, methods) =>
           events.filter(({ payload }) => methods.includes(payload.method)),
-      } as Parameters<typeof readStoredScheduledTurnTerminal>[0],
+      } as unknown as Parameters<typeof readStoredScheduledTurnTerminal>[0],
       'chat',
       'turn',
     );
