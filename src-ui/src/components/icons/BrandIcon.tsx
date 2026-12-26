@@ -270,6 +270,12 @@ export function BrandIcon({
           ...(isIdenticon
             ? ({
                 '--identicon-hue': identiconHue(identiconSeed!),
+                // White letters are only readable on their own tile, so both
+                // stand here: a place that draws marks without a tile, as a
+                // phone's message box does, can't take it away.
+                background:
+                  'hsl(var(--identicon-hue) var(--identicon-saturation) var(--identicon-lightness))',
+                color: '#fff',
               } as React.CSSProperties)
             : undefined),
           ...style,
