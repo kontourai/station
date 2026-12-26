@@ -4,7 +4,11 @@ import { fetchUsageRollup } from '@kontourai/station-sdk/usage-rollup-query';
 import { useRef } from 'react';
 import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
-import { ArrowDownGlyph, WarningGlyph } from '../../../components/icons/Glyph';
+import {
+  ArrowDownGlyph,
+  PlusGlyph,
+  WarningGlyph,
+} from '../../../components/icons/Glyph';
 import { ProjectIcon } from '../../../components/icons/ProjectIcon';
 import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
@@ -22,6 +26,7 @@ import type { HomeProject } from './home-board-model';
 import { DASHBOARD_DAYS } from './home-dashboard-model';
 import { useBarDays } from './useBarDays';
 import { useOwnReadFailure } from './useOwnReadFailure';
+import { useShortLabel } from './useShortLabel';
 import type { Fit } from './useStanding';
 
 const DAY_MS = 86_400_000;
@@ -101,6 +106,8 @@ export function HomeProjects({
     .slice(0, HOME_LIST_ROWS)
     .flatMap(({ slug }) => (slug ? [slug] : []));
   const turns = useProjectTurns(slugs);
+  const part = useRef<HTMLElement>(null);
+  const short = useShortLabel(part, `${model.projects.length > 0} ${fit.rest}`);
   const card = useRef<HTMLDivElement>(null);
   const daysOf = useBarDays(card, rows.map(({ slug }) => slug).join());
   const tasksFailure = useOwnReadFailure(tasks, { held: true });
@@ -110,6 +117,7 @@ export function HomeProjects({
   useKeepTrying(model.projectsFailed, model.retryProjects);
   return (
     <section
+      ref={part}
       className="home-board__projects"
       aria-labelledby="home-projects-heading"
     >
@@ -134,14 +142,21 @@ export function HomeProjects({
       >
         <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
         {model.projects.length > 0 && (
+          <InlineLink to="/tasks" className="home-board__link">
+            All work
+          </InlineLink>
+        )}
+        {model.projects.length > 0 && (
           <Button
             variant="ghost"
             tone="link"
             className="home-board__link"
             data-return-key="home-new-project"
+            data-short={short || undefined}
             onClick={onNewProject}
           >
-            New project
+            <span data-may-shorten>New project</span>
+            {short && <PlusGlyph />}
           </Button>
         )}
       </HomeHeading>

@@ -30,6 +30,27 @@
 .home-board__heading-actions > .home-board__link {
   padding-inline: 0;
 }
+/* Only its mark, with room for a finger; the words are still read out. */
+.home-board__heading-actions:has(> [data-short]) {
+  align-items: center;
+}
+.home-board__link[data-short] {
+  position: relative;
+  min-inline-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  /* The mark stands at the end of its target, which is gap enough. */
+  margin-inline-start: calc(var(--k-space-4) * -1);
+}
+.home-board__link[data-short] > svg {
+  inline-size: var(--st-icon);
+  block-size: var(--st-icon);
+}
+.home-board__link[data-short] > [data-may-shorten] {
+  position: absolute;
+  inline-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* A heading's controls end where its card does: their own padding is outside. */
 .home-board__heading-actions > :is(.home-board__link, .button):last-child {
   justify-content: flex-end;
@@ -413,6 +434,9 @@ span.home-projects__days {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .home-board__projects > .home-board__heading {
+    gap: var(--k-space-2);
   }
   /* This name says nothing in part. Its links take a line of their own when
      they don't fit beside it; nothing on the page stands below that card. */

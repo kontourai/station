@@ -762,6 +762,71 @@ test("a Project's three lines start at one edge on a phone, half a row each to t
 });
 
 for (const [width, scale] of [
+  [320, 1],
+  [320, 1.3],
+  [375, 1.15],
+  [1440, 1],
+] as const)
+  test(`All work stands beside New project, and the heading stays whole: ${Math.round(scale * 100)}% at ${width}px`, async ({
+    page,
+  }) => {
+    await openHome(page, { width });
+    const projects = part(page, /^Your projects$/);
+    const all = projects.getByRole('link', { name: 'All work', exact: true });
+    // Read out in full, also where only its mark is drawn.
+    const add = projects.getByRole('button', {
+      name: 'New project',
+      exact: true,
+    });
+    await expect(all).toHaveAttribute('href', '/tasks');
+    await page.evaluate(
+      (factor) =>
+        document.documentElement.style.setProperty(
+          '--st-font-scale',
+          `${factor}`,
+        ),
+      scale,
+    );
+    const drawn = () =>
+      add
+        .locator('[data-may-shorten]')
+        .evaluate((node) => node.getBoundingClientRect().width > 1);
+    await expect.poll(drawn).toBe(!(width === 320 && scale > 1));
+    const heading = projects.locator('.home-board__heading');
+    const title = heading.getByRole('heading');
+    expect(
+      await title.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    const [room, name, link, button] = await Promise.all(
+      [heading, title, all, add].map(box),
+    );
+    expect(name.x + name.width).toBeLessThanOrEqual(link.x);
+    // Level with each other, whether words or a mark.
+    const middle = ({ y, height }: typeof link) => y + height / 2;
+    expect(Math.abs(middle(link) - middle(button))).toBeLessThan(1);
+    expect(link.x + link.width).toBeLessThanOrEqual(button.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(
+      room.x + room.width + 1,
+    );
+    if (width < 768)
+      for (const target of [link, button]) {
+        expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(target.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      }
+  });
+
+test('All work opens the page of every Task', async ({ page }) => {
+  await openHome(page, { width: 1440 });
+  await part(page, /^Your projects$/)
+    .getByRole('link', { name: 'All work', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'All work', exact: true, level: 1 }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks$/);
+});
+
+for (const [width, scale] of [
   [320, 1.3],
   [375, 1.15],
   [390, 1],
