@@ -1,0 +1,23 @@
+{
+  "revision": "8e63312d7f09e71cc0821b2dfd04cdd6a03b0c19",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the cancellation and submission guards. A fresh manual review locks editing until the read completes. Cancel drops the draft but still checks for a pending restart after a lost connection. The sharing instructions and approval boundaries still apply.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the cancellation and submission guards. A fresh manual review locks editing until the read completes. Cancel drops the draft but still checks for a pending restart after a lost connection. The sharing instructions and approval boundaries still apply.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the cancellation and submission guards. A fresh manual review locks editing until the read completes. Cancel drops the draft but still checks for a pending restart after a lost connection. The sharing instructions and approval boundaries still apply.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the cancellation and submission guards. A fresh manual review locks editing until the read completes. Cancel drops the draft but still checks for a pending restart after a lost connection. The sharing instructions and approval boundaries still apply.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the cancellation and submission guards. A fresh manual review locks editing until the read completes. Cancel drops the draft but still checks for a pending restart after a lost connection. The sharing instructions and approval boundaries still apply.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Read the delayed response and reconnect cases. The tests now check disabled controls during a manual read and that automatic reads stop after a cancelled draft has no pending restart. Their simulated API does not establish device behavior.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the delayed response and reconnect cases. The tests now check disabled controls during a manual read and that automatic reads stop after a cancelled draft has no pending restart. Their simulated API does not establish device behavior.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Read the delayed response and reconnect cases. The tests now check disabled controls during a manual read and that automatic reads stop after a cancelled draft has no pending restart. Their simulated API does not establish device behavior.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the delayed response and reconnect cases. The tests now check disabled controls during a manual read and that automatic reads stop after a cancelled draft has no pending restart. Their simulated API does not establish device behavior.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}
