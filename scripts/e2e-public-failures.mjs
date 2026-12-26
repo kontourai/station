@@ -31,14 +31,19 @@ const PRIVATE_AREA =
 const entries = new Map(e2eManifest.map((entry) => [entry.path, entry]));
 
 /**
- * A spec the manifest does not know is private: nobody has sorted it yet.
- * `added` is another checkout's manifest. It can sort a spec that is new
- * there, and never make one public that this checkout holds private.
+ * A spec no manifest knows is private: nobody has sorted it yet. `added` is
+ * another checkout's manifest: it can sort a spec that is new there, and one
+ * of the two calling a spec private is enough.
  */
 export const isPrivateSpec = (path, added = []) => {
-  const entry =
-    entries.get(path) ?? added.find((candidate) => candidate.path === path);
-  return !entry || PRIVATE_AREA.test(`${path} ${entry.surface}`);
+  const known = [
+    entries.get(path),
+    added.find((entry) => entry.path === path),
+  ].filter(Boolean);
+  return (
+    known.length === 0 ||
+    known.some(({ surface }) => PRIVATE_AREA.test(`${path} ${surface}`))
+  );
 };
 
 /** All that may be said in public about a red private spec. */

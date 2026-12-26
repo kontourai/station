@@ -7,7 +7,7 @@ import {
   planParts,
   renderReport,
   specResults,
-  waitingRuns,
+  waitingJobs,
 } from '../browser-specs-by-hand.mjs';
 import { isPrivateSpec } from '../e2e-public-failures.mjs';
 
@@ -70,6 +70,14 @@ describe('the plan', () => {
     expect(isPrivateSpec(added.path, [added])).toBe(false);
     const held = 'tests/device-pairing-mobile.spec.ts';
     expect(isPrivateSpec(held, [{ path: held, surface: 'Chat' }])).toBe(true);
+    // And either of the two may hold one back.
+    const known = 'tests/schedule.spec.ts';
+    expect(isPrivateSpec(known, [{ path: known, surface: 'Chat' }])).toBe(
+      false,
+    );
+    expect(isPrivateSpec(known, [{ path: known, surface: 'Sign-in' }])).toBe(
+      true,
+    );
   });
 });
 
@@ -151,6 +159,20 @@ describe('the result', () => {
     expect(only()).toBe(true);
   });
 
+  it('says first that others needed the machines, and is never green then', () => {
+    const { red, text } = renderReport(
+      [
+        ...specResults(['tests/alpha.spec.ts'], results()),
+        { path: 'tests/beta.spec.ts', gaveWay: true, failed: [] },
+      ],
+      0,
+      'a'.repeat(40),
+    );
+    expect(red).toBe(true);
+    expect(text).toMatch(/^\*\*Not run, others needed the machines\.\*\*/);
+    expect(text).toContain('| beta.spec.ts | not run |  |  |');
+  });
+
   it('counts a part that delivered nothing as not finished', () => {
     const { status, stdout } = spawnSync(
       process.execPath,
@@ -172,14 +194,20 @@ describe('the result', () => {
   });
 });
 
-it('gives way to pull requests and the merge queue, not to other runs', () => {
-  const runs = ['schedule', 'push', 'workflow_dispatch'].map((event) => ({
-    event,
-  }));
-  expect(waitingRuns(runs)).toBe(0);
+it('gives way to jobs that wait for a machine, not to those just created', () => {
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  const job = (status: string, created_at: string) => ({ status, created_at });
   expect(
-    waitingRuns([...runs, { event: 'merge_group' }, { event: 'pull_request' }]),
-  ).toBe(2);
+    waitingJobs(
+      [
+        job('queued', '2026-12-26T11:58:00Z'),
+        job('queued', '2026-12-26T11:59:50Z'),
+        job('pending', '2026-12-26T11:00:00Z'),
+        job('in_progress', '2026-12-26T11:00:00Z'),
+      ],
+      now,
+    ),
+  ).toBe(1);
 });
 
 it('gives the branch no secret, no write access and no cache', () => {

@@ -6,6 +6,7 @@
 //   browser-specs-by-hand.mjs wait [--minutes=20]
 //   browser-specs-by-hand.mjs plan --root=<branch checkout> --specs=<names>
 //   browser-specs-by-hand.mjs collect --root=<branch checkout> --specs=<paths> --out=<folder>
+//   browser-specs-by-hand.mjs gave-way --specs=<paths> --out=<folder>
 //   browser-specs-by-hand.mjs report --from=<folder>
 import {
   appendFileSync,
@@ -137,14 +138,18 @@ const cell = (text) =>
     .replace(/[|`<>[\]@\\]/g, ' ')
     .trim();
 
-/** Red first, then what did not finish; those two make the run red. */
+const NOT_RUN =
+  '**Not run, others needed the machines.** This says nothing about the specs. Use "Re-run failed jobs" later.';
+
+/** Red first. Only a run in which every file ran is ever green. */
 export function renderReport(results, left, sha) {
-  const state = ({ passed, skipped, failed }) => {
+  const state = ({ gaveWay, passed, skipped, failed }) => {
+    if (gaveWay) return 'not run';
     if (failed.length > 0) return 'failed';
     if (passed > 0) return 'passed';
     return skipped > 0 ? 'skipped' : 'did not finish';
   };
-  const order = ['failed', 'did not finish', 'skipped', 'passed'];
+  const order = ['failed', 'did not finish', 'not run', 'skipped', 'passed'];
   const rows = results
     .map((result) => ({ ...result, state: state(result) }))
     .sort(
@@ -154,8 +159,11 @@ export function renderReport(results, left, sha) {
     );
   const count = (wanted) => rows.filter((row) => row.state === wanted).length;
   return {
-    red: rows.length === 0 || count('failed') + count('did not finish') > 0,
+    red:
+      rows.length === 0 ||
+      count('failed') + count('did not finish') + count('not run') > 0,
     text: [
+      ...(count('not run') > 0 ? [NOT_RUN, ''] : []),
       `### Browser specs of \`${sha.slice(0, 10)}\``,
       '',
       order.map((name) => `${count(name)} ${name}`).join(', '),
@@ -170,36 +178,53 @@ export function renderReport(results, left, sha) {
       '| --- | --- | --- | --- |',
       ...rows.map(({ path, state: name, passed, failed }) => {
         const [first] = failed;
-        return `| ${path.replace(/^tests\//, '')} | ${name} | ${passed} of ${passed + failed.length} | ${first ? `${cell(first.title)}: ${cell(first.error)}` : ''} |`;
+        return `| ${path.replace(/^tests\//, '')} | ${name} | ${name === 'not run' ? '' : `${passed} of ${passed + failed.length}`} | ${first ? `${cell(first.title)}: ${cell(first.error)}` : ''} |`;
       }),
       '',
     ].join('\n'),
   };
 }
 
-/** Runs of pull requests and the merge queue that wait for a machine. */
-export const waitingRuns = (runs) =>
-  runs.filter(({ event }) =>
-    ['pull_request', 'pull_request_target', 'merge_group'].includes(event),
+const COMES_FIRST = new Set([
+  'pull_request',
+  'pull_request_target',
+  'merge_group',
+]);
+/** Every job is queued for some seconds; this long means it waits. */
+const WAITS_AFTER_MS = 60_000;
+
+/** Jobs that have waited for a machine, not for another job or a turn. */
+export const waitingJobs = (jobs, now = Date.now()) =>
+  jobs.filter(
+    ({ status, created_at: created }) =>
+      status === 'queued' && now - Date.parse(created) > WAITS_AFTER_MS,
   ).length;
 
-async function waitForOthers(minutes) {
+/** `true` as soon as no pull request or merge group waits for a machine. */
+async function machinesAreFree(minutes) {
   const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
-  const end = Date.now() + minutes * 60_000;
-  for (;;) {
+  const read = async (path) => {
     const response = await fetch(
-      `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs?status=queued&per_page=100`,
+      `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs${path}`,
       { headers: { authorization: `Bearer ${GITHUB_TOKEN}` } },
     );
     if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
-    const waiting = waitingRuns((await response.json()).workflow_runs);
-    if (waiting === 0) return;
-    if (Date.now() >= end)
-      throw new Error(
-        `Gave way: ${waiting} run(s) of pull requests or the merge queue wait for a machine. Use "Re-run failed jobs" later.`,
-      );
-    console.log(`${waiting} run(s) wait for a machine; looking again soon.`);
-    await new Promise((done) => setTimeout(done, 60_000));
+    return response.json();
+  };
+  const end = Date.now() + minutes * 60_000;
+  for (;;) {
+    let waiting = 0;
+    for (const status of ['queued', 'in_progress'])
+      for (const run of (await read(`?status=${status}&per_page=100`))
+        .workflow_runs)
+        if (COMES_FIRST.has(run.event))
+          waiting += waitingJobs(
+            (await read(`/${run.id}/jobs?per_page=100`)).jobs,
+          );
+    if (waiting === 0) return true;
+    console.log(`${waiting} job(s) of others wait for a machine.`);
+    if (Date.now() >= end) return false;
+    await new Promise((done) => setTimeout(done, 120_000));
   }
 }
 
@@ -216,7 +241,20 @@ async function main([command, ...args]) {
   const names = (options.specs ?? '').split(/[\s,]+/).filter(Boolean);
   const { GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
   if (command === 'wait') {
-    await waitForOthers(Number(options.minutes ?? 0));
+    if (await machinesAreFree(Number(options.minutes ?? 0))) return;
+    if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, 'gave-way=true\n');
+    console.log(
+      '::error title=Not run::Others needed the machines. Use "Re-run failed jobs" later.',
+    );
+    process.exitCode = 1;
+  } else if (command === 'gave-way') {
+    mkdirSync(options.out, { recursive: true });
+    writeFileSync(
+      join(options.out, 'results.json'),
+      JSON.stringify(
+        names.map((path) => ({ path, gaveWay: true, failed: [] })),
+      ),
+    );
   } else if (command === 'plan') {
     const read = (path) => readFileSync(join(options.root, path), 'utf8');
     const plan = planParts(names, await manifestOf(options.root), read);
@@ -241,6 +279,11 @@ async function main([command, ...args]) {
       join(options.out, 'results.json'),
       JSON.stringify(specResults(names, results)),
     );
+  } else if (command === 'report' && process.env.GAVE_WAY === 'true') {
+    console.log(NOT_RUN);
+    if (GITHUB_STEP_SUMMARY)
+      appendFileSync(GITHUB_STEP_SUMMARY, `${NOT_RUN}\n`);
+    process.exitCode = 1;
   } else if (command === 'report') {
     const planned = JSON.parse(process.env.PARTS).flatMap(({ specs }) =>
       specs.split(' '),
@@ -270,7 +313,7 @@ async function main([command, ...args]) {
     if (red) process.exitCode = 1;
   } else
     throw new Error(
-      'usage: browser-specs-by-hand.mjs wait|plan|collect|report',
+      'usage: browser-specs-by-hand.mjs wait|plan|collect|gave-way|report',
     );
 }
 

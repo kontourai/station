@@ -1587,8 +1587,18 @@ Without `specs` it runs every spec that may run there, in parts of about ten
 minutes, three at a time. The branch must be in this repository. The result is one
 line for each file: passed, failed with the first failure, skipped or not finished;
 pictures and traces of the failures are its artifacts. It waits while pull requests
-or the merge queue wait for a machine, and a part that finds one waiting ends as
-`Gave way`: use **Re-run failed jobs** later. Specs about access, sign-in or
+or the merge queue wait for a machine. If they still do after 20 minutes, the
+result begins with **Not run, others needed the machines**, and is red so that it
+never looks like a pass: use **Re-run failed jobs** later. One run goes at a time,
+and a part ends after 35 minutes at most. Whoever started a run watches it; anybody
+with write access may cancel one that hangs, and the next one starts:
+
+```sh
+gh run list --workflow browser-specs.yml --limit 5
+gh run cancel <run id>
+```
+
+Specs about access, sign-in or
 devices, those that pair two Stations, and those that need an account are left
 out and only counted, because the log is public.
 [`browser-specs-by-hand.mjs`](../../scripts/browser-specs-by-hand.mjs) splits the

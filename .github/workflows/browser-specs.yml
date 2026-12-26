@@ -45,6 +45,7 @@ jobs:
       sha: ${{ steps.branch.outputs.sha }}
       parts: ${{ steps.plan.outputs.parts }}
       left: ${{ steps.plan.outputs.left }}
+      gave-way: ${{ steps.turn.outputs.gave-way }}
     steps:
       - &tools
         name: Check out main's script
@@ -57,7 +58,8 @@ jobs:
         with:
           node-version-file: tools/.nvmrc
           package-manager-cache: false
-      - name: Let pull requests and the merge queue go first
+      - id: turn
+        name: Let pull requests and the merge queue go first
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/scripts/browser-specs-by-hand.mjs wait --minutes=20
@@ -87,7 +89,7 @@ jobs:
     name: Part ${{ matrix.part }} (${{ matrix.suite }})
     needs: choose
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 35
     permissions:
       contents: read
       actions: read
@@ -110,10 +112,16 @@ jobs:
     steps:
       - *tools
       - *setup-node
-      - name: Give way if somebody waits for a machine
+      - id: turn
+        name: Give way if somebody waits for a machine
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/scripts/browser-specs-by-hand.mjs wait
+        run: node tools/scripts/browser-specs-by-hand.mjs wait --minutes=5
+      - name: Say that this part did not run
+        if: failure() && steps.turn.outputs.gave-way == 'true'
+        env:
+          SPECS: ${{ matrix.specs }}
+        run: node tools/scripts/browser-specs-by-hand.mjs gave-way --specs="$SPECS" --out=part
       - name: Check out the branch
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
@@ -133,7 +141,8 @@ jobs:
       - id: specs
         name: Run the specs
         continue-on-error: true
-        timeout-minutes: 30
+        # Twice what a part is planned for: one that hangs blocks the next run.
+        timeout-minutes: 20
         working-directory: code
         env:
           SUITE: ${{ matrix.suite }}
@@ -147,7 +156,7 @@ jobs:
           SPECS: ${{ matrix.specs }}
         run: node tools/scripts/browser-specs-by-hand.mjs collect --root=code --specs="$SPECS" --out=part
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.specs.outcome != 'skipped'
+        if: always() && (steps.specs.outcome != 'skipped' || steps.turn.outputs.gave-way == 'true')
         with:
           name: part-${{ matrix.part }}
           path: part/
@@ -157,7 +166,7 @@ jobs:
   report:
     name: Browser specs result
     needs: [choose, run]
-    if: always() && needs.choose.result == 'success'
+    if: always() && (needs.choose.result == 'success' || needs.choose.outputs.gave-way == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -174,4 +183,5 @@ jobs:
           PARTS: ${{ needs.choose.outputs.parts }}
           LEFT: ${{ needs.choose.outputs.left }}
           SHA: ${{ needs.choose.outputs.sha }}
+          GAVE_WAY: ${{ needs.choose.outputs.gave-way }}
         run: node tools/scripts/browser-specs-by-hand.mjs report --from=parts
