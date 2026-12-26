@@ -271,6 +271,30 @@ export type ServiceUpdateIntent = 'stage' | 'apply' | 'update';
  */
 export type ServiceStagePhase = 'downloading' | 'verifying' | 'installing';
 
+/** One update as the launcher records it; the optional fields are newer. */
+export interface ServiceUpdateAttempt {
+  requestId: string | null;
+  fromVersion: string;
+  targetVersion: string;
+  /** When the launcher took it over and began to stop Station. */
+  startedAt?: string;
+  /** When the copy of the data was complete that a way back puts in place. */
+  backedUpAt?: string;
+  /** When the new version was last started. */
+  trialStartedAt?: string;
+  /**
+   * What the new version's last failed start came to, in one sentence without
+   * paths; absent when none failed.
+   */
+  lastStart?: string;
+}
+
+/**
+ * Whether the data from before the update is in place again: `not-needed` when
+ * nothing had touched it. Absent from launchers before it was kept.
+ */
+export type ServiceUpdateRestored = 'yes' | 'not-needed' | 'no';
+
 /**
  * The service launcher's update progress for a prebuilt-archive install
  * (#2675 slice D), as `GET /api/system/core-update/service-update` reads it
@@ -291,9 +315,6 @@ export type ServiceStagePhase = 'downloading' | 'verifying' | 'installing';
  * - `rolled-back` / `failed`: the launcher kept (or returned to)
  *   `fromVersion`; `reason` is the launcher's code (e.g. `prepared-timeout`,
  *   `candidate-exited:1`, `backup-failed`).
- * - `lastStart`, in these and in `updating`: what the new version's last
- *   failed start came to, in one sentence without paths; absent when none
- *   failed, and from launchers before it was kept.
  * - `needs-operator`: the launcher could not restore the home to roll the
  *   update back, `restoreAttempts` times; it keeps the backup, runs no
  *   version, and retries once each time the service is stopped and started.
@@ -322,41 +343,25 @@ export type ServiceUpdateProgress =
       totalBytes?: number;
     }
   | { state: 'staged'; requestId: string; version: string; stagedAt: string }
-  | {
+  | (ServiceUpdateAttempt & {
       state: 'updating';
-      requestId: string | null;
       phase: ServiceUpdatePhase;
-      fromVersion: string;
-      targetVersion: string;
-      lastStart?: string;
       attempts: number;
-    }
-  | {
-      state: 'committed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
-      finishedAt: string;
-    }
-  | {
+    })
+  | (ServiceUpdateAttempt & { state: 'committed'; finishedAt: string })
+  | (ServiceUpdateAttempt & {
       state: 'rolled-back' | 'failed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
-      lastStart?: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       finishedAt: string;
-    }
-  | {
+    })
+  | (ServiceUpdateAttempt & {
       state: 'needs-operator';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
-      lastStart?: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       restoreAttempts: number;
       finishedAt: string;
-    }
+    })
   | {
       state: 'up-to-date';
       requestId: string;

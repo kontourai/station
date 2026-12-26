@@ -3228,7 +3228,10 @@ and restarts the previous version. A new version that crashes at every start
 goes back after the third time, without waiting for the 240 seconds; one that
 finds its port taken is tried for the whole time. What its last start came to
 is kept as `lastStart` with the update in `service-state.json` and in
-`GET /core-update/service-update`. A trial gets at most two attempts, and a
+`GET /core-update/service-update`. So are `startedAt`, `backedUpAt` and
+`trialStartedAt`, and after a way back `restored`: `yes` when the data from
+before the update was put back, `not-needed` when nothing had touched it, `no`
+when it could not be or you chose the newer data. A trial gets at most two attempts, and a
 launcher that is killed at any point finishes the same update when it starts
 again. A restore that fails is retried up to three times (each failure
 restarts the unit). After that the update needs a decision: the launcher keeps

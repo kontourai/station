@@ -195,6 +195,7 @@ describe('settling a failed update', () => {
     expect(readState(install)?.update).toMatchObject({
       status: 'rolled-back',
       reason: 'earlier-data-chosen',
+      restored: 'yes',
     });
     expect(existsSync(join(keptCopy, 'config', 'mine.json'))).toBe(true);
     // The earlier copy is all in the home again; the other is kept for good.
@@ -216,6 +217,7 @@ describe('settling a failed update', () => {
     expect(readState(install)?.update).toMatchObject({
       status: 'failed',
       reason: 'current-data-chosen',
+      restored: 'no',
     });
     expect(readStationHomeUpdateHold(install.home)).toBeNull();
     const [kept] = listKeptHomeData(install.home);
@@ -426,6 +428,7 @@ describe('a choice cut off before its last step', () => {
     expect(readState(install)?.update).toMatchObject({
       status: 'failed',
       reason: 'current-data-chosen',
+      restored: 'no',
     });
     await serviceRunsAgain(install);
     expect(readFileSync(mine(install), 'utf8')).toBe('"my afternoon"');

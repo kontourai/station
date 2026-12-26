@@ -503,6 +503,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(update).toMatchObject({
       status: 'failed',
       reason: 'backup-failed',
+      restored: 'not-needed',
       attempts: 0,
     });
     expect(launcher.output()).toContain('ENOSPC');
@@ -900,6 +901,10 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       targetVersion: '1.1.0',
       reason: 'candidate-exited:3',
       lastStart: 'The last start ended by itself.',
+      startedAt: expect.any(String),
+      backedUpAt: expect.any(String),
+      trialStartedAt: expect.any(String),
+      restored: 'no',
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
     });
@@ -1074,6 +1079,7 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
     expect(update).toMatchObject({
       status: 'failed',
       reason: 'backup-missing',
+      restored: 'no',
       attempts: 1,
     });
     await waitFor('v1 ready', () =>

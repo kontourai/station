@@ -3052,8 +3052,10 @@ runtime files. Since #3851 it also carries:
 - the `staged` state;
 - an optional request `intent` (`stage`, `apply` or `update`);
 - the staging phase (`ServiceStagePhase`) and its byte counts;
-- `lastStart`, what the last failed start of the new version came to, in one
-  sentence.
+- `ServiceUpdateAttempt`, what every state from `updating` on shares: the
+  versions, the times of its steps, and `lastStart`, what the last failed start
+  of the new version came to, in one sentence;
+- `ServiceUpdateRestored`, whether a way back put the earlier data in place.
 
 The module also owns the server's own view of its update:
 `ServerUpdateState` and `ServerUpdateRunningTurns`. Its shared

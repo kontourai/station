@@ -1,0 +1,9 @@
+---
+'@kontourai/station-cli': patch
+'@kontourai/station-contracts': minor
+'@kontourai/station-sdk': patch
+---
+
+The record of an update keeps when it started, when the data was copied and
+when the new version was started, and after a way back whether the data from
+before is in place again.

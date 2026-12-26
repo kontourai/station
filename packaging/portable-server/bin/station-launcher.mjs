@@ -281,6 +281,11 @@ function statePaths(installRoot) {
   };
 }
 
+/** What an update's record keeps once it is over, for whoever tells of it. */
+function historyOf({ startedAt, backedUpAt, trialStartedAt }) {
+  return { startedAt, backedUpAt, trialStartedAt };
+}
+
 function validUpdate(update, activeVersion) {
   if (update === undefined) return true;
   if (!update || typeof update !== 'object') return false;
@@ -1294,7 +1299,15 @@ class Launcher {
       return;
     }
     crashPoint('backup');
-    update = { ...update, phase: 'trial', attempts: update.attempts + 1 };
+    const at = new Date().toISOString();
+    update = {
+      ...update,
+      phase: 'trial',
+      attempts: update.attempts + 1,
+      // A trial that is tried again still has the first one's copy.
+      backedUpAt: update.backedUpAt ?? at,
+      trialStartedAt: at,
+    };
     this.persist({ ...this.state, update }, 'attempt');
     try {
       this.startChild(update.targetVersion, 'trial', update);
@@ -1453,6 +1466,7 @@ class Launcher {
       targetVersion: update.targetVersion,
       ...(update.requestId ? { requestId: update.requestId } : {}),
       status: 'committed',
+      ...historyOf(update),
       attempts: update.attempts,
       finishedAt: new Date().toISOString(),
     };
@@ -1525,9 +1539,11 @@ class Launcher {
       // stopped: there is nothing to restore. After one, there is, and
       // nothing to restore it from (#2675 D review F7): the old version
       // starts on the home as it is, and the update is recorded as failed.
+      const touched = update.attempts > 0;
       this.finishRollback(
         update,
-        update.attempts > 0 ? 'backup-missing' : reason,
+        touched ? 'backup-missing' : reason,
+        touched ? 'no' : 'not-needed',
       );
       return;
     }
@@ -1552,10 +1568,11 @@ class Launcher {
       `--backup-dir=${backupDir}`,
       `--base=${this.home}`,
     ]);
-    this.finishRollback(update, reason);
+    this.finishRollback(update, reason, 'yes');
   }
 
-  finishRollback(update, reason) {
+  /** `restored`: whether the data from before the update was put back. */
+  finishRollback(update, reason, restored) {
     const backupDir = this.backupDir(update);
     const finished = {
       id: update.id,
@@ -1571,6 +1588,8 @@ class Launcher {
         : 'rolled-back',
       reason,
       ...(update.lastStart ? { lastStart: update.lastStart } : {}),
+      ...historyOf(update),
+      restored,
       attempts: update.attempts,
       finishedAt: new Date().toISOString(),
     };
@@ -1603,6 +1622,8 @@ class Launcher {
       status: 'needs-operator',
       reason,
       ...(update.lastStart ? { lastStart: update.lastStart } : {}),
+      ...historyOf(update),
+      restored: 'no',
       attempts: update.attempts,
       restoreAttempts,
       finishedAt: new Date().toISOString(),

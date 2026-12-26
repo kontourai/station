@@ -250,6 +250,14 @@ describe('a service updates itself across two real archives (#2675 D)', {
       targetVersion: '1.1.0',
       requestId: request.id,
     });
+    // The record tells the whole way, in its order.
+    const { startedAt, backedUpAt, trialStartedAt, finishedAt } =
+      readServiceUpdateProgress(install.installRoot) as Record<string, string>;
+    const way = [startedAt, backedUpAt, trialStartedAt, finishedAt];
+    expect(way.every((at) => Number.isFinite(Date.parse(at as string)))).toBe(
+      true,
+    );
+    expect(way).toEqual([...way].sort());
     const staged = join(install.installRoot, 'versions', '1.1.0');
     // install.sh staged it exactly as an install would: complete and sealed.
     expect(
@@ -284,6 +292,7 @@ describe('a service updates itself across two real archives (#2675 D)', {
     expect(readServiceUpdateProgress(install.installRoot)).toMatchObject({
       state: 'rolled-back',
       lastStart: 'The last start ended by itself.',
+      restored: 'yes',
     });
     expect(fixtureLog(install)).toContain('1.1.0 schema 3');
     await waitFor(

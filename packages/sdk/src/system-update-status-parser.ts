@@ -21,9 +21,11 @@ import type {
   ServerUpdateRunningTurns,
   ServerUpdateState,
   ServiceStagePhase,
+  ServiceUpdateAttempt,
   ServiceUpdateIntent,
   ServiceUpdatePhase,
   ServiceUpdateProgress,
+  ServiceUpdateRestored,
   SystemIdentityResponse,
   SystemRuntimeIdentity,
   UpdateProvenanceIssue,
@@ -33,6 +35,11 @@ import type { CoreUpdateStatus } from './query-domains/systemRuntime';
 /** The SHA rule `build-provenance.ts` validates its identity sha against. */
 const GIT_SHA = /^[0-9a-f]{40,64}$/i;
 
+const SERVICE_UPDATE_RESTORED: readonly ServiceUpdateRestored[] = [
+  'yes',
+  'not-needed',
+  'no',
+];
 const SERVICE_UPDATE_INTENTS: readonly ServiceUpdateIntent[] = [
   'stage',
   'apply',
@@ -295,9 +302,17 @@ export function parseServiceUpdateProgress(
   if (!isRecord(value)) return unavailable;
   const text = (key: string) =>
     isNonEmptyString(value[key]) ? (value[key] as string) : null;
-  // Absent when no start failed, and from older servers.
-  const lastStart = text('lastStart');
-  const failedStart = lastStart ? { lastStart } : {};
+  // All absent from older servers, and the last when no start failed.
+  const history = Object.fromEntries(
+    ['startedAt', 'backedUpAt', 'trialStartedAt', 'lastStart'].flatMap(
+      (key) => {
+        const known = text(key);
+        return known ? [[key, known]] : [];
+      },
+    ),
+  ) as Partial<ServiceUpdateAttempt>;
+  const known = SERVICE_UPDATE_RESTORED.find((one) => one === value.restored);
+  const restored = known ? { restored: known } : {};
   switch (value.state) {
     case 'idle':
     case 'unavailable':
@@ -365,7 +380,7 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         attempts: value.attempts as number,
-        ...failedStart,
+        ...history,
       };
     }
     case 'committed':
@@ -388,6 +403,7 @@ export function parseServiceUpdateProgress(
           requestId,
           fromVersion,
           targetVersion,
+          ...history,
           finishedAt,
         };
       const reason = text('reason');
@@ -398,7 +414,8 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         reason,
-        ...failedStart,
+        ...history,
+        ...restored,
         finishedAt,
       };
     }
@@ -423,7 +440,8 @@ export function parseServiceUpdateProgress(
         fromVersion,
         targetVersion,
         reason,
-        ...failedStart,
+        ...history,
+        ...restored,
         restoreAttempts: value.restoreAttempts as number,
         finishedAt,
       };
