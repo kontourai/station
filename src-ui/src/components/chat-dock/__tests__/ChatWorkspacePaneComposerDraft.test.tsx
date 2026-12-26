@@ -1090,7 +1090,7 @@ test.each([
     dockProbe.chatWorkspace = true;
     let width = 1000;
     const measured = new Set<() => void>();
-  const observerBefore = globalThis.ResizeObserver;
+    const observerBefore = globalThis.ResizeObserver;
     vi.stubGlobal(
       'ResizeObserver',
       class {
