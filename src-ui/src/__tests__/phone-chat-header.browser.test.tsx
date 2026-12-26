@@ -255,7 +255,15 @@ async function scene(page: Page, next: Record<string, unknown>) {
   );
   await page.evaluate(() =>
     Promise.allSettled(
-      document.getAnimations().map((animation) => animation.finished),
+      document
+        .getAnimations()
+        // The turning mark turns as long as a chat works: it has no end.
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !==
+            Number.POSITIVE_INFINITY,
+        )
+        .map((animation) => animation.finished),
     ),
   );
 }
