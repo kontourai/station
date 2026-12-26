@@ -44,8 +44,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^2.1.0",
-    "@kontourai/station-contracts": "^0.15.0",
-    "@kontourai/station-sdk": "^0.15.0",
+    "@kontourai/station-contracts": "^0.16.0",
+    "@kontourai/station-sdk": "^0.16.0",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/ui": "^1.21.1"
   },

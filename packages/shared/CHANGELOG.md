@@ -1,5 +1,165 @@
 # @kontourai/station-shared
 
+## 0.16.0
+
+### Minor Changes
+
+- d7f2dfe: Keep a Session with a missing turn outcome Blocked across restart. Chat
+  keeps the partial reply and explains why to check the result before sending
+  more work. Use `canonicalTerminalOutcome` from the runtime events contract
+  and `currentTurnObservationLoss` from shared runtime event projection to
+  interpret the same receipts as Station.
+- 01973a7: Explain when a response ended early in live and reloaded chats. Use
+  `abortReasonForDisplay` from the conversation-message entry for display.
+  The original event keeps its diagnostic reason.
+- a82ab74: Say when an engine's login has expired although its status reads signed in:
+  `signInExpired` on an engine account and on an Agent, `connectionMayTryAgain`
+  for a connection that only another message can clear, and
+  `SIGNED_IN_AGAIN_CONTINUE_PROMPT` for work the refusal cut off.
+- 5f1aea4: Station now protects your data after an update that did not finish. If your earlier data could not be put back, Station stays closed and asks which data to use, in the desktop app or with `station service recover`. The copy you do not choose is kept until you delete it. The first update to this release still uses the installed version's restore. This protection has not been proven on Windows with a complete failed update yet.
+- 9413469: `station projects delete` now lists what is gone for good, what stays and what
+  stops, and asks before it deletes. Scripts must add `--yes`: without a terminal
+  and without `--yes`, the command refuses and changes nothing.
+
+  Delete's shapes and texts moved from
+  `@kontourai/station-contracts/project-lifecycle` to
+  `@kontourai/station-contracts/project-deletion`. `ProjectDeletionPreview` counts everything stored with a Project and names what
+  stays. A count that could not be read is now `null` instead of 0, so handle
+  `null` in every count. `describeProjectDeletion` turns the preview into the
+  lines the app and the command line show, and `projectDeletionRefusal` takes the
+  preview and says why Delete is refused. `DELETE /api/projects/:slug` answers
+  `{ cleaned }`: `false` while some of the data still has to be cleared.
+- 885be9b: Keep a Project room writable while a paired Station catches up. Review the destination before moving the room, and follow a confirmed move from a signed-in device. The transfer API also supports separately approved Task activation.
+
+  Paired chat handoffs can include a reviewed patch as context. Checkpoint commands now recognize Session IDs containing colons.
+- 2c47f7d: A reply that was stopped partway ends with *Canceled*, or a short reason when something else stopped it, instead of the engine's raw word. `station` chat reports it in the same words. `@kontourai/station-shared/runtime-event-projection` exports `stoppedTurnReason` and `TURN_CANCELED_LABEL`.
+- 8728ba3: Add native Windows support for private Station room copies, planned moves and transfer controller storage. The Station Fleet preview uses the same room controls on Windows, macOS and Linux.
+
+### Patch Changes
+
+- e9ca102: A scheduled run that needed a tool nobody was there to allow is failed with the
+  code `tool_not_allowed` and a sentence a person can read. Its job carries
+  `stoppedAtTool` until somebody moves, changes or pauses it or a run works, and
+  the attention feed shows it once as `automation-stopped`. `useEditJob` takes
+  `changes`, so the place an automation runs in can be changed. Focus that returns
+  to an area no longer scrolls the page.
+- 125d4f7: A tool call whose approval was denied, cancelled or retired by its turn's end
+  now records when that happened as its `completedAt`, so a settled tool group
+  that includes it shows its duration again.
+- 125d4f7: Add `ensureStationHomeSchemaAsync`, which waits for the Station home schema lock without blocking the event loop and stops waiting when its abort signal fires.
+- a36c603: An answer that is still streaming stays whole when an earlier turn's
+  completion, stop or error arrives late.
+- a4140b8: Share the SDK picker and authentication dialog frame with Connect. Dialogs keep keyboard focus inside the active frame, return focus on dismissal and fit the visible viewport when the keyboard opens.
+- a82ab74: The home registry names the files of agent requests in Tasks, which are kept per Task now.
+- 125d4f7: Show untrusted text the same way on every approval and label surface. The new
+  `@kontourai/station-contracts/display-text` subpath owns `displayText` and the
+  line, join, bound and truncation helpers, and
+  `@kontourai/station-shared/display-text` re-exports it unchanged.
+  `sanitizeUntrustedDisplayText` now bounds `displayText`: it keeps the joiner
+  inside an emoji sequence, turns control characters into spaces so words no
+  longer merge, and still removes bidi and invisible characters. `displayText`
+  also removes a joiner at the edge of a word, where it joins nothing, and now
+  removes every format character except ZWJ and ZWNJ, including the shorthand
+  and musical format controls and interlinear annotation marks it used to let
+  through.
+- 7d03f16: Add `createWorkloadOwnedStdioTransport` to `@kontourai/station-shared/mcp`. It
+  starts a stdio tool server with the same secure-argument handling as the
+  managed launch, for a caller that owns the child's workload itself. A
+  `${NAME}` argument resolves from the given secure fields only at spawn time,
+  and the transport's parameters keep the placeholder. These refusals throw
+  before any workload is prepared or child started:
+
+  - `UnsavedToolServerSecureFieldError`: an argument names a field the
+    definition lists in `requiredEnvNames` but never saved.
+  - `ToolServerArgumentClassificationError`: the argument list cannot be
+    verified.
+  - `MissingToolServerArgumentValueError`: a secure field has no value.
+
+  A failed spawn's error carries no argv. The returned `launch` is the prepared
+  workload, which the caller retires with `ownWorkloadTransport`.
+
+  The managed stdio launch now throws `UnsavedToolServerSecureFieldError` for
+  the unsaved required field case, with the same message as before.
+  `@kontourai/station-contracts/tool-server-arguments` exports that message as
+  `UNSAVED_TOOL_SERVER_SECURE_FIELD`.
+- Updated dependencies [1cff242]
+- Updated dependencies [e0193a7]
+- Updated dependencies [2cd7055]
+- Updated dependencies [6233ae5]
+- Updated dependencies [d7275ca]
+- Updated dependencies [aaf6158]
+- Updated dependencies [53f5679]
+- Updated dependencies [e9ca102]
+- Updated dependencies [f6195b6]
+- Updated dependencies [c9f3c7a]
+- Updated dependencies [d7f2dfe]
+- Updated dependencies [10f1b0a]
+- Updated dependencies [dd9ab0a]
+- Updated dependencies [dd9ab0a]
+- Updated dependencies [dd9ab0a]
+- Updated dependencies [823d358]
+- Updated dependencies [6a8a510]
+- Updated dependencies [f372f03]
+- Updated dependencies [a82ab74]
+- Updated dependencies [5d6500e]
+- Updated dependencies [5aa2e74]
+- Updated dependencies [aaf6158]
+- Updated dependencies [6aadfa1]
+- Updated dependencies [125d4f7]
+- Updated dependencies [c9f3c7a]
+- Updated dependencies [9413469]
+- Updated dependencies [6aadfa1]
+- Updated dependencies [b20b9c8]
+- Updated dependencies [0c97966]
+- Updated dependencies [a1337c1]
+- Updated dependencies [9413469]
+- Updated dependencies [9a46bcc]
+- Updated dependencies [73bf1ab]
+- Updated dependencies [d058c11]
+- Updated dependencies [806f714]
+- Updated dependencies [20b1f87]
+- Updated dependencies [49fcf6f]
+- Updated dependencies [1da29f6]
+- Updated dependencies [e2cf441]
+- Updated dependencies [885be9b]
+- Updated dependencies [a2e23c8]
+- Updated dependencies [90f7336]
+- Updated dependencies [435e890]
+- Updated dependencies [13301c7]
+- Updated dependencies [257d72e]
+- Updated dependencies [4f72aaf]
+- Updated dependencies [0f2b43b]
+- Updated dependencies [58056de]
+- Updated dependencies [b024256]
+- Updated dependencies [01370f2]
+- Updated dependencies [802914b]
+- Updated dependencies [30d68aa]
+- Updated dependencies [01370f2]
+- Updated dependencies [7c80cab]
+- Updated dependencies [73bf1ab]
+- Updated dependencies [8034e13]
+- Updated dependencies [8dc09b5]
+- Updated dependencies [3850193]
+- Updated dependencies [e5838bb]
+- Updated dependencies [affcb35]
+- Updated dependencies [e025164]
+- Updated dependencies [a82ab74]
+- Updated dependencies [ea22f75]
+- Updated dependencies [12ee6f0]
+- Updated dependencies [c191fb9]
+- Updated dependencies [c9f3c7a]
+- Updated dependencies [70a16c7]
+- Updated dependencies [b81f7eb]
+- Updated dependencies [0b5ea5a]
+- Updated dependencies [125d4f7]
+- Updated dependencies [4195f26]
+- Updated dependencies [2b68495]
+- Updated dependencies [68d66bc]
+- Updated dependencies [7d03f16]
+- Updated dependencies [435e890]
+- Updated dependencies [441b367]
+  - @kontourai/station-contracts@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes

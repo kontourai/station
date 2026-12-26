@@ -1,5 +1,338 @@
 # @kontourai/station-contracts
 
+## 0.16.0
+
+### Minor Changes
+
+- 1cff242: Project admins can accept an exact published answer in a shared Task.
+  Contributors can reopen the decision with current access. Requires the
+  Shared Task agents and Task review previews.
+- e0193a7: Name a maintainer for a Project Agent, suspend and resume it, and hand it over
+  to someone who accepts. Save teams of Project Agents. Requires the Task
+  collaboration preview. `agentStewardship` in the public handshake says whether
+  a Station serves these routes.
+- 2cd7055: An open request inspection carries the session choices the engine and viewer
+  allow, labelled "Allow once" for the single answer, plus a bounded one-line
+  `toolName` and `preview` of the call. OpenCode approvals offer their session
+  grants again.
+- 6233ae5: Add `ATTACHMENT_DISK_LOW_CODE`, `ATTACHMENT_LIMIT_REACHED_CODE` and
+  `PROJECT_ROOM_DISK_LOW_CODE`, for a file Station didn't add. `CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES` is gone: all chats
+  together have no fixed total any more.
+- d7275ca: Add the `rate_limited`, `forbidden`, `not_found` and `credential_unresolved` poll stream reasons. A new issue or pull request stream records `rate_limited` when GitHub's 403 or 429 said the request allowance was used up, with `retryAt` when GitHub gave a reset time (never more than an hour away). Any other 403 is `forbidden`. A 404 is `not_found`: the repository does not exist, or the credential cannot see it. `unauthorized` now means only that GitHub refused the credential; `credential_unresolved` means the source's credential binding could not be resolved, so no request was sent. The workflow-run stream records `not_found` and `credential_unresolved` too. These reasons widen `AUTOMATION_POLL_STREAM_REASONS` and `AutomationPollStreamReason`, so a consumer with an exhaustive record over that list must add them.
+
+  Add `GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS`, `isOutsideGitHubAuthor`, `admitsOutsideGitHubAuthors`, `sourceGrantsRuleAction` (whether a source's grants allow a rule's action now) and `armedAutomationPollStreams` (which streams of a source the poller looks at). A rule proposal's description gains `outsideAuthors`: who outside the repository can start the rule, in words.
+
+  A chat an automation rule started is held. The rule's runtime records the start on the Session before the Agent starts, and the hold reads that record through the conversation, so a later Session of the same chat is held too. A chat the held chat's Agent delegated to is held with it and counts as its own. A person who starts the rule's Task starts an ordinary chat. For a held chat, the server refuses each of these with 403:
+
+  - a fork, a side chat, and an edit and resend;
+  - a new Task shaped from it, and a reference to it on another Task;
+  - a share link for its answers;
+  - continuing it on another Station.
+
+  **New chat from this message** and **Save to Project** are withheld only in the app: the first sends nothing that names the chat, and the server refuses the link Save to Project would make back to it. The fork route answers `conversation_fork_automation_held`, added to `CONVERSATION_FORK_REFUSAL_CODES`. That widens the record for an exhaustive consumer. The Task, share and handoff routes answer `automation_chat_held` (`AUTOMATION_CHAT_HELD_CODE`) with `AUTOMATION_CHAT_HELD_MESSAGE`.
+
+  Another chat's Agent can't read a held chat or send it work. Reading its transcript, messages, events, digest, a turn's basis, the Task basis, its delegated task or that task's events, or a message found in search; waiting on it; reading an answer to assess, or writing an assessment or narrative of its turns; and sending it work or a thread command (a steer, an interrupt, a stop, an approval) answer 403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_READ_MESSAGE`, decided after the caller's own read. Searches, knowledge search included, leave the held chat's rows out, its knowledge records read as absent, monitoring leaves out its rows, a coordinator's wake names it without its title, and another Session's Task brief keeps the held chat's line and state but not its last request or outcome. A request a paired Station forwarded is refused the same way, and an outside Agent's search, active work and Project activity leave the held chat out. The held chat's own Agent, its delegates and a person in the app are not refused.
+
+  A held chat's own Agent, and its delegates' Agents, can't send work into, start, interrupt or rename a conversation other than their own chat and its delegates, here or on another Station: those answer 403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. Deleting another conversation, or writing an assessment or narrative of another chat's turn, answers 403 with the new `AUTOMATION_CHAT_HELD_CHANGE_MESSAGE`. They also can't add, edit, enable or run a scheduled job whose runs would land outside their chat, or request an independent review: those answer 403 with the new `AUTOMATION_CHAT_HELD_START_MESSAGE`. It may still write its own Task's summary, records and thread replies, Project memory and the library, and send notifications. Not held: chat titles and state in lists, the session inventory, the person's own export and whole-home transfer.
+
+  Add `AutomationChatHold` and `GET /api/orchestration/sessions/:threadId/automation-hold`, read with `readSessionAutomationHold`. It returns `{ held }`. Add `AUTOMATION_CHAT_HELD_REASON`, the one sentence the app shows beside the **Automation chat** chip and as the reason a refused action shows as unavailable, and `isTaskSessionIdShape`, which says whether a Session id has the shape of a Task's dispatched Session.
+
+  Add the `reset-stream` operator operation: `POST /automations/sources/:id/streams/:stream/reset`, `resetAutomationPollStream`, `useResetAutomationPollStream` and `station automation stream-reset`. It starts a stopped new item stream again from now, and items opened while it was stopped never start runs.
+- aaf6158: Add `streams` to the automation poll record: each stream a GitHub poll source looks at (workflow runs, new issues, new pull requests) reports its last look, its outcome, a typed reason when the look was not complete, `nextDueAt` (when Station looks again) and, for an incomplete new item stream, `behind` (how many numbers were still to be classified). The record's overall outcome is now the most severe of its streams. `AUTOMATION_POLL_STREAMS` is derived from the new `GITHUB_NEW_ITEM_EVENTS` table, one description per new item event type. Add the `clock_behind` refusal reason and stream reason, for an item dated beyond the tolerated skew after Station's clock. Add the `untrusted-marks-unavailable` start failure; a failed delivery's `reason` can now be a start failure. A rule's `repository` condition now ignores letter case for every event type.
+- 53f5679: An automation rule can run in steps and wait for a person between them
+  (the `automation-steps` Feature Preview, off by default). A rule in steps
+  needs an Agent that runs on Station's own engine with a model from an Ollama
+  or Amazon Bedrock provider. Its run answers in text and cannot use tools: it
+  can draft, summarise and ask, and cannot change files or run commands. The
+  Agent's instructions and model reach the model; its tools, skills, memory
+  and workspace access do not. A rule whose Agent does not qualify is refused
+  when it is written (400 `automation_step_engine_unsupported`) and when a run
+  starts (`step_engine_unsupported`). A run stays on the provider it started
+  on (`AutomationActionIntent.stepEngine`, `AutomationStepEngine`): a provider
+  edited, turned off or removed while it waits ends the run. A stepped rule
+  states no `approvalMode` (400 `automation_step_approval_mode_stated`).
+
+  A `dispatch-task` action gains optional `steps` (`AutomationStep`,
+  `AutomationStepChoice`); `AutomationActionIntent.state` adds `waiting`, with
+  `stepIndex`, `wait` (`AutomationStepWait`, whose opaque `id` names the
+  question in every answer), `stepAnswers`, a write-once `firstTurnId` and
+  `slotReleasedAt` (set when a stepped run with an unknown outcome stops
+  holding an execution slot); a Task read's `automation` gains `steps`
+  (`AutomationTaskStepsProjection`) with the open question, its `waitId` and
+  every recorded answer. `AUTOMATION_OPERATOR_SURFACE` adds `answer-step`
+  (`POST /automations/runs/:target/answer` with `{ waitId, choiceId }`), which
+  only the operator in person may call; `AUTOMATION_REVOCATION_CAUSES` adds
+  `steps-preview-disabled`; `AUTOMATION_SUPPRESSION_REASONS` and
+  `AutomationStartFailure` add `step-wait-limit`;
+  `AUTOMATION_EXECUTION_LIMITS` adds the step limits and the caps on open
+  stepped runs (`maxWaitingRunsPerRule`, `maxWaitingRuns`). Task memory marks
+  a question an automation run wrote (`TaskMemoryRecord.automation`,
+  `TaskRecordAutomationMark`): an ordinary write to a marked question is
+  refused with the new `automation-question` refusal, and no other question is
+  affected. The SDK adds `answerAutomationStep` and `useAnswerAutomationStep`,
+  and the CLI adds `station automation answer-step <run-id> <wait-id>
+  <choice-id>`. A rule without `steps` is unchanged.
+
+  A proposed rule's description keeps Station's sentences about steps apart
+  (`AutomationProposalDescription.opensSteps` and `authoritySteps`), so a
+  surface shows them only while the preview is on; with it off the server
+  leaves them out.
+
+  The automation tick now picks up the oldest pending run of every rule before
+  any rule's second, with the preview on or off. Before, pending runs were
+  read oldest first across all rules, so one rule's backlog could delay
+  another rule's run.
+
+  An automation action's turn limit (`budget.maxTurns`) is now enforced
+  whether or not its turns report token usage. Before, an engine that reported
+  no token totals had no turn limit at all, with or without steps.
+- e9ca102: A scheduled run that needed a tool nobody was there to allow is failed with the
+  code `tool_not_allowed` and a sentence a person can read. Its job carries
+  `stoppedAtTool` until somebody moves, changes or pauses it or a run works, and
+  the attention feed shows it once as `automation-stopped`. `useEditJob` takes
+  `changes`, so the place an automation runs in can be changed. Focus that returns
+  to an area no longer scrolls the page.
+- f6195b6: Add bounded, parsed agent activity records to the live-surface contract. Viewers
+  negotiate version 2 for activity messages; version 1 keeps its geometry-only
+  payload. Activity records contain no typed text, app identifiers or URLs.
+- c9f3c7a: Add the `chatServerLogApproval` app setting, which replaces the
+  `chat-server-log-approval` Feature Preview (owner decision, December 18, 2026).
+  When on, agents on a personal Station can ask in their chat to read the server
+  logs. A standing `diagnostics-session` grant is separate and unaffected.
+- d7f2dfe: Keep a Session with a missing turn outcome Blocked across restart. Chat
+  keeps the partial reply and explains why to check the result before sending
+  more work. Use `canonicalTerminalOutcome` from the runtime events contract
+  and `currentTurnObservationLoss` from shared runtime event projection to
+  interpret the same receipts as Station.
+- 10f1b0a: A chat's Session summary says which Station tools it has. With the
+  `station-default-tools` Feature Preview on, the session resolver records the
+  tools it handed each start, or the one reason it handed none, as
+  `capabilityDelivery.stationTools`, and `OrchestrationSessionSummary.stationTools`
+  carries that fact folded with the engine's tool-server outcome. The new
+  `@kontourai/station-contracts/chat-station-tools` subpath holds the shapes, the
+  fold (`chatStationTools`) and the reason wording the Agent's Station tools row
+  shares (`stationToolsReasonMessage`).
+- dd9ab0a: Add `ProviderApiFormat` and `ProviderFormatAnswer`, and an optional `formats` on `ConnectionPreSaveCheck`. A pre-save check of an OpenAI-compatible address whose `config.apiFormat` is `"detect"` now reports which of the Chat Completions, Responses and Messages formats the address answers, by sending each route (the one the engine uses) one empty request and a request to a path that cannot exist, and accepting only the protocol's own validation error. Naming `"anthropic"` checks Anthropic's model list and Messages route. An OpenAI-compatible save or check refuses an `apiFormat` other than `detect`, `openai` or `anthropic`.
+- dd9ab0a: Check a proxy's request format before an engine is routed through it. `POST /api/connections/:id/formats` asks a saved OpenAI-compatible provider which of the Chat Completions, Responses and Messages formats its address answers, and the provider's check evidence (`ConnectionCheckEvidence`) carries the answer as `formats` and `formatsCheckedAt` for that exact configuration. The SDK gains `useCheckProviderFormatsMutation` and `ProviderFormatsUnsupportedError`, for a host that has no such route. Contracts gain `ENGINE_PROXY_FORMAT`, the format Claude Code and Codex each need. The route is the Station operator's alone, and the answer is kept with the provider (retired by an edit to its address, format or key). Any write that routes Claude Code or Codex to a proxy, and any edit that leaves a routed proxy not answering the engine's format, is refused, before anything is written, when the proxy does not answer that engine's format or cannot be asked (`code: "engine_proxy_format_unanswered"` or `"engine_proxy_format_unconfirmed"`, each with a fixed sentence). Every writer of a route meets the same prerequisites first (an existing, enabled, OpenAI-compatible provider with a valid address and a key; `code: "engine_proxy_unavailable"`), the whole question has one 20-second deadline, and a route loaded from the stored config with no passing answer is asked once before the engine's first launch through it. The stored answer carries a random credential revision that moves with the key, never anything computed from the key.
+- dd9ab0a: Add `@kontourai/station-contracts/connection-usability`: `isConnectionUsable` and `connectionUnusableReason` say whether a saved model connection has the settings it needs to be used (an OpenAI-compatible connection needs a server URL), and `CONNECTION_NO_ADDRESS_MESSAGE` is the sentence that says what is missing. The save refusal, the runtime capability lookups, the Knowledge search model and the Providers pickers all ask this one place, so a record saved before addresses were required can no longer be chosen for work.
+- 823d358: Add `StationMachineFacts` and `parseStationMachineFacts` for the stable facts a
+  Station reports about its computer, and the optional `machine` field on saved
+  SSH and paired Station rows.
+- 6a8a510: A person can discard the worktree Station kept for a chat (#5990). The chat's Details gains a Worktree row; its dialog says what a discard loses before it asks. `@kontourai/station-contracts/workspace-isolation` adds `SessionWorktreeFacts`, `WorktreeDiscardInspection` and an optional `expectedHead` on a `discarded` settlement request, which refuses a branch that gained a commit after the person was shown it. `@kontourai/station-sdk/worktree-settlement` adds `getSessionWorktreeSettlement` and `discardSessionWorktree`. The settlement route now accepts any Session of the conversation, where a later Session's id used to answer 500, and its read also returns the worktree the conversation holds.
+- f372f03: Support discarding a chat's branch while leaving a folder or checkout in place. Support clearing the chat's worktree record when the folder, Git's record, and the branch are all gone. Report when Task cleanup kept the branch because another checkout needs it.
+
+  Keep branches used by offline worktrees or an active rebase or bisect. Show when worktree cleanup is blocked by Git settings or unavailable status.
+
+  Identify a live checkout on another branch or in detached HEAD when inspecting a discard. Report the previous Task worktree's parent in dispatch refusals and report separately when Task cleanup keeps a recreated branch.
+- a82ab74: Say when an engine's login has expired although its status reads signed in:
+  `signInExpired` on an engine account and on an Agent, `connectionMayTryAgain`
+  for a connection that only another message can clear, and
+  `SIGNED_IN_AGAIN_CONTINUE_PROMPT` for work the refusal cut off.
+- 5aa2e74: Task lane derivations expose stored-status board placement and a shared Waiting on you flag. The activity field carries the same value as the published placement field. The new partitionTaskBoard helper groups cards by stored Task status. The existing partitionTaskLanes helper still groups by activity. Task status labels render triage as Backlog.
+- aaf6158: Add a default-off Feature Preview for GitHub automation rules triggered by new issues and pull requests. Rules must say whose items they accept. Tasks that can be started by outside contributors require approval and open in a conversation marked as untrusted. Station polls with a durable baseline for each stream and keeps titles, bodies, labels and author logins out of automation data.
+- 6aadfa1: Support preview-gated GitHub issue searches in Project work items and verify the source when importing an issue directly or accepting a Task proposal.
+- 125d4f7: `pullRequestWording` gives a pull request link's number and noun by forge: a
+  GitLab merge request reads `!42` ("merge request", "MR"), a GitHub pull request
+  `#42`. GitLab links now read as `!42` in the Diff pane's pull request list,
+  its stack and current-branch lines, a chat's linked pull requests and the
+  declare pull request tool phrase. Other surfaces are unchanged.
+- c9f3c7a: Add `AppConfig.chatHostImages` and its `chatHostImages` settings registry
+  entry (Station scope, default on). The setting replaces the
+  `chat-host-images` Feature Preview, which graduated on December 18, 2026 by
+  the owner's decision. While the key is absent, a home's saved preview choice
+  still decides, so an operator who turned the preview off stays off.
+  `CHAT_HOST_IMAGES_PREVIEW_ID` now names the `graduated` catalog entry that
+  carries the setting's value for clients, including one reading a chat on
+  another Station.
+- 9413469: `station projects delete` now lists what is gone for good, what stays and what
+  stops, and asks before it deletes. Scripts must add `--yes`: without a terminal
+  and without `--yes`, the command refuses and changes nothing.
+
+  Delete's shapes and texts moved from
+  `@kontourai/station-contracts/project-lifecycle` to
+  `@kontourai/station-contracts/project-deletion`. `ProjectDeletionPreview` counts everything stored with a Project and names what
+  stays. A count that could not be read is now `null` instead of 0, so handle
+  `null` in every count. `describeProjectDeletion` turns the preview into the
+  lines the app and the command line show, and `projectDeletionRefusal` takes the
+  preview and says why Delete is refused. `DELETE /api/projects/:slug` answers
+  `{ cleaned }`: `false` while some of the data still has to be cleared.
+- 6aadfa1: Expose the original issue in Session relations so the operator can confirm it when a Task proposal changes or omits the link.
+- b20b9c8: Read a Project's kept chat worktree sizes with `getProjectWorktreeSizes` when the Kept worktree sizes preview is enabled.
+- 0c97966: Project settings lists kept chat worktrees and lets you discard them. The SDK adds `getProjectWorktrees` to read the list.
+- a1337c1: Search multiple registered sources by text or combine current text with indexed matches. Copy one selected external item into a local folder with `station knowledge snapshot`. The private review queue can indicate when an approved routine is eligible for skill export.
+- 9413469: `KnowledgeDocumentMeta.textLost` says in a Project's document list that a
+  document's text is in no file any more, so no search can find it.
+- 9a46bcc: Add the milestone feed (#5868), behind the `milestone-feed` Feature Preview. `station milestones --project=<slug> [--follow] [--interval] [--after] [--limit] [--json]` lets the Station's operator learn which of their own chats ended a turn or need a person. It is a read you repeat: Station answers each read at once from its event record and holds nothing open, and `--follow` asks again after a pause. `@kontourai/station-sdk/client` adds `listMilestones` and `followMilestones` (an async iterator over it, with an interval from 1000 to 3,600,000 ms and a 30 s deadline on every read); `@kontourai/station-contracts/milestone-feed` adds the `Milestone` row (a kind, a Session and a time; no text, no conversation, no turn id), the page shape, limits and parsers. A turn is one row, even when a Stop is followed by the engine's own cancelled completion. Only the operator reads it, on a self-hosted Station; any other credential is refused. It covers the events still in Station's live record; a chat attached from outside Station is not in it yet, and pull request feedback is not in it. A read of the whole record is bounded: a turn that ends a second time more than 200 of its own events after the first would show as a second row. `followMilestones` asks again only after a network failure, `408`, `429` or `5xx` that is not an authority answer, and ends on everything else.
+- d058c11: Add an optional read-only merge observation to pull request providers. Station uses Flow Agents for GitHub.com when checking whether every pull request kept on an opted-in Task has merged.
+- 806f714: Add local Agent selection, model turn receipts and explicit Project review requirements to the Open Factory run contract.
+- 20b1f87: Add the `task-benchmark-replay` subpath for reviewing a pinned Open Factory case, starting and stopping comparison runs and recording a human verdict for each model.
+- 49fcf6f: Add `@kontourai/station-contracts/open-factory-run` for the Open Factory
+  rehearsal preview, including review grants, Task runs and human gate responses.
+- 1da29f6: Add the `@kontourai/station-contracts/task-benchmark` subpath for reviewing a
+  completed Task, exporting Open Factory 0.2.0 benchmark files and inspecting
+  uploaded suites. The types distinguish a verified starting commit from an
+  unpinned case.
+- e2cf441: The existing standing-agents contract now supports an optional Orbit patch on creation and update. The inventory advertises patch support so newer clients can also use older hosts.
+
+  Orbit adds a schedule agenda and per-run receipts. Cron routines accept a named time zone when the host advertises support. Existing cron routines default to UTC.
+
+  Hosts can advertise `supportsCreateRequestId` so a client can retry a new local Orbit setup with the same request UUID after losing a response.
+- 885be9b: Keep a Project room writable while a paired Station catches up. Review the destination before moving the room, and follow a confirmed move from a signed-in device. The transfer API also supports separately approved Task activation.
+
+  Paired chat handoffs can include a reviewed patch as context. Checkpoint commands now recognize Session IDs containing colons.
+- a2e23c8: Add the optional `delegationAttemptSettlement` handshake capability. A personal Station advertising it can return the original accepted turn's result to the paired Station that owns the delegation attempt. A sender using Remote delegation recovery checks for this capability and `delegationAttemptClaims` before forwarding.
+- 90f7336: Add optional workspace file anchors to private memory decisions and file warnings to recall results.
+- 435e890: Identify the default project Tasks view in layout reads and expose its stable display label.
+- 13301c7: Add `@kontourai/station-contracts/project-open-factory`: the view a Project's
+  operator sees when inspecting its Open Factory `factory.yaml`, behind the
+  Open Factory inspection preview.
+- 257d72e: Learning lifecycle review lets the operator publish a reviewed Task lesson to
+  Project members with access to the source Task. Use `fetchPublishedLessons`
+  or `usePublishedLessonsQuery` to list lessons and open an exact revision.
+  Unpublished guidance now stays in operator briefs.
+- 4f72aaf: Worktree discard inspection reports when Git holds submodule data and explains why the discard is blocked. The discard route refuses with `worktree-has-submodules`. A missing folder can be discarded at its inspected branch head, and the settlement records that the folder was already missing. A completed discard is returned to the second caller if another person discarded it first. The SDK exposes the server's display sentence from verified discard refusals. Inspection also reports when the folder, its Git record, and its branch are all gone.
+- 0f2b43b: You can rename a chat an engine runs, from the chat header or Chat history. The name shows everywhere the chat's title does and stays through later turns. Clear it to go back to the automatic title.
+- b024256: Add the tracker update preview contract and `reviewTrackerWrite` so clients can review an issue, account and proposed update before confirming it against the same Station and Task.
+- 01370f2: Task attention can distinguish an unavailable question count from zero and
+  identify the automation waits counted for the current reader when Task Inbox
+  actions are enabled.
+- 802914b: Setup Bundle previews show the exact Project name, goal and instructions included in the import and flag when they replace existing text.
+
+  Instructions for agents now apply to every chat and Task on every engine. Check each project's instructions under Project settings › General.
+- 30d68aa: Operators can supply a reviewed Task title and Project audience when sharing
+  a Task. The host checks the review before publication. Existing callers can
+  continue to publish with the original Project and Task identities.
+- 01370f2: Use `formatLearningCitation` to match a reviewed lesson to its Task brief.
+  Published lesson reads reject mismatched selections and clear withdrawn
+  revisions across open readers in the same Project and account.
+- 7c80cab: With Coordinator in #general enabled, a person can review an Agent answer and
+  save a Task proposal. The coordinator view advertises `answerProposals` and the
+  SDK adds `proposeProjectRoomAnswer` and `useProposeProjectRoomAnswer`. Starting
+  the Task stays a separate action.
+- 8034e13: Publish adapter support for authored tool approval rules at the `tool-rule-support` subpath. The new declarations distinguish named tools, wildcards, qualified MCP paths, and reserved servers. Existing `ToolPolicyDelivery` shapes remain compatible.
+- 8dc09b5: A fork can carry a side chat marker. `forkConversation` takes an optional `relation: 'side-chat'`, and the fork answer and the fork provenance (`ConversationForkProvenance`, which now also carries its optional `branchPointTurnId`, `sourceSessionId` and `continuation`) return it as `relation`. A side chat is an ordinary fork with that marker, and everything else about it is any fork's. A Station accepts the marker only while its Side chats preview, `SIDE_CHATS_PREVIEW`, is on and only on a person's own request (an agent credential that sends it is refused, and its ordinary forks are not), and refuses it otherwise. It returns the marker beside fork provenance on the conversation list rows and in the conversation point read, and only while the preview is on (with it off those two reads do not look at side chats at all); `read_conversation` and every other read never carry it (its provenance still names a side chat's parent with the preview off). A side chat's fact carries `branchPointTurnId` and no `sourceSessionId`. A side chat is saved under an ordinary fork's title. A fork without `relation`, and every fork recorded before it, is an ordinary fork.
+
+  A side chat is recorded on the side chat itself: no fork fact is appended to its source's stream, so the source's events, history time and archive state stay as they were. A side chat is one level deep: asking one of a side chat is refused with `CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat`, a 51st on one conversation with `.sideChatLimit`, and a side chat into another Project than its source's with `.sideChatOtherProject`. `ConversationLookup` (the conversation point read, `fetchConversationById`) now carries `forkProvenance`. A fork key already used for a fork of the other kind is refused with `CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict`.
+
+  Not behind the preview: opening an unsent ordinary fork to the built-in Agent no longer answers 409 `conversation-context-unavailable`. The open and lookup routes compared the saved record's stored Agent key with the fork's public Agent identity, and the built-in Agent is stored under a different runtime key; they now compare runtime keys, as the fork and delete routes already do.
+- 3850193: Reading a skill returns its `revision`. Saving with `expectedRevision` is
+  refused with `skill-changed` when a newer version was saved in the meantime.
+- e5838bb: Report whether a worktree Project has a commit at HEAD in its chat defaults. The composer explains when a first commit is required before Start.
+- affcb35: With the `station-default-tools` Feature Preview on (it is off by default),
+  each chat a person starts gets a small set of Station tools on any Agent
+  (`STATION_DEFAULT_ORCHESTRATION_TOOLS`), decided when the conversation starts
+  and recorded as `stationSessionTools` in reserved start metadata.
+  `AgentTools.stationDefaults: false` opts an Agent out, and a foreground message
+  can carry `stationTools: 'none'` to start a conversation without them.
+
+  Muse Code and the GitHub Copilot SDK engine now receive that set too, as one
+  HTTP MCP server whose credential serves only those tools. Their capability
+  matrix `toolServers` cells are `session` with a `builtinStationControlDelivery`
+  carrying `scope: 'default-tools'`; `deliversAuthoredToolServers(matrix)` says
+  whether an engine delivers the tool servers an Agent names, which those two
+  do not.
+
+  That set is now one tool server on the Agent, **Station tools**
+  (`STATION_ORCHESTRATION_SERVER_ID`, `station-orchestration`). An Agent holds
+  it as `AgentTools.stationDefaults` (absent: added by Station; `false`:
+  removed; `true`: added back) and selects its tools with
+  `station-orchestration_<tool>` entries in `tools.available`.
+  `POST`/`DELETE /agents/:slug/tools` and Agent saves accept the id without
+  storing it in `tools.mcpServers`; a tool outside the set is a 409. New
+  contract types `AgentStationToolsConfig`, `AgentStationToolsView` and
+  `AgentStationToolsDraft`, `EnrichedAgentProjection.stationTools` on detail
+  reads, `GET /agents/:slug/station-tools`, and the SDK's
+  `useAgentStationTools` and `readAgentStationTools`
+  (`@kontourai/station-sdk/tool-library`).
+- e025164: Add scoped APIs for task connection review and removal, Project folder offers,
+  runner capacity, Station comparison, Flow assignments and linked conversation
+  history. Report available Station storage when the host provides it.
+  Expose the sending Station’s optional Activity link for a peer task and the
+  host’s credential requirement for scoped session reads.
+- a82ab74: A Task agent request that never reached its agent now says so. `TaskRoomWorkOutcome` gains the refusals `folder-busy` (with the busy Task when the requester may see it), `own-copy` and `not-started`, and `submitTaskRoomAgentRequest` returns them instead of throwing. `useSubmitTaskRoomAgentRequestMutation` takes an optional function that returns the `AbortSignal` of one sending, and fails at once while offline instead of sending later by itself.
+- ea22f75: Task memory can retain a selected answer in new session briefs. Task code review exposes requirement freshness and readable active writer conversations for the recorded checkout. Supervision clients can derive the original delivery key for a wake.
+- c191fb9: Add the per-device `textSize`, `interfaceFont` and `codeFont` device settings, with `TEXT_SIZE_DEFAULT`, `TEXT_SIZE_MIN`, `TEXT_SIZE_MAX`, `TEXT_SIZE_STEPS` and `FONT_CHOICE_PATTERN`, so an interface can scale its type and choose its fonts without account or server state.
+- c9f3c7a: Third-party history is now an ordinary setting with a consent for each
+  provider, replacing its Feature Preview. Add `ExternalSessionHistorySettings`,
+  `EXTERNAL_SESSION_HISTORY_PROVIDERS` and the refusal `reason` type, plus
+  `useExternalSessionHistorySettingsQuery`,
+  `useUpdateExternalSessionHistorySettings` and their client functions on the
+  new `external-session-history-settings-query` subpath.
+- 70a16c7: Add optional team responsibility to stepped automation rules, current names and limits on rule reads, and a snapshot on each Task mandate. Report revocation when team access changes or the policy becomes unavailable.
+- b81f7eb: Handle the optional `turnObservationLost` receipt on Session summaries and
+  state changes. When Station cannot store the accepted turn's terminal, the
+  corresponding run can read `outcome_unknown`. Check the result before
+  sending more work.
+- 0b5ea5a: Handle the new nonterminal `request_unavailable` run status when a Station
+  cannot answer an open blocking request. The orchestration response keeps
+  its `answerability` observation and the generic run carries it in
+  `metadata.answerability`.
+- 125d4f7: Show untrusted text the same way on every approval and label surface. The new
+  `@kontourai/station-contracts/display-text` subpath owns `displayText` and the
+  line, join, bound and truncation helpers, and
+  `@kontourai/station-shared/display-text` re-exports it unchanged.
+  `sanitizeUntrustedDisplayText` now bounds `displayText`: it keeps the joiner
+  inside an emoji sequence, turns control characters into spaces so words no
+  longer merge, and still removes bidi and invisible characters. `displayText`
+  also removes a joiner at the edge of a word, where it joins nothing, and now
+  removes every format character except ZWJ and ZWNJ, including the shorthand
+  and musical format controls and interlinear annotation marks it used to let
+  through.
+- 2b68495: Expose the verified Git revision of an accepted prepared delegation in
+  receiver lookup and the coordinator's retained Task history when matching
+  evidence is available.
+- 68d66bc: Add the Wi-Fi listener behind the `lan-listener` Feature Preview, which is off
+  by default. `AppConfig.lanListenerEnabled` lets a Station that accepts only
+  local connections listen over plain HTTP on this computer's private address on
+  the default route's network. It listens only while the computer is on the
+  network it was turned on for, identified by interface, subnet and gateway MAC
+  address. `LanListenerStatus` reports `disabled`, `listening`, `paused`,
+  `unavailable` or `not-needed`. `paused` means the computer is on another
+  network. `POST /config/lan-listener/network` ("Use this network") confirms the
+  current network. Only the operator in person on that computer may call it,
+  never an agent or a paired device. The SDK adds `confirmLanListenerNetwork`
+  and `useConfirmLanListenerNetworkMutation`, which reject with the route's
+  sentence and HTTP `status`.
+- 435e890: Add Plugin preview's project manifest requirement and show the coding diff pane as Changes.
+- 441b367: A kept Project worktree can report that Session cleanup preserved it for its submodule repositories. Discard inspection distinguishes a leftover folder, a worktree on another branch, and a worktree with no branch checked out. A broken branch reports unreadable. Discard inspection reports a Git lock on a present or missing worktree. It includes the lock reason when Git supplied one.
+
+### Patch Changes
+
+- 5d6500e: Expose interrupted repository acquisitions and pending checkout cleanup on existing receipts.
+
+  Startup also clears unclaimed checkouts from older cancelled acquisitions. It preserves directories used by a Project, and cancelled receipts remain available.
+- 73bf1ab: Monitor state can report a read-only `needsResolution` while its Task has an unconfirmed outcome. Resolve that Task before restarting the monitor, even when its usage is known.
+- 58056de: Reset Station settings no longer turns on copying Claude Code and Codex conversations from folders outside your Projects. `attachedSessionsOutsideProjects` now defaults to off when it is missing.
+- 73bf1ab: Scheduled Project jobs can report a read-only `projectHold` when they cannot start. The stored `enabled` choice is unchanged.
+- 12ee6f0: GitHub workflow-run rules can match `run.head_repository_id` and
+  `run.cross_repository`. Fork runs omit the head branch. Base repository
+  matches ignore ASCII letter case. Partial polls save their coverage cursor,
+  and a fresh run can still be picked up when it appears behind that cursor.
+  A source configured as `Owner/Repo` now admits runs when GitHub spells it
+  `owner/repo`, so matching live rules can start Tasks. A fork run that matches
+  a rule keyed on branch opens its own episode because it has no branch key.
+- 4195f26: The first anonymous usage report no longer covers the day before you turned sharing on. Reports start with the day after your answer, and nothing is sent from days when sharing was off. The description of `telemetryTier` now says so.
+- 7d03f16: Add `createWorkloadOwnedStdioTransport` to `@kontourai/station-shared/mcp`. It
+  starts a stdio tool server with the same secure-argument handling as the
+  managed launch, for a caller that owns the child's workload itself. A
+  `${NAME}` argument resolves from the given secure fields only at spawn time,
+  and the transport's parameters keep the placeholder. These refusals throw
+  before any workload is prepared or child started:
+
+  - `UnsavedToolServerSecureFieldError`: an argument names a field the
+    definition lists in `requiredEnvNames` but never saved.
+  - `ToolServerArgumentClassificationError`: the argument list cannot be
+    verified.
+  - `MissingToolServerArgumentValueError`: a secure field has no value.
+
+  A failed spawn's error carries no argv. The returned `launch` is the prepared
+  workload, which the caller retires with `ownWorkloadTransport`.
+
+  The managed stdio launch now throws `UnsavedToolServerSecureFieldError` for
+  the unsaved required field case, with the same message as before.
+  `@kontourai/station-contracts/tool-server-arguments` exports that message as
+  `UNSAVED_TOOL_SERVER_SECURE_FIELD`.
+
 ## 0.15.0
 
 ### Minor Changes
