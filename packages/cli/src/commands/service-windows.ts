@@ -201,6 +201,67 @@ export function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
   ].join('\r\n');
 }
 
+/**
+ * A task's XML for `schtasks /Create /XML`. The byte-order mark and UTF-16 are
+ * how Task Scheduler reads a path with letters outside ASCII, and what the
+ * XML's first line says.
+ */
+function writeTaskDefinition(
+  fs: Pick<ServiceFs, 'chmodSync' | 'writeFileSync'>,
+  path: string,
+  definition: string,
+): void {
+  fs.writeFileSync(
+    path,
+    Buffer.from(`\ufeff${definition.replace(/^\ufeff/u, '')}`, 'utf16le'),
+    { mode: 0o600 },
+  );
+  fs.chmodSync(path, 0o600);
+}
+
+/**
+ * The registered task's XML. `schtasks` prints it in the console's code page,
+ * which loses letters outside ASCII, and a service in the home of a person
+ * with one in their name would not be recognized as Station's own.
+ */
+function queryTaskXml(
+  run: CommandRunner,
+  registration: ServiceRegistration & { taskName: string },
+): ReturnType<CommandRunner> {
+  const queried = run(windowsSystemUtilityPath('schtasks'), [
+    '/Query',
+    '/TN',
+    registration.taskName,
+    '/XML',
+  ]);
+  if (queried.error || queried.status !== 0 || isAscii(registration.unitPath))
+    return queried;
+  const payload = Buffer.from(
+    JSON.stringify({ taskName: registration.taskName }),
+    'utf8',
+  ).toString('base64');
+  const exported = run(windowsSystemUtilityPath('powershell'), [
+    '-NoProfile',
+    '-NonInteractive',
+    '-EncodedCommand',
+    encodePowerShellCommand(
+      `$ErrorActionPreference = 'Stop'; $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json; [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Export-ScheduledTask -TaskName $request.taskName.TrimStart('\\') -TaskPath '\\')))`,
+    ),
+  ]);
+  return exported.error || exported.status !== 0
+    ? queried
+    : {
+        ...queried,
+        stdout: Buffer.from(exported.stdout?.trim() ?? '', 'base64').toString(
+          'utf8',
+        ),
+      };
+}
+
+function isAscii(value: string): boolean {
+  return [...value].every((character) => character.charCodeAt(0) < 128);
+}
+
 /** Registers the task from a file only this user can write, then removes it. */
 export function registerWindowsTask(
   registration: ServiceRegistration,
@@ -219,17 +280,11 @@ export function registerWindowsTask(
     `.${registration.taskName.replaceAll('\\', '')}.${process.pid}.${randomUUID()}.xml`,
   );
   try {
-    fs.writeFileSync(
+    writeTaskDefinition(
+      fs,
       definition,
-      // The byte-order mark and UTF-16 are how Task Scheduler reads a path
-      // with letters outside ASCII.
-      Buffer.from(
-        `\ufeff${renderWindowsTaskXml(registration.unitPath, currentWindowsSid(run))}`,
-        'utf16le',
-      ),
-      { mode: 0o600 },
+      renderWindowsTaskXml(registration.unitPath, currentWindowsSid(run)),
     );
-    fs.chmodSync(definition, 0o600);
     (dependencies.hardenWindowsPaths ?? hardenWindowsPathsTrusted)(run, [
       { kind: 'file', path: definition },
     ]);
@@ -388,12 +443,10 @@ function verifiedTaskXml(
   if (!registration.taskName) {
     throw new Error('Windows task registration is missing a task name');
   }
-  const queried = run(windowsSystemUtilityPath('schtasks'), [
-    '/Query',
-    '/TN',
-    registration.taskName,
-    '/XML',
-  ]);
+  const queried = queryTaskXml(run, {
+    ...registration,
+    taskName: registration.taskName,
+  });
   requireSuccess('schtasks query', queried);
   const sid = currentWindowsSid(run);
   const mismatches = taskIdentityMismatches(
@@ -569,12 +622,10 @@ export function windowsServiceStatus(
       taskName: null,
     };
   }
-  const queried = dependencies.run(windowsSystemUtilityPath('schtasks'), [
-    '/Query',
-    '/TN',
-    registration.taskName,
-    '/XML',
-  ]);
+  const queried = queryTaskXml(dependencies.run, {
+    ...registration,
+    taskName: registration.taskName,
+  });
   if (queried.error || queried.status === null) {
     return {
       active: null,
@@ -705,10 +756,7 @@ function restoreWindowsReplacement(
     dependencies.run,
     [{ kind: 'file', path: registration.unitPath }],
   );
-  dependencies.fs.writeFileSync(rollbackXmlPath, prior.taskXml, {
-    mode: 0o600,
-  });
-  dependencies.fs.chmodSync(rollbackXmlPath, 0o600);
+  writeTaskDefinition(dependencies.fs, rollbackXmlPath, prior.taskXml);
   try {
     requireSuccess(
       'schtasks restore',

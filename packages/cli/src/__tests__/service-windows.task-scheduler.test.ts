@@ -192,7 +192,7 @@ describe.runIf(optedIn)('real Windows Task Scheduler settings', () => {
     // Status recognizes it as Station's own task.
     expect(
       windowsServiceStatus(registration, { fs, run: timedRun('status') }),
-    ).toMatchObject({ present: true });
+    ).toMatchObject({ active: false, present: true });
     expect(readdirSync(dir)).toEqual(['station-probe.cmd']);
   });
 

@@ -309,7 +309,8 @@ describe('Windows Task Scheduler service backend', () => {
     expect(() => registerWindowsTask(registration, { fs, run })).toThrow(
       'schtasks create failed: FEHLER: Zugriff verweigert\nIf this service was installed from an administrator terminal, run this command from one too.',
     );
-    expect(fs.readdirSync(win32.dirname(registration.unitPath))).toEqual([]);
+    const create = run.mock.calls.find(([, args]) => args[0] === '/Create');
+    expect(fs.existsSync(create?.[1][4] as string)).toBe(false);
   });
 
   test('installs a no-admin limited on-logon task and manages its lifecycle', () => {
@@ -1032,6 +1033,36 @@ describe('Windows Task Scheduler service backend', () => {
     ).toBe(true);
   });
 
+  test('recognizes its own task in the home of somebody with an accent in their name', () => {
+    const wrapper =
+      'C:\\Users\\Jos\u00e9\\.station\\service\\station-agent.cmd';
+    const run = vi.fn((command: string, args: string[]) => {
+      if (isWindowsUtility(command, 'whoami')) return whoamiIdentity();
+      // As the console's code page leaves it.
+      if (args[0] === '/Query')
+        return {
+          status: 0,
+          stdout: taskXml(wrapper.replace('\u00e9', '\ufffd')),
+        };
+      return powerShellProgram(args).includes('Export-ScheduledTask')
+        ? {
+            status: 0,
+            stdout: `${Buffer.from(taskXml(wrapper)).toString('base64')}\r\n`,
+          }
+        : { status: 0, stdout: '4\n' };
+    });
+    expect(
+      windowsServiceStatus(
+        {
+          platform: 'win32',
+          taskName: '\\KontourStation-agent',
+          unitPath: wrapper,
+        },
+        { fs: windowsFs(), run },
+      ),
+    ).toMatchObject({ active: true, present: true });
+  });
+
   test('restores a running prior task and wrapper when replacement registration fails', () => {
     const fs = windowsFs();
     const baseDir = `\\tmp\\station-win-replace-${process.pid}`;
@@ -1040,6 +1071,9 @@ describe('Windows Task Scheduler service backend', () => {
     fs.mkdirSync(win32.dirname(registration.unitPath), { recursive: true });
     fs.writeFileSync(registration.unitPath, priorWrapper);
     let running = true;
+    const restores = (args: string[]) =>
+      args[0] === '/Create' &&
+      args.some((arg) => arg.endsWith('.rollback.xml'));
     const run = vi.fn((command: string, args: string[]) => {
       if (isWindowsUtility(command, 'whoami')) return whoamiIdentity();
       if (args[0] === '/Query' && args.includes('/XML')) {
@@ -1054,11 +1088,18 @@ describe('Windows Task Scheduler service backend', () => {
           stdout: `${running ? '4' : '3'}\n`,
         };
       }
-      if (args[0] === '/Create' && args.includes('/TR')) {
+      if (args[0] === '/Create' && !restores(args)) {
         running = false;
         return { status: 1, stderr: 'replacement rejected' };
       }
-      if (args[0] === '/Create' && args.includes('/XML')) return { status: 0 };
+      if (restores(args)) {
+        const definition = fs.readFileSync(args[4] as string) as Buffer;
+        // In the encoding its first line names.
+        expect(definition.toString('utf16le')).toBe(
+          `\ufeff${taskXml(registration.unitPath)}`,
+        );
+        return { status: 0 };
+      }
       if (args[0] === '/End') {
         running = false;
         return { status: 0 };
@@ -1081,14 +1122,10 @@ describe('Windows Task Scheduler service backend', () => {
     ).toThrow('schtasks create failed: replacement rejected');
     expect(fs.readFileSync(registration.unitPath, 'utf8')).toBe(priorWrapper);
     expect(running).toBe(true);
-    expect(
-      run.mock.calls.some(
-        ([, args]) => args[0] === '/Create' && args.includes('/XML'),
-      ),
-    ).toBe(true);
+    expect(run.mock.calls.some(([, args]) => restores(args))).toBe(true);
     const endIndex = run.mock.calls.findIndex(([, args]) => args[0] === '/End');
     const replacementIndex = run.mock.calls.findIndex(
-      ([, args]) => args[0] === '/Create' && args.includes('/TR'),
+      ([, args]) => args[0] === '/Create' && !restores(args),
     );
     expect(endIndex).toBeGreaterThanOrEqual(0);
     expect(replacementIndex).toBeGreaterThanOrEqual(0);
