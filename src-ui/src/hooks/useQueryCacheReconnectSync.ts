@@ -27,6 +27,7 @@ import { useEffect, useRef } from 'react';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { invalidatePersistedQueries } from '../lib/queryPersistence';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
+import { publishStationReachability } from './useOwnFailure';
 
 function wakeLiveStreams(): void {
   void import('./orchestration/ensureOrchestrationEventStream')
@@ -44,7 +45,7 @@ function recoverFailedSurfaces(): void {
 }
 
 export function useQueryCacheReconnectSync(): void {
-  const { status } = useConnectionStatus({
+  const { status, recheck } = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
     pollInterval: 10_000,
@@ -54,6 +55,10 @@ export function useQueryCacheReconnectSync(): void {
   const isRestoring = useIsRestoring();
   const { reobserve } = useAuthorityPersistence();
   const connected = status === 'connected';
+  useEffect(
+    () => publishStationReachability(connected, recheck),
+    [connected, recheck],
+  );
   const id = activeConnection?.id;
   const bootId = activeConnection?.lastBootId;
   // #2319: even an already connected mount must refresh restored data.

@@ -1,0 +1,15 @@
+{
+  "revision": "3b100a16e8c117d2927a9e14494423062c671152",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The shared list layout now names its edge and its row margin; both keep the values they had. The page's list and detail passage is about the Project scope of their reads.","inputs":["docs/guides/connections.md","src-ui/src/components/SplitPaneLayout.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The shared list layout now names its edge and its row margin and sets both at the phone breakpoint it already had. No breakpoint, crease or side-by-side rule the page describes changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/SplitPaneLayout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The shared list layout only names two values it already had. The list and detail still scroll independently and stack at a narrow width as described.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/SplitPaneLayout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The page speaks of dated captures and what re-reviewing does not prove. The shared list layout only names two values it already had.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/components/SplitPaneLayout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Looked at the picture: a provider's details, without a list. The shared list layout only names two values it already had, so nothing in it changes.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/SplitPaneLayout.css"]}
+  ]
+}

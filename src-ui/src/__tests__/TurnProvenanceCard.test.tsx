@@ -251,11 +251,11 @@ describe('TurnProvenanceCard', () => {
 
     const sentence = container.querySelector('.turn-provenance__not-captured');
     expect(sentence?.textContent).toBe(
-      'Routing receipt, sources and trust report are not captured by Station yet.',
+      'Not captured by Station yet: Routing receipt, Sources and Trust report.',
     );
     // Said once, not four times.
     expect(
-      (container.textContent ?? '').split('not captured by Station yet')
+      (container.textContent ?? '').split('Not captured by Station yet')
         .length - 1,
     ).toBe(1);
     expect(screen.queryByText('Not yet captured by Station')).toBeNull();
@@ -747,7 +747,7 @@ describe('TurnProvenanceCard', () => {
     // "Routing receipt" is Station's own gap and is demoted out of the
     // checkable facts entirely, into the collapsed backlog sentence (#1536 B3).
     expect(screen.queryByText('Routing receipt')).toBeNull();
-    const backlog = screen.getByText(/Routing receipt, sources and trust/);
+    const backlog = screen.getByText(/Routing receipt, Sources and Trust/);
     expect(backlog.className).toContain('turn-provenance__not-captured');
     expect(backlog.closest('.turn-provenance__facts')).toBeNull();
   });

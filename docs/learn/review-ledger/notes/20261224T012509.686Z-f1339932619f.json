@@ -1,0 +1,17 @@
+{
+  "revision": "248cc6b13bbc6c5ab7c31af54df266e216df1544",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The Station button's busy word changed in HeaderActions. Nothing this page says about the message box or its last line depends on it.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The Connections guide changed only in which states a phone's Station chip says in words. This page cites it for other parts.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Added Busy to the chip's states and to what a phone says in words; compared the chip and menu passages with HeaderActions, its tests and 390px pictures in light and dark.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The links to the Connections guide still lead to the right parts; that guide changed only in the chip's words on a phone.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Corrected the phone header passage: the chip says Can't connect and a lasting Busy in words. Compared with control-surfaces.css and 390px pictures; the bar keeps its height.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"A dated audit of the header's controls. The busy word changed; the controls and their order it records are the same.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

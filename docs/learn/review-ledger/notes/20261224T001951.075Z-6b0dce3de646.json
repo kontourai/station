@@ -1,0 +1,11 @@
+{
+  "revision": "0bef8996b23fc60b27f34cfa8fb17dac259ec874",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Read the Safe mode section after the edit against useShellRecovery.ts and ShellBootBoundary.tsx: the check repeats by itself, the page opens on the first answer, the message comes after about 7.5 seconds of failed answers and Retry asks at once. Tried in a running Station on desktop and phone. The rest of the guide is not affected by this change.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/reference/api.md","note":"Read Get Voice Port after the edit against system-status-routes.ts, websocket-listener.ts and fetchVoicePort: the unavailable answer, its two fields, the ten-second retry and the error code match the code and its route tests. The allowed-address answer is unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Read the environment section and the voice paragraph after the edits against environment.ts and lifecycle.ts: both show commands only read and refuse without an identity, tried in a throwaway home; start names a taken voice port and goes on. The rest of the reference is not affected by this change.","inputs":["docs/reference/cli.md"]}
+  ]
+}

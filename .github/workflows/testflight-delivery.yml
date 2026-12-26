@@ -599,6 +599,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: station-${{ inputs.channel }}-ios-staged-${{ inputs.bundle_version }}
+          # A rerun of a lost macOS build rebuilds a staged IPA nothing has used yet.
+          overwrite: ${{ inputs.delivery == 'build' }}
           path: |
             release-assets
             provider-receipts
@@ -625,20 +627,16 @@ jobs:
     # rebuilds or re-signs: the bytes uploaded are the bytes that were audited.
     needs: [deliver, advisory]
     if: ${{ always() && !cancelled() && inputs.delivery != 'build' && (needs.advisory.result == 'success' || inputs.channel == 'nightly') && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
-    # Use the same hosted pool as the IPA build. The standard macOS ARM
-    # pool can cancel a queued upload before it reaches a runner.
-    runs-on: xcode-27
+    # The upload goes through Apple's web API and needs no Mac, which GitHub
+    # sometimes never provides. Every step also runs on macOS: to go back, set
+    # this line to `xcode-27`.
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
     environment: ${{ inputs.channel == 'stable' && 'native-release' || format('ios-{0}', inputs.channel) }}
     env:
       APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
       APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
       APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-      APPLE_IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
-      APPLE_IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_IOS_SIGNING_IDENTITY }}
-      APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
       TESTFLIGHT_INTERNAL_GROUP_ID: ${{ vars.TESTFLIGHT_INTERNAL_GROUP_ID }}
       STATION_BUILD_VERSION: ${{ inputs.web_build_version || inputs.marketing_version }}
       STATION_BUILD_CHANNEL: ${{ inputs.channel }}
@@ -761,9 +759,7 @@ jobs:
           unzip -q -o '${{ steps.staged.outputs.ipa }}' 'Payload/*.app/Info.plist' -d "$RUNNER_TEMP/staged-ipa"
           info=$(find "$RUNNER_TEMP/staged-ipa/Payload" -maxdepth 2 -type f -name Info.plist -print)
           test "$(printf '%s\n' "$info" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" = "$bundle_id"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")" = '${{ inputs.bundle_version }}'
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info")" = '${{ inputs.marketing_version }}'
+          node scripts/bundle-plist.mjs check "$info" "$bundle_id" '${{ inputs.bundle_version }}' '${{ inputs.marketing_version }}'
       - name: Reconcile an existing App Store Connect build before upload
         id: reconcile
         run: >-
@@ -775,6 +771,7 @@ jobs:
           --output provider-receipts/testflight-build-reconciliation.json
           --github-output "$GITHUB_OUTPUT"
       - name: Upload a previously unobserved IPA to TestFlight
+        id: testflight
         if: steps.reconcile.outputs.upload == 'true'
         uses: apple-actions/upload-testflight-build@665328adbecbc3ad929d3da710696d928b8a7ba9 # v5.9.0
         with:
@@ -824,6 +821,22 @@ jobs:
         run: |
           build_id=$(node -p 'JSON.parse(require("node:fs").readFileSync("provider-receipts/testflight-build-receipt.json", "utf8")).buildId')
           node scripts/app-store-connect-receipt.mjs distribute-external --app-id '${{ steps.app_store.outputs.app_id }}' --build-id "$build_id" --bundle-version '${{ inputs.bundle_version }}' --output provider-receipts/testflight-external-distribution.json
+      - name: Say that TestFlight delivery failed
+        if: failure()
+        env:
+          BUILD: ${{ inputs.release_label }} (${{ inputs.marketing_version }}, build ${{ inputs.bundle_version }})
+          UPLOAD: ${{ steps.testflight.outcome }}
+          EXISTING: ${{ steps.reconcile.outputs.upload == 'false' }}
+        run: |
+          if [ "$UPLOAD" = failure ]; then
+            message="The upload of $BUILD to TestFlight failed on $RUNNER_OS. See the upload step."
+          elif [ "$UPLOAD" = success ] || [ "$EXISTING" = true ]; then
+            message="$BUILD reached TestFlight, but a later step failed, so its delivery is not confirmed."
+          else
+            message="$BUILD was not uploaded to TestFlight: a step before the upload failed."
+          fi
+          echo "::error title=TestFlight delivery failed::$message"
+          printf '\n### TestFlight delivery failed\n\n%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
       - name: Report external TestFlight distribution outcome
         if: always() && (steps.external.outcome == 'success' || steps.external.outcome == 'failure')
         continue-on-error: true

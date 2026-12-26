@@ -24,6 +24,7 @@ import {
 } from '@kontourai/station-sdk';
 import { listConversationInbox } from '@kontourai/station-sdk/client';
 import {
+  SIGNED_IN_AGAIN_CONTINUE_PROMPT,
   turnInterruptedContinueClientTurnId,
   turnInterruptedContinuePrompt,
 } from '@kontourai/station-shared/runtime-event-projection';
@@ -87,6 +88,9 @@ import {
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
   SESSION_START_INDETERMINATE_CODE,
+  signedInAgainTranslation,
+  signInNeedsSomebodyElse,
+  signInStoppedWork,
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import type { CitationSource, SavedCitation } from '../../utils/citations';
@@ -169,6 +173,16 @@ import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import { canShowContextCache } from '../conversation-stats/canShowContextCache';
+import {
+  type AccountSignInEngine,
+  isAccountSignInEngine,
+} from '../engine-sign-in/account-sign-in-engine';
+import {
+  ChatSignInNotice,
+  type ResendAfterSignIn,
+} from '../engine-sign-in/ChatSignInNotice';
+import { useMayNotSignIn } from '../engine-sign-in/useMayNotSignIn';
+import { useSignInWorkingSince } from '../engine-sign-in/useSignInWorkingSince';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -304,6 +318,11 @@ const loadChatVoiceCall = () => import('../voice/ChatVoiceCall');
 
 // #90 D9: a live Browser session an agent in this conversation drives
 // floats over the transcript. Its own chunk, loaded only for a Project chat.
+const loadChatSignIn = () =>
+  import('../engine-sign-in/ChatSignIn').then(({ ChatSignIn }) => ({
+    default: ChatSignIn,
+  }));
+
 const loadFloatOverChat = () => import('../../float-over-chat/FloatOverChat');
 
 // station#3706: lazy because most sessions
@@ -455,6 +474,31 @@ export interface ConversationBodyProps {
   sendQueuedForUploads?: boolean | 'start';
   chatInput: ReturnType<typeof useChatInput>;
   setShowStatsPanel: (show: boolean) => void;
+}
+
+/** Whether the turn that ended at `index` had answered or used a tool before. */
+function turnHasWork(messages: ChatMessage[], index: number): boolean {
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const message = messages[at]!;
+    if (
+      message.role === 'user' &&
+      !message.content?.startsWith('[SYSTEM_EVENT]')
+    )
+      return false;
+    if (message.role !== 'assistant') continue;
+    const parts = (message.contentParts ?? []) as Array<Record<string, any>>;
+    if (
+      parts.some(
+        (part) =>
+          part.type !== 'reasoning' &&
+          !part.runtimeError &&
+          !part.failureText &&
+          (part.type !== 'text' || Boolean(part.content?.trim())),
+      )
+    )
+      return true;
+  }
+  return false;
 }
 
 /**
@@ -1151,6 +1195,22 @@ function LiveConversationBody({
   ]);
   // D3: the long-wait line joins the stage only once a load has run long; a load
   // that lands in the ordinary second or two shows only its step.
+  const engineId = activeSession.agentConnectionId;
+  const [signingIn, setSigningIn] = useState<AccountSignInEngine | null>(null);
+  /** When the person signed in again here; other chats hear it from Station. */
+  const [signedInAt, setSignedInAt] = useState(0);
+  const signInWorkingSince = useSignInWorkingSince(engineId);
+  // Station says it works again: the sheet has nothing left to ask.
+  useEffect(() => {
+    if (signInWorkingSince > 0) setSigningIn(null);
+  }, [signInWorkingSince]);
+  const signInTo = useCallback(
+    (id: string) =>
+      isAccountSignInEngine(id)
+        ? setSigningIn(id)
+        : navigate(`/customize/engines/${encodeURIComponent(id)}`),
+    [navigate],
+  );
   const [loadingLong, setLoadingLong] = useState(false);
   useEffect(() => {
     if (!conversationLoading) {
@@ -1186,6 +1246,12 @@ function LiveConversationBody({
         ? { ...activeSession, messages: displayedTranscriptMessages }
         : activeSession,
     [activeSession, transcript.enabled, displayedTranscriptMessages],
+  );
+  // Its card offers the sign-in, so the notice at the box would repeat it.
+  const lastTurnRefusedSignIn = Boolean(
+    renderedSession.messages
+      .at(-1)
+      ?.content?.includes(`[CHAT_ERROR:${ENGINE_SIGN_IN_REQUIRED_CODE}]`),
   );
   const latestFork = useMemo(
     () => (onLatestForkSource ? latestSideChatSource(renderedSession) : null),
@@ -1298,12 +1364,20 @@ function LiveConversationBody({
    * the marker/projection embed the former and the ephemeral notice (and
    * the banner itself) print the latter.
    */
+  const refusedSignIn =
+    failureText !== null &&
+    !lastTurnRefusedSignIn &&
+    translateChatError({
+      message: failureText,
+      code: activeOrchestrationSession?.failureCode,
+    }).signIn === true;
   const bannerFailureText =
     failureText !== null &&
-    (transcriptCarriesFailureText(renderedSession.messages, [
-      failureText,
-      translateChatError({ message: failureText }).body,
-    ]) ||
+    (refusedSignIn ||
+      transcriptCarriesFailureText(renderedSession.messages, [
+        failureText,
+        translateChatError({ message: failureText }).body,
+      ]) ||
       // A session whose sends never took has no turns; any visible failure
       // card in its transcript is that refusal, in its own words.
       (activeOrchestrationSession !== null &&
@@ -1760,6 +1834,43 @@ function LiveConversationBody({
     [apiBase, mentionRequestScope, surfaceRecoveryFailure],
   );
 
+  /**
+   * What goes out once the engine is signed in again: the refused message, or
+   * a word to go on where the refused turn had already done something.
+   */
+  const resendAfterSignIn = useCallback(
+    (index: number): ResendAfterSignIn | undefined => {
+      const turn = findPrecedingUserTurn(renderedSession.messages, index);
+      if (!turn || (!turn.text.trim() && turn.attachments.length === 0))
+        return undefined;
+      if (!turnHasWork(renderedSession.messages, index))
+        return {
+          label: 'Send again',
+          onClick: () =>
+            void runRecoveredTurn(turn, (text, attachments) =>
+              sendRef.current(text, attachments),
+            ),
+        };
+      const upToRefusal = renderedSession.messages.slice(0, index + 1);
+      const refusedTurn =
+        upToRefusal.filter(({ turnId }) => turnId).at(-1)?.turnId ??
+        upToRefusal.at(-1)?.timestamp;
+      return {
+        label: 'Continue',
+        // Named after the refusal, so a second press, here or on another
+        // device, is the same turn.
+        onClick: () =>
+          void sendComposedRef
+            .current(
+              SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+              `continue-signed-in:${refusedTurn}`,
+            )
+            .catch(surfaceRecoveryFailure),
+      };
+    },
+    [renderedSession.messages, runRecoveredTurn, surfaceRecoveryFailure],
+  );
+
   // Continue after a memory kill goes through Station, which sends the
   // continuation once per dead turn whoever asks first (this device, another
   // one, or Station's own automatic continuation). An older Station has no
@@ -2002,6 +2113,12 @@ function LiveConversationBody({
   // Set only once a Session exists: the engine that Session runs on.
   const sessionEngineLabel =
     engineIdentity.relation === 'no-session' ? undefined : executionEngineLabel;
+  const mayNotSignIn = useMayNotSignIn(
+    engineId,
+    refusedSignIn || lastTurnRefusedSignIn || Boolean(agent?.signInExpired),
+  );
+  const refusingEngineLabel =
+    sessionEngineLabel ?? engineDisplayLabel(engineId ?? '') ?? undefined;
   // The Agent now points somewhere else. While the Session can still take a
   // turn it keeps its engine, so that is said as a fact about the Agent. Once
   // the next turn starts a successor Session on the Agent's engine
@@ -2125,13 +2242,36 @@ function LiveConversationBody({
             : undefined;
         const chatErrorCode = chatError?.code;
         const chatErrorText = chatError?.message;
-        const translation =
+        const refused =
           chatErrorText !== undefined
             ? translateChatError({
                 message: chatErrorText,
                 code: chatErrorCode,
+                engineName: refusingEngineLabel,
               })
             : undefined;
+        // Signed in since this refusal: what is left is to send it again.
+        const signedInAgain =
+          refused?.signIn === true &&
+          (msg.timestamp ?? 0) < Math.max(signedInAt, signInWorkingSince);
+        const stoppedHalfway =
+          refused?.signIn === true &&
+          turnHasWork(renderedSession.messages, idx);
+        const translation = signedInAgain
+          ? signedInAgainTranslation(
+              refusingEngineLabel,
+              renderedSession.messages
+                .slice(idx + 1)
+                .some(({ role }) => role === 'assistant'),
+              stoppedHalfway,
+            )
+          : refused?.signIn && mayNotSignIn
+            ? signInNeedsSomebodyElse(
+                stoppedHalfway ? signInStoppedWork(refused) : refused,
+              )
+            : refused && stoppedHalfway
+              ? signInStoppedWork(refused)
+              : refused;
         // station#4080 slice 1: the boot-time interrupted-turn banner is a
         // plain, already-human-readable notice — nothing to translate, just
         // the same bracket-stripping `[CHAT_ERROR]` gets above so the raw
@@ -2208,7 +2348,10 @@ function LiveConversationBody({
               // not. It starts a new chat, so a caller refused one is not
               // offered it. The raw error, not the translated copy, is what
               // the assistant can diagnose; the start flow redacts it.
-              chatErrorMatch && !activeSession.replay && callerMayStartChat
+              chatErrorMatch &&
+              !translation?.signIn &&
+              !activeSession.replay &&
+              callerMayStartChat
                 ? {
                     code: chatErrorCode ?? 'chat-error',
                     message: chatErrorText,
@@ -2227,15 +2370,13 @@ function LiveConversationBody({
                         label: 'Sign in to tool',
                         onClick: () => navigate('/customize/tools'),
                       }
-                    : chatErrorCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
-                        activeSession.agentConnectionId
-                      ? {
-                          label: 'Sign in',
-                          onClick: () =>
-                            navigate(
-                              `/customize/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
-                            ),
-                        }
+                    : translation?.signIn && engineId && !signedInAgain
+                      ? mayNotSignIn
+                        ? undefined
+                        : {
+                            label: 'Sign in',
+                            onClick: () => signInTo(engineId),
+                          }
                       : chatErrorCode === ENGINE_MEMORY_EXHAUSTED_CODE
                         ? memoryContinued
                           ? turnInFlight
@@ -2253,6 +2394,7 @@ function LiveConversationBody({
                               }
                             : undefined
                         : translation?.retryable === false &&
+                            !signedInAgain &&
                             chatErrorCode !==
                               SESSION_START_INDETERMINATE_CODE &&
                             onNewChat
@@ -2271,17 +2413,21 @@ function LiveConversationBody({
                                 onClick: () =>
                                   void runRecoveredTurn(retryTurn, onNewChat),
                               }
-                            : canRetry && retryTurn
-                              ? {
-                                  label: 'Send again',
-                                  onClick: () =>
-                                    void runRecoveredTurn(
-                                      retryTurn,
-                                      (text, attachments) =>
-                                        sendRef.current(text, attachments),
-                                    ),
-                                }
-                              : undefined
+                            : canRetry && signedInAgain
+                              ? turnInFlight
+                                ? undefined
+                                : resendAfterSignIn(idx)
+                              : canRetry && retryTurn
+                                ? {
+                                    label: 'Send again',
+                                    onClick: () =>
+                                      void runRecoveredTurn(
+                                        retryTurn,
+                                        (text, attachments) =>
+                                          sendRef.current(text, attachments),
+                                      ),
+                                  }
+                                : undefined
             }
           />
         );
@@ -2295,7 +2441,13 @@ function LiveConversationBody({
       staleSendFailures,
       activeSession.id,
       activeSession.replay,
-      activeSession.agentConnectionId,
+      engineId,
+      refusingEngineLabel,
+      signedInAt,
+      mayNotSignIn,
+      signInTo,
+      signInWorkingSince,
+      resendAfterSignIn,
       navigate,
       renderedSession.messages,
       hasDraft,
@@ -3108,6 +3260,34 @@ function LiveConversationBody({
         unproven the banner does not render at all, so it cannot contradict
         the recovery notice's "Sending is paused".
       */}
+      {!refusedSignIn &&
+        !lastTurnRefusedSignIn &&
+        agent?.signInExpired &&
+        engineId && (
+          <ChatSignInNotice
+            refusedHere={false}
+            engineName={refusingEngineLabel}
+            signedInAgain={false}
+            mayNotSignIn={mayNotSignIn}
+            onSignIn={() => signInTo(engineId)}
+          />
+        )}
+      {refusedSignIn && !recoveryOpen && !resolvingOpen && !turnInFlight && (
+        <ChatSignInNotice
+          engineName={refusingEngineLabel}
+          signedInAgain={
+            Date.parse(activeOrchestrationSession?.updatedAt ?? '') <
+            Math.max(signedInAt, signInWorkingSince)
+          }
+          mayNotSignIn={mayNotSignIn}
+          onSignIn={engineId ? () => signInTo(engineId) : undefined}
+          resend={
+            callerMayContinue
+              ? resendAfterSignIn(renderedSession.messages.length)
+              : undefined
+          }
+        />
+      )}
       <SessionFailureAlert
         failureText={recoveryOpen || resolvingOpen ? null : bannerFailureText}
         failureCode={
@@ -3297,6 +3477,14 @@ function LiveConversationBody({
                     style={BANNER_LINK_BUTTON_STYLE}
                   >
                     Open engine settings
+                  </button>
+                ) : agent.slug === 'station' ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/customize/providers')}
+                    style={BANNER_LINK_BUTTON_STYLE}
+                  >
+                    Open provider settings
                   </button>
                 ) : (
                   <>
@@ -3545,6 +3733,21 @@ function LiveConversationBody({
             clear of everything below its own position, which is exactly the
             composer stack. A seam this component owns, not a class name.
           */}
+          {signingIn && (
+            <LazyBoundary
+              load={loadChatSignIn}
+              pending={null}
+              componentProps={{
+                engineId: signingIn,
+                engineName: refusingEngineLabel ?? 'this engine',
+                onClose: () => setSigningIn(null),
+                onSignedIn: () => {
+                  setSigningIn(null);
+                  setSignedInAt(Date.now());
+                },
+              }}
+            />
+          )}
           {activeSession.projectSlug ? (
             <LazyBoundary
               load={loadFloatOverChat}

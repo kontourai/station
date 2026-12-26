@@ -236,9 +236,10 @@ If the CSS ceiling needs more room, raise it in 1,000-byte steps to restore
 
 The local hook intentionally does not require a branch to contain the current
 `origin/main`. GitHub's required merge queue synthesizes the candidate from the
-latest protected base and runs `fast-checks`, CodeQL, dependency review, and
+latest protected base and runs `fast-checks`, dependency review, and
 the Windows portable floor, plus the stable iOS verification context, on that
-exact merge-group SHA. A contributor can therefore push one reviewed branch
+exact merge-group SHA (heavy CodeQL runs post-merge on `main` pushes and daily
+schedule). A contributor can therefore push one reviewed branch
 identity while `main` keeps moving; the server-side queue, not repeated local
 merges and test runs, owns composition freshness.
 

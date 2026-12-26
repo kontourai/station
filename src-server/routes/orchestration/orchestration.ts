@@ -90,7 +90,9 @@ import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-ta
 import {
   APPROVAL_MODES,
   type ApprovalMode,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
   type DelegationProvenance,
@@ -121,6 +123,7 @@ import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/s
 import {
   TASK_ROOM_CONTEXT_VERSION,
   type TaskRoomContextSnapshot,
+  type TaskRoomWorkOutcome,
 } from '@kontourai/station-contracts/task-room-work';
 import {
   type HostedTenantRegistry,
@@ -421,6 +424,7 @@ const CHECKPOINT_RESTORE_REASONS = new Set([
   'workspace_changed',
   'workspace_checkpoint_unsupported',
   'workspace_has_active_turn',
+  'workspace_of_active_turn_unknown',
 ]);
 
 function checkpointRestoreReason(error: unknown): string {
@@ -2474,6 +2478,12 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
+      /** The Task a busy Session works for, if this requester may see it. */
+      busyTask?(
+        sessionIds: readonly string[],
+        request: Request,
+        principal: PrincipalRef,
+      ): Promise<{ id: string; title: string } | undefined>;
       onRecorded?(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
@@ -4499,6 +4509,8 @@ export function createOrchestrationRoutes(
       // the winner is still sending a shared stage under the same key.
       if (
         (errorCode(error) === ATTACHMENT_INPUT_UNSUPPORTED_CODE ||
+          errorCode(error) === ATTACHMENT_DISK_LOW_CODE ||
+          errorCode(error) === ATTACHMENT_LIMIT_REACHED_CODE ||
           errorCode(error) === 'client_turn_input_conflict' ||
           (error instanceof OrchestrationCommandDispatchError &&
             error.receipt.status === 'rejected' &&
@@ -6165,7 +6177,7 @@ export function createOrchestrationRoutes(
         };
         class AttachmentsUnavailable extends Error {}
         try {
-          const outcome = await work.module.submit(
+          const submitted = await work.module.submit(
             roomRequest.taskId,
             userId,
             {
@@ -6229,6 +6241,19 @@ export function createOrchestrationRoutes(
               }
             },
           );
+          let outcome: TaskRoomWorkOutcome;
+          if ('busySessionIds' in submitted) {
+            const task = await work.busyTask?.(
+              submitted.busySessionIds,
+              c.req.raw,
+              principal,
+            );
+            outcome = {
+              kind: 'refused',
+              reason: 'folder-busy',
+              ...(task ? { task } : {}),
+            };
+          } else outcome = submitted;
           if (
             outcome.kind === 'recorded' &&
             outcome.record.state !== 'refused'

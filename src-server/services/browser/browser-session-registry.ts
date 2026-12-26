@@ -7,14 +7,17 @@
  * capture. Bounded action history counts truncation even when nobody watches (D6).
  * See docs/guides/browser-workspace.md for lifecycle and authority boundaries.
  */
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { readdir, readlink, rm } from 'node:fs/promises';
+import { basename, join, posix } from 'node:path';
 import {
   BROWSER_PANE_TAB_LIMIT,
   type BrowserNavigationView,
 } from '@kontourai/station-contracts/workspace-browser-pane';
 import { writeJsonDurably } from '@kontourai/station-shared/durable-json-file';
+import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import {
   type BrowserColorScheme,
   browserColorSchemeParams,
@@ -94,8 +97,9 @@ export type BrowserSessionActionKind =
   | 'scrolled'
   | 'inspected'
   | 'script-evaluated'
-  // An agent moved a session it opened into the conversation it acts in.
-  | 'thread-adopted'
+  // A person let a chat's agents use the session, or took it back.
+  | 'chat-allowed'
+  | 'chat-removed'
   // A browser tool call Station refused (detail: the reason code). Recorded
   // so the history shows what an agent TRIED, never counted as driving.
   | 'agent-refused'
@@ -116,7 +120,6 @@ const BROWSER_AGENT_ACTION_KINDS: ReadonlySet<BrowserSessionActionKind> =
     'scrolled',
     'inspected',
     'script-evaluated',
-    'thread-adopted',
   ]);
 
 export interface BrowserSessionAction {
@@ -154,6 +157,8 @@ export interface BrowserSessionAction {
 const NON_DRIVING_KINDS: ReadonlySet<BrowserSessionActionKind> = new Set([
   'agent-refused',
   'control-released',
+  'chat-allowed',
+  'chat-removed',
 ]);
 
 /** An agent's successful input or navigation: what "an agent is driving" means. */
@@ -275,14 +280,16 @@ export const BROWSER_SESSION_PAGE_NOISE_LIMIT = 50;
 /**
  * Bound on an agent's refused calls (review M1). They have their own bound
  * and fold, so an agent retrying against a person's control can never evict
- * what people and agents actually did — `created` included, which
- * `adoptThread` reads.
+ * what people and agents actually did — `created` included, which an agent's
+ * close reads.
  */
 const BROWSER_SESSION_REFUSAL_LIMIT = 20;
 /** A repeat of the same page-originated entry inside this window folds. */
 const PAGE_NOISE_FOLD_MS = 10_000;
 /** Page-originated entries are written to disk at most this often. */
 const PAGE_NOISE_PERSIST_MS = 1_000;
+/** How soon a save the disk refused is tried again, until one succeeds. */
+const PERSIST_RETRY_MS = 5_000;
 const BROWSER_SESSION_SUMMARY_ACTIONS = 5;
 
 const PAGE_NOISE_KINDS: ReadonlySet<BrowserSessionActionKind> = new Set([
@@ -493,6 +500,61 @@ export function redactBrowserUrl(url: string): string {
   }
 }
 
+/** Every person's profile in a Project. */
+export function browserProjectProfilesDir(
+  stationHome: string,
+  projectId: string,
+): string {
+  return join(stationHome, 'browser', 'profiles', digest(projectId));
+}
+
+/** The command line of a process, or `''` when it has ended. */
+function commandLineOf(pid: number): Promise<string> {
+  return new Promise((resolve, reject) =>
+    execFile(
+      'ps',
+      ['-ww', '-o', 'command=', '-p', String(pid)],
+      {
+        timeout: 5_000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: scrubBootInternalSecrets({ ...process.env, LC_ALL: 'C' }),
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        // It answers 1, and says nothing, when there is no such process.
+        if (!error || (error.code === 1 && !stdout.trim())) resolve(stdout);
+        else reject(error);
+      },
+    ),
+  );
+}
+
+/**
+ * Whether a browser this process didn't start has one of these profiles open:
+ * one that outlived a crash of Station, or a second Station on this home. Its
+ * lock names host and pid, but stays behind when a browser is killed, and the
+ * number can be any other program's by now. So the process has to have been
+ * started for this profile. Windows keeps an open file instead, and removing
+ * that fails by itself.
+ */
+async function profileOpenElsewhere(profiles: string): Promise<boolean> {
+  const people = await readdir(profiles).catch(() => []);
+  for (const person of people) {
+    const profile = join(profiles, person);
+    const lock = await readlink(join(profile, 'SingletonLock')).catch(() => '');
+    const pid = Number(lock.slice(lock.lastIndexOf('-') + 1));
+    if (!lock || !Number.isInteger(pid) || pid <= 0) continue;
+    const command = await commandLineOf(pid);
+    // The end of the path: another Station can reach this home by a link.
+    if (
+      command.includes('--user-data-dir=') &&
+      command.includes(join('profiles', basename(profiles), person))
+    )
+      return true;
+  }
+  return false;
+}
+
 export function browserProfileDir(
   stationHome: string,
   profileRef: string,
@@ -517,6 +579,12 @@ export interface BrowserSessionRegistryOptions {
   screenshotDeadlineMs?: number;
   screenshotMaxBytes?: number;
   experienceEnabled?: () => boolean;
+  /**
+   * Whether this Project still exists and is not being deleted. An agent
+   * keeps its Project id after the Project is gone, so without this it could
+   * open a browser there and leave a new profile behind.
+   */
+  projectExists?: (projectId: string) => boolean;
 }
 
 /** A navigation this soon after someone's input is theirs (a link click). */
@@ -555,6 +623,16 @@ export class BrowserSessionRegistry {
   private readonly generations = new Map<string, number>();
   private readonly hosts = new Map<string, HostEntry>();
   private readonly starting = new Map<string, Promise<HostEntry>>();
+  /**
+   * Browsers told to stop whose process has not been seen to end. Their
+   * profile's files are in use until then; one that failed to stop stays.
+   */
+  private readonly stopping = new Map<
+    BrowserHost,
+    { projectId: string; ended: Promise<void> }
+  >();
+  /** Projects whose profiles are being deleted: nothing may open in them. */
+  private readonly removing = new Set<string>();
   /** Attaches in flight per profile; an idle shutdown waits for them. */
   private readonly reservations = new Map<string, number>();
   private readonly changeListeners = new Set<
@@ -574,6 +652,8 @@ export class BrowserSessionRegistry {
   >();
   private stopped = false;
   private persistTimer: NodeJS.Timeout | undefined;
+  /** Sessions whose chat was decided but not stored yet. */
+  private readonly unsavedChats = new Set<string>();
   /** Raised above every stored value when the store was unreadable. */
   private generationFloor = 0;
   private readonly storePath: string;
@@ -788,11 +868,19 @@ export class BrowserSessionRegistry {
     };
   }
 
-  /** Back, forward, reload or stop, within the session's own target. */
+  /**
+   * Back, forward, reload or stop, within the session's own target. `guard`
+   * throws when the caller may no longer act; back and forward ask it again
+   * once they have read the history.
+   */
   async navigateHistory(
     browserSessionId: string,
     direction: BrowserHistoryDirection,
-    options: { generation?: number; actor: BrowserSessionActor },
+    options: {
+      generation?: number;
+      actor: BrowserSessionActor;
+      guard?: () => void;
+    },
   ): Promise<BrowserSessionRecord> {
     this.assertRunning();
     const record = this.requireLive(browserSessionId, options.generation);
@@ -845,6 +933,7 @@ export class BrowserSessionRegistry {
         `There is no page to go ${direction} to.`,
       );
     }
+    options.guard?.();
     // The host refuses an entry whose URL is out of scope. Marked in flight
     // so the page's own commit of it is not recorded a second time.
     await this.whileNavigating(browserSessionId, entry.url, () =>
@@ -870,6 +959,7 @@ export class BrowserSessionRegistry {
       actor: BrowserSessionActor;
       /** `fit`: a pane's size. Else who chose it, and it stays. */
       chosen: 'fit' | 'person' | 'agent';
+      guard?: () => void;
     },
   ): Promise<BrowserSessionRecord> {
     this.assertRunning();
@@ -897,7 +987,12 @@ export class BrowserSessionRegistry {
         : 1;
     try {
       await withinSizeDeadline(
-        applyViewport(cdp, session, browserEffectiveViewport(viewport, zoom)),
+        applyViewport(
+          cdp,
+          session,
+          browserEffectiveViewport(viewport, zoom),
+          options.guard,
+        ),
       );
     } catch (error) {
       // All or nothing: a half-applied emulation (new size, old touch mode)
@@ -1187,15 +1282,56 @@ export class BrowserSessionRegistry {
   }
 
   /**
-   * Bind a session to the conversation acting in it (an agent opening or
-   * reusing it), so the chat that asked can find and float it. The caller
-   * supplies a verified id; this never reads one from a request.
+   * Say which chat a session belongs to: the only one whose agents may use
+   * it, or none. The pages it led to that share its chat go with it, so that
+   * one press decides for all of them. When it had no chat, only this page
+   * joins: other tabs a person has open stay theirs. A page opened later joins
+   * its opener's chat. A person's decision; the caller has checked that they
+   * may use both.
    */
-  setSessionThread(browserSessionId: string, threadId: string): void {
-    const record = this.sessions.get(browserSessionId);
-    if (!record || record.threadId === threadId) return;
-    record.threadId = threadId;
-    this.touch(record);
+  setSessionChat(
+    browserSessionId: string,
+    threadId: string | null,
+    actor: BrowserSessionActor,
+  ): BrowserSessionRecord {
+    const record = this.require(browserSessionId);
+    const before = record.threadId;
+    if ((before ?? null) === threadId) return structuredClone(record);
+    // Every page this one led to, also through one that has closed since. A
+    // Set is walked as it grows.
+    const family = new Set([record]);
+    if (before !== undefined)
+      for (const opener of family)
+        for (const opened of this.sessions.values())
+          if (opened.openerBrowserSessionId === opener.browserSessionId)
+            family.add(opened);
+    const moving = [...family].filter(
+      (page) =>
+        page === record ||
+        (page.threadId === before && page.state !== 'closed'),
+    );
+    // All of them first: whoever hears of one change must find the rest done.
+    for (const moved of moving)
+      if (threadId === null) delete moved.threadId;
+      else moved.threadId = threadId;
+    for (const moved of moving)
+      this.record(
+        moved,
+        threadId === null ? 'chat-removed' : 'chat-allowed',
+        actor,
+      );
+    if (!this.persist())
+      for (const moved of moving) this.unsavedChats.add(moved.browserSessionId);
+    return structuredClone(record);
+  }
+
+  /**
+   * Whether the decision of `setSessionChat` holds only until Station stops:
+   * it is in force, but the disk has refused it so far. Saving is tried again
+   * by itself.
+   */
+  chatUnsaved(browserSessionId: string): boolean {
+    return this.unsavedChats.has(browserSessionId);
   }
 
   /** The screencast producer answered a JavaScript dialog (D6). */
@@ -1487,9 +1623,84 @@ export class BrowserSessionRegistry {
     if (entry && target) {
       entry.targets.delete(record.browserSessionId);
       await entry.host.closeTarget(target.targetId).catch(() => {});
-      this.scheduleIdleShutdown(this.keyOf(record), entry);
+      this.scheduleIdleShutdown(this.profileOf(record), entry);
     }
     return structuredClone(record);
+  }
+
+  /**
+   * Delete everything the browser keeps for a Project: every person's
+   * cookies, logins and page storage, and the records of its sessions.
+   *
+   * Its open sessions are closed first and its browser processes must have
+   * ended before a file is touched. It rejects when a process or a file is
+   * left, and may be called again, also after a restart: the folder follows
+   * from the Project id, not from a record.
+   */
+  async removeProjectProfiles(projectId: string): Promise<void> {
+    if (!isValidBrowserProjectId(projectId))
+      throw new BrowserSessionError(
+        'invalid-project',
+        'The Project id is not valid.',
+      );
+    const inProject = <T extends { projectId: string }>(items: Iterable<T>) =>
+      [...items].filter((item) => item.projectId === projectId);
+    const ofProject = (key: string) => key.startsWith(`${projectId}\u001f`);
+    this.removing.add(projectId);
+    try {
+      await Promise.allSettled(
+        [...this.starting]
+          .filter(([key]) => ofProject(key))
+          .map(([, start]) => start),
+      );
+      for (const record of inProject(this.sessions.values())) {
+        if (record.state === 'closed') continue;
+        record.state = 'closed';
+        record.endReason = 'closed';
+        // Whoever is watching or driving it learns it here.
+        this.record(record, 'closed', SYSTEM);
+      }
+      for (const [key, entry] of [...this.hosts]) {
+        if (!ofProject(key)) continue;
+        this.hosts.delete(key);
+        entry.offExit();
+        if (entry.idleTimer) clearTimeout(entry.idleTimer);
+        void this.stopHost(projectId, entry.host).catch(() => {});
+      }
+      for (const [host, { projectId: owner, ended }] of [...this.stopping]) {
+        if (owner !== projectId) continue;
+        await ended.catch(() => this.stopHost(projectId, host));
+      }
+      const profiles = browserProjectProfilesDir(
+        this.options.stationHome,
+        projectId,
+      );
+      if (await profileOpenElsewhere(profiles))
+        throw new Error('Another process still has a Browser profile open.');
+      await rm(profiles, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
+      for (const record of inProject(this.sessions.values())) {
+        this.sessions.delete(record.browserSessionId);
+        this.lastInput.delete(record.browserSessionId);
+      }
+      for (const key of [...this.generations.keys()])
+        if (ofProject(key)) this.generations.delete(key);
+      this.write();
+    } finally {
+      this.removing.delete(projectId);
+    }
+  }
+
+  private stopHost(projectId: string, host: BrowserHost): Promise<void> {
+    const ended = host.shutdown().then(() => {
+      this.stopping.delete(host);
+    });
+    this.stopping.set(host, { projectId, ended });
+    return ended;
   }
 
   /** Server stop: shut every browser down; live sessions become needs-reopen. */
@@ -1616,7 +1827,7 @@ export class BrowserSessionRegistry {
       if (left > 0) this.reservations.set(profile.key, left);
       else this.reservations.delete(profile.key);
       if (entry && this.hosts.get(profile.key) === entry)
-        this.scheduleIdleShutdown(profile.key, entry);
+        this.scheduleIdleShutdown(profile, entry);
     }
   }
 
@@ -1654,6 +1865,16 @@ export class BrowserSessionRegistry {
   }
 
   private ensureHost(profile: BrowserProfile): Promise<HostEntry> {
+    if (
+      this.removing.has(profile.projectId) ||
+      this.options.projectExists?.(profile.projectId) === false
+    )
+      return Promise.reject(
+        new BrowserSessionError(
+          'invalid-project',
+          'This Project was deleted, or is being deleted.',
+        ),
+      );
     const existing = this.hosts.get(profile.key);
     if (existing) return Promise.resolve(existing);
     const pending = this.starting.get(profile.key);
@@ -1717,7 +1938,7 @@ export class BrowserSessionRegistry {
             this.record(record, 'closed', SYSTEM);
           }
         }
-        this.scheduleIdleShutdown(profile.key, entry);
+        this.scheduleIdleShutdown(profile, entry);
       });
       const offPopup = host.onPopup?.((openerTargetId, target, url) => {
         const openerId = [...entry.targets].find(
@@ -1807,7 +2028,10 @@ export class BrowserSessionRegistry {
     for (const record of changed) this.notify(record);
   }
 
-  private scheduleIdleShutdown(key: string, entry: HostEntry): void {
+  private scheduleIdleShutdown(
+    { projectId, key }: Pick<BrowserProfile, 'projectId' | 'key'>,
+    entry: HostEntry,
+  ): void {
     const busy = () =>
       entry.targets.size > 0 || (this.reservations.get(key) ?? 0) > 0;
     if (busy() || entry.idleTimer) return;
@@ -1816,7 +2040,7 @@ export class BrowserSessionRegistry {
       if (this.hosts.get(key) !== entry || busy()) return;
       this.hosts.delete(key);
       entry.offExit();
-      void entry.host.shutdown().catch(() => {});
+      void this.stopHost(projectId, entry.host).catch(() => {});
     }, this.options.idleShutdownMs ?? DEFAULT_BROWSER_IDLE_SHUTDOWN_MS);
     entry.idleTimer.unref?.();
   }
@@ -1994,12 +2218,12 @@ export class BrowserSessionRegistry {
     return entry;
   }
 
-  private persistSoon(): void {
+  private persistSoon(delay = PAGE_NOISE_PERSIST_MS): void {
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => {
       this.persistTimer = undefined;
       this.persist();
-    }, PAGE_NOISE_PERSIST_MS);
+    }, delay);
     this.persistTimer.unref?.();
   }
 
@@ -2021,6 +2245,7 @@ export class BrowserSessionRegistry {
         this.generations.set(key, generation);
     }
     const nowMs = this.now().getTime();
+    const dropped: BrowserSessionRecord[] = [];
     for (const record of parsed.sessions ?? []) {
       if (!record || typeof record.browserSessionId !== 'string') continue;
       if (!isValidBrowserProjectId(record.projectId)) continue;
@@ -2033,8 +2258,10 @@ export class BrowserSessionRegistry {
       if (
         record.state === 'closed' &&
         nowMs - Date.parse(record.updatedAt) > CLOSED_RETENTION_MS
-      )
+      ) {
+        dropped.push(record);
         continue;
+      }
       // Records from before #90 D13 ran on this Station.
       if (typeof record.hostId !== 'string')
         record.hostId = LOCAL_BROWSER_HOST_ID;
@@ -2069,20 +2296,41 @@ export class BrowserSessionRegistry {
       }
       this.sessions.set(record.browserSessionId, record);
     }
+    const openerOf = openersPast(dropped);
+    for (const record of this.sessions.values())
+      Object.assign(record, openerOf(record));
   }
 
-  private persist(): void {
+  /** Whether the disk took it; if not, it is tried again. */
+  private persist(): boolean {
+    try {
+      this.write();
+      return true;
+    } catch {
+      // The in-memory registry stays authoritative for this process; the
+      // store decides what the next one starts from.
+      return false;
+    }
+  }
+
+  /** Throws when the disk refuses; whoever asked, it is tried again. */
+  private write(): void {
     if (this.persistTimer) {
       clearTimeout(this.persistTimer);
       this.persistTimer = undefined;
     }
-    const sessions = [...this.sessions.values()]
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, MAX_STORED_SESSIONS);
+    const newest = [...this.sessions.values()].sort((a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt),
+    );
+    const sessions = newest.slice(0, MAX_STORED_SESSIONS);
+    const openerOf = openersPast(newest.slice(MAX_STORED_SESSIONS));
     const store: StoreShape = {
       version: STORE_VERSION,
       generations: Object.fromEntries(this.generations),
-      sessions: sessions.map(({ favicon: _favicon, ...record }) => record),
+      sessions: sessions.map(({ favicon: _favicon, ...record }) => ({
+        ...record,
+        ...openerOf(record),
+      })),
     };
     try {
       mkdirSync(join(this.options.stationHome, 'browser'), {
@@ -2090,11 +2338,39 @@ export class BrowserSessionRegistry {
         mode: 0o700,
       });
       writeJsonDurably(this.storePath, store);
-    } catch {
-      // Persistence is advisory for restart display; the in-memory registry
-      // stays authoritative for this process.
+    } catch (error) {
+      // A stopped registry leaves the file to whoever opens it next.
+      if (!this.stopped) this.persistSoon(PERSIST_RETRY_MS);
+      throw error;
     }
+    this.unsavedChats.clear();
   }
+}
+
+/**
+ * Records leave the store with age. What a dropped page opened is then linked
+ * to the page before it, so a page still leads to all it led to.
+ */
+function openersPast(dropped: readonly BrowserSessionRecord[]) {
+  const gone = new Map(
+    dropped.map((page) => [page.browserSessionId, page.openerBrowserSessionId]),
+  );
+  return ({
+    openerBrowserSessionId,
+  }: BrowserSessionRecord): Pick<
+    BrowserSessionRecord,
+    'openerBrowserSessionId'
+  > => {
+    let opener = openerBrowserSessionId;
+    const passed = new Set<string>();
+    while (opener !== undefined && gone.has(opener) && !passed.has(opener)) {
+      passed.add(opener);
+      opener = gone.get(opener);
+    }
+    return opener === openerBrowserSessionId
+      ? {}
+      : { openerBrowserSessionId: opener };
+  };
 }
 
 function isPageNoise(entry: BrowserSessionAction): boolean {

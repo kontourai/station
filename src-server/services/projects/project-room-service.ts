@@ -23,10 +23,12 @@ import {
   type ProjectRoomPresence,
 } from '@kontourai/station-contracts/project-room-browser';
 import { createLogger } from '../../utils/logger.js';
+import { AttachmentRefusedError } from '../orchestration/attachment-blob-store.js';
 import {
   isProjectAccessUnanswered,
   ProjectAccessUnansweredError,
 } from './project-access-recheck.js';
+import type { DeletedProject } from './project-room-deletion.js';
 import { ProjectRoomRefusal, ProjectRoomStore } from './project-room-store.js';
 import {
   ProjectRoomFilesUnavailable,
@@ -120,6 +122,11 @@ export interface ProjectRoomAttachmentPort {
    * when the store could not prove its references and nothing changed.
    */
   release(binding: readonly string[], ids: readonly string[]): ReclaimOutcome;
+  /** Gives up every file under `prefix` (`ProjectRoomAttachments.clearUnder`). */
+  clearUnder(
+    prefix: readonly string[],
+    named: readonly (readonly string[])[],
+  ): ReclaimOutcome;
   /** Releases files no standing message needs (`ProjectRoomAttachments.sweep`). */
   sweep(
     binding: readonly string[],
@@ -188,6 +195,55 @@ export class ProjectRoomService {
     }
   }
   /**
+   * Deletes the channels of a Project that is gone, with their messages and
+   * files. It decides nothing: the caller has deleted the Project. Safe to run
+   * again; the messages go last, because only they say whose the files are.
+   *
+   * `complete` is false when something is still to do: run it again later.
+   */
+  async deleteProject(
+    project: DeletedProject,
+    outside: {
+      /** Forgets what these requests sent to an Agent. */
+      forgetRequests(requestIds: readonly string[]): boolean;
+      /** Forgets the coordinator's rows of this Project. */
+      forgetCoordinator(localProjectId: string): boolean;
+      /** Members who may have left a file without ever writing a message. */
+      members?: readonly { kind: string; id: string }[];
+    },
+  ): Promise<{ complete: boolean; roomIds: string[]; sessionIds: string[] }> {
+    const remains = this.store.remainsOf(project);
+    const roomIds = remains.rooms.map((room) => room.roomId);
+    const found = { roomIds, sessionIds: remains.sessionIds };
+    if (this.attachments && remains.rooms.length) {
+      const released = await this.underFileLock(async () => {
+        const outcome = this.attachments!.clearUnder(
+          [project.stationId, project.localProjectId],
+          remains.rooms.flatMap((room) =>
+            [...room.people, ...(outside.members ?? [])].map((person) => [
+              project.stationId,
+              project.localProjectId,
+              room.portableProjectId,
+              room.roomId,
+              person.kind,
+              person.id,
+            ]),
+          ),
+        );
+        return outcome === 'reclaimed';
+      });
+      // Without the messages nobody could find these files again.
+      if (!released) return { ...found, complete: false };
+    }
+    // Each is `false` while its words can still be in the file: ask again.
+    const cleared = [
+      outside.forgetRequests(remains.requestIds),
+      outside.forgetCoordinator(project.localProjectId),
+      this.store.deleteProject(project),
+    ];
+    return { ...found, complete: cleared.every(Boolean) };
+  }
+  /**
    * Refused input (a validation, the per-room cap) is invalid; a store that
    * cannot prove its references or could not write is unavailable.
    */
@@ -201,6 +257,8 @@ export class ProjectRoomService {
       // input.
       if (error instanceof ProjectRoomFilesUnavailable)
         throw new ProjectRoomRefusal('files_unavailable');
+      if (error instanceof AttachmentRefusedError)
+        throw new ProjectRoomRefusal('disk_low');
       throw new ProjectRoomRefusal('invalid');
     }
   }

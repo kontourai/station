@@ -587,11 +587,14 @@ describe('FilePreviewPane', () => {
     );
 
     chooseMenuAction('Remove from conversation');
-    expect(removeFileMock).toHaveBeenCalledWith({
-      projectSlug: 'demo',
-      path: 'src/example.ts',
-      lineRange: { start: 12, end: 18 },
-    });
+    expect(removeFileMock).toHaveBeenCalledWith(
+      {
+        projectSlug: 'demo',
+        path: 'src/example.ts',
+        lineRange: { start: 12, end: 18 },
+      },
+      undefined,
+    );
     expect(addFileMock).not.toHaveBeenCalled();
   });
 
@@ -629,6 +632,7 @@ describe('FilePreviewPane', () => {
         lineRange: { start: 12, end: 18 },
       },
       expect.objectContaining({ content: 'const exact = true;' }),
+      undefined,
     );
   });
 

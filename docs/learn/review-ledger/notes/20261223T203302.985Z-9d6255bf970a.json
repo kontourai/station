@@ -1,0 +1,25 @@
+{
+  "revision": "b7bc9ea773a38c097ebda1c3b00634a20a668436",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"run-test-mutations.mjs changed one case: it edits the current return line of the worktree diff reader. Checked what this page says about mutation proofs; it names no single case, so it still holds.","inputs":["docs/architecture/module-map.md","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"run-test-mutations.mjs changed one case: it edits the current return line of the worktree diff reader. Checked what this page says about mutation proofs; it names no single case, so it still holds.","inputs":["docs/architecture/modules/verification-and-evidence.md","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"run-test-mutations.mjs changed one case: it edits the current return line of the worktree diff reader. Checked what this page says about mutation proofs; it names no single case, so it still holds.","inputs":["docs/guides/development.md","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The action inventory gained one entry, for the commit list. Checked the passage that points there; the rule it states is unchanged.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The action inventory gained one entry, for the commit list. Checked the passage that points there; the rule it states is unchanged.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The action inventory gained one entry, for the commit list. Checked the passage that points there; the rule it states is unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The action inventory gained one entry, for the commit list. Checked the passage that points there; the rule it states is unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/testing.md","note":"The resource manifest gained one entry: the commit choice test runs real Git processes. Checked the passage on declaring process tests; the rule is unchanged and was followed.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The resource manifest gained one entry: the commit choice test runs real Git processes. Checked the passage on declaring process tests; the rule is unchanged and was followed.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The resource manifest gained one entry: the commit choice test runs real Git processes. Checked the passage on declaring process tests; the rule is unchanged and was followed.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

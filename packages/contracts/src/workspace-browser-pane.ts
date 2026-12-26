@@ -363,6 +363,8 @@ export interface BrowserSessionView {
   principalKey: string;
   reach: 'operator' | 'project';
   threadId?: string;
+  /** The last change of `threadId` is in force but not stored yet. */
+  chatUnsaved?: true;
   url: string;
   /** Observed page title, when available from the host. */
   title?: string;

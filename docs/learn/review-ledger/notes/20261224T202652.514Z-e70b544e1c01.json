@@ -1,0 +1,19 @@
+{
+  "revision": "14573dc55f45984ac98c3c58280a8089efff55cd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the change to the Review layout: a link to a review that is gone is said in the review list instead of a toast, and the page's parts share one edge. The map makes no claim about either.","inputs":["docs/architecture/module-map.md","src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Read the change to the Review layout: a link to a review that is gone is said in the review list instead of a toast, and the page's parts share one edge. The page describes who owns reviews and evidence, not how the list says this.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read the change to the Review layout: a link to a review that is gone is said in the review list instead of a toast, and the page's parts share one edge. The page makes no claim about the Review layout's messages.","inputs":["docs/contexts/operations/CONTEXT.md","src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Only two Gallery screens of the Review layout changed what they expect: the new words and the shared edge. How the Gallery freezes and captures motion is unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Gallery passages: naming screens, frozen animations, waiting for reads, the error-surface checks and the retry rule. This change edits only what two Review screens expect.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The page names the Gallery's sample automation and the unpaired tour. This change edits only what two Review screens expect.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The usage-sharing, outbox and feedback scenes of the Gallery are unchanged; this change edits only what two Review screens expect.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

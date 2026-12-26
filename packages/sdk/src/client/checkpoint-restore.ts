@@ -15,6 +15,7 @@ import { rethrowDeadline } from './request-deadline';
 export type CheckpointRestoreRefusalReason =
   | 'workspace_changed'
   | 'workspace_has_active_turn'
+  | 'workspace_of_active_turn_unknown'
   | 'preview_invalid'
   | 'checkpoint_missing'
   | 'checkpoint_pruned'

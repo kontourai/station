@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,12 +12,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import type { FileEntry } from '../file-tree-service.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   fileTreeOps: { add: vi.fn() },
 }));
 
-const { FileTreeService } = await import('../file-tree-service.js');
+const { FileTreeService, isAccessRefusal } = await import(
+  '../file-tree-service.js'
+);
 const { FileMentionIndex } = await import('../file-mention-index.js');
 
 const makeTempDir = trackTempDirs();
@@ -41,17 +45,97 @@ describe('FileTreeService', () => {
   });
 
   test('listDirectory returns files and directories', async () => {
-    const entries = await svc.listDirectory(dir);
+    const { entries } = await svc.listDirectory(dir);
     const names = entries.map((e) => e.name);
     expect(names).toContain('index.ts');
     expect(names).toContain('src');
   });
 
   test('listDirectory skips node_modules', async () => {
-    const entries = await svc.listDirectory(dir, { depth: 3 });
+    const { entries } = await svc.listDirectory(dir, { depth: 3 });
     const allPaths = JSON.stringify(entries);
     expect(allPaths).not.toContain('node_modules');
   });
+
+  test('a folder with many files hides nothing beside it: it is marked and lists on its own', async () => {
+    mkdirSync(join(dir, 'assets'));
+    for (let i = 1; i <= 520; i += 1)
+      writeFileSync(join(dir, 'assets', `tile-${i}.svg`), '');
+    writeFileSync(join(dir, 'zebra.md'), '');
+
+    const { entries, truncated, total } = await svc.listDirectory(dir);
+    expect(truncated).toBe(false);
+    expect(total).toBe(entries.length);
+    expect(entries.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['assets', 'index.ts', 'src', 'zebra.md']),
+    );
+    expect(entries.find(({ name }) => name === 'assets')).toMatchObject({
+      children: [],
+      contents: 'not-loaded',
+    });
+    // The other folder is still opened.
+    const src = entries.find(({ name }) => name === 'src')!;
+    expect(src.contents).toBeUndefined();
+    expect(src.children!.length).toBeGreaterThan(0);
+
+    const alone = await svc.listDirectory(join(dir, 'assets'), { depth: 0 });
+    expect(alone.entries).toHaveLength(520);
+    expect(alone.entries[1]!.name).toBe('tile-2.svg');
+  });
+
+  test('a folder below the asked depth is marked, never shown as empty', async () => {
+    mkdirSync(join(dir, 'a', 'b', 'c', 'd', 'e'), { recursive: true });
+    mkdirSync(join(dir, 'really-empty'));
+    const { entries } = await svc.listDirectory(dir);
+    const at = (path: string) =>
+      path
+        .split('/')
+        .reduce<FileEntry[]>(
+          (level, name) => level.find((e) => e.name === name)!.children!,
+          entries,
+        );
+    expect(at('a/b/c')).toMatchObject([
+      { path: 'a/b/c/d', contents: 'not-loaded' },
+    ]);
+    expect(
+      entries.find(({ name }) => name === 'really-empty'),
+    ).not.toHaveProperty('contents');
+  });
+
+  test('says when one folder holds more than an answer carries', async () => {
+    for (const name of ['c.md', 'd.md', 'node_modules-notes.md'])
+      writeFileSync(join(dir, name), '');
+    const whole = await svc.listDirectory(dir, { depth: 0 });
+    const { entries, truncated, total } = await svc.listDirectory(dir, {
+      depth: 0,
+      maxEntries: 2,
+    });
+    expect(truncated).toBe(true);
+    // The same first entries, and how many there are in all.
+    expect(entries).toEqual(whole.entries.slice(0, 2));
+    expect(total).toBe(whole.entries.length);
+  });
+
+  test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'a folder Station may not read says so, inside a list and on its own',
+    async () => {
+      const locked = join(dir, 'locked');
+      mkdirSync(locked);
+      writeFileSync(join(locked, 'a.txt'), '');
+      chmodSync(locked, 0o000);
+      try {
+        const { entries } = await svc.listDirectory(dir);
+        expect(entries.find(({ name }) => name === 'locked')!.contents).toBe(
+          'unreadable',
+        );
+        await expect(svc.listDirectory(locked)).rejects.toSatisfy(
+          isAccessRefusal,
+        );
+      } finally {
+        chmodSync(locked, 0o755);
+      }
+    },
+  );
 
   test('listDirectory yields to the event loop while traversing files', async () => {
     for (let i = 0; i < 100; i += 1) writeFileSync(join(dir, `entry-${i}`), '');
@@ -60,7 +144,7 @@ describe('FileTreeService', () => {
       heartbeats += 1;
     }, 1);
     try {
-      const entries = await svc.listDirectory(dir);
+      const { entries } = await svc.listDirectory(dir);
       expect(entries.length).toBeGreaterThanOrEqual(100);
       expect(heartbeats).toBeGreaterThan(0);
     } finally {
@@ -176,6 +260,28 @@ describe('FileTreeService', () => {
       join('src', 'app.ts'),
       join('app-config', 'settings.json'),
     ]);
+  });
+
+  test('searchFiles by name matches what was typed, and counts only that', async () => {
+    mkdirSync(join(dir, 'envoy'));
+    writeFileSync(join(dir, 'envoy', 'plan-v.md'), '');
+    writeFileSync(join(dir, '.env.sample'), '');
+    const paths = async (query: string) =>
+      (await svc.searchFiles(dir, query, 1, 'name')).entries.map(
+        ({ path }) => path,
+      );
+    // Scattered letters match a mention, never a filter.
+    const { scanTruncated, entries } = await svc.searchFiles(
+      dir,
+      '.env',
+      1,
+      'name',
+    );
+    expect(entries.map(({ path }) => path)).toEqual(['.env.sample']);
+    expect(scanTruncated).toBe(false);
+    // Names only, until the query names a folder.
+    expect(await paths('envoy')).toEqual(['envoy']);
+    expect(await paths('envoy/pl')).toEqual(['envoy/plan-v.md']);
   });
 
   test('searchFiles reports truncation when the index hits its cap', async () => {

@@ -13,7 +13,9 @@ choose **Open** beside an imported skill or **Done** to return to the list.
 If some files failed, fix them and use **Choose different files** to select
 only those files.
 
-A skill’s detail shows how often it ran, its word count, its command and inputs, and the agents that use it. **Readable** displays the instructions as Markdown. **Source** shows the text as written. Choose **Use** to supply any inputs, pick an agent and start a new chat. Choose **Edit** to change a writable skill.
+A skill’s detail shows how often it ran, its word count, its command and inputs, and the agents that use it. **Readable** displays the instructions as Markdown. **Source** shows the text as written. Choose **Use** to supply any inputs, pick an agent and start a new chat. Choose **Edit** to change a writable skill. Agents that have the skill use the new version from their next message.
+
+If the same skill is saved in another tab, by an agent or by another person while you edit it, what you typed stays. When you both changed the same field, Station says so. **Compare** shows both versions, and nothing newer is replaced until you choose **Replace with mine**.
 
 **Browse** shows published skills from the sources used in **Apps › Discover**. Select a skill to read its instructions, then choose **Add to my skills**. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on **Offer to every agent**.
 

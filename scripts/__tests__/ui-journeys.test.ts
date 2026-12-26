@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { getProductE2EExecutionPhases } from '../../tests/e2e-manifest.mjs';
-import { evaluateJourney, journeyContract } from '../ui-journeys.mjs';
+import {
+  evaluateJourney,
+  journeyContract,
+  publicReport,
+} from '../ui-journeys.mjs';
 
 const contract = journeyContract('product');
 const passed = contract.requiredObservations.map(
@@ -79,4 +83,28 @@ describe('weekly UI journeys', () => {
       ).toBeGreaterThan(0);
     },
   );
+});
+
+it('keeps a report that does not say which private test is red', () => {
+  const test = (file: string, title: string, status: string) => ({
+    file: `tests/${file}.spec.ts`,
+    title,
+    results: [status],
+  });
+  const red = test('paired-device-chat', 'a stranger reads along', 'failed');
+  const report = publicReport({
+    status: 'FAIL',
+    incomplete: [red],
+    wrongBrowser: [],
+    observations: [
+      red,
+      test('paired-device-chat', 'a device sends', 'passed'),
+      test('settings', 'text size stays', 'failed'),
+    ],
+  });
+  expect(JSON.stringify(report)).not.toContain('stranger');
+  expect(
+    report.observations.map(({ title }: { title: string }) => title),
+  ).toEqual(['details with the owner', 'a device sends', 'text size stays']);
+  expect(report.status).toBe('FAIL');
 });

@@ -1,0 +1,23 @@
+{
+  "revision": "29fe00c90539989951a57a75fcb94a5d6459592c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task message box, its notices and the Task view's layout. It names owners only; none describes where a notice stands or what becomes of a request.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Read the lines that cite the Task workspace view. They concern whose Station a conversation belongs to; the change only places the message box's notices in an empty Task.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Read the refusal and recovery paragraphs against the merged message box: a refused request posts nothing and leaves the Task's status, now also pinned by the route test; the rest stands as rewritten.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/__tests__/task-room-work.routes.test.ts","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the lines on uncertain responses and the Task's first message. They do not describe the message box's notices or their place.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the steps that cite the Task view. They name views and saved results, not the place of a notice in an empty Task.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Read the lines on draft and uncertain-operation recovery. The journal in the tab and explicit sending after a reload are unchanged by the merge.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched for layout, notice and message box. The page reports convergence and access runs; none depends on where a notice stands.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the Task chat paragraphs after the merge: drafts per room, the brief choice and the busy folder text all still hold.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Looked at the picture: the Task Plan tab with the saved brief in reading mode. The change only touches the Chat tab of an empty Task.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

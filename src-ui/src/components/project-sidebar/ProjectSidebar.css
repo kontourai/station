@@ -83,7 +83,7 @@
 
 :root.is-desktop-mac .sidebar--collapsed .sidebar__header {
   height: auto;
-  padding-left: 4px;
+  padding-inline: 4px;
   padding-top: 36px;
 }
 
@@ -201,9 +201,8 @@
    collapsed row keeps its button and drops only its text label. */
 .sidebar--collapsed .sidebar__section-label--projects {
   display: flex;
-  justify-content: center;
-  margin: var(--k-space-3) 0 var(--k-space-1);
-  padding: var(--k-space-1) 0;
+  margin: var(--k-space-2) 0 0;
+  padding: var(--k-space-2) 0 0;
 }
 
 .sidebar--collapsed .sidebar__section-label-text {
@@ -265,13 +264,49 @@
   position: relative;
 }
 
+/* With a mouse the name has the whole row. Its buttons lie over the end of it
+   while the row is pointed at or a key is on it, and the name fades out under
+   them, so nothing moves. The touch block below sets the variables: there the
+   name and the buttons stand side by side. */
 .sidebar__project-row-main {
   position: relative;
-  display: flex;
+  display: var(--row-display, grid);
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
   align-items: center;
+  --row-buttons: 12px;
+}
+
+.sidebar__project-row-main:has(.sidebar__project-actions) {
+  --row-buttons: 56px;
+}
+
+.sidebar__project-row-main:has(.sidebar__reorder-handle) {
+  --row-buttons: 80px;
+}
+
+.sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
+  > :is(
+    .sidebar__project-disclosure,
+    .sidebar__project-actions,
+    .sidebar__reorder-handle
+  ) {
+  opacity: var(--row-button-rest, 0);
+}
+
+.sidebar__project-row-main:is(:hover, :has(:focus-visible, .is-active))
+  :is(.sidebar__project-name, .sidebar__project-attention-count) {
+  mask-image: var(
+    --row-fade,
+    linear-gradient(
+      to left,
+      transparent var(--row-buttons),
+      #000 calc(var(--row-buttons) + 16px)
+    )
+  );
 }
 
 .sidebar__project-btn {
+  grid-area: 1 / 1 / auto / -1;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -325,10 +360,6 @@
   padding: 0 var(--k-space-2);
 }
 
-.sidebar--collapsed .sidebar__row-placeholder {
-  padding: var(--k-space-2) 0;
-}
-
 /* New chat's outlined row: its border and the gap below it (QuietSidebar.css). */
 .sidebar__row-placeholder--new-chat {
   margin-bottom: var(--k-space-2);
@@ -344,11 +375,6 @@
 
 .sidebar__project-btn--active {
   font-weight: var(--st-w-medium);
-}
-
-.sidebar--collapsed .sidebar__project-btn {
-  justify-content: center;
-  padding: var(--k-space-2) 0;
 }
 
 .sidebar__project-name {
@@ -386,6 +412,7 @@
    or the handle itself is focused, so the rail stays quiet; it is still in the
    tab order either way, which is what keeps keyboard reorder reachable. */
 .sidebar__reorder-handle {
+  grid-area: 1 / 4;
   flex: 0 0 auto;
   margin-inline-end: var(--k-space-2);
   display: inline-flex;
@@ -399,13 +426,7 @@
   background: transparent;
   color: var(--text-muted);
   cursor: grab;
-  opacity: 0;
   touch-action: none;
-}
-
-.sidebar__project-row-main:hover .sidebar__reorder-handle,
-.sidebar__reorder-handle:focus-visible {
-  opacity: 1;
 }
 
 .sidebar__reorder-handle:hover {
@@ -422,6 +443,30 @@
    button reserves both the width and the height so a project name never runs
    underneath it and adjacent handles never overlap. */
 @media (pointer: coarse), (max-width: 768px) {
+  /* No hover to reveal a row's buttons: they stand beside the name. */
+  .sidebar {
+    --row-display: flex;
+    --row-fade: none;
+  }
+
+  .sidebar__project-disclosure[aria-expanded="true"],
+  .sidebar__project-actions--touch,
+  .sidebar__reorder-handle {
+    --row-button-rest: 1;
+  }
+
+  /* What is not drawn at rest takes no room and no press, so a Project's
+     number stands directly before its menu. */
+  .sidebar__project-row-main:not(:hover, :focus-within)
+    > :is(
+      .sidebar__project-actions:not(.sidebar__project-actions--touch),
+      .sidebar__project-disclosure[aria-expanded="false"]
+    ) {
+    position: absolute;
+    inset-inline-end: 0;
+    pointer-events: none;
+  }
+
   .sidebar__home-button {
     min-height: 44px;
   }
@@ -437,18 +482,8 @@
   }
 
   .sidebar__reorder-handle {
-    opacity: 1;
     width: 44px;
     height: 44px;
-  }
-
-  .chat-sidebar-toolbar,
-  .chat-sidebar-group__new {
-    --touch-target-min: 44px;
-  }
-
-  .chat-sidebar-toolbar__search kbd {
-    display: none;
   }
 
   /* Separate flex items keep navigation and reorder targets disjoint. */
@@ -519,6 +554,7 @@
 }
 
 .sidebar__project-disclosure {
+  grid-area: 1 / 2;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -538,11 +574,6 @@
   width: var(--st-icon-sm);
   height: var(--st-icon-sm);
   flex: none;
-}
-
-.sidebar--collapsed .sidebar__project-attention-count {
-  right: auto;
-  left: 2px;
 }
 
 .sidebar__popover {
@@ -611,7 +642,7 @@
 
 /* NavRow renders a bare icon. Center it in the same column as Home and Projects. */
 .sidebar:not(.sidebar--collapsed) .sidebar__nav-btn > svg:first-child {
-  margin-inline: calc((var(--sidebar-icon-slot) - var(--st-icon)) / 2);
+  margin-inline: calc((var(--sidebar-icon-slot) - var(--panel-icon)) / 2);
 }
 
 .sidebar__nav-btn--pending {
@@ -636,14 +667,93 @@
   }
 }
 
-.sidebar--collapsed .sidebar__nav-btn {
+/* ── The rows' icons ──────────────────────────────────────────────────────
+   One rule for every row from New chat to Updates, in the wide panel and the
+   narrow one, so that no icon is sized by itself: one box, one line width and
+   one ink. `narrow-panel.geometry.test.tsx` measures both. */
+.sidebar {
+  --panel-icon: 18px;
+  --panel-mark: var(--panel-icon);
+}
+
+.sidebar--collapsed {
+  --panel-icon: var(--st-icon-lg);
+}
+
+.sidebar
+  :is(
+    .sidebar__nav-icon,
+    .sidebar__nav-btn,
+    .sidebar__board-glyph,
+    .sidebar__section-add,
+    .updates-control__icon
+  )
+  > svg[stroke="currentColor"] {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--panel-icon);
+  height: var(--panel-icon);
+  color: var(--st-text-muted);
+  stroke-width: 1.5px;
+
+  & * {
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* The set drawn on 24 units fills more of its box than the one on 16. */
+  &[viewBox="0 0 24 24"] {
+    padding: 1px;
+  }
+
+  :is([aria-current="page"], button:hover) & {
+    color: var(--st-text);
+  }
+}
+
+/* ── The narrow panel ───────────────────────────────────────────────────
+   A row has the control's height and its icon in the middle. */
+.sidebar--collapsed
+  :is(
+    .sidebar__project-btn,
+    .sidebar__nav-btn,
+    .sidebar__row-placeholder,
+    .sidebar__section-add,
+    .updates-control
+  ) {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
   justify-content: center;
+  width: 100%;
+  height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  min-height: 0;
   padding: 0;
 }
 
-.sidebar--collapsed .sidebar__nav-btn svg {
-  width: var(--st-icon-lg);
-  height: var(--st-icon-lg);
+/* A Project's tile is larger than an icon and keeps the same distance. */
+.sidebar--collapsed .sidebar__project-row {
+  --panel-mark: 28px;
+}
+
+.sidebar--collapsed .sidebar__project-row .sidebar__project-btn {
+  height: max(40px, var(--touch-target-min, 0px));
+}
+
+/* On the corner of the icon's or the tile's box. */
+.sidebar--collapsed
+  :is(
+    .nav-row__dot,
+    .sidebar__quiet-dot,
+    .sidebar__pinned-dot,
+    .updates-control__indicator
+  ) {
+  position: absolute;
+  inset: calc(50% - var(--panel-mark) / 2 - 1px) auto auto
+    calc(50% + var(--panel-mark) / 2 + 1px);
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  margin: 0;
+  translate: -50% -50%;
 }
 
 .sidebar__nav-icon {
@@ -653,44 +763,6 @@
   flex: 0 0 var(--sidebar-icon-slot);
   align-items: center;
   justify-content: center;
-}
-
-.sidebar__recent-task {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  min-height: 44px;
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
-}
-.sidebar__recent-task:hover {
-  background: var(--bg-hover);
-}
-.sidebar__recent-task span,
-.sidebar__recent-task small {
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar__recent-task span {
-  /* Row size — archive#1300: this had no rule at all and inherited the
-     root default, rendering as the largest text in the sidebar. */
-  font-size: var(--st-body);
-}
-.sidebar__recent-task small {
-  /* Metadata size, matching the status line's session count. */
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-}
-.sidebar--collapsed .sidebar__recent-task {
-  display: none;
 }
 
 .sidebar--collapsed .sidebar__nav-btn .nav-row__label,
@@ -704,9 +776,9 @@
     padding-left: max(14px, var(--titlebar-inset-left, 0px));
   }
 
-  .sidebar .sidebar__project-disclosure {
-    width: 44px;
-    height: 44px;
+  /* In one column with the rows' own menus under it. */
+  .sidebar__section-add {
+    margin-inline-end: calc(var(--k-space-2) * -1);
   }
 
   .sidebar {
@@ -788,13 +860,11 @@
   font-size: var(--k-text-sm);
 }
 
-.sidebar__project-row:not(:hover):not(:focus-within)
-  .sidebar__project-disclosure[aria-expanded="false"] {
-  opacity: 0;
-}
-
 .sidebar__project-actions {
+  grid-area: 1 / 3;
   flex: none;
+  padding: 0;
+  line-height: 1;
   min-inline-size: 32px;
   min-block-size: 32px;
   color: var(--st-text);
@@ -802,23 +872,6 @@
   border: 0;
   border-radius: var(--k-radius-control);
   cursor: pointer;
-  opacity: 0;
-}
-
-.sidebar__project-row:not(:hover):not(:focus-within)
-  .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
-    .is-active
-  ) {
-  position: absolute;
-  inset-inline-end: 0;
-  pointer-events: none;
-}
-
-.sidebar__project-row:hover .sidebar__project-actions,
-.sidebar__project-row:focus-within .sidebar__project-actions,
-.sidebar__project-actions--touch,
-.sidebar__project-actions.is-active {
-  opacity: 1;
 }
 
 .sidebar__project-actions:hover {

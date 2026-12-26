@@ -1,0 +1,13 @@
+{
+  "revision": "cea5a01fe59f6094e3fe90692847df1dd986ff8d",
+
+  "notes": [
+    {"path":"README.md","note":"Read each page that cites the plugins guide: only the name of the place where chats stay after a removal changed (Chats), and none of them names it.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Read each page that cites the plugins guide: only the name of the place where chats stay after a removal changed (Chats), and none of them names it.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read each page that cites the plugins guide: only the name of the place where chats stay after a removal changed (Chats), and none of them names it.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read each page that cites the plugins guide: only the name of the place where chats stay after a removal changed (Chats), and none of them names it.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

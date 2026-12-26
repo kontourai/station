@@ -2,7 +2,8 @@ import type {
   ConversationPullRequestLinkObservation,
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
-import { useState } from 'react';
+import { useReposQuery } from '@kontourai/station-sdk';
+import { useEffect, useState } from 'react';
 import { BranchToolbar } from './BranchToolbar';
 import { DiffPanel } from './DiffPanel';
 import {
@@ -28,10 +29,16 @@ type DiffPaneView = 'changes' | 'pulls';
 export function CodingDiffPaneBody({
   projectSlug,
   workingDir,
+  thread,
+  onFolderMissing,
   onOpenLinkedAsPane,
 }: {
   projectSlug: string;
   workingDir: string;
+  /** The Session whose separate copy `workingDir` is, if it is one. */
+  thread?: string;
+  /** Station answered that `workingDir` is not on the disk. */
+  onFolderMissing?: () => void;
   onOpenLinkedAsPane?: (
     link: ConversationPullRequestLinkObservation,
   ) => boolean;
@@ -43,6 +50,12 @@ export function CodingDiffPaneBody({
   // different one remounts), and Back returns to the list, not to Changes.
   const [jump, setJump] = useState<PullRequestLinkIdentity | null>(null);
   const repoRoot = activeRepoRoot ?? workingDir;
+  // The toolbar's own read: it asks about this folder, not a repository in it.
+  const folderMissing = useReposQuery({ projectSlug, workingDir }).data
+    ?.folderMissing;
+  useEffect(() => {
+    if (folderMissing) onFolderMissing?.();
+  }, [folderMissing, onFolderMissing]);
   const switchView = (next: DiffPaneView) => {
     if (next === 'pulls' && view !== 'pulls') setJump(null);
     setView(next);
@@ -81,6 +94,7 @@ export function CodingDiffPaneBody({
           <CurrentBranchPullRequestLine
             projectSlug={projectSlug}
             activeRepoRoot={repoRoot}
+            thread={thread}
             onOpen={(pullRequest) => {
               setJump(pullRequest);
               setView('pulls');
@@ -98,6 +112,7 @@ export function CodingDiffPaneBody({
             }
             projectSlug={projectSlug}
             activeRepoRoot={repoRoot}
+            thread={thread}
             onOpenLinkedAsPane={onOpenLinkedAsPane}
             initialSelected={jump}
           />

@@ -857,6 +857,10 @@ async function resolveUnavailablePersistedAgent(
     }
   }
 
+  // What kept it from loading, before a guess about its engine and model.
+  const failure = ctx.getAgentActivationFailure?.(slug);
+  if (failure) return { kind: 'unavailable', reason: failure.reason };
+
   // Delta review DM1: the one reader every availability surface goes through,
   // on live inputs. This site was the sixth caller and the last one still
   // building the call itself.

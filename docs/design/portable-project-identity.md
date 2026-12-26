@@ -797,7 +797,8 @@ layer carries the value.
 returns a closed `ProjectPortableIdentity` snapshot and an explicit local
 association without writing. `POST /api/projects/:slug/identity/prepare` derives
 a missing identity under the current Project revision; it never reassigns an
-existing identity. `POST /api/projects/attach` creates a new local Project with
+existing identity, and it refuses with `project_setup_unfinished` where it would
+have to guess ([answers](../reference/api.md#durable-project-creation)). `POST /api/projects/attach` creates a new local Project with
 the supplied portable identity and an optional verified local working directory.
 The local slug is explicit. An unchanged existing attachment is returned on
 retry; a different identity or configuration at that slug is a conflict.
@@ -807,7 +808,9 @@ visible Project catalog and publishes their directory under the existing Project
 mutation lock. A failure before publication exposes neither record; a known
 post-publication failure does not turn the applied creation into a new create.
 Adapters without this atomic creation capability refuse attachment before
-creating an ordinary Project. An occupied directory is preserved.
+creating an ordinary Project. An occupied directory is preserved. An ordinary
+new Project is published the same way whenever its identity can be derived
+beforehand.
 
 The snapshot has a closed field set and uses the existing manifest/resource
 validator. Its optional `executionRoot` carries only a named resource and a
@@ -1324,9 +1327,10 @@ Three consequences, each checkable:
 1. **Nothing in §4 is visible to a single-user, single-machine Station.** No
    "members" list, no "contribution" settings section, no manifest UI, no
    backing view. A local user's Station shows projects and chats, exactly as
-   today. This is constitution non-negotiable #5, *Local-first, user owns their
-   data* (`docs/strategy/constitution.md:48-50`: "No cloud account required")
-   applied to vocabulary as well as to data — a local-first product that makes
+   today. This is rule 2 of the
+   [constitution](../strategy/constitution.md#rules), *Your data is yours*
+   ("it needs no cloud account and no hosted service"), together with its first
+   question for every feature — a local-first product that makes
    you learn a membership model before you can use it is local-first in storage
    only. #593 R7 states the same invariant from the fleet side ("Local-only
    Station continues to work without a hosted service"), and its acceptance
@@ -1539,6 +1543,8 @@ The path is additive at every step:
 4. **Backfill is lazy, not a migration script.** A project without a manifest
    gets one written the first time something asks for its resources. No
    startup migration, no bulk rewrite of `project.json`, nothing to roll back.
+   Startup completes only a Project that was requested on this Station and is
+   missing its manifest because its creation was cut off.
 
 **What breaks if nothing migrates: nothing.** That is the design intent and
 also the risk. archive#1302 is the cautionary precedent — a scoping design that landed

@@ -2554,4 +2554,99 @@ describe('SkillService', () => {
     expect(detail.command?.enabled).toBe(false);
     expect(detail.commandDiagnostic).toContain("'mine'");
   });
+
+  function writeSkill(name: string) {
+    const directory = join(testDir, 'skills', name);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: ${name}\n---\n${name} body`,
+      'utf-8',
+    );
+  }
+  const names = () =>
+    service
+      .listSkills()
+      .map((skill) => skill.name)
+      .sort();
+
+  test('answers with the last whole list while it reads the skills again', async () => {
+    for (const name of ['alpha', 'beta', 'gamma']) writeSkill(name);
+    await service.discoverSkills(testDir);
+    rmSync(join(testDir, 'skills', 'beta'), { recursive: true });
+
+    let finished = false;
+    const again = service.discoverSkills(testDir).then(() => {
+      finished = true;
+    });
+    let asked = 0;
+    while (!finished) {
+      expect(names()).toEqual(['alpha', 'beta', 'gamma']);
+      asked += 1;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await again;
+    expect(asked).toBeGreaterThan(1);
+    expect(names()).toEqual(['alpha', 'gamma']);
+  });
+
+  test('a slower earlier read never replaces what a later one found', async () => {
+    writeSkill('alpha');
+    // Holds the first read at its last skill until the second has finished.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const internals = service as unknown as {
+      scanDirectory(...args: unknown[]): Promise<void>;
+    };
+    const scan = internals.scanDirectory.bind(service);
+    vi.spyOn(internals, 'scanDirectory').mockImplementationOnce(
+      async (...args) => {
+        await scan(...args);
+        await held;
+      },
+    );
+    const earlier = service.discoverSkills(testDir);
+    await vi.waitFor(() =>
+      expect(internals.scanDirectory).toHaveBeenCalledTimes(1),
+    );
+    writeSkill('beta');
+    await service.discoverSkills(testDir);
+    expect(names()).toEqual(['alpha', 'beta']);
+    release();
+    await earlier;
+    expect(names()).toEqual(['alpha', 'beta']);
+  });
+
+  test('an Agent that is already set up gets skills back, and their new text', async () => {
+    writeSkill('alpha');
+    writeSkill('other');
+    await service.discoverSkills(testDir);
+    // What an Agent keeps: a tool made while its skill wasn't there.
+    const tool = service.getSkillTool(['beta'])!;
+    expect(service.getSkillCatalogPrompt(['beta'])).toBe('');
+    expect(await tool.execute({ name: 'beta' })).toHaveProperty('error');
+
+    writeSkill('beta');
+    await service.discoverSkills(testDir);
+    expect(service.getSkillCatalogPrompt(['beta'])).toContain('beta');
+    expect((await tool.execute({ name: 'beta' })).content).toContain(
+      'beta body',
+    );
+
+    writeFileSync(
+      join(testDir, 'skills', 'beta', 'SKILL.md'),
+      '---\nname: beta\ndescription: beta\n---\nNew text',
+    );
+    await service.discoverSkills(testDir);
+    expect((await tool.execute({ name: 'beta' })).content).toContain(
+      'New text',
+    );
+
+    // Only what it was given, however the model asks.
+    expect(await tool.execute({ name: 'other' })).toHaveProperty('error');
+    expect(JSON.stringify(tool.parameters)).not.toContain('enum');
+    expect(service.getSkillTool([])).toBeNull();
+  });
 });

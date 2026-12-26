@@ -147,6 +147,7 @@ const IOS_POST_MERGE_FILES = new Set([
   'scripts/lib/workspace-dependency-satisfaction.mjs',
   'scripts/ui-bundle-budget.mjs',
   'scripts/ui-bundle-budget.json',
+  'scripts/vite-import-helper.ts',
   'scripts/vite-managed-host.ts',
   'scripts/vite-offline-shell.ts',
   'scripts/vite-third-party-licenses.ts',
@@ -183,6 +184,8 @@ const DESKTOP_RUST_FILES = new Set([
   'scripts/lib/desktop-node-runtime.mjs',
   'scripts/lib/portable-server-archive.mjs',
   'config/portable-server-node-runtime.json',
+  // The case table unsettled_update.rs shares with the shared check.
+  'packages/shared/src/__tests__/fixtures/station-home-update-hold-cases.json',
 ]);
 const DESKTOP_RUST_PREFIXES = Object.freeze([
   'src-desktop/',

@@ -161,6 +161,48 @@ describe('Custom appearance section', () => {
     });
   });
 
+  test.each([
+    [
+      'every problem gets its own sentence',
+      { contrast: [false, false, true], stripped: 1, hooks: [0, 0, 3] },
+      [
+        '2 contrast checks failed.',
+        '1 part of the CSS was removed.',
+        '2 styled elements were not on screen.',
+      ],
+    ],
+    [
+      'a result with no problems is left out',
+      { contrast: [true], stripped: 0, hooks: [0] },
+      ['1 styled element was not on screen.'],
+    ],
+    [
+      'a clean preview says so once',
+      { contrast: [true], stripped: 0, hooks: [3] },
+      ['There were no problems.'],
+    ],
+  ])('the last preview report: %s', (_name, result, sentences) => {
+    query.data = doc({
+      proposal: {
+        id: 'p1',
+        appearance: appearance('Rounded'),
+        proposedAt: '2026-11-15T00:00:00.000Z',
+      },
+      renderReport: {
+        mode: 'dark',
+        contrast: result.contrast.map((pass) => ({ pass })),
+        stripped: Array.from({ length: result.stripped }, () => ({})),
+        hooks: result.hooks.map((matched) => ({ matched })),
+      } as unknown as CustomAppearanceDocument['renderReport'],
+    });
+    const { container } = render(<CustomAppearanceSection />);
+    expect(
+      [...container.querySelectorAll('.appearance-custom__report')].map(
+        (line) => line.textContent,
+      ),
+    ).toEqual(['Last preview, in dark mode:', ...sentences]);
+  });
+
   test('a proposal previews as an agent proposal naming its id, and Dismiss dismisses', () => {
     query.data = doc({
       proposal: {

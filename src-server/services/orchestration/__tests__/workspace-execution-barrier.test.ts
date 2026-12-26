@@ -1,7 +1,9 @@
 import { expect, test, vi } from 'vitest';
 import {
+  UNKNOWN_WORKSPACE_KEY,
   WorkspaceExecutionBarrier,
   WorkspaceExecutionBusyError,
+  WorkspaceExecutionUnknownError,
 } from '../workspace-execution-barrier.js';
 
 test('refuses restore while any same-workspace turn is active and admits another workspace', async () => {
@@ -64,4 +66,55 @@ test('does not resurrect a turn that terminates before start acknowledgement', a
   await expect(
     barrier.runExclusive('/repo', async () => 'restore'),
   ).resolves.toBe('restore');
+});
+
+test('refuses every restore beside a turn whose workspace is unknown', async () => {
+  const barrier = new WorkspaceExecutionBarrier();
+  await barrier.runTurnStart(
+    UNKNOWN_WORKSPACE_KEY,
+    'thread-unknown',
+    async () => undefined,
+    () => true,
+  );
+  await expect(
+    barrier.runExclusive('/repo', async () => 'restore'),
+  ).rejects.toBeInstanceOf(WorkspaceExecutionUnknownError);
+  // Other chats go on.
+  await expect(
+    barrier.runTurnStart(
+      '/repo',
+      'thread-a',
+      async () => 'started',
+      () => false,
+    ),
+  ).resolves.toBe('started');
+  barrier.releaseThread('thread-unknown');
+  await expect(
+    barrier.runExclusive('/repo', async () => 'restore'),
+  ).resolves.toBe('restore');
+});
+
+test('a turn whose workspace is unknown waits for every running restore', async () => {
+  const barrier = new WorkspaceExecutionBarrier();
+  const finish: Array<() => void> = [];
+  const restores = ['/repo', '/other'].map((key) =>
+    barrier.runExclusive(
+      key,
+      () => new Promise<void>((resolve) => finish.push(resolve)),
+    ),
+  );
+  const start = vi.fn(async () => 'started');
+  const pending = barrier.runTurnStart(
+    UNKNOWN_WORKSPACE_KEY,
+    'thread-unknown',
+    start,
+    () => false,
+  );
+  finish[0]!();
+  await restores[0];
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(start).not.toHaveBeenCalled();
+  finish[1]!();
+  await expect(pending).resolves.toBe('started');
+  await restores[1];
 });

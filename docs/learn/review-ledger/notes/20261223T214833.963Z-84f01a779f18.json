@@ -1,0 +1,39 @@
+{
+  "revision": "67ae0c1162f99232864c853544c1df432635c448",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/architecture.md","src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/architecture/module-map.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/architecture/modules/plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/agents/runtime-agent-builder.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/guides/connections.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/guides/plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/agent-plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/api.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/config.md","src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/sdk.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/skill-experiences.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["docs/reference/station-docs.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for claims about discovering skills, and about when an agent sees a new or changed one. Skills are now read into a new list that replaces the old one, and agents use the current list at every turn. The page says nothing that this changes.","inputs":["examples/self-configuring-agent/README.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Added when agents use a changed skill, from runtime-agent-builder.ts and skill-service.ts, and tried the skill tool directly before and after an edit.","inputs":["docs/user/skills.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "837b68982bcd85eb90143746dd66600ca004e459",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"FilePreviewPane now keys a file added to the chat by the Session it was read in, so a separate copy's file is its own attachment. The page's claims about previews, their authority and the shown files hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/FilePreviewPane.tsx"]}
+  ]
+}

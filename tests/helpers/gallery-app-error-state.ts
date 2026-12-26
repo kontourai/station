@@ -180,6 +180,17 @@ export function chunkLoadFailed(observation: AppErrorObservation): boolean {
   return failedChunkPaths(observation).length > 0;
 }
 
+/** The app's own build files the live page asked for and did not get. */
+export const lostAppFiles = (
+  requests: readonly FailedRequestRecord[],
+): string[] => [
+  ...new Set(
+    requests
+      .filter(isLiveAppChunk)
+      .map((request) => `${request.path} ${request.errorText}`),
+  ),
+];
+
 /**
  * A failed screen's reason for the capture log, one line. A screen that showed
  * an error surface while an app chunk request of the live document failed reads
@@ -193,10 +204,7 @@ export function failedScreenReason(
   appError: AppErrorObservation | undefined,
 ): string {
   if (appError && chunkLoadFailed(appError)) {
-    const requests = appError.failedRequests
-      .filter(isLiveAppChunk)
-      .map((request) => `${request.path} ${request.errorText}`);
-    return `lazy chunk unavailable: ${screen} (${[...new Set(requests)].join(', ')})`;
+    return `lazy chunk unavailable: ${screen} (${lostAppFiles(appError.failedRequests).join(', ')})`;
   }
   return `${screen}: ${error.split('\n')[0]}`;
 }

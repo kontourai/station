@@ -797,7 +797,7 @@ fetches.
   instead of the manifest the install recorded, and set
   `STATION_INSTALL_MIRROR_URL` for `install.sh`. `install.sh` then requires the
   manifest to come from the mirror, maps each archive into it, and refuses to
-  download Node.js or take the authenticated GitHub path.
+  download Node.js.
 - A source checkout and a desktop bundle's server update compare against a git
   remote, which the mirror does not serve. Both are refused under a mirror;
   the desktop app updates a desktop bundle through its own updater instead.

@@ -1,0 +1,7 @@
+{
+  "revision": "b2b95f3024d4fdb2dd6dc3ed237c770ac6107904",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The page cites this test for the Skills page. Its change is the role of the line that says a skill was changed elsewhere; the page does not describe that line.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SkillsView.test.tsx"]}
+  ]
+}

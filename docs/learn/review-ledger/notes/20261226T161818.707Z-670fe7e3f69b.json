@@ -1,0 +1,7 @@
+{
+  "revision": "c56862b2fdece2c4016d005c5f73ff49d437eeb0",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"The test of the bundled catalog now also expects CI Guardian. The Kontour AI section already lists it (line 731) since the app was added; the page is right.","inputs":["docs/guides/plugins.md","src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts"]}
+  ]
+}

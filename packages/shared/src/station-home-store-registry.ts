@@ -121,6 +121,7 @@ export const STATION_HOME_ROOTS: Readonly<
   plugins: 'state',
   pricing: 'state',
   'project-creation-requests': 'state',
+  'project-library': 'state',
   'project-resource-shadow.json': 'state',
   // Private source selections and AWS profile names; credentials stay with AWS.
   'project-s3-sources.json': 'state',
@@ -149,10 +150,14 @@ export const STATION_HOME_ROOTS: Readonly<
   'station-home-recovery.json': 'state',
   'task-benchmark-runs.json': 'state',
   'task-captures': 'state',
+  'task-recordings': 'state',
   // #4508: recorded GitHub follow-ups and their cursors, per Task.
   'task-follow-ups': 'state',
   'task-graph.json': 'state',
   'task-outputs': 'state',
+  // Agent requests in Tasks: a file per Task, and guests' requests.
+  'task-room-work': 'state',
+  'task-room-work.json': 'state',
   // #4507: Task-owned worktree records, apart from the task store so an
   // older Station never reads them.
   'task-worktrees.json': 'state',
@@ -312,6 +317,7 @@ export const STATION_HOME_SQLITE_STORES: readonly (readonly string[])[] =
     ['data', 'agent-runtime', 'steps.sqlite'],
     ['scheduler', 'scheduler.sqlite'],
     ['automation', 'automation.sqlite'],
+    ['automation', 'reactive-watches.sqlite'],
     // #4508: Task tracker follow-ups. Created at the first poll with the
     // preview on.
     ['task-follow-ups', 'task-follow-ups.sqlite'],
