@@ -202,26 +202,29 @@ describe('StationRuntime failed initialization (#2443)', () => {
     expect(Reflect.get(runtime, 'deviceSessions')).toBeUndefined();
     expect(Reflect.get(runtime, 'deviceToolchainService')).toBeUndefined();
   });
-});
 
-test('a failed start lets the computer sleep again, and a retry starts afresh', async () => {
-  const start = vi.spyOn(KeepAwake.prototype, 'start');
-  try {
-    const runtime = failingRuntime();
-    await expect(runtime.initialize()).rejects.toBe(STARTUP_FAILURE);
-    await expect(runtime.initialize()).rejects.toBe(STARTUP_FAILURE);
-    expect(start).toHaveBeenCalledTimes(2);
-    const [first, second] = start.mock.contexts;
-    // Its five-second check is over; nothing else holds the computer awake.
-    expect(Reflect.get(first as object, 'timer')).toBeUndefined();
-    expect(Reflect.get(second as object, 'timer')).toBeUndefined();
-    // Kept, it would count the first start's automations a second time.
-    expect(second).not.toBe(first);
-  } finally {
-    for (const keepAwake of start.mock.contexts)
-      (keepAwake as KeepAwake).stop();
-    start.mockRestore();
-  }
+  test('a failed start lets the computer sleep again, and a retry starts afresh', async () => {
+    const start = vi.spyOn(KeepAwake.prototype, 'start');
+    try {
+      const runtime = failingRuntime();
+      const runtimeSearch = Reflect.get(runtime, 'runtimeSearch');
+      await expect(runtime.initialize()).rejects.toBe(STARTUP_FAILURE);
+      // The failed start retired its search; the retry gets the stand-in again.
+      Object.assign(runtime, { runtimeSearch });
+      await expect(runtime.initialize()).rejects.toBe(STARTUP_FAILURE);
+      expect(start).toHaveBeenCalledTimes(2);
+      const [first, second] = start.mock.contexts;
+      // Its five-second check is over; nothing else holds the computer awake.
+      expect(Reflect.get(first as object, 'timer')).toBeUndefined();
+      expect(Reflect.get(second as object, 'timer')).toBeUndefined();
+      // Kept, it would count the first start's automations a second time.
+      expect(second).not.toBe(first);
+    } finally {
+      for (const keepAwake of start.mock.contexts)
+        (keepAwake as KeepAwake).stop();
+      start.mockRestore();
+    }
+  });
 });
 
 test.each(['inner-bootstrap', 'post-composition'] as const)(
