@@ -41,7 +41,7 @@
   --stage-ink: var(--k-positive);
 }
 .task-history__stage-name {
-  font-size: clamp(var(--st-meta), (100cqi - 34rem) * 999, 1em);
+  font-size: var(--k-text-sm);
   font-weight: 600;
 }
 .task-history__stage-time {
