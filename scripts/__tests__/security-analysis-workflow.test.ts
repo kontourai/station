@@ -28,11 +28,10 @@ describe('security analysis workflow', () => {
     expect(workflow).not.toContain('upload-artifact@');
   });
 
-  // A push to main re-analysed the commit its merge group had already
-  // analysed, and the PR-event run repeated the analysis on every PR push.
-  // A merge group runs its candidate's own YAML, so a PR that changes
-  // .github/ keeps the base-defined PR-level run (gate-change decides).
-  test('analyses CodeQL once per landing: merge group and daily on main, on the PR only for .github/ changes', () => {
+  // Heavy CodeQL analysis runs on main pushes (coalesced by concurrency),
+  // daily schedule, and manual dispatch rather than blocking PRs or merge
+  // groups. Dependency review keeps its fast PR and merge-group runs.
+  test('analyses CodeQL on main push, daily schedule and manual dispatch, keeping Dependency review on PRs and merge groups', () => {
     const document = load(workflow) as {
       on: Record<string, unknown>;
       jobs: Record<string, { if?: unknown; needs?: unknown }>;
@@ -40,26 +39,39 @@ describe('security analysis workflow', () => {
     expect(Object.keys(document.on).sort()).toEqual([
       'merge_group',
       'pull_request_target',
+      'push',
       'schedule',
       'workflow_dispatch',
     ]);
-    expect(document.on).not.toHaveProperty('push');
+    expect(document.on.push).toEqual({ branches: ['main'] });
     expect(document.on.schedule).toEqual([{ cron: '11 9 * * *' }]);
     expect(Object.keys(document.jobs).sort()).toEqual([
       'codeql',
       'dependency-review',
-      'gate-change',
     ]);
-    expect(document.jobs.codeql.needs).toBe('gate-change');
-    expect(document.jobs.codeql.if).toBe(
+    expect(document.jobs.codeql.needs).toBeUndefined();
+    const guard = document.jobs.codeql.if as string;
+    expect(guard).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-      "${{ !cancelled() && (github.event_name != 'pull_request_target' || needs.gate-change.result != 'success' || needs.gate-change.outputs.analyse != 'false') }}",
+      "${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
     );
-    expect(document.jobs['gate-change'].if).toBe(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-      "${{ github.event_name == 'pull_request_target' }}",
-    );
-    // Dependency review keeps its PR-event run unchanged.
+    const evaluateGuard = (event: string, cancelled = false) =>
+      Boolean(
+        Function(
+          'github',
+          'cancelled',
+          `return (${guard.slice(3, -2)});`,
+        )({ event_name: event }, () => cancelled),
+      );
+    for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+      expect(evaluateGuard(event, false), event).toBe(true);
+      expect(evaluateGuard(event, true), `${event} cancelled`).toBe(false);
+    }
+    for (const event of ['pull_request_target', 'merge_group']) {
+      expect(evaluateGuard(event, false), event).toBe(false);
+      expect(evaluateGuard(event, true), `${event} cancelled`).toBe(false);
+    }
+    // Dependency review keeps its PR-event and merge-group runs unchanged.
     expect(document.jobs['dependency-review'].if).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       "${{ github.event_name == 'pull_request_target' || github.event_name == 'merge_group' }}",
@@ -89,6 +101,7 @@ describe('security analysis workflow', () => {
       ...warnLines[0].matchAll(/"\$GITHUB_EVENT_NAME" = "([a-z_]+)"/g),
     ].map(([, event]) => event);
     expect(warnEvents).toEqual(['pull_request_target', 'merge_group']);
+    expect(warnEvents).not.toContain('push');
     expect(warnEvents).not.toContain('schedule');
     expect(warnEvents).not.toContain('workflow_dispatch');
   });

@@ -367,7 +367,11 @@ import {
   uiSessionBoardLoadDuration,
 } from '../../telemetry/metrics.js';
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
-import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
+import {
+  awaitSettlementWithin,
+  raceWithSignal,
+  throwIfAborted,
+} from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
@@ -1112,6 +1116,8 @@ class DraftDiscardRefusedError extends Error {
 
 /** #2312 verifier M2: cap on waiting for a discarded engine's exit. */
 const DRAFT_DISCARD_EXIT_WAIT_MS = 2_000;
+/** How long shutdown lets a recovery end before it stops the engines. */
+const RECOVERY_HEAD_START_MS = 500;
 /** #2540: a park stopped the engine a send resolved; restart and retry once. */
 class EngineParkedDuringDispatchError extends Error {
   constructor() {
@@ -5908,9 +5914,10 @@ export class OrchestrationService {
     // archive#2959: never leave a watchdog timer outliving this service.
     this.turnProgress.dispose();
     this.conversationActivity?.dispose();
-    const recoveryResults = await Promise.allSettled(
-      this.recoveryCoordinator ? [this.recoveryCoordinator.dispose()] : [],
-    );
+    // A recovery under way ends before its engine is stopped. One that hangs
+    // in an engine only ends by that stop, so it is joined beside it.
+    const recovery = this.recoveryCoordinator?.dispose();
+    if (recovery) await awaitSettlementWithin(recovery, RECOVERY_HEAD_START_MS);
     const currentAdapters = this.options.adapterRegistry.list();
     const currentSessions = new Map(
       currentAdapters.map((adapter) => [
@@ -5920,6 +5927,7 @@ export class OrchestrationService {
     );
     this.stopEventConsumption();
     const cleanupResults = await Promise.allSettled([
+      ...(recovery ? [recovery] : []),
       ...(transcriptRetirement
         ? [
             transcriptRetirement.then(() => {
@@ -5949,7 +5957,6 @@ export class OrchestrationService {
       ...(await retirementResults),
       ...cascadeResults,
       ...roomParkingResults,
-      ...recoveryResults,
       ...cleanupResults,
     ].flatMap((result) =>
       result.status === 'rejected' ? [result.reason] : [],
@@ -8956,6 +8963,11 @@ export class OrchestrationService {
   ): ReturnType<SessionTranscriptReads['searchSessionMessages']> {
     this.initialize();
     return this.transcriptReads.searchSessionMessages(query, authority, limit);
+  }
+
+  /** The message search is still adding what older answers say. */
+  olderRepliesPending(): boolean {
+    return this.transcriptReadEventStore?.olderRepliesPending() === true;
   }
 
   /**
@@ -13226,7 +13238,11 @@ export class OrchestrationService {
                         }
                         if (!providerInvoked && claimOutcome !== 'retain') {
                           const retired = boundary.notInvoked();
-                          if (retired.kind === 'applied') {
+                          // `unavailable`: the row could not be removed yet
+                          // (the database is locked). The boundary keeps that
+                          // removal and retries it; the engine was not called
+                          // either way, so this stays a clean refusal.
+                          if (retired.kind !== 'stale') {
                             claimOutcome = 'release';
                             throw error;
                           }
@@ -20002,6 +20018,9 @@ export class OrchestrationService {
     excluded: ReadonlySet<string>,
   ): string[] {
     const folder = this.workspaceFolderKey(cwd);
+    // A start that never ran may still wait to give up its row. Reading does
+    // not retry that, and it must not keep the folder busy.
+    this.retryPendingStartsAtOnce();
     return this.activeWorkspaceWriters(excluded)
       .filter(
         ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
@@ -20142,6 +20161,26 @@ export class OrchestrationService {
         if (this.idleRestart === owner) this.idleRestart = undefined;
       },
     };
+  }
+
+  /** Called while reading, so it never waits for the database. */
+  private retryPendingStartsAtOnce(): void {
+    const retry = () => this.sessionStartBoundaries.retryPendingTransitions();
+    const store = this.options.eventStore;
+    if (store) store.withImmediateWriteAttempt(retry);
+    else retry();
+  }
+
+  /**
+   * False only when this Session's engine cannot have received a message: no
+   * start of one is open or unclear, and no turn was ever recorded.
+   */
+  mayHaveReachedEngine(threadId: string): boolean {
+    this.retryPendingStartsAtOnce();
+    return (
+      this.hasActiveTurn(threadId) ||
+      this.options.eventStore?.hasRecordedTurn(threadId) !== false
+    );
   }
 
   /** Read-only quiescence seam for derived projections that must not race a turn. */

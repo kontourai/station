@@ -108,6 +108,7 @@ import {
   LoginRefusedError,
   loginAttempts,
   readAttemptId,
+  type SignInAgain,
 } from '../../services/connections/login-attempts.js';
 import { appHomeCleared, appHomeImport } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
@@ -489,7 +490,12 @@ type CredentialRecoveryConnectionService = Pick<
   | 'setCredentialRecoveryAutomaticPolicy'
   | 'applyCredentialProfile'
 > &
-  Partial<Pick<ConnectionService, 'readQuotaSnapshot'>>;
+  Partial<
+    Pick<
+      ConnectionService,
+      'readQuotaSnapshot' | 'signInRefusal' | 'noteSignedInAgain'
+    >
+  >;
 
 /** What an allowance read answers for an engine that is turned off. */
 const ENGINE_OFF_ALLOWANCE_REASON =
@@ -851,6 +857,10 @@ export function createAppHomeRoutes(deps?: {
               : mayStart
                 ? (await readAccountAuth(base.engine.provider, item.dir)).state
                 : await authStateFromFiles(base.engine, item.dir);
+        // The engine's own refusal counts more than its status.
+        const expired =
+          state === 'authenticated' &&
+          !!base.service.signInRefusal?.(base.engine.provider, item.ref);
         const binding = allowanceBinding(
           base.engine.provider,
           param(c, 'id'),
@@ -874,7 +884,7 @@ export function createAppHomeRoutes(deps?: {
           ref: item.ref,
           ...(providerAllowance ? { providerAllowance } : {}),
           label: item.label,
-          authState: state,
+          authState: expired ? 'unauthenticated' : state,
           login: at && !at.ok ? 'unavailable' : login,
           // The sign-in fields are for a client that asked for them
           // (`?fields=sign-in`): an older client's strict parser would refuse
@@ -889,6 +899,9 @@ export function createAppHomeRoutes(deps?: {
                 // Each account says what this caller may do with it: the
                 // default account and a saved profile are admitted by
                 // different checks.
+                ...(expired && c.req.query('expired') !== undefined
+                  ? { signInExpired: true }
+                  : {}),
                 signInAllowed: mayLogin(c, item.ref !== null),
                 ...(at?.ok
                   ? {
@@ -1410,6 +1423,17 @@ export function createAppHomeRoutes(deps?: {
         const stillWanted = () =>
           currentAccountRequest(c.req.raw) &&
           !attempts().isCancelled(attemptId, nsKey);
+        // The engine refused this account, whatever its status says: signing
+        // in replaces nothing that works.
+        const again: SignInAgain | undefined = target.service.signInRefusal?.(
+          pin.engine,
+          pin.accountRef,
+        )
+          ? {
+              onSignedIn: () =>
+                target.service.noteSignedInAgain?.(pin.engine, pin.accountRef),
+            }
+          : undefined;
         if (pin.engine === 'claude') {
           const login = await browserCodeLoginManager().start(
             pin.dir,
@@ -1417,6 +1441,7 @@ export function createAppHomeRoutes(deps?: {
             pin.homeEnv,
             attemptId,
             pin,
+            again,
           );
           if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
           const owned = attemptId
@@ -1443,6 +1468,7 @@ export function createAppHomeRoutes(deps?: {
           pin.homeEnv,
           attemptId,
           pin,
+          again,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
         if (result.kind === 'started' || result.kind === 'existing') {

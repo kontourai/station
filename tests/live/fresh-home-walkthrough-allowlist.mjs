@@ -58,4 +58,30 @@ export const WALKTHROUGH_ALLOWLIST = [
     reason:
       "kontourai/station#4953 — focus presence rate limit refusing the sweep's page-load churn (17-20 fresh documents a minute on one device, two reports each, 30 a minute budget); duplicate per-document reports still fail via checkFocusReports",
   },
+  {
+    // The Station pages (/station and /station/fleet) ask for the people with
+    // a group or a tied device when they load (useStationPeopleQuery in
+    // src-ui/src/views/station/useStationData.ts). Listing is admitted for the
+    // operator credential and the desktop's own local grant only
+    // (packages/sdk/src/query-domains/stationPeople.ts, and the route in
+    // src-server/runtime/routes/runtime-routes.ts). This suite's session is
+    // the paired device, as above, so it is refused by design and the pages
+    // show no people. Nothing is wrong on a healthy instance; the pages could
+    // one day skip a request this session can never be answered.
+    pattern: /^request-error GET 403 \/api\/pairing\/people$/,
+    reason:
+      "kontourai/station#5562: the Station pages ask /api/pairing/people on load; a session without the operator credential or the desktop's local grant is refused (403) by design (#3557) and the pages show no people",
+  },
+  {
+    // The same pages ask whether this Station may be enrolled for task
+    // connections (canReviewPeerEnrollment in
+    // packages/sdk/src/client/peer-enrollments.ts, from useStationData.ts).
+    // The probe reads 403, 404 and 405 as "not available". No server route by
+    // that name exists on main, so every Station page is answered 404 and
+    // offers no enrollment. That is a loose end of its own, not noise to
+    // forget: either the route lands or the probe goes.
+    pattern: /^request-error GET 404 \/api\/environments\/peers\/enrollments$/,
+    reason:
+      'kontourai/station#5562: the Station pages probe /api/environments/peers/enrollments to learn whether task connections can be enrolled; main has no such route, so it is answered 404 and the pages offer no enrollment',
+  },
 ];

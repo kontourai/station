@@ -263,15 +263,15 @@ const recover = (install: LauncherInstall, ...args: string[]) =>
 async function launch(install: LauncherInstall): Promise<string | null> {
   const before = fixtureLog(install).length;
   const launcher = startLauncher(install);
-  let ended = false;
-  void launcher.exited.then(() => {
-    ended = true;
+  let ended = '';
+  void launcher.exited.then(({ code, signal }) => {
+    ended = `the launcher said nothing: exit code ${code}, signal ${signal}`;
   });
   await waitFor(
     'the launcher',
     () => ended || fixtureLog(install).slice(before).includes('1.0.0 ready'),
   );
-  if (ended) return launcher.output();
+  if (ended) return launcher.output() || ended;
   launcher.process.kill('SIGTERM');
   await launcher.exited;
   return null;

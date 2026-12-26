@@ -1,0 +1,7 @@
+{
+  "revision": "a531ae21e9f3e085faf6e4ac73e528e608637f4e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"veritas-repo-map.test.ts now starts Biome, so it moved to the process-heavy group; the page describes that ownership without naming files. One selection rule was added for biome.json; the page's description of selection still holds.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

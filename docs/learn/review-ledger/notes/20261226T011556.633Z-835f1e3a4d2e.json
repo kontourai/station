@@ -1,0 +1,35 @@
+{
+  "revision": "775b163c980962291b99b77ca732456cbd3976f5",
+
+  "notes": [
+    {"path":"docs/decisions/ci-guardian.md","note":"Checked the observation plan against the trusted-issue and job-union checks, pagination refusal tests and unchanged FIFO dispatch. Operator notification and production observation remain required.","inputs":["docs/decisions/ci-guardian.md",".github/workflows/main-guardian.yml","scripts/__tests__/main-guardian-incident.test.ts","scripts/main-guardian-incident.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked recordGreen and caller tests for the current main reread, direct issue equality, trusted number, incomplete evidence and every named job across the episode. The GitHub close remains non-atomic.","inputs":["docs/guides/testing.md",".github/workflows/main-guardian.yml","scripts/main-guardian-incident.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Inspected Plumb 0.3.2 integrity and its dependency-free snapshot. It is a CI development dependency. No browser or Android data collection or permissions changed. The dependency advisory gate reported zero production advisories.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Inspected Plumb 0.3.2 integrity and its dependency-free snapshot. It is a CI development dependency. No browser or Android data collection or permissions changed. The dependency advisory gate reported zero production advisories.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Inspected Plumb 0.3.2 integrity and its dependency-free snapshot. It is a CI development dependency. No browser or Android data collection or permissions changed. The dependency advisory gate reported zero production advisories.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the recovery paragraph against code-quality, qualification and contributor guidance. Only repository incident closure changes. Test invocation, verification tiers and queue qualification remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Compared the manifest change with the AI SDK and harness documents. The only updated pin is the Guardian development tool Plumb 0.3.2. Engine dependencies, runtime peer declarations, scripts and transport APIs are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Compared the manifest change with the AI SDK and harness documents. The only updated pin is the Guardian development tool Plumb 0.3.2. Engine dependencies, runtime peer declarations, scripts and transport APIs are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Compared the manifest change with the AI SDK and harness documents. The only updated pin is the Guardian development tool Plumb 0.3.2. Engine dependencies, runtime peer declarations, scripts and transport APIs are unchanged.","inputs":["package.json"]}
+  ]
+}

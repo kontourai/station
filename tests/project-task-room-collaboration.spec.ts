@@ -885,12 +885,8 @@ test.describe
         await heldPeerBatch.route.fulfill({ response: peerServerResponse });
         heldPeerBatch.release();
         await expect(peerDocument).toHaveValue(converged);
-        await heldOwnerBatch.route.abort('connectionfailed');
-        heldOwnerBatch.release();
-        await expect(
-          owner.getByRole('button', { name: 'Retry edit' }),
-        ).toBeVisible();
-
+        // The held response never arrives, so the editor repeats the same
+        // edit without being asked. Listen before the first one ends.
         await owner.unroute(batchPattern);
         const duplicateRequest = owner.waitForRequest(
           (request) =>
@@ -902,7 +898,8 @@ test.describe
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname.endsWith('/room/batches'),
         );
-        await owner.getByRole('button', { name: 'Retry edit' }).click();
+        await heldOwnerBatch.route.abort('connectionfailed');
+        heldOwnerBatch.release();
         expect((await duplicateRequest).postData()).toBe(heldOwnerBatch.body);
         const duplicateReceipt = await duplicateResponse;
         expect(duplicateReceipt.status()).toBe(200);

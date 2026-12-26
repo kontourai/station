@@ -190,20 +190,24 @@ const ruleSteps = z
       .strict(),
   )
   .max(4);
+const actionApprovalMode = z
+  .enum(['ask', 'auto', 'connection-default'])
+  .optional();
+const actionBudget = z
+  .object({
+    maxTurns: z.number().int().positive(),
+    maxTokens: z.number().int().positive(),
+    maxWallRuntimeMs: z.number().int().positive(),
+  })
+  .strict();
 const dispatchAction = z
   .object({
     kind: z.literal('dispatch-task'),
     projectId: id,
     agentId: id,
     instructions: z.string().min(1).max(8192),
-    approvalMode: z.enum(['ask', 'auto', 'connection-default']).optional(),
-    budget: z
-      .object({
-        maxTurns: z.number().int().positive(),
-        maxTokens: z.number().int().positive(),
-        maxWallRuntimeMs: z.number().int().positive(),
-      })
-      .strict(),
+    approvalMode: actionApprovalMode,
+    budget: actionBudget,
   })
   .strict();
 /** Exactly the editable `dispatch-task` rule; the store validates the rest. */
@@ -235,16 +239,33 @@ const dispatchRuleOf = <Action extends z.ZodTypeAny>(action: Action) =>
         .strict(),
     })
     .strict();
-const DISPATCH_RULE = dispatchRuleOf(dispatchAction);
+const postToThreadAction = z
+  .object({
+    kind: z.literal('post-to-thread'),
+    projectId: id,
+    agentId: id,
+    threadId: id,
+    instructions: z.string().min(1).max(8192),
+    closeMessage: z.string().min(1).max(8192).optional(),
+    approvalMode: actionApprovalMode,
+    budget: actionBudget,
+  })
+  .strict();
+const DISPATCH_RULE = dispatchRuleOf(
+  z.discriminatedUnion('kind', [dispatchAction, postToThreadAction]),
+);
 // `steps` is named only while its preview is on: off, it is an unknown
 // field of a strict object and is refused like one.
 const STEPPED_DISPATCH_RULE = dispatchRuleOf(
-  dispatchAction
-    .extend({
-      steps: ruleSteps.optional(),
-      responsibility: automationResponsibilitySchema.optional(),
-    })
-    .strict(),
+  z.discriminatedUnion('kind', [
+    dispatchAction
+      .extend({
+        steps: ruleSteps.optional(),
+        responsibility: automationResponsibilitySchema.optional(),
+      })
+      .strict(),
+    postToThreadAction,
+  ]),
 );
 /** An answer names the wait it answers, then one of that wait's choices. */
 const stepWaitId = z.string().regex(/^[0-9a-f]{32}$/);
@@ -271,6 +292,29 @@ export const automationPollSourceSchema = z
       .optional(),
   })
   .strict();
+const automationWebhookSourceSchema = z
+  .object({
+    kind: z.literal('github-webhook'),
+    name: z.string().min(1).max(128),
+    repository: z.string().min(1).max(200),
+    grants: z
+      .array(
+        z
+          .object({
+            projectId: id,
+            agentId: id,
+            actions: z.array(z.enum(AUTOMATION_ACTION_KINDS)).max(8),
+          })
+          .strict(),
+      )
+      .max(32)
+      .optional(),
+  })
+  .strict();
+const automationSourceSchema = z.discriminatedUnion('kind', [
+  automationPollSourceSchema,
+  automationWebhookSourceSchema,
+]);
 const expected = z.object({ expectedFingerprint: digest }).strict();
 const optionalExpected = z
   .object({ expectedFingerprint: digest.optional() })
@@ -575,7 +619,8 @@ export function createAutomationRoutes(
   const assertSteppedEngine = async (
     rule: z.infer<typeof STEPPED_DISPATCH_RULE>,
   ) => {
-    if (!rule.action.steps?.length) return;
+    if (rule.action.kind !== 'dispatch-task' || !rule.action.steps?.length)
+      return;
     // First, because it is true whatever the engine: a person who states an
     // approval mode on a rule in steps is told so, not told about the engine.
     if (rule.action.approvalMode !== undefined)
@@ -644,7 +689,7 @@ export function createAutomationRoutes(
       const source = store()
         .read()
         .sources.find(({ id }) => id === c.req.param('target'));
-      if (!source || source.kind !== 'github-poll')
+      if (source?.kind !== 'github-poll')
         throw new RouteRefusal(
           404,
           'Automation source not found',
@@ -682,7 +727,7 @@ export function createAutomationRoutes(
 
   app.post('/sources', (c) =>
     guard(c, 'mutation', async (operator) => {
-      const input = parse(automationPollSourceSchema, await body(c.req.raw));
+      const input = parse(automationSourceSchema, await body(c.req.raw));
       const created = await store().createSource(
         input,
         current(operator, true),
@@ -806,7 +851,7 @@ export function createAutomationRoutes(
         {
           id: c.req.param('target'),
           expectedFingerprint,
-          kinds: ['dispatch-task'],
+          kinds: ['dispatch-task', 'post-to-thread'],
           rule,
         },
         current(operator, true, rule),
@@ -825,7 +870,10 @@ export function createAutomationRoutes(
           'Automation rule not found',
           'automation_not_found',
         );
-      if (rule.action.kind !== 'dispatch-task')
+      if (
+        rule.action.kind !== 'dispatch-task' &&
+        rule.action.kind !== 'post-to-thread'
+      )
         throw new RouteRefusal(
           409,
           'Enable an isolated repair rule from the isolated repair surface.',
@@ -867,7 +915,10 @@ export function createAutomationRoutes(
   app.delete('/rules/:target', (c) =>
     guard(c, 'maintenance', async (operator) => {
       await store().deleteRule(
-        { id: c.req.param('target'), kinds: ['dispatch-task'] },
+        {
+          id: c.req.param('target'),
+          kinds: ['dispatch-task', 'post-to-thread'],
+        },
         current(operator, false),
       );
       return c.json({ success: true });

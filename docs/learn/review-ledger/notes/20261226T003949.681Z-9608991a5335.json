@@ -1,0 +1,7 @@
+{
+  "revision": "02f01f6214247e15e3e928cbba9a2d8ede790d28",
+
+  "notes": [
+    {"path":"docs/decisions/index.md","note":"Verified generated link and decision status for the queue observation period.","inputs":["docs/decisions/index.md"]}
+  ]
+}

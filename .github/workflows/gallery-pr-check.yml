@@ -248,7 +248,9 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       options: --ipc=host --init
-    timeout-minutes: 60
+    # The same capture as the nightly's, in the same budget; a contract test
+    # keeps the two equal. See nightly-gallery.yml for the measured minutes.
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash

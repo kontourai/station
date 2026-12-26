@@ -302,6 +302,13 @@ const ARGS: Record<string, Record<string, unknown>> = {
     name: 'ci',
     repository: 'o/r',
   },
+  watch_pull_request: {
+    repository: 'o/r',
+    pullRequestNumber: 42,
+  },
+  watch_workflow_run: {
+    repository: 'o/r',
+  },
   propose_automation_rule: {
     name: 'ci failures',
     sourceId: 's',

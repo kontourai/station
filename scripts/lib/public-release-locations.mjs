@@ -6,10 +6,10 @@
 //
 // The publication helpers (scripts/lib/portable-publication.mjs, and through
 // it the Nightly and tagged-release publishers) read it, and
-// scripts/install-script-generated.mjs projects the Nightly rolling manifest
-// URL into install.sh and install.ps1 as that channel's default. Stable and
-// preview defaults follow with #2960, so a later move to a kontourai.io
-// redirect is a change to releaseBaseUrl, not to its callers.
+// scripts/install-script-generated.mjs projects each ring's rolling manifest
+// URL into install.sh and install.ps1 as that channel's default, so a later
+// move to a kontourai.io redirect is a change to releaseBaseUrl, not to its
+// callers.
 import { STATION_RELEASE_RINGS } from '../../packages/shared/src/release-rings.generated.mjs';
 
 /** The repository whose releases hold Station's public host manifests. */
