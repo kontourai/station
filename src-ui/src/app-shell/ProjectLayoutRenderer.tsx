@@ -71,10 +71,10 @@ import {
 import { trackMcpAppDisplayModeDecision } from '../workspace-panes/mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from '../workspace-panes/PluginWorkspacePaneSDKBoundary';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
+import { PanesBesideChatContext } from '../workspace-panes/panesBesideChatContext';
 import { relatedPaneCaller } from '../workspace-panes/relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { TurnOnLayout } from '../workspace-panes/TurnOnLayout';
-import { PanesBesideChatContext } from '../workspace-panes/usePanelThread';
 import { WorkspacePaneHost } from '../workspace-panes/WorkspacePaneHost';
 import type {
   WorkspacePaneHostCatalogRequest,
