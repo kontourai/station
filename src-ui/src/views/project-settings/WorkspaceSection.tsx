@@ -60,7 +60,7 @@ export default function WorkspaceSection({
       : undefined;
   const noCopies = notARepository
     ? 'Separate copies need a Git repository.'
-    : status?.versionControl
+    : status?.isRepo && status.versionControl
       ? NO_COPIES_WITH_JJ
       : undefined;
   const options = [
