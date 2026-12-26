@@ -47,12 +47,35 @@ export function taskWorkNowAgent(
   agents: readonly { slug: string; name: string }[],
 ): string | undefined {
   if (!now || now.kind === 'nobody') return undefined;
-  const slug = now.kind === 'waiting' ? now.agentId : now.run.assignedAgentSlug;
-  const name = agents.find((agent) => agent.slug === slug)?.name;
-  if (name || now.kind === 'waiting') return name;
-  // A run without an agent of its own is known by its engine.
-  const engine = parseEngineId(now.run.provider);
+  return now.kind === 'waiting'
+    ? agents.find((agent) => agent.slug === now.agentId)?.name
+    : runAgentName(now.run, agents);
+}
+
+/** A run's agent; one without an agent of its own is known by its engine. */
+export function runAgentName(
+  run: Pick<OrchestrationSessionSummary, 'assignedAgentSlug' | 'provider'>,
+  agents: readonly { slug: string; name: string }[],
+): string | undefined {
+  const name = agents.find(
+    (agent) => agent.slug === run.assignedAgentSlug,
+  )?.name;
+  if (name) return name;
+  const engine = parseEngineId(run.provider);
   return (engine && engineDisplayLabel(engine)) || undefined;
+}
+
+/** How the latest turn of a chat ended; `undefined` while it goes on. */
+export function chatOutcome(
+  session: OrchestrationSessionSummary,
+): 'finished' | 'stopped' | 'failed' | undefined {
+  if (session.hasActiveTurn) return undefined;
+  if (session.lifecycleState === 'failed') return 'failed';
+  if (session.lastTurnAbortReason) return 'stopped';
+  return session.lifecycleState === 'completed' ||
+    session.lastTurnTerminalTurnId !== undefined
+    ? 'finished'
+    : undefined;
 }
 
 type ChatNames = Pick<TaskLaneInput['task'], 'workChatConversationIds'>;

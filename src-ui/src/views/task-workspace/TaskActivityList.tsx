@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import {
   CheckGlyph,
+  CloseGlyph,
   DocumentGlyph,
   MessageGlyph,
   PlayGlyph,
@@ -23,7 +24,9 @@ import {
 import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import type { AgentSummary } from '../../types';
 import { relativeTime } from '../../utils/relativeTime';
+import { chatOutcome, runAgentName } from '../project-page/task-run-session';
 
 const icons = {
   answer: MessageGlyph,
@@ -31,7 +34,14 @@ const icons = {
   pr: PullRequestGlyph,
   start: PlayGlyph,
   finish: CheckGlyph,
+  stop: CloseGlyph,
 };
+
+const OUTCOME_WORDS = {
+  finished: 'finished',
+  stopped: 'was stopped in',
+  failed: 'could not finish',
+} as const;
 
 type Activity = {
   id: string;
@@ -40,27 +50,27 @@ type Activity = {
   at?: string;
 };
 
-export function TaskActivityList({
-  graph,
-  sessions,
-}: {
+interface ActivityProps {
   graph: TaskGraph;
   sessions: ReadonlyMap<string, OrchestrationSessionSummary>;
-}) {
+  agents: readonly AgentSummary[];
+  /** The chats of agents asked in the Task, of those this reader may see. */
+  askedChats?: readonly string[];
+}
+
+export function TaskActivityList(props: ActivityProps) {
   const scope = useHostRequestAuthorityScope();
   if (!scope) return null;
-  return (
-    <ActivityWithAuthority graph={graph} sessions={sessions} scope={scope} />
-  );
+  return <ActivityWithAuthority {...props} scope={scope} />;
 }
 
 function ActivityWithAuthority({
   graph,
   sessions,
+  agents,
+  askedChats = [],
   scope,
-}: {
-  graph: TaskGraph;
-  sessions: ReadonlyMap<string, OrchestrationSessionSummary>;
+}: ActivityProps & {
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const { task } = graph;
@@ -97,9 +107,10 @@ function ActivityWithAuthority({
     scope,
   );
   const [showAll, setShowAll] = useState(false);
-  const linkedChats = new Set(
-    chats.data?.chats.map((chat) => chat.conversationId),
-  );
+  const taskChats = new Set([
+    ...askedChats,
+    ...(chats.data?.chats.map((chat) => chat.conversationId) ?? []),
+  ]);
   const taskSessions = new Set(
     graph.links
       .filter(
@@ -145,21 +156,23 @@ function ActivityWithAuthority({
   for (const session of sessions.values()) {
     if (
       !taskSessions.has(session.threadId) &&
-      !linkedChats.has(session.conversationId ?? session.threadId)
+      !taskChats.has(session.conversationId ?? session.threadId)
     )
       continue;
-    const name = chatName(session.threadId);
+    const who = runAgentName(session, agents) ?? 'An agent';
+    const title = session.displayTitle ? ` “${session.displayTitle}”` : '';
     activity.push({
       id: session.threadId,
       kind: 'start',
-      label: `Started ${name}`,
+      label: `${who} began${title || ' working'}`,
       at: session.createdAt,
     });
-    if (session.lifecycleState === 'completed') {
+    const outcome = chatOutcome(session);
+    if (outcome) {
       activity.push({
         id: session.threadId,
-        kind: 'finish',
-        label: `${name} finished`,
+        kind: outcome === 'finished' ? 'finish' : 'stop',
+        label: `${who} ${OUTCOME_WORDS[outcome]}${title}`,
         at: session.lifecycleChangedAt ?? session.updatedAt,
       });
     }
