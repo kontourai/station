@@ -1,7 +1,7 @@
 import { useNotificationsQuery } from '@kontourai/station-sdk';
 import { InlineLink } from '../../../components/InlineLink';
 import { CheckGlyph } from '../../../components/icons/Glyph';
-import { FinishedLine } from '../../../components/needs/FinishedRow';
+import { FinishedLine } from '../../../components/needs/FinishedLine';
 import {
   finishedAt,
   finishedResult,

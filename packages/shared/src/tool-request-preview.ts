@@ -484,7 +484,7 @@ const MODES_WITHOUT_EDIT_MODE_GRANT: ReadonlySet<string> = new Set([
   'bypassPermissions',
 ]);
 /** Claude Code's file-editing tools; `acceptEdits` covers all of them. */
-const CLAUDE_FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
+export const CLAUDE_FILE_EDIT_TOOLS: ReadonlySet<string> = new Set([
   'Edit',
   'Write',
   'MultiEdit',

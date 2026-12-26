@@ -14,6 +14,7 @@ import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import type { Need, NeedKind } from './needs-model';
 import { WorkDraft } from './WorkDraft';
 import { WorkEntry } from './WorkEntry';
+import './row-words.css';
 import './needs.css';
 
 const GLYPHS: Record<NeedKind, () => ReactNode> = {

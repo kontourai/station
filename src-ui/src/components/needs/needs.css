@@ -1,5 +1,6 @@
 /* The rows of what waits and what runs, on Home and in the Inbox. Their list
-   may set `--need-row-height`, so a page can keep room for rows to come. */
+   may set `--need-row-height`, so a page can keep room for rows to come. The
+   words themselves are in `row-words.css`. */
 .need-row {
   display: flex;
   box-sizing: border-box;
@@ -34,36 +35,8 @@
   background: color-mix(in oklab, var(--st-accent) 12%, transparent);
   color: var(--st-accent);
 }
-.need-row__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: calc(var(--k-space-1) / 2);
-  min-inline-size: 0;
-  block-size: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.need-row__text:hover .need-row__title {
-  text-decoration: underline;
-}
-.need-row__title,
-.need-row__detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.need-row__title {
-  font-weight: var(--st-w-medium);
-}
 /* The name gives way, how many there are does not. */
-.need-row__title--counted {
+.need-row__title.need-row__title--counted {
   display: flex;
   white-space: pre;
 }
@@ -79,17 +52,6 @@
 /* The row above says what they wait for; these are its parts. */
 .need-row[data-member] > .need-row__mark {
   visibility: hidden;
-}
-.need-row__detail {
-  color: var(--k-text-muted);
-  font-size: var(--st-body);
-}
-.need-row__time {
-  flex: none;
-  color: var(--k-text-muted);
-  font-size: var(--st-body);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 /* The size of the other rows' buttons, not the kit's smaller one. */
 .need-row > .need-row__do {

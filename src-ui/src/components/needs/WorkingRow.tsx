@@ -7,6 +7,7 @@ import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { workPlace } from './needs-model';
 import { WorkDraft } from './WorkDraft';
 import { WorkEntry } from './WorkEntry';
+import './row-words.css';
 import './needs.css';
 
 /** One thing that is running: what it is, what it is doing, for how long. */
