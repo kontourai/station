@@ -35,7 +35,7 @@ import type { Page } from '@playwright/test';
  * - `squeezed`: a text of four or more lines with a word or less on each.
  * - `out-of-reach`: a control cut off sideways where nothing scrolls to it.
  */
-export const SPACING_AUDIT = `(() => {
+const SPACING_AUDIT = `(() => {
   const vw = document.documentElement.clientWidth;
   const styles = new Map();
   const css = (el) => { let s = styles.get(el); if (!s) styles.set(el, (s = getComputedStyle(el))); return s; };
