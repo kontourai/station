@@ -761,8 +761,12 @@ test.
   label index before releasing its lease. A failed readback fails the workflow.
 - On `success`, `record-green` looks for matching open episodes. It requires
   the current main tip, a verified Nightly source receipt for that exact SHA,
-  non-provisional fast checks, a successful job for each failed job name and
-  proof that the failed commit is an ancestor. Skipped, unrelated or older
+  non-provisional fast checks, a successful job for each failed job name
+  across the episode (including Plumb's `recoveryJobNames`) and proof that
+  the failed commit is an ancestor. Incomplete recovery evidence blocks
+  closure. Guardian checks Plumb's trusted issue number against a direct
+  read, compares the issue body and rechecks the main tip before writing.
+  GitHub offers no atomic check-and-close operation. Skipped, unrelated or older
   successes leave the issue open. A changed job name or inconclusive proof
   requires operator review. A matching job name alone cannot prove that an
   individual failing test ran again.

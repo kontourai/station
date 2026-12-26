@@ -306,13 +306,20 @@ async function listOpenIssuesWithLabel({
       );
     }
     const batch = await response.json();
-    if (Array.isArray(batch)) {
-      for (const issue of batch) {
-        if (issue && !issue.pull_request) issues.push(issue);
+    if (!Array.isArray(batch))
+      throw new Error('Invalid incident issue listing');
+    for (const issue of batch) {
+      if (!Number.isSafeInteger(issue?.number) || issue.number <= 0) {
+        throw new Error('Invalid incident issue number');
       }
+      if (!issue.pull_request) issues.push(issue);
     }
     nextUrl = parseNextLink(response.headers?.get?.('link') ?? null);
+    if (nextUrl && new URL(nextUrl).origin !== new URL(apiBaseUrl).origin) {
+      throw new Error('Unexpected incident pagination origin');
+    }
   }
+  if (nextUrl) throw new Error('Incomplete incident issue listing');
   return issues;
 }
 
@@ -524,7 +531,7 @@ export async function recordGreen(options) {
   });
 
   const matched = [];
-  const seenEpisodes = new Set();
+
   for (const issue of openIssues) {
     const incident = extractCiIncidentFromText(issue.body ?? '');
     if (!incident) continue;
@@ -535,8 +542,7 @@ export async function recordGreen(options) {
     ) {
       continue;
     }
-    if (seenEpisodes.has(incident.episodeKey)) continue;
-    seenEpisodes.add(incident.episodeKey);
+
     matched.push({ issue, incident });
   }
 
@@ -624,6 +630,8 @@ export async function recordGreen(options) {
   const closed = [];
   for (const { issue, incident } of matched) {
     if (
+      incident.recoveryEvidenceIncomplete ||
+      !(incident.recoveryJobNames ?? []).every(passed) ||
       !incident.failedJobs.length ||
       !incident.failedJobs.every((job) => passed(job.name))
     )
@@ -634,6 +642,20 @@ export async function recordGreen(options) {
     if (
       comparison.status !== 'ahead' ||
       comparison.merge_base_commit?.sha !== incident.headSha
+    )
+      continue;
+    // GitHub's label index can lag writes. Never combine a listed packet
+    // with another tracker's lease, or approve evidence that has changed.
+    const canonical = await leaseStore.status(incident.episodeKey, nowFn());
+    if (canonical.issueNumber !== issue.number) continue;
+    const current = await request(`repos/${repository}/issues/${issue.number}`);
+    if (
+      current.number !== issue.number ||
+      current.state !== 'open' ||
+      current.pull_request ||
+      current.body !== issue.body ||
+      !current.labels?.some((entry) => entry.name === label) ||
+      (await request(`repos/${repository}/commits/main`)).sha !== greenSha
     )
       continue;
     const summaryParts = [

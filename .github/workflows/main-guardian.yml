@@ -106,7 +106,8 @@ jobs:
                 process.exit(1);
               }
               const issues = await res.json();
-              if (Array.isArray(issues) && issues.some(
+              if (!Array.isArray(issues)) throw new Error("Invalid incident issue listing");
+              if (issues.some(
                 (issue) => issue && !issue.pull_request && typeof issue.body === "string" && issue.body.includes("<!-- plumb:ci-incident/v1 ")
               )) {
                 hasOpen = true;
@@ -115,7 +116,11 @@ jobs:
               const link = res.headers.get("link") || "";
               const nextMatch = /<([^>]+)>;\s*rel="next"/.exec(link);
               nextUrl = nextMatch ? nextMatch[1] : "";
+              if (nextUrl && new URL(nextUrl).origin !== "https://api.github.com") {
+                throw new Error("Unexpected incident pagination origin");
+              }
             }
+            if (!hasOpen && nextUrl) throw new Error("Incomplete incident issue listing");
             appendFileSync(process.env.GITHUB_OUTPUT, `has_open=${hasOpen}\n`);
           EOF
       - name: Setup pinned pnpm

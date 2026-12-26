@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { extractCiIncidentFromText } from '@kontourai/plumb/incident';
+import {
+  extractCiIncidentFromText,
+  formatCiIncidentMarker,
+} from '@kontourai/plumb/incident';
 import { GitHubIssueLeaseStore } from '@kontourai/plumb/lease';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
@@ -33,6 +36,12 @@ const FAILED_SHA_1 = '2222222222222222222222222222222222222222';
 const FAILED_SHA_2 = '3333333333333333333333333333333333333333';
 const RECOVERED_SHA = '4444444444444444444444444444444444444444';
 const TEST_TOKEN = 'ghs_super_secret_guardian_token_123456';
+
+const trustedAuthor = {
+  user: { login: 'guardian-maintainer' },
+  author_association: 'MEMBER',
+  created_at: FIXED_EPOCH.toISOString(),
+};
 
 interface FakeIssue {
   number: number;
@@ -221,7 +230,14 @@ function createFakeGitHubApi(options: {
         (run) => run.workflowId === workflowId,
       );
       return jsonResponse({
-        workflow_runs: matchingRun?.priorGreenRuns ?? [],
+        workflow_runs: (matchingRun?.priorGreenRuns ?? []).map((run) => ({
+          ...run,
+          event: 'push',
+          status: 'completed',
+          head_branch: 'main',
+          head_repository: { full_name: REPOSITORY },
+          workflow_id: workflowId,
+        })),
       });
     }
 
@@ -240,6 +256,8 @@ function createFakeGitHubApi(options: {
         )
           ? 'behind'
           : 'ahead',
+        ahead_by: 1,
+        behind_by: 0,
         merge_base_commit: { sha: compareMatch[1] },
         commits: (matchingRun?.compareCommits ?? []).map((commit) => ({
           sha: commit.sha,
@@ -273,6 +291,7 @@ function createFakeGitHubApi(options: {
       const number = nextIssueNumber;
       nextIssueNumber += 1;
       const created: FakeIssue = {
+        ...trustedAuthor,
         number,
         title: payload.title,
         body: payload.body,
@@ -287,6 +306,12 @@ function createFakeGitHubApi(options: {
 
     // PATCH /issues/:number
     const patchIssueMatch = /^\/issues\/(\d+)$/.exec(route);
+    if (method === 'GET' && patchIssueMatch) {
+      const issue = issues.find(
+        (entry) => entry.number === Number(patchIssueMatch[1]),
+      );
+      return issue ? jsonResponse(issue) : jsonResponse({}, 404);
+    }
     if (method === 'PATCH' && patchIssueMatch) {
       const number = Number(patchIssueMatch[1]);
       const issue = issues.find((entry) => entry.number === number);
@@ -337,6 +362,7 @@ function createFakeGitHubApi(options: {
         body: string;
       };
       const comment: FakeComment = {
+        ...trustedAuthor,
         id: nextCommentId,
         body: payload.body,
       };
@@ -710,6 +736,48 @@ describe('main-guardian-incident', () => {
     });
     expect((await verify()).closed).toEqual([]);
     recovery.compareCommits.pop();
+    const tracker = fake.issues[1];
+    const body = tracker.body;
+    const packet = extractCiIncidentFromText(body);
+    if (!packet) throw new Error('Missing intake packet');
+    const withRequirements = (extra: Partial<typeof packet>) =>
+      body.replace(
+        formatCiIncidentMarker(packet),
+        formatCiIncidentMarker({ ...packet, ...extra }),
+      );
+    for (const extra of [
+      { recoveryJobNames: ['outstanding browser regression'] },
+      { recoveryEvidenceIncomplete: true as const },
+    ]) {
+      tracker.body = withRequirements(extra);
+      expect(tracker.body).not.toBe(body);
+      expect((await verify()).closed).toEqual([]);
+    }
+    tracker.body = body;
+    const stale = await recordGreen({
+      repository: REPOSITORY,
+      greenSha: RECOVERED_SHA,
+      token: TEST_TOKEN,
+      fetch: async (input, init) =>
+        String(input).endsWith('/issues/51') &&
+        (init?.method ?? 'GET') === 'GET'
+          ? jsonResponse({
+              ...tracker,
+              body: withRequirements({ recoveryEvidenceIncomplete: true }),
+            })
+          : fake.fetch(input, init),
+    });
+    expect(stale.closed).toEqual([]);
+    fake.issues.unshift({
+      ...tracker,
+      number: 49,
+      ...trustedAuthor,
+      author_association: 'NONE',
+    } as FakeIssue);
+    tracker.body = withRequirements({ recoveryEvidenceIncomplete: true });
+    expect((await verify()).closed).toEqual([]);
+    fake.issues.shift();
+    tracker.body = body;
     expect(writes()).toBe(intakeWrites);
     const closed = await recordGreen({
       repository: REPOSITORY,
@@ -765,6 +833,36 @@ describe('main-guardian-incident', () => {
         .slice(requestCountBeforeNoop)
         .every((request) => request.method === 'GET'),
     ).toBe(true);
+  });
+
+  it('refuses malformed or truncated listings and never forwards credentials to a foreign next page', async () => {
+    for (const [payload, next, reason] of [
+      [{}, '', 'Invalid incident issue listing'],
+      [[], 'https://api.github.com/next', 'Incomplete incident issue listing'],
+      [
+        [],
+        'https://other.invalid/next',
+        'Unexpected incident pagination origin',
+      ],
+    ] as const) {
+      const urls: string[] = [];
+      await expect(
+        recordGreen({
+          repository: REPOSITORY,
+          greenSha: RECOVERED_SHA,
+          token: TEST_TOKEN,
+          fetch: async (input) => {
+            urls.push(String(input));
+            return Response.json(payload, {
+              headers: next ? { link: `<${next}>; rel="next"` } : {},
+            });
+          },
+        }),
+      ).rejects.toThrow(reason);
+      expect(
+        urls.every((url) => new URL(url).origin === 'https://api.github.com'),
+      ).toBe(true);
+    }
   });
 
   it('parses CLI/env arguments fail-closed and redacts tokens in diagnostics', () => {
