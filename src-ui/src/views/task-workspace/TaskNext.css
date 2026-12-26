@@ -8,6 +8,13 @@
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
 }
+/* While it loads: as tall as what comes most often. */
+.task-next[aria-busy] {
+  min-block-size: 6.5rem;
+}
+.task-next[data-coming="agent"] {
+  min-block-size: 12rem;
+}
 .task-next[data-look] {
   border-color: var(--next-ink);
   background: color-mix(in oklab, var(--next-ink) 10%, var(--k-panel));

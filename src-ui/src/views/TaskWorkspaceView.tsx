@@ -798,6 +798,7 @@ function TaskWorkspaceContent({
       scope={requestScope ?? undefined}
       results={results}
       everyChatRead={allWorkChatsReadable === true}
+      settled={model.status === 'ready'}
       onAsk={() => setTab('Chat')}
     />
   );

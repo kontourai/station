@@ -3642,6 +3642,27 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
+  test('on a phone, the box keeps its place above the goal while the runs are read', () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === MOBILE_MEDIA_QUERY,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = matchMedia;
+    });
+    queryResult.data = graph({ status: 'in_progress' });
+    taskSessionSummaries = undefined;
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+    const box = overview.firstElementChild!;
+    expect(box.getAttribute('aria-busy')).toBe('true');
+    expect(box.getAttribute('data-coming')).toBe('agent');
+    expect(screen.queryByText(/Nobody is working/)).toBeNull();
+  });
+
   test('of several agents, the one that needs an answer has the box; the others are one line', () => {
     queryResult.data = graph({ status: 'in_progress', sessionId: undefined });
     const running = {

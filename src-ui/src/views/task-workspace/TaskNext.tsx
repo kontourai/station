@@ -29,13 +29,25 @@ import './TaskNext.css';
 
 type Scope = ApiRequestScope & { isCurrent(): boolean };
 
-/** Somebody is on it, or it waits for the reader: on a phone, it comes first. */
+const RESTING: ReadonlySet<TaskRecord['status']> = new Set([
+  'todo',
+  'ready',
+  'triage',
+  'done',
+  'canceled',
+]);
+
+/**
+ * It is under way, or waits for somebody: on a phone, that comes first. The
+ * state is known at once and the runs are read later, so the state decides and
+ * nothing moves when they arrive. An agent on a resting Task is the exception.
+ */
 export function taskNextIsActive(
   task: Pick<TaskRecord, 'status'>,
   derivation: TaskBoardDerivation | undefined,
 ): boolean {
   const now = derivation && shownTaskWorkNow(derivation);
-  return (now && now.kind !== 'nobody') || task.status === 'review';
+  return !RESTING.has(task.status) || (!!now && now.kind !== 'nobody');
 }
 
 /**
@@ -51,6 +63,7 @@ export function TaskNext({
   scope,
   results,
   everyChatRead,
+  settled,
   onAsk,
 }: {
   task: TaskRecord;
@@ -64,6 +77,8 @@ export function TaskNext({
   results: ReactNode;
   /** Only then can it be said that nobody is on it. */
   everyChatRead: boolean;
+  /** The runs were read, so `derivation` says who is on it. */
+  settled: boolean;
   onAsk(): void;
 }) {
   const now = derivation && shownTaskWorkNow(derivation);
@@ -128,8 +143,17 @@ export function TaskNext({
       </>
     );
   if (kept || task.status === 'done' || task.status === 'canceled') return kept;
-  if (results === undefined)
-    return <SkeletonBlock label="Loading what is next" />;
+  // It keeps the place of the box that comes, so nothing below it moves far.
+  if (results === undefined || !settled)
+    return (
+      <section
+        className="task-next"
+        aria-busy="true"
+        data-coming={task.status === 'in_progress' ? 'agent' : undefined}
+      >
+        <SkeletonBlock label="Loading what is next" />
+      </section>
+    );
   return (
     <NextBox
       title={

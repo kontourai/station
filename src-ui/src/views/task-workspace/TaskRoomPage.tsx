@@ -695,14 +695,14 @@ export function TaskRoomRail({
         <h2 className="sr-only">Goal</h2>
         {goal ? (
           <div className="task-room-goal">
-            <PlanMarkdown
-              loadingProjection={<SkeletonBlock label="Loading plan" />}
-            >
+            {/* Its own words while the renderer loads: a taller stand-in would
+                pull the checklist up when they replace it. */}
+            <PlanMarkdown loadingProjection={<p>{goal}</p>}>
               {goal}
             </PlanMarkdown>
           </div>
         ) : document.isLoading ? (
-          <SkeletonBlock label="Loading plan" />
+          <SkeletonBlock count={1} label="Loading plan" />
         ) : shownPlan === undefined ? null : (
           <p>Add the goal to the plan.</p>
         )}
@@ -744,11 +744,7 @@ export function TaskRoomRail({
               ))}
             </ul>
           ) : (
-            <PlanMarkdown
-              loadingProjection={<SkeletonBlock label="Loading plan" />}
-            >
-              {doneSection?.lines.join('\n') ?? ''}
-            </PlanMarkdown>
+            <PlanMarkdown>{doneSection?.lines.join('\n') ?? ''}</PlanMarkdown>
           )}
         </section>
       )}
