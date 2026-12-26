@@ -908,7 +908,7 @@ test('Capture and Retry: widths and themes', async () => {
         const route = `${method} ${path}${url.search}`;
         requests.push(route);
         const rawBody =
-          method === 'POST' || method === 'DELETE'
+          method === 'POST' || method === 'PUT' || method === 'DELETE'
             ? await readBody(request)
             : '';
         const inputMatch =

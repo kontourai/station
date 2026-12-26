@@ -615,7 +615,7 @@ describe('human Browser recording', () => {
           'ready',
         ),
       );
-      // Ready comes before the folder is cleared, and expiry starts after that.
+      // Expiry starts right after it is ready.
       await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
       const pending = h.recorder.publishTask(
         id,
