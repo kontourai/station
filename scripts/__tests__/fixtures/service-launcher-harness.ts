@@ -131,6 +131,7 @@ export const TEST_TIMINGS = {
   ownStopTimeoutMs: 30_000,
   handoffAckMs: 5_000,
   preparedTimeoutMs: 6_000,
+  trialLimitMs: 60_000,
 };
 
 export type RunningLauncher = {

@@ -50,6 +50,7 @@ import {
   bundleLauncherFixtureCli,
   type FixtureBehavior,
   fixtureLog,
+  homeSchemaVersion,
   INSTANCE,
   type LauncherInstall,
   makeLauncherInstall,
@@ -97,11 +98,8 @@ const settleModule = pathToFileURL(
   ),
 ).href;
 
-/** An update is requested whose trial fails; each launcher exit is restarted. */
-async function updating(
-  env: Record<string, string>,
-  trial: FixtureBehavior = { trial: 'exit' },
-) {
+/** 1.0.0 installed as a service, and 1.1.0 beside it. */
+function updateInstall(trial: FixtureBehavior): LauncherInstall {
   const install = makeLauncherInstall(
     realpathSync(makeTempDir('station-update-recovery-')),
   );
@@ -119,6 +117,15 @@ async function updating(
   addVersion(install, cli, '1.0.0');
   addVersion(install, cli, '1.1.0', trial);
   pointCurrent(install, '1.0.0');
+  return install;
+}
+
+/** An update is requested whose trial fails; each launcher exit is restarted. */
+async function updating(
+  env: Record<string, string>,
+  trial: FixtureBehavior = { trial: 'exit' },
+) {
+  const install = updateInstall(trial);
   let launcher = launch(install, env);
   await waitFor('v1', () => fixtureLog(install).includes('1.0.0 ready'));
   writeServiceUpdateRequest(install.installRoot, '1.1.0');
@@ -545,6 +552,61 @@ describe('station service recover', () => {
     writeFileSync(join(aside, 'x'), '12345');
     const kept = readServiceRecovery(install.home, install.installRoot).kept;
     expect(kept.join('\n')).toContain(`5 bytes in ${aside}`);
+  });
+
+  it('ends an update that still runs only when told to go back, and Station serves the earlier data', async () => {
+    const install = updateInstall({ trial: 'hang', homeSchemaVersion: 99 });
+    const env = {
+      STATION_LAUNCHER_TEST_TIMINGS: JSON.stringify({
+        ...TEST_TIMINGS,
+        preparedTimeoutMs: 60_000,
+      }),
+    };
+    let launcher = launch(install, env);
+    await waitFor('v1', () => fixtureLog(install).includes('1.0.0 ready'));
+    const schemaBefore = homeSchemaVersion(install);
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    await waitFor(
+      'the trial',
+      () => fixtureLog(install).includes('1.1.0 trial-hang'),
+      30_000,
+    );
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((line) => {
+      lines.push(String(line));
+    });
+    const calls: string[] = [];
+    const dependencies = {
+      stopService: async () => {
+        calls.push('stop');
+        await stop(launcher);
+      },
+      startService: async () => {
+        calls.push('start');
+        launcher = launch(install, env);
+      },
+    };
+    for (const other of [[], ['--use=current']]) {
+      await runServiceRecover(other, install.home, dependencies);
+      expect(process.exitCode).toBe(1);
+    }
+    expect(calls).toEqual([]);
+    expect(lines.join('\n')).toContain('--use=earlier');
+    await runServiceRecover(['--use=earlier'], install.home, dependencies);
+    expect(process.exitCode).toBe(0);
+    expect(calls).toEqual(['stop', 'start']);
+    await waitFor(
+      'v1 again',
+      () =>
+        fixtureLog(install).filter((line) => line === '1.0.0 ready').length ===
+        2,
+      30_000,
+    );
+    expect(homeSchemaVersion(install)).toBe(schemaBefore);
+    expect(readState(install)).toMatchObject({
+      activeVersion: '1.0.0',
+      update: { status: 'rolled-back', reason: 'earlier-data-chosen' },
+    });
   });
 
   it('shows both copies and changes nothing until told which to use', async () => {
