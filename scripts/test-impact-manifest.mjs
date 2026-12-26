@@ -1671,6 +1671,25 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['src-ui/src/__tests__/session-state-word-consistency.test.ts'],
     reason: 'status vocabulary scan reads the work-surface sources by path',
   })),
+  // Bundled registration opens default.json and loads its Kontour sibling by
+  // path. Neither file reaches the registry route through the import graph.
+  ...['examples/registry/default.json', 'examples/registry/kontour.json'].map(
+    (pattern) => ({
+      pattern,
+      supplemental: true,
+      tests: [
+        'src-server/providers/registries/__tests__/register-manifest-registry.test.ts',
+        'src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts',
+      ],
+      reason: 'bundled registry and plugin route read both shipped catalogs',
+    }),
+  ),
+  {
+    pattern: 'examples/registry/kontour.json',
+    supplemental: true,
+    tests: ['src-ui/src/views/apps/__tests__/DiscoverView.test.tsx'],
+    reason: 'Discover renders the shipped Kontour catalog',
+  },
   {
     // #2401: the example-manifest field check reads every examples/*/plugin.json
     // by path, so no import edge reaches it. Supplemental: it ADDS the check to
