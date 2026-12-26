@@ -36,6 +36,7 @@ import {
   announceSchedulerJobFailure,
   executeSchedulerJobAttempt,
   type SchedulerExecutionResult,
+  TARGETED_JOB_TIMEOUT,
 } from './builtin-scheduler-execution.js';
 import {
   decideExternalMonitor,
@@ -276,6 +277,12 @@ export type ScheduledTurnOutcome =
       kind: 'definitely-not-invoked';
       error: string;
       failureCode?: SchedulerLogEntry['failureCode'];
+    }
+  /** Taken out of its chat's queue before it was sent (targeted runs only). */
+  | {
+      kind: 'skipped';
+      error: string;
+      skipped: NonNullable<SchedulerLogEntry['skipped']>;
     }
   | { kind: 'indeterminate'; error: string };
 
@@ -1496,9 +1503,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
               ? this.projectTurnAdapter(job.projectId, job.name)
               : this.options.turnAdapter,
             // A Project run waits for its Task's turn, like a targeted run.
-            ...(job.projectId
-              ? { timeoutMs: AUTOMATION_RUN_POLICY.turnDeadlineMs + 60_000 }
-              : {}),
+            ...(job.projectId ? { timeoutMs: TARGETED_JOB_TIMEOUT } : {}),
             ...(job.target
               ? {
                   conversationRuns: this.options.conversationRuns,

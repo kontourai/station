@@ -331,6 +331,9 @@ describe('targets the scheduler refuses', () => {
         | import('@kontourai/station-contracts/orchestration').ConversationInboxEntry
         | undefined;
       const runner = new ScheduledConversationRuns({
+        withdraw: () => false,
+        personWait: () => ({ waitedMs: 0 }),
+        waitsForPerson: () => false,
         conversationExists: (id) => conversations.has(id),
         submit: ({ conversationId, clientTurnId, payload }) => {
           queued++;
@@ -812,6 +815,9 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
     let terminal: { kind: 'completed' } | undefined;
     const handedOff = vi.fn();
     const runner = new ScheduledConversationRuns({
+      withdraw: () => false,
+      personWait: () => ({ waitedMs: 0 }),
+      waitsForPerson: () => false,
       submit: () =>
         ({
           outcome: 'queued',
@@ -854,6 +860,9 @@ describe('a dedicated automation chat is named by the automation', () => {
   const dedicatedStart = async () => {
     const started: Array<{ title: string; message: string }> = [];
     const runner = new ScheduledConversationRuns({
+      withdraw: () => false,
+      personWait: () => ({ waitedMs: 0 }),
+      waitsForPerson: () => false,
       conversationExists: () => false,
       submit: () => {
         throw new Error('a first run is a start, not a queued message');

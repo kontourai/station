@@ -238,6 +238,8 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
           error: outcome.error,
           failureCode: outcome.failureCode,
         };
+      case 'skipped':
+        return { kind: 'failed', error: outcome.error };
       case 'indeterminate':
         return { kind: 'indeterminate', error: outcome.error };
     }

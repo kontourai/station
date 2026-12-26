@@ -102,8 +102,11 @@ that proposed it, so an approved job runs on that chat's own engine.
   dead owner's advanced, definitely-not-invoked manual retry to the executor
   with its original run and attempt budget. Live or unprovable owners remain
   fenced; a possibly invoked attempt is recorded indeterminate, not replayed.
-- **Settlement.** The run waits for its turn's terminal event, up to 30
-  minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). A completed turn is a
+- **Settlement.** The run waits for its turn's terminal event while the turn
+  may work, up to 30 minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). Time it
+  waits for a person's answer doesn't count, up to 12 hours in total, so the
+  schedule goes on saying "Waiting for you" and starts no further run of its
+  own meanwhile. A completed turn is a
   success; an aborted or cancelled one, or one that ended in an engine error
   (`runtime.error`, except a Codex error it retries within the turn), is a
   failure; still running at the deadline is indeterminate, and the turn
@@ -129,6 +132,12 @@ that proposed it, so an approved job runs on that chat's own engine.
   `every` schedule shorter than 6 hours is never more than one interval
   late; the cutoff bounds cron, one-time and long-interval schedules after
   Station was off. Legacy jobs keep run-latest-once.
+- **Queued too long.** A run that is still in its chat's queue after 30
+  minutes, behind an open question or other work, is taken out and recorded
+  skipped (`skipped: 'chat-waiting'` or `'chat-busy'`), with its reason in the
+  run list. It isn't a failure and sends no notification, so runs of several
+  automations in one chat don't pile up and all start after one answer. What an
+  earlier process of Station left in a queue is held to the same limit.
 - **`notifyStart`** is accepted for compatibility and ignored. The UI does
   not offer it.
 

@@ -135,7 +135,9 @@ function RunRow({
         {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
         {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
         {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">{skippedReason()}</span>
+          <span className="automation-page__muted">
+            {skippedReason(row.run)}
+          </span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">

@@ -57,6 +57,7 @@ import { BuiltinScheduler } from '../builtin-scheduler.js';
 import {
   automationRunMessage,
   readScheduledTurnTerminal,
+  readStoredPersonWait,
   readStoredScheduledTurnTerminal,
   SCHEDULED_TURN_TERMINAL_METHODS,
   SCHEDULED_TURN_TERMINAL_READ_LIMIT,
@@ -287,7 +288,10 @@ describe.each([
     });
 
     /** A scheduler process over the shared ledger directory. */
-    const startScheduler = (notificationService?: NotificationService) => {
+    const startScheduler = (
+      notificationService?: NotificationService,
+      runLimitMs?: number,
+    ) => {
       const scheduler = new BuiltinScheduler({
         ledger: createSchedulerLedger({ directory: join(tmp, 'scheduler') }),
         turnAdapter: stationTurns as never,
@@ -295,6 +299,14 @@ describe.each([
         conversationRuns: new ScheduledConversationRuns({
           submit: (input) => inbox.submit(input),
           entry: (conversationId, key) => inbox.entry(conversationId, key),
+          withdraw: (conversationId, key, userId) =>
+            inbox.cancelQueued(conversationId, [key], userId).length > 0,
+          personWait: (sessionId) => readStoredPersonWait(store, sessionId),
+          waitsForPerson: (conversationId) =>
+            readStoredPersonWait(
+              store,
+              service.currentConversationSessionId(conversationId),
+            ).waitingSince !== undefined,
           turnTerminal: (sessionId, turnId) =>
             readStoredScheduledTurnTerminal(store, sessionId, turnId),
           startDedicated: async () => {
@@ -302,6 +314,7 @@ describe.each([
           },
           isIndeterminateStart: () => false,
           pollMs: 10,
+          ...(runLimitMs ? { deadlineMs: runLimitMs } : {}),
         }),
       });
       schedulers.push(scheduler);
@@ -409,6 +422,52 @@ describe.each([
       expect(prompts()[1]).toContain(`Last successful run: ${lastSuccessAt}.`);
       engine.complete();
       await expect(secondRun).resolves.toMatchObject({ outcome: 'completed' });
+    });
+
+    test('runs that wait behind another one are taken out at their limit and don’t pile up', async () => {
+      const notices = new NotificationService(bus, join(tmp, 'home'), 999_999);
+      await startChat();
+      // The chat works on something else, for longer than a run may wait.
+      await service.dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId: THREAD, input: 'my own long piece of work' },
+        },
+        { userId: OWNER },
+      );
+      await waitFor(prompts, (seen) => seen.length === 1, 'my own turn');
+      const scheduler = startScheduler(notices, 150);
+      await addAutomation(scheduler);
+      for (let run = 0; run < 3; run += 1)
+        await expect(scheduler.runJob(JOB)).resolves.toMatchObject({
+          outcome: 'not-invoked',
+          error: expect.stringContaining('still busy'),
+        });
+      const logs = await scheduler.getJobLogs(JOB);
+      expect(logs.map((log) => log.skipped)).toEqual([
+        'chat-busy',
+        'chat-busy',
+        'chat-busy',
+      ]);
+      expect(inbox.list(THREAD)).toEqual([]);
+      // Nobody is told three times that nothing happened, and three of them
+      // are not three failures.
+      expect(notices.list()).toEqual([]);
+      const [job] = await scheduler.listJobs();
+      expect(job).toMatchObject({ enabled: true, consecutiveFailures: 0 });
+      expect(job!.recentOutcomes?.outcomes).toEqual([
+        'skipped',
+        'skipped',
+        'skipped',
+      ]);
+      engine.complete();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(prompts()).toHaveLength(1);
+      // The next one runs as always.
+      const next = scheduler.runJob(JOB);
+      await waitFor(prompts, (seen) => seen.length === 2, 'the next run');
+      engine.complete();
+      await expect(next).resolves.toMatchObject({ outcome: 'completed' });
     });
 
     test.runIf(engineName === 'acp')(
@@ -885,6 +944,9 @@ function runStoredTurn(store: EventStore) {
         sessionId: 'review-chat',
         turnId: 'review-turn',
       }) as never,
+    withdraw: () => false,
+    personWait: (sessionId) => readStoredPersonWait(store, sessionId),
+    waitsForPerson: () => false,
     turnTerminal: (sessionId, turnId) =>
       readStoredScheduledTurnTerminal(store, sessionId, turnId),
     startDedicated: async () => {
