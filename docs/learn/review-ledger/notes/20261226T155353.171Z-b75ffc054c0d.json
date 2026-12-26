@@ -1,0 +1,31 @@
+{
+  "revision": "fb8e56034aa06494cb6828d2994808778f035163",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"A part that opens a window now waits, and says that it is missing, in that same window at its button instead of in a notice below the box. When it is asked for again is unchanged, and the guide's sentence that a press is answered at once still holds.","inputs":["src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The start box's lists are now loaded from here for Home. Which lists there are, what they hold and how they are opened did not change.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Home takes the start box's lists from the shared box instead of loading them itself. What a person can choose on Home did not change.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Home takes the start box's lists from the shared box instead of loading them itself. What a person can choose on Home did not change.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Home takes the start box's lists from the shared box instead of loading them itself. What a person can choose on Home did not change.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home takes the start box's lists from the shared box instead of loading them itself. What a person can choose on Home did not change.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Dictation setup waits in the shared waiting window. What these pages say about voice still holds.","inputs":["src-ui/src/components/voice/VoiceOrb.tsx"]}
+  ]
+}
