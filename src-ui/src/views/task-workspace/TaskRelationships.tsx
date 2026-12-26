@@ -272,8 +272,10 @@ function Subtasks({
   if (
     existingOnly &&
     !draft?.dirty &&
-    children.isSuccess &&
-    children.data.children.length === 0
+    // Also while they load: most Tasks have none, and a box that goes away
+    // again pulls up what stands below it.
+    (children.isLoading ||
+      (children.isSuccess && children.data.children.length === 0))
   )
     return null;
   return (

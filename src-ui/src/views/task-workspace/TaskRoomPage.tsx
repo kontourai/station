@@ -8,6 +8,7 @@ import {
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import {
+  describeTaskPullRequest,
   TASK_BOARD_LANES,
   TASK_BOARD_SHELVES,
   type TaskBoardDerivation,
@@ -58,7 +59,7 @@ import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTask
 import { TaskPlanNotice } from '../../workspace-panes/TaskPlanNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
-import { TaskPullRequestChip } from '../project-page/TaskPullRequestChip';
+import { TaskStateChip } from '../project-page/TaskStateChip';
 import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
 import { TaskOutputRow } from './TaskOutputsSection';
@@ -450,6 +451,15 @@ function useResults(task: TaskRecord) {
   };
 }
 
+const samePullRequest = (
+  a: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>,
+  b: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>,
+) =>
+  a.host === b.host &&
+  a.repository.owner === b.repository.owner &&
+  a.repository.name === b.repository.name &&
+  a.ref === b.ref;
+
 /**
  * What was kept on a Task: `null` when nothing was, `undefined` until that is
  * known.
@@ -480,10 +490,6 @@ export function useTaskRoomResults(
     return loading ? undefined : null;
   return (
     <section aria-label="Task results" className="task-room-results">
-      <TaskPullRequestChip
-        facts={pullRequests}
-        onOpen={(fact) => openPr(fact, fact.url)}
-      />
       {runNotice && <p role="alert">{runNotice}</p>}
       {unavailable && (
         <p role="alert">
@@ -511,6 +517,7 @@ export function useTaskRoomResults(
             <li key={answer.id}>
               <span className="task-room-result-kind">Answer</span>
               <Button
+                variant="link"
                 onClick={() =>
                   setSelected(selected === answer.id ? undefined : answer.id)
                 }
@@ -521,7 +528,10 @@ export function useTaskRoomResults(
                   ?.replace(/^#+\s*/, '')
                   .slice(0, 120) || 'Kept answer'}
               </Button>
-              <Button onClick={() => void openRun(answer.sessionId)}>
+              <Button
+                variant="link"
+                onClick={() => void openRun(answer.sessionId)}
+              >
                 Open full run
               </Button>
               {selected === answer.id && (
@@ -543,22 +553,51 @@ export function useTaskRoomResults(
             compact
           />
         ))}
-        {prs.data?.map((pr) => (
-          <li key={`${pr.provider}:${pr.host}:${pr.nativeId}`}>
-            <span className="task-room-result-kind">Pull request</span>
-            <strong>
-              {pr.repository.owner}/{pr.repository.name} #{pr.ref}
-            </strong>
-            <span>
-              {task.closeOnMerge
-                ? 'Closes Task when all kept PRs merge'
-                : 'Kept on this Task'}
-            </span>
-            <Button onClick={() => void openRun(pr.provenance.sessionId)}>
-              Open full run
-            </Button>
-          </li>
-        ))}
+        {[
+          ...(prs.data ?? []).map((pr) => ({
+            pr,
+            run: pr.provenance.sessionId,
+            fact: pullRequests.find((fact) => samePullRequest(fact, pr)),
+          })),
+          // Known to the Task's branch or chats, and kept by nobody.
+          ...pullRequests
+            .filter(
+              (fact) => !prs.data?.some((pr) => samePullRequest(fact, pr)),
+            )
+            .map((fact) => ({ pr: fact, run: undefined, fact })),
+        ].map(({ pr, run, fact }) => {
+          const said = fact && describeTaskPullRequest(fact);
+          return (
+            <li
+              key={`${pr.host}:${pr.repository.owner}/${pr.repository.name}#${pr.ref}`}
+            >
+              <span className="task-room-result-kind">Pull request</span>
+              <Button
+                variant="link"
+                title={`${pr.repository.owner}/${pr.repository.name}`}
+                onClick={() => openPr(pr, fact?.url)}
+              >
+                #{pr.ref}
+                {fact?.status.state === 'current' && fact.status.title
+                  ? ` ${fact.status.title}`
+                  : ''}
+              </Button>
+              {said && (
+                <TaskStateChip tone={said.tone}>{said.word}</TaskStateChip>
+              )}
+              {run && task.closeOnMerge && (
+                <span className="task-room-result-note">
+                  Merging every kept pull request finishes the Task.
+                </span>
+              )}
+              {run && (
+                <Button variant="link" onClick={() => void openRun(run)}>
+                  Open full run
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

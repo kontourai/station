@@ -1,4 +1,7 @@
 .task-history {
+  /* What stands inside the card has a ground of its own, never a line: no box
+     in a box. */
+  --history-ground: color-mix(in oklab, var(--k-text) 5%, var(--k-panel));
   container-type: inline-size;
 }
 
@@ -13,18 +16,15 @@
   flex: 1 1 0;
   min-width: 0;
   padding: var(--k-space-2) var(--k-space-3);
-  border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-sm);
-  background: var(--k-panel);
+  background: var(--history-ground);
 }
 .task-history__stage[data-look="ahead"] {
-  border-style: dashed;
   background: none;
   color: var(--text-muted);
 }
 .task-history__stage[data-look="now"] {
   --stage-ink: var(--k-active);
-  border-color: var(--stage-ink);
   background: color-mix(in oklab, var(--stage-ink) 14%, var(--k-panel));
 }
 .task-history__stage[data-look="now"]:is(
@@ -170,9 +170,8 @@
 .task-history__text {
   margin-block-start: var(--k-space-2);
   padding: var(--k-space-2) var(--k-space-3);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
+  border-radius: var(--k-radius-sm);
+  background: var(--history-ground);
   overflow-wrap: anywhere;
 }
 .task-history__text p {

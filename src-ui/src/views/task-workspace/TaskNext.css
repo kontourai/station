@@ -5,15 +5,31 @@
   gap: var(--k-space-3);
   padding: var(--k-space-4);
   border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
+  /* As every card (`.page-section`). */
+  border-radius: 12px;
   background: var(--k-panel);
 }
-/* While it loads: as tall as what comes most often. */
+/* While it loads: as tall as what comes most often, with two quiet lines. */
 .task-next[aria-busy] {
-  min-block-size: 6.5rem;
+  align-content: start;
+  min-block-size: 6rem;
+  border-color: transparent;
+  background: none;
 }
 .task-next[data-coming="agent"] {
   min-block-size: 12rem;
+}
+.task-next[aria-busy] .skeleton-block {
+  padding: 0;
+}
+.task-next[aria-busy] .skeleton {
+  block-size: 1.25rem;
+  max-inline-size: 16rem;
+}
+.task-next[data-bare] {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .task-next[data-look] {
   border-color: var(--next-ink);
@@ -25,9 +41,9 @@
 .task-next[data-look="attention"] {
   --next-ink: var(--k-caution);
 }
-.task-next > h2 {
+.task-overview .task-next > h2 {
   margin: 0;
-  font-size: var(--k-text-md);
+  font-size: var(--st-heading);
 }
 .task-next > .button {
   justify-self: start;
@@ -56,17 +72,23 @@
   margin: 0;
 }
 .task-next .task-room-results > ul > li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
   align-items: baseline;
+  justify-items: start;
   gap: var(--k-space-1) var(--k-space-3);
   padding-block: var(--k-space-2);
+}
+/* What it is on the left, everything about it in one column. */
+.task-next .task-room-results > ul > li > :not(.task-room-result-kind) {
+  grid-column: 2;
+}
+.task-next .task-room-results > ul > .task-outputs__item > * {
+  grid-column: 1 / -1;
 }
 .task-next .task-room-results > ul > li:last-child {
   padding-block-end: 0;
   border-bottom: 0;
-}
-/* Wide enough for "Pull request", so every result starts at one line. */
-.task-next .task-room-result-kind {
-  min-width: 6rem;
 }
 .task-next .task-room-results .button--link {
   padding-inline: 0;
@@ -81,6 +103,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
+}
+/* The row says which one; this says what it does to the Task. */
+.task-room-result-note {
+  color: var(--text-muted);
+  font-size: var(--st-meta);
 }
 .task-next__failed,
 .task-next__others {

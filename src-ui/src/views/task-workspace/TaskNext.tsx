@@ -149,9 +149,11 @@ export function TaskNext({
       <section
         className="task-next"
         aria-busy="true"
-        data-coming={task.status === 'in_progress' ? 'agent' : undefined}
+        data-coming={
+          task.status === 'in_progress' && task.sessionId ? 'agent' : undefined
+        }
       >
-        <SkeletonBlock label="Loading what is next" />
+        <SkeletonBlock count={2} label="Loading what is next" />
       </section>
     );
   return (
@@ -159,6 +161,7 @@ export function TaskNext({
       title={
         everyChatRead ? 'Nobody is working on it yet' : 'Who should work on it?'
       }
+      bare
     >
       <Button variant="primary" onClick={onAsk}>
         Ask an agent
@@ -170,14 +173,22 @@ export function TaskNext({
 function NextBox({
   title,
   look,
+  bare,
   children,
 }: {
   title: string;
+  /** Nothing is there yet: a sentence and a button need no box. */
+  bare?: boolean;
   look?: 'active' | 'attention';
   children?: ReactNode;
 }) {
   return (
-    <section className="task-next" data-look={look} aria-label={title}>
+    <section
+      className="task-next"
+      data-look={look}
+      data-bare={bare || undefined}
+      aria-label={title}
+    >
       <h2>{title}</h2>
       {children}
     </section>
