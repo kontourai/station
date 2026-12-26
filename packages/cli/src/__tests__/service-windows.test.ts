@@ -295,6 +295,29 @@ describe('Windows Task Scheduler service backend', () => {
     });
   });
 
+  test.each([
+    ['its data', { baseDir: 'C:\\100% Station' }],
+    ['Station', { repoPath: 'C:\\%TEMP%\\station' }],
+    ['Node.js', { nodePath: 'C:\\50%\\node.exe' }],
+  ])(
+    'refuses a %% in the folder of %s in one sentence, and changes nothing',
+    (_what, { baseDir, repoPath, nodePath }: Record<string, string>) => {
+      const run = vi.fn(() => ({ status: 0, stdout: '{"trusted":true}' }));
+      expect(() =>
+        installWindowsService('agent', {
+          fs: windowsFs(),
+          lifecycle: lifecycle(baseDir ?? 'C:\\Station Data'),
+          nodePath: nodePath ?? 'C:\\node.exe',
+          repoPath: repoPath ?? 'C:\\station',
+          run,
+        }),
+      ).toThrow(
+        /^Windows cannot start a service from a folder with a % in its name: C:\\.*%/,
+      );
+      expect(run).not.toHaveBeenCalled();
+    },
+  );
+
   test('says what to do when Windows refuses to replace an administrator task', () => {
     const fs = windowsFs();
     const baseDir = `\\tmp\\station-win-refused-${process.pid}`;

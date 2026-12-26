@@ -3261,8 +3261,9 @@ stops anything left by record. For a Windows archive service, `service uninstall
 completes the same stop sequence before removing the task and its wrapper.
 If the launcher process itself is killed, nothing starts it again until the
 next logon or `service start`.
-A service installed from an administrator's terminal can only be changed from
-one. Over SSH into Windows, `station` can fail after an update with "untrusted
+A folder with a `%` in its name is refused, because Windows would read it as a
+variable. A service installed from an administrator's terminal can only be
+changed from one. Over SSH into Windows, `station` can fail after an update with "untrusted
 mount point"; run the command in a terminal on that computer instead.
 `station service status` shows the update (`update` in `--json`), names
 `station service recover` when a decision is needed, and lists kept copies with

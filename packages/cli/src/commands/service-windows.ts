@@ -154,6 +154,18 @@ function commandInterpreter(): string {
   return windowsSystemUtilityPath('cmd');
 }
 
+/**
+ * cmd.exe reads `%NAME%` inside quotes too, and a command line has no way to
+ * write a plain `%`. Said before anything is changed or stopped.
+ */
+function assertNoPercentSign(paths: readonly string[]): void {
+  const path = paths.find((candidate) => candidate.includes('%'));
+  if (path)
+    throw new Error(
+      `Windows cannot start a service from a folder with a % in its name: ${path}\nRename that folder, or choose another one for Station, and run this command again. Nothing was changed.`,
+    );
+}
+
 export function renderWindowsServiceCommand(
   input: ServiceCodeLocation & {
     instanceId: string;
@@ -819,6 +831,13 @@ export function installWindowsService(
   const log = logPath(lifecycle, instanceId);
   const serviceDir = win32.dirname(wrapperPath);
   const logDir = win32.dirname(log);
+  const command = renderServiceCommand(location, instanceId, lifecycle, win32);
+  assertNoPercentSign([
+    lifecycle.stationRoot ?? '',
+    lifecycle.baseDir,
+    command.workingDirectory,
+    ...command.argv,
+  ]);
   ensureWindowsDirectoriesTrusted(run, [lifecycle.baseDir, serviceDir, logDir]);
   assertWindowsPathsTrusted(run, manifestCommandTargets(location));
   const existing = windowsServiceStatus(registration, { fs, run });
