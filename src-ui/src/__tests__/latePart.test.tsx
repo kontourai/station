@@ -6,15 +6,36 @@ import {
   render,
   screen,
 } from '@testing-library/react';
+import { type ComponentType, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   failedLazyBoundaries,
+  inItsWindow,
   latePart,
-  PressedPartMissing,
   RECOVERY_WAITS_MS,
 } from '../components/LazyBoundary';
 
 type MenuProps = { name: string; onClose: () => void };
+
+const itsWindow = inItsWindow<MenuProps>(({ name, onClose }) => ({
+  title: name,
+  closeLabel: 'Close models',
+  onClose,
+}));
+
+type AtProps = { at: HTMLElement; onClose: () => void };
+
+function Picker({ Menu }: { Menu: ComponentType<AtProps> }) {
+  const [at, setAt] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <button type="button" onClick={(event) => setAt(event.currentTarget)}>
+        Pick a model
+      </button>
+      {at && <Menu at={at} onClose={() => setAt(null)} />}
+    </>
+  );
+}
 
 function menu() {
   const state = { up: false };
@@ -69,15 +90,12 @@ describe('a part inside something people are using', () => {
 
   test('answers a press at once, and opens by itself when it is here', async () => {
     const { state, load } = menu();
-    const Menu = latePart(load, {
-      missing: ({ onClose }, gone) => (
-        <PressedPartMissing gone={gone} onClose={onClose} />
-      ),
-    });
+    const Menu = latePart(load, itsWindow);
     render(<Menu name="Models" onClose={() => {}} />);
     expect(
       await screen.findByText("Couldn't load this. Trying again."),
     ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Models' })).toBeTruthy();
     state.up = true;
     await wait(RECOVERY_WAITS_MS[0] + 100);
     expect(await screen.findByRole('menu')).toBeTruthy();
@@ -87,14 +105,10 @@ describe('a part inside something people are using', () => {
   test('does not open for somebody who has gone on', async () => {
     const { state, load } = menu();
     const close = vi.fn();
-    const Menu = latePart(load, {
-      missing: ({ onClose }, gone) => (
-        <PressedPartMissing gone={gone} onClose={onClose} />
-      ),
-    });
+    const Menu = latePart(load, itsWindow);
     const view = render(<Menu name="Models" onClose={close} />);
     await screen.findByText("Couldn't load this. Trying again.");
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close models' }));
     expect(close).toHaveBeenCalledTimes(1);
     view.rerender(<p>Elsewhere</p>);
     state.up = true;
@@ -105,18 +119,56 @@ describe('a part inside something people are using', () => {
   });
 
   test('says that Station was updated when the file is gone for good', async () => {
-    const load = vi.fn(async (): Promise<{ default: () => null }> => {
-      throw Object.assign(new TypeError('Failed to fetch'), { gone: true });
-    });
-    const Menu = latePart(load, {
-      missing: (_props, gone) => <PressedPartMissing gone={gone} />,
-    });
-    render(<Menu />);
+    const load = vi.fn(
+      async (): Promise<{ default: (props: MenuProps) => null }> => {
+        throw Object.assign(new TypeError('Failed to fetch'), { gone: true });
+      },
+    );
+    const Menu = latePart(load, itsWindow);
+    render(<Menu name="Models" onClose={() => {}} />);
     expect(
       await screen.findByText('Station was updated since you opened it.'),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
     await wait(120_000);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  test('waits a moment before a window that only says it is loading', async () => {
+    const Menu = latePart<(props: MenuProps) => null>(
+      () => new Promise(() => {}),
+      itsWindow,
+    );
+    render(<Menu name="Models" onClose={() => {}} />);
+    await wait(300);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await wait(200);
+    expect(screen.getByRole('dialog', { name: 'Models' })).toBeTruthy();
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+  });
+
+  test('opens at its button and gives the focus back when closed', async () => {
+    const { load } = menu();
+    const Menu = latePart(
+      load as unknown as () => Promise<{ default: (props: AtProps) => null }>,
+      inItsWindow<AtProps>(({ at, onClose }) => ({
+        title: 'Model',
+        closeLabel: 'Close model list',
+        anchor: at,
+        onClose,
+      })),
+    );
+    render(<Picker Menu={Menu} />);
+    const button = screen.getByRole('button', { name: 'Pick a model' });
+    button.focus();
+    fireEvent.click(button);
+    expect(
+      await screen.findByText("Couldn't load this. Trying again."),
+    ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Model' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close model list' }));
+    await wait(50);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 });

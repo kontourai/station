@@ -39,11 +39,37 @@ import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { inItsWindow, LazyBoundary, latePart } from '../LazyBoundary';
 import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
+
+const LIST_NAMES = {
+  agents: ['Agent', 'Close agent list'],
+  project: ['Project', 'Close project list'],
+  'create-project': ['New Project', 'Close new Project'],
+  model: ['Model', 'Close model list'],
+  'add-model': ['Model', 'Close model list'],
+  station: ['Runs on', 'Close Station list'],
+} as const;
+
+/** The start box's lists, loaded on first use. */
+export const StartPickerMenus = latePart(
+  () =>
+    import('./StartPickerMenus').then((module) => ({
+      default: module.StartPickerMenus,
+    })),
+  inItsWindow(({ menu, setMenu }) => {
+    const [title, closeLabel] = LIST_NAMES[menu.kind];
+    return {
+      title,
+      closeLabel,
+      anchor: menu.trigger,
+      onClose: () => setMenu(null),
+    };
+  }),
+);
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));

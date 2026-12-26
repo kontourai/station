@@ -92,19 +92,11 @@
   padding-inline: var(--k-space-2);
 }
 
-/* Holds the notice of a part somebody opened; it takes no room itself. */
-.late-part-missing {
-  position: relative;
-  height: 0;
+.composer-popover-panel.late-part-window {
+  /* The heading starts where the message below it does. */
+  --responsive-header-padding: var(--k-space-3);
 }
 
-.late-part-wait {
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  padding: var(--k-space-3);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  background: var(--st-overlay);
-  box-shadow: var(--st-elev-2);
+.late-part-window > :is(.attached-notice, .skeleton-list) {
+  margin: var(--k-space-3);
 }

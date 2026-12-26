@@ -51,6 +51,7 @@ import { useDockNewChatDraftOpen } from '../chat-dock/dockNewChatDraftPresence';
 import {
   type StartAgentChip,
   StartComposer,
+  StartPickerMenus,
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
@@ -60,11 +61,7 @@ import {
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
-import {
-  latePart,
-  PressedPartMissing,
-  PressedPartPending,
-} from '../LazyBoundary';
+import { latePart } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -81,18 +78,6 @@ import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 import { useKeptStart } from './useKeptStart';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
-const StartPickerMenus = latePart(
-  () =>
-    import('../chat-start/StartPickerMenus').then((module) => ({
-      default: module.StartPickerMenus,
-    })),
-  {
-    pending: () => <PressedPartPending />,
-    missing: ({ setMenu }, gone) => (
-      <PressedPartMissing gone={gone} onClose={() => setMenu(null)} />
-    ),
-  },
-);
 const HomeChatSetupHelper = latePart(() => import('./HomeChatSetupHelper'), {
   pending: () => <SkeletonList count={1} label="Loading setup options" />,
 });

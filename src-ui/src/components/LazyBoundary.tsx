@@ -11,6 +11,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useOwnFailure } from '../hooks/useOwnFailure';
@@ -18,7 +19,12 @@ import { missingFile } from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
+import { Dialog } from './Dialog';
 import { CloseGlyph, WarningGlyph } from './icons/Glyph';
+import {
+  ResponsiveDialogHeader,
+  ResponsiveDialogSurface,
+} from './ResponsiveDialogSurface';
 import { SkeletonList } from './Skeleton';
 import {
   AttachedNotice,
@@ -433,8 +439,7 @@ export function LazyBoundary<Props extends object>({
  *
  * `missing` says what stands in its place:
  * - nothing, which is the default, for a part nobody asked for;
- * - `PressedPartMissing` for one somebody opened: a press is never without an
- *   answer;
+ * - `inItsWindow` for one somebody opened: a press is never without an answer;
  * - a plain form of it (a file's name) for the person's own content.
  *
  * `pending` is what shows until then. The wait belongs here and not to a
@@ -465,10 +470,7 @@ export function latePart<T extends ComponentType<any>>(
 const nothing = () => null;
 
 /** What a press gets while the code it needs is missing, or gone for good. */
-export const pressedPartNotice = (
-  gone: boolean,
-  onDismiss?: () => void,
-): AttachedNoticeMessage =>
+export const pressedPartNotice = (gone: boolean): AttachedNoticeMessage =>
   gone
     ? {
         tone: 'info',
@@ -477,52 +479,75 @@ export const pressedPartNotice = (
           label: 'Reload Station',
           onClick: () => window.location.reload(),
         },
-        onDismiss,
       }
     : {
         tone: 'warning',
         text: "Couldn't load this. Trying again.",
-        onDismiss,
       };
 
-/** Time for a part that is nearly here to open without a wait before it. */
-export const NEARLY_HERE_MS = 400;
+interface WaitingWindow
+  extends Pick<
+    ComponentProps<typeof Dialog>,
+    'closeLabel' | 'size' | 'onClose'
+  > {
+  title: string;
+  /** The control whose list it stands in for: it then opens there. */
+  anchor?: HTMLElement | null;
+}
 
-/**
- * The wait for a part somebody opened. A part that is nearly here draws
- * nothing; one that is slow says so, because its first tries can take seconds.
- */
-export function PressedPartPending() {
-  const [shown, setShown] = useState(false);
+/** Time for contents that are nearly here to open without a window before them. */
+const NEARLY_HERE_MS = 400;
+
+/** A window at the press, while its contents are on the way or missing. */
+function LatePartWindow({
+  anchor,
+  gone,
+  ...window
+}: WaitingWindow & {
+  /** Set once the contents are missing: whether only a reload brings them. */
+  gone?: boolean;
+}) {
+  const loading = gone === undefined;
+  const [shown, setShown] = useState(!loading);
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), NEARLY_HERE_MS);
     return () => clearTimeout(timer);
   }, []);
+  const anchorRef = useRef(anchor ?? null);
   if (!shown) return null;
+  const notice = loading ? (
+    <SkeletonList count={2} withIcon={false} label="Loading" />
+  ) : (
+    <AttachedNotice notice={pressedPartNotice(gone)} />
+  );
+  if (!anchor) return <Dialog {...window}>{notice}</Dialog>;
   return (
-    <div className="late-part-missing">
-      <div className="late-part-wait">
-        <SkeletonList count={2} withIcon={false} label="Loading" />
-      </div>
-    </div>
+    <ResponsiveDialogSurface
+      layer="popover"
+      ariaLabel={window.title}
+      onClose={window.onClose}
+      anchorRef={anchorRef}
+      returnFocusTarget={anchor}
+      initialFocusPolicy="desktop"
+      overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+      panelClassName="composer-popover-panel late-part-window"
+    >
+      <ResponsiveDialogHeader
+        title={window.title}
+        closeLabel={window.closeLabel ?? 'Close'}
+        onClose={window.onClose}
+      />
+      {notice}
+    </ResponsiveDialogSurface>
   );
 }
 
-/**
- * For a part somebody opened: it says that it is on its way, and opens by
- * itself when it is here. Closing it, or going on elsewhere, ends the wait. It
- * hangs below what stands before it and takes no room of its own.
- */
-export function PressedPartMissing({
-  gone,
-  onClose,
-}: {
-  gone: boolean;
-  onClose?: () => void;
-}) {
-  return (
-    <div className="late-part-missing">
-      <AttachedNotice place="over" notice={pressedPartNotice(gone, onClose)} />
-    </div>
-  );
+/** How a `latePart` that opens a window waits: in that window, by its name. */
+export function inItsWindow<Props>(open: (props: Props) => WaitingWindow) {
+  return {
+    pending: (props: Props) => <LatePartWindow {...open(props)} />,
+    missing: (props: Props, gone: boolean) => (
+      <LatePartWindow {...open(props)} gone={gone} />
+    ),
+  };
 }
