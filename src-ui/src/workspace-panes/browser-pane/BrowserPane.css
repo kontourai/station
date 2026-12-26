@@ -313,10 +313,17 @@
 
 /* Something is not right yet: the tone of a callout, in the line's own height. */
 .browser-pane__access-notice {
+  align-items: center;
   background: var(--st-warning-soft);
   border-radius: var(--k-radius-sm);
   color: var(--st-on-soft);
+  display: flex;
+  gap: var(--k-space-2);
   padding: var(--k-space-1) var(--k-space-2);
+}
+
+.browser-pane__access-notice > svg {
+  flex: none;
 }
 
 /* A chat's name gives way, the words around it stay. */
@@ -334,15 +341,6 @@
   display: flex;
   min-width: 0;
   white-space: pre;
-}
-
-/* In the line itself the name stands out by weight and colour. A quotation mark
-   after a name that was cut would stand apart from it. */
-.browser-pane__access-named > strong {
-  color: var(--k-text);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .browser-pane__access-named > span:nth-child(2):not(:last-child) {
