@@ -769,6 +769,9 @@ test.
   Plumb requires a closed tracker and a verifier comment from
   `github-actions[bot]`. This identity is shared across workflows that use the
   repository token. Limit issue write permissions to trusted workflows.
+  If someone closes an unverified tracker, reopen that issue before
+  retrying intake. Creating a replacement would lose prior job requirements
+  and active leases. Reconcile duplicate trackers before resuming.
   GitHub offers no atomic check-and-close operation. Skipped, unrelated or older
   successes leave the issue open. A changed job name or inconclusive proof
   requires operator review. A matching job name alone cannot prove that an
@@ -777,7 +780,8 @@ test.
 The [Guardian decision](../decisions/ci-guardian.md) describes the
 observation period and the evidence required before changing the queue.
 The [official plugin](https://github.com/kontourai/station-plugins/tree/main/plugins/ci-guardian)
-can discover the issue with its default settings. The workflow records
+starts offline. Configure its private GitHub CLI connection and allow the
+repository to discover the issue. The workflow records
 evidence and recovery. A person still owns remediation.
 
 The sidebar names below describe the primary trigger or delivery family.
