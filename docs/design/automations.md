@@ -50,8 +50,8 @@ not configure a source or grant an action.
 
 For an enabled `github-webhook` source, Station also receives
 [signed GitHub events](../guides/inbound-webhooks.md). A verified Session can
-use `watch_workflow_run` or `watch_pull_request` under the actions preview.
-The observation preview alone cannot wake a Session. A check watch needs
+use `watch_workflow_run` or `watch_pull_request` while the GitHub automation
+Tasks setting is on. The observations setting alone cannot wake a Session. A check watch needs
 a matching head and observed required checks. An unavailable forge read
 cannot establish success. The inbox deduplicates pending wakes by delivery
 key across a restart. Offline Station instances need a subsequent delivery
