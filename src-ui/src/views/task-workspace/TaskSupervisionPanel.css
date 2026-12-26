@@ -7,14 +7,6 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
-.task-supervision-panel fieldset {
-  min-width: 0;
-  display: grid;
-  gap: var(--k-space-2);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  padding: var(--k-space-3);
-}
 .task-supervision-panel input {
   min-height: 44px;
   max-width: 100%;
@@ -22,17 +14,116 @@
 .task-supervision-panel :is(p, dd, li) {
   overflow-wrap: anywhere;
 }
-.task-supervision-panel fieldset ul {
+
+.task-away {
+  display: grid;
+  gap: var(--st-space-label);
+  padding: var(--st-card-pad);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  overflow-wrap: anywhere;
+}
+.task-away__plan,
+.task-away__limits {
+  display: grid;
+  gap: var(--st-space-label);
+  min-inline-size: 0;
+}
+.task-away__limits {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  padding-block-start: var(--st-row-y);
+  border-top: 1px solid var(--k-line);
+}
+.task-away__limits .choice-menu {
+  padding-inline: var(--k-space-2);
+  gap: var(--k-space-1);
+}
+.task-away ul {
+  margin: 0;
   padding-inline-start: var(--k-space-5);
 }
-.task-supervision-panel fieldset .task-supervision-actions {
-  --icon-button-size: var(--touch-target-min, var(--st-control-h));
+.task-away__people {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--st-space-label);
+  padding-block-start: var(--st-space-label);
+}
+.task-away__people > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--k-space-1);
+  text-align: center;
+  font-size: var(--st-body);
+}
+.task-away__avatar {
+  display: grid;
+  place-items: center;
+  inline-size: var(--st-touch);
+  block-size: var(--st-touch);
+  background: var(--st-hover);
+  border-radius: var(--st-radius-pill);
+  color: var(--st-accent);
+  font-size: var(--st-title);
+}
+.task-away__connection {
+  position: absolute;
+  inset-inline: calc(25% + var(--st-control-h));
+  inset-block-start: calc(var(--st-space-label) + var(--st-touch) / 2);
+  border-top: 1px dashed var(--st-line-strong);
+}
+.task-away__report {
+  display: flex;
+  align-items: center;
+  gap: var(--st-card-pad);
+}
+.task-away__report > div {
+  display: grid;
+  gap: var(--k-space-1);
+}
+.task-away__dial {
+  flex: none;
+  inline-size: calc(var(--st-touch) * 1.75);
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.task-away__dial > * {
+  grid-area: 1 / 1;
+}
+.task-away__dial svg {
+  inline-size: 100%;
+  fill: none;
+  stroke: var(--st-line);
+  stroke-width: 3;
+}
+.task-away__dial circle + circle {
+  stroke: var(--st-accent);
+}
+.task-away__note {
+  display: flex;
+  align-items: start;
+  gap: var(--k-space-2);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+}
+.task-away__note svg {
+  flex: none;
+  margin-top: var(--k-space-1);
+}
+.task-away__links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+}
+.task-away__jump {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: var(--k-space-1);
+}
+.task-away .task-supervision-actions {
   justify-content: flex-end;
-}
-.task-supervision-panel fieldset .choice-menu {
-  min-height: 44px;
-  font-size: max(var(--st-field-floor), var(--st-body));
-}
-.task-supervision-panel fieldset :is(strong, summary) {
-  overflow-wrap: anywhere;
 }

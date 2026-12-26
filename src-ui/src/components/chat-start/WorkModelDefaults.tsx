@@ -15,8 +15,21 @@ import {
 import type { SelectableModel } from '../../utils/modelCapabilities';
 import { PROJECT_COORDINATION_PREVIEW_ID } from '../../views/project-settings/projectCoordinationPreview';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import {
+  ArrowRightGlyph,
+  ChecklistGlyph,
+  CloseGlyph,
+  CodeGlyph,
+  EditGlyph,
+  SearchGlyph,
+} from '../icons/Glyph';
 
-const jobs = ['Coding', 'Research', 'Writing', 'Review'] as const;
+const jobs = [
+  { job: 'Coding', glyph: CodeGlyph },
+  { job: 'Research', glyph: SearchGlyph },
+  { job: 'Writing', glyph: EditGlyph },
+  { job: 'Review', glyph: ChecklistGlyph },
+] as const;
 
 function identity(model: SelectableModel) {
   return JSON.stringify([
@@ -52,12 +65,13 @@ export function WorkModelDefaults({
       (!model.environmentId || model.environmentId === 'current'),
   );
   const canSave = current && offered.includes(current);
-  const choices = jobs.map((job) => {
+  const choices = jobs.map(({ job, glyph: Glyph }) => {
     const key = JSON.stringify(['work-model', namespace, binding, job]);
     const value = saved[key];
     const matches = offered.filter((model) => identity(model) === value);
     return {
       job,
+      Glyph,
       key,
       value,
       model: matches.length === 1 ? matches[0] : undefined,
@@ -75,7 +89,9 @@ export function WorkModelDefaults({
         : 'Could not save this preference on this device.',
     });
   };
-  const actions: OverflowAction[] = stored.map(({ job, model }) => ({
+  const actions: OverflowAction[] = stored.map(({ job, model }, index) => ({
+    heading: index === 0 ? 'Use a saved model' : undefined,
+    glyph: <ArrowRightGlyph />,
     key: `use:${job}`,
     label: `${job} · ${model?.name ?? 'Unavailable'}`,
     disabled: !model,
@@ -85,6 +101,8 @@ export function WorkModelDefaults({
     for (const row of choices)
       actions.push({
         key: `save:${row.job}`,
+        glyph: <row.Glyph />,
+        separatorBefore: row === choices[0] && stored.length > 0,
         label: `Save for ${row.job}`,
         heading:
           row === choices[0]
@@ -96,6 +114,7 @@ export function WorkModelDefaults({
   for (const row of stored)
     actions.push({
       key: `clear:${row.job}`,
+      glyph: <CloseGlyph />,
       label: `Forget ${row.job}`,
       separatorBefore: row === stored[0],
       onSelect: () => change(row),

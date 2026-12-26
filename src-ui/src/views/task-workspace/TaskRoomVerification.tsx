@@ -21,7 +21,10 @@ import {
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { copyToClipboard } from '../../lib/clipboard';
-import { RequirementObservations } from './TaskAcceptance';
+import {
+  RequirementCheckLabel,
+  RequirementObservations,
+} from './TaskAcceptance';
 import { TaskCodeReviewPanel } from './TaskCodeReviewPanel';
 
 const revisionLabels: Record<TaskCodeReviewEntry['freshness'], string> = {
@@ -206,45 +209,54 @@ function reviewProofCheck(
   const requirements = reviewRequirementsMessage(entry.requirementsFreshness);
   const findings = entry.findings.length + entry.omittedFindings;
   const check = entry.check;
-  const needsAttention =
-    check?.items.some(
-      ({ observation }) => observation?.outcome !== 'observed',
-    ) ||
-    (check &&
-      (entry.requirementsFreshness !== 'unchanged' ||
-        entry.freshness !== 'same-revision'));
+  if (check) {
+    return {
+      id: receiptId,
+      label: (
+        <RequirementCheckLabel
+          check={check}
+          entry={entry}
+          incomplete={incomplete}
+        />
+      ),
+      details: (
+        <>
+          {requirements && <p>{requirements}</p>}
+          {entry.freshness !== 'same-revision' && (
+            <p>{revisionLabels[entry.freshness]}</p>
+          )}
+          {entry.failureReason && <p>{entry.failureReason}</p>}
+          <RequirementObservations check={check}>
+            {entry.freshness === 'same-revision' && (
+              <p>{revisionLabels[entry.freshness]}</p>
+            )}
+            <VerificationCodeProvenance
+              baseSha={entry.baseSha}
+              headSha={entry.headSha}
+            />
+            <CopyReviewReceipt receiptId={receiptId} />
+          </RequirementObservations>
+        </>
+      ),
+    };
+  }
   return {
     id: receiptId,
     label: (
       <>
         {entry.reviewers.map((reviewer) => reviewer.name).join(', ') ||
           'Independent review'}{' '}
-        <StatusChip tone={incomplete || needsAttention ? 'caution' : 'neutral'}>
-          {check
-            ? incomplete
-              ? 'Requirement check incomplete'
-              : 'Requirement check'
-            : incomplete
-              ? 'Review incomplete'
-              : 'Review recorded'}
+        <StatusChip tone={incomplete ? 'caution' : 'neutral'}>
+          {incomplete ? 'Review incomplete' : 'Review recorded'}
         </StatusChip>
       </>
     ),
     ran: (
       <>
-        {check ? (
-          <p>
-            Read-only check of {check.items.length} plan{' '}
-            {check.items.length === 1 ? 'line' : 'lines'}.
-          </p>
-        ) : (
-          <>
-            <p>Independent code review</p>
-            <p>
-              {findings} {findings === 1 ? 'finding' : 'findings'} recorded
-            </p>
-          </>
-        )}
+        <p>Independent code review</p>
+        <p>
+          {findings} {findings === 1 ? 'finding' : 'findings'} recorded
+        </p>
         <p>
           Requested{' '}
           <time dateTime={entry.startedAt}>
@@ -268,15 +280,11 @@ function reviewProofCheck(
       <>
         {requirements && <p>{requirements}</p>}
         {entry.failureReason && <p>{entry.failureReason}</p>}
-        {check ? (
-          <RequirementObservations check={check} />
-        ) : (
-          <ReviewEvidenceDetails
-            reviewers={entry.reviewers}
-            findings={entry.findings}
-            omittedFindings={entry.omittedFindings}
-          />
-        )}
+        <ReviewEvidenceDetails
+          reviewers={entry.reviewers}
+          findings={entry.findings}
+          omittedFindings={entry.omittedFindings}
+        />
       </>
     ),
     actions: <CopyReviewReceipt key={receiptId} receiptId={receiptId} />,

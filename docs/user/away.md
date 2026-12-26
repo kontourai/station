@@ -15,15 +15,15 @@ running. Each follow-up can spend model credits.
 3. In **Details → Project supervision → Finish while I’m away**, review
    the goal, requirements, lead chat, coordinator and standing decisions.
    If supervision is already on, stop it before starting a new handoff.
-4. Choose **Follow up for** and **Maximum follow-ups**, then **Start
-   handoff**. The default is three follow-ups over four hours. You can
-   choose 1, 4, 8 or 24 hours and between 1 and 12 follow-ups.
+4. Choose **Set limits**. Use the clock to choose 1, 4, 8 or 24 hours. Next to it, choose a limit
+   of 1 to 12 follow-ups. The default is three over four hours. Choose
+   **Start handoff**.
 
 Station needs an active Task in progress, in review or in verification,
 a lead chat with an available workspace, and an owner who can use both
 chats. This action is unavailable for Automation Tasks. The plan must fit
 in 16,000 characters. A plan read failure or an open question holds the
-handoff. Choose **Refresh plan** after resolving it.
+handoff. Use the refresh icon beside the heading after resolving it.
 
 ## What happens while you’re away
 
@@ -41,11 +41,14 @@ the original chat before starting anything else.
 
 ## When you return
 
-Open **Details → While you were away** and choose **Refresh report**. Expand
-**Handed off** to see the original goal and requirements. The report also
-shows follow-ups queued, the latest observation, outstanding questions
-and current standing decisions. The Task summary can be written by an
-agent or a person. A queued message can still be waiting for delivery.
+Open **Details → While you were away** and use the refresh icon. The ring
+shows how many follow-ups were queued against your limit. A queued message
+can still be waiting for delivery. The clock shows the deadline.
+
+Expand **Handed off** for the original plan or **Decisions** for standing
+decisions. The checklist and chat icons open the plan and work chats.
+The report also shows outstanding questions and the latest observation.
+An agent or a person can write the Task summary.
 
 Open the Task’s work chats to see what ran. With **Task review** enabled,
 inspect **Verification evidence** in Details and open **Review** for the

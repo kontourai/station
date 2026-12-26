@@ -3,13 +3,25 @@ import type {
   TaskAwayPlan,
   TaskAwayView,
 } from '@kontourai/station-contracts/project-supervision';
-import { useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { IconButton } from '../../components/IconButton';
-import { RefreshGlyph } from '../../components/icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowRightGlyph,
+  ChecklistGlyph,
+  ClockGlyph,
+  InfoGlyph,
+  MessageGlyph,
+  PlayGlyph,
+  RefreshGlyph,
+  SendGlyph,
+} from '../../components/icons/Glyph';
 import { navigationStore } from '../../contexts/navigation-store';
-import { absoluteTime } from '../../utils/relativeTime';
+import { absoluteTime, messageTime } from '../../utils/relativeTime';
+import '../../components/detail-layout.css';
 
 export type AwayAction =
   | { action: 'start-away'; revision: string; hours: number; maxWakes: number }
@@ -18,24 +30,38 @@ export type AwayAction =
 function ReviewedPlan({ plan }: { plan: TaskAwayPlan }) {
   return (
     <>
-      <p>Lead chat · {plan.lead}</p>
-      <p>Coordinator · {plan.coordinator}</p>
       <strong>{plan.goal || 'Goal missing'}</strong>
       {plan.requirements.length > 0 && (
-        <>
-          <span>Done when</span>
-          <ul>
-            {plan.requirements.map((text, index) => (
-              <li key={`${index}:${text}`}>{text}</li>
-            ))}
-          </ul>
-        </>
+        <ul aria-label="Done when">
+          {plan.requirements.map((text, index) => (
+            <li key={`${index}:${text}`}>{text}</li>
+          ))}
+        </ul>
       )}
+      <div className="task-away__people">
+        <div>
+          <span className="task-away__avatar">
+            <MessageGlyph />
+          </span>
+          <span className="detail-meta">Lead chat</span>
+          <strong>{plan.lead}</strong>
+        </div>
+        <span className="task-away__connection" aria-hidden="true" />
+        <div>
+          <span className="task-away__avatar">
+            <AgentGlyph />
+          </span>
+          <span className="detail-meta">Coordinator</span>
+          <strong>{plan.coordinator}</strong>
+        </div>
+      </div>
     </>
   );
 }
 
 function OpenWork({ away }: { away: TaskAwayView }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
   return (
     <>
       {away.questions.length > 0 && (
@@ -45,30 +71,49 @@ function OpenWork({ away }: { away: TaskAwayView }) {
           ))}
         </ul>
       )}
-      {away.decisions.length > 0 && (
-        <details>
-          <summary>Standing decisions ({away.decisions.length})</summary>
-          <ul>
-            {away.decisions.map((text, index) => (
-              <li key={`${index}:${text}`}>{text}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <div className="task-supervision-actions">
-        <Button
-          onClick={() => navigationStore.updateParams({ taskView: 'plan' })}
-        >
-          {away.questions.length ? 'Answer questions' : 'Open plan'}
-        </Button>
-        <Button
-          onClick={() =>
-            navigationStore.updateParams({ taskView: 'work-chats' })
-          }
-        >
-          Review work chats
-        </Button>
+      <div className="task-away__links">
+        {away.decisions.length > 0 && (
+          <DisclosureToggle
+            controls={id}
+            expanded={open}
+            onToggle={() => setOpen(!open)}
+          >
+            Decisions ({away.decisions.length})
+          </DisclosureToggle>
+        )}
+        <div className="task-away__jump">
+          {away.questions.length ? (
+            <Button
+              variant="link"
+              onClick={() => navigationStore.updateParams({ taskView: 'plan' })}
+            >
+              Answer questions
+            </Button>
+          ) : (
+            <IconButton
+              aria-label="Open plan"
+              onClick={() => navigationStore.updateParams({ taskView: 'plan' })}
+            >
+              <ChecklistGlyph />
+            </IconButton>
+          )}
+          <IconButton
+            aria-label="Work chats"
+            onClick={() =>
+              navigationStore.updateParams({ taskView: 'work-chats' })
+            }
+          >
+            <MessageGlyph />
+          </IconButton>
+        </div>
       </div>
+      {open && away.decisions.length > 0 && (
+        <ul id={id} aria-label="Standing decisions">
+          {away.decisions.map((text, index) => (
+            <li key={`${index}:${text}`}>{text}</li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -88,10 +133,32 @@ export function TaskAway({
   refresh: () => void;
   review: boolean;
 }) {
+  const [reviewed, setReviewed] = useState<string>();
+  const [showPlan, setShowPlan] = useState(false);
+  const planId = useId();
   const [hours, setHours] = useState(4);
   const [maxWakes, setMaxWakes] = useState(3);
   const { away, intent } = view;
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const showLimits =
+    !!away?.plan && reviewed === away.plan.revision && !away.blocked && !stale;
+  const previousStep = useRef(showLimits);
+  useLayoutEffect(() => {
+    if (showLimits !== previousStep.current) stepHeading.current?.focus();
+    previousStep.current = showLimits;
+  }, [showLimits]);
   if (!away) return null;
+  const heading = (title: string, label: string, setup = false) => (
+    <div className="detail-heading">
+      <h4 ref={setup ? stepHeading : undefined} tabIndex={-1}>
+        {title}
+      </h4>
+      <IconButton aria-label={label} disabled={busy} onClick={refresh}>
+        <RefreshGlyph />
+      </IconButton>
+    </div>
+  );
+  const canStart = !busy && !stale && !away.blocked && !!away.plan;
   const snapshot = intent?.away;
   const active = intent?.state === 'active';
   const wakes = view.wakes.filter(
@@ -110,41 +177,82 @@ export function TaskAway({
         : (away.blocked ??
           (intent && sent >= intent.policy.maxWakes
             ? 'Follow-up limit reached'
-            : 'Watching for progress'));
+            : away.working
+              ? 'Lead working'
+              : 'Waiting for progress'));
   return (
     <>
       {snapshot && intent && (
-        <fieldset>
-          <legend>While you were away</legend>
-          <strong>{status}</strong>
-          <p>
-            {sent} of {intent.policy.maxWakes} follow-ups queued · Deadline{' '}
-            {absoluteTime(intent.policy.stopAt)}
-          </p>
-          <p>
-            {away.working
-              ? 'The lead is still working.'
-              : 'No active lead turn confirmed.'}
-          </p>
-          {intent.observation && (
-            <p>Last check · {intent.observation.reason}</p>
-          )}
+        <section
+          aria-label="While you were away"
+          className="task-away detail-controls"
+        >
+          {heading('While you were away', 'Refresh report')}
+          <div className="task-away__report">
+            <div className="task-away__dial">
+              <meter
+                className="sr-only"
+                aria-label="Queued follow-ups"
+                min={0}
+                value={sent}
+                max={intent.policy.maxWakes}
+              />
+              <svg aria-hidden="true" viewBox="0 0 40 40">
+                <circle cx="20" cy="20" r="17" />
+                <circle
+                  cx="20"
+                  cy="20"
+                  r="17"
+                  pathLength={intent.policy.maxWakes}
+                  strokeDasharray={`${sent} ${intent.policy.maxWakes}`}
+                  transform="rotate(-90 20 20)"
+                />
+              </svg>
+              <strong aria-hidden="true">
+                {sent}/{intent.policy.maxWakes}
+              </strong>
+            </div>
+            <div>
+              <strong>{status}</strong>
+              <span
+                className="detail-meta"
+                title={absoluteTime(intent.policy.stopAt)}
+              >
+                <ClockGlyph /> {stopped ? 'Deadline' : 'Until'}{' '}
+                {messageTime(intent.policy.stopAt, view.serverNow)}
+              </span>
+              <span className="detail-meta">Follow-ups queued</span>
+            </div>
+          </div>
           {intent.attention && <p>{intent.attention}</p>}
-          {away.summary && <p>Task summary · {away.summary}</p>}
-          <details>
-            <summary>Handed off {absoluteTime(snapshot.startedAt)}</summary>
-            <ReviewedPlan plan={snapshot} />
-          </details>
-          {changed && (
-            <p>
-              The saved handoff no longer matches this Task. Recheck the plan
-              and evidence.
-            </p>
+          {away.summary && <p>{away.summary}</p>}
+          {changed && <p>Plan changed. Check the latest work.</p>}
+          {!away.working && !stopped && <p>No active lead turn confirmed.</p>}
+          {away.working && stopped && <p>The lead is still working.</p>}
+          <DisclosureToggle
+            controls={planId}
+            expanded={showPlan}
+            onToggle={() => setShowPlan(!showPlan)}
+          >
+            <span title={absoluteTime(snapshot.startedAt)}>
+              Handed off {messageTime(snapshot.startedAt, view.serverNow)}
+            </span>
+          </DisclosureToggle>
+          {showPlan && (
+            <div id={planId} className="task-away__plan">
+              <ReviewedPlan plan={snapshot} />
+              {intent.observation && (
+                <p>Last check · {intent.observation.reason}</p>
+              )}
+            </div>
           )}
-          <p>
-            Verification unconfirmed. Check results against the current changes.
-          </p>
           <OpenWork away={away} />
+          <p className="task-away__note">
+            <InfoGlyph />
+            <span>
+              Verification unconfirmed.{active && ' Stop ends follow-ups only.'}
+            </span>
+          </p>
           <div className="task-supervision-actions">
             {review && (
               <Button
@@ -155,13 +263,6 @@ export function TaskAway({
                 Open review
               </Button>
             )}
-            <IconButton
-              aria-label="Refresh report"
-              disabled={busy}
-              onClick={refresh}
-            >
-              <RefreshGlyph />
-            </IconButton>
             {active && (
               <Button
                 disabled={busy}
@@ -171,62 +272,92 @@ export function TaskAway({
               </Button>
             )}
           </div>
-          {active && <p>Stopping leaves running work in its chat.</p>}
-        </fieldset>
+        </section>
       )}
       {(!intent || intent.state === 'cancelled') && (
-        <fieldset>
-          <legend>Finish while I’m away</legend>
-          {away.plan && <ReviewedPlan plan={away.plan} />}
-          {away.blocked && <p>{away.blocked}</p>}
-          <OpenWork away={away} />
-          <ChoiceMenu
-            label="Follow up for"
-            showLabel
-            value={String(hours)}
-            disabled={busy}
-            options={[1, 4, 8, 24].map((n) => ({
-              id: String(n),
-              label: `${n} ${n === 1 ? 'hour' : 'hours'}`,
-            }))}
-            onChange={(value) => setHours(Number(value))}
-          />
-          <ChoiceMenu
-            label="Maximum follow-ups"
-            showLabel
-            value={String(maxWakes)}
-            disabled={busy}
-            options={Array.from({ length: 12 }, (_, i) => ({
-              id: String(i + 1),
-              label: String(i + 1),
-            }))}
-            onChange={(value) => setMaxWakes(Number(value))}
-          />
-          <p>
-            Each follow-up can spend credits. The limits apply only to
-            coordinator messages, so running work can continue.
-          </p>
-          <div className="task-supervision-actions">
-            <Button disabled={busy} onClick={refresh}>
-              Refresh plan
-            </Button>
-            <Button
-              variant="primary"
-              disabled={busy || stale || !!away.blocked || !away.plan}
-              onClick={() =>
-                away.plan &&
-                submit({
-                  action: 'start-away',
-                  revision: away.plan.revision,
-                  hours,
-                  maxWakes,
-                })
-              }
-            >
-              Start handoff
-            </Button>
-          </div>
-        </fieldset>
+        <section
+          aria-label="Finish while I’m away"
+          className="task-away detail-controls"
+        >
+          {heading(
+            showLimits ? 'Follow-up limits' : 'Finish while I’m away',
+            'Refresh plan',
+            true,
+          )}
+          {!showLimits ? (
+            <>
+              {away.plan && (
+                <div className="task-away__plan">
+                  <ReviewedPlan plan={away.plan} />
+                </div>
+              )}
+              {away.blocked && <p>{away.blocked}</p>}
+              <OpenWork away={away} />
+              <Button
+                variant="primary"
+                disabled={!canStart}
+                onClick={() => setReviewed(away.plan?.revision)}
+              >
+                Set limits <ArrowRightGlyph />
+              </Button>
+            </>
+          ) : (
+            <>
+              <strong>{away.plan?.goal}</strong>
+              <div className="task-away__limits">
+                <ChoiceMenu
+                  label="Follow up for"
+                  icon={<ClockGlyph />}
+                  value={String(hours)}
+                  disabled={busy}
+                  options={[1, 4, 8, 24].map((n) => ({
+                    id: String(n),
+                    label: `${n} ${n === 1 ? 'hour' : 'hours'}`,
+                  }))}
+                  onChange={(value) => setHours(Number(value))}
+                />
+                <ChoiceMenu
+                  label="Maximum follow-ups"
+                  icon={<SendGlyph />}
+                  value={String(maxWakes)}
+                  disabled={busy}
+                  options={Array.from({ length: 12 }, (_, i) => ({
+                    id: String(i + 1),
+                    label: i ? `${i + 1} follow-ups` : '1 follow-up',
+                  }))}
+                  onChange={(value) => setMaxWakes(Number(value))}
+                />
+              </div>
+              <p className="task-away__note">
+                <InfoGlyph />
+                <span>
+                  Follow-ups may use credits. Running work can continue.
+                </span>
+              </p>
+              <div className="task-supervision-actions">
+                <Button disabled={busy} onClick={() => setReviewed(undefined)}>
+                  Back
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!canStart}
+                  onClick={() => {
+                    if (!away.plan) return;
+                    setReviewed(undefined);
+                    submit({
+                      action: 'start-away',
+                      revision: away.plan.revision,
+                      hours,
+                      maxWakes,
+                    });
+                  }}
+                >
+                  <PlayGlyph /> Start handoff
+                </Button>
+              </div>
+            </>
+          )}
+        </section>
       )}
     </>
   );

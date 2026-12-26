@@ -10,7 +10,7 @@ import {
   useWriteTaskRecordMutation,
 } from '@kontourai/station-sdk';
 import { useTaskOutputsQuery } from '@kontourai/station-sdk/task-outputs';
-import { Field, Select } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -149,8 +149,8 @@ export default function TaskReferences({
     (output) => output.source.kind === 'html-reply',
   );
   const pair = pages.filter((output) => compare.includes(outputRef(output)));
-  const pairReady =
-    pair.length > 0 && pair.length === Math.min(2, pages.length);
+  const pairReady = pair.length === 2;
+  const singlePage = pages.length === 1;
   const showPages = !pairReady || editingPair;
   const firstPage = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -409,7 +409,7 @@ export default function TaskReferences({
                 Change pages
               </DisclosureToggle>
             ) : (
-              pages.length > 0 && <p>Choose up to two pages.</p>
+              pages.length > 1 && <p>Choose up to two pages.</p>
             )}
             {!pages.length && (
               <p>Keep a visual reply in this Task to compare it here.</p>
@@ -432,10 +432,13 @@ export default function TaskReferences({
                             ? compare.filter((value) => value !== key)
                             : [...compare, key],
                         );
-                        if (pageRef === key) setPageRef('');
+                        if (singlePage) setPageRef(checked ? '' : key);
+                        else if (pageRef === key) setPageRef('');
                       }}
                     />
-                    <span>{output.title}</span>
+                    <span>
+                      {singlePage ? `Use ${output.title}` : output.title}
+                    </span>
                     <span
                       className="task-references__kind"
                       title={formatDateTime(output.createdAt)}
@@ -450,20 +453,22 @@ export default function TaskReferences({
                 (output, index) =>
                   output.source.kind === 'html-reply' && (
                     <section key={output.id}>
-                      <label className="task-references__choice">
-                        <input
-                          ref={index === 0 ? firstPage : undefined}
-                          type="radio"
-                          name={`${id}-page`}
-                          disabled={busy}
-                          checked={pageRef === outputRef(output)}
-                          onChange={() => {
-                            setBuild(undefined);
-                            setPageRef(outputRef(output));
-                          }}
-                        />
-                        Use {output.title}
-                      </label>
+                      {!singlePage && (
+                        <label className="task-references__choice">
+                          <input
+                            ref={index === 0 ? firstPage : undefined}
+                            type="radio"
+                            name={`${id}-page`}
+                            disabled={busy}
+                            checked={pageRef === outputRef(output)}
+                            onChange={() => {
+                              setBuild(undefined);
+                              setPageRef(outputRef(output));
+                            }}
+                          />
+                          Use {output.title}
+                        </label>
+                      )}
                       <PublishedHtmlReply
                         mode="board"
                         reference={output.source.reference}
@@ -473,7 +478,7 @@ export default function TaskReferences({
               )}
             </div>
             {chosen && context && plan.checklist.length > 0 && (
-              <div className="task-references__fields">
+              <div className="task-references__fields content-stack">
                 <Field label="Build from this page" htmlFor={`${id}-build`}>
                   <SearchableChoice
                     id={`${id}-build`}
@@ -503,11 +508,6 @@ export default function TaskReferences({
                     }
                   />
                 </Field>
-                {build && item && !buildStale && (
-                  <p>
-                    Requirement {build.index + 1} · {item.text}
-                  </p>
-                )}
                 {build && resultOptions.length > 0 && (
                   <Field label="Compare with" htmlFor={`${id}-result`}>
                     <SearchableChoice
@@ -529,12 +529,7 @@ export default function TaskReferences({
                     />
                   </Field>
                 )}
-                {build && (
-                  <p>
-                    Before sending, review the draft and check that your agent
-                    can open the references.
-                  </p>
-                )}
+                {build && <p>Review the draft and agent access.</p>}
               </div>
             )}
           </>
@@ -543,41 +538,42 @@ export default function TaskReferences({
         ) : !criteria.length ? (
           <p>Add a checklist under “Done when” in the plan.</p>
         ) : (
-          <div className="task-references__fields">
+          <div className="task-references__fields content-stack">
             <Field label="Requirement" htmlFor={`${id}-criterion`}>
-              <Select
+              <SearchableChoice
                 id={`${id}-criterion`}
+                label="Requirement"
+                noun="requirements"
                 disabled={busy}
                 value={criterion}
-                onChange={(event) => {
-                  setPlanDigest(context?.digest);
-                  setCriterion(event.target.value);
+                options={[
+                  { id: '', label: 'Choose a requirement' },
+                  ...criteria.map((text) => ({ id: text, label: text })),
+                ]}
+                onChange={(value) => {
+                  setPlanDigest(context.digest);
+                  setCriterion(value);
                   setEvidence('');
                 }}
-              >
-                <option value="">Choose a requirement</option>
-                {criteria.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </Select>
+              />
             </Field>
             {requirement && available.length > 0 && (
               <Field label="Output" htmlFor={`${id}-output`}>
-                <Select
+                <SearchableChoice
                   id={`${id}-output`}
+                  label="Output"
+                  noun="outputs"
                   disabled={busy}
                   value={evidence}
-                  onChange={(event) => setEvidence(event.target.value)}
-                >
-                  <option value="">Optional evidence</option>
-                  {available.map((item) => (
-                    <option key={item.id} value={outputRef(item)}>
-                      {item.title} · {formatDateTime(item.createdAt)}
-                    </option>
-                  ))}
-                </Select>
+                  options={[
+                    { id: '', label: 'Optional evidence' },
+                    ...available.map((output) => ({
+                      id: outputRef(output),
+                      label: `${output.title} · ${formatDateTime(output.createdAt)}`,
+                    })),
+                  ]}
+                  onChange={setEvidence}
+                />
               </Field>
             )}
             {mapping && <p>Saving keeps the Task status unchanged.</p>}

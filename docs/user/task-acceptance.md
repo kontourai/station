@@ -33,6 +33,7 @@ may remain unverified.
 
 Open **Verification evidence** in **Details** and expand the requirement check.
 Each row identifies the original plan line, even if two lines had the same text.
+Expand **Commands and revisions** to see the commands and exact commits.
 
 - **Observed** means the reviewer reported the requested behavior.
 - **Failed** means the reviewer reported a different result. Inspect the command

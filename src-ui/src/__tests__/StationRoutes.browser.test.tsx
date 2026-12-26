@@ -67,14 +67,13 @@ test.each([320, 1440])(
       });
       await style.evaluate((el) => document.head.prepend(el));
       const check = page.getByRole('button', { name: 'Check now' });
-      await expect
-        .poll(async () => [errors, await page.locator('body').textContent()])
-        .toEqual([
-          [],
-          expect.stringMatching(
-            /Local network last checked successfully.*Remote access is unconfirmed/,
-          ),
-        ]);
+      const checkTime = (route: string) =>
+        page
+          .getByRole('listitem')
+          .filter({ hasText: route })
+          .getByTitle(/^Checked /);
+      await checkTime('Local network').waitFor();
+      await page.getByText('Remote access is unconfirmed.').waitFor();
       await page.evaluate(() => Reflect.set(window, 'offsite', true));
       if (width === 320) {
         expect((await check.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -83,14 +82,14 @@ test.each([320, 1440])(
         await check.focus();
         await page.keyboard.press('Enter');
       }
-      await page
-        .getByText(/Tailscale HTTPS last checked successfully/)
-        .waitFor();
+      await checkTime('Tailscale HTTPS').waitFor();
+      expect(await checkTime('Local network').count()).toBe(0);
       expect(
         await page
           .locator('.station-routes')
           .evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
+      await page.mouse.move(1, 1);
       if (process.env.STATION_GUIDE_SCREENSHOTS)
         await page.screenshot({
           path: resolve(
@@ -110,9 +109,8 @@ test.each([320, 1440])(
         .getByText(/different Station/)
         .first()
         .waitFor();
-      expect(
-        await page.getByText(/last checked successfully|In use/).count(),
-      ).toBe(0);
+      expect(await page.getByTitle(/^Checked /).count()).toBe(0);
+      expect(await page.getByText('In use').count()).toBe(0);
       expect(await identities()).toEqual(before);
       expect(errors).toEqual([]);
     } finally {

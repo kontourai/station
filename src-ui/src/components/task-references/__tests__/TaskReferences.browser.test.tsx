@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import type { Locator } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
@@ -76,8 +77,17 @@ const taskReads: Plugin = {
   },
 };
 
-test.each([390, 1440])(
-  'the Task reference menu keeps tools on one line and leaves the message editable at %ipx',
+async function expectFullText(value: Locator) {
+  expect(
+    await value.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    ),
+  ).toBe(true);
+}
+
+test.each([320, 390, 1440])(
+  'the Task reference menu keeps tools in reach and leaves the message editable at %ipx',
   async (width) => {
     const { page, browser, errors } = await scrollBrowserFixture(
       `
@@ -102,8 +112,8 @@ test.each([390, 1440])(
       [taskReads],
       {
         viewport: { width, height: 844 },
-        hasTouch: width === 390,
-        isMobile: width === 390,
+        hasTouch: width < 400,
+        isMobile: width < 400,
       },
     );
     try {
@@ -151,7 +161,7 @@ test.each([390, 1440])(
         const box = (await menu.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(width);
-        if (width === 390)
+        if (width < 400)
           for (const item of [trigger, action, recipient, preview, send])
             expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(
               44,
@@ -171,7 +181,7 @@ test.each([390, 1440])(
           name: /Book an appointment/,
         });
         await goal.check();
-        if (width === 390)
+        if (width < 400)
           expect(
             (await goal.locator('..').boundingBox())!.height,
           ).toBeGreaterThanOrEqual(44);
@@ -183,23 +193,27 @@ test.each([390, 1440])(
         await goal.waitFor({ state: 'hidden' });
         await trigger.click();
         await page.getByRole('menuitem', { name: 'Link requirement' }).click();
-        await page
-          .getByLabel('Requirement', { exact: true })
-          .selectOption({ label: 'No double bookings' });
-        await page
-          .getByLabel('Output', { exact: true })
-          .selectOption({ index: 1 });
+        await page.getByRole('button', { name: /^Requirement,/ }).click();
+        await page.getByRole('button', { name: 'No double bookings' }).click();
+        await page.getByRole('button', { name: /^Output,/ }).click();
+        await page.getByRole('button', { name: /^Calendar ·/ }).click();
+        await expectFullText(page.getByText(/^Calendar ·/));
         await capture('verify');
         await page.keyboard.press('Escape');
         await page.getByRole('dialog').waitFor({ state: 'hidden' });
         await trigger.click();
         await page.getByRole('menuitem', { name: 'Compare pages' }).click();
         await page.getByRole('checkbox', { name: /Booking prototype/ }).click();
-        await page.getByLabel('Use Booking prototype').check();
         await page
           .getByRole('button', { name: /Build from this page/ })
           .click();
         await page.getByRole('button', { name: /2. Rescheduling/ }).click();
+        await expectFullText(
+          page.getByText(
+            '2. Rescheduling keeps the original time until confirmed',
+            { exact: true },
+          ),
+        );
         await capture('prototype');
         await page.getByRole('button', { name: 'Draft build' }).click();
         await page.getByRole('dialog').waitFor({ state: 'hidden' });
@@ -209,14 +223,15 @@ test.each([390, 1440])(
         expect(request).toContain('Booking prototype · design');
         expect(request).not.toContain('calendar.pdf');
         expect(await send.isEnabled()).toBe(true);
-        expect(box.height).toBeLessThanOrEqual(width === 390 ? 108 : 84);
+        expect(box.height).toBeLessThanOrEqual(width < 400 ? 108 : 84);
         const center = async (locator: typeof send) =>
           locator.evaluate((el) => {
             const rect = el.getBoundingClientRect();
             return rect.y + rect.height / 2;
           });
-        expect(await center(recipient)).toBeCloseTo(await center(send), 0);
-        expect(await center(trigger)).toBeCloseTo(await center(send), 0);
+        expect(await center(recipient)).toBeCloseTo(await center(trigger), 0);
+        if (width >= 390)
+          expect(await center(trigger)).toBeCloseTo(await center(send), 0);
       }
       await recipient.click();
       await page.getByRole('button', { name: 'Ask an agent' }).click();
@@ -231,7 +246,7 @@ test.each([390, 1440])(
             throw new Error('Text size fixture did not load');
           window.setSize(size);
         }, size);
-        if (width === 390)
+        if (width < 400)
           expect(
             await message.evaluate((el) =>
               parseFloat(getComputedStyle(el).fontSize),
@@ -243,21 +258,23 @@ test.each([390, 1440])(
         expect(target.x + target.width).toBeLessThanOrEqual(
           (await trigger.boundingBox())!.x,
         );
-        expect(submit.x + submit.width).toBeLessThanOrEqual(width);
-        expect(target.y + target.height / 2).toBeCloseTo(
-          submit.y + submit.height / 2,
-          0,
-        );
+        const box = (await message.boundingBox())!;
+        expect(submit.x + submit.width).toBeLessThanOrEqual(box.x + box.width);
+        if (width >= 390)
+          expect(target.y + target.height / 2).toBeCloseTo(
+            submit.y + submit.height / 2,
+            0,
+          );
         await trigger.click();
         const check = page.getByRole('menuitem', { name: 'Link requirement' });
         await check.click();
-        const field = page.getByLabel('Requirement', { exact: true });
+        const field = page.getByRole('button', { name: /^Requirement,/ });
         await field.waitFor();
-        if (width === 390)
+        if (width < 400)
           expect(
-            await field.evaluate((el) =>
-              parseFloat(getComputedStyle(el).fontSize),
-            ),
+            await field
+              .getByText('Choose a requirement')
+              .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
           ).toBeGreaterThanOrEqual(16);
         await page.keyboard.press('Escape');
         await field.waitFor({ state: 'hidden' });

@@ -88,7 +88,7 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     const graph={task:{id:'task-1',createdAt:'2026-01-02T00:00:00Z',workspaceBinding:{repoRoot:'fixture'}},links:[]};
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={new QueryClient()}><NavigationProvider>
-        <main style={{padding:12,maxWidth:720,marginInline:'auto'}}><TaskRoomVerification graph={graph} authority={authority} projectId="project-1" projectSlug="project" visible/></main>
+        <main className="task-workspace__body" style={{maxWidth:720,marginInline:'auto',overflow:'visible'}}><TaskRoomVerification graph={graph} authority={authority} projectId="project-1" projectSlug="project" visible/></main>
       </NavigationProvider></QueryClientProvider>);
   `,
     [],
@@ -135,6 +135,7 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     expect(await run.isDisabled()).toBe(true);
     for (const label of [/Line 2/, /Line 3/, /Line 4/])
       await page.getByRole('checkbox', { name: label }).tap();
+    expect(await page.getByText('3 selected · 8 max').isVisible()).toBe(true);
     await run.tap();
     await results.tap();
     await page.getByText('Amount -1 was accepted').waitFor();
@@ -148,6 +149,23 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     expect(
       await page.getByText('Unverified', { exact: true }).isVisible(),
     ).toBe(true);
+    const details = page.getByRole('button', {
+      name: 'Commands and revisions',
+    });
+    const command = page.getByText('node amount.cjs -1', { exact: true });
+    expect(await command.isVisible()).toBe(false);
+    await details.press('Enter');
+    await command.waitFor();
+    expect(await page.getByText('plan-1', { exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(
+      await page
+        .getByText(await f.git('rev-parse', 'HEAD'), { exact: true })
+        .isVisible(),
+    ).toBe(true);
+    await details.tap();
+    expect(await command.isVisible()).toBe(false);
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 950 });
       for (const theme of ['dark', 'light']) {

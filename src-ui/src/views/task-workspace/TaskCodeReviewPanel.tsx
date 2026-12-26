@@ -16,6 +16,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { IconButton } from '../../components/IconButton';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { reviewRequirementsMessage } from '../../components/review/reviewEvidenceCopy';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
@@ -24,6 +26,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import { errorText } from '../../utils/errorText';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { TaskAcceptance } from './TaskAcceptance';
+import '../../components/detail-layout.css';
 import './TaskCodeReviewPanel.css';
 
 const stateLabels = {
@@ -131,7 +134,7 @@ export function TaskCodeReviewPanel({
       onClick={() => void query.refetch()}
       pending={query.isFetching}
     >
-      {label === 'Refresh code review' ? 'Refresh' : label}
+      {label}
     </Button>
   );
   if (query.error)
@@ -217,20 +220,21 @@ export function TaskCodeReviewPanel({
   }
   return (
     <section
-      className="task-code-review task-workspace__section content-stack"
+      className="task-code-review task-workspace__section content-stack detail-controls"
       aria-labelledby={`${id}-title`}
     >
-      <div className="task-code-review__heading">
-        <div>
-          <h3 id={`${id}-title`}>Code review</h3>
-          <p>Committed changes, reviewed independently.</p>
-        </div>
-        <ActionRow
-          primary={refresh('Refresh code review')}
-          overflowLabel="More code review actions"
-        />
+      <div className="detail-heading">
+        <h3 id={`${id}-title`}>Code review</h3>
+        <IconButton
+          aria-label="Refresh code review"
+          onClick={() => void query.refetch()}
+          pending={query.isFetching}
+        >
+          <RefreshGlyph />
+        </IconButton>
       </div>
       <StatusSummary
+        compact
         title={
           view.workspace.kind === 'task-worktree'
             ? 'Task worktree'
@@ -336,7 +340,7 @@ export function TaskCodeReviewPanel({
           <div className="task-code-review__controls">
             <Field
               className="task-code-review__reviewer"
-              label="Reviewer"
+              label="Independent reviewer"
               htmlFor={`${id}-reviewer`}
             >
               <Select
@@ -368,7 +372,7 @@ export function TaskCodeReviewPanel({
             />
           </div>
           <p className="task-code-review__note">
-            Runs the selected agent and may incur provider charges.
+            Committed changes only. Charges may apply.
           </p>
           <TaskAcceptance
             key={JSON.stringify([

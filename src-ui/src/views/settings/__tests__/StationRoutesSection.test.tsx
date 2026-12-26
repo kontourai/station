@@ -207,19 +207,24 @@ describe('StationRoutesSection', () => {
   });
 
   it('checks this device again and drops the last success when the session is rejected', async () => {
+    const checkedAt = Date.now();
     state.health = {
       ...state.health,
       status: 'connected',
       reason: null,
-      checkedAt: Date.now(),
+      checkedAt,
       routes: [{ endpointId: lan.id, state: 'in-use' }],
     };
     const view = renderPanel(station());
-    expect(
-      screen.getByText(
-        /Local network last checked successfully.*Remote access is unconfirmed/,
-      ),
-    ).toBeTruthy();
+    const checkedRoute = () => {
+      const time = screen.getByTitle(/^Checked /);
+      expect(time.getAttribute('datetime')).toBe(
+        new Date(checkedAt).toISOString(),
+      );
+      return within(time.closest('li')!);
+    };
+    expect(checkedRoute().getByText('Local network')).toBeTruthy();
+    expect(screen.getByText('Remote access is unconfirmed.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
     expect(recheck).toHaveBeenCalledOnce();
     const client = new QueryClient();
@@ -231,16 +236,15 @@ describe('StationRoutesSection', () => {
       );
     state.health = { ...state.health, checking: true };
     refresh();
-    expect(screen.queryByText(/last checked successfully/)).toBeNull();
+    expect(screen.queryByTitle(/^Checked /)).toBeNull();
     state.health = {
       ...state.health,
       checking: false,
       routes: [{ endpointId: https.id, state: 'in-use' }],
     };
     refresh();
-    expect(
-      screen.getByText(/Tailscale HTTPS last checked successfully/),
-    ).toBeTruthy();
+    expect(checkedRoute().getByText('Tailscale HTTPS')).toBeTruthy();
+    expect(screen.queryByText('Remote access is unconfirmed.')).toBeNull();
     state.health = {
       ...state.health,
       status: 'error',
@@ -248,7 +252,7 @@ describe('StationRoutesSection', () => {
       blocked: true,
     };
     refresh();
-    expect(screen.queryByText(/last checked successfully/)).toBeNull();
+    expect(screen.queryByTitle(/^Checked /)).toBeNull();
     expect(screen.queryByText('In use')).toBeNull();
     await waitFor(() =>
       expect(screen.queryByLabelText('Reading published routes')).toBeNull(),

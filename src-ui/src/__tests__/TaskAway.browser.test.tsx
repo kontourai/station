@@ -26,7 +26,7 @@ test.each(
     const root = createRoot(document.getElementById('root'));
     const render = intent => root.render(
       <main className="task-supervision-panel" style={{maxWidth:640,margin:'auto'}}>
-        <TaskAway view={{...view,intent}} busy={false} stale={false} review
+        <TaskAway view={{...view,intent,wakes:intent?[{generation:1,state:'queued'}]:[]}} busy={false} stale={false} review
           refresh={()=>window.refreshed=true} submit={cmd=>{
             window.submitted=cmd;
             render({state:'active',policy:{maxWakes:cmd.maxWakes,stopAt:view.serverNow+cmd.hours*3600000},
@@ -53,10 +53,23 @@ test.each(
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;
       }, theme);
+      const next = page.getByRole('button', { name: 'Set limits' });
+      await next.waitFor();
+      const panel = page.getByRole('region', { name: 'Finish while I’m away' });
+      expect(
+        await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      expect(await start.count()).toBe(0);
+      await next.click();
+      expect(
+        await page.evaluate(() => document.activeElement?.textContent),
+      ).toBe('Follow-up limits');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await next.click();
       await page.getByRole('button', { name: /Follow up for/ }).click();
       await page.getByText('8 hours', { exact: true }).click();
       await page.getByRole('button', { name: /Maximum follow-ups/ }).click();
-      await page.getByText('2', { exact: true }).click();
+      await page.getByText('2 follow-ups', { exact: true }).click();
       await start.focus();
       if (process.env.STATION_GUIDE_SCREENSHOTS)
         await page.screenshot({
@@ -69,7 +82,7 @@ test.each(
         });
       expect(
         await page
-          .locator('fieldset')
+          .getByRole('region', { name: 'Finish while I’m away' })
           .evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
       const box = await start.boundingBox();
@@ -88,8 +101,19 @@ test.each(
       });
       const refresh = page.getByRole('button', { name: 'Refresh report' });
       await refresh.waitFor();
+      const meter = page.getByRole('meter', { name: 'Queued follow-ups' });
+      expect(await meter.getAttribute('value')).toBe('1');
+      expect(await meter.getAttribute('max')).toBe('2');
+      await page.getByRole('button', { name: /Handed off/ }).click();
+      await page.getByText('Reject invalid payments').waitFor();
+      await page.getByRole('button', { name: /Handed off/ }).click();
+      await page.getByRole('button', { name: /Decisions/ }).click();
+      await page.getByText('Keep the cart.').waitFor();
+      await page.getByRole('button', { name: /Decisions/ }).click();
       for (const button of [
         refresh,
+        page.getByRole('button', { name: 'Open plan' }),
+        page.getByRole('button', { name: 'Work chats' }),
         page.getByRole('button', { name: 'Open review' }),
         page.getByRole('button', { name: 'Stop follow-ups' }),
       ]) {

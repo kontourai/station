@@ -1840,7 +1840,7 @@
   :is(h2, h3, h4):not(
     .task-workspace__answer-content *,
     .task-room-history *,
-    :where(.task-relationships .page-section__title)
+    :where(.task-relationships .page-section__title, .detail-heading > *)
   ) {
   font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
   color: var(--k-text);

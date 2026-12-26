@@ -170,6 +170,18 @@
   flex-shrink: 0;
 }
 
-.task-room-composer .room-composer__bar:has(.task-room-recipient) {
-  flex-wrap: nowrap;
+/* Keep the recipient readable. If the actions need another line, the
+   shared bar wraps them within the composer. */
+.room-composer--compact .task-room-recipient {
+  flex: 1 1 6rem;
+}
+.room-composer--compact .room-composer__bar:has(.task-room-recipient) {
+  column-gap: 0;
+}
+.room-composer--compact .task-room-recipient ~ .task-room-brief-choice {
+  padding-inline: 0;
+  gap: var(--k-space-1);
+}
+.room-composer--compact .task-room-recipient ~ .task-room-brief-choice input {
+  margin-inline-start: 0;
 }

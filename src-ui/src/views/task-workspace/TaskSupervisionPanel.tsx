@@ -228,7 +228,9 @@ function SupervisionControls({
       className="task-supervision-panel"
     >
       <h3>Project supervision</h3>
-      <p>Wake the coordinator when an actionable Task checkpoint changes.</p>
+      {!query.data?.away && (
+        <p>Wake the coordinator when an actionable Task checkpoint changes.</p>
+      )}
       {query.isLoading && <SkeletonBlock />}
       {query.isError && (
         <ErrorState
@@ -253,11 +255,13 @@ function SupervisionControls({
       )}
       {query.data && !intent && (
         <>
-          <Empty
-            variant="compact"
-            label="Supervision is off"
-            description="Enabling it can spend model credits. It grants no setup or publication permission."
-          />
+          {!query.data.away && (
+            <Empty
+              variant="compact"
+              label="Supervision is off"
+              description="Enabling it can spend model credits. It grants no setup or publication permission."
+            />
+          )}
           {!query.data.coordinatorConversationId && (
             <div>
               <p>
@@ -296,8 +300,8 @@ function SupervisionControls({
           <details open={query.data.away ? undefined : true}>
             <summary>Supervise checkpoints without a handoff</summary>
             <p>
-              Use the current plan as it changes. Existing approvals still
-              apply.
+              Follow the current plan as it changes. Each follow-up can spend
+              credits under existing permissions.
             </p>
             <label htmlFor={id}>Maximum coordinator wakes</label>
             <input

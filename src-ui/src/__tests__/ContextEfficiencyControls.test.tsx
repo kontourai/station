@@ -303,14 +303,16 @@ test('Finish while away needs answered questions, confirms explicit limits and r
     />,
   );
   expect(await screen.findByText('Keep failed orders?')).toBeTruthy();
-  const start = screen.getByRole('button', { name: 'Start handoff' });
-  expect(start).toHaveProperty('disabled', true);
+  const next = screen.getByRole('button', { name: 'Set limits' });
+  expect(next).toHaveProperty('disabled', true);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh plan' }));
-  await waitFor(() => expect(start).toHaveProperty('disabled', false));
+  await waitFor(() => expect(next).toHaveProperty('disabled', false));
+  fireEvent.click(next);
+  const start = screen.getByRole('button', { name: 'Start handoff' });
   fireEvent.click(screen.getByRole('button', { name: /Follow up for/ }));
   fireEvent.click(await screen.findByText('1 hour'));
   fireEvent.click(screen.getByRole('button', { name: /Maximum follow-ups/ }));
-  fireEvent.click(await screen.findByText('2'));
+  fireEvent.click(await screen.findByText('2 follow-ups'));
   expect(api.mutate).not.toHaveBeenCalled();
   fireEvent.click(start);
   const stop = await screen.findByRole('button', { name: 'Stop follow-ups' });
@@ -325,6 +327,7 @@ test('Finish while away needs answered questions, confirms explicit limits and r
   fireEvent.click(stop);
   expect(await screen.findByText('Follow-ups ended')).toBeTruthy();
   expect(screen.getByText('The lead is still working.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Start handoff' })).toBeNull();
   expect(api.mutate.mock.calls[1][3]).toEqual({
     action: 'stop-away',
     expectedGeneration: 1,

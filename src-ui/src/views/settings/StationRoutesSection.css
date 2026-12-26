@@ -54,6 +54,7 @@
 
 .station-routes__name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
   color: var(--k-text);
@@ -232,6 +233,13 @@
   border-top: 1px solid currentColor;
 }
 
-.station-routes .station-routes__check {
-  min-height: var(--touch-target-min, var(--st-control-h));
+.station-routes__probe {
+  display: grid;
+  gap: var(--k-space-1);
+  border-bottom: 1px solid var(--k-line);
+  padding-block-end: var(--k-space-3);
+}
+
+.station-routes__name time {
+  margin-inline-start: auto;
 }

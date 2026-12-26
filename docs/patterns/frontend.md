@@ -225,6 +225,11 @@ with its feature. A new rule should have real consumers and one style owner.
 - Use `PageSectionGroup` for a named group inside a settings section. It owns
   the space above the group, heading size, and gap before its controls.
   Avoid browser-default heading margins and nested cards inside a settings card.
+- In a detail panel, [detail-layout.css](../../src-ui/src/components/detail-layout.css)
+  aligns a heading with its trailing action (`detail-heading`) and a small
+  icon with secondary text (`detail-meta`). Put `detail-controls` on the
+  panel to size buttons and disclosures for touch. Keep the horizontal
+  inset on the parent so each row starts at the same edge.
 - `StatusSummary` (`src-ui/src/components/StatusSummary.tsx`) groups a resource
   name, version, status badge, and subdued check time. Desktop and server
   updates use it in both Updates and System settings; `compact` makes it one
