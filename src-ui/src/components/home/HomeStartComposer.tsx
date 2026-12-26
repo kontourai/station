@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { markHomeStartPainted } from '../../app-shell/after-home-paint';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -16,6 +17,7 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
+import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import {
   resolveStartContextFromProjectSlug,
   useStartWorkspaceChoice,
@@ -44,6 +46,7 @@ import {
   type StartAutopilot,
   startBindingRefusal,
 } from '../../lib/newChatIntent';
+import { chatRegion } from '../../regions/region-model';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
@@ -231,10 +234,17 @@ export function HomeStartComposer({
   const dockDraftOpen = useDockNewChatDraftOpen();
   const [homePainted, setHomePainted] = useState(false);
   // An open dock showing a chat or its New chat draft has a composer of its
-  // own, so Home's steps aside. An open dock with neither offers none, so
-  // Home keeps its own.
+  // own, so Home's steps aside. An open dock with neither offers none, and
+  // one with another pane in front of Chat, such as the terminal, shows none,
+  // so Home keeps its own.
+  const regions = useRegionModelOptional()?.regions;
+  const chatAt = regions && chatRegion(regions);
+  const chatBehind =
+    regions && chatAt
+      ? regions[chatAt].visible && regions[chatAt].occupant !== 'chat'
+      : false;
   const dockHoldsComposer =
-    isDockOpen && (Boolean(activeChat) || dockDraftOpen);
+    isDockOpen && !chatBehind && (Boolean(activeChat) || dockDraftOpen);
   useEffect(() => {
     if (projectSlug) return;
     // The first callback runs before the browser paints the mounted form.
@@ -498,6 +508,7 @@ export function HomeStartComposer({
     else restoreDraft(first, rest);
   };
 
+  const showChat = () => showChatPageOrDock(() => setDockState(true));
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
@@ -514,8 +525,8 @@ export function HomeStartComposer({
       ? viewModel.flatList.find((candidate) => candidate.slug === agentSlug)
       : undefined;
     setMenu(null);
-    if (projectSlug) setDockState(true);
-    const accepted = dispatchNewChatIntent({
+    if (inFlight.current) return;
+    const intent: NewChatIntent = {
       initialPrompt: prompt,
       ...(startFiles.length ? { initialFiles: startFiles } : {}),
       selection: start.startSelection(target ?? agent),
@@ -526,18 +537,34 @@ export function HomeStartComposer({
         if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
         else clearSentOptions();
       },
-    });
-    if (!accepted) {
-      noDock();
+    };
+    const taken = () => {
+      // Only the text that was sent leaves the field. An earlier draft that
+      // came back during this dispatch (its dock draft dismissed by this one)
+      // then takes the emptied field.
+      clearSent(prompt);
+      setNotice({
+        text: 'Your draft moved to the chat dock to finish there.',
+        tone: 'info',
+      });
+    };
+    if (projectSlug) setDockState(true);
+    if (dispatchNewChatIntent(intent)) {
+      taken();
       return;
     }
-    // Only the text that was sent leaves the field. An earlier draft that
-    // came back during this dispatch (its dock draft dismissed by this one)
-    // then takes the emptied field.
-    clearSent(prompt);
-    setNotice({
-      text: 'Your draft moved to the chat dock to finish there.',
-      tone: 'info',
+    // No chat is listening yet: show it, then offer the draft again.
+    inFlight.current = true;
+    void openNewChatDraft(
+      intent,
+      showChat,
+      undefined,
+      () => mounted.current,
+    ).then((accepted) => {
+      inFlight.current = false;
+      if (!mounted.current) return;
+      if (accepted) taken();
+      else noDock();
     });
   };
 
@@ -850,19 +877,16 @@ export function HomeStartComposer({
     inFlight.current = true;
     setPending(true);
     setNotice(null);
-    void openNewChatDraft(
-      intent,
-      () => setDockState(true),
-      undefined,
-      isCurrentStart,
-    ).then((accepted) => {
-      if (accepted) return;
-      inFlight.current = false;
-      if (bound) firstRun?.declineDefault();
-      if (!mounted.current) return;
-      setPending(false);
-      if (isCurrentStart()) noDock();
-    });
+    void openNewChatDraft(intent, showChat, undefined, isCurrentStart).then(
+      (accepted) => {
+        if (accepted) return;
+        inFlight.current = false;
+        if (bound) firstRun?.declineDefault();
+        if (!mounted.current) return;
+        setPending(false);
+        if (isCurrentStart()) noDock();
+      },
+    );
   };
 
   const startButton = useRef<HTMLButtonElement | null>(null);

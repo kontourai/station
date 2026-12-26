@@ -986,3 +986,10 @@ export function modelPickerProviders(
     ).values(),
   );
 }
+
+/**
+ * Said wherever a separate copy could be chosen in a jj repository. It lives
+ * here because the start page and the settings load this file anyway: elsewhere
+ * it would cost the start one more request.
+ */
+export const NO_COPIES_WITH_JJ = 'Separate copies don’t work with jj yet.';

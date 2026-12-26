@@ -17,6 +17,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
 import './ActiveWorkContextFrame.css';
+import { branchHeading, branchLabel } from '../../utils/branchLabel';
 
 export type ActiveWorkPanel = 'files' | 'context';
 
@@ -286,8 +287,8 @@ function TaskContextPanel({
           <dd>{session.title || 'Untitled task'}</dd>
         </div>
         <div>
-          <dt>Branch</dt>
-          <dd>{gitStatus?.isRepo ? gitStatus.branch : 'Unavailable'}</dd>
+          <dt>{branchHeading(gitStatus?.isRepo ? gitStatus : undefined)}</dt>
+          <dd>{gitStatus?.isRepo ? branchLabel(gitStatus) : 'Unavailable'}</dd>
         </div>
         <div>
           <dt>Changed files</dt>

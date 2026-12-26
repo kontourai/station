@@ -85,6 +85,12 @@ export interface ChatErrorTranslation {
   /** The engine refused its login: signing in to it is the next step. */
   signIn?: boolean;
   /**
+   * Set when a separate copy is what could not be made. It replaces `hint`
+   * where the caller can start the same message in the folder itself: only
+   * a person who chose the copy for this chat may choose again there.
+   */
+  checkoutHint?: string;
+  /**
    * The hints a RESTRICTED caller may see, declared per kind: `noSend` when
    * the server's open read refused it a send here (`continue === false`),
    * `noNewChat` when it refused it a new chat (`startChat === false`),
@@ -757,8 +763,38 @@ export function translateChatError(
   ) {
     return {
       title: 'Chat could not start',
-      body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      body: 'Station couldn’t make a separate copy for this chat.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start without a separate copy.',
+      disclosureRaw: true,
+    };
+  }
+
+  // The refusal lists the files too; those stay in Details.
+  const uncommitted =
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    /: the Project folder has (\d+ uncommitted changes?) \(/.exec(text)?.[1];
+  if (uncommitted) {
+    const those = uncommitted.startsWith('1 ') ? 'it' : 'them';
+    return {
+      title: 'Chat could not start',
+      body: `A separate copy starts from the last commit, and this folder has ${uncommitted}.`,
+      hint: `Commit or discard ${those}, or choose “Work in the folder” in the Project’s settings.`,
+      checkoutHint: `Commit or discard ${those}, or start without a separate copy.`,
+      disclosureRaw: true,
+    };
+  }
+
+  if (
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    text.includes('This repository uses jj')
+  ) {
+    return {
+      title: 'Chat could not start',
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
       disclosureRaw: true,
     };
   }
