@@ -32102,6 +32102,11 @@ describe('OrchestrationService', () => {
       expect(
         verdicts.map((event) => (event as { verdict: string }).verdict),
       ).toEqual(['block', 'pass']);
+      // The pass names its gate, so what is exported settles the blocked one.
+      expect(verdicts.at(-1)).toMatchObject({
+        gateId: 'build-gate',
+        runId: 'session-flow-exception',
+      });
     });
 
     test('non-Flow workspace sessions behave exactly as before', async () => {

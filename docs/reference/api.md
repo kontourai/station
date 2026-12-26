@@ -1472,7 +1472,9 @@ The run console exposes `display_diagnostics` beside a recorded gate outcome.
 The projection carries expectation identifiers, available reason text and
 bounded gap messages. Historical outcomes can omit diagnostics. A session
 completion check that finds the run already complete emits `not-evaluated`
-instead of claiming a fresh pass.
+instead of claiming a fresh pass. One case differs: if that session was held at
+a gate whose exception was accepted since, it emits the `pass` Flow recorded for
+that gate.
 
 ## Integration capability status and Task write-back
 
