@@ -784,6 +784,7 @@ test.describe
       await expect(
         page
           .locator('.task-workspace__answer-basis')
+          .getByRole('article')
           .getByText(answer, { exact: true }),
       ).toBeVisible({
         timeout: 30_000,

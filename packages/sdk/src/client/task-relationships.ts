@@ -205,6 +205,20 @@ const history = z.object({
           after: z.string().optional(),
           removed: z.literal(true).optional(),
           link: z.enum(['added', 'taken_off']).optional(),
+          opens: z
+            .discriminatedUnion('kind', [
+              z.object({
+                kind: z.literal('chat'),
+                conversationId: text,
+                title: z.string().optional(),
+              }),
+              z.object({
+                kind: z.literal('task'),
+                taskId: text,
+                title: z.string(),
+              }),
+            ])
+            .optional(),
         }),
       ),
       unconfirmed: z.literal(true).optional(),

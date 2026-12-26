@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+import type {
+  TaskHistory,
+  TaskHistoryActor,
+  TaskHistoryEntry,
+  TaskHistoryText,
+} from '@kontourai/station-contracts/task-graph';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -6,6 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { setClientCredentialResolver } from '../client/http';
 import {
   fetchTaskChildren,
+  fetchTaskHistory,
   setTaskWorkChat,
 } from '../client/task-relationships';
 import {
@@ -219,4 +226,60 @@ test('cancels an oversized UTF-8 relationship stream before consuming the full r
   ).rejects.toThrow();
   expect(cancel).toHaveBeenCalledOnce();
   expect(pulls).toBeLessThan(50);
+});
+
+test('a complete history reaches the page as Station sent it', async () => {
+  const named = { name: 'Maya', you: true, owner: true, former: true } as const;
+  const person: TaskHistoryActor = { kind: 'person', ...named };
+  const actors: TaskHistoryActor[] = [
+    person,
+    { kind: 'agent', id: 'scout', name: 'Scout', for: named, unverified: true },
+    { kind: 'automation', name: 'Nightly check', setUpBy: named },
+    { kind: 'station', reason: 'failed_start' },
+    { kind: 'unknown' },
+  ];
+  const at = '2026-12-26T08:00:00.000Z';
+  // Every field, so one this client does not know cannot get lost unnoticed.
+  const text: Required<TaskHistoryText> = {
+    field: 'chat',
+    before: 'old',
+    after: 'new',
+    removed: true,
+    link: 'added',
+    opens: { kind: 'chat', conversationId: 'chat-1', title: 'Moorings' },
+  };
+  const entry: Required<TaskHistoryEntry> = {
+    id: 'change-1',
+    at,
+    kind: 'change',
+    by: person,
+    agent: { id: 'scout', name: 'Scout' },
+    status: { before: 'todo', after: 'review' },
+    texts: [
+      text,
+      {
+        field: 'parent',
+        link: 'added',
+        opens: { kind: 'task', taskId: 'regatta', title: 'Regatta' },
+      },
+    ],
+    unconfirmed: true,
+    textsRemovedBy: person,
+  };
+  const history: Required<TaskHistory> = {
+    task: child,
+    entries: [entry],
+    total: 1,
+    before: 4,
+    states: actors.map((by) => ({ at, by, status: { after: 'todo' } })),
+    complete: true,
+    canRemoveTexts: true,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ success: true, data: history })),
+  );
+  expect(
+    await fetchTaskHistory(scope.apiBase, child, {}, { requestScope: scope }),
+  ).toEqual(history);
 });
