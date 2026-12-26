@@ -123,8 +123,8 @@
 
 /* The phone's Back to Chats button (`ChatsBackMark`). The arrow keeps the
    44px box it has alone, so it does not move when its mark arrives; the mark
-   (a working dot, an unread count, or both) follows on the arrow's centre
-   line, drawn into the box's spare room. */
+   (a turning ring, an unread count, or the count inside the ring) follows on
+   the arrow's centre line, drawn into the box's spare room. */
 :is(.chat-dock__mobile-header, .chat-workspace-header) .chats-back {
   gap: 0;
   /* Stated here, with the glyph size and no border of its own: the shared
@@ -144,18 +144,40 @@
   inline-size: var(--st-touch);
 }
 
+/* One place for both, with room for "9+": the ring turns around the number. */
 .chats-back__behind {
-  display: inline-flex;
+  display: inline-grid;
   flex: none;
-  align-items: center;
-  gap: var(--k-space-1);
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
   margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-2);
 }
 
-/* Room for "9+". */
-.chats-back__unread {
-  display: inline-flex;
+.chats-back__behind > * {
+  display: inline-grid;
+  grid-area: 1 / 1;
+  place-items: center;
+}
+
+.chats-back__behind
+  :is(.working-mark, .live-status-glyph, .live-status-glyph__orbit) {
   inline-size: 24px;
+  block-size: 24px;
+}
+
+.chats-back__behind .live-status-glyph[data-kind="working"]::before {
+  inline-size: 21px;
+  block-size: 21px;
+}
+
+.chats-back__behind .live-status-glyph__orbit::before {
+  top: -1px;
+}
+
+.chats-back__behind .count-pill {
+  min-inline-size: 18px;
+  padding-inline: 2px;
 }
 
 /* The inbox toggle carries the working chats' count, and a dot for unread

@@ -769,8 +769,8 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         expect(working.marks, label).toBe(1);
         expect(working.count, label).toBeNull();
         expect(working.backSays, label).toBe('1 other chat is working');
-        expect(working.dot!.width, label).toBe(16);
-        expect(working.dot!.height, label).toBe(16);
+        expect(working.dot!.width, label).toBe(24);
+        expect(working.dot!.height, label).toBe(24);
         expect(
           Math.abs(working.dot!.middle - working.arrow!.middle),
           label,
@@ -807,7 +807,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
 
         // Back: a 44px arrow box that does not move when the mark arrives,
         // and one mark on the arrow's centre line inside the button: the
-        // dot, then the unread count.
+        // ring, with the unread count in it.
         expect(m.back!.height, label).toBe(44);
         expect(m.arrowBox!.width, label).toBe(44);
         expect(m.arrow!.left, label).toBe(quiet.arrow!.left);
@@ -820,9 +820,16 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
           0.75,
         );
         expect(m.dot!.left, label).toBe(working.dot!.left);
-        // The number's place was kept, so the title stands where it stood.
+        // The number stands in the ring, and the title where it stood.
         expect(m.titleStart, label).toBe(quiet.titleStart);
-        expect(m.count!.left, label).toBe(m.dot!.right + 4);
+        const middle = (box: { left: number; right: number }) =>
+          (box.left + box.right) / 2;
+        expect(
+          Math.abs(middle(m.count!) - middle(m.dot!)),
+          label,
+        ).toBeLessThanOrEqual(0.5);
+        expect(m.count!.left, label).toBeGreaterThanOrEqual(m.dot!.left);
+        expect(m.count!.right, label).toBeLessThanOrEqual(m.dot!.right);
         expect(m.count!.right, label).toBeLessThanOrEqual(m.back!.right);
 
         // Title and its line share the arrow's centre line and say the same
