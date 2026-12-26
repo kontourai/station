@@ -1,0 +1,19 @@
+{
+  "revision": "9f3c211d6f87ac078203b38057a9ba48d390d4e4",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked every link into the testing guide: the anchors still exist, and the only section that changed is the nightly Gallery (split capture, theme rule, product report). No sentence on these pages describes how the nightly captures.","inputs":["docs/guides/testing.md"]}
+  ]
+}

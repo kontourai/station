@@ -1007,10 +1007,16 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // bash against disposable Git repositories (merge, worktree, judge child,
   // a fake npm standing in for the capture).
   'scripts/__tests__/gallery-pr-composition.test.ts',
+  // Runs the nightly's shard admission and merge steps under bash against
+  // disposable Git repositories and shard artifacts.
+  'scripts/__tests__/gallery-shards.test.ts',
   // Starts the wrapper and a stand-in runner, once through a bash pipe.
   'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.
   'scripts/__tests__/gallery-ui-audit.browser.test.ts',
+  // Launches one headless Chromium to check that no Gallery screen inherits
+  // an earlier screen's theme.
+  'scripts/__tests__/gallery-screen-theme.browser.test.ts',
   // Launches one headless Chromium for the gallery error-surface probe's
   // fixture pages.
   'scripts/__tests__/gallery-app-error-state.browser.test.ts',
