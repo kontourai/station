@@ -1,0 +1,7 @@
+{
+  "revision": "de7461a77d67d54c3fa3b832125c2cb45b4411d8",
+
+  "notes": [
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the GitHub webhook section against inbound-webhooks.ts and github-webhook-intake.ts: a delivery with the observations setting off answers 404 setting_disabled with the Agent runs link; the text names the setting.","inputs":["docs/guides/inbound-webhooks.md","src-server/routes/webhooks/inbound-webhooks.ts"]}
+  ]
+}
