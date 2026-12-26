@@ -1,37 +1,9 @@
 import {
-  failedLazyBoundaries,
-  failedStylesheets,
-  type LazyBoundaryLoad,
-  loadSurface,
-} from './LazyBoundary';
-
-/** A new element in the same place asks again, and keeps the cascade order. */
-function reloadStylesheet(link: HTMLLinkElement): Promise<void> {
-  failedStylesheets.delete(link);
-  return new Promise((resolve, reject) => {
-    const next = link.cloneNode() as HTMLLinkElement;
-    next.addEventListener('load', () => resolve());
-    next.addEventListener('error', () =>
-      reject(new TypeError(`Couldn't load ${next.href}`)),
-    );
-    link.replaceWith(next);
-  });
-}
-
-let restoring: Promise<void> | undefined;
-
-/** Rejects if one fails again: a surface without its styles is not usable. */
-export function restoreStylesheets(): Promise<void> {
-  restoring ??= Promise.allSettled([...failedStylesheets].map(reloadStylesheet))
-    .then((results) => {
-      for (const result of results)
-        if (result.status === 'rejected') throw result.reason;
-    })
-    .finally(() => {
-      restoring = undefined;
-    });
-  return restoring;
-}
+  missingFile,
+  pageWasTouched,
+  reloadForStart,
+} from '../lib/startup-wait';
+import { failedLazyBoundaries, type LazyBoundaryLoad } from './LazyBoundary';
 
 /** Long enough for a loaded surface to mount and run its effects. */
 const MOUNT_WINDOW_MS = 500;
@@ -70,25 +42,48 @@ function keepFocus(): () => void {
 
 let latest = 0;
 
+/** Two parts in a row without an answer: the connection is still gone. */
+const GIVE_UP_AFTER = 2;
+
 /**
- * Station answers again: import each surface that failed once more, one at a
- * time, so a Station that has just started is not asked for all of them
- * together. The failure stays on screen until its import succeeds, and one
- * that fails again keeps its Retry. A newer reconnect replaces this pass.
+ * Import each surface that failed once more, one at a time, so a Station that
+ * has just started is not asked for all of them together. The failure stays on
+ * screen until its import succeeds, and one that fails again keeps its Retry.
+ * While nothing answers, the pass ends early, and the parts it tried go to the
+ * end of the line. A newer pass replaces this one.
  */
 export async function recoverLazyBoundaries(): Promise<void> {
   const pass = ++latest;
   const failedAgain = new Set<LazyBoundaryLoad>();
-  // Also for surfaces not opened yet: the build will not ask for these again.
-  if (failedStylesheets.size) await restoreStylesheets().catch(() => {});
+  let unanswered = 0;
   for (const boundary of [...failedLazyBoundaries]) {
     if (pass !== latest) return;
     const { load, retry } = boundary.props;
     if (failedAgain.has(load)) continue;
     try {
-      await loadSurface(load);
-    } catch {
+      await load();
+      unanswered = 0;
+    } catch (error) {
+      const missing = missingFile(error);
       failedAgain.add(load);
+      if (pass !== latest) return;
+      // Where only a new document helps, it costs nothing while nobody has
+      // touched this one; after that the card offers the reload.
+      if (
+        missing === 'stuck' &&
+        !pageWasTouched() &&
+        (await reloadForStart(error))
+      )
+        return;
+      const waiting = [...failedLazyBoundaries].filter(
+        (part) => part.props.load === load,
+      );
+      for (const part of waiting) failedLazyBoundaries.delete(part);
+      // A file that is gone does not come back; the others wait their turn.
+      if (missing === 'gone') continue;
+      for (const part of waiting) failedLazyBoundaries.add(part);
+      unanswered += 1;
+      if (unanswered >= GIVE_UP_AFTER) return;
       continue;
     }
     if (pass !== latest) return;

@@ -1,0 +1,21 @@
+{
+  "revision": "8f38744f534c95015107baf355641ae48cd0c73b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"If the chat's sign-in sheet cannot load, its message now names sign-in instead of an unnamed part of Station. Nothing these pages describe changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

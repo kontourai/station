@@ -163,6 +163,51 @@ test('a failed Chat module import opens Safe mode before plugin admission', asyn
   expect(admission.shellAdmitsPluginBundles()).toBe(false);
 });
 
+test('a Chat file that did not arrive is waited for, never Safe mode', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const loaders = await import('../builtinViewLoaders');
+  const load = loaders.loadBuiltinChat;
+  let up = false;
+  vi.spyOn(loaders, 'loadBuiltinChat').mockImplementation(() =>
+    up
+      ? load()
+      : Promise.reject(Object.assign(new Error('no answer'), { lost: true })),
+  );
+
+  renderShell();
+
+  await screen.findByText(
+    'Waiting for the connection. Station opens by itself.',
+  );
+  await pass(60_000);
+  expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
+  expect(admission.shellAdmitsPluginBundles()).toBe(false);
+
+  up = true;
+  await pass(60_000);
+  expect(await screen.findByRole('textbox', { name: 'Draft' })).toBeTruthy();
+  expect(screen.queryByText(/opens by itself/)).toBeNull();
+});
+
+test('a Chat file that no longer exists opens the App, never Safe mode', async () => {
+  // Three reloads did not bring it: Chat says so in its own place.
+  sessionStorage.setItem(
+    'station-entry-reloads',
+    JSON.stringify([Date.now(), Date.now(), Date.now()]),
+  );
+  vi.stubGlobal('fetch', async () => new Response('page'));
+  vi.spyOn(
+    await import('../builtinViewLoaders'),
+    'loadBuiltinChat',
+  ).mockRejectedValue(Object.assign(new Error('gone'), { gone: true }));
+
+  renderShell();
+
+  expect(await screen.findByRole('textbox', { name: 'Draft' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Safe mode' })).toBeNull();
+  sessionStorage.clear();
+});
+
 test('explicit Safe mode prompts for sign-in when there is no request scope', async () => {
   mocks.authorityKey = undefined;
   vi.stubGlobal('location', { ...window.location, pathname: '/safe-mode' });

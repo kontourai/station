@@ -1,6 +1,7 @@
 import { useConnections } from '@kontourai/station-connect';
 import { useEffect } from 'react';
 import { requestNotificationOpen } from '../lib/notificationStationOpen';
+import { nativePlatformPromise } from '../platform/native';
 import type { NativeEventSubscription } from '../platform/native/types';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 
@@ -64,9 +65,7 @@ export function AgentActivityLaunchRoutes() {
     if (target !== 'android' && target !== 'ios') return;
     let disposed = false;
     let subscription: NativeEventSubscription | undefined;
-    const adapter = import('../platform/native').then(
-      (module) => module.nativePlatformPromise,
-    );
+    const adapter = nativePlatformPromise;
     const take = () => {
       void Promise.all([adapter, import('../platform/native/agentActivity')])
         .then(([native, module]) => {

@@ -1,0 +1,15 @@
+{
+  "revision": "a214aeb121dd91f57e7fdb2d9e0136260a255d6b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The section on late files was rewritten and checked against the import helper, the shared clock, the start's wait, the page's own lines and the lazy boundary ratchet. The start specs were checked against the manifest. Other sections are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/deployment.md","note":"The sentence on the page's own lines was checked against entry-file-watch.ts and buildUiBootstrapScript. Other sections are unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"The sentence on Safe mode was checked against ShellBootBoundary and its tests: a missing file is waited for, code that arrived and failed opens it. Other sections are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/theming.md","note":"The sentences on a missing file and a missing mark were checked against boot.ts, startup-wait.ts and startup-presentation.ts. Other sections are unchanged.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The offline shell still takes every file the page names, and the worker stores and serves the same files. The cited browser test checks that; what the page says holds.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/__tests__/offline-reading.browser.test.ts"]}
+  ]
+}

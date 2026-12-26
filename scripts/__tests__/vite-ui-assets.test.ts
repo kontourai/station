@@ -50,7 +50,7 @@ it.each([true, false])(
     );
     expect(main).toBeDefined();
     expect(html).toContain(
-      `rel="modulepreload" crossorigin="" href="/${main!.fileName}"`,
+      `rel="preload" as="script" crossorigin="" href="/${main!.fileName}"`,
     );
     const grammars = result.output.filter((output) =>
       /(?:^|\/)typescript-[\w-]+\.js$/.test(output.fileName),

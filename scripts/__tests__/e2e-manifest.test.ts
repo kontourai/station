@@ -230,6 +230,7 @@ describe('e2e manifest', () => {
       'tests/project-architecture.spec.ts': expect.any(String),
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
+      'tests/home-placeholder.spec.ts': expect.any(String),
       'tests/task-first-home.spec.ts': expect.any(String),
       'tests/boot-stability.spec.ts': expect.any(String),
     });

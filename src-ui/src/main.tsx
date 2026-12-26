@@ -132,6 +132,7 @@ import {
   stationMutationDefaults,
   stationQueryDefaults,
 } from './lib/queryDefaults';
+import { untilHere } from './lib/startup-wait';
 import {
   PlatformBootstrap,
   usePlatformProfile,
@@ -178,9 +179,11 @@ const loadPluginRegistryBootstrap = () =>
   }));
 
 const loadShellBootBoundary = () =>
-  import('./app-shell/ShellBootBoundary').then((module) => ({
-    default: module.ShellBootBoundary,
-  }));
+  untilHere(() =>
+    import('./app-shell/ShellBootBoundary').then((module) => ({
+      default: module.ShellBootBoundary,
+    })),
+  );
 
 function ShellRecovery({ children }: { children: React.ReactNode }) {
   return (

@@ -6,14 +6,13 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from '@testing-library/react';
 import { type ComponentType, useEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   failedLazyBoundaries,
-  failedStylesheets,
   LazyBoundary,
+  RECOVERY_WAITS_MS,
 } from '../components/LazyBoundary';
 import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import { retryableUiChunk } from '../lib/retryableUiChunk';
@@ -120,7 +119,7 @@ describe('recoverLazyBoundaries', () => {
     'recovers a remembered chunk whose owner %s, with one import',
     async (_name, resets) => {
       const menu = chunk('menu', () => <p>Menu</p>);
-      const remembered = retryableUiChunk('menu', menu.load, () => true);
+      const remembered = retryableUiChunk(menu.load, () => true);
       const load = () => {
         if (resets) remembered.resetFailure();
         return remembered.load();
@@ -214,74 +213,95 @@ describe('recoverLazyBoundaries', () => {
   });
 });
 
-describe('a stylesheet that did not download', () => {
-  const HREF = '/assets/inbox-abcd1234.css';
-  const sheets = () =>
-    document.head.querySelectorAll<HTMLLinkElement>(`link[href="${HREF}"]`);
-  /** What the build leaves behind when a surface's stylesheet fails. */
-  function failedSheet() {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.setAttribute('href', HREF);
-    document.head.append(link);
-    link.dispatchEvent(new Event('error'));
-    return link;
-  }
+describe('parts that nobody announces are back', () => {
+  let visible: 'visible' | 'hidden' = 'visible';
+  beforeEach(() => {
+    visible = 'visible';
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
+      () => visible,
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
   afterEach(() => {
-    for (const link of sheets()) link.remove();
-    failedStylesheets.clear();
+    vi.useRealTimers();
   });
+  const pass = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
 
-  test.each(['a reconnect', 'pressing Retry'])(
-    'is fetched again before the surface draws, after %s',
-    async (how) => {
-      const inbox = chunk('inbox', () => <p>Inbox</p>);
-      const first = failedSheet();
-      expect(failedStylesheets.has(first)).toBe(true);
-      const failing = render(<Failed name="inbox" load={inbox.load} />);
-      await failure('inbox');
-      expect(inbox.load).toHaveBeenCalledTimes(1);
-      inbox.load.mockClear();
-
-      inbox.state.up = true;
-      let pass: Promise<void> | undefined;
-      if (how === 'a reconnect') pass = recoverLazyBoundaries();
-      else fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await waitFor(() => expect(sheets()[0]).not.toBe(first));
-      expect(sheets()).toHaveLength(1);
-      expect(inbox.load).not.toHaveBeenCalled();
-      act(() => void sheets()[0]!.dispatchEvent(new Event('load')));
-      expect(await screen.findByText('Inbox')).toBeTruthy();
-      await act(async () => pass);
-      expect(failedStylesheets.size).toBe(0);
-      failing.unmount();
-    },
-  );
-
-  test('redraws a part that already loaded while another lost its styles and Station is away', async () => {
-    const settings = chunk('settings', () => <p>Settings</p>);
-    settings.state.up = true;
-    const first = render(<Failed name="settings" load={settings.load} />);
-    expect(await screen.findByText('Settings')).toBeTruthy();
-    first.unmount();
-
-    // Another part's stylesheet fails, and nothing can be fetched any more.
-    const missing = failedSheet();
-    render(<Failed name="settings" load={settings.load} />);
-    expect(await screen.findByText('Settings')).toBeTruthy();
+  test('one lost file comes back by itself, without a reconnect or a press', async () => {
+    const inbox = chunk('inbox', () => <p>Inbox</p>);
+    render(<Failed name="inbox" load={inbox.load} />);
+    await failure('inbox');
+    inbox.state.up = true;
+    await pass(RECOVERY_WAITS_MS[0] + 100);
+    expect(await screen.findByText('Inbox')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
-    // It did not go and ask for the other part's styles first.
-    expect(sheets()[0]).toBe(missing);
   });
 
-  test('leaves stylesheets that are not Station code alone', () => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.setAttribute('href', '/api/plugins/demo/style.css');
-    document.head.append(link);
-    link.dispatchEvent(new Event('error'));
-    expect(failedStylesheets.size).toBe(0);
-    link.remove();
+  test('many missing parts share one clock, and an outage costs a few requests, not one per part', async () => {
+    const parts = Array.from({ length: 30 }, (_, index) =>
+      chunk(`part-${index}`, () => <p>{`Part ${index}`}</p>),
+    );
+    render(
+      parts.map((part, index) => (
+        <Failed key={index} name={`part-${index}`} load={part.load} />
+      )),
+    );
+    await failure('part-29');
+    const asked = () =>
+      parts.reduce((sum, part) => sum + part.load.mock.calls.length, 0);
+    const atFirst = asked();
+    expect(atFirst).toBe(30);
+    // Two minutes away: the waits grow, and each round gives up early.
+    await pass(120_000);
+    expect(asked() - atFirst).toBeLessThanOrEqual(10);
+    for (const part of parts) part.state.up = true;
+    await pass(RECOVERY_WAITS_MS.at(-1)! + 2_000);
+    for (const [index] of parts.entries())
+      expect(await screen.findByText(`Part ${index}`)).toBeTruthy();
+  });
+
+  test('asks at once when the browser has its network back', async () => {
+    const inbox = chunk('inbox', () => <p>Inbox</p>);
+    render(<Failed name="inbox" load={inbox.load} />);
+    await failure('inbox');
+    inbox.state.up = true;
+    window.dispatchEvent(new Event('online'));
+    await pass(50);
+    expect(await screen.findByText('Inbox')).toBeTruthy();
+  });
+
+  test('rests while the window is hidden and asks when it is seen again', async () => {
+    const inbox = chunk('inbox', () => <p>Inbox</p>);
+    render(<Failed name="inbox" load={inbox.load} />);
+    await failure('inbox');
+    inbox.load.mockClear();
+    visible = 'hidden';
+    await pass(600_000);
+    expect(inbox.load).not.toHaveBeenCalled();
+    inbox.state.up = true;
+    visible = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    await pass(50);
+    expect(await screen.findByText('Inbox')).toBeTruthy();
+  });
+
+  test('a file that is gone after an update is not asked for again', async () => {
+    const load = vi.fn(async (): Promise<Module> => {
+      throw Object.assign(new TypeError('Failed to fetch'), { gone: true });
+    });
+    render(<Failed name="inbox" load={load} />);
+    const card = await screen.findByRole('alert');
+    expect(card.textContent).toContain(
+      "Couldn't load inbox. Station was updated since you opened it.",
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+    load.mockClear();
+    await pass(300_000);
+    expect(load).not.toHaveBeenCalled();
   });
 });
 

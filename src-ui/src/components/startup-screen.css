@@ -65,7 +65,9 @@
   display: none;
 }
 
-.station-startup__message {
+.station-startup__message,
+.station-startup [data-startup-waiting] {
+  margin: 0;
   position: absolute;
   top: var(--startup-stage-top, calc(50% + var(--k-space-6) * 4));
   left: max(var(--k-space-5), env(safe-area-inset-left));
@@ -74,6 +76,11 @@
   font-size: var(--k-text-md);
   color: var(--k-text-muted);
   animation: station-startup-stage var(--motion-slow) var(--ease-out) both;
+}
+
+/* A start whose files have not arrived says that instead of its step. */
+.station-startup:has([data-startup-waiting]) .station-startup__message {
+  display: none;
 }
 
 @keyframes station-startup-stage {

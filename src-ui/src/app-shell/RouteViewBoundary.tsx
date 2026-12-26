@@ -11,6 +11,7 @@ import {
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import {
+  addFailedPart,
   failedImport,
   failedLazyBoundaries,
   type LazyBoundaryLoad,
@@ -160,7 +161,7 @@ class RouteErrorBoundary extends Component<
     const failed = failedImport(error);
     if (!failed) return;
     this.recovery = { props: { load: failed.load, retry: this.retry } };
-    failedLazyBoundaries.add(this.recovery);
+    addFailedPart(this.recovery, error);
   }
 
   private recovery?: { props: { load: LazyBoundaryLoad; retry: () => void } };

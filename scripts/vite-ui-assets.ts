@@ -148,8 +148,11 @@ export function uiAssetDelivery({ precompress = true } = {}): Plugin {
           tags: [
             {
               tag: 'link',
+              // As the import helper asks for it (`vite-station-parts.mjs`):
+              // two kinds of preload would fetch the file twice.
               attrs: {
-                rel: 'modulepreload',
+                rel: 'preload',
+                as: 'script',
                 crossorigin: '',
                 href: `${base}${main.fileName}`,
               },

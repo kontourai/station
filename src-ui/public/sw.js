@@ -95,6 +95,51 @@ self.addEventListener('message', (event) => {
   event.waitUntil(warming);
 });
 
+// How long a page waits for this device's storage before the network answers.
+const STORAGE_WAIT_MS = 1_000;
+
+/** The saved copy, or nothing: storage that fails or hangs is not an answer. */
+function savedCopy(pathname, waitMs) {
+  const read = (async () =>
+    (await caches.open(SHELL_CACHE)).match(pathname))().catch(() => undefined);
+  if (waitMs === undefined) return read;
+  return Promise.race([
+    read,
+    new Promise((resolve) => setTimeout(resolve, waitMs)),
+  ]);
+}
+
+/**
+ * One of this build's own files. Saving a copy is a favour for later: it runs
+ * beside the answer, and one that is refused or never ends costs nobody the
+ * page.
+ */
+async function serveAsset(event, url) {
+  const saved = await savedCopy(url.pathname, STORAGE_WAIT_MS);
+  if (saved) return saved;
+  let response;
+  try {
+    response = await anonymousResponse(url.href);
+  } catch {
+    // Asked once more, as the page itself would have.
+    try {
+      return await fetch(event.request);
+    } catch (error) {
+      const late = await savedCopy(url.pathname);
+      if (late) return late;
+      throw error;
+    }
+  }
+  const copy = response.clone();
+  event.waitUntil(
+    (async () =>
+      (await caches.open(SHELL_CACHE)).put(url.pathname, copy))().catch(
+      () => {},
+    ),
+  );
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   if (!OFFLINE_BUILD) return;
   const request = event.request;
@@ -121,15 +166,11 @@ self.addEventListener('fetch', (event) => {
         try {
           const response = await fetch(request);
           if (![502, 503, 504].includes(response.status)) return response;
-          const cached = await (await caches.open(SHELL_CACHE)).match(
-            '/offline.html',
+          return (
+            (await savedCopy('/offline.html', STORAGE_WAIT_MS)) || response
           );
-          return cached || response;
         } catch {
-          const cached = await (await caches.open(SHELL_CACHE)).match(
-            '/offline.html',
-          );
-          return cached || Response.error();
+          return (await savedCopy('/offline.html')) || Response.error();
         }
       })(),
     );
@@ -138,16 +179,7 @@ self.addEventListener('fetch', (event) => {
   const immutable = IMMUTABLE_ASSET.test(url.pathname.slice(1));
   const staticShell = OFFLINE_BUILD.precache.includes(url.pathname);
   if (!immutable && !staticShell) return;
-  event.respondWith(
-    (async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      const cached = await cache.match(url.pathname);
-      if (cached) return cached;
-      const response = await anonymousResponse(url.href);
-      await cache.put(url.pathname, response.clone());
-      return response;
-    })(),
-  );
+  event.respondWith(serveAsset(event, url));
 });
 
 self.addEventListener('push', (event) => {

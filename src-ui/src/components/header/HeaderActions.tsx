@@ -264,7 +264,6 @@ export function HeaderActions({
   }, [showHelp]);
   const [helpMenu] = useState(() =>
     retryableUiChunk(
-      'HelpMenuController',
       () => import('./HelpMenuController'),
       () => helpIsOpen.current,
     ),

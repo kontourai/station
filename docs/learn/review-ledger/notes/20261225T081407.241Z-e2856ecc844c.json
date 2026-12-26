@@ -1,0 +1,29 @@
+{
+  "revision": "0d36034a13c4f29340a184b8836a633b8f8d41f2",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The build now uses Station's import helper that asks for late files again, in place of the smaller one. Ports, hosts, addresses, output folders and the early load of the main module are unchanged.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Two build scripts replace one in the list of files that start the iOS check after a merge. How ranges are read and classified is unchanged.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Two build scripts replace one in the list of files that start the iOS check after a merge. How ranges are read and classified is unchanged.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"One test file that runs a real Vite build replaces another of its kind. How the manifest is used is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test file that runs a real Vite build replaces another of its kind. How the manifest is used is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test file that runs a real Vite build replaces another of its kind. How the manifest is used is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

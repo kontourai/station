@@ -9,14 +9,21 @@ import {
   type ReactNode,
   Suspense,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
 import { useOwnFailure } from '../hooks/useOwnFailure';
+import { missingFile } from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
 import { CloseGlyph, WarningGlyph } from './icons/Glyph';
+import { SkeletonList } from './Skeleton';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from './state/AttachedNotice';
 import { ErrorState } from './state/ErrorState';
 import './LazyBoundary.css';
 
@@ -43,40 +50,64 @@ const sharedLazy = new WeakMap<AnyLoad, AnyLazy>();
  * serves it again once it is back, so `recoverLazyBoundaries` retries these.
  */
 export const failedLazyBoundaries = new Set<{
-  readonly props: { load: LazyBoundaryLoad; retry: () => void };
+  readonly props: {
+    load: LazyBoundaryLoad;
+    retry: () => void;
+  };
 }>();
 
-/** Station's own stylesheets that did not download. */
-export const failedStylesheets = new Set<HTMLLinkElement>();
-// A failed resource reports to its element only, so this listens on the way
-// down. The build asks for a stylesheet once: without this, a retried surface
-// loads its code and draws unstyled.
-globalThis.document?.addEventListener(
-  'error',
-  ({ target }) => {
-    if (
-      target instanceof HTMLLinkElement &&
-      target.rel === 'stylesheet' &&
-      target.getAttribute('href')?.startsWith('/assets/')
-    )
-      failedStylesheets.add(target);
-  },
-  true,
-);
-
-/** Loaders whose import has failed; only these can be missing a stylesheet. */
-const failedLoads = new WeakSet<AnyLoad>();
+/** How long to wait before each try for what is missing; the last repeats. */
+export const RECOVERY_WAITS_MS = [5_000, 15_000, 30_000, 60_000] as const;
+let tries = 0;
+let nextTry: ReturnType<typeof setTimeout> | undefined;
 
 /**
- * Runs a surface's loader. One that failed before first gets back any
- * stylesheet that failed. One that did not just loads: code that is already
- * here must appear during an outage, whatever else is missing.
+ * One clock for everything that is missing, so an outage never makes each part
+ * ask on its own. It rests while the window is hidden and stops when nothing
+ * is missing. A Station that returns starts a pass at once as well
+ * (`useQueryCacheReconnectSync`); this is for what nobody announces: one lost
+ * file, or an outage too short to be noticed.
  */
-export function loadSurface(load: LazyBoundaryLoad): ReturnType<AnyLoad> {
-  if (!failedStylesheets.size || !failedLoads.has(load)) return load();
-  return import('./recoverLazyBoundaries')
-    .then(({ restoreStylesheets }) => restoreStylesheets())
-    .then(() => load());
+function planRecovery() {
+  if (nextTry || !failedLazyBoundaries.size) return;
+  nextTry = setTimeout(
+    recoverNow,
+    RECOVERY_WAITS_MS[Math.min(tries, RECOVERY_WAITS_MS.length - 1)],
+  );
+  tries += 1;
+}
+
+function recoverNow() {
+  clearTimeout(nextTry);
+  nextTry = undefined;
+  if (!failedLazyBoundaries.size || document.visibilityState === 'hidden')
+    return;
+  void import('./recoverLazyBoundaries')
+    .then(({ recoverLazyBoundaries }) => recoverLazyBoundaries())
+    .catch(() => {})
+    .finally(planRecovery);
+}
+
+globalThis.window?.addEventListener('online', () => {
+  tries = 0;
+  recoverNow();
+});
+globalThis.document?.addEventListener('visibilitychange', recoverNow);
+
+/** Remembers a part whose code did not arrive, and asks for it again. */
+export function addFailedPart(
+  part: Parameters<(typeof failedLazyBoundaries)['add']>[0],
+  error: unknown,
+) {
+  if (missingFile(error) === 'gone') return;
+  // The first one after everything was here: the waits start over.
+  if (!failedLazyBoundaries.size) {
+    tries = 0;
+    clearTimeout(nextTry);
+    nextTry = undefined;
+  }
+  failedLazyBoundaries.add(part);
+  planRecovery();
 }
 
 interface FailedImport {
@@ -94,7 +125,6 @@ export function failedImport(error: unknown): FailedImport | undefined {
 
 /** Remembers why `load` rejected, for the boundary that catches it. */
 function rejected(load: AnyLoad, error: unknown, renew?: () => void): never {
-  failedLoads.add(load);
   if (error instanceof Error) importErrors.set(error, { load, renew });
   throw error;
 }
@@ -105,7 +135,7 @@ function rejected(load: AnyLoad, error: unknown, renew?: () => void): never {
  */
 function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
   return lazy(() =>
-    loadSurface(load).then(
+    load().then(
       (module) => {
         // A production build minifies `load.name`; it names the loader only
         // in development.
@@ -133,9 +163,7 @@ export function renewableLazy<T extends ComponentType<any>>(
     page = lazy(
       () =>
         ready?.() ??
-        loadSurface(load).catch((error: unknown) =>
-          rejected(load, error, renew),
-        ),
+        load().catch((error: unknown) => rejected(load, error, renew)),
     );
   };
   renew();
@@ -197,8 +225,11 @@ export function LazyBoundaryError({
   onRetry,
   onClose,
   surface,
+  gone = false,
 }: {
   onRetry: () => void;
+  /** The file belongs to an older version, so only a reload helps. */
+  gone?: boolean;
   /** For a message that floats over the page. */
   onClose?: () => void;
   surface?: LazySurface;
@@ -267,10 +298,13 @@ export function LazyBoundaryError({
     >
       <span className={onClose && 'lazy-boundary__closable'}>
         Couldn't load {thing}.
+        {gone && ' Station was updated since you opened it.'}
       </span>
-      <button type="button" onClick={onRetry}>
-        Retry
-      </button>
+      {!gone && (
+        <button type="button" onClick={onRetry}>
+          Retry
+        </button>
+      )}
       <button type="button" onClick={reloadStation}>
         Reload Station
       </button>
@@ -293,20 +327,20 @@ class LazyImportErrorBoundary extends Component<
     children: ReactNode;
     load: LazyBoundaryLoad;
     onError: () => void;
-    renderError: () => ReactNode;
+    renderError: (gone: boolean) => ReactNode;
     retry: () => void;
   },
-  { failed: boolean }
+  { failed: boolean; gone: boolean }
 > {
-  state = { failed: false };
+  state = { failed: false, gone: false };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, gone: missingFile(error) === 'gone' };
   }
 
   componentDidCatch(error: Error) {
     this.props.onError();
-    if (importErrors.has(error)) failedLazyBoundaries.add(this);
+    if (importErrors.has(error)) addFailedPart(this, error);
   }
 
   componentWillUnmount() {
@@ -314,7 +348,9 @@ class LazyImportErrorBoundary extends Component<
   }
 
   render() {
-    return this.state.failed ? this.props.renderError() : this.props.children;
+    return this.state.failed
+      ? this.props.renderError(this.state.gone)
+      : this.props.children;
   }
 }
 
@@ -330,8 +366,11 @@ export interface LazyBoundaryProps<Props extends object> {
    * alternate implementations it does not allow.)
    */
   pending: ReactNode;
-  /** Rendered when the import rejects, with a retry that re-runs it. */
-  unavailable?: (onRetry: () => void) => ReactNode;
+  /**
+   * Rendered when the import rejects, with a retry that re-runs it. `gone`
+   * tells that the file belongs to an older version: only a reload helps.
+   */
+  unavailable?: (onRetry: () => void, gone: boolean) => ReactNode;
   /**
    * Share one lazy component with every boundary on the same (module-level)
    * `load`, so a mount after the chunk has loaded renders in the same commit.
@@ -370,11 +409,11 @@ export function LazyBoundary<Props extends object>({
       load={load}
       retry={retry}
       onError={() => forgetLazy(load, component)}
-      renderError={() =>
+      renderError={(gone) =>
         unavailable ? (
-          unavailable(retry)
+          unavailable(retry, gone)
         ) : (
-          <LazyBoundaryError onRetry={retry} surface={surface} />
+          <LazyBoundaryError onRetry={retry} surface={surface} gone={gone} />
         )
       }
     >
@@ -382,5 +421,108 @@ export function LazyBoundary<Props extends object>({
         {createElement(component as ComponentType<Props>, componentProps)}
       </Suspense>
     </LazyImportErrorBoundary>
+  );
+}
+
+/**
+ * `React.lazy` for a part inside something people are using: a menu, a button,
+ * a preview. While its code is missing only the part itself is: it never takes
+ * the message box or the page around it away. It is asked for again at its
+ * next use and by the shared clock (`planRecovery`), and then it is simply
+ * there.
+ *
+ * `missing` says what stands in its place:
+ * - nothing, which is the default, for a part nobody asked for;
+ * - `PressedPartMissing` for one somebody opened: a press is never without an
+ *   answer;
+ * - a plain form of it (a file's name) for the person's own content.
+ *
+ * `pending` is what shows until then. The wait belongs here and not to a
+ * `Suspense` around the part: React drops the state of what waits below one,
+ * so a failed part would start over instead of being missing.
+ */
+export function latePart<T extends ComponentType<any>>(
+  load: () => Promise<{ default: T }>,
+  {
+    pending = nothing,
+    missing = nothing,
+  }: {
+    pending?: (props: ComponentProps<T>) => ReactNode;
+    missing?: (props: ComponentProps<T>, gone: boolean) => ReactNode;
+  } = {},
+): ComponentType<ComponentProps<T>> {
+  return (props: ComponentProps<T>) => (
+    <LazyBoundary
+      load={load as LazyBoundaryProps<ComponentProps<T>>['load']}
+      componentProps={props}
+      shareAcrossMounts
+      pending={pending(props)}
+      unavailable={(_retry, gone) => missing(props, gone)}
+    />
+  );
+}
+
+const nothing = () => null;
+
+/** What a press gets while the code it needs is missing, or gone for good. */
+export const pressedPartNotice = (
+  gone: boolean,
+  onDismiss?: () => void,
+): AttachedNoticeMessage =>
+  gone
+    ? {
+        tone: 'info',
+        text: 'Station was updated since you opened it.',
+        action: {
+          label: 'Reload Station',
+          onClick: () => window.location.reload(),
+        },
+        onDismiss,
+      }
+    : {
+        tone: 'warning',
+        text: "Couldn't load this. Trying again.",
+        onDismiss,
+      };
+
+/** Time for a part that is nearly here to open without a wait before it. */
+export const NEARLY_HERE_MS = 400;
+
+/**
+ * The wait for a part somebody opened. A part that is nearly here draws
+ * nothing; one that is slow says so, because its first tries can take seconds.
+ */
+export function PressedPartPending() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), NEARLY_HERE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!shown) return null;
+  return (
+    <div className="late-part-missing">
+      <div className="late-part-wait">
+        <SkeletonList count={2} withIcon={false} label="Loading" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * For a part somebody opened: it says that it is on its way, and opens by
+ * itself when it is here. Closing it, or going on elsewhere, ends the wait. It
+ * hangs below what stands before it and takes no room of its own.
+ */
+export function PressedPartMissing({
+  gone,
+  onClose,
+}: {
+  gone: boolean;
+  onClose?: () => void;
+}) {
+  return (
+    <div className="late-part-missing">
+      <AttachedNotice place="over" notice={pressedPartNotice(gone, onClose)} />
+    </div>
   );
 }

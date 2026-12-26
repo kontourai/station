@@ -1,11 +1,17 @@
 import { dismissInitialStartup } from './lib/startup-presentation';
+import { restoreStartupStyles } from './lib/startup-styles';
+import { untilHere } from './lib/startup-wait';
 import { observeInitialStartupVisibility } from './platform/native/startupPresentation';
 
 observeInitialStartupVisibility();
 
 // `rendered` settles after the first render, which can wait for a color-theme
 // stylesheet; a render that throws then fails here like a module that did.
-void import('./main')
+// From here on this file says what is missing; see `watchEntryFile`.
+window.dispatchEvent(new Event('stationEntryRuns'));
+
+const openApp = () => restoreStartupStyles().then(() => import('./main'));
+void untilHere(openApp)
   .then((main) => main.rendered)
   .catch(() => {
     dismissInitialStartup();

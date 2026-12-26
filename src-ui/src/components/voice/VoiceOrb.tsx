@@ -10,15 +10,20 @@
  */
 
 import type { STTState } from '@kontourai/station-sdk';
-import { type RefObject, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { Dialog } from '../Dialog';
 import { CloseGlyph, MicGlyph, TalkGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
+import {
+  LazyBoundary,
+  NEARLY_HERE_MS,
+  pressedPartNotice,
+} from '../LazyBoundary';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { AttachedNotice, SkeletonList } from '../state';
 import {
   microphoneNeedsSecureConnection,
   SecureConnectionGate,
@@ -61,7 +66,10 @@ function GuidedOrb(props: VoiceOrbProps) {
       {entry.setupOpen && (
         <LazyBoundary
           load={loadDictationSetup}
-          pending={null}
+          pending={<SetupWindow onClose={entry.closeSetup} />}
+          unavailable={(_retry, gone) => (
+            <SetupWindow onClose={entry.closeSetup} gone={gone} />
+          )}
           componentProps={{
             supported: props.supported && !props.disabled,
             onRecord: props.onStart,
@@ -70,6 +78,38 @@ function GuidedOrb(props: VoiceOrbProps) {
         />
       )}
     </>
+  );
+}
+
+/** Setup's own window from the press on, while its contents are on the way. */
+function SetupWindow({
+  onClose,
+  gone,
+}: {
+  onClose: () => void;
+  /** Set once the contents are missing: whether only a reload brings them. */
+  gone?: boolean;
+}) {
+  const loading = gone === undefined;
+  const [shown, setShown] = useState(!loading);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShown(true), NEARLY_HERE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!shown) return null;
+  return (
+    <Dialog
+      title="Set up dictation"
+      closeLabel="Close dictation setup"
+      size="sm"
+      onClose={onClose}
+    >
+      {loading ? (
+        <SkeletonList count={2} withIcon={false} label="Loading" />
+      ) : (
+        <AttachedNotice notice={pressedPartNotice(gone)} />
+      )}
+    </Dialog>
   );
 }
 
