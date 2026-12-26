@@ -414,6 +414,31 @@ describe('GenerationManager', () => {
       ]);
     });
 
+    it('gets more time when told to, names it to whoever watches, and starts that time anew with each step', async () => {
+      const told: (number | undefined)[] = [];
+      let times = 1;
+      const { say, generations, failed, served } = slow({
+        timeToStandStill: (usualMs) => usualMs * times,
+        onStartProgress: (limitMs) => told.push(limitMs),
+      });
+      await vi.advanceTimersByTimeAsync(59_000);
+      // The usual time is nothing to tell.
+      expect(told).toEqual([]);
+      times = 4;
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(failed).toHaveLength(1);
+      expect(generations).toHaveLength(2);
+      // Both waits of the second start: for its code, then for its answer.
+      expect(told).toEqual([480_000, 240_000]);
+      await vi.advanceTimersByTimeAsync(200_000);
+      say({ step: 'tasks', done: 1, total: 2 }, 1);
+      await vi.advanceTimersByTimeAsync(230_000);
+      expect(failed).toHaveLength(1);
+      generations[1]!.emit({ type: 'ready', bootId: 'b', port: 1 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(served()).toBe(1);
+    });
+
     it('a service never gives up, and pauses as long as it is told', async () => {
       let pause = 0;
       const { generations, giveUps, launchTimes } = slow({

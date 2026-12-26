@@ -20,7 +20,11 @@ import {
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { supervisorRunDir } from '@kontourai/station-supervisor/protocol';
-import { recordFailedStart } from '@kontourai/station-supervisor/start-record';
+import {
+  lastFailedStart,
+  readStartRecord,
+  recordFailedStart,
+} from '@kontourai/station-supervisor/start-record';
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
@@ -269,31 +273,35 @@ describe('service supervisor', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const exit = vi.fn();
+    const baseDir = makeTempDir('service-run-quicker-');
     // Free, then taken by the other one, then free again.
     const locked = [false, true, true, false];
     const start = vi
       .fn()
       .mockRejectedValueOnce(new Error('did not start'))
       .mockResolvedValue(undefined);
-    const supervision = superviseService(lifecycle, {
-      exit,
-      collect: vi
-        .fn()
-        .mockResolvedValue(instanceStatus(okChild(11), okChild(12))) as never,
-      desktopCompanion: { check: vi.fn() },
-      processIsAlive: () => true,
-      onSignal: vi.fn(),
-      publishServiceLiveness: vi.fn(),
-      claimServiceHost: () => ({ won: true, published: false }),
-      serviceHostIsOwned: () => true,
-      homeIsLocked: () => locked.shift() ?? false,
-      setTimer: (callback, ms) => {
-        if (ms <= 1_000) queueMicrotask(callback);
-        return 1 as never;
+    const supervision = superviseService(
+      { ...lifecycle, baseDir },
+      {
+        exit,
+        collect: vi
+          .fn()
+          .mockResolvedValue(instanceStatus(okChild(11), okChild(12))) as never,
+        desktopCompanion: { check: vi.fn() },
+        processIsAlive: () => true,
+        onSignal: vi.fn(),
+        publishServiceLiveness: vi.fn(),
+        claimServiceHost: () => ({ won: true, published: false }),
+        serviceHostIsOwned: () => true,
+        homeIsLocked: () => locked.shift() ?? false,
+        setTimer: (callback, ms) => {
+          if (ms <= 1_000) queueMicrotask(callback);
+          return 1 as never;
+        },
+        start,
+        stop: vi.fn(),
       },
-      start,
-      stop: vi.fn(),
-    });
+    );
     await supervision;
     expect(start).toHaveBeenCalledTimes(2);
     expect(exit).not.toHaveBeenCalled();
@@ -301,16 +309,54 @@ describe('service supervisor', () => {
       expect.stringContaining('start failed'),
       expect.anything(),
     );
+    // Waiting for the other one is no failed start.
+    expect(lastFailedStart(baseDir)).toBeUndefined();
+  });
+
+  test('a failure the supervisor wrote down is not counted twice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const baseDir = makeTempDir('service-run-once-');
+    const runDir = supervisorRunDir(baseDir);
+    mkdirSync(runDir, { recursive: true });
+    await superviseService(
+      { ...lifecycle, baseDir },
+      {
+        exit: vi.fn(),
+        now: () => 2_000,
+        onSignal: vi.fn(),
+        publishServiceLiveness: vi.fn(),
+        claimServiceHost: () => ({ won: true, published: false }),
+        serviceHostIsOwned: () => true,
+        setTimer: (callback) => {
+          callback();
+          return 1 as never;
+        },
+        start: async () => {
+          recordFailedStart(
+            runDir,
+            'service-test',
+            { reason: 'stood-still' },
+            1_000,
+          );
+          throw new Error('did not start');
+        },
+        stop: vi.fn(),
+      },
+    );
+    expect(readStartRecord(runDir, 'service-test')).toMatchObject({
+      failures: 1,
+      reason: 'stood-still',
+    });
   });
 
   test.each([
     { failures: 0, pause: 5_000 },
-    { failures: 2, pause: 5_000 },
-    { failures: 3, pause: 15_000 },
-    { failures: 6, pause: 120_000 },
+    { failures: 1, pause: 5_000 },
+    { failures: 2, pause: 15_000 },
+    { failures: 5, pause: 120_000 },
     { failures: 40, pause: 900_000 },
   ])(
-    'after $failures failed starts in a row the next try waits $pause ms',
+    'after $failures failed starts, this one makes the next try wait $pause ms',
     async ({ failures, pause }) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const baseDir = makeTempDir('service-run-pause-');
@@ -339,6 +385,11 @@ describe('service supervisor', () => {
         },
       );
       expect(setTimer.mock.calls[0]?.[1]).toBe(pause);
+      // It never reached a supervisor, so it is written down here.
+      expect(readStartRecord(runDir, 'service-test')).toMatchObject({
+        failures: failures + 1,
+        reason: 'could-not-begin',
+      });
       // It gives this run up, never the service: the manager starts it again.
       expect(exit).toHaveBeenCalledWith(1);
     },

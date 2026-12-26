@@ -2,11 +2,14 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
+import { supervisorRunDir } from '../protocol.ts';
 import {
   clearStartRecord,
   pauseBeforeStart,
   readStartRecord,
   recordFailedStart,
+  recordStartThatCouldNotBegin,
+  timeToStandStill,
 } from '../start-record.ts';
 
 const makeTempDir = trackTempDirs();
@@ -85,5 +88,38 @@ describe('what failed starts leave beside the start lock', () => {
     expect(at(5, 999_000)).toBe(0);
     expect(at(5, -999_000)).toBe(60_000);
     expect(pauseBeforeStart(undefined, 0)).toBe(0);
+  });
+
+  it('gives a start twice the time for each one that ran out of it, up to 15 minutes', () => {
+    const after = (
+      reason: 'stood-still' | 'never-loaded' | 'exited',
+      failures: number,
+    ) => {
+      const runDir = makeTempDir('start-time-');
+      let record = readStartRecord(runDir, 't');
+      for (let i = 0; i < failures; i += 1)
+        record = recordFailedStart(runDir, 't', { reason }, i);
+      return timeToStandStill(record, 60_000);
+    };
+    expect(after('stood-still', 0)).toBe(60_000);
+    expect(after('stood-still', 1)).toBe(120_000);
+    expect(after('never-loaded', 3)).toBe(480_000);
+    expect(after('stood-still', 40)).toBe(15 * 60_000);
+    // More time does not help a program that ends by itself.
+    expect(after('exited', 3)).toBe(60_000);
+  });
+
+  it('counts a start that could not begin with the others, and gives it no more time', () => {
+    const home = makeTempDir('start-home-');
+    const runDir = supervisorRunDir(home);
+    recordStartThatCouldNotBegin(home, 't', 1_000);
+    recordStartThatCouldNotBegin(home, 't', 2_000);
+    const record = recordFailedStart(runDir, 't', { reason: 'exited' }, 3_000);
+    expect(record.failures).toBe(3);
+    expect(recordStartThatCouldNotBegin(home, 't', 4_000)).toMatchObject({
+      failures: 4,
+      says: 'Station has not started 4 times in a row: the last start could not begin.',
+    });
+    expect(timeToStandStill(readStartRecord(runDir, 't'), 60_000)).toBe(60_000);
   });
 });

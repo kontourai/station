@@ -4483,6 +4483,35 @@ describe('lifecycle instance state', () => {
     expect(siblingSignals.every((signal) => signal.aborted)).toBe(true);
   });
 
+  it('tells somebody at a terminal after ten seconds, and Ctrl+C ends the wait', async () => {
+    const { lifecycle } = await loadLifecycleModule();
+    vi.useFakeTimers();
+    const listeners = process.listenerCount('SIGINT');
+    const log = vi.fn();
+    let abandoned = false;
+    const starting = (signal: AbortSignal) =>
+      new Promise<void>(() => {
+        signal.addEventListener('abort', () => {
+          abandoned = true;
+        });
+      });
+    const waiting = expect(
+      lifecycle.awaitReadiness([starting], { log }),
+    ).rejects.toThrow('Stopped before Station had started.');
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(log).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      '⏳ Station is still starting. On a slow computer this can take a few minutes. Ctrl+C stops it.',
+    );
+    expect(process.listenerCount('SIGINT')).toBe(listeners + 1);
+    // Only this wait's listener: the test runner listens too, and ends.
+    process.listeners('SIGINT').at(-1)?.('SIGINT');
+    await waiting;
+    expect(abandoned).toBe(true);
+    expect(process.listenerCount('SIGINT')).toBe(listeners);
+  });
+
   it('bounds collectInstanceStatus when both managed identity probes never answer', async () => {
     vi.useFakeTimers();
     ensureDir(TEST_CWD);

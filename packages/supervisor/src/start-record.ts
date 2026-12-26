@@ -13,11 +13,21 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ensurePrivateDir } from './private-dir.ts';
 import { supervisorRunDir } from './protocol.ts';
+
+const REASONS = [
+  'stood-still',
+  'exited',
+  'refused',
+  'never-loaded',
+  // It failed before there was a server to start, such as in a build.
+  'could-not-begin',
+] as const;
 
 /** Why a start did not come to serve, and how far it had come. */
 export interface FailedStart {
-  readonly reason: 'stood-still' | 'exited' | 'refused' | 'never-loaded';
+  readonly reason: (typeof REASONS)[number];
   readonly step?: string;
   readonly done?: number;
   readonly total?: number;
@@ -39,7 +49,6 @@ export interface StartRecord extends FailedStart {
 export const TELL_AFTER_FAILED_STARTS = 3;
 
 const FILE = /^start-(.+)\.json$/;
-const REASONS = ['stood-still', 'exited', 'refused', 'never-loaded'] as const;
 
 export function startRecordPath(runDir: string, instance: string): string {
   return join(runDir, `start-${instance}.json`);
@@ -127,6 +136,30 @@ export function recordFailedStart(
   return record;
 }
 
+/**
+ * For whoever starts the supervisor: this start failed before there was one,
+ * so it counts here, with those the supervisor saw. The next one that gets as
+ * far as a supervisor counts from the start again (`forgetOtherVersion`).
+ */
+export function recordStartThatCouldNotBegin(
+  home: string,
+  instance: string,
+  now: number,
+): StartRecord {
+  const runDir = supervisorRunDir(resolve(home));
+  try {
+    ensurePrivateDir(runDir, process.platform, () => process.getuid?.());
+  } catch {
+    // Then nothing is written, and the failure itself is still reported.
+  }
+  return recordFailedStart(
+    runDir,
+    instance,
+    { reason: 'could-not-begin' },
+    now,
+  );
+}
+
 /** A name for the program at this path, without the path. */
 export function startedVersion(entry: string): string {
   return createHash('sha256').update(resolve(entry)).digest('hex').slice(0, 16);
@@ -174,6 +207,7 @@ function describe(record: FailedStart & { failures: number }): string {
     exited: `ended by itself ${place}`,
     refused: 'refused to run on this data',
     'never-loaded': 'could not load its program',
+    'could-not-begin': 'could not begin',
   }[reason];
   return `Station has not started ${failures === 1 ? 'once' : `${failures} times in a row`}: the last start ${what}.`;
 }
@@ -192,4 +226,25 @@ export function pauseBeforeStart(
     15 * 60_000,
   );
   return Math.max(0, Math.min(pause, record.lastAt + pause - now));
+}
+
+/** The longest a start may stand still, however many ran out of time. */
+const LONGEST_STILL_MS = 15 * 60_000;
+
+/**
+ * How long a start may stand still, where `usualMs` is the usual time: twice as
+ * long for each failed start in a row once the last one ran out of time, so
+ * that a slow computer comes through in the end. A start that serves and a new
+ * version both remove the record, and the usual time is back.
+ */
+export function timeToStandStill(
+  record: StartRecord | undefined,
+  usualMs: number,
+): number {
+  if (record?.reason !== 'stood-still' && record?.reason !== 'never-loaded')
+    return usualMs;
+  return Math.max(
+    usualMs,
+    Math.min(usualMs * 2 ** Math.min(record.failures, 20), LONGEST_STILL_MS),
+  );
 }

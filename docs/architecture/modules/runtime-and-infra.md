@@ -52,12 +52,12 @@ the cover rather than hidden application content. Reveal removes the cover,
 restores opacity and normal AppKit accessibility children, then focuses that
 same WebView. Merely hiding the WebView or copying a reveal-time accessibility
 snapshot would change those guarantees. Covering always clears first
-responder before the default **Restart** may take it, and WebKit can still
+responder before **Restart** may take it, and WebKit can still
 retake it for the hidden WebView, so while the cover is up a window-scoped key
 monitor evicts the WebView from first responder and routes every key-down and
 key-up event (modifier-only changes still reach the page; they type nothing):
-Return chooses **Restart**, Tab/Shift-Tab/Space operate only the cover's own
-buttons, Escape and typing are swallowed, and only the Quit, Close, Hide, Hide
+Tab/Shift-Tab/Space operate only the cover's own
+buttons, Return, Escape and typing are swallowed, and only the Quit, Close, Hide, Hide
 Others, Minimize and window-cycling Command shortcuts pass, identified by the
 typed ASCII letter or, when the layout types a non-ASCII character, by the US
 ANSI key position (editing shortcuts would target the page). Reveal or

@@ -810,8 +810,8 @@ app skips an unseen intro; it does not wait for the native cover to start a
 brand animation. While the
 cover is up, a window-scoped key monitor evicts the hidden WebView from first
 responder (WebKit can retake it) and routes key-down/key-up events (modifier-only
-`flagsChanged` events still reach the page): it maps Return to Restart, lets
-Tab/Space operate only the cover's buttons, swallows Escape and typing, and
+`flagsChanged` events still reach the page): it lets
+Tab/Space operate only the cover's buttons, swallows Return, Escape and typing, and
 passes only app and window management Command shortcuts, identified by the
 typed ASCII letter or, for a non-ASCII character, the US ANSI key position. A cover task that fails, including an early
 return inside the WebView callback, falls back to a non-blocking dialog once

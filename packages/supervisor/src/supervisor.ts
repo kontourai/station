@@ -39,6 +39,7 @@ import {
   readStartRecord,
   recordFailedStart,
   startedVersion,
+  timeToStandStill,
 } from './start-record.ts';
 import { WorkloadHost } from './workload-host.ts';
 
@@ -352,6 +353,8 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
           ...(limitMs === undefined ? {} : { limitMs }),
         } satisfies StartProgressMessage);
     },
+    timeToStandStill: (usualMs) =>
+      timeToStandStill(readStartRecord(runDir, options.instance), usualMs),
     onServing: () => clearStartRecord(runDir, options.instance),
     // Started by a service, which would only start it again from zero.
     ...(options.exitWithParent

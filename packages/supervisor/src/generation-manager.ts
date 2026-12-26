@@ -133,6 +133,11 @@ export interface GenerationManagerOptions {
   keepTrying?: boolean;
   /** How long to pause after a failed start, at least. */
   pauseAfterFailedStart?: () => number;
+  /**
+   * How long a start may stand still while nothing serves, given the usual
+   * time (`timeToStandStill`).
+   */
+  timeToStandStill?: (usualMs: number) => number;
   /** A generation serves: earlier failed starts are over. */
   onServing?: () => void;
   /** Called once when crash restarts exceed the failure budget. */
@@ -1016,6 +1021,19 @@ export class GenerationManager {
     }
   }
 
+  /**
+   * More than the usual time is named to whoever watches the clock too: an
+   * update would otherwise go back while this start still has time.
+   */
+  private timeForStart(usualMs: number): number {
+    const ms = this.options.timeToStandStill?.(usualMs) ?? usualMs;
+    if (ms > usualMs) {
+      this.log(`giving this start ${ms}ms, after one that ran out of time`);
+      this.options.onStartProgress?.(ms);
+    }
+    return ms;
+  }
+
   /** Launches one generation; a terminal refusal is distinct from a retryable failure. */
   private async launchActive(
     entry: string,
@@ -1025,15 +1043,12 @@ export class GenerationManager {
     const parked = await this.waitForDeadline(
       gen,
       'parked',
-      this.handoffConfig.bootParkTimeoutMs,
+      this.timeForStart(this.handoffConfig.bootParkTimeoutMs),
     );
     if (parked === 'ok' && !this.stopping) {
+      const readyMs = this.timeForStart(this.handoffConfig.readinessTimeoutMs);
       this.promote(gen);
-      const ready = await this.waitForDeadline(
-        gen,
-        'serving',
-        this.handoffConfig.readinessTimeoutMs,
-      );
+      const ready = await this.waitForDeadline(gen, 'serving', readyMs);
       if (ready === 'ok' && !this.stopping) {
         this.trial = null;
         return gen;

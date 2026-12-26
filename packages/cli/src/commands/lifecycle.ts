@@ -4151,11 +4151,15 @@ export async function waitForIdentity(
       }
       extensionsUsed += 1;
       deadline = Date.now() + extensionMs;
-      log(
-        supervised
-          ? 'Station is still starting. Its supervisor ends a start that stands still, so this waits.'
-          : `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
-      );
+      // Somebody at a terminal was told after ten seconds (`awaitReadiness`).
+      if (!supervised)
+        log(
+          `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
+        );
+      else if (options?.keepTrying)
+        log(
+          'Station is still starting. Its supervisor ends a start that stands still, so this waits.',
+        );
     }
     const remainingMs = deadline - Date.now();
     const controller = new AbortController();
@@ -4636,14 +4640,48 @@ async function fetchVoiceProblem(
  */
 export async function awaitReadiness(
   waits: ReadonlyArray<(signal: AbortSignal) => Promise<unknown>>,
+  /**
+   * Somebody waits at a terminal: says so once when it takes longer, and
+   * Ctrl+C ends the wait, so the caller stops the Station it started. Its
+   * programs run detached and would otherwise go on starting unseen. A second
+   * Ctrl+C meets no listener and ends this command at once.
+   */
+  attended?: { log: (line: string) => void },
 ): Promise<void> {
   const readiness = new AbortController();
+  let interrupt = () => {};
+  const interrupted = new Promise<never>((_, reject) => {
+    interrupt = () => reject(new StartInterruptedError());
+  });
+  const slow = attended
+    ? setTimeout(() => attended.log(SLOW_START_NOTICE), SLOW_START_NOTICE_MS)
+    : undefined;
+  if (attended)
+    for (const signal of STOP_SIGNALS) process.once(signal, interrupt);
   try {
     // Promise.all settles on the first rejection; the others are then told
     // to stop (their later rejections are already handled by Promise.all).
-    await Promise.all(waits.map((wait) => wait(readiness.signal)));
+    await Promise.race([
+      Promise.all(waits.map((wait) => wait(readiness.signal))),
+      interrupted,
+    ]);
   } finally {
     readiness.abort();
+    clearTimeout(slow);
+    for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
+  }
+}
+
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+/** An unloaded start takes about 5.5 s. */
+const SLOW_START_NOTICE_MS = 10_000;
+const SLOW_START_NOTICE =
+  '⏳ Station is still starting. On a slow computer this can take a few minutes. Ctrl+C stops it.';
+
+class StartInterruptedError extends Error {
+  constructor() {
+    super('Stopped before Station had started.');
+    this.name = 'StartInterruptedError';
   }
 }
 
@@ -5400,7 +5438,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         return (error as NodeJS.ErrnoException).code === 'EPERM';
       }
     };
-    await awaitReadiness([
+    // The service has its own handling of a stop, and nobody at a terminal.
+    const attended = opts.supervisorPid === undefined;
+    const waits: Parameters<typeof awaitReadiness>[0] = [
       (signal) =>
         waitForIdentity(
           hostedProbeAuthority
@@ -5449,7 +5489,8 @@ export async function start(requested: StartOptions = {}): Promise<void> {
           hostedProbeHeaders,
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
-    ]);
+    ];
+    await awaitReadiness(waits, attended ? { log: console.log } : undefined);
     // Answering once is not staying up: a server that ended since would be
     // reported as started.
     if (!childAliveProbe(serverProc.pid)())
@@ -5589,11 +5630,14 @@ export async function start(requested: StartOptions = {}): Promise<void> {
       `\n  Stop with: ${renderStopCommand(instanceId, projectHome, homeSource)}`,
     );
   } catch (error) {
+    const interrupted = error instanceof StartInterruptedError;
+    if (interrupted) console.error('Stopping Station…');
     const message = [
       error instanceof Error ? error.message : String(error),
-      ...serverStartFailureContext(logFile),
+      ...(interrupted ? [] : serverStartFailureContext(logFile)),
     ].join('\n');
     try {
+      // Only what this command started, by its generation.
       stop({ generation });
     } catch (cleanupError) {
       const cleanupMessage =
@@ -5605,6 +5649,8 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         { cause: new AggregateError([error, cleanupError]) },
       );
     }
+    // Said only now, when what it started has ended.
+    if (interrupted) throw error;
     throw new Error(`Failed to start instance ${instanceId}. ${message}`, {
       cause: error,
     });

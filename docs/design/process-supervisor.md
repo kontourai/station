@@ -854,9 +854,19 @@ repeated message or a timer. A step that can't count, such as a large database
 update, names its own limit (`limitMs`, at most 30 minutes). A core that reports
 nothing keeps the single deadline.
 
+A slow computer gets through in the end: when the last start stood still too
+long or never loaded, the next may stand still twice as long for each failed
+start in a row, up to 15 minutes, both while it loads and until it is ready
+(`timeToStandStill`). A start that serves ends this, and so does a new version.
+An update's launcher has a clock of its own, so the supervisor names the longer
+time to it as it names a step's limit. Starts that end by themselves or could
+not begin get no more time, because it would not help them.
+
 A start that fails is written to `start-<instance>.json` in the run directory:
 how it ended, its step and count, the number of failed starts in a row and the
-times. It holds no paths and none of the core's messages. A start that comes to
+times. `station service run` writes there too when a start fails before there is
+a supervisor, such as in a build (`could-not-begin`), so all of them count
+together. Waiting for another Station on the same folder is no failed start. It holds no paths and none of the core's messages. A start that comes to
 serve removes it, so the reason outlives the supervisor and its container. The
 same sentence stands in the log, on the page (from the third failure),
 in `station doctor`, in `station service status` and in the commands that wait

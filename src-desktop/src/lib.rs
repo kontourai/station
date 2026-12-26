@@ -12737,7 +12737,6 @@ thread_local! {
 enum CoverKeyRoute {
     Pass,
     Swallow,
-    Restart,
     FocusNext,
     FocusPrevious,
     PressFocused,
@@ -12755,7 +12754,6 @@ struct CoverKeyEvent<'a> {
     /// One of the cover's own controls is first responder (keyboard
     /// navigation is on); never the hidden WebView, which the monitor evicts.
     focus_on_cover_control: bool,
-    overdue: bool,
 }
 
 /// Pure key routing while the cover is up. No key-down or key-up event
@@ -12764,17 +12762,16 @@ struct CoverKeyEvent<'a> {
 /// matched as `command_shortcut_key` describes and limited to app and window
 /// management (Quit, Close, Hide, Hide Others, Minimize, cycle windows);
 /// editing shortcuts such as copy, paste, select all and undo would target the
-/// page and are swallowed. Return and keypad Enter choose the overdue cover's
-/// default Restart. Tab, Shift-Tab and Space operate the cover's own buttons
-/// only when one of them has focus; the monitor performs them itself because
-/// the window's content view (tao) consumes key events before the window's
-/// key-view loop sees them. Escape never quits.
+/// page and are swallowed. So is Return: a start that only takes long must not
+/// begin again because somebody pressed a key; Restart needs a press. Tab,
+/// Shift-Tab and Space operate the cover's own buttons only when one of them
+/// has focus; the monitor performs them itself because the window's content
+/// view (tao) consumes key events before the window's key-view loop sees them.
+/// Escape never quits.
 #[cfg(target_os = "macos")]
 fn cover_key_route(event: CoverKeyEvent<'_>) -> CoverKeyRoute {
-    const RETURN_KEY: u16 = 36;
     const TAB_KEY: u16 = 48;
     const SPACE_KEY: u16 = 49;
-    const KEYPAD_ENTER_KEY: u16 = 76;
     if event.command {
         return if matches!(
             command_shortcut_key(event.characters, event.key_code),
@@ -12786,7 +12783,6 @@ fn cover_key_route(event: CoverKeyEvent<'_>) -> CoverKeyRoute {
         };
     }
     match event.key_code {
-        RETURN_KEY | KEYPAD_ENTER_KEY if event.overdue && event.key_down => CoverKeyRoute::Restart,
         TAB_KEY if event.focus_on_cover_control && event.key_down => {
             if event.shift {
                 CoverKeyRoute::FocusPrevious
@@ -12830,7 +12826,6 @@ fn command_shortcut_key(characters: &str, key_code: u16) -> Option<char> {
 fn install_native_startup_cover_key_monitor(
     window_number: isize,
     cover: objc2::rc::Retained<objc2_app_kit::NSBox>,
-    overdue: Option<(AppHandle, u64)>,
     marker: objc2::MainThreadMarker,
 ) {
     use objc2_app_kit::{
@@ -12865,7 +12860,6 @@ fn install_native_startup_cover_key_monitor(
             shift: key.modifierFlags().contains(NSEventModifierFlags::Shift),
             characters: &characters,
             focus_on_cover_control,
-            overdue: overdue.is_some(),
         });
         match route {
             CoverKeyRoute::Pass => event.as_ptr(),
@@ -12886,19 +12880,6 @@ fn install_native_startup_cover_key_monitor(
                                 unsafe { button.performClick(None) };
                             }
                         }
-                    }
-                }
-                std::ptr::null_mut()
-            }
-            CoverKeyRoute::Restart => {
-                if let Some((app, epoch)) = &overdue {
-                    // Never unwind across the Objective-C block boundary.
-                    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        resolve_slow_startup(app, *epoch, SlowStartupChoice::Restart)
-                    }))
-                    .is_err()
-                    {
-                        log::error!("native startup cover Return action panicked");
                     }
                 }
                 std::ptr::null_mut()
@@ -13017,18 +12998,11 @@ fn with_native_startup_cover(
                 install_native_startup_cover_key_monitor(
                     ns_window.windowNumber(),
                     cover.clone(),
-                    match cover_kind {
-                        startup_readiness::StartupCoverContent::Overdue { epoch } => {
-                            Some((app.clone(), epoch))
-                        }
-                        startup_readiness::StartupCoverContent::Waiting => None,
-                    },
                     marker,
                 );
                 // Always take keyboard focus off the hidden WebView first. The
-                // default Restart button can take it only when keyboard
-                // navigation is on; otherwise AppKit refuses and focus stays on
-                // the window, while Return still reaches Restart via the monitor.
+                // Restart button can take it only when keyboard navigation is
+                // on; otherwise AppKit refuses and focus stays on the window.
                 ns_window.makeFirstResponder(None);
                 if let Some(restart) = focus {
                     if !ns_window.makeFirstResponder(Some(&restart)) {
@@ -13091,7 +13065,7 @@ fn with_native_startup_cover(
 /// channel mark and "tation" as one centred wordmark, the river track below
 /// it and a centred status line under the track (`cover_layout`). While
 /// waiting with motion allowed, a crest runs along the track as the renderer's
-/// does. Overdue content adds a detail line, then Restart (default) and Quit.
+/// does. Overdue content adds a detail line, then Restart and Quit.
 /// The stage places every part from one layout whenever the window resizes.
 /// Returns the control that should receive keyboard focus.
 #[cfg(target_os = "macos")]
@@ -13237,9 +13211,6 @@ fn populate_native_startup_cover(
         cover_restart_title_ink(water, palette, true),
         cover_restart_title_ink(water, palette, false),
     );
-    // Restart is the default button. The cover's key monitor delivers Return
-    // to it even when WebKit has made the hidden WebView first responder.
-    restart.setKeyEquivalent(ns_string!("\r"));
     unsafe {
         let _: () =
             objc2::msg_send![&*restart, setAccessibilityLabel: ns_string!("Restart Station")];
@@ -18568,11 +18539,11 @@ mod tests {
         // status line must use the named constant to stay centered.
         assert!(cover.contains("label.setAlignment(NSTextAlignment::Center)"));
         assert!(!cover.contains("NSTextAlignment("));
-        // Overdue recovery: labelled native buttons, Return activates Restart,
-        // and keyboard focus lands on it instead of the hidden WebView.
+        // Overdue recovery: labelled native buttons. Return presses neither;
+        // keyboard focus lands on Restart instead of the hidden WebView.
         assert!(cover.contains("setAccessibilityLabel: ns_string!(\"Restart Station\")"));
         assert!(cover.contains("setAccessibilityLabel: ns_string!(\"Quit Station\")"));
-        assert!(cover.contains("restart.setKeyEquivalent(ns_string!(\"\\r\"))"));
+        assert!(!cover.contains("setKeyEquivalent"));
         // Focus always leaves the hidden WebView before Restart may take it.
         let clear_focus = cover
             .match_indices("ns_window.makeFirstResponder(None);")
@@ -19766,32 +19737,11 @@ mod tests {
             shift: false,
             characters,
             focus_on_cover_control: false,
-            overdue: true,
         };
-        // Return / keypad Enter choose the default Restart on overdue content.
-        assert_eq!(
-            cover_key_route(key(36, false, "\r")),
-            CoverKeyRoute::Restart
-        );
-        assert_eq!(
-            cover_key_route(key(76, false, "\u{3}")),
-            CoverKeyRoute::Restart
-        );
-        assert_eq!(
-            cover_key_route(CoverKeyEvent {
-                overdue: false,
-                ..key(36, false, "\r")
-            }),
-            CoverKeyRoute::Swallow,
-            "waiting content has no default action"
-        );
-        assert_eq!(
-            cover_key_route(CoverKeyEvent {
-                key_down: false,
-                ..key(36, false, "\r")
-            }),
-            CoverKeyRoute::Swallow
-        );
+        // Return and keypad Enter never begin the start again by themselves.
+        for return_key in [key(36, false, "\r"), key(76, false, "\u{3}")] {
+            assert_eq!(cover_key_route(return_key), CoverKeyRoute::Swallow);
+        }
         // Escape never quits; typing never reaches the page.
         assert_eq!(
             cover_key_route(key(53, false, "\u{1b}")),

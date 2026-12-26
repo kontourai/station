@@ -3743,6 +3743,11 @@ start minted, which every core generation inherits. The UI listener checks a
 backend's readiness against those two, not the build sha, because a handoff
 may serve a rebuilt bundle; a direct start still checks the sha.
 
+When a start takes longer, `start` says once, after ten seconds, that Station is
+still starting. Ctrl+C then stops the Station this command started and nothing
+else; a second Ctrl+C ends the command at once. On a slow computer a server that
+was not ready in time is started again with more time.
+
 ```bash
 station start
 station start --instance=smoke-a --temp-home --clean --force --port=3242 --ui-port=5274
