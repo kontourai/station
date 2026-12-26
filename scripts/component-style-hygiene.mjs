@@ -58,6 +58,12 @@ const RETIRED_BUTTON_PROPS = Object.freeze({
   variant: new Set(['link', 'danger-outline', 'success']),
   size: new Set(['lg', 'large']),
 });
+// The buttons of all rows have one height and one inset, set on the shared
+// Button (`views/page-layout.css`). A native button in a row's control brings
+// its own and stands out of line. A switch is the Toggle's own element, and the
+// options of the shared segmented control sit in a track of the row's height.
+const ROW_TAG = /^PageRow$|\.PageRow$/;
+const ROW_CONTROL_PART = /\bsegmented__option\b/;
 // One fix per finding kind, so a message never suggests the element that
 // triggered it.
 const REMEDIES = Object.freeze({
@@ -72,6 +78,8 @@ const REMEDIES = Object.freeze({
     'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
   'callout-action':
     'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
+  'raw-row-button':
+    'a button in a row is the shared Button, so all rows have one button height.',
   'raw-checkbox':
     'use Toggle for a setting, a visual choice for layout, or Checkbox for multi-selection.',
   'raw-picker':
@@ -626,6 +634,16 @@ function literalAttributeText(initializer) {
   return literal?.text;
 }
 
+/** The source of an element's `className`, or nothing. */
+function classText(opening, ast) {
+  const attribute = opening.attributes.properties.find(
+    (candidate) =>
+      ts.isJsxAttribute(candidate) &&
+      candidate.name.getText(ast) === 'className',
+  );
+  return attribute?.initializer?.getText(ast) ?? '';
+}
+
 function hasLiteralRole(opening, ast, pattern) {
   return opening.attributes.properties.some(
     (attribute) =>
@@ -844,6 +862,26 @@ export function inspectComponentStyle(file, source) {
           for (let extra = 1; extra < controls; extra += 1)
             findings.push({ kind: 'callout-action', key: `${tag}:extra` });
         }
+      }
+      if (ROW_TAG.test(tag) && file.startsWith('src-ui/src/')) {
+        const control = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(ast) === 'control' &&
+            attribute.initializer,
+        );
+        const buttons = (child) => {
+          if (
+            (ts.isJsxOpeningElement(child) ||
+              ts.isJsxSelfClosingElement(child)) &&
+            child.tagName.getText(ast) === 'button' &&
+            !hasLiteralRole(child, ast, /^switch$/) &&
+            !ROW_CONTROL_PART.test(classText(child, ast))
+          )
+            findings.push({ kind: 'raw-row-button', key: 'button' });
+          ts.forEachChild(child, buttons);
+        };
+        if (control) buttons(control.initializer);
       }
       // The kit wraps a native select. Count it separately so replacing a
       // raw select with the wrapper cannot consume a raw-select allowance.

@@ -27,6 +27,7 @@ interface ProjectDraft {
   workingDirectory?: string;
   repositoryAcquisitionId?: string;
   defaultEnvironment?: EnvironmentRef;
+  copyEngineChats?: boolean;
 }
 
 /**

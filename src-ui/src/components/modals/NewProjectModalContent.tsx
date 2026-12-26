@@ -12,6 +12,7 @@ import type { useNewProjectModalState } from '../../hooks/useNewProjectModalStat
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Button } from '../Button';
+import { CopyEngineChatsRow } from '../CopyEngineChatsRow';
 import { InfoGlyph } from '../icons/Glyph';
 import {
   ResponsiveDialogCloseButton,
@@ -283,6 +284,17 @@ function NewProjectDetails({
         />
       )}
       {source !== 'empty' && identity}
+      {source !== 'empty' && (
+        // Alone in its box the row draws no line; More options has its own.
+        <div>
+          <CopyEngineChatsRow
+            id="new-project-copy-engine-chats"
+            creating
+            checked={draft.copyEngineChats}
+            onChange={draft.setCopyEngineChats}
+          />
+        </div>
+      )}
       <NewProjectMoreOptions
         state={state}
         clone={clone}
@@ -331,7 +343,7 @@ function NewProjectForm({
         ? 'Nothing was created. Fix the address and try again.'
         : "Station couldn't confirm whether the clone started. Try again to check."
       : draft.source === 'folder'
-        ? 'Station works in this folder. Nothing is moved or copied.'
+        ? 'Station works in this folder. No files are moved or copied.'
         : selectForDraft
           ? ''
           : 'Opens ready to chat, with a Tasks board');

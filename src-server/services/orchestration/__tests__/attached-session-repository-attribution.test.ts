@@ -5,8 +5,14 @@
  * real `git init` / `git worktree add` on disk; nothing about git is mocked.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import {
   PAIRING_SCOPE_ORCHESTRATION_READ,
   pairingScopeIncludes,
@@ -25,6 +31,7 @@ import {
   type AttachedProjectRoot,
   AttachedSessionFollowService,
   attachedSessionsOutsideProjectsEnabled,
+  resolveAttachedProjectRoots,
   resolveAttachedSessionProject,
 } from '../attached-session-follow-service.js';
 import {
@@ -677,6 +684,297 @@ describe('a session no project claims is followed under No project (#3386)', () 
 
     expect(summarize().projectSlug).toBe('station');
     expect(store.listEvents(session.threadId)).toHaveLength(attributed);
+  });
+
+  describe("a Project that keeps other tools' chats out (copyEngineChats: false)", () => {
+    const keepsOut = (
+      slug: string,
+      workingDirectory: string,
+    ): AttachedProjectRoot => ({
+      slug,
+      workingDirectory,
+      copyEngineChats: false,
+    });
+    const copies = (
+      slug: string,
+      workingDirectory: string,
+    ): AttachedProjectRoot => ({ slug, workingDirectory });
+
+    /** Polls once and answers whether the chat was read or stored at all. */
+    async function copied(
+      projects: AttachedProjectRoot[],
+      options: Partial<
+        ConstructorParameters<typeof AttachedSessionFollowService>[0]
+      > = {},
+    ): Promise<boolean> {
+      const from = source();
+      await new AttachedSessionFollowService({
+        sources: [from],
+        eventStore: store,
+        eventBus: new EventBus(),
+        listProjects: () => projects,
+        // The widest setting: only the Project itself says no.
+        outsideProjectsEnabled: () => true,
+        ...options,
+      }).pollNow();
+      const read = vi.mocked(from.read).mock.calls.length > 0;
+      const stored = store.listEvents(session.threadId).length > 0;
+      expect(stored).toBe(read);
+      return read;
+    }
+
+    test('not one message is read, also with Conversations outside projects on', async () => {
+      expect(await copied([keepsOut('quiet', session.cwd)])).toBe(false);
+      expect(store.readSessions()).toEqual([]);
+      // The control: the same chat in a Project that says nothing.
+      expect(await copied([copies('quiet', session.cwd)])).toBe(true);
+      expect(summarize().projectSlug).toBe('quiet');
+    });
+
+    test('it holds for a folder the Project stores with ~', async () => {
+      vi.stubEnv('HOME', dirname(session.cwd));
+      try {
+        const stored = `~/${basename(session.cwd)}`;
+        expect(await copied([keepsOut('quiet', stored)])).toBe(false);
+        expect(await copied([copies('quiet', stored)])).toBe(true);
+        expect(summarize().projectSlug).toBe('quiet');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    test('it holds for a worktree outside the Project folder', async () => {
+      const main = repository(join(dir, 'station'));
+      const lane = worktree(main, join(dir, 'lanes', 'one'), 'one');
+      session = { ...session, cwd: lane };
+      expect(await copied([keepsOut('station', main)])).toBe(false);
+      expect(await copied([copies('station', main)])).toBe(true);
+    });
+
+    test('with one Project inside another, the inner one decides', async () => {
+      const inner = join(session.cwd, 'inner');
+      mkdirSync(inner);
+      const outer = session.cwd;
+      session = { ...session, cwd: inner };
+      expect(
+        await copied([copies('outer', outer), keepsOut('inner', inner)]),
+      ).toBe(false);
+      expect(
+        await copied([keepsOut('outer', outer), copies('inner', inner)]),
+      ).toBe(true);
+      expect(summarize().projectSlug).toBe('inner');
+    });
+
+    test('of two Projects on one folder, one no is enough', async () => {
+      expect(
+        await copied([
+          copies('first', session.cwd),
+          keepsOut('second', session.cwd),
+        ]),
+      ).toBe(false);
+    });
+
+    test('turned off later, nothing new arrives and what was copied stays; turned on again, it goes on', async () => {
+      expect(await copied([copies('scratch', session.cwd)])).toBe(true);
+      const before = store.listEvents(session.threadId).length;
+
+      const off = source();
+      await follow(() => [keepsOut('scratch', session.cwd)], off).pollNow();
+      expect(off.read).not.toHaveBeenCalled();
+      expect(store.listEvents(session.threadId)).toHaveLength(before);
+      expect(summarize().projectSlug).toBe('scratch');
+
+      const on = source();
+      await follow(() => [copies('scratch', session.cwd)], on).pollNow();
+      expect(on.read).toHaveBeenCalled();
+    });
+
+    test.each([
+      [
+        'the Project is turned off',
+        (project: AttachedProjectRoot): AttachedProjectRoot[] => [
+          { ...project, copyEngineChats: false },
+        ],
+      ],
+      [
+        'a Project that says no is created inside it',
+        (project: AttachedProjectRoot): AttachedProjectRoot[] => [
+          project,
+          keepsOut('inner', join(project.workingDirectory!, 'inner')),
+        ],
+      ],
+    ])(
+      'when %s during a long copy, the rest is not read',
+      async (_name, change) => {
+        const inner = join(session.cwd, 'inner');
+        mkdirSync(inner);
+        let projects = [copies('scratch', session.cwd)];
+        const chats = ['one', 'two', 'three'].map((name) => ({
+          ...session,
+          cwd: inner,
+          sessionId: name,
+          threadId: `external:claude:${name}`,
+        }));
+        const from = source();
+        vi.mocked(from.discover).mockResolvedValue({
+          outcome: 'ok',
+          sessions: chats,
+        } as never);
+        vi.mocked(from.read).mockImplementation(async () => {
+          // Saved while the first chat is being read.
+          projects = change(projects[0]!);
+          await new Promise((resolve) => setTimeout(resolve, 1_100));
+          return { outcome: 'ok', events: [], cursor: 1 } as never;
+        });
+        const service = follow(() => projects, from);
+        await service.pollNow();
+        await service.pollNow();
+        expect(
+          vi.mocked(from.read).mock.calls.map(([chat]) => chat.threadId),
+        ).toEqual(['external:claude:one']);
+      },
+    );
+
+    test.each([
+      ['the same folder', 'main'],
+      ['a folder of its own', 'bound'],
+    ])(
+      'a Project resolved to %s is no change, however long a poll takes',
+      async (_name, where) => {
+        const kept = keepsOut('quiet', repository(join(dir, 'quiet')));
+        const stored =
+          where === 'main' ? kept : { ...kept, workingDirectory: undefined };
+        const chats = ['one', 'two'].map((name) => ({
+          ...session,
+          sessionId: name,
+          threadId: `external:claude:${name}`,
+        }));
+        const from = source();
+        vi.mocked(from.discover).mockResolvedValue({
+          outcome: 'ok',
+          sessions: chats,
+        } as never);
+        vi.mocked(from.read).mockImplementation(async (chat) => {
+          if (chat.threadId.endsWith(':one'))
+            await new Promise((resolve) => setTimeout(resolve, 1_100));
+          return { outcome: 'ok', events: [], cursor: 1 } as never;
+        });
+        await new AttachedSessionFollowService({
+          sources: [from],
+          eventStore: store,
+          eventBus: new EventBus(),
+          listProjects: () => [stored],
+          resolveProjectRoots: () =>
+            resolveAttachedProjectRoots([stored], () => kept.workingDirectory),
+          outsideProjectsEnabled: () => true,
+        }).pollNow();
+        expect(
+          vi.mocked(from.read).mock.calls.map(([chat]) => chat.threadId),
+        ).toEqual(['external:claude:one', 'external:claude:two']);
+      },
+    );
+
+    test('it holds after a worktree the log names was removed', async () => {
+      const main = repository(join(dir, 'station'));
+      const lane = worktree(main, join(dir, 'lanes', 'one'), 'one');
+      session = { ...session, cwd: lane };
+      await follow(() => [copies('station', main)]).pollNow();
+      expect(summarize().projectSlug).toBe('station');
+      git(main, 'worktree', 'remove', '--force', lane);
+
+      const off = source();
+      await follow(() => [keepsOut('station', main)], off).pollNow();
+      expect(off.read).not.toHaveBeenCalled();
+    });
+
+    /** A repository whose Project keeps chats out, away from the chat. */
+    const quietRepository = () =>
+      keepsOut('quiet', repository(join(dir, 'quiet')));
+
+    test.each([
+      [
+        'a .git file that leads nowhere',
+        (cwd: string) =>
+          writeFileSync(join(cwd, '.git'), 'gitdir: /does/not/exist\n'),
+        (cwd: string) => rmSync(join(cwd, '.git')),
+      ],
+      [
+        'a .git folder that is no repository',
+        (cwd: string) => mkdirSync(join(cwd, '.git')),
+        (cwd: string) => rmSync(join(cwd, '.git'), { recursive: true }),
+      ],
+      [
+        'such a .git in a folder above it',
+        (cwd: string) =>
+          writeFileSync(join(cwd, '..', '.git'), 'gitdir: /does/not/exist\n'),
+        (cwd: string) => rmSync(join(cwd, '..', '.git')),
+      ],
+      [
+        'no folder any more',
+        (cwd: string) => rmSync(cwd, { recursive: true }),
+        (cwd: string) => mkdirSync(cwd),
+      ],
+    ])(
+      'a chat with %s is not known to be outside, and waits until it is',
+      async (_name, spoil, settle) => {
+        const cwd = join(dir, 'elsewhere', 'work');
+        mkdirSync(cwd, { recursive: true });
+        session = { ...session, cwd };
+        const quiet = quietRepository();
+        spoil(cwd);
+        expect(await copied([quiet])).toBe(false);
+        settle(cwd);
+        expect(await copied([quiet])).toBe(true);
+        expect(summarize().projectSlug).toBeUndefined();
+      },
+    );
+
+    test('a chat in another repository is outside only while the repository of the Project that says no is known', async () => {
+      session = { ...session, cwd: repository(join(dir, 'other')) };
+      const folder = join(dir, 'quiet');
+      mkdirSync(folder);
+      writeFileSync(join(folder, '.git'), 'gitdir: /does/not/exist\n');
+      expect(await copied([keepsOut('quiet', folder)])).toBe(false);
+      rmSync(join(folder, '.git'));
+      expect(await copied([keepsOut('quiet', folder)])).toBe(true);
+    });
+
+    test('without any Project that says no, all of this is followed as before', async () => {
+      const cwd = join(dir, 'gone');
+      session = { ...session, cwd };
+      expect(await copied([copies('open', join(dir, 'open'))])).toBe(true);
+    });
+
+    test('a chat the log already files under a Project that copies goes on when its folder is gone', async () => {
+      const main = repository(join(dir, 'open'));
+      const lane = worktree(main, join(dir, 'lanes', 'two'), 'two');
+      session = { ...session, cwd: lane };
+      const projects = [copies('open', main), quietRepository()];
+      await follow(() => projects).pollNow();
+      expect(summarize().projectSlug).toBe('open');
+      git(main, 'worktree', 'remove', '--force', lane);
+      const later = source();
+      await follow(() => projects, later).pollNow();
+      expect(later.read).toHaveBeenCalled();
+      expect(summarize().projectSlug).toBe('open');
+    });
+
+    test('the choice survives the resolver that finds the real folder', async () => {
+      expect(
+        await resolveAttachedProjectRoots(
+          [keepsOut('quiet', '/stored'), copies('open', '/open')],
+          () => '/real',
+        ),
+      ).toEqual([
+        {
+          slug: 'quiet',
+          workingDirectory: '/real',
+          copyEngineChats: false,
+          storedWorkingDirectory: '/stored',
+        },
+        { slug: 'open', workingDirectory: '/real' },
+      ]);
+    });
   });
 
   // #3386 review F1 (a): the operator's setting, read through the real

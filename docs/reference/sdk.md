@@ -2844,7 +2844,8 @@ it settles.
 ### `usePluginPaneAppsCapability()` and `useAddPluginPaneAppMutation(options?)`
 
 `usePluginPaneAppsCapability()` reads whether the host advertises
-`pluginPaneApps`; `null` means its handshake could not be read, and an older
+`pluginPaneApps`. An error means its handshake could not be read, which is not a
+"no"; the hook asks again every five seconds until it has an answer. An older
 host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
@@ -2867,7 +2868,7 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 ### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
 
 `usePluginLayoutAppsCapability()` reads whether the host advertises
-`pluginLayoutApps`, with the same `null` meaning as above.
+`pluginLayoutApps`, with the same errors and repeats as above.
 `useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already

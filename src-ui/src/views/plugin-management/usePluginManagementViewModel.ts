@@ -29,9 +29,8 @@ import {
   useRevokePluginPermissionMutation,
   waitForAgentHealth,
 } from '@kontourai/station-sdk';
-import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
 import { usePluginLocalSourcesQuery } from '@kontourai/station-sdk/plugin-local-sources-query';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -43,6 +42,7 @@ import {
   describePermission,
   revokeNeedsConfirmation,
 } from '../../core/permission-vocabulary';
+import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import {
   publishInboxDecision,
   useRecordInboxDecision,
@@ -202,11 +202,10 @@ export function usePluginManagementViewModel() {
   const selected = plugins.find(
     (plugin) => pluginSelectionId(plugin) === selectedPlugin,
   );
-  const projectSettings = useQuery({
-    queryKey: ['project-settings-capabilities', apiBase],
-    queryFn: () => readProjectSettingsCapabilities(apiBase),
-    enabled: !!apiBase && selected !== undefined && !isRejectedPlugin(selected),
-  });
+  const projectSettings = useProjectSettingsCapabilities(
+    apiBase,
+    selected !== undefined && !isRejectedPlugin(selected),
+  );
   const selectedReady =
     selected &&
     !isRejectedPlugin(selected) &&

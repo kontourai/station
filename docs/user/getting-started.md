@@ -150,6 +150,9 @@ without adding a model API key:
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
+   For a folder or a clone, **Copy chats from other tools** says that Station
+   copies the full text of chats you have there with Claude Code, Codex and
+   other tools. Turn it off before you create the Project to keep them out.
    The new Project opens with its message box ready to type in. Add documents
    or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
@@ -2418,7 +2421,30 @@ To stop reading conversations from folders outside your Projects, turn off
 next check, including for conversations it already lists: new messages in
 them no longer arrive. What it already read stays in history, in search and
 readable from your paired devices; turning the setting off removes nothing.
-Conversations inside a Project are read either way.
+
+Conversations inside a Project are read whatever that setting says. To keep
+them out, turn off **Copy chats from other tools** in **Project settings →
+Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
+its repository. Where one Project's folder lies inside another's, the inner
+Project decides; where two Projects share a folder, one that has it off is
+enough. What Station already copied stays, and Station has no way to delete a
+copied conversation. Turning it on again also brings in what was written
+meanwhile. You can still import a single conversation
+yourself under **Third-party history**. Turning it on takes the same permission
+as choosing the Project's folder.
+
+While at least one Project has it off, Station reads a conversation outside
+your Projects only once it is sure where it belongs. Until then it waits and
+looks again by itself:
+
+- A folder doesn't answer, or no longer exists.
+- A `.git` entry in the folder or above it can't be followed. In a Git submodule
+  outside your Projects that never changes, so those conversations are not read.
+- The folder of the Project that has it off is gone. Conversations in other
+  repositories outside your Projects then wait until it is back or the Project
+  is removed.
+
+Conversations already listed under another Project go on.
 
 A hosted Station never reads conversations outside your Projects. It reads the
 ones inside a Project, but no account can open them there.

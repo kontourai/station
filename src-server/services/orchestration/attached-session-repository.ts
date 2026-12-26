@@ -26,6 +26,20 @@ export interface RepositoryLocation {
   pathInWorktree: string;
 }
 
+/**
+ * What reading a folder said about its repository. `certain` is what tells
+ * "in no repository" from "not known": it is true only when the folder is
+ * there, every `.git` entry on the way up could be looked for, and the one
+ * found is a checkout this lookup understands. A removed folder, one that did
+ * not answer, a `.git` folder git itself would pass over, and a `.git` that is
+ * unreadable or of another shape (a submodule's) are not certain, whatever
+ * `location` says.
+ */
+export interface RepositoryAnswer {
+  location?: RepositoryLocation;
+  certain: boolean;
+}
+
 /** Looks up a folder's repository; `undefined` when it is in none (or no longer exists). */
 export type RepositoryLookup = (
   path: string,
@@ -37,6 +51,13 @@ export type RepositoryLookup = (
  */
 const MAX_ANCESTORS = 128;
 
+/** {@link readRepository} for a caller that only matches by repository. */
+export async function locateRepository(
+  path: string,
+): Promise<RepositoryLocation | undefined> {
+  return (await readRepository(path)).location;
+}
+
 /**
  * The repository `path` belongs to: the nearest folder at or above it with a
  * `.git` entry, as git would pick it. So a session in a nested repository
@@ -44,9 +65,9 @@ const MAX_ANCESTORS = 128;
  *
  * A folder that no longer exists (a removed worktree) is not an error: its
  * missing ancestors simply have no `.git`, and the climb continues to the
- * first one that does, or ends with `undefined`. A `.git` that names
+ * first one that does, or ends with no location. A `.git` that names
  * nothing readable, or that {@link genuineCheckout} refuses, ends the climb
- * with `undefined` too, rather than skipping to an outer repository git
+ * with none too, rather than skipping to an outer repository git
  * itself would not have chosen.
  *
  * The climb itself is synchronous `lstat` (#3386 review F2): it runs for
@@ -57,18 +78,18 @@ const MAX_ANCESTORS = 128;
  * (#3406, `attached-session-path-probe.ts`), where a folder on a hung mount
  * blocks that process instead of Station.
  */
-export async function locateRepository(
-  path: string,
-): Promise<RepositoryLocation | undefined> {
-  if (!path) return undefined;
+export async function readRepository(path: string): Promise<RepositoryAnswer> {
+  if (!path) return { certain: false };
   // Climb from the real folder, as git does from its real working directory:
   // a symlinked cwd belongs to the repository its target is in.
   const absolute = resolve(expandTilde(path));
   let start = absolute;
+  let certain = true;
   try {
     start = realpathSync.native(absolute);
   } catch {
     // A removed folder keeps its lexical path; its ancestors are climbed.
+    certain = false;
   }
   let folder = start;
   for (let depth = 0; depth <= MAX_ANCESTORS; depth += 1) {
@@ -76,22 +97,44 @@ export async function locateRepository(
     let stats: BigIntStats | undefined;
     try {
       stats = lstatSync(dotGit, { bigint: true });
-    } catch {
+    } catch (error) {
       stats = undefined;
+      // Only "there is none" is an answer; "may not look" is not.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') certain = false;
     }
     if (stats) {
       const located = await genuineCheckout(folder, dotGit, stats);
-      if (!located) return undefined;
+      if (!located) return { certain: false };
+      if (stats.isDirectory() && !isGitDirectory(dotGit)) certain = false;
       return {
-        commonDir: located.commonDir,
-        pathInWorktree: relative(folder, start),
+        location: {
+          commonDir: located.commonDir,
+          pathInWorktree: relative(folder, start),
+        },
+        certain,
       };
     }
     const parent = dirname(folder);
-    if (parent === folder) return undefined;
+    if (parent === folder) return { certain };
     folder = parent;
   }
-  return undefined;
+  return { certain: false };
+}
+
+/**
+ * Whether git takes this folder for a repository's own directory. An empty or
+ * damaged `.git` folder it passes over and looks further up, so the checkout
+ * may be another repository's.
+ */
+function isGitDirectory(dotGit: string): boolean {
+  return ['HEAD', 'objects', 'refs'].every((entry) => {
+    try {
+      return !!lstatSync(join(dotGit, entry));
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**
@@ -162,13 +205,29 @@ export function isWithinRepositoryPath(
 export function createPollRepositoryLookup(
   locate: RepositoryLookup = locateRepository,
 ): RepositoryLookup {
-  const cache = new Map<string, Promise<RepositoryLocation | undefined>>();
-  return (path) => {
+  return createPollRepositories(async (path) => ({
+    location: await locate(path),
+    certain: true,
+  })).locate;
+}
+
+/** Both views of one poll's lookups, answered by the same single read. */
+export interface PollRepositories {
+  locate: RepositoryLookup;
+  answer: (path: string) => Promise<RepositoryAnswer>;
+}
+
+export function createPollRepositories(
+  read: (path: string) => Promise<RepositoryAnswer> = readRepository,
+): PollRepositories {
+  const cache = new Map<string, Promise<RepositoryAnswer>>();
+  const answer = (path: string) => {
     let found = cache.get(path);
     if (!found) {
-      found = locate(path).catch(() => undefined);
+      found = read(path).catch(() => ({ certain: false }));
       cache.set(path, found);
     }
     return found;
   };
+  return { answer, locate: async (path) => (await answer(path)).location };
 }

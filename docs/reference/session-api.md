@@ -1804,7 +1804,13 @@ operator's paired devices with `orchestration:read` can read it through
 `personalConversationAccess`. Imported turns enter the owner-scoped message
 search projection. `AppConfig.attachedSessionsOutsideProjects` other than `true` stops
 following unattributed transcripts from the next poll, already listed ones
-included; it deletes no imported event, search entry or read grant. A hosted runtime
+included; it deletes no imported event, search entry or read grant. A Project with
+`copyEngineChats: false` keeps out every transcript attributed to it, whatever that
+setting says. While such a Project exists, a transcript is read only when
+`chatIsOutsideForCertain` says so: `readRepository` returns each lookup with whether
+it is certain, and a missing folder, an unread one, a `.git` it does not understand
+or a helper that did not answer is not. Undecided transcripts are looked at again on
+the next poll; one the log already files under a Project that copies goes on. A hosted runtime
 (`STATION_HOSTED_TENANT_REGISTRY_FILE` set) never follows unattributed
 transcripts. It does follow attributed ones, but without a tenant binding no
 account can read them.

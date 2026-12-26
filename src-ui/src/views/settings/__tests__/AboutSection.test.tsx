@@ -20,6 +20,17 @@ vi.mock('../../../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => ({ status: 'device', saving: false }),
 }));
 
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate }),
+}));
+const copyToClipboard = vi.hoisted(() => vi.fn(async (_: string) => true));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard }));
+vi.mock('../../../build-info', () => ({
+  buildInfo: { version: '0.2.0', commit: '3f2a1c9d0e' },
+  verifiedBuildLabel: 'v0.2.0 · 3f2a1c9d0e',
+}));
+
 import { AboutSection } from '../AboutSection';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -97,6 +108,20 @@ describe('Settings → About', () => {
     fireEvent.click(retry);
     expect(await screen.findByText('tiny')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the commit behind Build details, one click from being copied', async () => {
+    renderAbout();
+    expect(screen.getByText('Station Nightly 0.2.0 · Nightly')).toBeTruthy();
+    const commit = screen.getByText('3f2a1c9d0e');
+    expect(commit.closest('details')?.open).toBe(false);
+    fireEvent.click(screen.getByText('Copy'));
+    expect(copyToClipboard).toHaveBeenCalledWith('3f2a1c9d0e');
+    expect(await screen.findByText('Copied')).toBeTruthy();
+    fireEvent.click(screen.getByText('Build of the connected Station'));
+    expect(navigate).toHaveBeenCalledWith(
+      '/settings?view=advanced&highlight=deployed-build',
+    );
   });
 
   it('opens legal links outside the app and routes to diagnostics', () => {

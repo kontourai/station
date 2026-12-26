@@ -348,6 +348,8 @@ export interface ProjectConfig extends ProjectMetadata {
   taskProviderId?: string;
   taskEffort?: ProjectEffort;
   workingDirectory?: string;
+  /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
+  copyEngineChats?: boolean;
   defaultModel?: string;
   /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
   defaultModelSelection?: ProjectChatDefaultSelection;

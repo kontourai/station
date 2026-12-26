@@ -11,10 +11,11 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { CloseGlyph } from '../../components/icons/Glyph';
 import { ModelSelector } from '../../components/ModelSelector';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
-import { useNavigation } from '../../contexts/NavigationContext';
 import type { AppConfig } from '../../types';
 import {
   preferredChatRuntime,
@@ -161,7 +162,6 @@ export function AgentDefaultsSection({
    */
   children?: ReactNode;
 }) {
-  const { navigate } = useNavigation();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
   };
@@ -231,13 +231,7 @@ export function AgentDefaultsSection({
               </span>
               <span className="settings__field-hint">
                 Projects and agents can choose their own model.{' '}
-                <button
-                  type="button"
-                  className="button button--link"
-                  onClick={() => navigate('/agents')}
-                >
-                  Open Agents
-                </button>
+                <InlineLink to="/agents">Open Agents</InlineLink>
               </span>
             </>
           )}
@@ -272,13 +266,7 @@ export function AgentDefaultsSection({
             </span>
             <span className="settings__field-hint">
               Agents can choose their own region.{' '}
-              <button
-                type="button"
-                className="button button--link"
-                onClick={() => navigate('/agents')}
-              >
-                Open Agents
-              </button>
+              <InlineLink to="/agents">Open Agents</InlineLink>
             </span>
           </div>
         ) : null}
@@ -410,9 +398,8 @@ export function AgentDefaultsSection({
                       title='JSON date/time options, e.g. {"timeZone":"UTC"}. Leave empty to use the Station host locale.'
                     />
                   )}
-                  <button
-                    type="button"
-                    className="settings__var-remove"
+                  <Button
+                    variant="danger"
                     aria-label={`Remove template variable ${index + 1}: ${variable.key || 'unnamed'}`}
                     onClick={() => {
                       const updated = (config.templateVariables || []).filter(
@@ -422,12 +409,11 @@ export function AgentDefaultsSection({
                     }}
                   >
                     <CloseGlyph />
-                  </button>
+                  </Button>
                 </div>
               ))}
-              <button
-                type="button"
-                className="settings__var-add"
+              <Button
+                variant="secondary"
                 onClick={() =>
                   onChange({
                     ...config,
@@ -439,7 +425,7 @@ export function AgentDefaultsSection({
                 }
               >
                 + Add Variable
-              </button>
+              </Button>
               {validationErrors.templateVars && (
                 <span className="settings__field-error">
                   {validationErrors.templateVars}

@@ -46,24 +46,6 @@
 .settings__save-btn:hover:not(:disabled) {
   opacity: 0.85;
 }
-.settings__secondary-btn {
-  padding: 0.5rem 1rem;
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  font-family: var(--font-sans);
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 0.375rem;
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast),
-    color var(--motion-fast);
-}
-.settings__secondary-btn:hover {
-  border-color: var(--accent-primary);
-  color: var(--text-primary);
-}
 
 /* ── Error Banner ── */
 .settings__error {
@@ -270,12 +252,6 @@
 .settings__export-row {
   display: flex;
   gap: 0.5rem;
-}
-.settings__import-label {
-  cursor: pointer;
-}
-.settings__diagnostics-download {
-  white-space: nowrap;
 }
 .settings__diagnostics-status {
   margin-top: 1rem;
@@ -540,6 +516,10 @@
   text-align: left;
   transition: border-color var(--motion-fast);
 }
+/* With Details open the switch stays beside its name. */
+.settings__toggle-row:has(.settings__help-details) {
+  align-items: flex-start;
+}
 .settings__toggle-row:hover {
   border-color: var(--accent-primary);
 }
@@ -591,6 +571,9 @@
   flex-direction: column;
   gap: 0.5rem;
 }
+.settings__vars > .button {
+  align-self: flex-start;
+}
 .settings__var-row {
   display: grid;
   grid-template-columns: 1fr 7rem 1fr auto;
@@ -609,39 +592,6 @@
 }
 .settings__var-row select {
   font-family: inherit;
-}
-.settings__var-remove {
-  padding: 0.3rem 0.5rem;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  background: transparent;
-  color: var(--error-text);
-  border: 1px solid color-mix(in srgb, var(--error-text) 25%, transparent);
-  border-radius: 0.25rem;
-  cursor: pointer;
-  transition: background var(--motion-fast);
-}
-.settings__var-remove:hover {
-  background: color-mix(in srgb, var(--error-text) 10%, transparent);
-}
-.settings__var-add {
-  padding: 0.35rem 0.75rem;
-  font-size: var(--k-text-sm);
-  font-weight: 500;
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px dashed var(--border-primary);
-  border-radius: 0.25rem;
-  cursor: pointer;
-  margin-top: 0.25rem;
-  align-self: flex-start;
-  transition:
-    border-color var(--motion-fast),
-    color var(--motion-fast);
-}
-.settings__var-add:hover {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
 }
 
 /* ── Built-in Variables Reference ── */
@@ -687,41 +637,6 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.settings__update-btn {
-  padding: 0.4rem 0.75rem;
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  border: 1px solid;
-  transition: opacity var(--motion-fast);
-}
-.settings__update-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.settings__update-btn--check {
-  background: transparent;
-  color: var(--text-secondary);
-  border-color: var(--border-primary);
-}
-.settings__update-btn--check:hover:not(:disabled) {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-}
-.settings__update-btn--apply {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border-color: var(--accent-primary);
-}
-/* The global `button:hover` background outranks the single-class rule above;
-   without these the hovered apply button turned dark with dark-on-accent
-   text, reading as disabled. */
-.settings__update-btn--apply:hover:not(:disabled) {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  opacity: 0.85;
-}
 .settings__update-meta {
   font-size: var(--st-meta);
   color: var(--k-text-muted);
@@ -742,20 +657,6 @@
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-primary);
-}
-.settings__danger-btn {
-  padding: 0.4rem 0.75rem;
-  font-size: var(--k-text-md);
-  font-weight: 600;
-  background: transparent;
-  color: var(--error-text);
-  border: 1px solid color-mix(in srgb, var(--error-text) 30%, transparent);
-  border-radius: 0.25rem;
-  cursor: pointer;
-  transition: background var(--motion-fast);
-}
-.settings__danger-btn:hover {
-  background: color-mix(in srgb, var(--error-text) 8%, transparent);
 }
 
 /* ── Floating Save Pill ── */
@@ -882,7 +783,11 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.75rem 0;
+  /* A row with a line under it, not the box a plain button gets. */
+  border: 0;
   border-bottom: 1px solid var(--border-primary);
+  border-radius: 0;
+  background: none;
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -1124,22 +1029,12 @@
     width: 100%;
     min-height: 44px;
   }
-  .settings__var-remove {
-    justify-self: stretch;
-    width: 100%;
-  }
 
   .settings__provenance-list {
     grid-template-columns: minmax(0, 1fr);
   }
   .settings__save-pill-discard,
   .settings__save-pill-btn,
-  .settings__secondary-btn,
-  .settings__import-label,
-  .settings__update-btn,
-  .settings__danger-btn,
-  .settings__var-remove,
-  .settings__var-add,
   .settings__env-toggle {
     min-height: 44px;
     display: inline-flex;
@@ -1306,21 +1201,6 @@
 .settings > .section-nav-rail {
   gap: var(--k-space-6);
 }
-.settings__help-details {
-  margin-top: var(--k-space-1);
-}
-.settings__help-details summary {
-  width: fit-content;
-  color: var(--k-text-muted);
-  cursor: pointer;
-}
-.settings__help-details summary:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-focus-ring-offset);
-}
-.settings__help-details p {
-  margin: var(--k-space-2) 0 0;
-}
 .settings__project-scope select {
   width: auto;
   max-width: 100%;
@@ -1355,6 +1235,14 @@
   margin-top: var(--k-space-4);
   padding-top: var(--k-space-4);
   border-top: 1px solid var(--k-line);
+}
+.settings__engine-list {
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.settings__subsection > .settings__toggle-row + .settings__field-hint {
+  margin-top: var(--k-space-3);
 }
 .settings__subsection > summary {
   width: fit-content;

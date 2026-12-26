@@ -1506,6 +1506,27 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       expect(screen.queryByText('Name taken')).toBeNull();
     });
 
+    test("a no to copying other tools' chats is part of the saved setup", async () => {
+      createProjectMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseFolder();
+      fireEvent.change(screen.getByLabelText('Project folder'), {
+        target: { value: '/code/quiet' },
+      });
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Quiet' },
+      });
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Copy chats from other tools' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+
+      await screen.findByRole('dialog', { name: 'Finish setting up Quiet' });
+      expect(
+        JSON.parse(localStorage.getItem(savedSetupKey) ?? '{}').draft,
+      ).toMatchObject({ copyEngineChats: false });
+    });
+
     test('the taken-name sentence without its data is not believed to have stored nothing', async () => {
       projectsRefetchMock
         .mockResolvedValueOnce({ data: [] })
@@ -1996,7 +2017,7 @@ describe('NewProjectModal: one question, three sources', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Station works in this folder. Nothing is moved or copied.',
+        'Station works in this folder. No files are moved or copied.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Recommended/)).toBeNull();
@@ -2272,6 +2293,96 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(
       createProjectMock.mock.calls[0]?.[0].workingDirectory,
     ).toBeUndefined();
+  });
+
+  test('says before creating that chats of other tools are copied, and sends a no', async () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    const copyChats = () =>
+      screen.queryByRole('switch', { name: 'Copy chats from other tools' });
+    // Start empty has no folder with chats in it.
+    expect(copyChats()).toBeNull();
+
+    chooseFolder();
+    expect(copyChats()?.getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen.getByText(
+        'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools.',
+      ),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/quiet' },
+    });
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Quiet' },
+    });
+    fireEvent.click(copyChats()!);
+    expect(copyChats()?.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+      workingDirectory: '/code/quiet',
+      copyEngineChats: false,
+    });
+  });
+
+  test('left on, nothing about it is sent', async () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/open' },
+    });
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Open' },
+    });
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(createProjectMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      'copyEngineChats',
+    );
+  });
+
+  test('a no survives a clone that was interrupted', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Copy chats from other tools' }),
+    );
+    fireEvent.click(createProjectButton());
+    await screen.findByRole('dialog', { name: 'Creating Notes API' });
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    repositoryFixture.records.set(id, {
+      ...(record as object),
+      phase: 'failed',
+      interrupted: true,
+    });
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+    repositoryFixture.mutate.mockImplementationOnce(async () =>
+      Response.json({
+        success: true,
+        data: {
+          ...(record as object),
+          phase: 'ready',
+          checkoutPath: '/fixture/checkout-2',
+        },
+      }),
+    );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    await screen.findByRole('dialog', { name: 'Finish setting up Notes API' });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finish setup' }),
+    );
+    await waitFor(() =>
+      expect(createProjectMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workingDirectory: '/fixture/checkout-2',
+          copyEngineChats: false,
+        }),
+      ),
+    );
   });
 
   test('Clone from Git offers GitHub, GitLab and URL, and never says provider', () => {

@@ -1136,6 +1136,13 @@ export function createProjectRoutes(
         );
   }
 
+  function mayChooseProjectFolder(c: Context): boolean {
+    return mayChooseWorkingDirectory(
+      c.req.raw,
+      grantedPairingScope(c as unknown as PairingScopeContextStore),
+    );
+  }
+
   /**
    * #2412 review: a Project's working directory is what every coding route
    * is confined to, so whoever may set it decides where the coding routes
@@ -1168,13 +1175,7 @@ export function createProjectRoutes(
     } else if (!requested) {
       return undefined;
     }
-    if (
-      mayChooseWorkingDirectory(
-        c.req.raw,
-        grantedPairingScope(c as unknown as PairingScopeContextStore),
-      )
-    )
-      return undefined;
+    if (mayChooseProjectFolder(c)) return undefined;
     projectOps.add(1, { op: 'working_directory_denied' });
     return c.json(
       {
@@ -1183,6 +1184,34 @@ export function createProjectRoutes(
         persisted: false,
         error:
           "Only this Station's operator, or a device the operator allowed to run commands, can choose a Project's folder. Nothing was saved.",
+      },
+      403,
+    );
+  }
+
+  /**
+   * Turning on the copying of other tools' chats reads conversations of the
+   * person whose computer this is, so it takes the authority choosing the
+   * Project's folder takes. Turning it off, or sending the value the Project
+   * has, takes none. At create the folder itself is already guarded.
+   */
+  async function refuseUngrantedChatCopying(
+    c: Context,
+    slug: string,
+    body: Record<string, unknown>,
+  ): Promise<Response | undefined> {
+    if (body.copyEngineChats !== true) return undefined;
+    if ((await projectService.getProject(slug)).copyEngineChats !== false)
+      return undefined;
+    if (mayChooseProjectFolder(c)) return undefined;
+    projectOps.add(1, { op: 'copy_engine_chats_denied' });
+    return c.json(
+      {
+        success: false,
+        code: 'copy-engine-chats-not-granted',
+        persisted: false,
+        error:
+          "Only this Station's operator, or a device the operator allowed to run commands, can turn on copying chats from other tools. Nothing was saved.",
       },
       403,
     );
@@ -1723,6 +1752,12 @@ export function createProjectRoutes(
           async () => projectService.getProject(slug),
         );
         if (folderRefusal) return folderRefusal;
+        const chatCopyingRefusal = await refuseUngrantedChatCopying(
+          c,
+          slug,
+          body,
+        );
+        if (chatCopyingRefusal) return chatCopyingRefusal;
         const updated = await projectService.updateProject(slug, body, {
           mayRaiseFullAccessDefault: mayRaiseFullAccessDefault(c),
           rulesAdopted: rulesAdopted === true,

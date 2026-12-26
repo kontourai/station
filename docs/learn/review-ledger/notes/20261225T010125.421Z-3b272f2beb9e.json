@@ -1,0 +1,375 @@
+{
+  "revision": "e870b2df93a20f15075eed0721488c6921ebe938",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The added sentence names the switch in a Project's Chat defaults. The citing pages point to other sections, which are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The added section covers copyEngineChats only. The routes the citing pages point to are unchanged.","inputs":["docs/reference/api.md","src-server/domain/file-storage-adapter.ts","src-server/domain/file-storage-schemas.ts","src-ui/src/hooks/useProjectCreationRecovery.ts","src-server/routes/projects/projects.ts","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The added sentences say what a Project that keeps chats out does. The parts the citing pages point to are unchanged.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/attached-session-follow-service.ts","src-server/services/orchestration/attached-session-repository.ts"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Decision 5's sentence was amended for copied chats. Nothing the citing pages take from it changed.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The steps for New Project and outside conversations match the form, the setting and the follow service.","inputs":["docs/user/getting-started.md","packages/contracts/src/project.ts","src-server/services/orchestration/attached-session-follow-service.ts","src-server/services/orchestration/attached-session-repository.ts","src-server/services/projects/project-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/hooks/useProjectCreationRecovery.ts","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/shared.md","note":"The two fields match packages/contracts/src/project.ts.","inputs":["docs/reference/shared.md","packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The two app hooks' sections match personalLayouts.ts.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/projects.ts","packages/sdk/src/query-domains/personalLayouts.ts","packages/sdk/src/query-domains/workspaceProjectMutations.ts","src-server/services/projects/project-service.ts","src-ui/src/contexts/ProjectsContext.tsx","src-ui/src/views/settings/SourceInstallerDisclosure.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The list names raw-row-button as the script reports it.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene.mjs","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The table names raw-row-button as the script reports it.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Only .theme-toggle changed: it takes the control height and inset of the shared Button. The class is used in Settings alone. No citing page describes its size and no listed picture shows it.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Framed buttons in a row's control share one height (--st-control-h, 44px on touch) and inset; a button beside its line gets the 44px floor only on a phone or touch screen. The citing pages name classes, type roles and 44px touch targets, which hold. The cited pictures show no button inside a settings row.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"A select in a row takes the row's control height instead of 38px. Touch heights and selects outside rows are as before; the Updates pictures show no select in a row.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"A select in a row takes the row's control height instead of 38px. Touch heights and selects outside rows are as before; the Updates pictures show no select in a row.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"A select in a row takes the row's control height instead of 38px. Touch heights and selects outside rows are as before; the Updates pictures show no select in a row.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"A select in a row takes the row's control height instead of 38px. Touch heights and selects outside rows are as before; the Updates pictures show no select in a row.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"A select in a row takes the row's control height instead of 38px. Touch heights and selects outside rows are as before; the Updates pictures show no select in a row.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"A select in a row takes the row's control height instead of 38px. Touch heights and selects outside rows are as before; the Updates pictures show no select in a row.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/android-build.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Own buttons became the shared Button and Import is reachable by keyboard. Labels, rows, order and actions the citing pages name are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Own buttons became the shared Button. Sections, deep links, the draft and its guard, and where settings live are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"PUT gained one refusal: turning copyEngineChats on takes the authority choosing the folder takes. Other routes, defaults and refusals the citing pages describe are unchanged; api.md describes the new one.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"readProjectSettingsCapabilities rejects when Station gave no answer instead of reporting no. The citing pages cover project access, transport and package ownership and don't describe this function.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"readProjectSettingsCapabilities rejects when Station gave no answer instead of reporting no. The citing pages cover project access, transport and package ownership and don't describe this function.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"readProjectSettingsCapabilities rejects when Station gave no answer instead of reporting no. The citing pages cover project access, transport and package ownership and don't describe this function.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"readProjectSettingsCapabilities rejects when Station gave no answer instead of reporting no. The citing pages cover project access, transport and package ownership and don't describe this function.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"readProjectSettingsCapabilities rejects when Station gave no answer instead of reporting no. The citing pages cover project access, transport and package ownership and don't describe this function.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"readProjectSettingsCapabilities rejects when Station gave no answer instead of reporting no. The citing pages cover project access, transport and package ownership and don't describe this function.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Project list carries copyEngineChats. Where and how Projects are stored is unchanged.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The Project list carries copyEngineChats. Where and how Projects are stored is unchanged.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The Project list carries copyEngineChats. Where and how Projects are stored is unchanged.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The Project list carries copyEngineChats. Where and how Projects are stored is unchanged.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Project list carries copyEngineChats. Where and how Projects are stored is unchanged.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Recovery keeps the choice about other tools' chats. The recovery steps the pages describe are unchanged.","inputs":["src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Recovery keeps the choice about other tools' chats. The recovery steps the pages describe are unchanged.","inputs":["src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Recovery keeps the choice about other tools' chats. The recovery steps the pages describe are unchanged.","inputs":["src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Recovery keeps the choice about other tools' chats. The recovery steps the pages describe are unchanged.","inputs":["src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The request carries the choice about other tools' chats. What is sent for folders, clones and identity is otherwise unchanged.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The request carries the choice about other tools' chats. What is sent for folders, clones and identity is otherwise unchanged.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The request carries the choice about other tools' chats. What is sent for folders, clones and identity is otherwise unchanged.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The request carries the choice about other tools' chats. What is sent for folders, clones and identity is otherwise unchanged.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The form shows the switch for other tools' chats above its foot, and the foot says no files are moved or copied. getting-started.md and first-release-projects.md say so; the sources and identity the other pages describe are unchanged.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The form shows the switch for other tools' chats above its foot, and the foot says no files are moved or copied. getting-started.md and first-release-projects.md say so; the sources and identity the other pages describe are unchanged.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The form shows the switch for other tools' chats above its foot, and the foot says no files are moved or copied. getting-started.md and first-release-projects.md say so; the sources and identity the other pages describe are unchanged.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The form shows the switch for other tools' chats above its foot, and the foot says no files are moved or copied. getting-started.md and first-release-projects.md say so; the sources and identity the other pages describe are unchanged.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The draft holds the choice about other tools' chats. Everything else in the draft is unchanged.","inputs":["src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The draft holds the choice about other tools' chats. Everything else in the draft is unchanged.","inputs":["src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The draft holds the choice about other tools' chats. Everything else in the draft is unchanged.","inputs":["src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The menu asks for an update only when Station answered that it can't save views. How a view is added, which the citing pages describe, is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The menu asks for an update only when Station answered that it can't save views. How a view is added, which the citing pages describe, is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"The menu asks for an update only when Station answered that it can't save views. How a view is added, which the citing pages describe, is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"The menu asks for an update only when Station answered that it can't save views. How a view is added, which the citing pages describe, is unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"A Project with copyEngineChats false keeps its transcripts out before they are read. session-api.md and getting-started.md describe it; writes, envelopes and content limits the other pages describe are unchanged.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"A Project with copyEngineChats false keeps its transcripts out before they are read. session-api.md and getting-started.md describe it; writes, envelopes and content limits the other pages describe are unchanged.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A Project with copyEngineChats false keeps its transcripts out before they are read. session-api.md and getting-started.md describe it; writes, envelopes and content limits the other pages describe are unchanged.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A Project with copyEngineChats false keeps its transcripts out before they are read. session-api.md and getting-started.md describe it; writes, envelopes and content limits the other pages describe are unchanged.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Chat defaults has the switch for other tools' chats, and Views and Instructions ask for an update only after a real no. Sections, saving and the page's shape are unchanged; settings.md names the switch.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Chat defaults has the switch for other tools' chats, and Views and Instructions ask for an update only after a real no. Sections, saving and the page's shape are unchanged; settings.md names the switch.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Chat defaults has the switch for other tools' chats, and Views and Instructions ask for an update only after a real no. Sections, saving and the page's shape are unchanged; settings.md names the switch.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Project create and update accept copyEngineChats as a boolean. api.md describes it; the skill and smoke test schemas are unchanged.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Project create and update accept copyEngineChats as a boolean. api.md describes it; the skill and smoke test schemas are unchanged.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Project create and update accept copyEngineChats as a boolean. api.md describes it; the skill and smoke test schemas are unchanged.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"ProjectConfig and its list item gained copyEngineChats. shared.md and getting-started.md describe it; contracts.md lists modules, not fields.","inputs":["packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"ProjectConfig and its list item gained copyEngineChats. shared.md and getting-started.md describe it; contracts.md lists modules, not fields.","inputs":["packages/contracts/src/project.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"ProjectConfig and its list item gained copyEngineChats. shared.md and getting-started.md describe it; contracts.md lists modules, not fields.","inputs":["packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"copyEngineChats true is stored as an absent field, as api.md says. The rest of create and update is unchanged.","inputs":["src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"copyEngineChats true is stored as an absent field, as api.md says. The rest of create and update is unchanged.","inputs":["src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The lookup also says whether it is certain, as session-api.md describes. Attribution of known repositories is unchanged.","inputs":["src-server/services/orchestration/attached-session-repository.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The lookup also says whether it is certain, as session-api.md describes. Attribution of known repositories is unchanged.","inputs":["src-server/services/orchestration/attached-session-repository.ts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The check gained raw-row-button. code-hygiene.md and ui-copy.md now name it.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The check gained raw-row-button. code-hygiene.md and ui-copy.md now name it.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec expects the new row heights. The journeys the matrix lists are unchanged.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Its own button became the shared Button; label and action are unchanged.","inputs":["src-ui/src/views/settings/SourceInstallerDisclosure.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The fixture gained the new form field; what it proves is unchanged.","inputs":["src-ui/src/views/project-settings/__tests__/ToolsSection.test.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The switches are off only when Station answered that it can't save views. Which views a profile shows is unchanged.","inputs":["src-ui/src/views/project-settings/ViewsSection.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The create input carries copyEngineChats; the hooks the page describes are unchanged.","inputs":["src-ui/src/contexts/ProjectsContext.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The stored Project accepts copyEngineChats, as api.md says.","inputs":["src-server/domain/file-storage-schemas.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Project inputs accept copyEngineChats; the mutations are otherwise unchanged.","inputs":["packages/sdk/src/query-domains/workspaceProjectMutations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The two app questions report an error instead of null when Station gave no answer, and ask again. sdk.md says so now.","inputs":["packages/sdk/src/query-domains/personalLayouts.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The added sentence names the switch in a Project's Chat defaults. The citing pages point to other sections, which are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The added sentence names the switch in a Project's Chat defaults. The citing pages point to other sections, which are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The added sentence names the switch in a Project's Chat defaults. The citing pages point to other sections, which are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The added section covers copyEngineChats only. The routes the citing pages point to are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The added section covers copyEngineChats only. The routes the citing pages point to are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The added section covers copyEngineChats only. The routes the citing pages point to are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The added sentences say what a Project that keeps chats out does. The parts the citing pages point to are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The added sentences say what a Project that keeps chats out does. The parts the citing pages point to are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Decision 5's sentence was amended for copied chats. Nothing the citing pages take from it changed.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Decision 5's sentence was amended for copied chats. Nothing the citing pages take from it changed.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The two app hooks' sections match personalLayouts.ts.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The two app hooks' sections match personalLayouts.ts.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"scripts/README.md","note":"The list names raw-row-button as the script reports it.","inputs":["docs/guides/code-hygiene.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The table names raw-row-button as the script reports it.","inputs":["docs/guides/ui-copy.md"]}
+  ]
+}

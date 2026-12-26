@@ -9,10 +9,9 @@
   max-width: 100%;
 }
 
-/* The history directory is a long host path; it wraps at narrow widths. */
+.terminal-history > h3,
 .terminal-history__summary {
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  margin: 0;
 }
 
 .terminal-history__table {

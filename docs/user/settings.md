@@ -238,7 +238,10 @@ how chats use the folder. The folder path belongs to that Station. Open
 **Chat defaults** lets you pick the starting agent, model and approval mode.
 The composer can override these. For an outside engine, the provider and
 account appear beside a link to that engine in **Customize**. The
-**Agents offered** row limits which agents appear in the composer.
+**Agents offered** row limits which agents appear in the composer. For a Project
+with a folder, **Copy chats from other tools** decides whether Station copies
+the chats you have there with Claude Code, Codex and other tools
+([details](getting-started.md#see-conversations-started-outside-station)).
 
 **Views** orders and hides tabs. Hiding a view keeps it installed.
 **Overview** and **Files** always appear. Use **Add one of your apps** to add
@@ -698,7 +701,8 @@ Browsing reads the provider’s own local store and leaves the transcript there.
 whole setting, stops browsing and imports for it at the next request,
 including an import already running. Conversations already imported stay.
 Custom engines (ACP) list sessions only when Station was started with
-`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages.
+`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages. Without it their switch
+is off and says so; the setting to copy stands under **Details**.
 
 Only the owner can see or change this setting, from this Station or one of
 their own devices; an agent cannot change it. A hosted Station does not offer
@@ -1521,8 +1525,8 @@ Only the Station operator sees this section, on a personal Station. Turn on
 **Let agents ask to use a window** to let your own Agent
 sessions ask for one window at a time. It is off by default, and turning it
 off ends every approval. The section lists anything this computer still
-needs (for example Cua Driver, or an X11 session instead of Wayland) with
-**Check again**. Under **Requests**, choose **Choose window**, pick the exact
+needs (for example a missing helper program, or an X11 session instead of
+Wayland) with **Check again**; **Details** names the program, Cua Driver. Under **Requests**, choose **Choose window**, pick the exact
 window, optionally allow clicking, scrolling and typing, then **Approve** or
 **Decline**. Under **Approved windows**, **Watch** shows the window live with
 **Take control**, and **Stop and revoke** ends the approval.
@@ -1655,10 +1659,11 @@ upgrade dialog.
 
 ## About
 
-**Settings → About** shows the app version, links to **Build details** and
-**Diagnostics**, the open source packages bundled into the app with their
-licenses, and links to the privacy policy, license and support. Development
-servers have no license list.
+**Settings → About** shows the app version. **Build details** has the commit,
+with **Copy**, for a report. The page also links to **Diagnostics**, the
+privacy policy, the license and support, and lists the open source packages
+bundled into the app with their licenses. Development servers have no license
+list.
 
 ## People and setup access
 

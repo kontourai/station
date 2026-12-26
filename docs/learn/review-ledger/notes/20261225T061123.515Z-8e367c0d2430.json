@@ -1,0 +1,89 @@
+{
+  "revision": "7569852400af53718e061c778e63c90ea81d6856",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Third-party history, Computer access and About say what the rows show now and what stands under Details. The other sections name rows and pages, which are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the sections on third-party history, Computer access and About changed. The citing pages point to other sections.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the sections on third-party history, Computer access and About changed. The citing pages point to other sections.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the sections on third-party history, Computer access and About changed. The citing pages point to other sections.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Safe mode's sentence is plainer and the row stands in a card of its own. Sections, deep links, the draft and its guard, and what Safe mode does are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Labels for the two choices of New chat workspace and the descriptions of that row and the review guides. Keys, values, defaults and scopes are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Labels for the two choices of New chat workspace and the descriptions of that row and the review guides. Keys, values, defaults and scopes are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Labels for the two choices of New chat workspace and the descriptions of that row and the review guides. Keys, values, defaults and scopes are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Labels for the two choices of New chat workspace and the descriptions of that row and the review guides. Keys, values, defaults and scopes are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Labels for the two choices of New chat workspace and the descriptions of that row and the review guides. Keys, values, defaults and scopes are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"More rows have a short first line with the full description under Details, the same way as before.","inputs":["src-ui/src/views/settings/SettingDescription.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/android-build.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Export and Import says what is not in the file, and the backup command stands under Details with Copy. Build details, update rows and their order are unchanged.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/computer-access.md","note":"A blocker's technical part stands under Details. Requests, approval, watching and revoking are unchanged.","inputs":["src-ui/src/views/settings/ComputerAccessSection.tsx"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Each blocker has a plain sentence and, where it helps, the program, path or version for experts. The calls and codes the guide lists are unchanged.","inputs":["src-ui/src/views/settings/computerAccessApi.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Only the keyboard focus frame of a page's body took the colour the sections have. No citing page describes it and no listed picture shows it.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

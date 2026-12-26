@@ -102,7 +102,12 @@
   outline: none;
 }
 
-.page-section:focus-visible {
+.section-nav-rail__body:focus {
+  outline: none;
+}
+
+.page-section:focus-visible,
+.section-nav-rail__body:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
@@ -323,11 +328,27 @@
   height: var(--k-space-4);
 }
 
-:is(.page__search-row, .page-row--control-inline .page-row__control)
-  > button:not([role="switch"]) {
+.page__search-row > button:not([role="switch"]) {
   min-height: 44px;
   min-width: 44px;
   padding-inline: var(--k-space-2);
+}
+
+/* The buttons of all rows have one height and one inset, whatever size a
+   caller asked for, so rows line up with each other and with their fields. A
+   ghost or link button has no frame to line up and keeps its own inset. */
+.page-row__control .button:not(.button--ghost, .button--link) {
+  min-height: max(var(--touch-target-min, 0px), var(--st-control-h));
+  padding: var(--k-space-1) var(--k-space-3);
+}
+
+/* Beside its line a button is small enough to miss, so touch gets the floor. */
+@media (max-width: 768px), (pointer: coarse) {
+  .page-row--control-inline .page-row__control > button:not([role="switch"]) {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: var(--k-space-2);
+  }
 }
 
 /* A row's facts line: short facts that share a line and stack on a phone. */
