@@ -1,0 +1,9 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked every citing page: the only change renames the switch in the steps revocation sentence to GitHub automation Tasks.","inputs":["src-server/services/automation/automation-intent.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked every citing page: the only change renames the switch in the steps revocation sentence to GitHub automation Tasks.","inputs":["src-server/services/automation/automation-intent.ts"]}
+  ]
+}
