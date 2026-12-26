@@ -4672,6 +4672,29 @@ export async function awaitReadiness(
   }
 }
 
+/** A supervisor drains for up to 30 s; the orderly stop takes over after that. */
+const END_STARTED_MS = 35_000;
+
+/**
+ * Asks both at once and waits until they have ended, without a listener for
+ * signals: a second Ctrl+C ends this command, and they end all the same.
+ */
+async function endStartedPrograms(
+  pids: ReadonlyArray<number | undefined>,
+): Promise<void> {
+  const signal = (pid: number | undefined, what: NodeJS.Signals | 0) => {
+    try {
+      return pid !== undefined && process.kill(pid, what);
+    } catch {
+      return false;
+    }
+  };
+  for (const pid of pids) signal(pid, 'SIGTERM');
+  const until = Date.now() + END_STARTED_MS;
+  while (pids.some((pid) => signal(pid, 0)) && Date.now() < until)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 /** An unloaded start takes about 5.5 s. */
 const SLOW_START_NOTICE_MS = 10_000;
@@ -5631,7 +5654,10 @@ export async function start(requested: StartOptions = {}): Promise<void> {
     );
   } catch (error) {
     const interrupted = error instanceof StartInterruptedError;
-    if (interrupted) console.error('Stopping Station…');
+    if (interrupted) {
+      console.error('Stopping Station…');
+      await endStartedPrograms([serverProc.pid, uiProc.pid]);
+    }
     const message = [
       error instanceof Error ? error.message : String(error),
       ...(interrupted ? [] : serverStartFailureContext(logFile)),
