@@ -278,6 +278,32 @@ shows the enabled compaction mode and automatic summary threshold. Live prompt
 observations are held in memory and refill as the model serves new requests
 after a restart.
 
+## Measure what reaches the next Session
+
+Run the continuation matrix from a prepared checkout. The two **long
+handoff** cases start a scripted Codex conversation, then inspect the first
+request sent to a scripted OpenCode adapter. They use the normal Station
+handoff and an isolated event store. No provider credentials are needed.
+
+```sh
+STATION_HANDOFF_REPORT=1 npm run test:focused -- src-server/routes/orchestration/__tests__/conversation-continuation-matrix.qualification.test.ts
+```
+
+The fixture sends 40 user messages with 40 replies and one tool call per
+turn. The first message limits a booking to 10 guests. Turn 39 changes that
+to 27. With the default 8,000-token handoff budget, the observed counts were
+
+| Extra characters per user message | Delivered | Omitted | Instructions delivered |
+| --- | ---: | ---: | --- |
+| 0 | 80 | 0 | Original and correction, in order |
+| 1,600 | 37 | 43 | Correction only |
+
+The test checks the omission notice against the actual messages, looks for
+the complete corrected instruction exactly once, and compares the stored
+source before and after the switch. Counts can change with the handoff
+format. These observations measure text delivery. They do not measure model
+recall, native provider resumption or cost.
+
 ## Retain supervision and question delivery
 
 Supervision wakes the person's coordinator, so it also needs the
@@ -285,7 +311,9 @@ Supervision wakes the person's coordinator, so it also needs the
 incarnation, coordinator identity, checkpoint and known wait state. If no
 coordinator is designated, open an existing chat from **Linked chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
-Open Task Details to set the wake limit and enable supervision.
+Open Task Details to set the wake limit and enable supervision. For a
+fixed plan, [hand off the Task](../user/away.md) to stop new follow-ups
+if the plan changes.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
 prove unfinished work. Approval, capacity, quota
 and indeterminate delivery remain waits, not invitations to launch duplicates.

@@ -1,0 +1,37 @@
+{
+  "path": "docs/user/away.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Review the saved Task plan, limit coordinator follow-ups and inspect work on return.",
+
+  "limits": "Local SQLite, coordinator and Chromium fixtures. No live provider or paired phone. Follow-up limits do not cap provider spending.",
+
+  "sources": [
+    "packages/contracts/src/project-supervision.ts",
+
+    "packages/contracts/src/task-plan.ts",
+
+    "src-server/runtime/context-efficiency-runtime.ts",
+
+    "src-server/services/orchestration/task-away.ts",
+
+    "src-server/services/orchestration/project-supervision.ts",
+
+    "src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx",
+
+    "src-ui/src/views/task-workspace/TaskAway.tsx",
+
+    "src-server/services/orchestration/__tests__/task-question-wake.test.ts",
+
+    "src-ui/src/__tests__/ContextEfficiencyControls.test.tsx",
+
+    "src-ui/src/__tests__/TaskAway.browser.test.tsx"
+  ],
+
+  "checks": [
+    "Checked both preview gates, handoff preconditions, wake limits and the retained report. Exercised restart, changed authority, Stop, touch and keyboard controls."
+  ]
+}

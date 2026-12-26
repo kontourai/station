@@ -833,6 +833,13 @@ revisions to persistent save sequence numbers for display. One committed,
 revision-changing settle batch advances once, regardless of its operation count.
 The index survives restart and operation pruning; unknown revisions are omitted.
 This metadata does not replace revision identity.
+The shared `taskPlan` helper locates the goal and checklist in the saved text.
+`TaskCodeReviewRequest.check` optionally names a plan revision and selected
+line numbers. The `review-evidence` contract binds each reviewer observation
+to the original text, line and commit. An observed or failed result requires
+a command and detail. An unverified result carries detail only. See the
+[Task review request](api.md#independent-code-review) for bounds and retries.
+
 The shared refusal union includes `workspace-unobservable` when a clean
 workspace pin cannot observe the Task workspace or its submodules.
 All `parseTaskReview*Request` and `parseTaskThread*Request` helpers, plus
@@ -3812,7 +3819,10 @@ conversation-open read can still expose the durable fresh-context continuation
 under its own authorization.
 
 `@kontourai/station-contracts/project-supervision` names opt-in supervision,
-Task incarnation, checkpoint, coordinator and known wait facts. The server
+Task incarnation, checkpoint, coordinator and known wait facts. Optional
+`ProjectSupervisionView.away` exposes the current plan and outstanding work.
+`ProjectSupervisionIntent.away` retains the reviewed plan, start time and
+generation for a [handoff](api.md#task-supervision-handoff). The server
 reconciles through the existing inbox; it does not infer a new workflow DAG.
 See [bounded agent work](../guides/agent-efficiency.md) for current consumers and
 qualification limits.

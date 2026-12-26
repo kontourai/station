@@ -1,0 +1,45 @@
+{
+  "path": "docs/user/task-acceptance.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Select saved plan lines and inspect independent, advisory observations for an exact commit.",
+
+  "limits": "The browser fixture runs a sample program in real Git checkouts through a scripted reviewer. No live provider, deployed build or physical device was verified.",
+
+  "sources": [
+    "packages/contracts/src/task-review.ts",
+
+    "packages/contracts/src/task-plan.ts",
+
+    "packages/contracts/src/review-requirements.ts",
+
+    "packages/contracts/src/review-evidence.ts",
+
+    "src-server/routes/evidence/task-code-reviews.ts",
+
+    "src-server/services/evidence/task-code-review-module.ts",
+
+    "src-server/services/evidence/review-evidence-module.ts",
+
+    "src-server/services/evidence/task-acceptance.ts",
+
+    "src-server/services/evidence/review-prompt.ts",
+
+    "src-ui/src/views/task-workspace/TaskAcceptance.tsx",
+
+    "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx",
+
+    "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
+
+    "src-server/services/evidence/__tests__/task-acceptance.browser.test.ts",
+
+    "src-server/services/evidence/__tests__/task-code-review-module.test.ts"
+  ],
+
+  "checks": [
+    "Traced selection, eligibility, detached checkout, response parsing and Task-only reads. Exercised missing observations, wrong commit, timeout, reordered criteria, repair and reload."
+  ]
+}

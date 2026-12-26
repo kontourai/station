@@ -11799,6 +11799,21 @@ authorization, failure, privacy and preview lifecycle limits.
 
 ## Task review threads
 
+### Task supervision handoff
+
+With Coordinator chat and Project supervision enabled, the personal operator
+can request a [handoff](../user/away.md) through
+`GET /api/tasks/:taskId/supervision?taskCreatedAt=...&away=1`. Inspect
+`away.blocked` and `away.plan` before acting. The opaque plan revision binds
+the Task, saved plan, owner, workspace, lead and coordinator.
+
+Use `PUT` on the same path with `taskCreatedAt` in the query. Send
+`action: "start-away"`, the displayed `revision`, `hours` (1, 4, 8 or 24),
+`maxWakes` (1–12) and `expectedGeneration` (zero without an existing intent).
+To stop, send only `action: "stop-away"` and the current `expectedGeneration`.
+Refresh on a 409 conflict. Stopping retains the last handoff and prevents
+further coordinator follow-ups. Running work keeps its existing permissions.
+
 ### Independent code review
 
 Personal hosts expose `GET /api/tasks/:taskId/review/code?taskCreatedAt=...&projectId=...`
@@ -11830,6 +11845,15 @@ retries join retained requests even after the checkout advances. Reusing an ID
 for different work is 409 `review_request_conflict`; uncertain outcomes are not
 authorization for a new request ID.
 
+For a [requirement check](../user/task-acceptance.md), read `requirements`
+or `requirementsUnavailable` from the view. Submit the optional `check` field
+with that `revision` and one to eight strictly increasing, one-based `lines`
+from the returned items. A new check requires a clean checkout. A changed
+plan can prevent a retry, so refresh the Task and inspect the original request
+before deciding whether to start another. Completed checks retain each line
+and its observation under the Task request's `check.items`. An incomplete
+attempt cannot establish that a requirement was observed.
+
 The read uses current Task person-review authority; submission also needs Task
 execution authority and the transport's POST permission. `canRequest` reflects
 both. Deployment-account principals cannot use either leaf, even alongside a
@@ -11847,7 +11871,9 @@ association in the generic review body.
 Task/Project incarnation is retained in the review submission record before
 reviewer invocation. Task-associated submission rows use private schema version
 2; older binaries refuse those rows rather than execute them without their
-binding. Immutable review receipt format remains unchanged.
+binding. A requirement check adds an optional `check` to its execution
+record. Older strict readers may reject such receipts. The Task view owns
+these observations. Project review lists and direct receipt reads omit them.
 Project lists, direct receipt/status reads and the aggregate also exclude these
 Task-associated results for deployment-account readers. An unavailable admission
 association refuses rather than treating the result as ordinary Project evidence.
