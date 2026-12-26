@@ -160,7 +160,7 @@ const automationProposal: AutomationProposal = {
   description: {
     title: 'Watch acme/widgets on GitHub',
     watches:
-      'Station checks acme/widgets for events its observing or live rules use. These can be completed workflow runs or, with the new item preview, new issues or pull requests.',
+      'Station checks acme/widgets for events its observing or live rules use. These can be completed workflow runs, new issues or pull requests.',
     opens:
       'Nothing by itself. Rules you add to this source may open Tasks for the agents below.',
     wakes: 'Agent writer in Project A (local-project-a)',
@@ -610,7 +610,11 @@ describe('an Automation proposal waits for the person (#4830)', () => {
           rule: {
             ...ruleProposal.rule,
             action: {
-              ...ruleProposal.rule.action,
+              kind: 'dispatch-task',
+              projectId: ruleProposal.rule.action.projectId,
+              agentId: ruleProposal.rule.action.agentId,
+              instructions: ruleProposal.rule.action.instructions,
+              budget: ruleProposal.rule.action.budget,
               steps: [
                 {
                   id: 'look',

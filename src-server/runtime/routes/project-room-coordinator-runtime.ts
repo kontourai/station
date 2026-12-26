@@ -41,7 +41,9 @@ const RECONCILE_INTERVAL_MS = 60_000;
 
 export interface ProjectRoomCoordinatorRuntimeDeps {
   home: string;
-  rooms: Pick<ProjectRoomStore, 'append' | 'lookupRoom'>;
+  rooms: Pick<ProjectRoomStore, 'appendAnswer' | 'lookupRoom'>;
+  /** This Station's owner, whose Agents run here. */
+  owner?(): { id: string };
   getProject(slug: string): ProjectConfig | undefined;
   currentScope(slug: string): ProjectMembershipScope | undefined;
   mayStart(userId: string, localProjectId: string): boolean;
@@ -78,7 +80,7 @@ function sameScope(a: ProjectMembershipScope, b: ProjectMembershipScope) {
 export function coordinatorRoomPublisher(
   deps: Pick<
     ProjectRoomCoordinatorRuntimeDeps,
-    'rooms' | 'currentScope' | 'mayStart'
+    'rooms' | 'currentScope' | 'mayStart' | 'owner'
   >,
 ) {
   return (input: {
@@ -99,10 +101,20 @@ export function coordinatorRoomPublisher(
         throw new CoordinatorResultWithheld('The starter lost access.');
     };
     current();
-    return deps.rooms.append(
+    const { stationId } = scope;
+    const owner = deps.owner?.();
+    return deps.rooms.appendAnswer(
       scope,
       COORDINATOR_ACTOR,
       { intentId: input.intentId, text: input.text },
+      {
+        // Nobody asked for this post: Station makes it when a Task settles.
+        origin: {
+          kind: 'self_started',
+          switchedOnBy: { id: starterId, stationId },
+        },
+        ...(owner ? { agentOwner: { id: owner.id, stationId } } : {}),
+      },
       current,
     ).messageId;
   };

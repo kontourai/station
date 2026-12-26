@@ -32,9 +32,7 @@
 
     ".github/workflows/install-smoke.yml",
 
-    ".github/workflows/portable-nightly-publish.yml",
-
-    "scripts/install-smoke-file-server.mjs"
+    ".github/workflows/portable-nightly-publish.yml"
   ],
 
   "checks": [

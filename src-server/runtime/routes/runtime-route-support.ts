@@ -3,6 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
@@ -125,6 +126,7 @@ import {
   resolveManagedChatBinding,
 } from '../plugins/runtime-provider-resolution.js';
 import { createAgentActivitySessionReader } from './agent-activity-session-reader.js';
+import { configureGitHubWatches } from './github-watch-composition.js';
 import { wireNotificationDelivery } from './notification-delivery-wiring.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
@@ -718,6 +720,11 @@ export function configureRuntimeSupportServices(
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
     automationNewItemsSetting?: FeaturePreviewSelector | undefined;
+    /** The `githubAutomationObservations` setting; absent on a hosted Station. */
+    automationObservationsSetting?: FeaturePreviewSelector | undefined;
+    /** The `githubAutomationTasks` setting; absent on a hosted Station. */
+    automationTasksSetting?: FeaturePreviewSelector | undefined;
+    pullRequestProviders?: () => readonly IPullRequestProvider[];
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -986,6 +993,19 @@ export function configureRuntimeSupportServices(
           logger: context.logger,
         })
       : undefined;
+  const {
+    reactiveWatches,
+    githubWebhookIntake,
+    unsubscribeReactiveWatchFlush,
+  } = configureGitHubWatches(
+    context,
+    options,
+    automationStore,
+    automationLedger,
+    () => {
+      void automationActions?.tick();
+    },
+  );
   // The default-off `isolatedGitHubRepairs` setting replaced its preview. Its
   // generation advances with each observed change, so turning it off and on
   // again ends every unused publication grant.
@@ -1052,15 +1072,19 @@ export function configureRuntimeSupportServices(
             ?.tick(input.now, input.signal, notificationService)
             .catch(() => context.logger.warn('Work map notification failed'));
           await automationObservation.poller?.poll(input);
+          if (!input.signal.aborted) await reactiveWatches?.flushPendingWakes();
           if (!input.signal.aborted) await automationActions?.tick();
           if (!input.signal.aborted) await isolatedRepairs?.tick();
         },
         async close() {
+          unsubscribeReactiveWatchFlush?.();
           await taskFollowUpPoller?.close();
           await options.pullRequestFeedback?.close();
           taskFollowUps?.close();
           await isolatedRepairs?.close();
           automationActions?.close();
+          githubWebhookIntake?.close();
+          reactiveWatches?.close();
           automationObservation.poller?.close();
           automationLedger.close();
         },
@@ -1362,7 +1386,14 @@ export function configureRuntimeSupportServices(
         context.configLoader.getProjectHomeDir(),
       ),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      signInWorkingSince: (chat) =>
+        context.connectionService.chatSignInWorkingSince?.(chat),
+      errorCutOffWork: (threadId) =>
+        context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
+        false,
+    },
   );
   return {
     schedulerService,
@@ -1370,6 +1401,8 @@ export function configureRuntimeSupportServices(
     automationStore,
     automationPreview: automationObservation.preview,
     automationActions,
+    reactiveWatches,
+    githubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,

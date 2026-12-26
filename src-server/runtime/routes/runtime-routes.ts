@@ -302,6 +302,7 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 import { createProjectRoomAgentRuntime } from '../../services/projects/project-room-agent-module.js';
 import { createProjectRoomAgentPublication } from '../../services/projects/project-room-agent-publication.js';
 import { COORDINATOR_ACTOR } from '../../services/projects/project-room-coordinator.js';
+import { roomAnswerFacts } from '../../services/projects/project-room-facts.js';
 import { notifyProjectRoomMention } from '../../services/projects/project-room-mention-notifications.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import {
@@ -507,6 +508,7 @@ import type { Agent } from '@voltagent/core';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
+import { landingOverhead } from '../../analytics/landing-tax.js';
 import {
   servesCliSessionGroups,
   servesCoordinatorSession,
@@ -711,6 +713,7 @@ import {
 } from '../../routes/orchestration/orchestration.js';
 import { createProjectMemoryToolRoutes } from '../../routes/orchestration/project-memory-tool-routes.js';
 import { createProjectTaskRoomRoutes } from '../../routes/orchestration/project-task-rooms.js';
+import { createReactiveWatchRoutes } from '../../routes/orchestration/reactive-watches.js';
 import { createRunRoutes } from '../../routes/orchestration/runs.js';
 import {
   createSessionAgentControlRoutes,
@@ -1175,6 +1178,7 @@ import { verifyTaskReviewEvidence } from '../../services/projects/task-review-ev
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
+  busyTaskReader,
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
@@ -2230,6 +2234,17 @@ export function configureRuntimeRoutes(
       'Now part of the GitHub automation Tasks setting in Settings → Agent runs. This switch can no longer be changed.',
     enabled: () => automationTasksSetting.enabled(),
   });
+  // Webhook sources, reactive watches and post-to-thread rules read the same
+  // two settings; a hosted Station serves none of them.
+  const automationObservationsSetting = isHostedTenantExecutionRequired()
+    ? undefined
+    : booleanSettingSwitch(
+        context.configLoader,
+        'githubAutomationObservations',
+      );
+  const servedAutomationTasksSetting = isHostedTenantExecutionRequired()
+    ? undefined
+    : automationTasksSetting;
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -2264,6 +2279,11 @@ export function configureRuntimeRoutes(
   });
   const taskRoomWork = new TaskRoomWorkModule(
     join(context.configLoader.getProjectHomeDir(), 'task-room-work.json'),
+    {
+      mayHaveReachedAgent: (sessionId) =>
+        context.orchestrationService.mayHaveReachedEngine(sessionId),
+      log: (message, meta) => context.logger.warn(message, meta),
+    },
   );
   const authorizeTaskRoomWork = async (
     taskId: string,
@@ -3560,7 +3580,11 @@ export function configureRuntimeRoutes(
   );
   context.app.on(
     'GET',
-    ['/api/analytics/usage-rollup', '/api/analytics/usage-export'],
+    [
+      '/api/analytics/usage-rollup',
+      '/api/analytics/usage-export',
+      '/api/analytics/landing-tax',
+    ],
     bindConversationReadAuthority,
   );
   context.app.on(
@@ -4182,6 +4206,12 @@ export function configureRuntimeRoutes(
       resolveRecord: resolveStationControlCallerRecord,
     }),
   );
+  let reactiveWatches:
+    | ReturnType<typeof configureRuntimeSupportServices>['reactiveWatches']
+    | undefined;
+  let githubWebhookIntake:
+    | ReturnType<typeof configureRuntimeSupportServices>['githubWebhookIntake']
+    | undefined;
   // #3161 `declare_pull_request`'s REST side: its own leaf, the verified
   // caller's own session, the one dispatch scope rule.
   context.app.route(
@@ -4191,6 +4221,17 @@ export function configureRuntimeRoutes(
       scope: stationControlDispatchScope,
       declare: (input) =>
         context.orchestrationService.declareStationControlPullRequest(input),
+    }),
+  );
+  context.app.route(
+    '/api/orchestration',
+    createReactiveWatchRoutes({
+      isInternalRequest: isStationInternalRequest,
+      scope: stationControlDispatchScope,
+      preview: servedAutomationTasksSetting,
+      get watches() {
+        return reactiveWatches;
+      },
     }),
   );
   // #4003: one tracker reader for this route composition: Start Task, the
@@ -5004,6 +5045,29 @@ export function configureRuntimeRoutes(
       },
       {
         listAgents: () => context.agentService.listAgents(),
+      },
+      {
+        enabled: () => pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
+        read(request, receipts) {
+          const ids = [
+            ...new Set(receipts.flatMap((r) => (r.taskId ? [r.taskId] : []))),
+          ].filter((id) => canonicalTaskSourceMayRead(request, id));
+          const keeps = context.taskGraphService
+            .listKeptDeclaredPullRequestsForTasks(ids)
+            .filter((keep) =>
+              canReadConversation(
+                request,
+                context.orchestrationEventStore?.conversationForSession(
+                  keep.provenance.sessionId,
+                )?.conversationId ?? keep.provenance.sessionId,
+              ),
+            );
+          return landingOverhead(
+            receipts,
+            keeps,
+            pullRequestFeedback?.workSnapshots(keeps) ?? new Map(),
+          );
+        },
       },
     ),
   );
@@ -8824,6 +8888,17 @@ export function configureRuntimeRoutes(
           remoteStations,
         }),
       ),
+      githubWebhookIntake: {
+        receive: (sourceId, request) =>
+          githubWebhookIntake
+            ? githubWebhookIntake.receive(sourceId, request)
+            : Promise.resolve({
+                accepted: false as const,
+                status: 404 as const,
+                reason: 'not_found',
+                retryable: false,
+              }),
+      },
     }),
   );
 
@@ -8845,6 +8920,8 @@ export function configureRuntimeRoutes(
         context.orchestrationService.currentConversationSessionId(
           conversationId,
         ),
+      sameSessionBinding: (threadId: string, otherThreadId: string) =>
+        eventStore.sameSessionBinding(threadId, otherThreadId),
       readInputlessTurnDisposition: (threadId: string) =>
         eventStore.readInputlessTurnDisposition(threadId),
       readInvocationTerminal: (
@@ -8972,6 +9049,7 @@ export function configureRuntimeRoutes(
           clientTurnId: input.clientTurnId,
           userId: input.payload.actor.userId,
         }) ??
+        reactiveWatches?.placementRefusal(input) ??
         pullRequestFeedback?.placementRefusal(input),
       hasPossibleEffect: (threadId) =>
         eventStore.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
@@ -9660,6 +9738,12 @@ export function configureRuntimeRoutes(
             ),
             // #5869: read at each proposal and each confirmation.
             newItemsSetting: automationNewItemsSetting,
+            observationsSetting: automationObservationsSetting,
+            tasksSetting: servedAutomationTasksSetting,
+            conversationSessionIds: (conversationId: string) =>
+              context.orchestrationEventStore
+                ?.conversationSessions(conversationId)
+                .map((session) => session.sessionId) ?? [],
             stepsEnabled: () => automationTasksSetting.enabled(),
             steppedEngine: composeSteppedEngine(context).check,
             projectSlugForId: (projectId: string) =>
@@ -10126,6 +10210,14 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
+        busyTask: busyTaskReader({
+          taskOfSession: (sessionId) =>
+            context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
+              sessionId,
+            )?.taskId,
+          authorize: authorizeTaskRoomWork,
+          readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        }),
         onRecorded: (record, request, principal) =>
           roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>
@@ -12512,6 +12604,9 @@ export function configureRuntimeRoutes(
   context.app.use('/api/projects/:slug/*', projectReadGuard);
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
+  context.projectMembership?.readChannelsFrom((scope) =>
+    roomStore.store.channelHeads(scope),
+  );
   let roomClosed = false;
   const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
   const personalRoom =
@@ -12639,11 +12734,15 @@ export function configureRuntimeRoutes(
       return undefined;
     }
   };
+  const roomOwner = hostedTenantRegistry
+    ? undefined
+    : () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID });
   const roomCoordinator =
     roomCoordinatorServed && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({
           home: roomHome,
           rooms: roomStore.store,
+          owner: roomOwner,
           getProject: (slug) => {
             try {
               return context.storageAdapter.getProject(slug);
@@ -12777,6 +12876,7 @@ export function configureRuntimeRoutes(
       },
     }),
     roomCoordinator?.coordinator,
+    roomOwner,
   );
   roomPublication = createProjectRoomAgentPublication({
     eventBus: context.eventBus,
@@ -12796,10 +12896,11 @@ export function configureRuntimeRoutes(
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
                 post: (authority, text) =>
-                  roomStore.store.append(
+                  roomStore.store.appendAnswer(
                     authority.scope,
                     COORDINATOR_ACTOR,
                     { intentId: randomUUID(), text },
+                    roomAnswerFacts(authority, roomOwner?.()),
                     authority.assertCurrent,
                   ).messageId,
               },
@@ -16761,6 +16862,8 @@ export function configureRuntimeRoutes(
     automationStore,
     automationPreview,
     automationActions: runtimeAutomationActions,
+    reactiveWatches: runtimeReactiveWatches,
+    githubWebhookIntake: runtimeGithubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,
@@ -16783,6 +16886,10 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
     automationNewItemsSetting,
+    automationObservationsSetting,
+    automationTasksSetting: servedAutomationTasksSetting,
+    pullRequestProviders: () =>
+      listProviders('pullRequest').map((entry) => entry.provider),
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -16811,10 +16918,15 @@ export function configureRuntimeRoutes(
   projectScheduler = schedulerService;
   projectAutomations = automationStore;
   automationActions = runtimeAutomationActions;
+  reactiveWatches = runtimeReactiveWatches;
+  githubWebhookIntake = runtimeGithubWebhookIntake;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
   durableTaskFollowUpWake = taskFollowUpWake;
   threadInbox?.start();
+  void reactiveWatches?.flushPendingWakes().catch(() => {
+    context.logger.warn('Reactive watch startup wake flush failed');
+  });
   sharedAgentHost?.bridge();
   contextEfficiency?.start();
   const nativeInvocationRunReader =

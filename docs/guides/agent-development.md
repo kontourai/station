@@ -18,7 +18,7 @@ TypeScript source: use a TypeScript-aware runner or bundle it, as the
 | Distribute that specialist | [Agent Plugins contract](../reference/agent-plugins.md) and [Portable Author Kit](../../examples/portable-author-kit/README.md) |
 | Run or coordinate work from code | `@kontourai/station-sdk/agent` |
 | Add a workspace Pane, UI hooks, or host contributions | [Plug-in guide](plugins.md) and SDK root/owning UI subpaths |
-| Integrate a custom engine loop | [Agent runtime context](../contexts/agent-runtime/CONTEXT.md) and its engine adapter owners |
+| Integrate a custom engine loop | [Follow one execution](../architecture/modules/orchestration.md#follow-one-execution) and its engine adapter owners |
 
 ## Author a definition
 

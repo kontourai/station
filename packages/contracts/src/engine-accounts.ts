@@ -46,6 +46,11 @@ export interface EngineAccount {
    */
   signInAllowed?: boolean;
   /**
+   * The engine refused a message on this account because its login no longer
+   * works, whatever its status says. `authState` is `unauthenticated` then.
+   */
+  signInExpired?: boolean;
+  /**
    * For the default account: an opaque name for the credential namespace its
    * sessions and its sign-in use (an engine's own home, or Station's app home
    * for the connection). It carries no path, and changes when the connection is

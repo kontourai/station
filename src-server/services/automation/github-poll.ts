@@ -238,7 +238,7 @@ export function githubNewItemsEnabled(
   );
 }
 
-export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal(
+export const GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL = settingDisabledRefusal(
   'githubAutomationObservations',
   'GitHub automation observations',
   {
@@ -247,6 +247,18 @@ export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal(
     highlight: 'github-automation-observations',
   },
 );
+
+/** New issue and pull request triggers are part of the observations setting. */
+export const GITHUB_NEW_ITEMS_REFUSAL = GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL;
+
+/** Whether the `githubAutomationObservations` setting reads on. */
+export function githubAutomationObservationsEnabled(
+  setting: FeaturePreviewSelector | undefined,
+): boolean {
+  return (
+    setting?.select({ enabled: () => true, disabled: () => false }) === true
+  );
+}
 
 export class GitHubNewItemsDisabled extends Error {
   constructor() {

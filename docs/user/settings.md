@@ -1269,12 +1269,17 @@ former preview turned its setting on.
 
 - **GitHub automation observations** watches configured GitHub automation
   sources for workflow runs, and for new issues and pull requests where a rule
-  watches them. It uses GitHub API requests and starts no agents. Turning it
-  off stops new observations; history stays.
-- **GitHub automation Tasks** lets explicitly granted, live rules start Tasks,
-  including rules that run in steps and wait for your answer between them.
-  Each start can spend model tokens under the rule's budget. Turning it off
-  holds matching rules and stops stepped runs that are waiting.
+  watches them. It also accepts signed GitHub webhook deliveries
+  (`X-Hub-Signature-256`) for webhook sources. It uses GitHub API requests and
+  starts no agents. Turning it off stops new observations and webhook intake;
+  history stays.
+- **GitHub automation Tasks** lets explicitly granted, live rules start Tasks
+  or post to an existing thread, including rules that run in steps and wait for
+  your answer between them. It also allows reactive pull request and workflow
+  watches (`watch_pull_request`, `watch_workflow_run`). Each start can spend
+  model tokens under the rule's budget. Turning it off holds matching rules,
+  stops stepped runs that are waiting, pauses watch wakes and refuses new
+  watches; saved watches stay.
 - **Isolated GitHub repairs** adds the personal operator repair API.
   Configured rules may spend provider credits in Docker; exact review and a
   separate single-use grant are required to publish a draft PR. It enables no

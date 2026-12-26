@@ -1,0 +1,9 @@
+{
+  "revision": "585bc4e863ea5469f6796d43ea555759c6946940",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"A refused presence report no longer counts as lost access: the hook reads the room again, and only a no there stops it. These pages describe the hook's merging and its place in the module map, not what a refused presence does, so the claims still hold.","inputs":["packages/sdk/src/query-domains/projectRooms.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A refused presence report no longer counts as lost access: the hook reads the room again, and only a no there stops it. These pages describe the hook's merging and its place in the module map, not what a refused presence does, so the claims still hold.","inputs":["packages/sdk/src/query-domains/projectRooms.ts"]}
+  ]
+}

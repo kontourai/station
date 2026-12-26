@@ -2,7 +2,7 @@
 
 > **Historical tracer-bullet record.** The status and acceptance table below
 > describe that implementation slice, not current delivery. Current composition
-> is documented in [Workspace Surfaces](../contexts/workspace-surfaces/CONTEXT.md)
+> is documented in [Workspace surfaces](../architecture/modules/workspace-surfaces.md#coding-file-preview-and-changes)
 > and the [module map](../architecture/module-map.md). Enabled plugin capability
 > declarations can expose optional tabs, but their content still uses the
 > no-trusted-contract boundary. The remaining owner-contract work belongs to

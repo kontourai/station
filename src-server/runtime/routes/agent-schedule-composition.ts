@@ -153,6 +153,9 @@ export interface AutomationProposalCompositionDeps {
   /** #5869: whether the `githubAutomationTasks` setting is on; absent means off. */
   stepsEnabled?(): boolean;
   newItemsSetting?: AutomationProposalRoutesDeps['newItemsSetting'];
+  observationsSetting?: AutomationProposalRoutesDeps['observationsSetting'];
+  tasksSetting?: AutomationProposalRoutesDeps['tasksSetting'];
+  conversationSessionIds?: AutomationProposalRoutesDeps['conversationSessionIds'];
   /** #5869: whether a rule's Agent runs on an engine that may run steps. */
   steppedEngine?: SteppedEngineCheck;
 }
@@ -557,6 +560,11 @@ export function composeAgentSchedule(
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
     newItemsSetting: proposals?.newItemsSetting,
+    observationsSetting: proposals?.observationsSetting,
+    tasksSetting: proposals?.tasksSetting,
+    ...(proposals?.conversationSessionIds
+      ? { conversationSessionIds: proposals.conversationSessionIds }
+      : {}),
     ...(proposals?.steppedEngine
       ? { steppedEngine: proposals.steppedEngine }
       : {}),

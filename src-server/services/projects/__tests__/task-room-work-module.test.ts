@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -21,6 +22,12 @@ const input = {
   agentId: 'researcher',
   prompt: 'Investigate the onboarding flow.',
 };
+/** The Task's own file, beside the one the module is given. */
+const taskFile = (path: string) =>
+  join(
+    path.replace(/\.json$/, ''),
+    `${createHash('sha256').update('task').digest('hex')}.json`,
+  );
 async function file() {
   const root = makeTempDir('task-room-work-');
   return join(root, 'requests.json');
@@ -38,7 +45,7 @@ test('concurrent submissions through independent store instances start one execu
   ]);
   expect(start).toHaveBeenCalledOnce();
   expect(results.every((r) => r.kind === 'recorded')).toBe(true);
-  const stored = JSON.parse(await readFile(path, 'utf8'));
+  const stored = JSON.parse(await readFile(taskFile(path), 'utf8'));
   expect(stored.records).toHaveLength(1);
   expect(stored.records[0].state).toBe('dispatched');
   const restarted = new TaskRoomWorkModule(path);
@@ -92,7 +99,9 @@ test.each([undefined, 'codex'])(
     expect(
       await module.submit('task', 'alice', intent, async () => scope, start),
     ).toMatchObject({ kind: 'recorded', record: { state: 'indeterminate' } });
-    expect(await readFile(path, 'utf8')).not.toContain('not-for-storage');
+    expect(await readFile(taskFile(path), 'utf8')).not.toContain(
+      'not-for-storage',
+    );
     const replay = await new TaskRoomWorkModule(path).submit(
       'task',
       'alice',
@@ -177,9 +186,9 @@ test('permission loss after reservation prevents execution and cannot expose a r
     { kind: 'refused', reason: 'access' },
   );
   expect(start).not.toHaveBeenCalled();
-  expect(JSON.parse(await readFile(path, 'utf8')).records[0].state).toBe(
-    'refused',
-  );
+  expect(
+    JSON.parse(await readFile(taskFile(path), 'utf8')).records[0].state,
+  ).toBe('refused');
   expect(
     await module.submit('task', 'alice', input, async () => undefined, start),
   ).toEqual({ kind: 'refused', reason: 'access' });
@@ -217,9 +226,9 @@ test('revocation during execution hides the reply while retaining the execution 
     { kind: 'refused', reason: 'access' },
   );
   expect(start).toHaveBeenCalledOnce();
-  expect(JSON.parse(await readFile(path, 'utf8')).records[0].state).toBe(
-    'dispatched',
-  );
+  expect(
+    JSON.parse(await readFile(taskFile(path), 'utf8')).records[0].state,
+  ).toBe('dispatched');
   expect(await module.list('task', authorize)).toEqual({ kind: 'refused' });
 });
 
@@ -297,7 +306,9 @@ test('a lost acknowledgement preserves the selected brief across edits and stale
     ),
   ).toEqual({ kind: 'refused', reason: 'context' });
   expect(start).toHaveBeenCalledOnce();
-  expect(JSON.parse(await readFile(path, 'utf8')).records).toHaveLength(1);
+  expect(
+    JSON.parse(await readFile(taskFile(path), 'utf8')).records,
+  ).toHaveLength(1);
 });
 
 test('settlement refuses a valid but substituted brief after invocation', async () => {
@@ -322,9 +333,10 @@ test('settlement refuses a valid but substituted brief after invocation', async 
   if (!original || !replacement) throw new Error('Missing context fixture');
   const start = vi.fn<Parameters<TaskRoomWorkModule['submit']>[4]>(
     async (sessionId) => {
-      const stored = JSON.parse(await readFile(path, 'utf8'));
-      stored.records[0].context = replacement;
-      await writeFile(path, JSON.stringify(stored));
+      const stored = JSON.parse(await readFile(taskFile(path), 'utf8'));
+      stored.contexts = { [replacement.digest]: replacement };
+      stored.records[0].contextDigest = replacement.digest;
+      await writeFile(taskFile(path), JSON.stringify(stored));
       return { sessionId };
     },
   );
@@ -362,3 +374,102 @@ test('a shortened brief preserves Unicode code points at the context boundary', 
   expect(context?.text.length).toBeLessThanOrEqual(16000);
   expect(context?.text).not.toMatch(/[\uD800-\uDFFF]/u);
 });
+
+test.each([
+  {
+    name: 'a busy folder',
+    error: Object.assign(new Error('busy: /home/person/secret-project'), {
+      code: 'parallel_writer_refused',
+      activeWriters: ['task:first'],
+    }),
+    reached: false,
+    state: 'refused',
+    outcome: {
+      kind: 'refused',
+      reason: 'folder-busy',
+      busySessionIds: ['task:first'],
+    },
+  },
+  {
+    name: 'a wrapped worktree refusal',
+    error: new Error('could not start', {
+      cause: Object.assign(new Error('worktree'), {
+        code: 'worktree_unavailable',
+      }),
+    }),
+    reached: false,
+    state: 'refused',
+    outcome: { kind: 'refused', reason: 'own-copy' },
+  },
+  {
+    name: 'any other start that surely sent nothing',
+    error: new Error('no provider call was made'),
+    reached: false,
+    state: 'refused',
+    outcome: { kind: 'refused', reason: 'not-started' },
+  },
+  {
+    name: 'an error that says itself that work may run',
+    error: Object.assign(new Error('unclear'), { outcome: 'indeterminate' }),
+    reached: false,
+    state: 'indeterminate',
+    outcome: { kind: 'recorded', record: { state: 'indeterminate' } },
+  },
+  {
+    name: 'a Session whose engine may have received the message',
+    error: Object.assign(new Error('late'), {
+      code: 'parallel_writer_refused',
+    }),
+    reached: true,
+    state: 'indeterminate',
+    outcome: { kind: 'recorded', record: { state: 'indeterminate' } },
+  },
+])(
+  'says what became of $name, and logs it without text or paths',
+  async ({ error, reached, state, outcome }) => {
+    const path = await file();
+    const log = vi.fn();
+    const module = new TaskRoomWorkModule(path, {
+      mayHaveReachedAgent: () => reached,
+      log,
+    });
+    await expect(
+      module.submit(
+        'task',
+        'alice',
+        input,
+        async () => scope,
+        async () => {
+          throw error;
+        },
+      ),
+    ).resolves.toMatchObject(outcome);
+    const stored = JSON.parse(await readFile(taskFile(path), 'utf8'));
+    expect(stored.records[0].state).toBe(state);
+
+    expect(log).toHaveBeenCalledOnce();
+    const [, logged] = log.mock.calls[0]!;
+    expect(logged).toMatchObject({
+      state,
+      errors: expect.arrayContaining([
+        expect.objectContaining({ name: 'Error' }),
+      ]),
+    });
+    const text = JSON.stringify(logged);
+    expect(text).not.toContain(input.prompt);
+    expect(text).not.toContain('/');
+    expect(text).not.toContain(error.message);
+
+    // The next request is not held up by this one.
+    const start = vi.fn(async (sessionId: string) => ({ sessionId }));
+    await expect(
+      module.submit(
+        'other-task',
+        'alice',
+        { ...input, operationId: 'request-2' },
+        async () => scope,
+        start,
+      ),
+    ).resolves.toMatchObject({ record: { state: 'dispatched' } });
+  },
+);

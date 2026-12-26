@@ -123,7 +123,8 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     // Copy separation: the three gate kinds render distinct badge copy, and
     // none of it uses "approval" — a gate verdict evaluates evidence, it
-    // does not allow an action (root CONTEXT.md ~624). Route-back and
+    // does not allow an action (docs/glossary.md, Evidence, reviews and
+    // gates). Route-back and
     // blocked share the same re-evaluate affordance; only the exception
     // offers the exception dialog.
     const details = page.getByRole('region', { name: 'Notification details' });

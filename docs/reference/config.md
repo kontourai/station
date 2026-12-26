@@ -202,7 +202,7 @@ See the [delegation grants decision](../decisions/delegation-grants.md).
 ### nearby discovery
 
 `lanDiscoveryEnabled` is a Station boolean, default `false`, saved in
-`config/app.json`. Changing it requires the bound Station owner (the local
+`config/app.json`. Changing it requires the bound Station operator (the local
 operator, or one of the owner's own devices with
 [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Let nearby
 devices find this Station**, on the Station page under Devices with access,
@@ -237,7 +237,7 @@ the private IPv4 address of the interface that carries the default route, while
 this computer is on the network the setting was turned on for. Turning it on
 requires the operator in person on this computer (home possession) and is
 refused for an agent; any other caller, a paired owner device included, gets
-`403`. Turning it off requires the bound Station owner, as for
+`403`. Turning it off requires the bound Station operator, as for
 `lanDiscoveryEnabled`. Turning it on under a managed policy without `remote`
 clients is refused with `403` `managed-policy-remote-clients`. Turning it off is always accepted. **Accept
 connections from this Wi-Fi**, under Devices with access, changes it.

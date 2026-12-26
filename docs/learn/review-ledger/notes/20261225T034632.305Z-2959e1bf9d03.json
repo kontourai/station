@@ -1,0 +1,53 @@
+{
+  "revision": "8860a1db994cec2c640fedd651daf4d97717e368",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the type of an optional store changed: without an event store the Inbox reads that no work was cut off, as before. No documented claim changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Added a missing type import only. No documented claim changed.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Added a missing type import only. No documented claim changed.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added a missing type import only. No documented claim changed.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Declared an optional field the streamed part already carried. No documented claim changed.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Declared an optional field the streamed part already carried. No documented claim changed.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Declared an optional field the streamed part already carried. No documented claim changed.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Declared an optional field the streamed part already carried. No documented claim changed.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Declared an optional field the streamed part already carried. No documented claim changed.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The same lookup of the last turn, written for the supported language level. No documented claim changed.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

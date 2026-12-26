@@ -1247,6 +1247,34 @@ describe('registry-backed enriched Agent routes', () => {
     expect(codexAlias.enable).toBeUndefined();
   });
 
+  test('an expired sign-in is said, and the Agent may still be tried', async () => {
+    const { app } = setup({
+      loadAgent: vi.fn(async () => ({
+        name: 'Writer',
+        prompt: 'Write.',
+        execution: { agentConnectionId: engineConnectionId('codex') },
+      })),
+      getRuntimeConnections: vi.fn().mockResolvedValue([
+        {
+          id: 'codex',
+          type: 'codex',
+          name: 'Codex',
+          status: 'missing_prerequisites',
+          enabled: true,
+          engineId: 'codex',
+          signInRefused: true,
+        },
+      ]),
+    });
+    const { data } = await json(await app.request('/'));
+    const writer = data.find((agent: any) => agent.slug === 'writer');
+    expect(writer.available).not.toBe(false);
+    expect(writer.signInExpired).toEqual({
+      engineConnectionId: 'codex',
+      reason: 'Codex\u2019s sign-in has expired.',
+    });
+  });
+
   // The opencode-delegate-readiness live defect: an ACP connection whose
   // initialize handshake had failed still reached `catalog-ready` evidence
   // (its capability inventory freshness was live), so the catalog refused the

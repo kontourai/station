@@ -63,8 +63,10 @@ can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no t
 selected, copies a link to the current chat or page.
 
 **Global find** includes chat titles, Tasks and messages in the same ranked
-list. Type two characters to
-search Task and message content. The **Chats**, **Tasks**, **Messages** and
+list. Type two characters to search Task and message content. For an agent’s
+answer, that is everything it wrote, also between its tools. After an update,
+Station adds older answers in the background; until then the message results
+are marked as partial. The **Chats**, **Tasks**, **Messages** and
 **Commands** filters narrow the list. With no query, **Tasks** shows recent
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.

@@ -27,9 +27,14 @@ import {
   AUTOMATION_PROPOSAL_LIMITS,
   type AutomationProposal,
   type AutomationProposalRefusalCode,
+  isGitHubWebhookOnlyEventType,
 } from '@kontourai/station-contracts/automation';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
+import {
+  GITHUB_AUTOMATION_TASKS_REFUSAL,
+  githubAutomationTasksEnabled,
+} from '../../runtime/automation-actions-runtime.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
@@ -51,8 +56,10 @@ import {
 } from '../../services/automation/automation-store.js';
 import {
   assertGitHubNewItemsEnabled,
+  GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL,
   GITHUB_NEW_ITEMS_REFUSAL,
   GitHubNewItemsDisabled,
+  githubAutomationObservationsEnabled,
 } from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
@@ -139,6 +146,12 @@ export interface AutomationProposalRoutesDeps {
   /** #5869: whether the `githubAutomationTasks` setting is on; absent means off. */
   stepsEnabled?(): boolean;
   newItemsSetting?: FeaturePreviewSelector | undefined;
+  /** The `githubAutomationObservations` setting, for webhook sources. */
+  observationsSetting?: FeaturePreviewSelector | undefined;
+  /** The `githubAutomationTasks` setting, for `post-to-thread` rules. */
+  tasksSetting?: FeaturePreviewSelector | undefined;
+  /** Verified session IDs belonging to a conversation, for `post-to-thread` scoping. */
+  conversationSessionIds?(conversationId: string): readonly string[];
   /**
    * #5869: whether a rule's Agent runs on an engine that may run a rule in
    * steps. Absent, no stepped rule is proposed or created.
@@ -159,6 +172,17 @@ async function readJson(request: Request): Promise<unknown> {
     return JSON.parse(read.body);
   } catch {
     return undefined;
+  }
+}
+
+class SettingConfirmRefusal extends Error {
+  constructor(
+    readonly body:
+      | typeof GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL
+      | typeof GITHUB_AUTOMATION_TASKS_REFUSAL,
+  ) {
+    super(body.error);
+    this.name = 'SettingConfirmRefusal';
   }
 }
 
@@ -220,6 +244,32 @@ export function createAutomationProposalRoutes(
       if (error instanceof GitHubNewItemsDisabled)
         return c.json(GITHUB_NEW_ITEMS_REFUSAL, 404, NO_STORE);
       throw error;
+    }
+    return undefined;
+  };
+
+  const capabilitySettingRefusal = (
+    c: Context,
+    check: {
+      sourceKind?: unknown;
+      eventType?: unknown;
+      actionKind?: unknown;
+    },
+  ): Response | undefined => {
+    if (
+      deps.observationsSetting &&
+      (check.sourceKind === 'github-webhook' ||
+        isGitHubWebhookOnlyEventType(check.eventType)) &&
+      !githubAutomationObservationsEnabled(deps.observationsSetting)
+    ) {
+      return c.json(GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL, 404, NO_STORE);
+    }
+    if (
+      deps.tasksSetting &&
+      check.actionKind === 'post-to-thread' &&
+      !githubAutomationTasksEnabled(deps.tasksSetting)
+    ) {
+      return c.json(GITHUB_AUTOMATION_TASKS_REFUSAL, 404, NO_STORE);
     }
     return undefined;
   };
@@ -298,15 +348,37 @@ export function createAutomationProposalRoutes(
         untrusted = true;
       }
       const raw = await readJson(c.req.raw);
+      if (plan === planSourceProposal) {
+        const sourceProbe = z.object({ kind: z.string() }).safeParse(raw);
+        const capRefusal = capabilitySettingRefusal(c, {
+          sourceKind: sourceProbe.data?.kind,
+        });
+        if (capRefusal) return capRefusal;
+      }
       if (plan === planRuleProposal) {
         const matcher = z
-          .object({ match: z.object({ type: z.string() }) })
+          .object({
+            match: z.object({ type: z.string() }),
+            action: z.object({ kind: z.string() }).optional(),
+          })
           .safeParse(raw);
-        const refusal = newItemsRefusal(c, matcher.data?.match.type);
+        const refusal =
+          newItemsRefusal(c, matcher.data?.match.type) ??
+          capabilitySettingRefusal(c, {
+            eventType: matcher.data?.match.type,
+            actionKind: matcher.data?.action?.kind,
+          });
         if (refusal) return refusal;
       }
       const result = await plan(raw, {
         conversationId: caller.conversationId,
+        ...(deps.conversationSessionIds
+          ? {
+              conversationSessionIds: deps.conversationSessionIds(
+                caller.conversationId,
+              ),
+            }
+          : {}),
         authority: {
           bind: (projectId, agentId) =>
             deps.withAgentIdentity(() =>
@@ -323,12 +395,27 @@ export function createAutomationProposalRoutes(
         return refusal(c, result.code, result.error, result.problems);
       // #5869: a rule in steps is proposable only for an Agent whose engine
       // may run one, known now and on this Station.
-      if (result.kind === 'rule' && result.rule.action.steps?.length) {
+      if (
+        result.kind === 'rule' &&
+        result.rule.action.kind === 'dispatch-task' &&
+        result.rule.action.steps?.length
+      ) {
         const refused = await steppedEngineRefused(result.rule.action);
         if (refused) return refusal(c, 'automation_proposal_invalid', refused);
       }
+      if (result.kind === 'source') {
+        const capRefusal = capabilitySettingRefusal(c, {
+          sourceKind: result.source.kind,
+        });
+        if (capRefusal) return capRefusal;
+      }
       if (result.kind === 'rule') {
-        const refusal = newItemsRefusal(c, result.rule.match.type);
+        const refusal =
+          newItemsRefusal(c, result.rule.match.type) ??
+          capabilitySettingRefusal(c, {
+            eventType: result.rule.match.type,
+            actionKind: result.rule.action.kind,
+          });
         if (refusal) return refusal;
       }
       const inserted = store.insert({
@@ -527,6 +614,7 @@ export function createAutomationProposalRoutes(
       // created once the preview is off.
       if (
         proposal.kind === 'rule' &&
+        proposal.rule.action.kind === 'dispatch-task' &&
         proposal.rule.action.steps &&
         deps.stepsEnabled?.() !== true
       )
@@ -542,7 +630,11 @@ export function createAutomationProposalRoutes(
         );
       // #5869: asked again at confirmation: the Agent may have moved to
       // another engine since the proposal.
-      if (proposal.kind === 'rule' && proposal.rule.action.steps?.length) {
+      if (
+        proposal.kind === 'rule' &&
+        proposal.rule.action.kind === 'dispatch-task' &&
+        proposal.rule.action.steps?.length
+      ) {
         const refused = await steppedEngineRefused(proposal.rule.action);
         if (refused)
           return c.json(
@@ -608,6 +700,25 @@ export function createAutomationProposalRoutes(
             throw new BindingChangedError(binding);
         }
         assertGitHubNewItemsEnabled(eventType, deps.newItemsSetting);
+        if (
+          deps.observationsSetting &&
+          ((proposal.kind === 'source' &&
+            proposal.source.kind === 'github-webhook') ||
+            isGitHubWebhookOnlyEventType(eventType)) &&
+          !githubAutomationObservationsEnabled(deps.observationsSetting)
+        ) {
+          throw new SettingConfirmRefusal(
+            GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL,
+          );
+        }
+        if (
+          deps.tasksSetting &&
+          proposal.kind === 'rule' &&
+          proposal.rule.action.kind === 'post-to-thread' &&
+          !githubAutomationTasksEnabled(deps.tasksSetting)
+        ) {
+          throw new SettingConfirmRefusal(GITHUB_AUTOMATION_TASKS_REFUSAL);
+        }
       };
       const withBoundAgentIdentity = <T>(operation: () => Promise<T>) =>
         recorded.bindings.length > 0
@@ -618,6 +729,8 @@ export function createAutomationProposalRoutes(
       } catch (error) {
         if (error instanceof GitHubNewItemsDisabled)
           return c.json(GITHUB_NEW_ITEMS_REFUSAL, 404, NO_STORE);
+        if (error instanceof SettingConfirmRefusal)
+          return c.json(error.body, 404, NO_STORE);
         if (error instanceof BindingChangedError)
           return bindingChanged(c, error.message);
         throw error;
@@ -645,6 +758,7 @@ export function createAutomationProposalRoutes(
       // created and adopts it rather than creating a second (#4830 review).
       const createdId = automationIdForProposal(proposal.id);
       const kind = proposal.kind;
+      let createdSecret: string | undefined;
       try {
         const current = automations.read();
         const exists =
@@ -653,11 +767,14 @@ export function createAutomationProposalRoutes(
             : current.rules.some(({ id }) => id === createdId);
         if (!exists) {
           await withBoundAgentIdentity(async () => {
-            if (proposal.kind === 'source')
-              await automations.createSource({ ...proposal.source }, recheck, {
-                id: createdId,
-              });
-            else {
+            if (proposal.kind === 'source') {
+              const created = await automations.createSource(
+                { ...proposal.source },
+                recheck,
+                { id: createdId },
+              );
+              createdSecret = created.secret;
+            } else {
               const { sourceProposalId: _pending, ...rule } = proposal.rule;
               await automations.createRule(
                 { ...rule, sourceId: sourceId! },
@@ -671,6 +788,8 @@ export function createAutomationProposalRoutes(
         store.transition(proposal.id, 'confirming', 'open', null, now());
         if (error instanceof GitHubNewItemsDisabled)
           return c.json(GITHUB_NEW_ITEMS_REFUSAL, 404, NO_STORE);
+        if (error instanceof SettingConfirmRefusal)
+          return c.json(error.body, 404, NO_STORE);
         if (error instanceof BindingChangedError)
           return bindingChanged(c, error.message);
         if (error instanceof AutomationValidationError)
@@ -746,6 +865,7 @@ export function createAutomationProposalRoutes(
           data: {
             proposal: store.proposal(proposal.id),
             createdId,
+            ...(createdSecret ? { secret: createdSecret } : {}),
             enabled,
             untrustedContentAtConfirm: untrustedAtConfirm,
             ...(enable && !enabled
