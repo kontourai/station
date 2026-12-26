@@ -3277,9 +3277,18 @@ unpacks the new version, switches nothing, and prints that version's own
 it. It does the same when that install's update record is gone but a backup is
 there. Run this installer again afterwards.
 
-The launcher file is copied at `station service install`, and an update runs
-under the launcher and restore that were installed before it. So the first
-update to a release with a fix to either still runs without that fix.
+An update runs under the launcher and restore that were there before it, so the
+update to a release with a fix to either still runs without that fix. Once the
+new version is committed, it puts its own launcher beside the one before, and
+that one runs from the service's next start on. When no Station comes to serve
+under it in two starts, or it cannot be loaded, the launcher before takes over
+by itself. `station service install` sets the installed version's launcher anew.
+
+Releases before this one replaced the launcher only at `station service
+install`. The update from such a release still has 240 seconds in all to come up,
+however slow the computer is; when that is not enough, it goes back to the
+version before, with the data as it was. Try again when the computer is less
+busy. Every update after that one waits for a start that moves on.
 
 #### Settle a failed update
 
