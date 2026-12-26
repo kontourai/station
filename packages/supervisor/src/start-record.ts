@@ -218,7 +218,9 @@ function describe(record: FailedStart & { failures: number }): string {
     'never-loaded': 'could not load its program',
     'could-not-begin': 'could not begin',
   }[reason];
-  return `Station has not started ${failures === 1 ? 'once' : `${failures} times in a row`}: the last start ${what}.`;
+  return failures === 1
+    ? `Station's last start ${what}.`
+    : `Station failed to start ${failures} times in a row: the last start ${what}.`;
 }
 
 /**

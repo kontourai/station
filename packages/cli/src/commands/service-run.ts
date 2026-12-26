@@ -381,11 +381,14 @@ export async function superviseService(
     state.pressureDeferred = false;
   };
 
+  // A start that comes to nothing would otherwise be waited for below.
+  const ends = new AbortController();
   const shutdown = (code: number): Promise<void> => {
     if (shutdownPromise) return shutdownPromise;
     shuttingDown = true;
     if (timer) clearTimeout(timer);
     wakeOwnershipWait?.();
+    ends.abort();
     const forceExitTimer = setTimer(() => {
       console.error(
         `Station service shutdown exceeded ${SERVICE_SHUTDOWN_DEADLINE_MS / 1000}s; forcing exit`,
@@ -535,6 +538,7 @@ export async function superviseService(
             generation = spawned;
           },
           onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
+          ends: ends.signal,
           onTrial: launcherLink?.context.role === 'trial',
           onFailedStart: (failed) => launcherLink?.onFailedStart?.(failed.says),
           allowedOrigins: lifecycle.allowedOrigins,

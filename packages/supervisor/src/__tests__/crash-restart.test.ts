@@ -197,7 +197,7 @@ describe('supervisor crash restart (real processes)', () => {
         waitForServing,
       });
     const says = (failures: number) =>
-      `Station has not started ${failures} times in a row: the last start stood still at “tasks” (3 of 40).`;
+      `Station failed to start ${failures} times in a row: the last start stood still at “tasks” (3 of 40).`;
 
     const first = await start(stands, false);
     expect(await first.exited, first.output()).toMatchObject({ code: 1 });

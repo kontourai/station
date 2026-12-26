@@ -4544,6 +4544,25 @@ describe('lifecycle instance state', () => {
     expect(process.listenerCount('SIGINT')).toBe(listeners);
   });
 
+  it('ends the wait when the service that started it ends', async () => {
+    const { lifecycle } = await loadLifecycleModule();
+    const ends = new AbortController();
+    const signals: AbortSignal[] = [];
+    const starting = (signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<void>(() => {});
+    };
+    const waiting = expect(
+      lifecycle.awaitReadiness([starting], undefined, ends.signal),
+    ).rejects.toThrow('Stopped before Station had started.');
+    ends.abort();
+    await waiting;
+    expect(signals[0]?.aborted).toBe(true);
+    await expect(
+      lifecycle.awaitReadiness([starting], undefined, ends.signal),
+    ).rejects.toThrow('Stopped before Station had started.');
+  });
+
   it('bounds collectInstanceStatus when both managed identity probes never answer', async () => {
     vi.useFakeTimers();
     ensureDir(TEST_CWD);

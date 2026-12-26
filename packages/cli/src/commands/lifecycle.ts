@@ -1723,6 +1723,8 @@ interface InstanceSelector {
 export interface StartOptions extends InstanceSelector {
   /** The server said that its start moved on (`service run` only). */
   onStartProgress?: (limitMs: number | undefined) => void;
+  /** Aborted when whoever started it ends (`service run` only). */
+  ends?: AbortSignal;
   /** A new version that an update tries: it may show that it doesn't start. */
   onTrial?: boolean;
   /** Told of each start of the server that failed (`service run` only). */
@@ -4663,6 +4665,8 @@ export async function awaitReadiness(
    * Ctrl+C meets no listener and ends this command at once.
    */
   attended?: { log: (line: string) => void },
+  /** The service that started it ends: nothing waits for it any more. */
+  ends?: AbortSignal,
 ): Promise<void> {
   const readiness = new AbortController();
   let interrupt = () => {};
@@ -4674,6 +4678,8 @@ export async function awaitReadiness(
     : undefined;
   if (attended)
     for (const signal of STOP_SIGNALS) process.once(signal, interrupt);
+  if (ends?.aborted) interrupt();
+  else ends?.addEventListener('abort', interrupt, { once: true });
   try {
     // Promise.all settles on the first rejection; the others are then told
     // to stop (their later rejections are already handled by Promise.all).
@@ -4685,6 +4691,7 @@ export async function awaitReadiness(
     readiness.abort();
     clearTimeout(slow);
     for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
+    ends?.removeEventListener('abort', interrupt);
   }
 }
 
@@ -5536,7 +5543,11 @@ export async function start(requested: StartOptions = {}): Promise<void> {
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
     ];
-    await awaitReadiness(waits, attended ? { log: console.log } : undefined);
+    await awaitReadiness(
+      waits,
+      attended ? { log: console.log } : undefined,
+      opts.ends,
+    );
     // Answering once is not staying up: a server that ended since would be
     // reported as started.
     if (!childAliveProbe(serverProc.pid)())
@@ -5759,6 +5770,13 @@ export function stop(opts: StopOptions = {}): void {
         normalizedSelector.baseDir,
       );
       if (result.kind === 'removed' || result.kind === 'absent') return;
+      // The service's launcher looks for what a version left running. Nothing
+      // is; the record is the service's, and stays.
+      if (
+        result.kind === 'durable-service' &&
+        process.env.STATION_SERVICE_LAUNCHER_STOP === '1'
+      )
+        return;
       if (result.kind === 'live-owner') {
         throw new Error(
           `Refusing to remove '${normalizedSelector.instanceId}': its registry owner is live (pid ${result.entry.pid}). No process was signalled.`,

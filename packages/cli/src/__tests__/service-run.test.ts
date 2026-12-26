@@ -433,7 +433,7 @@ describe('service supervisor', () => {
     );
     expect(start.mock.calls[0]?.[0]).toMatchObject({ onTrial: true });
     expect(onFailedStart).toHaveBeenCalledWith(
-      'Station has not started once: the last start could not begin.',
+      "Station's last start could not begin.",
     );
     expect(setTimer.mock.calls[0]?.[1]).toBeLessThan(1_000);
     expect(exit).toHaveBeenCalledWith(1);

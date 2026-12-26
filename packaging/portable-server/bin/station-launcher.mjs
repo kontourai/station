@@ -957,6 +957,7 @@ class Launcher {
       {
         cwd: paths.dir,
         stdio: ['ignore', 'inherit', 'inherit'],
+        env: { ...process.env, STATION_SERVICE_LAUNCHER_STOP: '1' },
         timeout: this.timings.ownStopTimeoutMs,
         windowsHide: true,
       },

@@ -3051,7 +3051,9 @@ service launcher's update state for a prebuilt-archive install, as
 runtime files. Since #3851 it also carries:
 - the `staged` state;
 - an optional request `intent` (`stage`, `apply` or `update`);
-- the staging phase (`ServiceStagePhase`) and its byte counts.
+- the staging phase (`ServiceStagePhase`) and its byte counts;
+- `lastStart`, what the last failed start of the new version came to, in one
+  sentence.
 
 The module also owns the server's own view of its update:
 `ServerUpdateState` and `ServerUpdateRunningTurns`. Its shared

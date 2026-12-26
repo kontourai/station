@@ -34,7 +34,7 @@ describe('what failed starts leave beside the start lock', () => {
       lastAt: 3_000,
     });
     expect(readStartRecord(runDir, 'container')!.says).toBe(
-      'Station has not started 3 times in a row: the last start stood still at “tasks” (40 of 125).',
+      'Station failed to start 3 times in a row: the last start stood still at “tasks” (40 of 125).',
     );
     // No half-written file is left, and nothing but step, counts and times.
     expect(readdirSync(runDir)).toEqual(['start-container.json']);
@@ -82,7 +82,7 @@ describe('what failed starts leave beside the start lock', () => {
     }
     after({ reason: 'port-taken', code: 75 });
     expect(readStartRecord(runDir, 't')!.says).toBe(
-      'Station has not started once: the last start found that another program uses its port.',
+      "Station's last start found that another program uses its port.",
     );
   });
 
@@ -146,7 +146,7 @@ describe('what failed starts leave beside the start lock', () => {
     expect(record.failures).toBe(3);
     expect(recordStartThatCouldNotBegin(home, 't', 4_000)).toMatchObject({
       failures: 4,
-      says: 'Station has not started 4 times in a row: the last start could not begin.',
+      says: 'Station failed to start 4 times in a row: the last start could not begin.',
     });
     expect(timeToStandStill(readStartRecord(runDir, 't'), 60_000)).toBe(60_000);
   });
