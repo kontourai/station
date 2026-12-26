@@ -531,7 +531,7 @@ jobs:
       - name: Mint version PR installation token
         if: steps.version-operation.outputs.version-pr == 'true' && steps.version-operation.outputs.skip-empty-version != 'true'
         id: version-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.STATION_AUTOMATION_APP_ID }}
           private-key: ${{ secrets.STATION_AUTOMATION_APP_PRIVATE_KEY }}
@@ -599,7 +599,7 @@ jobs:
         # v2 pushes via the GitHub API BY DEFAULT (push-with-git-cli: false),
         # which is the same no-persisted-credentials model commitMode:
         # github-api gave us on v1 — the fleet checkout still persists none.
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           # v2 requires the token as an INPUT; the GITHUB_TOKEN env var is
           # explicitly not a substitute (v2.0.0 release notes).
@@ -680,7 +680,7 @@ jobs:
       - name: Mint the ledger push token
         id: ledger_token
         if: env.PUBLISH_RUN == 'true' && steps.changesets.outputs.published == 'true'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
