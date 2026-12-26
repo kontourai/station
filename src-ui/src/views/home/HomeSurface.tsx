@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -23,7 +23,7 @@ import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import { finishedChats } from './finished-chats';
 import { HomeBoardFrame } from './HomeBoardFrame';
-import { readCardSizes } from './home-card-sizes';
+import { clearCardSizes, hadWork, readCardSizes } from './home-card-sizes';
 import type { useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
 
@@ -99,8 +99,14 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
   const [homeShown, setHomeShown] = useState(false);
   // What the page held last time, read before any of it loads.
   const held = useMemo(() => readCardSizes(model.apiBase), [model.apiBase]);
+  // Somebody who had work here gets the message box at once. A Station that
+  // has been emptied since says so with its answer, and is new again.
+  const returning = hadWork(held);
+  useEffect(() => {
+    if (returning && model.firstSession) clearCardSizes(model.apiBase);
+  }, [returning, model.firstSession, model.apiBase]);
   const firstAnswer = useDegradedQueryState({
-    isPending: !homeShown && awaitingFirstRun,
+    isPending: !homeShown && awaitingFirstRun && !returning,
     timeoutMs: FIRST_RUN_ANSWER_WAIT_MS,
   });
   if (!homeShown && firstAnswer !== 'loading') setHomeShown(true);

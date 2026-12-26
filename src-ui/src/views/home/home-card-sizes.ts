@@ -61,6 +61,26 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
   };
 }
 
+/**
+ * Whether this Station had a Project or a chat here last time, so this is no
+ * first visit. It says nothing about what is there now.
+ */
+export const hadWork = (sizes: HomeCardSizes) =>
+  sizes.projects + sizes.loose + sizes.needs + sizes.working + sizes.finished >
+  0;
+
+/** Forgets the counts of a Station that turned out to be empty. */
+export function clearCardSizes(apiBase: string | undefined): void {
+  writeCardSizes(apiBase, {
+    charts: [],
+    needs: 0,
+    working: 0,
+    finished: 0,
+    projects: 0,
+    loose: 0,
+  });
+}
+
 /** Keeps what changed beside what was there. */
 export function writeCardSizes(
   apiBase: string | undefined,

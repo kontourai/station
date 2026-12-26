@@ -17,6 +17,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { readCardSizes, writeCardSizes } from '../home-card-sizes';
 
 const page = vi.hoisted(() => ({
   nothingInstalled: true,
@@ -911,6 +912,7 @@ function paragraph(text: string) {
 }
 
 describe('a first Home that cannot yet tell whether this is a first run', () => {
+  beforeEach(() => localStorage.clear());
   function renderAsking(overrides: Record<string, unknown>) {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -962,6 +964,41 @@ describe('a first Home that cannot yet tell whether this is a first run', () => 
     expect(
       screen.queryByRole('status', { name: 'Loading your Home' }),
     ).toBeNull();
+  });
+
+  test('somebody who had work here gets the message box at once, and keeps it', () => {
+    writeCardSizes('http://station.test', { projects: 2 });
+    const answer = renderAsking({ ...asking, apiBase: 'http://station.test' });
+    const form = screen.getByRole('form', { name: 'Start work' });
+    expect(
+      screen.queryByRole('status', { name: 'Loading your Home' }),
+    ).toBeNull();
+
+    answer({
+      apiBase: 'http://station.test',
+      firstSession: false,
+      projects: [{ slug: 'web', name: 'Web' }],
+    });
+
+    expect(screen.getByRole('form', { name: 'Start work' })).toBe(form);
+    expect(readCardSizes('http://station.test').projects).toBe(2);
+  });
+
+  test('a Station that was emptied, or another one, is not taken for one with work', async () => {
+    const emptied = { apiBase: 'http://station.test' };
+    writeCardSizes(emptied.apiBase, { projects: 2, finished: 1 });
+    const answer = renderAsking({ ...asking, ...emptied });
+    answer(emptied);
+    await screen.findByRole('heading', { name: 'Pick what will do the work' });
+    cleanup();
+
+    renderAsking({ ...asking, ...emptied });
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    cleanup();
+
+    writeCardSizes(emptied.apiBase, { projects: 2 });
+    renderAsking({ ...asking, apiBase: 'http://other.test' });
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
   });
 
   test('shows the ordinary Home after a short wait when the answer does not come', () => {
