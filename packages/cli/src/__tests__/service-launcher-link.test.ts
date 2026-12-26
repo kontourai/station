@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -204,6 +205,29 @@ describe('the versioned child of the service launcher (#2675 D)', () => {
     expect(harness.sent).toEqual([{ type: 'prepared', updateId: 'u-1' }]);
     harness.disconnect();
     expect(harness.gone).toHaveBeenCalledTimes(1);
+  });
+
+  test('notes that its launcher works again and again until the disk takes it', () => {
+    const name = 'station-launcher-0123456789abcdef.mjs';
+    const harness = linkHarness('active', undefined, {
+      STATION_SERVICE_LAUNCHER_FILE: name,
+    });
+    const runtime = join(harness.installRoot, 'runtime');
+    mkdirSync(runtime, { recursive: true });
+    const file = join(runtime, 'station-launcher.json');
+    const choice = { schema: 1, current: name, previous: null, tries: 1 };
+    writeFileSync(file, JSON.stringify({ ...choice, proven: false }));
+    const proven = () => JSON.parse(readFileSync(file, 'utf8')).proven;
+    // What the note is written to first can't be written.
+    const temp = `${file}.${process.pid}.tmp`;
+    mkdirSync(temp);
+    harness.link.tick();
+    harness.link.onReady();
+    harness.link.tick();
+    expect(proven()).toBe(false);
+    rmSync(temp, { recursive: true });
+    harness.link.tick();
+    expect(proven()).toBe(true);
   });
 
   test('hands the liveness entry to the launcher only while this supervisor owns it', () => {

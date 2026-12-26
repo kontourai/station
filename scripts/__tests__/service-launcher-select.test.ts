@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   installServiceLauncher,
@@ -27,6 +28,9 @@ const SELECT = resolve(
   import.meta.dirname,
   '../../packaging/portable-server/bin/station-launcher-select.mjs',
 );
+const HOME_LOCK = pathToFileURL(
+  resolve(import.meta.dirname, '../../packages/supervisor/src/home-lock.ts'),
+).href;
 let root = '';
 let runtime = '';
 
@@ -227,26 +231,144 @@ describe('the launcher an update brings', () => {
     expect(start().said).toMatch(/^second /);
   });
 
-  it('is ended when it hangs, but not while a person has to decide', () => {
-    const hanging = `
-import { realpathSync } from 'node:fs';
+  describe('that hangs', () => {
+    /** Runs on for `ms` without a word, then ends by itself with 7. */
+    const runsOn = (says: string, ms = 2_500, first = '') => `
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log('hangs');
-  setTimeout(() => process.exit(7), 2_500);
+  console.log(${JSON.stringify(says)});
+  ${first}
+  setTimeout(() => process.exit(7), ${ms});
 }
 `;
-    commit(version('2', hanging));
-    const patience = { STATION_LAUNCHER_TEST_PATIENCE_MS: '300' };
-    const asked = startWith(patience);
-    expect(asked).toMatchObject({ said: 'hangs', status: 1 });
-    expect(asked.stderr).toContain('ending it');
-    writeFileSync(
-      join(runtime, 'service-state.json'),
-      JSON.stringify({ update: { status: 'needs-operator' } }),
+    /** An hour is 300 ms, and the five with an update on the way 1.5 s. */
+    const quick = { STATION_LAUNCHER_TEST_MINUTE_MS: '5' };
+    const state = (status: string) =>
+      writeFileSync(
+        join(runtime, 'service-state.json'),
+        JSON.stringify({ update: { status } }),
+      );
+    const change = (values: string) => `
+  const file = new URL('./station-launcher.json', import.meta.url);
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ${values} }));`;
+
+    it('is ended, and the one before runs after two starts', () => {
+      commit(version('2', runsOn('hangs')));
+      const ended = startWith(quick);
+      expect(ended).toMatchObject({ said: 'hangs', status: 1 });
+      expect(ended.stderr).toContain('ending it');
+      expect(startWith(quick)).toMatchObject({ said: 'hangs', status: 1 });
+      expect(startWith(quick).said).toMatch(/^first /);
+    });
+
+    it('is left alone while a person has to decide', () => {
+      commit(version('2', runsOn('hangs')));
+      state('needs-operator');
+      expect(startWith(quick)).toMatchObject({ said: 'hangs', status: 7 });
+    });
+
+    it('gets longer while an update is on the way', () => {
+      commit(version('2', runsOn('updates', 1_000)));
+      state('pending');
+      expect(startWith(quick)).toMatchObject({ said: 'updates', status: 7 });
+      commit(version('3', runsOn('hangs', 20_000)));
+      expect(startWith(quick)).toMatchObject({ said: 'hangs', status: 1 });
+    });
+
+    // Each of these is a launcher under which a Station serves.
+    it('does not take the one before with it that runs in its place', () => {
+      writeFileSync(
+        join(runtime, 'station-launcher.mjs'),
+        runsOn('serves', 1_500),
+      );
+      commit(version('2', 'this is no JavaScript'));
+      expect(startWith(quick)).toMatchObject({ said: 'serves', status: 7 });
+    });
+
+    it.each([
+      ['a Station served under it', change('proven: true')],
+      [
+        'a further update brought another one meanwhile',
+        change(
+          "current: 'station-launcher-0123456789abcdef.mjs', proven: false",
+        ),
+      ],
+      [
+        'nobody can read the choice',
+        "writeFileSync(new URL('./station-launcher.json', import.meta.url), '');",
+      ],
+    ])('is not one when %s', (_what, does) => {
+      commit(version('2', runsOn('serves', 1_500, does)));
+      expect(startWith(quick)).toMatchObject({ said: 'serves', status: 7 });
+    });
+
+    // On Windows the one before runs at once, in the process that waited;
+    // elsewhere the service manager starts the service again.
+    it.each(['win32', 'linux'])(
+      'leaves its Station the time to end before the next one starts (%s)',
+      async (platform) => {
+        const home = join(root, 'home');
+        const says = join(root, 'says.log');
+        // The part of `service run` that matters here, with the real lock.
+        const station = join(root, 'station.mjs');
+        writeFileSync(
+          station,
+          `
+import { appendFileSync } from 'node:fs';
+import { homeIsLocked, lockHome } from ${JSON.stringify(HOME_LOCK)};
+const say = (what) => appendFileSync(${JSON.stringify(says)}, process.argv[2] + ' ' + what + '\\n');
+let gone = false;
+process.once('disconnect', () => { gone = true; });
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+if (homeIsLocked(${JSON.stringify(home)})) say('waits');
+while (homeIsLocked(${JSON.stringify(home)})) await wait(20);
+const lock = lockHome(${JSON.stringify(home)}, 0);
+if (!lock) { say('was second'); process.exit(1); }
+say('serves');
+while (!gone) await wait(20);
+await wait(1_000);
+say('ends');
+lock.release();
+`,
+        );
+        const withStation = (name: string, ms: number) =>
+          runsOn(
+            name,
+            ms,
+            `const { fork } = await import('node:child_process');
+  fork(${JSON.stringify(station)}, [${JSON.stringify(name)}], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });`,
+          );
+        writeFileSync(
+          join(runtime, 'station-launcher.mjs'),
+          withStation('before', 3_000),
+        );
+        commit(version('2', withStation('hanging', 20_000)));
+        const env = {
+          // Long enough for its Station to take the home.
+          STATION_LAUNCHER_TEST_MINUTE_MS: '25',
+          NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(`Object.defineProperty(process,'platform',{value:'${platform}'})`)}`,
+        };
+        startWith(env);
+        if (platform === 'linux') {
+          // Its second start, used up.
+          const file = join(runtime, 'station-launcher.json');
+          writeFileSync(file, JSON.stringify({ ...choice(), tries: 2 }));
+          startWith(env);
+        }
+        const lines = () => readFileSync(says, 'utf8').trim().split('\n');
+        await expect
+          .poll(lines, { timeout: 10_000 })
+          .toEqual([
+            'hanging serves',
+            'before waits',
+            'hanging ends',
+            'before serves',
+            'before ends',
+          ]);
+      },
+      30_000,
     );
-    expect(startWith(patience)).toMatchObject({ said: 'hangs', status: 7 });
-    expect(startWith(patience).said).toMatch(/^first /);
   });
 
   it('comes with a version whose commit it never heard of', () => {

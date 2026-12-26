@@ -12,9 +12,10 @@
 // has served under it once (`proven`), it gets MAX_TRIES starts; after that,
 // or when it cannot be loaded, `previous` runs, under which the update to
 // that version went through. So a launcher that does not work never keeps
-// the service from starting. One that hangs is ended after an hour. A start is one start by the service manager: on
-// Windows a launcher that runs on without Station ever serving uses up one
-// each time the task starts, not one each time it tries Station again.
+// the service from starting, and one that hangs is ended after an hour. A
+// start is one start by the service manager: on Windows a launcher that runs
+// on without Station ever serving uses up one each time the task starts, not
+// one each time it tries Station again.
 //
 // Only a launcher whose contents still match its name counts as there. When
 // the choice is missing, damaged or of a kind this file does not know, the
@@ -40,9 +41,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MAX_TRIES = 2;
-/** Longer than a start on trial takes that nothing is wrong with. */
-const PATIENCE_MS =
-  Number(process.env.STATION_LAUNCHER_TEST_PATIENCE_MS) || 60 * 60_000;
+/** What a launcher gets until a Station serves under it, in minutes. */
+const PATIENCE = 60;
+/** With an update on the way, which the launcher itself ends after four hours. */
+const PATIENCE_WITH_UPDATE = 300;
+const MINUTE_MS = Number(process.env.STATION_LAUNCHER_TEST_MINUTE_MS) || 60_000;
 const runtime = dirname(fileURLToPath(import.meta.url));
 const file = join(runtime, 'station-launcher.json');
 const NAME = /^station-launcher-[0-9a-f]{16}\.mjs$/;
@@ -104,28 +107,60 @@ function countTry(choice) {
 }
 
 /**
+ * Whether the launcher still has to show that it works: false once a Station
+ * served under it or an update brought another one, null when nobody can say.
+ */
+function isUnproven(name) {
+  try {
+    const choice = JSON.parse(readFileSync(file, 'utf8'));
+    if (choice.schema !== 1) return null;
+    return choice.current === name && choice.proven === false;
+  } catch {
+    return null;
+  }
+}
+
+function updateStatus() {
+  try {
+    return JSON.parse(readFileSync(join(runtime, 'service-state.json'), 'utf8'))
+      .update?.status;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * No service manager notices a launcher that runs on and does nothing. Ended
- * after PATIENCE_MS, it has used up one start, and the next one follows. Not
- * while a person has to decide what to do with the data: each start is a try
- * of its own then.
+ * when its patience is over, it has used up one start, and the next one
+ * follows. Only what is known to be unproven is ended, so that a Station that
+ * serves never is, and not while a person has to decide what to do with the
+ * data: each start is a try of its own then.
+ *
+ * Counted in minutes that this process saw, as a computer that sleeps gives a
+ * launcher no time to work, and anew when the update got any further.
+ *
+ * Returns what calls it off.
  */
 function endWhenItHangs(name, end) {
-  const timer = setTimeout(() => {
-    try {
-      const state = JSON.parse(
-        readFileSync(join(runtime, 'service-state.json'), 'utf8'),
-      );
-      if (state?.update?.status === 'needs-operator') return;
-    } catch {
-      // No record: nothing waits for a person.
-    }
-    if (readChoice().proven) return;
+  let minutes = 0;
+  let before = updateStatus();
+  const timer = setInterval(() => {
+    const status = updateStatus();
+    minutes = status === before ? minutes + 1 : 0;
+    before = status;
+    const patience = status === 'pending' ? PATIENCE_WITH_UPDATE : PATIENCE;
+    if (minutes < patience || status === 'needs-operator') return;
+    const unproven = isUnproven(name);
+    if (unproven === null) return;
+    clearInterval(timer);
+    if (!unproven) return;
     log(
-      `no Station came to serve under ${name} in ${Math.round(PATIENCE_MS / 60_000)} minutes; ending it`,
+      `no Station came to serve under ${name} in ${minutes} minutes; ending it`,
     );
     end();
-  }, PATIENCE_MS);
+  }, MINUTE_MS);
   timer.unref();
+  return () => clearInterval(timer);
 }
 
 async function run(name) {
@@ -153,7 +188,8 @@ function runBeside(name) {
       env: { ...process.env, STATION_SERVICE_LAUNCHER_FILE: name },
     },
   );
-  endWhenItHangs(name, () => child.kill());
+  // Its Station notices that and stops; the next one waits for the home.
+  const callOff = endWhenItHangs(name, () => child.kill());
   const wrapper = process.ppid;
   const watch = setInterval(() => {
     try {
@@ -165,6 +201,7 @@ function runBeside(name) {
   return new Promise((resolve) => {
     const ended = (code) => {
       clearInterval(watch);
+      callOff();
       resolve(code);
     };
     child.once('error', () => ended(1));
@@ -194,14 +231,16 @@ async function main() {
   }
   if (process.platform === 'win32') {
     const code = await runBeside(choice.current);
-    if (code === 0 || readChoice().proven) process.exit(code);
+    if (code === 0 || isUnproven(choice.current) === false) process.exit(code);
     log(`${choice.current} ended with ${code}; running the launcher before it`);
     return run(choice.previous);
   }
-  endWhenItHangs(choice.current, () => process.exit(1));
+  const callOff = endWhenItHangs(choice.current, () => process.exit(1));
   try {
     await run(choice.current);
   } catch (error) {
+    // It must not end the one before, which runs in this process.
+    callOff();
     log(
       `${choice.current} could not be loaded (${error.message}); running the launcher before it`,
     );

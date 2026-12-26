@@ -525,6 +525,24 @@ export function createServiceLauncherLink(
     }
   };
 
+  // The launcher is ended after an hour unless this is noted, so a disk that
+  // was full for a moment must not be the last word.
+  let serves = false;
+  let noted = false;
+  let said = false;
+  const noteThatItWorks = (): void => {
+    try {
+      proveServiceLauncher(context.installRoot, dependencies.env);
+      noted = true;
+    } catch (error) {
+      if (!said)
+        log(
+          `Station could not note that its service launcher works: ${(error as Error).message}`,
+        );
+      said = true;
+    }
+  };
+
   dependencies.onMessage((raw) => {
     const message = raw as LauncherMessage | null;
     if (!message || typeof message !== 'object') return;
@@ -567,13 +585,8 @@ export function createServiceLauncherLink(
       if (role === 'trial' && context.updateId)
         send({ type: 'prepared', updateId: context.updateId });
       if (role !== 'active') return;
-      try {
-        proveServiceLauncher(context.installRoot, dependencies.env);
-      } catch (error) {
-        log(
-          `Station could not note that its service launcher works: ${(error as Error).message}`,
-        );
-      }
+      serves = true;
+      noteThatItWorks();
       // An update cut off right after its commit, or one an installer made
       // while the service stood still, told nobody to bring it.
       bringLauncher(false);
@@ -591,6 +604,7 @@ export function createServiceLauncherLink(
         send({ type: 'start-failed', updateId: context.updateId, says });
     },
     tick() {
+      if (serves && !noted) noteThatItWorks();
       if (role !== 'active' || busy || !existsSync(paths.request)) return;
       busy = true;
       let request: ServiceUpdateRequest | null = null;
