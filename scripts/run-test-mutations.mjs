@@ -33,11 +33,7 @@ const exactReplace = (source, before, after) => {
   return source.replace(before, after);
 };
 export function removeEmptyRender(source) {
-  return exactReplace(
-    source,
-    'showEmpty && !narrowed && !snoozedCount ? (',
-    'false ? (',
-  );
+  return exactReplace(source, ': emptyLabels[tab]', ': undefined');
 }
 export const MUTATIONS = [
   {
@@ -1616,10 +1612,10 @@ export const MUTATIONS = [
   {
     id: 'empty-render',
     test: 'src-ui/src/__tests__/NotificationsPage.test.tsx',
-    failure: 'an empty inbox says Nothing needs you',
+    failure: 'an empty inbox says Nothing needs your attention',
     files: [
       {
-        path: 'src-ui/src/pages/NotificationsPage.tsx',
+        path: 'src-ui/src/pages/NotificationInbox.tsx',
         change: removeEmptyRender,
       },
     ],

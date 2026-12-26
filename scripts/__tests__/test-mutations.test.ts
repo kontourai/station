@@ -93,8 +93,10 @@ test('preserves intervening edits while restoring other owned files', async () =
 
 test('empty-render injection changes the Inbox branch and refuses missing or ambiguous targets', () => {
   const branch =
-    'showEmpty && !narrowed && !snoozedCount ? (<Empty />) : undefined';
-  expect(removeEmptyRender(branch)).toBe('false ? (<Empty />) : undefined');
+    "listEmptyTitle={missing ? 'No other requests' : emptyLabels[tab]}";
+  expect(removeEmptyRender(branch)).toBe(
+    "listEmptyTitle={missing ? 'No other requests' : undefined}",
+  );
   for (const invalid of ['<Empty />', `${branch}; ${branch}`]) {
     expect(() => removeEmptyRender(invalid)).toThrow(
       'Mutation landmark missing or ambiguous',
