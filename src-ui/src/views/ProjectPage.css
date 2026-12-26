@@ -291,8 +291,48 @@
 .project-page__task-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-bottom: var(--k-space-3);
+}
+
+.project-page__task-options {
+  margin-top: var(--k-space-1);
+  grid-column: 1 / -1;
+}
+
+.project-page__task-form button[aria-expanded] {
+  min-width: max(var(--st-touch), 9ch);
+}
+
+.project-page__task-form .control {
+  min-width: 0;
+  background: var(--k-panel);
+  font-size: var(--st-body);
+}
+
+.project-page__task-form > .control--input,
+.project-page__task-options .select .control--select {
+  min-height: max(var(--touch-target-min, 0px), var(--st-control-h));
+  padding-block: var(--k-space-1);
+}
+
+.project-page__task-options .field__label {
+  font-family: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--k-text);
+}
+
+@media (max-width: 768px) {
+  .project-page__task-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-page__task-form .action-row {
+    justify-content: space-between;
+  }
 }
 
 .project-page__task-input {

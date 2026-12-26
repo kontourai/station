@@ -2011,7 +2011,15 @@ unavailable.
 
 ## Start Your First Task
 
-1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
+Open **Tasks** in a Project and choose **New task**, or choose **New task**
+from the Project’s sidebar menu. Enter a title and choose **Create**. This
+adds the Task to the list and leaves the title field ready for the next one.
+The agent waits until you start work. **More** lets you add a plan and
+choose from the Project’s agents. Folding these options keeps your changes.
+
+To work out the plan with an agent first, follow these steps.
+
+1. Choose **More** and **Plan in chat**. Review the draft before sending it. Use the chat’s Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
 3. Choose **Create Task** on the proposal to keep its plan and linked chat. The Task opens with its plan and references; accepting does not assign an Agent or start an execution Session.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
