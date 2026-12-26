@@ -241,6 +241,7 @@ export class UsageTelemetryService {
     null;
   private lastFailure: ProductTelemetryDeliveryStatus['lastFailure'] = null;
   private latestDelivery: 'never' | 'acknowledged' | 'failed' = 'never';
+  private failingSince: string | null = null;
   /** Interval and batch-full flushes wait until then after a retryable failure. */
   private retryNotBefore = 0;
   private consecutiveRetryableFailures = 0;
@@ -1130,6 +1131,7 @@ export class UsageTelemetryService {
         ? { ...this.lastAcknowledged }
         : null,
       lastFailure: this.lastFailure ? { ...this.lastFailure } : null,
+      failingSince: this.failingSince,
       probe: this.probeSnapshot(),
       ...(operator.managedDenial !== undefined
         ? { managedDenial: operator.managedDenial }
@@ -1281,6 +1283,7 @@ export class UsageTelemetryService {
     if (this.enabled !== (nextTier === 'full') || destinationChanged) {
       this.deliveryEpoch++;
       this.latestDelivery = 'never';
+      this.failingSince = null;
       this.lastFailure = null;
       this.resetRetry();
       this.warnedFailure = undefined;
@@ -1929,6 +1932,7 @@ export class UsageTelemetryService {
           eventCount: receipt.eventIds.length,
         };
         this.latestDelivery = 'acknowledged';
+        this.failingSince = null;
         this.resetRetry();
         this.warnedFailure = undefined;
         this.recordBatch('acknowledged');
@@ -1938,6 +1942,7 @@ export class UsageTelemetryService {
         this.counts.failedAttempts++;
         this.lastFailure = failure;
         this.latestDelivery = 'failed';
+        this.failingSince ??= new Date().toISOString();
         this.recordOutcome('batch_failed');
         if (isPermanentTelemetryFailure(failure)) {
           // Resending cannot change a 4xx judgement of the request, so the
