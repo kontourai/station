@@ -273,7 +273,7 @@ export function TaskAway({
                 Open review
               </Button>
             )}
-            {cancelled && (
+            {cancelled ? (
               <Button
                 disabled={busy || stale}
                 onClick={() => {
@@ -283,15 +283,14 @@ export function TaskAway({
               >
                 <PlusGlyph /> New handoff
               </Button>
-            )}
-            {active && (
+            ) : active ? (
               <Button
                 disabled={busy}
                 onClick={() => submit({ action: 'stop-away' })}
               >
                 Stop follow-ups
               </Button>
-            )}
+            ) : null}
           </div>
         </section>
       )}
