@@ -200,6 +200,10 @@ a.home-stats__row:hover .home-stats__bar-name {
   inline-size: 2rem;
   color: var(--k-text-muted);
 }
+.home-stats__icon > svg {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
+}
 .home-stats__bar-name:has(> .home-stats__icon) {
   display: flex;
   align-items: center;

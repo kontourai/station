@@ -196,7 +196,7 @@
   box-sizing: border-box;
   overflow: hidden;
   border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-lg, var(--k-radius-md));
+  border-radius: var(--st-radius-card);
   background: var(--k-panel);
 }
 .home-board__card[data-list="projects"] {

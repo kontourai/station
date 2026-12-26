@@ -423,10 +423,12 @@ for (const width of [390, 834, 1440, 2200]) {
               (await target.textContent()) ?? '',
             ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         if (width === 390)
-          expect(
-            await page
-              .locator('.home-board .info-tip__trigger')
-              .evaluate((node) => {
+          for (const target of await page
+            // A Project's link reaches down over its line of Tasks.
+            .locator('.home-board .info-tip__trigger, .home-projects__name > a')
+            .all())
+            expect(
+              await target.evaluate((node) => {
                 const { width: wide, height } = getComputedStyle(
                   node,
                   '::before',
@@ -436,7 +438,8 @@ for (const width of [390, 834, 1440, 2200]) {
                   Number.parseFloat(height),
                 );
               }),
-          ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+              (await target.textContent()) ?? '',
+            ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         await page.screenshot({
           path: testInfo.outputPath(`home-${width}-${theme}.png`),
           fullPage: true,
@@ -629,6 +632,45 @@ for (const width of [390, 1440]) {
     expect(reads).toEqual([]);
   });
 }
+
+for (const [width, path] of [
+  [390, /^\/projects\/station(\/overview)?$/],
+  [1440, /^\/projects\/station\/layouts\/tasks$/],
+] as const)
+  test(`the line of Tasks opens its ${width === 390 ? 'Project' : 'Tasks'} at ${width}px`, async ({
+    page,
+  }) => {
+    await openHome(page, { width });
+    await page.route('**/api/projects/station/layouts/tasks', (route) =>
+      route.fulfill(
+        json({
+          id: 'layout-tasks',
+          projectSlug: 'station',
+          type: 'tasks',
+          name: 'Tasks',
+          slug: 'tasks',
+          config: {},
+        }),
+      ),
+    );
+    const line = part(page, /^Your projects$/)
+      .getByRole('listitem')
+      .locator('.home-projects__tasks > a')
+      .first();
+    await line.scrollIntoViewIfNeeded();
+    const { x, y, width: wide, height } = await box(line);
+    await page.mouse.click(x + wide / 2, y + height / 2);
+    await expect.poll(() => new URL(page.url()).pathname).toMatch(path);
+  });
+
+test("a question's row says it once: on its button", async ({ page }) => {
+  await openHome(page, { width: 1440 });
+  const row = part(page, /^Needs you/)
+    .getByRole('listitem')
+    .filter({ hasText: 'Pick the tax regions' });
+  await expect(row.getByRole('button', { name: /^Answer:/ })).toBeVisible();
+  await expect(row).not.toContainText('Needs an answer');
+});
 
 test('Needs you says the number the bell and the panel say', async ({
   page,

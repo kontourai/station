@@ -807,7 +807,7 @@
   inset-inline: 0;
   gap: 0;
   border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-lg, var(--k-radius-md));
+  border-radius: var(--st-radius-card);
   background: var(--k-panel);
 }
 .start-composer[data-rest] > .start-composer__box {
@@ -820,7 +820,7 @@
 /* The last line reaches the form's frame, and its words start where the
    message's do (less a picker's inset). */
 .start-composer[data-rest] .start-composer__edge.attached-notice--line {
-  --composer-frame-radius: var(--k-radius-lg, var(--k-radius-md));
+  --composer-frame-radius: var(--st-radius-card);
   margin: 0 calc(-1 * var(--k-space-2)) calc(-1 * var(--k-space-2))
     calc(-1 * var(--k-space-3));
 }

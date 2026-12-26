@@ -64,7 +64,8 @@ export function NeedRow({
         {need.place}
         {'work' in target && <WorkDraft item={target.work} />}
         {need.by && <span className="need-row__by"> · {need.by}</span>}
-        {need.what && ` · ${need.what}`}
+        {/* "Answer" on the button already says that it needs one. */}
+        {need.what && need.kind !== 'answer' && ` · ${need.what}`}
       </span>
     </>
   );

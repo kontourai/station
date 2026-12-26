@@ -227,6 +227,8 @@ span.home-projects__days {
 
   & > svg {
     align-self: center;
+    inline-size: var(--st-icon-sm);
+    block-size: var(--st-icon-sm);
   }
 }
 .home-projects__tasks > a:hover {
@@ -282,6 +284,19 @@ span.home-projects__days {
 }
 .home-projects__tasks [data-titled] {
   display: none;
+}
+/* Two lines of text are too close for two fingers: all above the last chat
+   opens the Project. In columns the count opens its Tasks. */
+@container home-board (inline-size < 46rem) {
+  .home-projects__row {
+    position: relative;
+  }
+  .home-projects__name > a::before {
+    position: absolute;
+    inset: 0 0 auto;
+    block-size: 3.5rem;
+    content: "";
+  }
 }
 @container home-board (inline-size >= 46rem) {
   .home-projects__names,
