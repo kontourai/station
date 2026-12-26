@@ -552,12 +552,12 @@
     "githubAutomationObservations": {
       "type": "boolean",
       "default": false,
-      "description": "Observe configured GitHub automation sources, including new issues and pull requests, without starting agents. Default off."
+      "description": "Observe configured GitHub automation sources, including new issues and pull requests, and accept signed GitHub webhooks, without starting agents. Default off."
     },
     "githubAutomationTasks": {
       "type": "boolean",
       "default": false,
-      "description": "Let granted, live GitHub automation rules start Tasks, including rules in steps. Default off."
+      "description": "Let granted GitHub automation rules start Tasks or post into a chat, and let agents watch pull requests and workflow runs. Default off."
     },
     "isolatedGitHubRepairs": {
       "type": "boolean",
