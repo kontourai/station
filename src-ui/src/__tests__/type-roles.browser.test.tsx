@@ -44,19 +44,12 @@ const WIDTHS = [
   ['1440', DESKTOP],
 ] as const;
 
-const FONT_DIRS = [
-  'src-ui/public/fonts',
-  'node_modules/@kontourai/ui/tokens/fonts',
-];
-
 /** Serve the web fonts the stylesheets name, so a family is the one drawn. */
 async function serveFonts(page: Page) {
   await page.route('**/*.woff2', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop()!;
-    const file = FONT_DIRS.map((dir) => resolve(ROOT, dir, name)).find(
-      existsSync,
-    );
-    return file ? route.fulfill({ path: file }) : route.abort();
+    const file = resolve(ROOT, 'src-ui/public/fonts', name);
+    return existsSync(file) ? route.fulfill({ path: file }) : route.abort();
   });
 }
 
@@ -602,12 +595,7 @@ for (const [width, viewport] of WIDTHS) {
       // faces again so the page loads them.
       await serveFonts(page);
       await page.addStyleTag({
-        content: [
-          'src-ui/src/fonts.css',
-          'node_modules/@kontourai/ui/tokens/fonts.css',
-        ]
-          .map((file) => resolveCssImports(resolve(ROOT, file)))
-          .join('\n'),
+        content: resolveCssImports(resolve(ROOT, 'src-ui/src/fonts.css')),
       });
       // One tool row open, for its command and output.
       await page.locator('.tool-call__line').first().click();
@@ -891,10 +879,6 @@ const OFF_SYSTEM_WEIGHTS: Array<[weight: number, element: RegExp]> = [
   [700, /^span\.brand-icon__initials$/],
 ];
 
-// The kit's own controls draw the kit's face until an Interface font is
-// chosen (theming.md, "Text size and fonts"); everything else is Station's.
-const KIT_FACE = /^(button\.button\b|select\.control\b)/;
-
 test('every role draws at a known size, weight and face, and no text is under the floor', () => {
   expect([...inventory.keys()]).toEqual(WIDTHS.map(([width]) => width));
   const roled = new Map<string, RoleSample[]>();
@@ -952,18 +936,10 @@ test('every role draws at a known size, weight and face, and no text is under th
         )
       )
         findings.push(`${at}: a weight outside regular, medium and strong`);
-      // A face the stylesheets load, never the browser's own default.
-      if (sample.drawn === null)
-        findings.push(`${at}: not a Station or kit face`);
-      const mono = /mono/i.test(sample.drawn ?? sample.family);
-      if (mono !== (sample.role === 'monospace/code'))
-        findings.push(
-          `${at}: ${mono ? 'the code face on text that is not code' : 'code in the interface face'}`,
-        );
-      if ((sample.drawn === 'Hanken Grotesk') !== KIT_FACE.test(element))
-        findings.push(
-          `${at}: the kit's face outside a kit control, or a kit control without it`,
-        );
+      const face =
+        sample.role === 'monospace/code' ? 'JetBrains Mono' : 'DM Sans';
+      if (sample.drawn !== face)
+        findings.push(`${at}: expected the loaded ${face} face`);
     }
   }
   writeFileSync(resolve(OUT, 'summary.md'), `${summary.join('\n')}\n`);

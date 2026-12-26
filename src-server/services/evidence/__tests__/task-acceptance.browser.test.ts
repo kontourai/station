@@ -187,6 +187,24 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
             return text.getClientRects().length;
           }),
         ).toBe(1);
+        const actionType = await page
+          .locator('.task-code-review__controls')
+          .evaluate((row) => {
+            const type = (element: Element) => {
+              const style = getComputedStyle(element);
+              return [
+                style.fontFamily,
+                style.fontSize,
+                style.fontWeight,
+                style.lineHeight,
+              ];
+            };
+            return {
+              picker: type(row.querySelector('.choice-menu__value')!),
+              request: type(row.querySelector('.action-row button')!),
+            };
+          });
+        expect(actionType.picker).toEqual(actionType.request);
         const picker = (await reviewer.boundingBox())!;
         const request = (await page
           .getByRole('button', { name: 'Request review', exact: true })

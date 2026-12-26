@@ -2,15 +2,10 @@
    Import this file first in index.css.
    Color tokens stay in the themed :root blocks in index.css. */
 
-:root {
-  /* Font families. The person's interface and code fonts (Settings →
-     Appearance) arrive as inline `--st-font-ui` and `--st-font-mono` on the
-     root, with the kit's `--k-font-ui` and `--k-font-mono` set to the same
-     stack (lib/font-preferences.ts, public/startup-theme.js); the stacks after
-     the comma are Station's own, used when none is chosen, and the kit keeps
-     its own faces then. Read a family token (--k-font-* in new CSS), never a
-     literal: a font setting changes them in one place. */
-  --font-sans: var(
+/* The kit loads after this sheet. Keep one default stack for every control
+   and its surrounding text. Inline Appearance preferences still take priority. */
+html:root {
+  --k-font-ui: var(
     --st-font-ui,
     "DM Sans",
     "DM Sans Fallback",
@@ -18,7 +13,7 @@
     system-ui,
     sans-serif
   );
-  --font-mono: var(
+  --k-font-mono: var(
     --st-font-mono,
     "JetBrains Mono",
     "JetBrains Mono Fallback",
@@ -27,20 +22,8 @@
     "Cascadia Code",
     monospace
   );
-}
-
-/* The kit's family tokens with the metric-matched fallbacks from fonts.css
-   second, so the kit faces swap in without moving anything. Otherwise the
-   kit's own stacks, restated: `html:root` outranks the kit's later `:root`
-   declaration, and a person's font choice (inline on the root) outranks
-   both. */
-html:root {
-  --k-font-ui:
-    "Hanken Grotesk", "Hanken Grotesk Fallback", ui-sans-serif, system-ui,
-    -apple-system, "Segoe UI", sans-serif;
-  --k-font-mono:
-    "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular,
-    Menlo, monospace;
+  --font-sans: var(--k-font-ui);
+  --font-mono: var(--k-font-mono);
 }
 
 :root {

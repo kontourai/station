@@ -201,6 +201,7 @@ export function ActionOverflowMenu({
   triggerText,
   triggerGlyph,
   triggerVariant = 'secondary',
+  triggerSize = 'sm',
   triggerProps,
   matchTriggerWidth = false,
   closeOnBack = false,
@@ -266,6 +267,7 @@ export function ActionOverflowMenu({
   triggerText?: React.ReactNode;
   triggerGlyph?: React.ReactNode;
   triggerVariant?: 'primary' | 'secondary';
+  triggerSize?: 'sm' | 'md';
   /** A form field's label target, and keys a choice opens on. */
   triggerProps?: Pick<
     React.ComponentPropsWithoutRef<'button'>,
@@ -776,7 +778,7 @@ export function ActionOverflowMenu({
         {...triggerProps}
         ref={setTrigger}
         type="button"
-        className={`${triggerClassName ?? (triggerText && triggerVariant === 'primary' ? '' : 'action-overflow__trigger')} ${triggerText ? `button button--${triggerVariant} button--small action-overflow__trigger--labelled action-overflow__trigger--${triggerVariant}` : ''}${open ? ' is-active' : ''}`}
+        className={`${triggerClassName ?? (triggerText && triggerVariant === 'primary' ? '' : 'action-overflow__trigger')} ${triggerText ? `button button--${triggerVariant}${triggerSize === 'sm' ? ' button--small' : ''} action-overflow__trigger--labelled action-overflow__trigger--${triggerVariant}` : ''}${open ? ' is-active' : ''}`}
         // The count is part of the NAME, not only a painted badge: the badge is
         // `aria-hidden` (it is a glyph for the same fact), so without this a
         // screen reader would hear no difference between an idle dock and one

@@ -47,8 +47,13 @@ button.choice-trigger.choice-trigger--field {
     var(--touch-target-min, 0px),
     calc(var(--k-space-6) + var(--k-space-2))
   );
-  border-color: var(--k-line-strong);
   border-radius: var(--k-radius-control);
+}
+button.choice-trigger.choice-trigger--action {
+  border-radius: var(--st-radius-control);
+}
+button.choice-trigger:is(.choice-trigger--action, .choice-trigger--field) {
+  border-color: var(--k-line-strong);
   background: var(--k-panel-raised);
 }
 button.choice-trigger--field

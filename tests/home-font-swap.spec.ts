@@ -152,19 +152,16 @@ for (const width of [360, 390, 1440]) {
   }
 }
 
-// The kit's faces (Hanken Grotesk for every shell Button and kit control, IBM
-// Plex Mono for kit code) swap in on the same boot. Their fallbacks are
-// metric-matched to Arial and Menlo, so the swap moves no control.
-// The project page draws a dozen controls in them, so it is the probe; Home
-// has only Start.
+// The Project toolbar exercises several controls together during the same
+// swap as the page title. Home has only Start.
 for (const [path, width, ready] of [
   ['/projects/station', 1440, { role: 'button', name: 'Task' }],
 ] as const) {
-  test(`keeps kit-font controls in place through the font swap on ${path} at ${width}px`, async ({
+  test(`keeps Project controls in place through the font swap on ${path} at ${width}px`, async ({
     page,
   }) => {
     const hasArial = await page.evaluate(async () => {
-      const face = new FontFace('Kit font prerequisite', 'local("Arial")');
+      const face = new FontFace('Project font prerequisite', 'local("Arial")');
       try {
         await face.load();
         return face.status === 'loaded';
@@ -172,7 +169,10 @@ for (const [path, width, ready] of [
         return false;
       }
     });
-    test.skip(!hasArial, 'Requires the local Arial the kit fallback uses.');
+    test.skip(
+      !hasArial,
+      'Requires the local Arial the interface fallback uses.',
+    );
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockTaskFirstHome(page, { historyCount: 8 });
@@ -183,7 +183,7 @@ for (const [path, width, ready] of [
     });
     let fontRequests = 0;
     await page.route(
-      /\/(hanken-grotesk|ibm-plex-mono)-[^/]*\.woff2$/,
+      /\/fonts\/(dm-sans|jetbrains-mono)-[^/]*\.woff2$/,
       async (route) => {
         fontRequests += 1;
         await fontGate;
@@ -196,13 +196,19 @@ for (const [path, width, ready] of [
         page.getByRole(ready.role, { name: ready.name, exact: true }),
       ).toBeVisible({ timeout: 15_000 });
       await expect.poll(() => fontRequests).toBeGreaterThan(0);
-      // Every visible run of text drawn in a kit face, by its words.
-      const kitText = () =>
+      const task = page.getByRole(ready.role, {
+        name: ready.name,
+        exact: true,
+      });
+      await expect(task).toHaveCSS('font-family', /^"DM Sans"/);
+      // Repeated labels must compare with their own occurrence.
+      const projectText = () =>
         page.evaluate(() => {
           const boxes: Array<[string, number, number, number, number]> = [];
-          for (const node of document.querySelectorAll<HTMLElement>('body *')) {
-            const family = getComputedStyle(node).fontFamily;
-            if (!/^"(Hanken Grotesk|IBM Plex Mono)"/.test(family)) continue;
+          const occurrences = new Map<string, number>();
+          for (const node of document.querySelectorAll<HTMLElement>(
+            'button, button *, .control, .badge, .page__title, code',
+          )) {
             const own = [...node.childNodes]
               .filter((child) => child.nodeType === Node.TEXT_NODE)
               .map((child) => child.textContent ?? '')
@@ -210,16 +216,27 @@ for (const [path, width, ready] of [
               .trim();
             const box = node.getBoundingClientRect();
             if (!own || box.width === 0 || box.height === 0) continue;
-            boxes.push([own, box.x, box.y, box.width, box.height]);
+            const family = getComputedStyle(node).fontFamily;
+            if (!/^"(DM Sans|JetBrains Mono)"/.test(family))
+              throw new Error(`${own} uses ${family}`);
+            const count = (occurrences.get(own) ?? 0) + 1;
+            occurrences.set(own, count);
+            boxes.push([
+              `${own} #${count}`,
+              box.x,
+              box.y,
+              box.width,
+              box.height,
+            ]);
           }
           return boxes;
         });
       // Settle on the fallback first: the layout the swap must keep.
       await page.evaluate(async () => {
         for (const font of [
-          '500 14px "Hanken Grotesk Fallback"',
-          '600 14px "Hanken Grotesk Fallback"',
-          '400 13px "IBM Plex Mono Fallback"',
+          '500 14px "DM Sans Fallback"',
+          '600 14px "DM Sans Fallback"',
+          '400 13px "JetBrains Mono Fallback"',
         ])
           await document.fonts.load(font);
         await new Promise<void>((resolve) =>
@@ -227,30 +244,31 @@ for (const [path, width, ready] of [
         );
       });
       expect(
-        await page.evaluate(() =>
-          document.fonts.check('500 14px "Hanken Grotesk"'),
-        ),
+        await page.evaluate(() => document.fonts.check('500 14px "DM Sans"')),
       ).toBe(false);
-      const before = await kitText();
-      expect(before.length).toBeGreaterThan(0);
+      const before = await projectText();
+      expect(before.map(([label]) => label)).toContain('Task #1');
       releaseFonts();
       await page.evaluate(async () => {
-        await document.fonts.load('500 14px "Hanken Grotesk"');
-        await document.fonts.load('400 13px "IBM Plex Mono"');
+        for (const face of [
+          '500 14px "DM Sans"',
+          '400 13px "JetBrains Mono"',
+        ]) {
+          if (!(await document.fonts.load(face)).length)
+            throw new Error(`Missing font ${face}`);
+        }
         await document.fonts.ready;
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         );
       });
       expect(
-        await page.evaluate(() =>
-          document.fonts.check('500 14px "Hanken Grotesk"'),
-        ),
+        await page.evaluate(() => document.fonts.check('500 14px "DM Sans"')),
       ).toBe(true);
       const after = new Map(
-        (await kitText()).map(([text, ...box]) => [text, box]),
+        (await projectText()).map(([text, ...box]) => [text, box]),
       );
-      // Single glyphs keep some error (Arial is not Hanken letter by
+      // Single glyphs keep some error (Arial is not DM Sans letter by
       // letter), so the fit is held over the run of text, in pixels: an
       // unmatched system-ui fallback moves it over 3%, and its taller line
       // boxes change heights.

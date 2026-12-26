@@ -349,6 +349,7 @@ export function TaskAway({
               <strong>{away.plan?.goal}</strong>
               <div className="task-away__limits">
                 <ChoiceMenu
+                  appearance="action"
                   label="Follow up for"
                   icon={<ClockGlyph />}
                   value={String(hours)}
@@ -360,6 +361,7 @@ export function TaskAway({
                   onChange={(value) => setHours(Number(value))}
                 />
                 <ChoiceMenu
+                  appearance="action"
                   label="Maximum follow-ups"
                   icon={<SendGlyph />}
                   value={String(maxWakes)}

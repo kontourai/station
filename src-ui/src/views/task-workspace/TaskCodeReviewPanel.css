@@ -24,7 +24,7 @@
 }
 .task-code-review__note {
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-meta);
 }
 .task-code-review__details,
 .task-code-review__request,
@@ -41,7 +41,7 @@
 }
 .task-code-review dt {
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-meta);
 }
 .task-code-review :is(p, dd, li, code) {
   overflow-wrap: anywhere;
@@ -55,10 +55,6 @@
   display: grid;
   gap: var(--k-space-4);
 }
-.task-code-review .control {
-  font-size: max(var(--st-prose), var(--st-field-floor));
-}
-
 .task-code-review__choices {
   display: grid;
   min-width: 0;
@@ -88,14 +84,14 @@
 
 .task-requirements__result,
 .task-requirements__label {
-  font-size: var(--k-text-md);
+  font-size: var(--st-body);
 }
 
 .task-code-review__line,
 .task-requirements__meta,
 .task-requirements .disclosure-toggle {
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-meta);
 }
 
 .task-code-review__line {
@@ -145,7 +141,7 @@
   min-width: 0;
   justify-items: start;
   gap: var(--k-space-2);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-meta);
 }
 
 .verification-proof-strip .task-requirements__details p + p {

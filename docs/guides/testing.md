@@ -3994,9 +3994,9 @@ Sessions.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
-`tests/helpers/task-first-home.ts`. A seventh case holds the kit's Hanken
-Grotesk and IBM Plex Mono on the Project page at 1440 pixels and checks that
-text drawn in them keeps its height and its summed width (within 2.5%) when the
+`tests/helpers/task-first-home.ts`. A seventh case delays DM Sans and
+JetBrains Mono on the Project page at 1440 pixels. It checks that the Task
+button uses the interface face and that visible control and title text keeps its height and its summed width (within 2.5%) when the
 faces replace their fallbacks. It is extended coverage because the seven
 cases require actual local Arial. A host without that font skips them; those
 skips establish no font qualification. Windows qualification requires all seven

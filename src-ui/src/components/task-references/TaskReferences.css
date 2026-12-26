@@ -14,13 +14,13 @@
   width: min(21em, 100% - var(--k-space-4));
 }
 .task-references-menu .menu-row {
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   line-height: var(--k-leading-normal);
   overflow-wrap: anywhere;
 }
 .task-references-menu .menu-row:first-child:not(:disabled) {
   color: var(--st-accent);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .task-references-menu .menu-row:first-child .menu-row__glyph {
   color: inherit;
@@ -51,11 +51,11 @@
 .task-references__fields > p {
   margin: 0;
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
 }
 .task-references__change {
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   min-height: var(--touch-target-min, var(--st-control-h));
 }
 .task-references__choice {
@@ -66,7 +66,7 @@
   align-items: center;
   gap: var(--k-space-2);
   border-radius: var(--k-radius-control);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   line-height: var(--k-leading-normal);
 }
 .task-references__choice input {
@@ -82,11 +82,11 @@
 .task-references__choice:has(:checked) {
   background: color-mix(in oklab, var(--st-accent) 10%, transparent);
   color: var(--k-text);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .task-references__kind {
   color: var(--k-text-muted);
-  font-weight: 400;
+  font-weight: var(--st-w-regular);
   margin-inline-start: auto;
   flex: none;
 }

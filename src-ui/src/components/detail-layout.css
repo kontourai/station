@@ -2,7 +2,11 @@
    The panel owns its inset. Rows never add a second horizontal gutter. */
 .detail-controls {
   --icon-button-size: var(--touch-target-min, var(--st-control-h));
+  font-size: var(--st-body);
   min-inline-size: 0;
+}
+.detail-controls strong {
+  font-weight: var(--st-w-strong);
 }
 .detail-controls :is(.button, .disclosure-toggle) {
   min-block-size: var(--touch-target-min, var(--st-control-h));

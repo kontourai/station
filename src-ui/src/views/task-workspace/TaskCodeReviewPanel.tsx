@@ -348,9 +348,9 @@ export function TaskCodeReviewPanel({
         <div className="task-code-review__request">
           <div className="task-code-review__controls">
             <ChoiceMenu
+              appearance="action"
               label="Independent reviewer"
               icon={<AgentGlyph />}
-              fieldId={`${id}-reviewer`}
               value={selectedReviewer}
               onChange={setReviewer}
               disabled={uncertain || mutation.isPending}
