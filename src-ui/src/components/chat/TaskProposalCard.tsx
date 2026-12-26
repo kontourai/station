@@ -281,28 +281,30 @@ export function TaskProposalCard({
         </label>
       )}
       {failure && <ErrorState variant="compact" title={failure} />}
-      <div className="task-proposal__actions">
+      <div className="task-proposal__foot">
         <span className="task-proposal__note">
           {projectId && projectId === selectedProject
             ? 'This chat goes on and is linked to the Task.'
             : 'This chat goes on.'}
         </span>
-        <Button
-          ref={next}
-          disabled={create.isPending}
-          onClick={() => decline(true)}
-        >
-          Not now
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!selectedProject || needsSource}
-          pending={create.isPending}
-          pendingLabel="Creating Task…"
-          onClick={() => void accept()}
-        >
-          Create Task
-        </Button>
+        <div className="task-proposal__actions">
+          <Button
+            ref={next}
+            disabled={create.isPending}
+            onClick={() => decline(true)}
+          >
+            Not now
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!selectedProject || needsSource}
+            pending={create.isPending}
+            pendingLabel="Creating Task…"
+            onClick={() => void accept()}
+          >
+            Create Task
+          </Button>
+        </div>
       </div>
     </section>
   );

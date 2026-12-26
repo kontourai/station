@@ -48,25 +48,29 @@
   align-items: center;
   gap: var(--k-space-2);
 }
-.task-proposal__actions {
+/* The note stands beside the buttons while both fit. If not, the buttons go
+   below it together and share the row, as on a phone: the note takes all the
+   room it can beside them, so they only grow in a row of their own. */
+.task-proposal__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--k-space-2);
 }
-/* Beside the buttons while there is room, above them on a phone. */
-.task-proposal__actions .task-proposal__note {
-  flex: 1 1 14rem;
+.task-proposal__foot > .task-proposal__note {
+  flex: 999 1 14rem;
 }
-@media (max-width: 480px) {
-  .task-proposal__actions .task-proposal__note {
-    flex-basis: 100%;
-  }
-  .task-proposal__actions > .button {
-    flex: 1;
-    white-space: nowrap;
-  }
+.task-proposal__actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.task-proposal__actions > .button {
+  flex: 1 1 0;
+  /* Never narrower than its words, "Creating Task…" included. */
+  min-width: max-content;
+  white-space: nowrap;
 }
 /* Part of what is agreed to, but not what it is about. */
 .task-proposal__first {
