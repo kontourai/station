@@ -69,7 +69,7 @@ test.each(
       await page.getByRole('button', { name: /Follow up for/ }).click();
       await page.getByText('8 hours', { exact: true }).click();
       await page.getByRole('button', { name: /Maximum follow-ups/ }).click();
-      await page.getByText('2 follow-ups', { exact: true }).click();
+      await page.getByText('2 messages', { exact: true }).click();
       await start.focus();
       if (process.env.STATION_GUIDE_SCREENSHOTS)
         await page.screenshot({

@@ -323,7 +323,7 @@ export function TaskAway({
                   disabled={busy}
                   options={Array.from({ length: 12 }, (_, i) => ({
                     id: String(i + 1),
-                    label: i ? `${i + 1} follow-ups` : '1 follow-up',
+                    label: i ? `${i + 1} messages` : '1 message',
                   }))}
                   onChange={(value) => setMaxWakes(Number(value))}
                 />
@@ -331,7 +331,7 @@ export function TaskAway({
               <p className="task-away__note">
                 <InfoGlyph />
                 <span>
-                  Follow-ups may use credits. Running work can continue.
+                  Only coordinator messages are limited. Charges may apply.
                 </span>
               </p>
               <div className="task-supervision-actions">

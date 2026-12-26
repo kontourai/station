@@ -312,7 +312,7 @@ test('Finish while away needs answered questions, confirms explicit limits and r
   fireEvent.click(screen.getByRole('button', { name: /Follow up for/ }));
   fireEvent.click(await screen.findByText('1 hour'));
   fireEvent.click(screen.getByRole('button', { name: /Maximum follow-ups/ }));
-  fireEvent.click(await screen.findByText('2 follow-ups'));
+  fireEvent.click(await screen.findByText('2 messages'));
   expect(api.mutate).not.toHaveBeenCalled();
   fireEvent.click(start);
   const stop = await screen.findByRole('button', { name: 'Stop follow-ups' });
